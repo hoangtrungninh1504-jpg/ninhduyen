@@ -36,7 +36,7 @@ test('đọc trang và GraphQL của Ad Library', () => {
 });
 test('báo cáo: lọc nhiễu, escape HTML, không chấm điểm khi thiếu dữ liệu', () => {
   const { ads } = parseHtml(`<script type="application/json">${JSON.stringify({ search_results_connection: { count: 2, e: [raw('1', 'Máy rửa bát công nghiệp <script>x</script> giá 20 triệu'.replaceAll('</', '<\\/')), raw('2', 'thuốc trừ sâu')] } })}</script>`);
-  const meta = { status: 'partial', searches: [{ keyword: kw[0], total: null, got: 2 }], ads: ads.map((a) => ({ ...a, relevant: matchesAny(a.text, kw) })) };
+  const meta = { status: 'partial', searches: [{ keyword: kw[0], total: null, got: 2 }], older: [], pages: [], ads: ads.map((a) => ({ ...a, relevant: matchesAny(a.text, kw) })) };
   const r = analyze({ keywords: kw, country: 'VN', meta });
   assert.equal(r.ads.length, 1);
   assert.equal(r.adPrice.median, 20e6);
@@ -45,27 +45,82 @@ test('báo cáo: lọc nhiễu, escape HTML, không chấm điểm khi thiếu d
   assert.ok(!html.includes('<script') && !html.includes('Shop <b>'));
 });
 
-const ad = (id, pageId, text) => ({ id, pageId, page: 'Shop ' + pageId, text, start: '2026-12-01', media: 'ảnh' });
-const fakeStore = () => ({ ads: {}, slices: {}, add(xs) { for (const a of xs) this.ads[a.id] = { ...a, lastSeen: new Date().toISOString() }; return xs.length; }, async save() {} });
-test('chỉ nới lỏng từ khóa cho page đã bán đúng sản phẩm', () => {
-  const r = markRelevant([ad('1', 'A', 'Máy rửa bát công nghiệp'), ad('2', 'A', 'máy rửa bát băng chuyền'), ad('3', 'A', 'nồi phở'), ad('4', 'B', 'máy rửa bát Bosch')], kw);
-  assert.deepEqual(r.map((a) => a.relevant), [true, true, false, false]);
+const ad = (id, pageId, text, start = '2026-12-01') => ({ id, pageId, page: 'Shop ' + pageId, text, start, platforms: ['FACEBOOK'], media: 'ảnh' });
+const fakeStore = (slices = {}, ads = {}) => ({ ads, slices, add(xs, now) { let n = 0; for (const a of xs) { if (!this.ads[a.id]) n++; this.ads[a.id] = { ...a, lastSeen: now }; } return n; }, async save() {} });
+const res = (total, ads = [], x = {}) => ({ total, ads, limited: false, scrollLimited: false, error: null, ...x });
+const scan = (open, store = fakeStore(), o = {}) => metaAds(null, { keywords: kw, country: 'VN', store, delay: 0, cooldown: 0, open, ...o });
+const MAIN = 'kw|máy rửa bát công nghiệp|tất cả';
+const A1 = ad('1', 'A', kw[0], '2020-01-01');
+
+test('giá: từ gợi ý gần nhất quyết định', () => {
+  const p = (s) => extractOffers(s).map((o) => o.price);
+  assert.deepEqual(p('Giảm sốc chỉ còn 12 triệu'), [12e6]);
+  assert.deepEqual(p('giảm giá 2 triệu'), []);
+  assert.deepEqual(p('Giá niêm yết 30 triệu, giá 25 triệu'), [25e6]);
+  assert.deepEqual(p('giá: 12.500.000'), [12.5e6]);
+  assert.deepEqual(p('giá tốt liên hệ ngay hotline 098.765.432'), []);
 });
-test('quét chia nhỏ gom đủ, thử lại khi 0 giả, rồi quét page', async () => {
-  let n = 0;
-  const open = async (_, s) => {
-    if (n++ === 0) return { total: 0, ads: [], limited: false };
-    if (s.key.startsWith('page|')) return { total: 1, ads: [ad('9', 'A', 'máy rửa bát băng chuyền')], limited: false };
-    return s.scroll ? { total: 2, ads: [ad('1', 'A', kw[0])], limited: true } : { total: 1, ads: [ad('2', 'A', kw[0])], limited: false };
-  };
-  const r = await metaAds(null, { keywords: kw, country: 'VN', store: fakeStore(), delay: 0, cooldown: 0, open });
+test('khớp hashtag không dấu và vị trí dấu khác nhau', () => {
+  assert.ok(matchesAny('Sale #MayRuaBatCongNghiep', kw));
+  assert.ok(matchesAny('Điều hoà cây', ['điều hòa']));
+  assert.ok(!matchesAny('may rua bat cong nghiep', kw));
+});
+test('phân loại: đúng, chưa xác định, sản phẩm khác', () => {
+  const r = markRelevant([ad('1', 'A', 'Máy rửa bát công nghiệp'), ad('2', 'A', 'máy rửa bát băng chuyền'), ad('3', 'A', 'nồi phở'), ad('4', 'B', 'máy rửa bát Bosch'), ad('5', 'B', '{{product.name}}')], kw, new Set(['1', '5']));
+  assert.deepEqual(r.map((a) => a.relevant), [true, true, false, false, false]);
+  assert.deepEqual(r.map((a) => a.unsure), [false, false, false, false, true]);
+});
+test('gom đủ qua các lát và page', async () => {
+  const r = await scan(async (_, s) => s.pageId ? res(3, [A1, ad('2', 'A', kw[0]), ad('9', 'A', 'máy rửa bát băng chuyền')])
+    : s.main ? res(2, [A1], { scrollLimited: true }) : res(1, [ad('2', 'A', kw[0])]));
   assert.equal(r.status, 'ok');
   assert.deepEqual(r.ads.map((a) => a.id).sort(), ['1', '2', '9']);
 });
-test('dừng khi bị giới hạn liên tục và không báo là 0 quảng cáo', async () => {
+test('số 0 giả không được ghi là đã quét', async () => {
+  const store = fakeStore();
+  const r = await scan(async (_, s) => (s.main ? res(5, [A1]) : res(0)), store);
+  assert.equal(r.status, 'partial');
+  // Trái với quảng cáo chạy từ 2020 trên Facebook thì không lưu; 0 ở nền tảng khác thì có thể là thật.
+  assert.ok(!Object.keys(store.slices).some((k) => /trước|image|video|page/.test(k)));
+  assert.equal(store.slices[MAIN].total, 5);
+});
+test('chạy lại gặp số 0 giả vẫn giữ số tổng cũ', async () => {
+  const at = new Date().toISOString();
+  const store = fakeStore({ [MAIN]: { total: 73, ids: ['1'], at } }, { 1: { ...A1, lastSeen: at } });
+  const r = await scan(async () => res(0), store);
+  assert.equal(r.searches[0].total, 73);
+  assert.equal(r.status, 'partial');
+});
+test('ID hết hạn không tính vào độ phủ', async () => {
+  const old = new Date(Date.now() - 10 * 864e5).toISOString();
+  const store = fakeStore({ [MAIN]: { total: 3, ids: ['7', '8'], at: old } }, { 7: { ...ad('7', 'A', kw[0]), lastSeen: old }, 8: { ...ad('8', 'A', kw[0]), lastSeen: old } });
+  const r = await scan(async (_, s) => (s.pageId ? res(1, [A1]) : res(3, [A1])), store);
+  assert.equal(r.searches[0].got, 1);
+  assert.equal(r.status, 'partial');
+});
+test('page mới đọc một phần thì không báo đủ', async () => {
+  const r = await scan(async (_, s) => (s.pageId ? res(200, [A1]) : res(1, [A1])));
+  assert.equal(r.status, 'partial');
+  assert.equal(r.pages[0].total, 200);
+});
+test('bị giới hạn, mất mạng và không có kết quả là ba chuyện khác nhau', async () => {
   let n = 0;
-  const r = await metaAds(null, { keywords: kw, country: 'VN', store: fakeStore(), delay: 0, cooldown: 0, open: async () => (n++, { total: null, ads: [], limited: true }) });
-  assert.equal(r.status, 'blocked');
-  assert.equal(r.searches[0].total, null);
-  assert.equal(n, 6);
+  const two = { keywords: [...kw, 'b', 'c'] };
+  const lim = await scan(async () => (n++, res(0, [], { limited: true })), fakeStore(), two);
+  assert.equal(lim.status, 'blocked'); assert.equal(n, 8); assert.match(lim.stopped, /giới hạn/);
+  const net = await scan(async () => res(null, [], { error: 'net::ERR' }), fakeStore(), two);
+  assert.match(net.stopped, /kết nối/);
+  assert.equal((await scan(async () => res(0))).status, 'empty');
+});
+test('mọi từ khóa được quét trước khi chia lát; dừng giữa chừng vẫn có kết quả', async () => {
+  const seen = [], signal = {};
+  const r = await scan(async (_, s) => { seen.push(s.name); if (seen.length === 3) signal.stop = true; return res(50, [ad(s.key, 'P', s.keyword ?? '')]); }, fakeStore(), { keywords: ['aaa bbb', 'ccc ddd'], signal });
+  assert.deepEqual(seen.slice(0, 2), ['tất cả', 'tất cả']);
+  assert.equal(seen.length, 3); assert.equal(r.stopped, 'Người dùng dừng'); assert.equal(r.ads.length, 3);
+});
+test('quét một phần thì không chấm cạnh tranh thấp', () => {
+  const r = analyze({ keywords: kw, country: 'VN', meta: { status: 'partial', stopped: null, older: [{ total: 73, older90: 30 }], pages: [], searches: [{ keyword: kw[0], total: 73, got: 5 }], ads: [{ ...A1, relevant: true }] } });
+  assert.equal(r.signals[1].level, 'chưa đủ dữ liệu');
+  assert.equal(r.signals[0].level, 'tích cực');
+  assert.match(renderReport(r), /CHƯA ĐỦ/);
 });

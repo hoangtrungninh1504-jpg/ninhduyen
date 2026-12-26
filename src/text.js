@@ -2,10 +2,22 @@
 export const normalize = (s) =>
   String(s ?? '').normalize('NFKC').toLowerCase().replace(/\s+/g, ' ').trim();
 
-export const matchesAny = (text, keywords) => {
-  const t = normalize(text);
-  return keywords.some((k) => normalize(k) && t.includes(normalize(k)));
-};
+// Thống nhất vị trí dấu: "hoà" → "hòa", "thuỷ" → "thủy".
+const TONES = { oa: ['oà', 'oá', 'oả', 'oã', 'oạ', 'òa', 'óa', 'ỏa', 'õa', 'ọa'], oe: ['oè', 'oé', 'oẻ', 'oẽ', 'oẹ', 'òe', 'óe', 'ỏe', 'õe', 'ọe'], uy: ['uỳ', 'uý', 'uỷ', 'uỹ', 'uỵ', 'ùy', 'úy', 'ủy', 'ũy', 'ụy'] };
+const TONE_MAP = new Map(Object.values(TONES).flatMap((v) => v.slice(0, 5).map((x, i) => [x, v[i + 5]])));
+const TONE_RE = new RegExp(`(?<!q)(${[...TONE_MAP.keys()].join('|')})(?!\\p{L})`, 'gu');
+const canon = (s) => normalize(s).replace(TONE_RE, (m) => TONE_MAP.get(m));
+const plain = (s) => normalize(s).normalize('NFD').replace(/\p{M}/gu, '').replace(/đ/g, 'd').replace(/[^a-z0-9]/g, '');
+
+/** Khớp nguyên cụm có dấu, hoặc hashtag viết liền không dấu (#mayruabatcongnghiep). */
+export function matchesAny(text, keywords) {
+  const t = canon(text);
+  const tags = (t.match(/#[\p{L}\d_]+/gu) ?? []).map(plain);
+  return keywords.some((k) => {
+    const c = canon(k), p = plain(k);
+    return c && (t.includes(c) || (p.length >= 8 && tags.some((g) => g.includes(p))));
+  });
+}
 
 /** Tìm giá VND trong nội dung: "10 triệu", "10tr5", "12.500.000đ". */
 export function extractPrices(text) {
@@ -18,16 +30,23 @@ export function extractPrices(text) {
   return [...new Set(out)];
 }
 
-/** Chỉ giữ số tiền có chữ báo giá đứng gần trước và không phải lương, tiền tiết kiệm, chi phí theo kỳ. Kèm trích dẫn để đối chiếu. */
+const CUE = /(?<!\p{L})(giảm giá|giá gốc|giá cũ|niêm yết|giảm|lương|tiết kiệm|cọc|trả góp|voucher|tặng|hoàn tiền|giá|chỉ từ|chỉ với|chỉ hơn|chỉ còn|còn|chỉ|đầu tư)(?!\p{L})/gu;
+const GOOD = new Set(['giá', 'chỉ từ', 'chỉ với', 'chỉ hơn', 'chỉ còn', 'còn', 'chỉ', 'đầu tư']);
+
+/** Chỉ giữ số tiền mà từ gợi ý gần nhất phía trước, trong cùng câu, là từ báo giá. Kèm trích dẫn để đối chiếu. */
 export function extractOffers(text) {
-  const t = normalize(text);
   const out = [];
-  for (const m of t.matchAll(/(?<![\d.,])\d[\d.,]*\s*(?:triệu|tr|vnđ|vnd|đồng|đ|₫)\d?(?![\p{L}\d])/gu)) {
-    const before = t.slice(Math.max(0, m.index - 45), m.index);
-    const after = t.slice(m.index + m[0].length, m.index + m[0].length + 25);
-    if (!/(?<!\p{L})(giá|chỉ từ|chỉ với|chỉ hơn|chỉ còn|đầu tư)(?!\p{L})/u.test(before)) continue;
-    if (/lương|tiết kiệm|giảm|cọc|trả góp|voucher|tặng/.test(before) || /^\s*(\/|mỗi|một)\s*(năm|tháng|ngày)/.test(after)) continue;
-    for (const price of extractPrices(m[0])) out.push({ price, quote: (before + m[0] + after).trim() });
+  const clauses = String(text ?? '').normalize('NFKC').split(/[\n!?;]+|\.\s+/).map(normalize);
+  for (const t of clauses) {
+    for (const m of t.matchAll(/(?<![\d.,])(?:\d[\d.,]*\s*(?:triệu|tr|vnđ|vnd|đồng|đ|₫)\d?(?![\p{L}\d])|\d{1,3}(?:[.,]\d{3}){2,3}(?![\d\p{L}]))/gu)) {
+      const before = t.slice(Math.max(0, m.index - 45), m.index);
+      const after = t.slice(m.index + m[0].length, m.index + m[0].length + 25);
+      const cue = [...before.matchAll(CUE)].at(-1);
+      if (!cue || !GOOD.has(cue[1]) || /^\s*(\/|mỗi|một)\s*(năm|tháng|ngày)/.test(after)) continue;
+      const bare = /^[\d.,]+$/.test(m[0]);
+      if (bare && before.length - cue.index - cue[1].length > 6) continue; // số trần phải đứng sát chữ "giá"
+      for (const price of extractPrices(bare ? `${m[0]}đ` : m[0])) out.push({ price, quote: (before + m[0] + after).trim() });
+    }
   }
   return out;
 }

@@ -20,32 +20,33 @@ export function analyze({ keywords, country, meta, minPrice = 0, now = new Date(
 
   const range = (xs) => (xs.length ? { min: Math.min(...xs), median: median(xs), max: Math.max(...xs), n: xs.length } : null);
 
+  // Page đang quảng cáo mà chưa đọc hết thì số quảng cáo của page chỉ là tối thiểu.
+  const known = meta.searches.filter((s) => s.total !== null);
+  const total = known.reduce((n, s) => n + s.total, 0);
+  const coverage = known.length === meta.searches.length && total
+    ? known.reduce((n, s) => n + Math.min(s.got, s.total), 0) / total : null;
   const r = {
-    keywords, country, date: now.toISOString().slice(0, 10), minPrice, meta,
-    ads, pages: ranked, longRunning, recent,
-    adPrice: range(offers.map((o) => o.price)), offers,
-    
+    keywords, country, date: now.toISOString().slice(0, 10), minPrice, meta, coverage,
+    ads, unsure: meta.ads.filter((a) => a.unsure), pages: ranked, longRunning, recent, offers, adPrice: range(offers.map((o) => o.price)),
   };
   r.signals = signals(r);
   return r;
 }
 
 // Mỗi tín hiệu kèm số liệu. Thiếu dữ liệu thì ghi "chưa đủ dữ liệu", không tự cho điểm.
-function signals({ ads, pages, longRunning, recent }) {
+function signals({ meta, coverage, pages }) {
   const none = (name, why) => ({ name, level: 'chưa đủ dữ liệu', evidence: why });
   const out = [];
-  if (ads.length < 5) out.push(none('Nhu cầu', `Chỉ có ${ads.length} quảng cáo liên quan`));
-  else {
-    const share = longRunning.length / ads.length;
-    out.push({ name: 'Nhu cầu', level: share >= 0.4 ? 'tích cực' : share >= 0.15 ? 'trung bình' : 'chưa rõ',
-      evidence: `${longRunning.length}/${ads.length} quảng cáo đã chạy từ 90 ngày; ${recent.length} quảng cáo mới trong 30 ngày` });
-  }
-  if (!pages.length) out.push(none('Cạnh tranh', 'Chưa thấy page nào chạy quảng cáo'));
-  else {
-    const top3 = pages.slice(0, 3).reduce((n, p) => n + p.ads, 0) / ads.length;
-    out.push({ name: 'Cạnh tranh', level: pages.length >= 40 ? 'cao' : pages.length >= 10 ? 'trung bình' : 'thấp',
-      evidence: `${pages.length} page đang chạy; 3 page lớn nhất chiếm ${Math.round(top3 * 100)}% quảng cáo` });
-  }
+  // Dùng tổng số Meta công bố, vì danh sách lấy được bị lệch về quảng cáo cũ do cách chia lát.
+  const both = (meta.older ?? []).filter((o) => o.total > 0 && o.older90 !== null);
+  const total = both.reduce((n, o) => n + o.total, 0), old = both.reduce((n, o) => n + Math.min(o.older90, o.total), 0);
+  if (total < 20) out.push(none('Nhu cầu', 'Chưa đọc được đủ số tổng do Meta công bố'));
+  else out.push({ name: 'Nhu cầu', level: old / total >= 0.4 ? 'tích cực' : old / total >= 0.15 ? 'trung bình' : 'chưa rõ',
+    evidence: `Theo số tổng của Meta, ${old}/${total} quảng cáo khớp cụm từ khóa đã có từ trước 90 ngày. Quảng cáo được duy trì lâu thường là dấu hiệu bán được` });
+  const pct = coverage === null ? 'chưa rõ tỷ lệ' : `đã đọc ${Math.round(coverage * 100)}% quảng cáo theo từ khóa`;
+  if (pages.length >= 40) out.push({ name: 'Cạnh tranh', level: 'cao', evidence: `Ít nhất ${pages.length} page đang chạy (${pct})` });
+  else if (coverage === null || coverage < 0.8) out.push(none('Cạnh tranh', `Đã thấy ${pages.length} page, ${pct}, nên chưa kết luận`));
+  else out.push({ name: 'Cạnh tranh', level: pages.length >= 10 ? 'trung bình' : 'thấp', evidence: `${pages.length} page đang chạy (${pct})` });
   out.push(none('Khách hàng', 'Chưa có nguồn đánh giá'));
   return out;
 }
