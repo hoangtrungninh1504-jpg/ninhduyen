@@ -6,15 +6,16 @@ export const isRateLimited = (s) => s.includes('"code":1675004') || s.includes('
 /** Gom quảng cáo và tổng số kết quả từ một khối JSON bất kỳ của Ad Library. */
 export function collect(json) {
   const ads = [];
-  let total = null;
+  let total = null, next = null; // next = false: Facebook báo đã hết danh sách
   const walk = (o) => {
     if (!o || typeof o !== 'object') return;
     if (typeof o.search_results_connection?.count === 'number') total = o.search_results_connection.count;
+    if (typeof o.search_results_connection?.page_info?.has_next_page === 'boolean') next = o.search_results_connection.page_info.has_next_page;
     if (o.ad_archive_id && o.snapshot) return void ads.push(toAd(o));
     for (const k in o) walk(o[k]);
   };
   walk(json);
-  return { ads, total };
+  return { ads, total, next };
 }
 
 function toAd(o) {
@@ -38,24 +39,30 @@ function toAd(o) {
 
 export function parseHtml(html) {
   const ads = [];
-  let total = null;
+  let total = null, next = null;
   for (const m of html.matchAll(/<script type="application\/json"[^>]*>(.*?)<\/script>/gs)) {
     if (!m[1].includes('search_results_connection')) continue;
     try {
       const r = collect(JSON.parse(m[1]));
       ads.push(...r.ads);
       total = r.total ?? total;
+      next = r.next ?? next;
     } catch { /* khối không phải JSON hợp lệ */ }
   }
-  return { ads, total };
+  return { ads, total, next };
 }
 
 export function parseGraphql(body) {
   const ads = [];
+  let next = null;
   for (const line of body.split('\n')) {
-    try { ads.push(...collect(JSON.parse(line)).ads); } catch { /* bỏ qua dòng hỏng */ }
+    try {
+      const r = collect(JSON.parse(line));
+      ads.push(...r.ads);
+      next = r.next ?? next;
+    } catch { /* bỏ qua dòng hỏng */ }
   }
-  return ads;
+  return { ads, next };
 }
 
 const DAY = 864e5;
@@ -134,7 +141,7 @@ export function markRelevant(ads, keywords, keywordIds = new Set()) {
 /** Mở một trang kết quả. total = null: không đọc được. error: lỗi mạng, giữ lại phần đã đọc. */
 async function openSlice(ctx, slice, { country, delay, max, scroll }) {
   const found = new Map();
-  let total = null, limited = false, scrollLimited = false, scrolling = false, error = null, page;
+  let total = null, limited = false, scrollLimited = false, scrolling = false, error = null, next = null, page;
   try {
     page = await ctx.newPage(); // dùng chung một phiên trình duyệt như người dùng bình thường
     page.on('response', async (r) => {
@@ -142,7 +149,11 @@ async function openSlice(ctx, slice, { country, delay, max, scroll }) {
       const body = await r.text().catch(() => '');
       if (isRateLimited(body)) {
         if (scrolling) scrollLimited = true; else limited = true;
-      } else for (const a of parseGraphql(body)) found.set(a.id, a);
+      } else {
+        const g = parseGraphql(body);
+        for (const a of g.ads) found.set(a.id, a);
+        if (scrolling) next = g.next ?? next;
+      }
     });
     const q = new URLSearchParams({ active_status: 'active', ad_type: 'all', country, media_type: 'all', ...slice.params });
     await page.goto(`https://www.facebook.com/ads/library/?${q}`, { timeout: 45000 });
@@ -151,9 +162,10 @@ async function openSlice(ctx, slice, { country, delay, max, scroll }) {
       null, { timeout: 15000 }).catch(() => {});
     const first = parseHtml(await page.content());
     total = first.total;
+    next = first.next;
     for (const a of first.ads) found.set(a.id, a);
     let idle = 0;
-    while (scroll && found.size && found.size < Math.min(max, total ?? max) && idle < 3 && !scrollLimited) {
+    while (scroll && next !== false && found.size && found.size < Math.min(max, total ?? max) && idle < 3 && !scrollLimited) {
       const before = found.size;
       scrolling = true;
       await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
@@ -165,7 +177,9 @@ async function openSlice(ctx, slice, { country, delay, max, scroll }) {
   } finally {
     await page?.close().catch(() => {}); // đóng ngay để trang không tự gọi lại khi đang bị giới hạn
   }
-  return { total, ads: [...found.values()], limited, scrollLimited, error };
+  // Số tổng của Meta đếm cả các bản trùng bị gộp, nên hết danh sách mới là dấu hiệu đã đọc đủ.
+  const end = next === false && found.size > 0 && !limited && !scrollLimited && !error;
+  return { total, ads: [...found.values()], limited, scrollLimited, error, end };
 }
 
 export async function metaAds(ctx, {
@@ -188,7 +202,8 @@ export async function metaAds(ctx, {
     const e = store.slices[slices.find((s) => s.keyword === k && s.main).key];
     return e && now() - new Date(e.at) < LIVE ? e.total : null;
   };
-  const covered = (k) => totalOf(k) !== null && idsOf(k).size >= Math.min(totalOf(k), max);
+  const ended = (k) => totalOf(k) !== null && Boolean(store.slices[slices.find((s) => s.keyword === k && s.main).key].end);
+  const covered = (k) => ended(k) || totalOf(k) !== null && idsOf(k).size >= Math.min(totalOf(k), max);
 
   /** Số 0 là đáng ngờ nếu trái với quảng cáo đã biết. */
   const contradicted = (s) => {
@@ -211,7 +226,7 @@ export async function metaAds(ctx, {
     const e = store.slices[s.key];
     const fresh = e && now() - new Date(e.at) < DAY;
     const got = fresh ? e.ids.filter(live).length : 0;
-    if (fresh && got >= e.total) return void tasks.set(s.key, { s, done: true });
+    if (fresh && (e.end || got >= e.total)) return void tasks.set(s.key, { s, done: true });
     // Lát chưa quét đi trước, lát mới lấy được một phần trong 24 giờ qua để sau.
     tasks.set(s.key, { s, rank: rank + (fresh ? 30 : 0), tries: 0, done: false });
   };
@@ -224,7 +239,7 @@ export async function metaAds(ctx, {
     const e = store.slices[key];
     if (!e || now() - new Date(e.at) >= LIVE) return null;
     const got = e.ids.filter(live).length;
-    return { total: e.total, got, full: got >= e.total && !(e.total === 0) };
+    return { total: e.total, got, full: e.total > 0 && (Boolean(e.end) || got >= e.total) };
   };
   const cores = coresOf(keywords);
   // Page có quá nhiều quảng cáo: tìm riêng sản phẩm bên trong page thay vì đọc hết.
@@ -265,14 +280,14 @@ export async function metaAds(ctx, {
     return {
       kind: t.s.core ? 'inside' : t.s.pageId ? 'page' : t.s.related ? 'related' : t.s.main ? 'main' : 'slice',
       label: t.s.label, name: t.s.name, state: t === running ? 'run' : t.done ? (d ? 'done' : 'fail') : t.tries ? 'retry' : 'wait',
-      got: d?.got ?? null, total: d?.total ?? null,
+      got: d?.got ?? null, total: d?.total ?? null, full: Boolean(d?.full),
     };
   });
   const report = (current, running) => {
     const pages = [...tasks.values()].filter((t) => t.s.pageId && !t.s.core);
     onProgress({
       current, started, deadline, steps: steps(running), ads: liveAds().filter((a) => matchesAny(a.text, keywords)).length,
-      searches: keywords.map((k) => ({ keyword: k, total: totalOf(k), got: idsOf(k).size })),
+      searches: keywords.map((k) => ({ keyword: k, total: totalOf(k), got: idsOf(k).size, end: ended(k) })),
       pagesDone: pages.filter((t) => t.done).length, pagesTotal: pages.length,
     });
   };
@@ -313,22 +328,22 @@ export async function metaAds(ctx, {
     netErrors = strikes = 0;
     t.done = true;
     const ids = [...new Set([...(old?.ids ?? []), ...r.ads.map((a) => a.id)])].filter(live);
-    store.slices[s.key] = { total, ids, at: new Date(now()).toISOString() };
+    store.slices[s.key] = { total, ids, at: new Date(now()).toISOString(), end: Boolean(r.end) };
     await save();
-    log(`${s.label} [${s.name}]: ${ids.length}/${total}, thêm ${added} mới (tổng ${liveAds().length})`);
+    log(`${s.label} [${s.name}]: ${ids.length}/${total}${r.end ? ' (hết danh sách)' : ''}, thêm ${added} mới (tổng ${liveAds().length})`);
     await pause(r.scrollLimited ? cooldown : delay);
   }
   if (visits) await save();
   if (!stopped && signal.stop) stopped = 'Người dùng dừng';
   if (!stopped && next()) stopped = 'Hết thời gian quét';
 
-  const searches = keywords.map((k) => ({ keyword: k, total: totalOf(k), got: idsOf(k).size, complete: covered(k) }));
+  const searches = keywords.map((k) => ({ keyword: k, total: totalOf(k), got: idsOf(k).size, end: ended(k), complete: covered(k) }));
   const pages = [...tasks.values()].filter((t) => t.s.pageId && !t.s.core).map((t) => {
     const e = doneSlice(t.s.key);
     const inside = [...tasks.values()].filter((x) => x.s.core && x.s.pageId === t.s.pageId);
     const ids = [t, ...inside].flatMap((x) => store.slices[x.s.key]?.ids ?? []).filter(live);
     // Đọc hết cả page, hoặc đọc hết phần nhắc tới sản phẩm trong page.
-    const productDone = inside.length > 0 && inside.every((x) => { const d = doneSlice(x.s.key); return d && d.got >= d.total; });
+    const productDone = inside.length > 0 && inside.every((x) => { const d = doneSlice(x.s.key); return d && (d.full || d.got >= d.total); });
     return { id: t.s.pageId, page: t.s.label, total: e?.total || null, got: e?.got ?? 0, complete: Boolean(e?.full || productDone), ids };
   });
   const keywordIds = new Set(keywords.flatMap((k) => [...idsOf(k)]));
@@ -348,7 +363,7 @@ export async function metaAds(ctx, {
     fresh: known.filter((a) => live(a.id) && +new Date(a.firstSeen) > Math.max(since, begun + DAY)).map(brief),
     ended: known.filter((a) => {
       const e = store.slices[`page|${a.pageId}`];
-      return e && e.ids.length >= e.total && !e.ids.includes(a.id) && new Date(e.at) > new Date(a.lastSeen) && +new Date(e.at) > since;
+      return e && (e.end || e.ids.length >= e.total) && !e.ids.includes(a.id) && new Date(e.at) > new Date(a.lastSeen) && +new Date(e.at) > since;
     }).map(brief),
   };
   const complete = searches.every((s) => s.complete) && pages.every((p) => p.complete);

@@ -80,7 +80,7 @@ function client(ICONS) {
           card('', 'gauge', 'Đánh giá tiềm năng', null, el('div', { className: 'sig' }, r.signals.map((s) => el('div', {}, el('div', { className: 'head' }, el('h3', {}, s.name), pill(LEVEL[s.level] ?? 'off', s.level[0].toUpperCase() + s.level.slice(1))), el('p', { className: 'soft small' }, s.evidence))))),
           r.changes && card('t-ad', 'ad', 'Thay đổi 7 ngày qua', null, el('div', { className: 'facts' }, r.changes.tracked ? [el('div', { className: 't-long' }, el('b', {}, `+${n(r.changes.fresh.length)}`), 'quảng cáo mới thấy'), el('div', { className: 't-price' }, el('b', {}, n(r.changes.ended.length)), 'quảng cáo đã dừng')] : 'Cần quét ít nhất hai ngày khác nhau để so sánh.'),
             el('div', { className: 'changes' }, r.changes.fresh.slice(0, 4).map((a) => el('p', {}, pill('good', 'Mới'), ' ', out(a.url, a.page))), r.changes.ended.slice(0, 4).map((a) => el('p', {}, pill('off', 'Dừng'), ' ', out(a.url, a.page))))),
-          card('t-ad', 'cover', 'Độ phủ theo từ khóa', btn('Quét tiếp', 'play', '', go('#/quet')), el('div', { className: 'pad bars' }, r.searches.map((s) => el('div', {}, el('span', {}, s.keyword), track(s.got, s.total ?? 0), el('b', {}, s.total == null ? 'chưa rõ' : `${s.got}/${s.total}`))))))));
+          card('t-ad', 'cover', 'Độ phủ theo từ khóa', btn('Quét tiếp', 'play', '', go('#/quet')), el('div', { className: 'pad bars' }, r.searches.map((s) => el('div', {}, el('span', {}, s.keyword), track(s.end ? 1 : s.got, s.end ? 1 : s.total ?? 0), el('b', {}, s.total == null ? 'chưa rõ' : s.end ? `${s.got} ✓` : `${s.got}/${s.total}`))))))));
   }
 
   /* Quét */
@@ -126,8 +126,8 @@ function client(ICONS) {
     const pos = [...document.querySelectorAll('#work .box')].map((b) => b.scrollTop);
     const pick = el('select', { ariaLabel: 'Lọc bước quét', onchange: (e) => { filter = e.target.value; e.target.blur(); drawJob(); } }, [['all', ['Mọi bước']], ...Object.entries(KIND)].map(([v, [t]]) => el('option', { value: v, selected: v === filter }, t)));
     const rows = steps.filter((s) => filter === 'all' || s.kind === filter).map((s) => {
-      const [tone, text] = STEP[s.state === 'done' && s.got < s.total ? 'part' : s.state === 'wait' && s.got ? 'more' : s.state];
-      return el('tr', { className: KIND[s.kind][2] }, el('td', {}, s.label, el('span', { className: 'sub' }, s.kind === 'inside' || s.kind === 'slice' ? s.name : KIND[s.kind][0])), el('td', {}, track(s.got ?? 0, s.total ?? 0)), el('td', { className: 'n num' }, s.total == null ? '–' : `${s.got}/${s.total}`), el('td', {}, pill(tone, text)));
+      const [tone, text] = STEP[s.state === 'done' && !s.full && s.got < s.total ? 'part' : s.state === 'wait' && s.got && !s.full ? 'more' : s.state];
+      return el('tr', { className: KIND[s.kind][2] }, el('td', {}, s.label, el('span', { className: 'sub' }, s.kind === 'inside' || s.kind === 'slice' ? s.name : KIND[s.kind][0])), el('td', {}, track(s.full ? 1 : s.got ?? 0, s.full ? 1 : s.total ?? 0)), el('td', { className: 'n num', title: s.full && s.got < s.total ? `Đã đọc hết danh sách. Meta đếm ${s.total} vì tính cả các bản trùng` : '' }, s.total == null ? '–' : `${s.got}/${s.total}`), el('td', {}, pill(tone, text)));
     });
     $('#work').replaceChildren(
       card('', 'cover', 'Từng bước quét', pick, rows.length ? el('div', { className: 'box' }, table('steps', [['Nhánh'], ['Đã đọc'], ['Quảng cáo', 'n'], ['Trạng thái']], rows)) : el('p', { className: 'empty' }, 'Bấm Bắt đầu quét để xem từng nhánh chạy ở đây.')),

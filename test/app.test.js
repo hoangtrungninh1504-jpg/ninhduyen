@@ -37,7 +37,7 @@ test('đọc trang và GraphQL của Ad Library', () => {
   const r = parseHtml(`<script type="application/json" data-x>${JSON.stringify(data)}</script>`);
   assert.equal(r.total, 73);
   assert.equal(r.ads[0].id, '1');
-  assert.equal(parseGraphql(JSON.stringify({ data }) + '\n{"x":1}').length, 1);
+  assert.equal(parseGraphql(JSON.stringify({ data }) + '\n{"x":1}').ads.length, 1);
   assert.ok(isRateLimited('{"errors":[{"message":"Rate limit exceeded","code":1675004}]}'));
 });
 test('báo cáo: lọc nhiễu, escape HTML, không chấm điểm khi thiếu dữ liệu', () => {
@@ -230,4 +230,12 @@ test('quảng cáo đã dừng chỉ được kết luận khi page đọc hết
   const go = (total) => scan(async (_, s) => (s.pageId ? res(total, [A1]) : res(1, [A1])), mk());
   assert.deepEqual((await go(1)).changes.ended.map((a) => a.id), ['7']);
   assert.deepEqual((await go(9)).changes.ended, []);
+});
+test('hết danh sách là đủ, dù Meta đếm cả bản trùng; không quét thêm lát thừa', async () => {
+  const seen = [];
+  const r = await scan(async (_, s) => (seen.push(s.name), res(73, [A1], { end: true })));
+  assert.equal(r.status, 'ok'); assert.ok(r.searches[0].end); assert.deepEqual(seen, ['tất cả', 'cả page']);
+  assert.equal(analyze({ keywords: kw, country: 'VN', meta: r }).coverage, 1);
+  const c = (n) => `<script type="application/json">${JSON.stringify({ search_results_connection: { count: 9, page_info: { has_next_page: n } } })}</script>`;
+  assert.equal(parseHtml(c(false)).next, false); assert.equal(parseHtml(c(true)).next, true);
 });

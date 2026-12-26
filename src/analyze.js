@@ -24,7 +24,7 @@ export function analyze({ keywords, country, meta, minPrice = 0, now = new Date(
   const known = meta.searches.filter((s) => s.total !== null);
   const total = known.reduce((n, s) => n + s.total, 0);
   const coverage = known.length === meta.searches.length && total
-    ? known.reduce((n, s) => n + Math.min(s.got, s.total), 0) / total : null;
+    ? known.reduce((n, s) => n + (s.end ? s.total : Math.min(s.got, s.total)), 0) / total : null;
   const r = {
     keywords, country, date: now.toISOString().slice(0, 10), minPrice, meta, coverage,
     ads, unsure: meta.ads.filter((a) => a.unsure), pages: ranked, longRunning, recent, offers, adPrice: range(offers.map((o) => o.price)),

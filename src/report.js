@@ -15,9 +15,9 @@ export const LEVEL = { 'tích cực': 'good', 'trung bình': 'warn', 'chưa rõ'
 /** Một câu tóm tắt dùng chung cho báo cáo, dòng lệnh và giao diện. */
 export function summary(r) {
   const m = r.meta;
-  const kw = m.searches.map((s) => `${s.got}/${s.total ?? '?'} "${s.keyword}"`).join(', ');
+  const kw = m.searches.map((s) => `${s.got}/${s.total ?? '?'}${s.end ? ' (đã hết danh sách)' : ''} "${s.keyword}"`).join(', ');
   const full = m.pages.filter((p) => p.complete).length;
-  const head = m.status === 'ok' ? 'Đã lấy đủ số quảng cáo Meta công bố' : m.status === 'blocked' ? 'CHƯA LẤY ĐƯỢC DỮ LIỆU, không có nghĩa là không có quảng cáo'
+  const head = m.status === 'ok' ? 'Đã đọc hết danh sách Meta trả về' : m.status === 'blocked' ? 'CHƯA LẤY ĐƯỢC DỮ LIỆU, không có nghĩa là không có quảng cáo'
     : m.status === 'empty' ? 'Meta không có quảng cáo nào khớp' : 'CHƯA ĐỦ, các số là mức tối thiểu';
   return `${head}. Theo từ khóa: ${kw}. Page bán hàng đọc xong: ${full}/${m.pages.length}.${m.stopped ? ` Dừng vì: ${m.stopped}.` : ''}`;
 }
@@ -74,8 +74,8 @@ ${stat('t-long', 'clock', least + r.longRunning.length, 'quảng cáo chạy ≥
 <section class="card">${head('gauge', 'Đánh giá tiềm năng')}
 <div class="scroll"><table class="sig"><thead><tr><th>Tiêu chí</th><th>Nhận định</th><th>Căn cứ</th></tr></thead><tbody>${r.signals.map((s) => `<tr><td><b>${esc(s.name)}</b></td><td><span class="pill ${LEVEL[s.level] ?? 'off'}">${esc(s.level[0].toUpperCase() + s.level.slice(1))}</span></td><td>${esc(s.evidence)}</td></tr>`).join('')}</tbody></table></div></section>
 
-<div class="two"><section class="card t-ad">${head('cover', 'Đã đọc được bao nhiêu?', 't-ad')}<p class="note first">Số quảng cáo đã lấy trên tổng Meta công bố cho từng từ khóa.</p>
-<div class="pad bars" style="padding-top:0">${m.searches.map((s) => `<div><span>${esc(s.keyword)}</span>${bar(s.got, s.total ?? 0)}<b>${s.total === null ? 'chưa rõ' : `${s.got}/${s.total}`}</b></div>`).join('')}</div>
+<div class="two"><section class="card t-ad">${head('cover', 'Đã đọc được bao nhiêu?', 't-ad')}<p class="note first">Số quảng cáo đã lấy trên tổng Meta công bố. Dấu ✓ là đã đọc hết danh sách; tổng của Meta đếm cả các bản trùng nên có thể lớn hơn.</p>
+<div class="pad bars" style="padding-top:0">${m.searches.map((s) => `<div><span>${esc(s.keyword)}</span>${bar(s.end ? 1 : s.got, s.end ? 1 : s.total ?? 0)}<b>${s.total === null ? 'chưa rõ' : s.end ? `${s.got} ✓` : `${s.got}/${s.total}`}</b></div>`).join('')}</div>
 ${m.stopped ? `<p class="note small">Lượt quét dừng vì: ${esc(m.stopped.toLowerCase())}. Chạy lại để lấy tiếp phần thiếu.</p>` : ''}</section>
 <section class="card t-long">${head('clock', 'Quảng cáo đã chạy bao lâu?', 't-long')}<p class="note first">Tính trên ${r.ads.length} quảng cáo đã lấy${m.status === 'ok' ? '' : '. Cách quét dễ gặp quảng cáo cũ hơn, nên tỷ lệ này có thể lệch'}.</p>
 <div class="pad bars" style="padding-top:0">${buckets.map(([name, n]) => `<div><span>${name}</span>${bar(n, topAge)}<b>${n}</b></div>`).join('')}</div></section></div>
