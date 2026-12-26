@@ -209,3 +209,7 @@ test('TikTok: bấm tải hai lần chỉ tải một lượt', async () => {
   assert.deepEqual(await Promise.all([downloadVideo(v, dir, get), downloadVideo(v, dir, get)]), [`${dir}/77.mp4`, `${dir}/77.mp4`]);
   assert.equal(n, 1);
 });
+test('độ phủ từ khóa tính cả quảng cáo tìm ra qua page', async () => {
+  const r = await scan(async (_, s) => (s.pageId ? res(2, [A1, ad('2', 'A', kw[0])]) : s.main ? res(4, [A1]) : res(1, [A1])));
+  assert.equal(r.searches[0].got, 2);
+});

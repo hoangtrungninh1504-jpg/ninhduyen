@@ -180,7 +180,11 @@ export async function metaAds(browser, {
   const liveAds = () => Object.values(store.ads).filter((a) => live(a.id));
 
   const slices = keywords.flatMap((k) => slicesFor(k, now()));
-  const idsOf = (k) => new Set(slices.filter((s) => s.keyword === k).flatMap((s) => store.slices[s.key]?.ids ?? []).filter(live));
+  // Gồm cả quảng cáo tìm ra qua page mà nội dung có nguyên cụm từ khóa. Không tính hashtag viết liền vì chưa rõ Meta có tính hay không.
+  const idsOf = (k) => new Set([
+    ...slices.filter((s) => s.keyword === k).flatMap((s) => store.slices[s.key]?.ids ?? []).filter(live),
+    ...liveAds().filter((a) => normalize(a.text).includes(normalize(k))).map((a) => a.id),
+  ]);
   const totalOf = (k) => {
     const e = store.slices[slices.find((s) => s.keyword === k && s.main).key];
     return e && now() - new Date(e.at) < LIVE ? e.total : null;
