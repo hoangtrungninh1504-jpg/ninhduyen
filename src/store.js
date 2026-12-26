@@ -1,4 +1,4 @@
-import { mkdir, readFile, rename, writeFile } from 'node:fs/promises';
+import { mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises';
 
 /** Kho cộng dồn theo quốc gia: quảng cáo đã thấy và các lát tìm kiếm đã quét, để lần sau chạy tiếp. */
 export async function openStore(country, dir = 'data') {
@@ -21,4 +21,24 @@ export async function openStore(country, dir = 'data') {
       await rename(`${file}.tmp`, file); // tránh hỏng kho khi tắt app giữa chừng
     },
   };
+}
+
+/** Chỉ cho một lượt quét chạy cùng lúc: hai lượt sẽ ghi đè kho của nhau và gọi Facebook gấp đôi. Trả về hàm mở khóa. */
+export async function lockScan(dir = 'data') {
+  const file = `${dir}/dang-quet.lock`;
+  await mkdir(dir, { recursive: true });
+  for (let i = 0; i < 2; i++) {
+    try {
+      await writeFile(file, String(process.pid), { flag: 'wx' });
+      return () => rm(file, { force: true });
+    } catch (e) {
+      if (e.code !== 'EEXIST') throw e;
+      const pid = Number(await readFile(file, 'utf8').catch(() => 0));
+      let alive = pid > 0;
+      if (alive) try { process.kill(pid, 0); } catch (err) { alive = err.code === 'EPERM'; }
+      if (alive) throw new Error('Đang có một lượt quét khác chạy. Hãy chờ nó xong hoặc dừng nó trước');
+      await rm(file, { force: true }); // khóa còn sót từ lần tắt đột ngột
+    }
+  }
+  throw new Error('Không khóa được lượt quét');
 }

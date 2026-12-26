@@ -2,6 +2,9 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { extractOffers, extractPrices, matchesAny, median } from '../src/text.js';
 import { parseHtml, parseGraphql, isRateLimited, markRelevant, metaAds } from '../src/sources/metaAds.js';
+import { mkdtemp, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { lockScan } from '../src/store.js';
 import { analyze } from '../src/analyze.js';
 import { renderReport } from '../src/report.js';
 
@@ -42,7 +45,8 @@ test('báo cáo: lọc nhiễu, escape HTML, không chấm điểm khi thiếu d
   assert.equal(r.adPrice.median, 20e6);
   assert.equal(r.signals[0].level, 'chưa đủ dữ liệu');
   const html = renderReport(r);
-  assert.ok(!html.includes('<script') && !html.includes('Shop <b>'));
+  assert.equal(html.split('<script').length, 2); // chỉ có script của báo cáo
+  assert.ok(!html.includes('<script>x') && !html.includes('Shop <b>'));
 });
 
 const ad = (id, pageId, text, start = '2026-12-01') => ({ id, pageId, page: 'Shop ' + pageId, text, start, platforms: ['FACEBOOK'], media: 'ảnh' });
@@ -123,4 +127,12 @@ test('quét một phần thì không chấm cạnh tranh thấp', () => {
   assert.equal(r.signals[1].level, 'chưa đủ dữ liệu');
   assert.equal(r.signals[0].level, 'tích cực');
   assert.match(renderReport(r), /CHƯA ĐỦ/);
+});
+test('không cho hai lượt quét chạy cùng lúc, khóa cũ thì bỏ qua', async () => {
+  const dir = await mkdtemp(`${tmpdir()}/khoa-`);
+  const unlock = await lockScan(dir);
+  await assert.rejects(lockScan(dir), /lượt quét khác/);
+  await unlock();
+  await writeFile(`${dir}/dang-quet.lock`, '999999999');
+  await (await lockScan(dir))();
 });

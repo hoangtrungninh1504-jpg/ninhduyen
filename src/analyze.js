@@ -6,7 +6,7 @@ export function analyze({ keywords, country, meta, minPrice = 0, now = new Date(
   const ads = meta.ads.filter((a) => a.relevant);
   const pages = new Map();
   for (const a of ads) {
-    const p = pages.get(a.pageId) ?? { name: a.page, likes: a.pageLikes, ads: 0, oldest: a.start, offers: [] };
+    const p = pages.get(a.pageId) ?? { id: a.pageId, name: a.page, likes: a.pageLikes, ads: 0, oldest: a.start, offers: [] };
     p.ads++;
     if (a.start && (!p.oldest || a.start < p.oldest)) p.oldest = a.start;
     p.offers.push(...extractOffers(a.text).filter((x) => x.price >= minPrice).map((x) => ({ ...x, page: a.page, url: a.url })));

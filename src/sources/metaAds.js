@@ -147,7 +147,7 @@ async function openSlice(browser, slice, { country, delay, max, scroll }) {
 
 export async function metaAds(browser, {
   keywords, country, store, max = 2000, delay = 6000, cooldown = 45000, minutes = 20,
-  log = () => {}, open = openSlice, signal = {}, now = Date.now,
+  log = () => {}, onProgress = () => {}, open = openSlice, signal = {}, now = Date.now,
 }) {
   const deadline = now() + minutes * 60000;
   const active = () => now() < deadline && !signal.stop;
@@ -200,9 +200,19 @@ export async function metaAds(browser, {
   const save = () => store.save().catch((e) => log(`Không lưu được dữ liệu: ${e.message}`));
 
   let strikes = 0, netErrors = 0, scrollBlocks = 0, stopped = null, visits = 0, fresh = 0;
+  const started = now();
+  const report = (current) => {
+    const pages = [...tasks.values()].filter((t) => t.s.pageId);
+    onProgress({
+      current, started, deadline, ads: liveAds().filter((a) => matchesAny(a.text, keywords)).length,
+      searches: keywords.map((k) => ({ keyword: k, total: totalOf(k), got: idsOf(k).size })),
+      pagesDone: pages.filter((t) => t.done).length, pagesTotal: pages.length,
+    });
+  };
   while (active() && !stopped) {
     const t = next();
     if (!t) break;
+    report(`${t.s.label}, ${t.s.name}`);
     const { s } = t;
     visits++;
     const r = await open(browser, s, { country, delay, max, scroll: s.scroll && scrollBlocks < 2 });
@@ -238,7 +248,7 @@ export async function metaAds(browser, {
     log(`${s.label} [${s.name}]: ${ids.length}/${total}, thêm ${added} mới (tổng ${liveAds().length})`);
     await pause(r.scrollLimited ? cooldown : delay);
   }
-  await save();
+  if (visits) await save();
   addPages();
   if (!stopped && signal.stop) stopped = 'Người dùng dừng';
   if (!stopped && next()) stopped = 'Hết thời gian quét';
