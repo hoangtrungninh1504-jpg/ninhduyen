@@ -1,4 +1,4 @@
-import { matchesAny } from '../text.js';
+import { matchesAny, normalize } from '../text.js';
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 export const isRateLimited = (s) => s.includes('"code":1675004') || s.includes('Rate limit exceeded');
@@ -58,70 +58,131 @@ export function parseGraphql(body) {
   return ads;
 }
 
-/** Quét một từ khóa. Kết quả 0 chỉ được tin khi không bị giới hạn và lặp lại ở mọi lần thử. */
-async function scanKeyword(browser, { keyword, country, max, delay, log }) {
-  let limited = false;
-  for (let attempt = 1; attempt <= 3; attempt++) {
-    const ctx = await browser.newContext({ locale: 'vi-VN', viewport: { width: 1300, height: 1000 } });
-    try {
-      const page = await ctx.newPage();
-      const found = new Map();
-      let hit = false;
-      page.on('response', async (r) => {
-        if (!r.url().includes('/api/graphql')) return;
-        const body = await r.text().catch(() => '');
-        if (isRateLimited(body)) hit = true;
-        for (const a of parseGraphql(body)) found.set(a.id, a);
-      });
-      const q = new URLSearchParams({
-        active_status: 'active', ad_type: 'all', country, media_type: 'all',
-        search_type: 'keyword_exact_phrase', q: keyword,
-      });
-      await page.goto(`https://www.facebook.com/ads/library/?${q}`, { timeout: 45000 });
-      await page.waitForFunction(
-        () => /ID thư viện|Library ID|Không có quảng cáo nào|No ads match/.test(document.body?.innerText ?? ''),
-        null, { timeout: 15000 }).catch(() => {});
-      await sleep(1000);
-      const first = parseHtml(await page.content());
-      for (const a of first.ads) found.set(a.id, a);
+const DAY = 864e5;
+const isoDay = (t) => new Date(t).toISOString().slice(0, 10);
 
-      if (found.size) {
-        let idle = 0;
-        while (found.size < Math.min(max, first.total ?? max) && idle < 3 && !hit) {
-          const before = found.size;
-          await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
-          await sleep(delay);
-          idle = found.size > before ? 0 : idle + 1;
-        }
-        log(`Facebook "${keyword}": lấy ${found.size}/${first.total ?? '?'}${hit ? ' (bị giới hạn tốc độ)' : ''}`);
-        return { keyword, total: first.total, ads: [...found.values()], limited: hit };
-      }
-      limited ||= hit;
-      log(`Facebook "${keyword}": lần ${attempt} không thấy kết quả${hit ? ' (bị giới hạn tốc độ)' : ''}`);
-    } finally {
-      await ctx.close();
-    }
-    if (attempt < 3) await sleep(delay * 4 * attempt);
+/** Các bộ lọc chia nhỏ một từ khóa. Ngày kết thúc càng lùi về trước thì chỉ còn quảng cáo cũ, nên mỗi lát ra danh sách khác nhau. */
+export function slicesFor(keyword, now = Date.now()) {
+  const out = [{ name: 'tất cả', params: {}, scroll: true }];
+  const until = (d) => ({ 'start_date[max]': isoDay(now - d * DAY) });
+  for (const d of [30, 90, 14, 180, 60, 365]) out.push({ name: `có từ trước ${d} ngày`, params: until(d) });
+  for (const m of ['image', 'video']) {
+    out.push({ name: m, params: { media_type: m } });
+    for (const d of [30, 90]) out.push({ name: `${m}, trước ${d} ngày`, params: { media_type: m, ...until(d) } });
   }
-  return { keyword, total: limited ? null : 0, ads: [], limited };
+  for (const p of ['instagram', 'messenger', 'audience_network', 'threads']) out.push({ name: p, params: { 'publisher_platforms[0]': p } });
+  return out.map((s) => ({ ...s, key: `kw|${normalize(keyword)}|${s.name}`, params: { search_type: 'keyword_exact_phrase', q: keyword, ...s.params } }));
 }
 
-export async function metaAds(browser, { keywords, country, max = 300, delay = 4000, log = () => {} }) {
-  const searches = [];
-  const ads = new Map();
-  for (const keyword of keywords) {
-    const r = await scanKeyword(browser, { keyword, country, max, delay, log });
-    for (const a of r.ads) ads.set(a.id, a);
-    searches.push({ keyword, total: r.total, got: r.ads.length, limited: r.limited });
-    if (r.limited && !r.ads.length) break; // đang bị giới hạn thì dừng, không gọi dồn thêm
-    await sleep(delay);
+export const isRelevant = (a, keywords) => matchesAny(`${a.page}\n${a.text}`, keywords);
+
+/** Quảng cáo đúng sản phẩm: khớp nguyên cụm từ khóa, hoặc thuộc page đã có quảng cáo khớp và có nhắc phần đầu từ khóa (vd "máy rửa bát"). */
+export function markRelevant(ads, keywords) {
+  const pages = new Set(ads.filter((a) => isRelevant(a, keywords)).map((a) => a.pageId));
+  const cores = keywords.map((k) => k.trim().split(/\s+/)).filter((w) => w.length >= 4).map((w) => w.slice(0, 3).join(' '));
+  return ads.map((a) => ({ ...a, relevant: isRelevant(a, keywords) || (pages.has(a.pageId) && matchesAny(a.text, cores)) }));
+}
+
+/** Mở một trang kết quả. total = null nghĩa là không đọc được, khác với 0 kết quả. */
+async function openSlice(browser, slice, { country, delay, max }) {
+  const ctx = await browser.newContext({ locale: 'vi-VN', viewport: { width: 1300, height: 1000 } });
+  try {
+    const page = await ctx.newPage();
+    const found = new Map();
+    let limited = false; // chỉ tính lỗi của truy vấn kết quả, không tính các truy vấn phụ của giao diện
+    page.on('response', async (r) => {
+      if (!r.url().includes('/api/graphql')) return;
+      const body = await r.text().catch(() => '');
+      if (isRateLimited(body)) limited ||= (r.request().headers()['x-fb-friendly-name'] ?? '').includes('Search');
+      else for (const a of parseGraphql(body)) found.set(a.id, a);
+    });
+    const q = new URLSearchParams({ active_status: 'active', ad_type: 'all', country, media_type: 'all', ...slice.params });
+    await page.goto(`https://www.facebook.com/ads/library/?${q}`, { timeout: 45000 });
+    await page.waitForFunction(
+      () => /ID thư viện|Library ID|Không có quảng cáo nào|No ads match/.test(document.body?.innerText ?? ''),
+      null, { timeout: 15000 }).catch(() => {});
+    const first = parseHtml(await page.content());
+    for (const a of first.ads) found.set(a.id, a);
+    let idle = 0;
+    while (slice.scroll && found.size && found.size < Math.min(max, first.total ?? max) && idle < 3 && !limited) {
+      const before = found.size;
+      await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
+      for (let t = 0; t < delay && !limited; t += 250) await sleep(250);
+      idle = found.size > before ? 0 : idle + 1;
+    }
+    return { total: first.total, ads: [...found.values()], limited };
+  } finally {
+    await ctx.close(); // đóng ngay để trang không tự gọi lại khi đang bị giới hạn
   }
-  const all = [...ads.values()];
-  const complete = searches.length === keywords.length &&
-    searches.every((s) => !s.limited && s.total !== null && s.got >= s.total);
+}
+
+export async function metaAds(browser, {
+  keywords, country, store, max = 2000, delay = 6000, cooldown = 45000, minutes = 20, log = () => {}, open = openSlice,
+}) {
+  const deadline = Date.now() + minutes * 60000;
+  const inTime = () => Date.now() < deadline;
+  let strikes = 0, stopped = null;
+
+  const visit = async (slice) => {
+    const old = store.slices[slice.key];
+    if (old && Date.now() - new Date(old.at) < DAY && (old.got >= old.total || !slice.scroll)) return old; // đã quét trong 24 giờ
+    for (let attempt = 1; attempt <= 3 && inTime() && !stopped; attempt++) {
+      let r;
+      try { r = await open(browser, slice, { country, delay, max }); }
+      catch (e) { log(`Lỗi mở trang: ${e.message.split('\n')[0]}`); r = { total: null, ads: [], limited: false }; }
+      const fresh = store.add(r.ads);
+      const bad = r.total === null || (r.total === 0 && !old && slice.scroll && attempt < 3);
+      if (!bad) {
+        const res = { total: r.total, got: r.ads.length, ids: r.ads.map((a) => a.id), at: new Date().toISOString() };
+        // Lần này thấy ít hơn lần trước thì vẫn giữ các ID đã biết.
+        if (old) res.ids = [...new Set([...old.ids, ...res.ids])];
+        store.slices[slice.key] = res;
+        await store.save();
+        log(`${slice.label ?? slice.params.q} [${slice.name}]: ${r.ads.length}/${r.total}, thêm ${fresh} mới`);
+      }
+      if (r.limited || bad) {
+        strikes++;
+        if (strikes >= 6) { stopped = 'Facebook giới hạn liên tục'; break; }
+        const wait = Math.min(cooldown * 2 ** Math.min(strikes - 1, 2), Math.max(0, deadline - Date.now()));
+        log(`Facebook báo quá nhanh hoặc không trả kết quả, nghỉ ${Math.round(wait / 1000)} giây`);
+        await sleep(wait);
+      } else {
+        strikes = 0;
+        await sleep(delay);
+      }
+      if (!bad) return store.slices[slice.key];
+    }
+    return null;
+  };
+
+  const seen = new Map(keywords.map((k) => [k, { total: null, ids: new Set() }]));
+  for (const k of keywords) {
+    const s = seen.get(k);
+    for (const slice of slicesFor(k)) {
+      if (stopped || !inTime()) break;
+      const r = await visit(slice);
+      if (!r) continue;
+      r.ids.forEach((id) => s.ids.add(id));
+      if (slice.scroll) s.total = r.total;
+      if (s.total !== null && s.ids.size >= Math.min(s.total, max)) break; // đã đủ, không cần chia thêm
+    }
+  }
+
+  // Quét tiếp từng page bán đúng sản phẩm để bắt quảng cáo không ghi nguyên cụm từ khóa.
+  const current = () => Object.values(store.ads).filter((a) => Date.now() - new Date(a.lastSeen) < 3 * DAY);
+  const targets = new Map(current().filter((a) => isRelevant(a, keywords)).map((a) => [a.pageId, a.page]));
+  let pagesDone = 0;
+  for (const [id, page] of targets) {
+    if (stopped || !inTime()) break;
+    if (await visit({ key: `page|${id}`, name: 'cả page', label: page, scroll: false, params: { search_type: 'page', view_all_page_id: id } })) pagesDone++;
+  }
+  if (!stopped && !inTime()) stopped = 'Hết thời gian quét';
+
+  const searches = keywords.map((k) => ({ keyword: k, total: seen.get(k).total, got: seen.get(k).ids.size }));
+  const ads = markRelevant(current(), keywords);
+  const complete = !stopped && pagesDone === targets.size && searches.every((s) => s.total !== null && s.got >= s.total);
   return {
-    status: all.length ? (complete ? 'ok' : 'partial') : searches.some((s) => s.limited) ? 'blocked' : 'empty',
-    searches,
-    ads: all.map((a) => ({ ...a, relevant: matchesAny(a.text + ' ' + a.page, keywords) })),
+    status: complete ? (ads.some((a) => a.relevant) ? 'ok' : 'empty') : ads.length ? 'partial' : 'blocked',
+    stopped, searches, pagesDone, pagesTotal: targets.size, ads,
   };
 }

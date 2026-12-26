@@ -2,7 +2,7 @@ import { extractOffers, median } from './text.js';
 
 const days = (from, now) => Math.floor((now - new Date(from)) / 864e5);
 
-export function analyze({ keywords, country, meta, tiki, minPrice = 0, now = new Date() }) {
+export function analyze({ keywords, country, meta, minPrice = 0, now = new Date() }) {
   const ads = meta.ads.filter((a) => a.relevant);
   const pages = new Map();
   for (const a of ads) {
@@ -18,24 +18,20 @@ export function analyze({ keywords, country, meta, tiki, minPrice = 0, now = new
   // Mỗi page chỉ tính một lần cho mỗi mức giá.
   const offers = ranked.flatMap((p) => [...new Map(p.offers.map((o) => [o.price, o])).values()]);
 
-  const products = tiki.products.filter((p) => p.relevant);
-  const shopPrices = products.map((p) => p.price).filter(Boolean);
-  const reviews = products.reduce((n, p) => n + p.reviews, 0);
-  const rating = reviews ? products.reduce((n, p) => n + (p.rating ?? 0) * p.reviews, 0) / reviews : null;
   const range = (xs) => (xs.length ? { min: Math.min(...xs), median: median(xs), max: Math.max(...xs), n: xs.length } : null);
 
   const r = {
-    keywords, country, date: now.toISOString().slice(0, 10), minPrice, meta, tiki,
-    ads, pages: ranked, longRunning, recent, products, reviews, rating,
-    adPrice: range(offers.map((o) => o.price)), offers, shopPrice: range(shopPrices),
-    noise: meta.ads.length - ads.length,
+    keywords, country, date: now.toISOString().slice(0, 10), minPrice, meta,
+    ads, pages: ranked, longRunning, recent,
+    adPrice: range(offers.map((o) => o.price)), offers,
+    
   };
   r.signals = signals(r);
   return r;
 }
 
 // Mỗi tín hiệu kèm số liệu. Thiếu dữ liệu thì ghi "chưa đủ dữ liệu", không tự cho điểm.
-function signals({ tiki, ads, pages, longRunning, recent, products, reviews, rating }) {
+function signals({ ads, pages, longRunning, recent }) {
   const none = (name, why) => ({ name, level: 'chưa đủ dữ liệu', evidence: why });
   const out = [];
   if (ads.length < 5) out.push(none('Nhu cầu', `Chỉ có ${ads.length} quảng cáo liên quan`));
@@ -50,8 +46,6 @@ function signals({ tiki, ads, pages, longRunning, recent, products, reviews, rat
     out.push({ name: 'Cạnh tranh', level: pages.length >= 40 ? 'cao' : pages.length >= 10 ? 'trung bình' : 'thấp',
       evidence: `${pages.length} page đang chạy; 3 page lớn nhất chiếm ${Math.round(top3 * 100)}% quảng cáo` });
   }
-  out.push(reviews >= 10
-    ? { name: 'Khách hàng', level: rating >= 4.5 ? 'hài lòng' : rating >= 4 ? 'khá' : 'nhiều phàn nàn', evidence: `${rating.toFixed(1)}/5 từ ${reviews} đánh giá` }
-    : none('Khách hàng', tiki.status === 'blocked' || tiki.status === 'error' ? 'Chưa lấy được dữ liệu từ sàn' : `Chỉ có ${reviews} đánh giá trên ${products.length} sản phẩm đúng loại`));
+  out.push(none('Khách hàng', 'Chưa có nguồn đánh giá'));
   return out;
 }

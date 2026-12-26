@@ -7,14 +7,15 @@ const job = { running: false, logs: [], id: null };
 const HOME = `<!DOCTYPE html><html lang="vi"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Nghiên cứu sản phẩm</title>
 <style>body{font:16px/1.5 system-ui,sans-serif;max-width:560px;margin:40px auto;padding:0 16px;color:#1c2430}label{display:block;margin:16px 0 4px;font-weight:600}
 input{width:100%;box-sizing:border-box;font:inherit;padding:10px;border:1px solid #8a94a3;border-radius:6px}button{margin-top:20px;font:inherit;font-weight:600;padding:10px 20px;border:0;border-radius:6px;background:#0b5cad;color:#fff}button:disabled{opacity:.5}pre{white-space:pre-wrap}</style>
-<h1>Nghiên cứu sản phẩm</h1><form><label for="k">Từ khóa, cách nhau bằng dấu phẩy</label><input id="k" required value="máy rửa bát công nghiệp, máy rửa chén công nghiệp">
+<h1>Nghiên cứu sản phẩm</h1><form><label for="k">Từ khóa, cách nhau bằng dấu phẩy</label><input id="k" required value="máy rửa bát công nghiệp, máy rửa chén công nghiệp, máy rửa bát nhà hàng, máy rửa bát siêu âm">
 <label for="c">Mã quốc gia</label><input id="c" value="VN" pattern="[A-Za-z]{2}" required><label for="p">Bỏ qua giá dưới (đồng)</label><input id="p" type="number" min="0" value="5000000">
+<label for="m">Quét tối đa (phút)</label><input id="m" type="number" min="1" max="180" value="20">
 <button>Tạo báo cáo</button></form><pre id="l" aria-live="polite"></pre><p id="r"></p><script>
 const $=i=>document.getElementById(i),b=document.querySelector('button');
 async function poll(){const j=await(await fetch('/api/job')).json();$('l').textContent=j.logs.join('\\n');b.disabled=j.running;if(j.running)return setTimeout(poll,1500);
 if(j.id){const a=document.createElement('a');a.href='/bao-cao/'+j.id;a.textContent='Mở báo cáo';$('r').replaceChildren(a)}}
 document.querySelector('form').onsubmit=async e=>{e.preventDefault();$('r').replaceChildren();b.disabled=true;
-const x=await fetch('/api/job',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({keywords:$('k').value,country:$('c').value,minPrice:$('p').value})});
+const x=await fetch('/api/job',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({keywords:$('k').value,country:$('c').value,minPrice:$('p').value,minutes:$('m').value})});
 if(!x.ok){$('l').textContent=await x.text();b.disabled=false;return}poll()};poll()</script></html>`;
 
 const send = (res, code, type, body) => res.writeHead(code, { 'content-type': `${type}; charset=utf-8` }).end(body);
@@ -36,7 +37,7 @@ export const server = http.createServer(async (req, res) => {
       if (!keywords.length || !/^[A-Z]{2}$/.test(country)) return send(res, 400, 'text/plain', 'Thiếu từ khóa hoặc sai mã quốc gia');
       if (job.running) return send(res, 409, 'text/plain', 'Đang chạy một báo cáo khác');
       Object.assign(job, { running: true, logs: ['Đang quét, có thể mất vài phút...'], id: null });
-      run({ keywords, country, minPrice: Number(d.minPrice) || 0, log: (s) => job.logs.push(s) })
+      run({ keywords, country, minPrice: Number(d.minPrice) || 0, minutes: Math.min(180, Number(d.minutes) || 20), log: (s) => job.logs.push(s) })
         .then((r) => { job.id = r.id; }, (e) => job.logs.push(`Lỗi: ${e.message}`))
         .finally(() => { job.running = false; });
       return send(res, 202, 'text/plain', 'OK');

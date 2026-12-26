@@ -1,6 +1,6 @@
 # Nghiên cứu sản phẩm
 
-Nhập từ khóa và quốc gia, app quét quảng cáo đang chạy trên Facebook/Instagram (Meta Ad Library), sản phẩm trên Tiki rồi tạo báo cáo.
+Nhập từ khóa và quốc gia, app quét quảng cáo đang chạy trên Facebook/Instagram (Meta Ad Library) rồi tạo báo cáo.
 
 ## Cài đặt (Windows hoặc Mac)
 
@@ -21,5 +21,6 @@ Mở http://localhost:3000. Báo cáo lưu trong thư mục `data/` (HTML để 
 ## Giới hạn
 
 - Nên nhập nhiều cách gọi của sản phẩm ("bát", "chén"). Quảng cáo chỉ nhắc sản phẩm trong hình hoặc video có thể bị sót.
-- Khi Facebook giới hạn tốc độ hoặc Tiki chặn, app dừng nguồn đó và ghi rõ trong báo cáo. Hãy đợi rồi chạy lại.
+- App chia nhỏ tìm kiếm theo ngày, loại và nền tảng, rồi quét từng page bán hàng. Bị giới hạn tốc độ thì app nghỉ, bị liên tục thì dừng.
+- Dữ liệu cộng dồn trong `data/kho-<quốc gia>.json`. Chạy lại cùng từ khóa sẽ quét tiếp phần còn thiếu. Báo cáo chỉ tính quảng cáo thấy đang chạy trong 3 ngày gần nhất.
 - Đặt biến môi trường `HIEN_TRINH_DUYET=1` để nhìn thấy trình duyệt khi chạy.

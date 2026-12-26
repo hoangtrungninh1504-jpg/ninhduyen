@@ -1,8 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { extractOffers, extractPrices, matchesAny, median } from '../src/text.js';
-import { parseHtml, parseGraphql, isRateLimited } from '../src/sources/metaAds.js';
-import { parseSearch } from '../src/sources/tiki.js';
+import { parseHtml, parseGraphql, isRateLimited, markRelevant, metaAds } from '../src/sources/metaAds.js';
 import { analyze } from '../src/analyze.js';
 import { renderReport } from '../src/report.js';
 
@@ -38,14 +37,35 @@ test('đọc trang và GraphQL của Ad Library', () => {
 test('báo cáo: lọc nhiễu, escape HTML, không chấm điểm khi thiếu dữ liệu', () => {
   const { ads } = parseHtml(`<script type="application/json">${JSON.stringify({ search_results_connection: { count: 2, e: [raw('1', 'Máy rửa bát công nghiệp <script>x</script> giá 20 triệu'.replaceAll('</', '<\\/')), raw('2', 'thuốc trừ sâu')] } })}</script>`);
   const meta = { status: 'partial', searches: [{ keyword: kw[0], total: null, got: 2 }], ads: ads.map((a) => ({ ...a, relevant: matchesAny(a.text, kw) })) };
-  const tiki = { status: 'ok', products: parseSearch({ data: [{ id: 1, name: 'Máy rửa bát công nghiệp X', price: 7e7, review_count: 0, rating_average: 0 }, { id: 2, name: 'Máy rửa bát Bosch', price: 2e7 }] }, kw) };
-  const r = analyze({ keywords: kw, country: 'VN', meta, tiki });
+  const r = analyze({ keywords: kw, country: 'VN', meta });
   assert.equal(r.ads.length, 1);
-  assert.equal(r.products.length, 1);
   assert.equal(r.adPrice.median, 20e6);
   assert.equal(r.signals[0].level, 'chưa đủ dữ liệu');
-  const blocked = analyze({ keywords: kw, country: 'VN', meta, tiki: { status: 'blocked', products: [] } });
-  assert.match(renderReport(blocked), /chưa lấy được dữ liệu/);
   const html = renderReport(r);
   assert.ok(!html.includes('<script') && !html.includes('Shop <b>'));
+});
+
+const ad = (id, pageId, text) => ({ id, pageId, page: 'Shop ' + pageId, text, start: '2026-12-01', media: 'ảnh' });
+const fakeStore = () => ({ ads: {}, slices: {}, add(xs) { for (const a of xs) this.ads[a.id] = { ...a, lastSeen: new Date().toISOString() }; return xs.length; }, async save() {} });
+test('chỉ nới lỏng từ khóa cho page đã bán đúng sản phẩm', () => {
+  const r = markRelevant([ad('1', 'A', 'Máy rửa bát công nghiệp'), ad('2', 'A', 'máy rửa bát băng chuyền'), ad('3', 'A', 'nồi phở'), ad('4', 'B', 'máy rửa bát Bosch')], kw);
+  assert.deepEqual(r.map((a) => a.relevant), [true, true, false, false]);
+});
+test('quét chia nhỏ gom đủ, thử lại khi 0 giả, rồi quét page', async () => {
+  let n = 0;
+  const open = async (_, s) => {
+    if (n++ === 0) return { total: 0, ads: [], limited: false };
+    if (s.key.startsWith('page|')) return { total: 1, ads: [ad('9', 'A', 'máy rửa bát băng chuyền')], limited: false };
+    return s.scroll ? { total: 2, ads: [ad('1', 'A', kw[0])], limited: true } : { total: 1, ads: [ad('2', 'A', kw[0])], limited: false };
+  };
+  const r = await metaAds(null, { keywords: kw, country: 'VN', store: fakeStore(), delay: 0, cooldown: 0, open });
+  assert.equal(r.status, 'ok');
+  assert.deepEqual(r.ads.map((a) => a.id).sort(), ['1', '2', '9']);
+});
+test('dừng khi bị giới hạn liên tục và không báo là 0 quảng cáo', async () => {
+  let n = 0;
+  const r = await metaAds(null, { keywords: kw, country: 'VN', store: fakeStore(), delay: 0, cooldown: 0, open: async () => (n++, { total: null, ads: [], limited: true }) });
+  assert.equal(r.status, 'blocked');
+  assert.equal(r.searches[0].total, null);
+  assert.equal(n, 6);
 });
