@@ -18,6 +18,33 @@ npm start
 
 Mở http://localhost:3000. Báo cáo lưu trong thư mục `data/` (HTML để xem, JSON để xử lý tiếp).
 
+## TikTok
+
+App dùng [yt-dlp](https://github.com/yt-dlp/yt-dlp/releases/latest) để đọc video của kênh. Tạo thư mục `bin` cạnh file `package.json`, rồi tải về để vào đó:
+
+- Windows: tải `yt-dlp.exe`, đặt vào `bin/yt-dlp.exe`
+- Mac: tải `yt-dlp_macos`, đổi tên thành `bin/yt-dlp`, rồi chạy lệnh dưới
+
+```bash
+chmod +x bin/yt-dlp
+```
+
+Kiểm tra trên Mac (hiện ra số phiên bản là được):
+
+```bash
+bin/yt-dlp --version
+```
+
+Nếu Mac chặn, mở System Settings, Privacy & Security, bấm Open Anyway rồi chạy lại lệnh trên. Trên Windows, kiểm tra bằng:
+
+```bash
+bin\yt-dlp.exe --version
+```
+
+Kênh đến từ ba nơi: anh tự nhập, kênh ghi trong quảng cáo Facebook đã quét, và tìm theo từ khóa. Tìm theo từ khóa sẽ mở một cửa sổ TikTok để anh tự đăng nhập, nên dùng tài khoản phụ. Phiên đăng nhập lưu ở `data/tiktok-trinh-duyet`, đừng gửi thư mục này cho ai.
+
+Quảng cáo TikTok ở Việt Nam không có thư viện công khai đầy đủ nên app chưa lấy. Muốn dùng lại video của người khác thì cần xin phép chủ video.
+
 ## Giới hạn
 
 - Nên nhập nhiều cách gọi của sản phẩm ("bát", "chén"). Quảng cáo chỉ nhắc sản phẩm trong hình hoặc video có thể bị sót.

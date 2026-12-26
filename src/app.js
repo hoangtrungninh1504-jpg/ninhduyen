@@ -21,11 +21,12 @@ label{display:block;font-size:12.5px;font-weight:600;color:var(--soft);margin-bo
 .ad{padding:12px 16px;border-top:1px solid var(--line)}.ad:first-of-type{border-top:0}.ad>p{white-space:pre-line;overflow-wrap:anywhere;margin-top:4px;max-width:90ch}
 .ads td:nth-child(2) p{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;max-width:70ch;overflow-wrap:anywhere}.ads td:first-child{width:26%;font-weight:500}.tools{display:flex;flex-wrap:wrap;gap:10px;align-items:center;padding:12px 16px;border-bottom:1px solid var(--line)}.tools input{flex:1 1 220px;min-width:0}
 .sig>div{display:grid;gap:2px;padding:11px 16px;border-top:1px solid var(--line)}.sig>div:first-child{border-top:0}.sig .head{gap:4px 12px}
+.tt{grid-template-columns:minmax(0,3fr) minmax(0,3fr) 120px auto}.tt .check{grid-column:1/-1;display:flex;gap:8px;align-items:center;margin:0;font-size:14px;font-weight:500;color:var(--ink)}.tt .check input{width:16px;height:16px;accent-color:var(--fill)}#tlive:empty,#terr:empty,#err:empty{display:none}.vids td:nth-child(1){width:auto;font-weight:400}.vids td:first-child p{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere;max-width:70ch}.vids td:nth-child(2) p{max-width:none}.plist button small.bad{color:var(--bad)}
 .empty{padding:44px 20px;text-align:center;display:grid;gap:14px;justify-items:center;color:var(--soft)}
 #demo{grid-column:1/-1;background:var(--card);padding:7px 20px;border-bottom:1px solid var(--line)}body.demo{grid-template-rows:auto minmax(0,1fr)}
 @media(max-width:1050px){.t2{grid-template-columns:minmax(0,1fr)}}
-@media(max-width:860px){body{grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr) auto}body.demo{grid-template-rows:auto minmax(0,1fr) auto}#side{order:3;flex-direction:row;justify-content:space-around;gap:0;padding:4px;border:0;border-top:1px solid var(--line)}.brand,.grow,#theme,#mini{display:none}#side nav a{flex-direction:column;gap:2px;padding:6px 8px;font-size:12px}#side nav a[aria-current]{box-shadow:inset 0 2px 0 var(--accent)}
-#main{padding:16px 14px 28px}form{grid-template-columns:1fr 1fr 1fr}form>div:first-child,form .btn{grid-column:1/-1}.stats,.phases{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.phase{padding:12px}.phase .pill{display:none}.stat{grid-template-columns:1fr;gap:6px;padding:12px}.stat>span{grid-row:auto;width:34px;height:34px}.stat b{font-size:24px}.split{grid-template-columns:minmax(0,1fr)}.plist>div{max-height:240px}
+@media(max-width:860px){body{grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr) auto}body.demo{grid-template-rows:auto minmax(0,1fr) auto}#side{order:3;flex-direction:row;justify-content:space-around;gap:0;padding:4px;border:0;border-top:1px solid var(--line)}.brand,.grow,#theme,#mini{display:none}#side nav a{flex-direction:column;gap:2px;padding:6px 4px;font-size:11.5px}#side nav a[aria-current]{box-shadow:inset 0 2px 0 var(--accent)}
+#main{padding:16px 14px 28px}form,.tt{grid-template-columns:1fr 1fr 1fr}.tt>div{grid-column:1/-1}.vids td:nth-child(2){display:inline-block!important}form>div:first-child,form .btn{grid-column:1/-1}.stats,.phases{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.phase{padding:12px}.phase .pill{display:none}.stat{grid-template-columns:1fr;gap:6px;padding:12px}.stat>span{grid-row:auto;width:34px;height:34px}.stat b{font-size:24px}.split{grid-template-columns:minmax(0,1fr)}.plist>div{max-height:240px}
 .bars>div{grid-template-columns:1fr auto;gap:4px 12px}.bars .track{grid-column:1/-1;grid-row:2}.steps th:nth-child(2),.steps td:nth-child(2){display:none}.ads thead{display:none}.ads tr{display:block;padding:10px 0;border-bottom:1px solid var(--line)}.ads td{display:inline-block;border:0;padding:2px 14px;width:auto!important}.ads td:nth-child(-n+2){display:block}}`;
 
 /* Chạy trong trình duyệt. Dữ liệu lấy từ quảng cáo chỉ được đưa vào bằng textContent. */
@@ -93,7 +94,7 @@ function client(ICONS) {
       e.preventDefault(); $('#go').disabled = true; $('#err').textContent = '';
       const r = await post('/api/job', { keywords: $('#k').value, country: $('#c').value, minPrice: $('#p').value, minutes: $('#m').value }).catch(() => null);
       if (!r?.ok) { $('#err').textContent = r ? await r.text() : 'Không kết nối được với app.'; $('#go').disabled = false; return; }
-      poll();
+      job = { kind: 'facebook', running: true, logs: [] }; poll();
     };
     show(false, title('Quét sản phẩm', 'Từ khóa tìm ra page bán hàng, rồi app đọc quảng cáo của từng page.', el('span', { id: 'state' })), el('section', { className: 'card' }, form), el('p', { id: 'err', className: 'bad', role: 'alert' }), el('div', { id: 'phases', className: 'phases' }), el('div', { id: 'work', className: 't2' }));
     drawJob();
@@ -101,11 +102,11 @@ function client(ICONS) {
 
   function drawJob() {
     if (!$('#phases')) return;
-    const j = job ?? { logs: [] }, p = j.progress, steps = p?.steps ?? [];
-    $('#go').disabled = Boolean(j.running); $('#err').textContent = j.error ?? '';
+    const j = job?.kind === 'tiktok' ? { logs: [] } : job ?? { logs: [] }, p = j.progress, steps = p?.steps ?? [];
+    $('#go').disabled = Boolean(job?.running); $('#err').textContent = j.error ?? '';
     const left = p ? Math.max(0, Math.ceil((p.deadline - Date.now()) / 6e4)) : 0;
     $('#state').className = 'acts';
-    $('#state').replaceChildren(...[j.running && pill('run', j.stopping ? 'Đang dừng' : `Đang quét, còn tối đa ${left} phút`), j.running && Object.assign(btn('Dừng và xem', 'stop', 'stop', () => { post('/api/stop', {}); j.stopping = true; drawJob(); }), { disabled: j.stopping }), !j.running && j.id && pill('good', 'Đã quét xong'), !j.running && j.id && btn('Mở báo cáo', 'file', 'main', go(`#/bao-cao/${j.id}`))].filter(Boolean));
+    $('#state').replaceChildren(...[job?.running && job.kind === 'tiktok' && el('a', { href: '#/tiktok' }, 'Đang quét TikTok, chờ xong mới quét được'), j.running && pill('run', j.stopping ? 'Đang dừng' : `Đang quét, còn tối đa ${left} phút`), j.running && Object.assign(btn('Dừng và xem', 'stop', 'stop', () => { post('/api/stop', {}); j.stopping = true; drawJob(); }), { disabled: j.stopping }), !j.running && j.id && pill('good', 'Đã quét xong'), !j.running && j.id && btn('Mở báo cáo', 'file', 'main', go(`#/bao-cao/${j.id}`))].filter(Boolean));
     $('#phases').replaceChildren(...['main', 'related', 'page', 'inside'].map((k) => {
       const s = steps.filter((x) => x.kind === k), d = s.filter((x) => x.state === 'done' || x.state === 'fail').length, now = s.some((x) => x.state === 'run'), [name, icon, tone] = KIND[k];
       return el('div', { className: `card phase ${tone}${now ? ' now' : ''}` }, el('div', {}, ic(icon), name, s.length ? pill(now ? 'run' : d === s.length ? 'good' : 'off', now ? 'Đang chạy' : d === s.length ? 'Xong' : 'Chờ') : null), el('b', {}, n(d), el('small', {}, ` / ${s.length}`)), track(d, s.length));
@@ -127,10 +128,11 @@ function client(ICONS) {
     try {
       const was = job?.running; job = await get('/api/job');
       const p = job.progress, s = p?.steps ?? [], d = s.filter((x) => x.state === 'done' || x.state === 'fail').length;
-      $('#mini').className = job.running ? 'on' : '';
-      $('#mini').replaceChildren(job.running ? pill('run', 'Đang quét') : pill('off', 'Sẵn sàng quét'), ...(job.running ? [track(d, s.length), el('span', { className: 'soft small' }, `${n(p?.ads ?? 0)} quảng cáo, ${d}/${s.length} bước`)] : []));
-      if (was && !job.running) reports = null;
+      $('#mini').className = job.running ? 'on' : ''; $('#mini').href = job.kind === 'tiktok' ? '#/tiktok' : '#/quet';
+      $('#mini').replaceChildren(job.running ? pill('run', 'Đang quét') : pill('off', 'Sẵn sàng quét'), ...(job.running ? [track(d, s.length), el('span', { className: 'soft small' }, `${n(p?.ads ?? 0)} ${job.kind === 'tiktok' ? 'video' : 'quảng cáo'}, ${d}/${s.length} bước`)] : []));
+      if (was && !job.running) { reports = null; if (location.hash.startsWith('#/tiktok') && job.kind === 'tiktok') route(); }
       if (document.activeElement?.closest?.('#work')?.id !== 'work' || document.activeElement.tagName !== 'SELECT') drawJob();
+      drawTiktokJob();
       if (job.running) timer = setTimeout(poll, 1500);
     } catch { $('#mini').className = ''; $('#mini').replaceChildren(pill('bad', 'Mất kết nối với app')); timer = setTimeout(poll, 4000); }
   }
@@ -174,6 +176,56 @@ function client(ICONS) {
     show(false, title('Quảng cáo', 'Lọc và đọc mọi quảng cáo đúng sản phẩm.', picker(all, r, 'quang-cao')), el('section', { className: 'card' }, el('div', { className: 'tools' }, q, type, age, sort, count), body));
   }
 
+  /* TikTok */
+  const SRC = 'https://www.tiktok.com/@';
+  const big = (x) => (x == null ? '–' : x >= 1e6 ? `${(x / 1e6).toLocaleString('vi-VN', { maximumFractionDigits: 1 })} tr` : x >= 1e4 ? `${Math.round(x / 1e3)}k` : n(x));
+  const pct = (x) => (x == null ? '–' : `${(x * 100).toLocaleString('vi-VN', { maximumFractionDigits: 1 })}%`);
+  async function tiktokView() {
+    const r = await get('/api/tiktok');
+    const kw = el('input', { id: 'tk', required: true, value: r?.keywords.join(', ') ?? 'máy rửa bát công nghiệp, máy rửa chén công nghiệp' });
+    const ch = el('input', { id: 'tc', placeholder: '@kenh1, @kenh2 hoặc dán link kênh' });
+    const lim = el('input', { id: 'tl', type: 'number', min: 1, max: 1000, value: r?.limit ?? 100, required: true });
+    const br = el('input', { id: 'tb', type: 'checkbox' });
+    const form = el('form', { className: 'pad tt' }, el('div', {}, el('label', { htmlFor: 'tk' }, 'Từ khóa sản phẩm'), kw), el('div', {}, el('label', { htmlFor: 'tc' }, 'Thêm kênh TikTok'), ch), el('div', {}, el('label', { htmlFor: 'tl' }, 'Video mỗi kênh'), lim), el('button', { id: 'tgo', className: 'btn main' }, ic('play'), 'Quét TikTok'),
+      el('label', { className: 'check' }, br, 'Tìm thêm kênh mới theo từ khóa (mở cửa sổ TikTok để anh đăng nhập)'),
+      el('p', { className: 'soft small' }, 'App tự lấy kênh mà các page ghi trong quảng cáo Facebook, cùng các kênh đã biết từ lần trước.'));
+    form.onsubmit = async (e) => {
+      e.preventDefault(); $('#tgo').disabled = true; $('#terr').textContent = '';
+      const x = await post('/api/tiktok', { keywords: kw.value, channels: ch.value, limit: lim.value, useBrowser: br.checked }).catch(() => null);
+      if (!x?.ok) { $('#terr').textContent = x ? await x.text() : 'Không kết nối được với app.'; $('#tgo').disabled = false; return; }
+      job = { kind: 'tiktok', running: true, logs: [] }; poll();
+    };
+    const parts = [title('TikTok', r ? `Quét lúc ${when(r.date)}, ${n(r.read)} video đã đọc.` : 'Xem kênh nào đang làm nội dung về sản phẩm và video nào được xem nhiều.', el('span', { id: 'tstate', className: 'acts' })), el('section', { className: 'card' }, form), el('p', { id: 'terr', className: 'bad', role: 'alert' }), el('div', { id: 'tlive' })];
+    if (r) {
+      const views = r.videos.reduce((a, v) => a + (v.views ?? 0), 0), rates = r.videos.filter((v) => v.views >= 1000).map((v) => v.rate).sort((a, b) => a - b), mid = rates.length ? rates[rates.length >> 1] : null, active = r.channels.filter((c) => c.relevant);
+      const notes = [r.stopped && `Lượt quét dừng vì: ${r.stopped.toLowerCase()}.`, r.searchError && `Tìm kênh mới không chạy được: ${r.searchError}.`, !r.usedSearch && 'Chưa tìm kênh mới trên TikTok, nên có thể còn nhiều kênh khác.', r.channels.some((c) => !c.read) && `${r.channels.filter((c) => !c.read).length} kênh chưa đọc được.`, r.channels.some((c) => c.capped) && `Mỗi kênh chỉ đọc ${r.limit} video mới nhất.`].filter(Boolean);
+      let handle = '';
+      const sort = el('select', { ariaLabel: 'Sắp xếp video' }, [['views', 'Nhiều lượt xem nhất'], ['rate', 'Tương tác cao nhất'], ['date', 'Mới nhất']].map(([v, t]) => el('option', { value: v }, t)));
+      const q = el('input', { type: 'search', placeholder: 'Tìm trong nội dung video', ariaLabel: 'Tìm video' }), body = el('div'), cnt = el('span', { className: 'soft', role: 'status' }), chans = el('div');
+      const draw = () => {
+        const t = q.value.trim().toLowerCase(), key = sort.value;
+        const xs = r.videos.filter((v) => (!handle || v.handle === handle) && (!t || v.text.normalize('NFKC').toLowerCase().includes(t)) && (key !== 'rate' || v.views >= 1000)).sort((a, b) => (key === 'date' ? (b.date ?? '').localeCompare(a.date ?? '') : (b[key] ?? 0) - (a[key] ?? 0)));
+        cnt.replaceChildren(el('span', { className: 'num t-ad' }, n(xs.length)), ` / ${r.videos.length} video`, key === 'rate' ? ', chỉ xét từ 1.000 lượt xem' : '');
+        for (const b of chans.children) b.setAttribute('aria-pressed', b.dataset.id === handle);
+        body.replaceChildren(xs.length ? table('ads vids', [['Nội dung'], ['Lượt xem', 'n'], ['Tương tác', 'n'], ['Lưu', 'n'], ['Ngày đăng', 'n'], ['']], xs.slice(0, 300).map((v) => el('tr', {}, el('td', {}, el('p', { title: v.text }, v.text || 'Không có mô tả'), el('span', { className: 'soft small' }, `@${v.handle}`)), el('td', { className: 'n num t-view', title: v.views == null ? '' : `${n(v.views)} lượt xem` }, big(v.views), v.growth && v.growth.views > 0 && el('small', { className: 'good', style: 'display:block' }, `+${big(v.growth.views)}`)), el('td', { className: 'n num t-react' }, pct(v.rate)), el('td', { className: 'n' }, big(v.saves)), el('td', { className: 'n' }, v.date ? v.date.split('-').reverse().join('/') : '–'), el('td', { className: 'n' }, out(v.url, 'Xem'), ' ', window.DEMO_REPORT ? null : el('a', { href: `/video/${v.id}`, download: '' }, 'Tải'))))) : el('p', { className: 'empty' }, 'Không có video nào khớp.'), xs.length > 300 ? el('p', { className: 'pad soft' }, 'Đang hiện 300 video đầu. Chọn kênh hoặc tìm kiếm để xem tiếp.') : '');
+      };
+      chans.replaceChildren(...[{ handle: '', name: 'Tất cả kênh', relevant: r.videos.length, views, source: '' }, ...r.channels].map((c) => el('button', { type: 'button', 'data-id': c.handle, onclick: () => { handle = c.handle; draw(); } }, c.name, el('span', { className: 'num t-ad' }, c.handle && !c.read ? '–' : n(c.relevant)), el('small', { className: c.error ? 'bad' : '' }, c.error ?? (c.state === 'wait' ? 'Chưa quét' : c.state === 'fail' ? 'Chưa đọc được' : null) ?? [c.handle && `@${c.handle}`, `${big(c.views)} lượt xem`, c.source].filter(Boolean).join(', ')))));
+      q.oninput = sort.oninput = draw; draw();
+      parts.push(el('div', { className: 'stats' }, stat('t-ad', 'video', n(r.videos.length), 'video đúng sản phẩm', true), stat('t-page', 'store', n(active.length), 'kênh làm về sản phẩm', true), stat('t-view', 'eye', big(views), 'tổng lượt xem'), stat('t-react', 'heart', pct(mid), 'tương tác giữa (video ≥ 1.000 xem)')),
+        notes.length ? el('p', { className: 'soft' }, notes.join(' ')) : null,
+        el('div', { className: 'split' }, el('section', { className: 'card plist' }, chans), el('section', { className: 'card' }, el('div', { className: 'tools' }, q, sort, cnt), body)));
+    }
+    if (!location.hash.startsWith('#/tiktok')) return;
+    show(false, ...parts.filter(Boolean)); drawTiktokJob();
+  }
+  function drawTiktokJob() {
+    const box = $('#tlive'); if (!box) return;
+    const j = job?.kind === 'tiktok' ? job : null, steps = j?.progress?.steps ?? [];
+    $('#tgo').disabled = Boolean(job?.running); if (j?.error) $('#terr').textContent = j.error;
+    $('#tstate').replaceChildren(...(j?.running ? [pill('run', j.stopping ? 'Đang dừng' : j.progress?.current ?? 'Đang khởi động'), Object.assign(btn('Dừng và xem', 'stop', 'stop', () => { post('/api/stop', {}); j.stopping = true; drawTiktokJob(); }), { disabled: j.stopping })] : job?.running ? [el('a', { href: '#/quet' }, 'Đang quét Facebook, chờ xong mới quét được')] : []));
+    box.replaceChildren(...(j?.running ? [card('t-page', 'cover', 'Đang quét TikTok', el('span', {}, el('span', { className: 'num t-ad' }, n(j.progress?.ads ?? 0)), ' video khớp'), steps.length ? table('steps', [['Kênh'], ['Video', 'n'], ['Trạng thái']], steps.map((s) => el('tr', {}, el('td', {}, s.label, el('span', { className: 'sub' }, s.error ?? s.name)), el('td', { className: 'n num t-ad' }, n(s.got)), el('td', {}, pill(...STEP[s.state]))))) : null, el('div', { className: 'log' }, j.logs.slice(-6).reverse().map((l) => el('p', { className: 'soft' }, l))))] : []));
+  }
+
   /* Báo cáo */
   async function reportsView(id) {
     if (id) {
@@ -188,7 +240,7 @@ function client(ICONS) {
 
   const paintFrame = () => { try { $('iframe').contentDocument.documentElement.dataset.theme = document.documentElement.dataset.theme; } catch { /* không có khung báo cáo */ } };
   $('#theme').onclick = () => { const t = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark'; document.documentElement.dataset.theme = t; try { localStorage.theme = t; } catch { /* trình duyệt chặn lưu */ } paintFrame(); };
-  const VIEWS = { 'tong-quan': homeView, quet: scanView, page: pagesView, 'quang-cao': adsView, 'bao-cao': reportsView };
+  const VIEWS = { 'tong-quan': homeView, quet: scanView, page: pagesView, 'quang-cao': adsView, tiktok: tiktokView, 'bao-cao': reportsView };
   const route = async () => {
     const [v, id] = location.hash.slice(2).split('/'), key = VIEWS[v] ? v : 'tong-quan', at = location.hash;
     for (const a of document.querySelectorAll('#side nav a')) a.hash === `#/${key}` ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current');
@@ -198,7 +250,7 @@ function client(ICONS) {
   route(); poll();
 }
 
-const NAV = [['tong-quan', 'home', 'Tổng quan'], ['quet', 'search', 'Quét'], ['page', 'store', 'Page'], ['quang-cao', 'ad', 'Quảng cáo'], ['bao-cao', 'file', 'Báo cáo']];
+const NAV = [['tong-quan', 'home', 'Tổng quan'], ['quet', 'search', 'Quét'], ['page', 'store', 'Page'], ['quang-cao', 'ad', 'Quảng cáo'], ['tiktok', 'video', 'TikTok'], ['bao-cao', 'file', 'Báo cáo']];
 const body = (extra = '', demo = '') => `${demo}<aside id="side"><div class="brand"><span><img src="${LOGO}" alt=""></span><div><b>NTV</b><small>Nghiên cứu sản phẩm</small></div></div>
 <nav aria-label="Chính" style="display:contents">${NAV.map(([h, i, t]) => `<a href="#/${h}">${icon(i)}${t}</a>`).join('')}</nav>
 <div class="grow"></div><button id="theme" type="button" class="btn">${icon('moon')}Đổi nền sáng, tối</button><a id="mini" href="#/quet" role="status"></a></aside><main id="main"></main>${extra}<script>(${client})(${JSON.stringify(ICONS)})</script>`;
@@ -206,12 +258,12 @@ const body = (extra = '', demo = '') => `${demo}<aside id="side"><div class="bra
 export const APP = page('NTV, nghiên cứu sản phẩm', CSS, body());
 
 /** Bản dùng thử trong một file: cùng giao diện, dữ liệu của một báo cáo thật, không gọi mạng. */
-export function demoPage({ item, report, html }) {
-  const data = JSON.stringify({ item, report, html }).replace(/</g, '\\u003c');
+export function demoPage({ item, report, html, tiktok = null }) {
+  const data = JSON.stringify({ item, report, html, tiktok }).replace(/</g, '\\u003c');
   const mock = `<script>(()=>{const D=${data};window.DEMO_REPORT=D.html;
 const idle={running:false,logs:[],id:null,progress:null,error:null,stopping:false};let start=0,stop=0;const S=D.report.steps,order=['main','related','page','inside','slice'],seq=S.filter(s=>order.includes(s.kind)).sort((a,b)=>order.indexOf(a.kind)-order.indexOf(b.kind)),T=700;
 const job=()=>{if(!start)return idle;const i=Math.floor(((stop||Date.now())-start)/T),end=stop||i>=seq.length;
 return{...idle,running:!end,id:end?D.item.id:null,logs:[...seq.slice(0,i).filter(s=>s.total!=null).map(s=>s.label+' ['+s.name+']: '+s.got+'/'+s.total),...(end?['Mô phỏng xong. Báo cáo dùng dữ liệu của lượt quét thật.']:[])],progress:{current:seq[Math.min(i,seq.length-1)]?.label??'',deadline:start+20*6e4,ads:Math.round(D.report.ads.length*Math.min(1,i/seq.length)),steps:seq.map((s,x)=>x<i?s:{...s,state:x===i&&!end?'run':'wait',got:null,total:null})}}};
-window.fetch=async(u,o)=>{const ok=x=>new Response(JSON.stringify(x),{status:200});if(o?.method==='POST'){if(u==='/api/job'){start=Date.now();stop=0}else stop=Date.now();return ok({})}return ok(u==='/api/job'?job():u==='/api/reports'?[D.item]:D.report)}})()</script>`;
+window.fetch=async(u,o)=>{const ok=x=>new Response(JSON.stringify(x),{status:200});if(o?.method==='POST'){if(u==='/api/tiktok')return new Response('Bản dùng thử không quét TikTok thật.',{status:400});if(u==='/api/job'){start=Date.now();stop=0}else stop=Date.now();return ok({})}return ok(u==='/api/job'?job():u==='/api/reports'?[D.item]:u==='/api/tiktok'?D.tiktok:D.report)}})()</script>`;
   return page('Nghiên cứu sản phẩm, bản dùng thử', CSS, body(mock, '<p id="demo" class="small">Bản dùng thử: số liệu là của một lượt quét thật, còn phần quét chỉ mô phỏng nhanh, không gọi Facebook.</p>')).replace('<body>', '<body class="demo">');
 }

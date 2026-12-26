@@ -17,6 +17,7 @@ export const ICONS = {
   zoom: '<circle cx="11" cy="11" r="8"/><path d="m21 21-4.300-4.300M11 8v6M8 11h6"/>',
   moon: '<path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9"/>',
   play: '<path d="m6 3 14 9-14 9z"/>', stop: '<rect width="14" height="14" x="5" y="5" rx="2"/>',
+  video: '<path d="m22 8-6 4 6 4z"/><rect width="14" height="12" x="2" y="6" rx="2"/>', eye: '<path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12"/><circle cx="12" cy="12" r="3"/>', heart: '<path d="M19 14c1.500-1.500 3-3.200 3-5.500A5.500 5.500 0 0 0 12 5a5.500 5.500 0 0 0-10 3.500c0 2.300 1.500 4 3 5.500l7 7z"/>',
   gauge: '<path d="m12 14 4-4M3.300 19a10 10 0 1 1 17.400 0"/>', cover: '<path d="M22 12h-4l-3 9L9 3l-3 9H2"/>',
 };
 export const icon = (name) => `<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONS[name]}</svg>`;
@@ -25,10 +26,10 @@ export const icon = (name) => `<svg class="ic" viewBox="0 0 24 24" fill="none" s
    t-ad quảng cáo, t-page page bán hàng, t-long thời gian chạy, t-price giá. */
 export const CSS = `
 :root{color-scheme:light;--plane:#f7f9fb;--card:#fff;--ink:#0b1018;--soft:#4a535e;--mute:#6b7480;--line:#dfe3e8;--hover:#f1f4f7;--accent:#2563eb;--fill:#2563eb;--fill-h:#1d4ed8;--good:#15803d;--warn:#b45309;--bad:#dc2626;
---ad:#2563eb;--page:#7c3aed;--long:#15803d;--price:#c2410c;--tint:9%}
+--ad:#2563eb;--page:#7c3aed;--long:#15803d;--price:#c2410c;--view:#0f766e;--react:#be185d;--tint:9%}
 :root[data-theme=dark]{color-scheme:dark;--plane:#1c1f24;--card:#22262c;--ink:#e7ebf0;--soft:#acb3bc;--mute:#969ea8;--line:#323740;--hover:#2d323a;--accent:#8cb0fa;--fill:#2d6de9;--fill-h:#3a7bf5;--good:#4ac97e;--warn:#ecb246;--bad:#f36e68;
---ad:#8cb0fa;--page:#b79cf8;--long:#4ac97e;--price:#f0a06a;--tint:14%}
-.t-ad{--c:var(--ad)}.t-page{--c:var(--page)}.t-long{--c:var(--long)}.t-price{--c:var(--price)}
+--ad:#8cb0fa;--page:#b79cf8;--long:#4ac97e;--price:#f0a06a;--view:#4fc7bb;--react:#f28ab8;--tint:14%}
+.t-ad{--c:var(--ad)}.t-page{--c:var(--page)}.t-long{--c:var(--long)}.t-price{--c:var(--price)}.t-view{--c:var(--view)}.t-react{--c:var(--react)}
 *{box-sizing:border-box}html{scroll-padding-top:64px}
 body{margin:0;font:14px/1.5 "Segoe UI Variable Text","Segoe UI",Inter,system-ui,sans-serif;background:var(--plane);color:var(--ink);font-feature-settings:"tnum" 1}
 a{color:var(--accent)}:focus-visible{outline:2px solid var(--accent);outline-offset:2px}[hidden]{display:none!important}

@@ -87,7 +87,7 @@ export function slicesFor(keyword, now = Date.now()) {
   }));
 }
 
-const coresOf = (keywords) =>
+export const coresOf = (keywords) =>
   keywords.map((k) => k.trim().split(/\s+/)).filter((w) => w.length >= 4).map((w) => w.slice(0, 3).join(' '));
 
 /**

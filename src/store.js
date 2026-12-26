@@ -24,8 +24,8 @@ export async function openStore(country, dir = 'data') {
 }
 
 /** Chỉ cho một lượt quét chạy cùng lúc: hai lượt sẽ ghi đè kho của nhau và gọi Facebook gấp đôi. Trả về hàm mở khóa. */
-export async function lockScan(dir = 'data') {
-  const file = `${dir}/dang-quet.lock`;
+export async function lockScan(dir = 'data', name = 'dang-quet') {
+  const file = `${dir}/${name}.lock`;
   await mkdir(dir, { recursive: true });
   for (let i = 0; i < 2; i++) {
     try {

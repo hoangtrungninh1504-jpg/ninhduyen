@@ -1,16 +1,22 @@
 import http from 'node:http';
 import { readFile } from 'node:fs/promises';
 import { run } from './run.js';
+import { latestTiktok, runTiktok } from './run-tiktok.js';
+import { downloadVideo, openTiktokStore, parseHandle } from './sources/tiktok.js';
+import { createReadStream } from 'node:fs';
+import { stat } from 'node:fs/promises';
 import { APP } from './app.js';
 import { listReports, trimReport } from './reports.js';
 
 const PORT = Number(process.env.PORT) || 3000;
-const job = { running: false, logs: [], id: null, progress: null, error: null, stopping: false };
+const job = { kind: null, running: false, logs: [], id: null, progress: null, error: null, stopping: false };
 let signal = {};
 const send = (res, code, type, body) => res.writeHead(code, { 'content-type': `${type}; charset=utf-8` }).end(body);
 
 export const server = http.createServer(async (req, res) => {
   try {
+    // Chỉ nhận yêu cầu gửi thẳng tới máy này, chặn trang web lạ trỏ tên miền về localhost.
+    if (!/^(localhost|127\.0\.0\.1)(:\d+)?$/.test(req.headers.host ?? '')) return send(res, 403, 'text/plain', 'Từ chối');
     if (req.method === 'GET' && req.url === '/') return send(res, 200, 'text/html', APP);
     if (req.method === 'GET' && req.url === '/api/job') return send(res, 200, 'application/json', JSON.stringify(job));
     if (req.method === 'GET' && req.url === '/api/reports') return send(res, 200, 'application/json', JSON.stringify(await listReports()));
@@ -24,6 +30,33 @@ export const server = http.createServer(async (req, res) => {
       job.stopping = job.running;
       return send(res, 202, 'text/plain', 'Đang dừng');
     }
+    if (req.method === 'GET' && req.url === '/api/tiktok') return send(res, 200, 'application/json', JSON.stringify(await latestTiktok()));
+    const video = req.url.match(/^\/video\/(\d{5,25})$/);
+    if (req.method === 'GET' && video) {
+      const v = (await openTiktokStore()).videos[video[1]];
+      if (!v) return send(res, 404, 'text/plain', 'Không có video này trong kho');
+      try {
+        const file = await downloadVideo(v);
+        res.writeHead(200, { 'content-type': 'video/mp4', 'content-length': (await stat(file)).size, 'content-disposition': `attachment; filename="${v.handle}-${v.id}.mp4"` });
+        return void createReadStream(file).on('error', () => res.destroy()).pipe(res);
+      } catch (e) { return send(res, 502, 'text/plain', `Không tải được video: ${e.message}`); }
+    }
+    if (req.method === 'POST' && req.url === '/api/tiktok') {
+      if (!req.headers['content-type']?.startsWith('application/json')) return send(res, 415, 'text/plain', 'Cần JSON');
+      let body = '';
+      for await (const c of req) if ((body += c).length > 20000) return send(res, 413, 'text/plain', 'Quá dài');
+      const d = JSON.parse(body), split = (s) => String(s ?? '').split(/[,\n]/).map((x) => x.trim()).filter(Boolean);
+      const keywords = split(d.keywords).slice(0, 10), given = split(d.channels), channels = [...new Set(given.map(parseHandle))];
+      if (!keywords.length) return send(res, 400, 'text/plain', 'Thiếu từ khóa');
+      if (channels.includes(null)) return send(res, 400, 'text/plain', `Kênh không hợp lệ: ${given.find((x) => !parseHandle(x)).slice(0, 80)}`);
+      if (job.running) return send(res, 409, 'text/plain', 'Đang có một lượt quét khác chạy');
+      Object.assign(job, { kind: 'tiktok', running: true, logs: [], id: null, progress: null, error: null, stopping: false });
+      signal = { stop: false };
+      runTiktok({ keywords, channels: channels.slice(0, 100), limit: Math.max(1, Math.min(1000, Number(d.limit) || 100)), useBrowser: d.useBrowser === true, signal, onProgress: (p) => { job.progress = p; }, log: (s) => job.logs.push(s) })
+        .then((r) => { job.id = r.id; }, (e) => { job.error = `Không quét được TikTok: ${e.message.split('\n')[0]}`; job.logs.push(job.error); })
+        .finally(() => { job.running = false; job.stopping = false; });
+      return send(res, 202, 'text/plain', 'OK');
+    }
     if (req.method === 'POST' && req.url === '/api/job') {
       // Bắt buộc JSON để trang web khác không thể ra lệnh cho app qua trình duyệt của người dùng.
       if (!req.headers['content-type']?.startsWith('application/json')) return send(res, 415, 'text/plain', 'Cần JSON');
@@ -34,7 +67,7 @@ export const server = http.createServer(async (req, res) => {
       const country = String(d.country ?? '').toUpperCase();
       if (!keywords.length || !/^[A-Z]{2}$/.test(country)) return send(res, 400, 'text/plain', 'Thiếu từ khóa hoặc sai mã quốc gia');
       if (job.running) return send(res, 409, 'text/plain', 'Đang chạy một báo cáo khác');
-      Object.assign(job, { running: true, logs: [], id: null, progress: null, error: null, stopping: false });
+      Object.assign(job, { kind: 'facebook', running: true, logs: [], id: null, progress: null, error: null, stopping: false });
       signal = { stop: false };
       run({ keywords, country, minPrice: Number(d.minPrice) || 0, minutes: Math.max(0, Math.min(180, Number(d.minutes ?? 20) || 0)), signal, onProgress: (p) => { job.progress = p; }, log: (s) => job.logs.push(s) })
         .then((r) => { job.id = r.id; }, (e) => { job.error = `Không tạo được báo cáo: ${e.message.split('\n')[0]}`; job.logs.push(job.error); })

@@ -6,6 +6,7 @@ import { mkdtemp, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { lockScan } from '../src/store.js';
 import { analyze } from '../src/analyze.js';
+import { downloadVideo, fromSearch, fromYtdlp, handlesFromAds, parseHandle, relevantVideos, scanTiktok } from '../src/sources/tiktok.js';
 import { demoPage } from '../src/app.js';
 import { renderReport } from '../src/report.js';
 
@@ -162,4 +163,49 @@ test('bản dùng thử không để dữ liệu quảng cáo chen được mã'
   const html = demoPage({ item: { id: '1' }, report: { ads: [{ text: '</script><script>alert(1)</script>' }] }, html: '<!DOCTYPE html></script>' });
   assert.equal(html.split('</script>').length, 4);
   assert.ok(!html.includes('<script>alert'));
+});
+
+const vid = (id, handle, text, views = 1000) => ({ id, handle, name: handle, text, date: '2026-12-01', views, likes: 10, comments: 0, shares: 0, saves: 0 });
+const ttStore = () => ({ videos: {}, add(xs, now = new Date().toISOString()) { let k = 0; for (const v of xs) { if (!this.videos[v.id]) k++; this.videos[v.id] = { ...v, history: [{ day: now.slice(0, 10), views: v.views }] }; } return k; }, async save() {} });
+test('TikTok: đọc tên kênh và chặn chuỗi lạ', () => {
+  for (const x of ['@Shop.A', 'shop.a', 'https://www.tiktok.com/@shop.a?lang=vi', 'tiktok.com/@shop.a/video/123']) assert.equal(parseHandle(x), 'shop.a');
+  for (const x of ['--exec', '@a b', 'https://evil.com/@shop', '', '@x;rm', null]) assert.equal(parseHandle(x), null);
+});
+test('TikTok: lấy kênh ghi trong quảng cáo Facebook', () => {
+  assert.deepEqual([...handlesFromAds([{ page: 'UTC', text: 'Tiktok: @utc_dishwasher.' }, { page: 'B', text: 'mail a@b.com', link: 'https://www.tiktok.com/@kenhb?x=1' }])], [['utc_dishwasher', 'UTC'], ['kenhb', 'B']]);
+});
+test('TikTok: đọc dữ liệu yt-dlp và kết quả tìm kiếm', () => {
+  assert.equal(fromYtdlp({ id: '1', timestamp: 1797978234, view_count: 5, description: 'x' }, 'a').date, '2026-12-22');
+  const v = fromSearch({ item_list: [{ id: '9', desc: 'd', createTime: 1797978234, author: { uniqueId: 'Kenh', nickname: 'K' }, stats: { playCount: 7 }, video: { duration: 3 } }, { id: '8', desc: 'x', author: { uniqueId: 'a/../b' } }] });
+  assert.equal(v.length, 1); assert.equal(v[0].views, 7); assert.equal(v[0].url, 'https://www.tiktok.com/@kenh/video/9');
+});
+test('TikTok: kênh nhập tay bán máy gia đình không bị tính', () => {
+  assert.deepEqual(relevantVideos([vid('1', 'a', 'máy rửa bát Bosch'), vid('2', 'b', kw[0]), vid('3', 'b', 'máy rửa bát băng chuyền')], kw).map((v) => v.id), ['2', '3']);
+});
+test('TikTok: quét kênh, kênh lỗi không bị ghi là 0 video, từ chối liên tục thì dừng', async () => {
+  const list = async (h) => (h === 'loi' ? { videos: [], error: 'Kênh để riêng tư' } : { videos: [vid('1', h, kw[0])], error: null });
+  const r = await scanTiktok({ keywords: kw, channels: ['tot', 'loi'], store: ttStore(), delay: 0, list, limit: 1 });
+  assert.equal(r.videos.length, 1);
+  assert.equal(r.channels.find((c) => c.handle === 'loi').error, 'Kênh để riêng tư');
+  assert.ok(r.channels[0].capped);
+  let k = 0;
+  const s = await scanTiktok({ keywords: kw, channels: ['c1', 'c2', 'c3', 'c4', 'c5'], store: ttStore(), delay: 0, list: async () => (k++, { videos: [], error: 'TikTok từ chối hoặc giới hạn tốc độ' }) });
+  assert.equal(k, 3); assert.match(s.stopped, /từ chối/);
+});
+test('TikTok: tìm kênh mới hỏng thì vẫn quét kênh đã có', async () => {
+  const r = await scanTiktok({ keywords: kw, channels: ['a1'], store: ttStore(), delay: 0, list: async (h) => ({ videos: [vid('1', h, kw[0])], error: null }), search: async () => { throw new Error('không mở được'); } });
+  assert.equal(r.videos.length, 1); assert.equal(r.searchError, 'không mở được');
+});
+test('TikTok: video tìm theo từ khóa được giữ khi kênh không đọc được', async () => {
+  const st = ttStore(); let saved = 0; st.save = async () => { saved++; throw new Error('EPERM'); };
+  const r = await scanTiktok({ keywords: kw, store: st, delay: 0, search: async () => [vid('5', 'k5', kw[0])], list: async () => ({ videos: [], error: 'Kênh để riêng tư' }) });
+  assert.deepEqual(r.videos.map((v) => v.id), ['5']);
+  assert.ok(saved > 0); // lưu lỗi không làm hỏng lượt quét
+});
+test('TikTok: bấm tải hai lần chỉ tải một lượt', async () => {
+  const dir = await mkdtemp(`${tmpdir()}/video-`); let n = 0;
+  const get = async () => { n++; await writeFile(`${dir}/77.mp4`, 'x'); return { code: 0, err: '' }; };
+  const v = { id: '77', url: 'https://www.tiktok.com/@a1/video/77' };
+  assert.deepEqual(await Promise.all([downloadVideo(v, dir, get), downloadVideo(v, dir, get)]), [`${dir}/77.mp4`, `${dir}/77.mp4`]);
+  assert.equal(n, 1);
 });
