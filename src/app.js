@@ -1,163 +1,209 @@
-import { page } from './ui.js';
+import { ICONS, LOGO, icon, page } from './ui.js';
 
 const CSS = `
-body{height:100vh;height:100dvh;display:grid;grid-template-columns:216px minmax(0,1fr);overflow:hidden}
-#side{background:var(--card);border-right:1px solid var(--line);padding:20px 12px;display:flex;flex-direction:column;gap:4px}
-#side b{font-size:17px;padding:0 10px 16px}#side a{padding:9px 10px;border-radius:6px;color:var(--ink);text-decoration:none;font-weight:500;display:flex;justify-content:space-between;gap:8px}
-#side a:hover{background:var(--track)}#side a[aria-current]{background:var(--track);color:var(--link);font-weight:650}#side p{margin-top:auto;padding:0 10px}
-#main{overflow:auto;padding:28px 28px 40px}#main.flush{padding:0;overflow:hidden}.view{max-width:1080px;margin:auto}.view h1{margin-bottom:4px}
-#main.flush .view{max-width:none;height:100%;display:flex;flex-direction:column}iframe{border:0;flex:1;width:100%;background:var(--plane)}.crumb{padding:10px 20px;background:var(--card);border-bottom:1px solid var(--line)}
-label{display:block;font-weight:600;margin:0 0 4px}form{display:grid;grid-template-columns:minmax(0,1fr) 92px 150px 92px auto;gap:12px;align-items:end}form input{width:100%}form .soft{grid-column:1/-1}
-.phases{display:grid;grid-template-columns:repeat(4,1fr);gap:0;margin:18px 0 6px}.phases div{padding:0 16px;border-left:1px solid var(--line)}.phases div:first-child{padding-left:0;border:0}
-.phases b{display:block;font-size:24px;line-height:1.3}.phases .track{margin-top:8px}
-.head{display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center;justify-content:space-between}
-.steps td:first-child{width:42%}.steps td:nth-child(3){width:20%;vertical-align:middle}.steps tr[data-kind=related] td:first-child,.steps tr[data-kind=inside] td:first-child{padding-left:20px}
-.split{display:grid;grid-template-columns:330px minmax(0,1fr);gap:16px;align-items:start;margin-top:16px}.split section{margin:0}
-.plist{padding:6px}.plist input{width:100%;margin-bottom:6px}.plist div{max-height:calc(100vh - 220px);overflow:auto}
-.plist button{display:grid;grid-template-columns:1fr auto;gap:0 10px;width:100%;text-align:left;background:none;border:0;color:var(--ink);font-weight:500;padding:9px 10px;border-radius:6px}.plist button:hover{background:var(--track)}.plist button[aria-pressed=true]{background:var(--track);box-shadow:inset 0 0 0 1px var(--accent)}.plist small{grid-column:1/-1;font-weight:400;color:var(--soft)}
-.facts{display:flex;flex-wrap:wrap;gap:8px 32px;margin:14px 0}.facts b{display:block;font-size:20px}
-.ad{padding:14px 0;border-top:1px solid var(--line)}.ad p{white-space:pre-line;overflow-wrap:anywhere;margin:4px 0;max-width:80ch}
-pre{white-space:pre-wrap;overflow-wrap:anywhere;max-height:240px;overflow:auto;font:13px/1.5 ui-monospace,Consolas,monospace;margin:0}summary{cursor:pointer;color:var(--link);padding:10px 0 0}
-#demo{grid-column:1/-1;background:var(--track);padding:8px 20px;border-bottom:1px solid var(--line)}body.demo{grid-template-rows:auto minmax(0,1fr)}
-@media(max-width:860px){body{grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,1fr)}body.demo{grid-template-rows:auto auto minmax(0,1fr)}#side{flex-direction:row;padding:8px;overflow-x:auto;border-right:0;border-bottom:1px solid var(--line)}#side b,#side p{display:none}#side a{white-space:nowrap}#main{padding:20px 16px}
-form{grid-template-columns:1fr 1fr}form>div:first-child,form button{grid-column:1/-1}.phases{grid-template-columns:1fr 1fr;gap:16px 0}.phases div:nth-child(odd){padding-left:0;border:0}.split{grid-template-columns:minmax(0,1fr)}.plist div{max-height:260px}.steps td:nth-child(3),.steps th:nth-child(3){display:none}}`;
+body{height:100vh;height:100dvh;display:grid;grid-template-columns:224px minmax(0,1fr);overflow:hidden}
+#side{background:var(--card);border-right:1px solid var(--line);padding:10px;display:flex;flex-direction:column;gap:4px;overflow:auto}
+.brand{display:flex;align-items:center;gap:10px;padding:8px 8px 20px}.brand span{display:grid;place-items:center;width:34px;height:34px;flex:none;border-radius:8px;background:#fff;border:1px solid var(--line)}.brand img{width:24px}.brand b{display:block;line-height:1.3}.brand small{color:var(--mute)}
+#side nav a{display:flex;align-items:center;gap:12px;padding:9px 12px;border-radius:6px;color:var(--soft);text-decoration:none;font-weight:500}#side nav a .ic{color:var(--mute)}#side nav a:hover{background:var(--hover);color:var(--ink)}
+#side nav a[aria-current]{background:var(--hover);color:var(--ink);box-shadow:inset 2px 0 0 var(--accent)}#side nav a[aria-current] .ic{color:var(--accent)}
+.grow{margin-top:auto}#theme{border:0;justify-content:flex-start;gap:12px;color:var(--soft);background:none}#mini{border:1px solid var(--line);border-radius:6px;padding:10px 12px;display:grid;gap:6px;color:inherit;text-decoration:none}
+#mini.on{border-color:var(--accent);background:color-mix(in srgb,var(--accent) 7%,transparent)}
+#main{overflow:auto;padding:20px 24px 36px}#main.flush{padding:0;overflow:hidden}.view{max-width:1240px;margin:auto;display:grid;gap:14px}.view>*{min-width:0}
+#main.flush .view{max-width:none;height:100%;gap:0;grid-template-rows:auto minmax(0,1fr)}iframe{border:0;width:100%;height:100%}.crumb{padding:10px 20px;background:var(--card);border-bottom:1px solid var(--line)}
+.head{display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center;justify-content:space-between}.acts{display:flex;flex-wrap:wrap;gap:8px}.t2{display:grid;grid-template-columns:minmax(0,3fr) minmax(0,2fr);gap:14px;align-items:start}.t2>*{min-width:0}
+label{display:block;font-size:12.5px;font-weight:600;color:var(--soft);margin-bottom:4px}form{display:grid;grid-template-columns:minmax(0,1fr) 80px 136px 84px auto;gap:12px;align-items:end}form input{width:100%}form p{grid-column:1/-1}
+.phases{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px}.phase{padding:14px 16px;display:grid;gap:8px}.phase div{display:flex;align-items:center;gap:8px;font-weight:600}.phase .ic{color:var(--c)}.phase .pill{margin-left:auto;font-size:12.5px}.phase b{font-size:26px;line-height:1.1;color:var(--c)}.phase b small{font-size:15px;color:var(--mute);font-weight:500}.phase.now{border-color:var(--c)}
+.box{max-height:430px;overflow:auto}.box thead th{position:sticky;top:0;z-index:1}.steps td:nth-child(2){width:26%;min-width:90px}.steps .sub{color:var(--mute);font-size:12.5px;display:block}
+.log{font-size:12.5px;padding:10px 16px;display:grid;gap:5px}.log p{overflow-wrap:anywhere}
+.split{display:grid;grid-template-columns:330px minmax(0,1fr);gap:14px;align-items:start}.plist{padding:8px}.plist input{width:100%;margin-bottom:6px}.plist>div{max-height:calc(100vh - 190px);overflow:auto}
+.plist button{display:grid;grid-template-columns:1fr auto;gap:0 10px;width:100%;text-align:left;background:none;border:0;font-weight:500;padding:9px 10px;border-radius:6px;cursor:pointer}.plist button:hover{background:var(--hover)}.plist button[aria-pressed=true]{background:color-mix(in srgb,var(--page) var(--tint),transparent);box-shadow:inset 2px 0 0 var(--page)}.plist small{grid-column:1/-1;color:var(--mute)}
+.facts{display:flex;flex-wrap:wrap;gap:10px 34px;padding:14px 16px;border-bottom:1px solid var(--line);color:var(--soft)}.facts b{display:block;font-size:22px;line-height:1.2;color:var(--c,var(--ink))}
+.ad{padding:12px 16px;border-top:1px solid var(--line)}.ad:first-of-type{border-top:0}.ad>p{white-space:pre-line;overflow-wrap:anywhere;margin-top:4px;max-width:90ch}
+.ads td:nth-child(2) p{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;max-width:70ch;overflow-wrap:anywhere}.ads td:first-child{width:26%;font-weight:500}.tools{display:flex;flex-wrap:wrap;gap:10px;align-items:center;padding:12px 16px;border-bottom:1px solid var(--line)}.tools input{flex:1 1 220px;min-width:0}
+.sig>div{display:grid;gap:2px;padding:11px 16px;border-top:1px solid var(--line)}.sig>div:first-child{border-top:0}.sig .head{gap:4px 12px}
+.empty{padding:44px 20px;text-align:center;display:grid;gap:14px;justify-items:center;color:var(--soft)}
+#demo{grid-column:1/-1;background:var(--card);padding:7px 20px;border-bottom:1px solid var(--line)}body.demo{grid-template-rows:auto minmax(0,1fr)}
+@media(max-width:1050px){.t2{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:860px){body{grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr) auto}body.demo{grid-template-rows:auto minmax(0,1fr) auto}#side{order:3;flex-direction:row;justify-content:space-around;gap:0;padding:4px;border:0;border-top:1px solid var(--line)}.brand,.grow,#theme,#mini{display:none}#side nav a{flex-direction:column;gap:2px;padding:6px 8px;font-size:12px}#side nav a[aria-current]{box-shadow:inset 0 2px 0 var(--accent)}
+#main{padding:16px 14px 28px}form{grid-template-columns:1fr 1fr 1fr}form>div:first-child,form .btn{grid-column:1/-1}.stats,.phases{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.phase{padding:12px}.phase .pill{display:none}.stat{grid-template-columns:1fr;gap:6px;padding:12px}.stat>span{grid-row:auto;width:34px;height:34px}.stat b{font-size:24px}.split{grid-template-columns:minmax(0,1fr)}.plist>div{max-height:240px}
+.bars>div{grid-template-columns:1fr auto;gap:4px 12px}.bars .track{grid-column:1/-1;grid-row:2}.steps th:nth-child(2),.steps td:nth-child(2){display:none}.ads thead{display:none}.ads tr{display:block;padding:10px 0;border-bottom:1px solid var(--line)}.ads td{display:inline-block;border:0;padding:2px 14px;width:auto!important}.ads td:nth-child(-n+2){display:block}}`;
 
-/* Chạy trong trình duyệt. Chỉ dùng textContent cho dữ liệu lấy từ quảng cáo. */
-function client() {
+/* Chạy trong trình duyệt. Dữ liệu lấy từ quảng cáo chỉ được đưa vào bằng textContent. */
+function client(ICONS) {
   const $ = (s) => document.querySelector(s);
-  const el = (tag, props = {}, ...kids) => {
+  const el = (tag, props, ...kids) => {
     const e = document.createElement(tag);
-    for (const [k, v] of Object.entries(props)) k in e && k !== 'list' ? (e[k] = v) : e.setAttribute(k, v);
-    e.append(...kids.filter((x) => x != null));
+    for (const [k, v] of Object.entries(props ?? {})) k in e ? (e[k] = v) : e.setAttribute(k, v);
+    e.append(...kids.flat().filter((x) => x != null && x !== false));
     return e;
   };
-  const json = { 'content-type': 'application/json' };
+  const ic = (name) => { const t = document.createElement('template'); t.innerHTML = `<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONS[name]}</svg>`; return t.content.firstChild; };
   const get = async (u) => { const r = await fetch(u); if (!r.ok) throw new Error(await r.text()); return r.json(); };
-  const post = (u, d) => fetch(u, { method: 'POST', headers: json, body: JSON.stringify(d) });
-  const n = (x) => (x == null ? '–' : x.toLocaleString('vi-VN'));
-  const track = (a, b) => { const i = el('i'); i.style.width = `${b ? Math.min(100, (100 * a) / b) : 0}%`; return el('span', { className: 'track' }, i); };
+  const post = (u, d) => fetch(u, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(d) });
+  const n = (x) => (x == null ? '–' : Math.round(x).toLocaleString('vi-VN'));
+  const money = (x) => (x == null ? '–' : x >= 1e6 ? `${(x / 1e6).toLocaleString('vi-VN', { maximumFractionDigits: 1 })} triệu` : `${n(x)}đ`);
+  const when = (t) => new Date(t).toLocaleString('vi-VN', { dateStyle: 'short', timeStyle: 'short' });
   const days = (d, at) => Math.max(0, Math.floor((new Date(at) - new Date(d)) / 864e5));
-  const table = (cls, heads, rows) => el('div', { className: 'scroll' }, el('table', { className: cls }, el('thead', {}, el('tr', {}, ...heads.map(([t, c]) => el('th', { className: c ?? '' }, t)))), el('tbody', {}, ...rows)));
-  const STATUS = { ok: ['good', '✓ Đủ'], partial: ['warn', '! Chưa đủ'], blocked: ['bad', '✕ Bị chặn'], empty: ['soft', 'Không có quảng cáo'] };
-  const STEP = { run: ['', '● Đang quét'], done: ['good', '✓ Xong'], part: ['warn', '! Một phần'], retry: ['warn', '↻ Sẽ thử lại'], fail: ['bad', '✕ Chưa đọc được'], wait: ['soft', 'Đang chờ'], more: ['warn', '! Đọc tiếp sau'] };
-  const KIND = { main: 'Từ khóa chính', related: 'Từ khóa liên quan', page: 'Page', inside: 'Trong page lớn', slice: 'Chia nhỏ từ khóa' };
+  const track = (a, b) => { const i = el('i'); i.style.width = `${b ? Math.min(100, (100 * a) / b) : 0}%`; return el('span', { className: 'track' }, i); };
+  const pill = (tone, text) => el('span', { className: `pill ${tone}` }, text);
+  const btn = (text, icon, cls, onclick) => el('button', { type: 'button', className: `btn ${cls ?? ''}`, onclick }, icon && ic(icon), text);
+  const go = (h) => () => { location.hash = h; };
+  const card = (tone, icon, title, right, ...kids) => el('section', { className: `card ${tone}` }, el('header', {}, el('h2', {}, ic(icon), title), right), ...kids);
+  const stat = (tone, icon, value, text, least) => el('div', { className: `card stat ${tone}` }, el('span', {}, ic(icon)), el('b', {}, least && el('small', {}, 'từ '), value), el('p', {}, text));
+  const table = (cls, heads, rows) => el('div', { className: 'scroll' }, el('table', { className: cls }, el('thead', {}, el('tr', {}, heads.map(([t, c]) => el('th', { className: c ?? '' }, t)))), el('tbody', {}, rows)));
+  const out = (href, text) => el('a', { href, target: '_blank', rel: 'noopener noreferrer' }, text);
+  const libUrl = (r, id) => `https://www.facebook.com/ads/library/?active_status=active&ad_type=all&country=${r.country}&search_type=page&view_all_page_id=${encodeURIComponent(id)}`;
+  const title = (t, sub, ...right) => el('div', { className: 'head' }, el('div', {}, el('h1', {}, t), el('p', { className: 'soft' }, sub)), el('div', { className: 'acts' }, right));
+  const show = (flush, ...kids) => { $('#main').className = flush ? 'flush' : ''; $('#main').scrollTop = 0; $('#main').replaceChildren(el('div', { className: 'view' }, ...kids)); };
+  const STATUS = { ok: ['good', 'Đủ dữ liệu'], partial: ['warn', 'Chưa đủ'], blocked: ['bad', 'Bị chặn'], empty: ['off', 'Không có quảng cáo'] };
+  const STEP = { run: ['run', 'Đang quét'], done: ['good', 'Xong'], part: ['warn', 'Một phần'], more: ['warn', 'Đọc tiếp sau'], retry: ['warn', 'Sẽ thử lại'], fail: ['bad', 'Chưa đọc được'], wait: ['off', 'Đang chờ'] };
+  const KIND = { main: ['Từ khóa chính', 'search', 't-ad'], related: ['Từ khóa liên quan', 'link', 't-price'], page: ['Page bán hàng', 'store', 't-page'], inside: ['Trong page lớn', 'zoom', 't-long'], slice: ['Chia nhỏ từ khóa', 'search', 't-ad'] };
+  const LEVEL = { 'tích cực': 'good', 'trung bình': 'warn', 'chưa rõ': 'off', thấp: 'good', cao: 'bad', 'chưa đủ dữ liệu': 'off' };
   let job = null, reports = null, timer = 0, filter = 'all';
 
-  const nav = () => {
-    const [v] = location.hash.slice(2).split('/');
-    for (const a of document.querySelectorAll('#side a')) a.hash.slice(2) === (v || 'quet') || (v === 'xem' && a.hash === '#/bao-cao') ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current');
-  };
-  const show = (flush, ...kids) => { $('#main').className = flush ? 'flush' : ''; $('#main').replaceChildren(el('div', { className: 'view' }, ...kids)); };
-  const error = (e) => show(false, el('h1', {}, 'Không tải được'), el('p', { className: 'bad' }, `${e.message}. Kiểm tra cửa sổ terminal của app còn chạy không.`));
+  const list = async () => (reports ??= await get('/api/reports'));
+  const load = async (id) => { const all = await list(); return all.length ? { all, r: await get(`/api/reports/${id || all[0].id}`) } : null; };
+  const picker = (all, r, view) => el('select', { ariaLabel: 'Chọn báo cáo', onchange: (e) => { location.hash = `#/${view}/${e.target.value}`; } }, all.map((x) => el('option', { value: x.id, selected: x.id === r.id }, `${x.keywords[0]}, ${when(x.time)}`)));
+  const empty = (t) => show(false, el('h1', {}, t), el('div', { className: 'card empty' }, el('p', {}, 'Chưa có dữ liệu. Quét một sản phẩm để xem kết quả ở đây.'), btn('Quét sản phẩm', 'play', 'main', go('#/quet'))));
 
-  /* ---- Quét ---- */
+  /* Tổng quan */
+  async function homeView(id) {
+    const d = await load(id); if (!d) return empty('Tổng quan');
+    const { all, r } = d, least = r.status === 'partial', [tone, text] = STATUS[r.status] ?? ['bad', r.status];
+    show(false, title(r.keywords[0][0].toUpperCase() + r.keywords[0].slice(1), `Thị trường ${r.country}, quét ngày ${r.date.split('-').reverse().join('/')}`, pill(tone, text), picker(all, r, 'tong-quan'), btn('Mở báo cáo', 'file', 'main', go(`#/bao-cao/${r.id}`))),
+      el('div', { className: 'stats' }, stat('t-ad', 'ad', n(r.ads.length), 'quảng cáo đúng sản phẩm', least), stat('t-page', 'store', n(r.pages.length), 'page đang quảng cáo', least), stat('t-long', 'clock', n(r.long), 'quảng cáo chạy ≥ 90 ngày', least), stat('t-price', 'price', money(r.price?.median), r.price ? `giá trung vị, ${r.price.n} mức giá` : 'chưa thấy giá')),
+      el('div', { className: 't2' },
+        card('t-page', 'store', 'Page quảng cáo nhiều nhất', btn('Xem tất cả', null, '', go(`#/page/${r.id}`)), el('div', { className: 'pad bars' }, r.pages.slice(0, 8).map((p) => el('div', {}, el('span', {}, p.name), track(p.ads, r.pages[0].ads), el('b', {}, n(p.ads)))))),
+        el('div', { style: 'display:grid;gap:14px' },
+          card('', 'gauge', 'Đánh giá tiềm năng', null, el('div', { className: 'sig' }, r.signals.map((s) => el('div', {}, el('div', { className: 'head' }, el('h3', {}, s.name), pill(LEVEL[s.level] ?? 'off', s.level[0].toUpperCase() + s.level.slice(1))), el('p', { className: 'soft small' }, s.evidence))))),
+          card('t-ad', 'cover', 'Độ phủ theo từ khóa', btn('Quét tiếp', 'play', '', go('#/quet')), el('div', { className: 'pad bars' }, r.searches.map((s) => el('div', {}, el('span', {}, s.keyword), track(s.got, s.total ?? 0), el('b', {}, s.total == null ? 'chưa rõ' : `${s.got}/${s.total}`))))))));
+  }
+
+  /* Quét */
   function scanView() {
     const field = (id, label, attrs) => el('div', {}, el('label', { htmlFor: id }, label), el('input', { id, ...attrs }));
-    const form = el('form', {},
-      field('k', 'Từ khóa sản phẩm', { required: true, value: 'máy rửa bát công nghiệp, máy rửa chén công nghiệp' }),
+    const form = el('form', { className: 'pad' },
+      field('k', 'Từ khóa, cách nhau bằng dấu phẩy', { required: true, value: 'máy rửa bát công nghiệp, máy rửa chén công nghiệp' }),
       field('c', 'Quốc gia', { required: true, value: 'VN', maxLength: 2, pattern: '[A-Za-z]{2}' }),
       field('p', 'Bỏ giá dưới (đ)', { type: 'number', min: 0, value: '5000000' }),
       field('m', 'Số phút', { type: 'number', min: 0, max: 180, required: true, value: '20' }),
-      el('button', { id: 'go' }, 'Bắt đầu quét'),
-      el('p', { className: 'soft small' }, 'Nhập các cách gọi khác nhau, cách nhau bằng dấu phẩy. App tự tìm thêm từ khóa liên quan. Đặt 0 phút để chỉ dựng báo cáo từ dữ liệu đã lưu.'));
+      el('button', { id: 'go', className: 'btn main' }, ic('play'), 'Bắt đầu quét'),
+      el('p', { className: 'soft small' }, 'App tự tìm thêm từ khóa liên quan. Đặt 0 phút để chỉ dựng báo cáo từ dữ liệu đã lưu.'));
     form.onsubmit = async (e) => {
-      e.preventDefault(); $('#go').disabled = true;
+      e.preventDefault(); $('#go').disabled = true; $('#err').textContent = '';
       const r = await post('/api/job', { keywords: $('#k').value, country: $('#c').value, minPrice: $('#p').value, minutes: $('#m').value }).catch(() => null);
-      if (!r?.ok) { $('#live').replaceChildren(el('p', { className: 'bad' }, r ? await r.text() : 'Không kết nối được với app.')); $('#go').disabled = false; return; }
+      if (!r?.ok) { $('#err').textContent = r ? await r.text() : 'Không kết nối được với app.'; $('#go').disabled = false; return; }
       poll();
     };
-    show(false, el('h1', {}, 'Quét sản phẩm'), el('p', { className: 'soft' }, 'Từ khóa tìm ra page bán hàng, rồi app đọc quảng cáo của từng page.'), el('section', {}, form), el('section', { id: 'live' }));
+    show(false, title('Quét sản phẩm', 'Từ khóa tìm ra page bán hàng, rồi app đọc quảng cáo của từng page.', el('span', { id: 'state' })), el('section', { className: 'card' }, form), el('p', { id: 'err', className: 'bad', role: 'alert' }), el('div', { id: 'phases', className: 'phases' }), el('div', { id: 'work', className: 't2' }));
     drawJob();
   }
 
   function drawJob() {
-    const box = $('#live'); if (!box || !job) return;
-    $('#go').disabled = job.running;
-    const p = job.progress, steps = p?.steps ?? [];
-    if (!job.running && !job.id && !job.error) return box.replaceChildren(el('h2', {}, 'Tiến độ'), el('p', { className: 'soft' }, 'Chưa có lượt quét nào. Bấm Bắt đầu quét để xem từng nhánh chạy ở đây.'));
+    if (!$('#phases')) return;
+    const j = job ?? { logs: [] }, p = j.progress, steps = p?.steps ?? [];
+    $('#go').disabled = Boolean(j.running); $('#err').textContent = j.error ?? '';
     const left = p ? Math.max(0, Math.ceil((p.deadline - Date.now()) / 6e4)) : 0;
-    const head = el('div', { className: 'head' }, el('div', {},
-      el('h2', {}, job.error ? 'Lượt quét gặp lỗi' : job.running ? (job.stopping ? 'Đang dừng' : 'Đang quét') : 'Đã quét xong'),
-      el('p', { className: job.error ? 'bad' : 'soft', role: 'status' }, job.error ?? (job.running ? (p ? `${p.current}. Còn tối đa ${left} phút.` : 'Đang khởi động') : job.logs.at(-1) ?? ''))),
-    job.running ? el('button', { className: 'alt', disabled: job.stopping, onclick: () => { post('/api/stop', {}); job.stopping = true; drawJob(); } }, 'Dừng và xem phần đã lấy')
-      : job.id ? el('button', { onclick: () => { location.hash = `#/xem/${job.id}`; } }, 'Mở báo cáo') : null);
-    const phases = el('div', { className: 'phases' }, ...['main', 'related', 'page', 'inside'].map((k) => {
-      const s = steps.filter((x) => x.kind === k), d = s.filter((x) => x.state === 'done' || x.state === 'fail').length;
-      return el('div', {}, KIND[k], el('b', {}, `${d}/${s.length}`), track(d, s.length));
+    $('#state').className = 'acts';
+    $('#state').replaceChildren(...[j.running && pill('run', j.stopping ? 'Đang dừng' : `Đang quét, còn tối đa ${left} phút`), j.running && Object.assign(btn('Dừng và xem', 'stop', 'stop', () => { post('/api/stop', {}); j.stopping = true; drawJob(); }), { disabled: j.stopping }), !j.running && j.id && pill('good', 'Đã quét xong'), !j.running && j.id && btn('Mở báo cáo', 'file', 'main', go(`#/bao-cao/${j.id}`))].filter(Boolean));
+    $('#phases').replaceChildren(...['main', 'related', 'page', 'inside'].map((k) => {
+      const s = steps.filter((x) => x.kind === k), d = s.filter((x) => x.state === 'done' || x.state === 'fail').length, now = s.some((x) => x.state === 'run'), [name, icon, tone] = KIND[k];
+      return el('div', { className: `card phase ${tone}${now ? ' now' : ''}` }, el('div', {}, ic(icon), name, s.length ? pill(now ? 'run' : d === s.length ? 'good' : 'off', now ? 'Đang chạy' : d === s.length ? 'Xong' : 'Chờ') : null), el('b', {}, n(d), el('small', {}, ` / ${s.length}`)), track(d, s.length));
     }));
-    const pick = el('select', { ariaLabel: 'Lọc bước quét', onchange: (e) => { filter = e.target.value; drawJob(); } }, ...[['all', 'Mọi bước'], ...Object.entries(KIND)].map(([v, t]) => el('option', { value: v, selected: v === filter }, t)));
+    const pos = [...document.querySelectorAll('#work .box')].map((b) => b.scrollTop);
+    const pick = el('select', { ariaLabel: 'Lọc bước quét', onchange: (e) => { filter = e.target.value; e.target.blur(); drawJob(); } }, [['all', ['Mọi bước']], ...Object.entries(KIND)].map(([v, [t]]) => el('option', { value: v, selected: v === filter }, t)));
     const rows = steps.filter((s) => filter === 'all' || s.kind === filter).map((s) => {
-      const [c, t] = STEP[s.state === 'done' && s.got < s.total ? 'part' : s.state === 'wait' && s.got ? 'more' : s.state];
-      return el('tr', { 'data-kind': s.kind }, el('td', {}, s.label, s.kind === 'inside' || s.kind === 'slice' ? el('span', { className: 'soft small' }, ` ${s.name}`) : null), el('td', { className: 'soft', style: 'white-space:nowrap' }, KIND[s.kind]), el('td', {}, track(s.got ?? 0, s.total ?? 0)), el('td', { className: 'n' }, s.total == null ? '–' : `${s.got}/${s.total}`), el('td', { className: `state ${c}` }, t));
+      const [tone, text] = STEP[s.state === 'done' && s.got < s.total ? 'part' : s.state === 'wait' && s.got ? 'more' : s.state];
+      return el('tr', { className: KIND[s.kind][2] }, el('td', {}, s.label, el('span', { className: 'sub' }, s.kind === 'inside' || s.kind === 'slice' ? s.name : KIND[s.kind][0])), el('td', {}, track(s.got ?? 0, s.total ?? 0)), el('td', { className: 'n num' }, s.total == null ? '–' : `${s.got}/${s.total}`), el('td', {}, pill(tone, text)));
     });
-    const old = box.querySelector('details'), log = el('details', { open: old?.open ?? false }, el('summary', {}, 'Nhật ký chi tiết'), el('pre', {}, job.logs.join('\n')));
-    box.replaceChildren(head, phases, p ? el('p', { className: 'soft' }, `${p.ads} quảng cáo khớp từ khóa cho tới lúc này.`) : null, steps.length ? el('div', { className: 'head', style: 'margin-top:16px' }, el('h3', {}, 'Từng bước'), pick) : null,
-      steps.length ? table('steps', [['Nhánh'], ['Loại'], ['Đã đọc'], ['Quảng cáo', 'n'], ['Trạng thái']], rows) : null, job.logs.length ? log : null);
+    $('#work').replaceChildren(
+      card('', 'cover', 'Từng bước quét', pick, rows.length ? el('div', { className: 'box' }, table('steps', [['Nhánh'], ['Đã đọc'], ['Quảng cáo', 'n'], ['Trạng thái']], rows)) : el('p', { className: 'empty' }, 'Bấm Bắt đầu quét để xem từng nhánh chạy ở đây.')),
+      card('', 'file', 'Nhật ký trực tiếp', p ? el('span', {}, el('span', { className: 'num t-ad' }, n(p.ads)), ' quảng cáo khớp') : null, el('div', { className: 'box log' }, j.logs.length ? [...j.logs].reverse().map((l) => el('p', { className: /giới hạn|không trả|lỗi/i.test(l) ? 'warn' : /thêm [1-9]/.test(l) ? 'good' : 'soft' }, l)) : el('p', { className: 'soft' }, 'Chưa có hoạt động.'))));
+    document.querySelectorAll('#work .box').forEach((b, i) => { b.scrollTop = pos[i] ?? 0; });
   }
 
   async function poll() {
     clearTimeout(timer);
     try {
       const was = job?.running; job = await get('/api/job');
-      $('#busy').textContent = job.running ? '●' : ''; $('#busy').title = job.running ? 'Đang quét' : '';
+      const p = job.progress, s = p?.steps ?? [], d = s.filter((x) => x.state === 'done' || x.state === 'fail').length;
+      $('#mini').className = job.running ? 'on' : '';
+      $('#mini').replaceChildren(job.running ? pill('run', 'Đang quét') : pill('off', 'Sẵn sàng quét'), ...(job.running ? [track(d, s.length), el('span', { className: 'soft small' }, `${n(p?.ads ?? 0)} quảng cáo, ${d}/${s.length} bước`)] : []));
       if (was && !job.running) reports = null;
-      const open = document.activeElement?.tagName === 'SELECT'; if (!open) drawJob();
+      if (document.activeElement?.closest?.('#work')?.id !== 'work' || document.activeElement.tagName !== 'SELECT') drawJob();
       if (job.running) timer = setTimeout(poll, 1500);
-    } catch { timer = setTimeout(poll, 4000); }
+    } catch { $('#mini').className = ''; $('#mini').replaceChildren(pill('bad', 'Mất kết nối với app')); timer = setTimeout(poll, 4000); }
   }
 
-  /* ---- Page bán hàng ---- */
-  const list = async () => (reports ??= await get('/api/reports'));
-  async function pagesView(id, pageId) {
-    const all = await list();
-    if (!all.length) return show(false, el('h1', {}, 'Page bán hàng'), el('p', { className: 'soft' }, 'Chưa có dữ liệu. Hãy quét một sản phẩm trước.'));
-    const r = await get(`/api/reports/${id ?? all[0].id}`);
-    const sel = el('select', { ariaLabel: 'Chọn báo cáo', onchange: (e) => { location.hash = `#/page/${e.target.value}`; } }, ...all.map((x) => el('option', { value: x.id, selected: x.id === r.id }, `${x.keywords[0]}, ${new Date(x.time).toLocaleString('vi-VN', { dateStyle: 'short', timeStyle: 'short' })}`)));
-    const q = el('input', { type: 'search', placeholder: 'Tìm page', ariaLabel: 'Tìm page' }), box = el('div'), detail = el('section');
+  /* Page bán hàng */
+  async function pagesView(id) {
+    const d = await load(id); if (!d) return empty('Page bán hàng');
+    const { all, r } = d, q = el('input', { type: 'search', placeholder: 'Tìm page', ariaLabel: 'Tìm page' }), box = el('div'), detail = el('section', { className: 'card' });
     const pick = (p) => {
       for (const b of box.children) b.setAttribute('aria-pressed', b.dataset.id === p.id);
       const ads = r.ads.filter((a) => a.pageId === p.id).sort((a, b) => (a.start ?? '9').localeCompare(b.start ?? '9'));
-      detail.replaceChildren(el('div', { className: 'head' }, el('h2', {}, p.name), el('a', { href: `https://www.facebook.com/ads/library/?active_status=active&ad_type=all&country=${r.country}&search_type=page&view_all_page_id=${encodeURIComponent(p.id)}`, target: '_blank', rel: 'noopener noreferrer' }, 'Xem trên Facebook')),
-        el('div', { className: 'facts' }, el('div', {}, el('b', {}, n(p.ads)), 'quảng cáo sản phẩm này'), p.total != null ? el('div', {}, el('b', {}, n(p.total)), 'quảng cáo cả page') : null, el('div', {}, el('b', {}, n(p.likes)), 'lượt thích'), p.oldest ? el('div', {}, el('b', {}, `${n(days(p.oldest, r.date))} ngày`), 'chạy lâu nhất') : null),
-        ...ads.map((a) => el('article', { className: 'ad' }, el('div', { className: 'head' }, el('span', { className: 'soft small' }, `${a.media === 'video' ? 'Video' : 'Ảnh'}${a.start ? `, chạy ${n(days(a.start, r.date))} ngày` : ''}`), el('a', { className: 'small', href: a.url, target: '_blank', rel: 'noopener noreferrer' }, 'Mở quảng cáo')), el('p', {}, a.text || 'Không có nội dung chữ'))));
+      const fact = (tone, v, t) => el('div', { className: tone }, el('b', {}, v), t);
+      detail.replaceChildren(el('header', { className: 't-page' }, el('h2', {}, ic('store'), p.name), out(libUrl(r, p.id), 'Xem trên Facebook')),
+        el('div', { className: 'facts' }, fact('t-ad', n(p.ads), 'quảng cáo sản phẩm này'), p.total != null && fact('', n(p.total), 'quảng cáo cả page'), p.oldest && fact('t-long', `${n(days(p.oldest, r.date))} ngày`, 'chạy lâu nhất'), fact('', n(p.likes), 'lượt thích')),
+        ...ads.map((a) => el('article', { className: 'ad' }, el('div', { className: 'head small' }, el('span', { className: 'soft' }, a.media === 'video' ? 'Video' : 'Ảnh', a.start && [', chạy ', el('span', { className: 'num t-long' }, `${n(days(a.start, r.date))} ngày`)]), out(a.url, 'Mở quảng cáo')), el('p', {}, a.text || 'Không có nội dung chữ'))));
     };
     const draw = () => {
       const t = q.value.trim().toLowerCase();
-      box.replaceChildren(...r.pages.filter((p) => p.name.toLowerCase().includes(t)).map((p) => el('button', { type: 'button', 'data-id': p.id, onclick: () => pick(p) }, p.name, el('b', {}, n(p.ads)), el('small', {}, p.oldest ? `chạy ${n(days(p.oldest, r.date))} ngày` : 'chưa rõ ngày chạy'))));
+      box.replaceChildren(...r.pages.filter((p) => p.name.toLowerCase().includes(t)).map((p) => el('button', { type: 'button', 'data-id': p.id, onclick: () => pick(p) }, p.name, el('span', { className: 'num t-ad' }, n(p.ads)), el('small', {}, p.oldest ? `chạy ${n(days(p.oldest, r.date))} ngày` : 'chưa rõ ngày chạy'))));
     };
     q.oninput = draw; draw();
-    show(false, el('div', { className: 'head' }, el('div', {}, el('h1', {}, 'Page bán hàng'), el('p', { className: 'soft' }, `${r.pages.length} page đang quảng cáo sản phẩm này. Chọn một page để đọc quảng cáo của họ.`)), sel), el('div', { className: 'split' }, el('section', { className: 'plist' }, q, box), detail));
-    const first = r.pages.find((p) => p.id === pageId) ?? r.pages[0];
-    first ? pick(first) : detail.replaceChildren(el('p', { className: 'soft' }, 'Báo cáo này chưa có page nào.'));
+    show(false, title('Page bán hàng', `${r.pages.length} page đang quảng cáo sản phẩm này.`, picker(all, r, 'page')), el('div', { className: 'split' }, el('section', { className: 'card plist' }, q, box), detail));
+    r.pages[0] ? pick(r.pages[0]) : detail.replaceChildren(el('p', { className: 'empty' }, 'Báo cáo này chưa có page nào.'));
   }
 
-  /* ---- Báo cáo ---- */
-  async function reportsView() {
-    const all = await list();
-    show(false, el('h1', {}, 'Báo cáo'), el('p', { className: 'soft' }, 'Mỗi lượt quét tạo một báo cáo. Chạy lại cùng từ khóa để bổ sung phần còn thiếu.'),
-      el('section', {}, all.length ? table('', [['Sản phẩm'], ['Thời gian'], ['Quảng cáo', 'n'], ['Page', 'n'], ['Dữ liệu']], all.map((r) => {
-        const [c, t] = STATUS[r.status] ?? ['soft', r.status];
-        return el('tr', {}, el('td', {}, el('a', { href: `#/xem/${r.id}` }, r.keywords.join(', '))), el('td', { style: 'white-space:nowrap' }, new Date(r.time).toLocaleString('vi-VN', { dateStyle: 'short', timeStyle: 'short' })), el('td', { className: 'n' }, n(r.ads)), el('td', { className: 'n' }, n(r.pages)), el('td', { className: `state ${c}` }, t));
-      })) : el('p', { className: 'soft' }, 'Chưa có báo cáo nào.')));
-  }
-  function reportView(id) {
-    const f = el('iframe', { title: 'Báo cáo' });
-    if (window.DEMO_REPORT) f.srcdoc = window.DEMO_REPORT; else f.src = `/bao-cao/${id}`;
-    show(true, el('div', { className: 'crumb head' }, el('a', { href: '#/bao-cao' }, '← Tất cả báo cáo'), el('a', { href: `#/page/${id}` }, 'Xem theo page')), f);
+  /* Quảng cáo */
+  async function adsView(id) {
+    const d = await load(id); if (!d) return empty('Quảng cáo');
+    const { all, r } = d, name = new Map(r.pages.map((p) => [p.id, p.name]));
+    const opt = (label, xs) => el('select', { ariaLabel: label }, xs.map(([v, t]) => el('option', { value: v }, t)));
+    const q = el('input', { type: 'search', placeholder: 'Tìm nội dung hoặc page', ariaLabel: 'Tìm quảng cáo' }), type = opt('Loại', [['', 'Mọi loại'], ['video', 'Video'], ['ảnh', 'Ảnh']]), age = opt('Thời gian chạy', [['0', 'Mọi thời gian'], ['30', 'Trên 30 ngày'], ['90', 'Trên 90 ngày'], ['365', 'Trên 1 năm']]), sort = opt('Sắp xếp', [['old', 'Chạy lâu nhất trước'], ['new', 'Mới nhất trước']]);
+    const count = el('span', { className: 'soft', role: 'status' }), body = el('div');
+    const draw = () => {
+      const t = q.value.trim().toLowerCase(), old = (a) => (a.start ? days(a.start, r.date) : -1);
+      const xs = r.ads.filter((a) => (!t || `${name.get(a.pageId)} ${a.text}`.normalize('NFKC').toLowerCase().includes(t)) && (!type.value || a.media === type.value) && old(a) >= Number(age.value || 0) - (age.value === '0' ? 1 : 0)).sort((a, b) => (sort.value === 'new' ? old(a) - old(b) : old(b) - old(a)));
+      count.replaceChildren(el('span', { className: 'num t-ad' }, n(xs.length)), ` / ${r.ads.length} quảng cáo`);
+      body.replaceChildren(xs.length ? table('ads', [['Page'], ['Nội dung'], ['Loại'], ['Đã chạy', 'n'], ['']], xs.map((a) => el('tr', {}, el('td', {}, name.get(a.pageId) ?? '–'), el('td', {}, el('p', { title: a.text }, a.text || 'Không có nội dung chữ')), el('td', {}, a.media === 'video' ? 'Video' : 'Ảnh'), el('td', { className: 'n num t-long' }, a.start ? `${n(old(a))} ngày` : '–'), el('td', { className: 'n' }, out(a.url, 'Mở'))))) : el('p', { className: 'empty' }, 'Không có quảng cáo nào khớp bộ lọc.'));
+    };
+    for (const c of [q, type, age, sort]) c.addEventListener('input', draw);
+    draw();
+    show(false, title('Quảng cáo', 'Lọc và đọc mọi quảng cáo đúng sản phẩm.', picker(all, r, 'quang-cao')), el('section', { className: 'card' }, el('div', { className: 'tools' }, q, type, age, sort, count), body));
   }
 
+  /* Báo cáo */
+  async function reportsView(id) {
+    if (id) {
+      const f = el('iframe', { title: 'Báo cáo' });
+      f.onload = paintFrame;
+      if (window.DEMO_REPORT) f.srcdoc = window.DEMO_REPORT; else f.src = `/bao-cao/${id}`;
+      return show(true, el('div', { className: 'crumb head' }, el('a', { href: '#/bao-cao' }, 'Tất cả báo cáo'), el('div', { className: 'acts' }, btn('Xem theo page', 'store', '', go(`#/page/${id}`)), btn('In hoặc lưu PDF', 'file', '', () => f.contentWindow.print()))), f);
+    }
+    const all = await list(); if (!all.length) return empty('Báo cáo');
+    show(false, title('Báo cáo', 'Mỗi lượt quét tạo một báo cáo. Quét lại cùng từ khóa để bổ sung phần còn thiếu.'), el('section', { className: 'card' }, table('', [['Sản phẩm'], ['Thời gian'], ['Quảng cáo', 'n'], ['Page', 'n'], ['Dữ liệu']], all.map((r) => el('tr', {}, el('td', {}, el('a', { href: `#/bao-cao/${r.id}` }, r.keywords.join(', '))), el('td', { style: 'white-space:nowrap' }, when(r.time)), el('td', { className: 'n num t-ad' }, n(r.ads)), el('td', { className: 'n num t-page' }, n(r.pages)), el('td', {}, pill(...(STATUS[r.status] ?? ['bad', r.status]))))))));
+  }
+
+  const paintFrame = () => { try { $('iframe').contentDocument.documentElement.dataset.theme = document.documentElement.dataset.theme; } catch { /* không có khung báo cáo */ } };
+  $('#theme').onclick = () => { const t = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark'; document.documentElement.dataset.theme = t; try { localStorage.theme = t; } catch { /* trình duyệt chặn lưu */ } paintFrame(); };
+  const VIEWS = { 'tong-quan': homeView, quet: scanView, page: pagesView, 'quang-cao': adsView, 'bao-cao': reportsView };
   const route = async () => {
-    nav();
-    const [v, id] = location.hash.slice(2).split('/');
-    try { await (v === 'page' ? pagesView(id) : v === 'bao-cao' ? reportsView() : v === 'xem' ? reportView(id) : scanView()); } catch (e) { error(e); }
+    const [v, id] = location.hash.slice(2).split('/'), key = VIEWS[v] ? v : 'tong-quan', at = location.hash;
+    for (const a of document.querySelectorAll('#side nav a')) a.hash === `#/${key}` ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current');
+    try { await VIEWS[key](id); } catch (e) { if (at === location.hash) show(false, el('h1', {}, 'Không tải được'), el('p', { className: 'bad' }, `${e.message}. Kiểm tra cửa sổ terminal của app còn chạy không.`)); }
   };
   addEventListener('hashchange', route);
   route(); poll();
 }
 
-const body = (extra = '', demo = '') => `${demo}<nav id="side" aria-label="Chính"><b>Nghiên cứu sản phẩm</b><a href="#/quet">Quét sản phẩm <span id="busy" class="good"></span></a><a href="#/page">Page bán hàng</a><a href="#/bao-cao">Báo cáo</a><p class="soft small">Dữ liệu lưu trên máy này</p></nav><main id="main"></main>${extra}<script>(${client})()</script>`;
+const NAV = [['tong-quan', 'home', 'Tổng quan'], ['quet', 'search', 'Quét'], ['page', 'store', 'Page'], ['quang-cao', 'ad', 'Quảng cáo'], ['bao-cao', 'file', 'Báo cáo']];
+const body = (extra = '', demo = '') => `${demo}<aside id="side"><div class="brand"><span><img src="${LOGO}" alt=""></span><div><b>NTV</b><small>Nghiên cứu sản phẩm</small></div></div>
+<nav aria-label="Chính" style="display:contents">${NAV.map(([h, i, t]) => `<a href="#/${h}">${icon(i)}${t}</a>`).join('')}</nav>
+<div class="grow"></div><button id="theme" type="button" class="btn">${icon('moon')}Đổi nền sáng, tối</button><a id="mini" href="#/quet" role="status"></a></aside><main id="main"></main>${extra}<script>(${client})(${JSON.stringify(ICONS)})</script>`;
 
-export const APP = page('Nghiên cứu sản phẩm', CSS, body());
+export const APP = page('NTV, nghiên cứu sản phẩm', CSS, body());
 
 /** Bản dùng thử trong một file: cùng giao diện, dữ liệu của một báo cáo thật, không gọi mạng. */
 export function demoPage({ item, report, html }) {

@@ -46,7 +46,7 @@ test('báo cáo: lọc nhiễu, escape HTML, không chấm điểm khi thiếu d
   assert.equal(r.adPrice.median, 20e6);
   assert.equal(r.signals[0].level, 'chưa đủ dữ liệu');
   const html = renderReport(r);
-  assert.equal(html.split('<script').length, 2); // chỉ có script của báo cáo
+  assert.equal(html.split('<script').length, 3); // chỉ có script chọn nền và script của báo cáo
   assert.ok(!html.includes('<script>x') && !html.includes('Shop <b>'));
 });
 
@@ -160,6 +160,6 @@ test('thứ tự: từ khóa, từ khóa liên quan, page, tìm trong page lớn
 });
 test('bản dùng thử không để dữ liệu quảng cáo chen được mã', () => {
   const html = demoPage({ item: { id: '1' }, report: { ads: [{ text: '</script><script>alert(1)</script>' }] }, html: '<!DOCTYPE html></script>' });
-  assert.equal(html.split('</script>').length, 3);
+  assert.equal(html.split('</script>').length, 4);
   assert.ok(!html.includes('<script>alert'));
 });

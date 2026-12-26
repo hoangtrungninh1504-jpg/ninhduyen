@@ -1,4 +1,4 @@
-import { bar, esc, num, page } from './ui.js';
+import { bar, esc, icon, num, page } from './ui.js';
 
 const vnd = (n) => (n == null ? '–' : `${num(n)}đ`);
 const short = (n) => (n >= 1e6 ? `${(n / 1e6).toLocaleString('vi-VN', { maximumFractionDigits: 1 })} triệu` : vnd(n));
@@ -7,13 +7,10 @@ const date = (d) => (d ? d.split('-').reverse().join('/') : '–');
 const link = (url, text) => `<a href="${href(url)}" target="_blank" rel="noopener noreferrer">${text}</a>`;
 
 const STATUS = {
-  ok: ['good', '✓ Đã lấy đủ'], partial: ['warn', '! Dữ liệu chưa đủ'],
-  blocked: ['bad', '✕ Chưa lấy được dữ liệu'], empty: ['soft', 'Không có quảng cáo nào khớp'],
+  ok: ['good', 'Đã lấy đủ'], partial: ['warn', 'Dữ liệu chưa đủ'],
+  blocked: ['bad', 'Chưa lấy được dữ liệu'], empty: ['off', 'Không có quảng cáo nào khớp'],
 };
-const LEVEL = {
-  'tích cực': ['good', '▲'], 'trung bình': ['warn', '●'], 'chưa rõ': ['soft', '●'],
-  thấp: ['good', '▼'], cao: ['bad', '▲'], 'chưa đủ dữ liệu': ['soft', '?'],
-};
+export const LEVEL = { 'tích cực': 'good', 'trung bình': 'warn', 'chưa rõ': 'off', thấp: 'good', cao: 'bad', 'chưa đủ dữ liệu': 'off' };
 
 /** Một câu tóm tắt dùng chung cho báo cáo, dòng lệnh và giao diện. */
 export function summary(r) {
@@ -26,24 +23,15 @@ export function summary(r) {
 }
 
 const CSS = `
-header{background:var(--card);border-bottom:1px solid var(--line);padding:24px 0 20px}
-.top{display:flex;flex-wrap:wrap;gap:8px 24px;justify-content:space-between;align-items:baseline}
-nav{position:sticky;top:0;z-index:2;background:var(--card);border-bottom:1px solid var(--line)}
-nav .wrap{display:flex;gap:22px;overflow-x:auto}nav a{padding:11px 0;color:var(--ink);text-decoration:none;white-space:nowrap;font-weight:500}nav a:hover{color:var(--link)}
-.kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:16px 0;margin:20px 0}
-.kpis div{padding:0 20px;border-left:1px solid var(--line)}.kpis div:first-child{padding-left:0;border:0}
-.kpis small{font-size:16px;font-weight:500}.kpis b{display:block;font-size:32px;line-height:1.2;font-weight:650}
-.two{display:grid;grid-template-columns:1fr 1fr;gap:16px}.two section{margin:0;min-width:0}
-.cover>div{display:grid;grid-template-columns:minmax(0,2fr) 3fr minmax(48px,auto);gap:16px;align-items:center;padding:5px 0}
-.sig td:first-child{font-weight:600}.sig td{min-width:110px}
-.pages td:nth-child(2){min-width:130px;width:26%;vertical-align:middle}
-.tools{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-bottom:8px}.tools input{flex:1 1 220px;min-width:0}
-.ad{display:grid;grid-template-columns:1fr auto;gap:4px 20px;padding:14px 0;border-top:1px solid var(--line)}
-.ad p{grid-column:1/-1;max-width:85ch;overflow-wrap:anywhere;white-space:pre-line}.ad .cut{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;white-space:normal}
-.ad button{padding:2px 0;border:0;background:none;color:var(--link);font-weight:500;justify-self:start}
-summary{cursor:pointer;color:var(--link);padding:8px 0}
-@media(max-width:760px){.two{grid-template-columns:1fr}.kpis{grid-template-columns:1fr 1fr}.kpis div:nth-child(odd){padding-left:0;border:0}.cover>div{grid-template-columns:1fr auto;gap:4px 12px}.cover .track{grid-column:1/-1;grid-row:2}.sig thead{display:none}.sig tr{display:block;padding:10px 0;border-bottom:1px solid var(--line)}.sig tr:last-child{border:0}.sig td{display:inline-block;padding:0 12px 4px 0;border:0;min-width:0}.sig td:last-child{display:block}.ad{grid-template-columns:1fr}}
-@media print{nav,.tools,.ad button{display:none}body{background:#fff}section{break-inside:avoid-page}#quang-cao{break-inside:auto}}`;
+.wrap{max-width:1120px;margin:auto;padding:0 20px}.top{display:flex;flex-wrap:wrap;gap:8px 24px;justify-content:space-between;align-items:center;padding-block:20px 14px}
+nav{position:sticky;top:0;z-index:2;background:var(--card);border-block:1px solid var(--line)}nav .wrap{display:flex;gap:4px;overflow-x:auto}nav a{padding:11px 12px;color:var(--soft);text-decoration:none;white-space:nowrap;font-weight:500}nav a:hover{color:var(--accent);box-shadow:inset 0 -2px var(--accent)}
+main{padding-block:16px 40px!important;display:grid;gap:14px}main>*{min-width:0}.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:14px}
+.note{padding:0 16px 12px;color:var(--soft);max-width:90ch}.note.first{padding-top:12px}
+.pages td:nth-child(2){min-width:130px;width:28%}.tools{display:flex;flex-wrap:wrap;gap:10px;align-items:center;padding:12px 16px}.tools input{flex:1 1 220px;min-width:0}
+.ad{display:grid;grid-template-columns:1fr auto;gap:4px 20px;padding:14px 16px;border-top:1px solid var(--line)}.ad p{grid-column:1/-1;max-width:95ch;overflow-wrap:anywhere;white-space:pre-line}.ad .cut{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;white-space:normal}
+.ad button{padding:0;border:0;background:none;color:var(--accent);font-weight:500;justify-self:start;cursor:pointer}
+@media(max-width:760px){.two{grid-template-columns:minmax(0,1fr)}.stats{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.stat{grid-template-columns:1fr;gap:6px;padding:12px}.stat>span{grid-row:auto;width:34px;height:34px}.stat b{font-size:24px}.bars>div{grid-template-columns:1fr auto;gap:4px 12px}.bars .track{grid-column:1/-1;grid-row:2}.sig thead{display:none}.sig tr{display:block;padding:10px 16px;border-bottom:1px solid var(--line)}.sig tr:last-child{border:0}.sig td{display:inline-block;padding:0 12px 4px 0;border:0}.sig td:last-child{display:block}.ad{grid-template-columns:1fr}}
+@media print{nav,.tools,.ad button{display:none}body{background:#fff}*{print-color-adjust:exact}.card{break-inside:avoid-page}#quang-cao{break-inside:auto}}`;
 
 const SCRIPT = `
 const list=document.getElementById('list'),ads=[...list.children],q=document.getElementById('q'),type=document.getElementById('type'),sort=document.getElementById('sort'),count=document.getElementById('count'),none=document.getElementById('none');
@@ -66,56 +54,52 @@ export function renderReport(r) {
     .map(([name, lo, hi]) => [name, r.ads.filter((a) => a.start && age(a.start) >= lo && age(a.start) < hi).length]);
   const topAge = Math.max(...buckets.map((b) => b[1]));
   const topPage = r.pages[0]?.ads ?? 0;
-  const pageRow = (p) => `<tr><td>${p.id ? link(`https://www.facebook.com/ads/library/?active_status=active&ad_type=all&country=${encodeURIComponent(r.country)}&search_type=page&view_all_page_id=${encodeURIComponent(p.id)}`, esc(p.name)) : esc(p.name)}</td><td>${bar(p.ads, topPage)}</td><td class="n">${p.ads}</td><td class="n">${num(p.likes)}</td><td class="n">${p.oldest ? `${num(age(p.oldest))} ngày` : '–'}</td></tr>`;
-  const pageTable = (ps) => `<div class="scroll"><table class="pages"><thead><tr><th>Page</th><th><span class="soft">So sánh</span></th><th class="n">Quảng cáo</th><th class="n">Lượt thích</th><th class="n">Chạy lâu nhất</th></tr></thead><tbody>${ps.map(pageRow).join('')}</tbody></table></div>`;
+  const pageRow = (p) => `<tr><td>${p.id ? link(`https://www.facebook.com/ads/library/?active_status=active&ad_type=all&country=${encodeURIComponent(r.country)}&search_type=page&view_all_page_id=${encodeURIComponent(p.id)}`, esc(p.name)) : esc(p.name)}</td><td>${bar(p.ads, topPage)}</td><td class="n num">${p.ads}</td><td class="n">${num(p.likes)}</td><td class="n num t-long">${p.oldest ? `${num(age(p.oldest))} ngày` : '–'}</td></tr>`;
+  const pageTable = (ps) => `<div class="scroll"><table class="pages"><thead><tr><th>Page</th><th>So sánh</th><th class="n">Quảng cáo</th><th class="n">Lượt thích</th><th class="n">Chạy lâu nhất</th></tr></thead><tbody>${ps.map(pageRow).join('')}</tbody></table></div>`;
   const unread = m.pages.filter((p) => !p.complete);
   const ads = [...r.ads].sort((a, b) => (a.start ?? '9').localeCompare(b.start ?? '9'));
   const kind = (a) => (a.media === 'video' ? 'Video' : 'Ảnh');
 
+  const head = (ic, title, tone = '') => `<header class="${tone}"><h2 class="${tone}">${icon(ic)}${title}</h2></header>`;
+  const stat = (t, ic, value, text) => `<div class="card stat ${t}"><span>${icon(ic)}</span><b>${value}</b><p>${text}</p></div>`;
+
   return page(`Báo cáo: ${r.keywords[0]}`, CSS, `
-<header><div class="wrap"><div class="top"><h1>${esc(r.keywords[0][0].toUpperCase() + r.keywords[0].slice(1))}</h1><span class="state ${tone}">${label}</span></div>
-<p class="soft">Quảng cáo Facebook và Instagram đang chạy, thị trường ${esc(r.country)}, ngày ${date(r.date)}</p></div></header>
+<div class="wrap top"><div><h1>${esc(r.keywords[0][0].toUpperCase() + r.keywords[0].slice(1))}</h1><p class="soft">Quảng cáo Facebook và Instagram đang chạy, thị trường ${esc(r.country)}, ngày ${date(r.date)}</p></div><span class="pill ${tone}">${label}</span></div>
 <nav aria-label="Các phần báo cáo"><div class="wrap"><a href="#tong-quan">Tổng quan</a><a href="#page">Page quảng cáo</a><a href="#gia">Giá</a><a href="#quang-cao">Quảng cáo</a><a href="#du-lieu">Dữ liệu</a></div></nav>
 <main class="wrap">
-<div class="kpis" id="tong-quan">
-<div><b>${least}${r.ads.length}</b>quảng cáo đúng sản phẩm</div>
-<div><b>${least}${r.pages.length}</b>page đang quảng cáo</div>
-<div><b>${least}${r.longRunning.length}</b>quảng cáo đã chạy từ 90 ngày</div>
-<div><b>${r.adPrice ? short(r.adPrice.median) : '–'}</b>${r.adPrice ? `giá trung vị, từ ${r.adPrice.n} mức giá` : 'chưa thấy giá trong quảng cáo'}</div></div>
+<div class="stats" id="tong-quan">
+${stat('t-ad', 'ad', least + r.ads.length, 'quảng cáo đúng sản phẩm')}${stat('t-page', 'store', least + r.pages.length, 'page đang quảng cáo')}
+${stat('t-long', 'clock', least + r.longRunning.length, 'quảng cáo chạy ≥ 90 ngày')}${stat('t-price', 'price', r.adPrice ? short(r.adPrice.median) : '–', r.adPrice ? `giá trung vị, ${r.adPrice.n} mức giá` : 'chưa thấy giá')}</div>
 
-<section><h2>Đánh giá tiềm năng</h2><p class="soft">Nhận định từ dữ liệu công khai, không phải dự báo doanh số.</p>
-<div class="scroll"><table class="sig"><thead><tr><th>Tiêu chí</th><th>Nhận định</th><th>Căn cứ</th></tr></thead><tbody>${r.signals.map((s) => {
-    const [t, icon] = LEVEL[s.level] ?? ['soft', '●'];
-    return `<tr><td>${esc(s.name)}</td><td><span class="state ${t}">${icon} ${esc(s.level[0].toUpperCase() + s.level.slice(1))}</span></td><td>${esc(s.evidence)}</td></tr>`;
-  }).join('')}</tbody></table></div></section>
+<section class="card">${head('gauge', 'Đánh giá tiềm năng')}
+<div class="scroll"><table class="sig"><thead><tr><th>Tiêu chí</th><th>Nhận định</th><th>Căn cứ</th></tr></thead><tbody>${r.signals.map((s) => `<tr><td><b>${esc(s.name)}</b></td><td><span class="pill ${LEVEL[s.level] ?? 'off'}">${esc(s.level[0].toUpperCase() + s.level.slice(1))}</span></td><td>${esc(s.evidence)}</td></tr>`).join('')}</tbody></table></div></section>
 
-<div class="two">
-<section><h2>Đã đọc được bao nhiêu?</h2><p class="soft">Số quảng cáo đã lấy trên tổng Meta công bố cho từng từ khóa.</p>
-<div class="cover">${m.searches.map((s) => `<div><span>${esc(s.keyword)}</span>${bar(s.got, s.total ?? 0)}<b class="n">${s.total === null ? 'chưa rõ' : `${s.got}/${s.total}`}</b></div>`).join('')}</div>
-${m.stopped ? `<p class="small" style="margin-top:14px">Lượt quét dừng vì: ${esc(m.stopped.toLowerCase())}. Chạy lại để lấy tiếp phần thiếu.</p>` : ''}</section>
-<section><h2>Quảng cáo đã chạy bao lâu?</h2><p class="soft">Tính trên ${r.ads.length} quảng cáo đã lấy${m.status === 'ok' ? '' : '. Cách quét dễ gặp quảng cáo cũ hơn, nên tỷ lệ này có thể lệch'}.</p>
-<div class="cover">${buckets.map(([name, n]) => `<div><span>${name}</span>${bar(n, topAge)}<b class="n">${n}</b></div>`).join('')}</div></section></div>
+<div class="two"><section class="card t-ad">${head('cover', 'Đã đọc được bao nhiêu?', 't-ad')}<p class="note first">Số quảng cáo đã lấy trên tổng Meta công bố cho từng từ khóa.</p>
+<div class="pad bars" style="padding-top:0">${m.searches.map((s) => `<div><span>${esc(s.keyword)}</span>${bar(s.got, s.total ?? 0)}<b>${s.total === null ? 'chưa rõ' : `${s.got}/${s.total}`}</b></div>`).join('')}</div>
+${m.stopped ? `<p class="note small">Lượt quét dừng vì: ${esc(m.stopped.toLowerCase())}. Chạy lại để lấy tiếp phần thiếu.</p>` : ''}</section>
+<section class="card t-long">${head('clock', 'Quảng cáo đã chạy bao lâu?', 't-long')}<p class="note first">Tính trên ${r.ads.length} quảng cáo đã lấy${m.status === 'ok' ? '' : '. Cách quét dễ gặp quảng cáo cũ hơn, nên tỷ lệ này có thể lệch'}.</p>
+<div class="pad bars" style="padding-top:0">${buckets.map(([name, n]) => `<div><span>${name}</span>${bar(n, topAge)}<b>${n}</b></div>`).join('')}</div></section></div>
 
-<section id="page"><h2>Ai đang quảng cáo?</h2><p class="soft">Xếp theo số quảng cáo đúng sản phẩm. Bấm tên page để xem toàn bộ quảng cáo của họ trên Facebook.</p>
-${r.pages.length ? pageTable(r.pages.slice(0, 10)) : '<p>Chưa thấy page nào.</p>'}
+<section class="card t-page" id="page">${head('store', 'Ai đang quảng cáo?', 't-page')}
+${r.pages.length ? pageTable(r.pages.slice(0, 10)) : '<p class="pad">Chưa thấy page nào.</p>'}
 ${r.pages.length > 10 ? `<details><summary>Xem ${r.pages.length - 10} page còn lại</summary>${pageTable(r.pages.slice(10))}</details>` : ''}</section>
 
-<section id="gia"><h2>Giá trong quảng cáo</h2>
-${r.adPrice ? `<p class="soft">Từ ${vnd(r.adPrice.min)} đến ${vnd(r.adPrice.max)}. ${r.adPrice.n < 10 ? 'Còn quá ít mức giá để kết luận mặt bằng chung. ' : ''}Giá được dò tự động, hãy đối chiếu câu trích.</p>
-<div class="scroll"><table><thead><tr><th>Giá</th><th>Page</th><th>Câu trích</th></tr></thead><tbody>${[...r.offers].sort((a, b) => a.price - b.price).map((o) => `<tr><td style="white-space:nowrap"><b>${vnd(o.price)}</b></td><td>${link(o.url, esc(o.page))}</td><td>“${esc(o.quote)}”</td></tr>`).join('')}</tbody></table></div>`
-    : `<p class="soft">Chưa quảng cáo nào ghi giá rõ ràng${r.minPrice ? ` từ ${vnd(r.minPrice)} trở lên` : ''}. Với hàng giá trị lớn, người bán thường yêu cầu nhắn tin để báo giá.</p>`}</section>
+<section class="card t-price" id="gia">${head('price', 'Giá trong quảng cáo', 't-price')}
+${r.adPrice ? `<p class="note first">Từ ${vnd(r.adPrice.min)} đến ${vnd(r.adPrice.max)}. ${r.adPrice.n < 10 ? 'Còn quá ít mức giá để kết luận mặt bằng chung. ' : ''}Giá được dò tự động, hãy đối chiếu câu trích.</p>
+<div class="scroll"><table><thead><tr><th>Giá</th><th>Page</th><th>Câu trích</th></tr></thead><tbody>${[...r.offers].sort((a, b) => a.price - b.price).map((o) => `<tr><td style="white-space:nowrap" class="num">${vnd(o.price)}</td><td>${link(o.url, esc(o.page))}</td><td>“${esc(o.quote)}”</td></tr>`).join('')}</tbody></table></div>`
+    : `<p class="note first">Chưa quảng cáo nào ghi giá rõ ràng${r.minPrice ? ` từ ${vnd(r.minPrice)} trở lên` : ''}. Với hàng giá trị lớn, người bán thường yêu cầu nhắn tin để báo giá.</p>`}</section>
 
-<section id="quang-cao"><h2>Danh sách quảng cáo</h2>
+<section class="card t-ad" id="quang-cao">${head('ad', 'Danh sách quảng cáo', 't-ad')}
 <div class="tools"><input id="q" type="search" placeholder="Tìm theo page hoặc nội dung" aria-label="Tìm quảng cáo"><select id="type" aria-label="Loại quảng cáo"><option value="">Mọi loại</option><option>Video</option><option>Ảnh</option></select><select id="sort" aria-label="Sắp xếp"><option value="old">Chạy lâu nhất trước</option><option value="new">Mới nhất trước</option><option value="page">Theo tên page</option></select><span id="count" class="soft small" role="status"></span></div>
-<div id="list">${ads.map((a) => `<article class="ad" data-type="${kind(a)}" data-start="${esc(a.start)}" data-page="${esc(a.page)}"><h3>${esc(a.page)}</h3><span class="soft small">${kind(a)}, ${a.start ? `chạy ${num(age(a.start))} ngày (từ ${date(a.start)})` : 'chưa rõ ngày chạy'}. ${link(a.url, 'Mở trên Facebook')}</span><p class="cut">${esc(a.text.trim()) || 'Không có nội dung chữ'}</p><button type="button" aria-expanded="false">Xem hết nội dung</button></article>`).join('')}</div>
-<p id="none" hidden>Không có quảng cáo nào khớp bộ lọc.</p></section>
+<div id="list">${ads.map((a) => `<article class="ad" data-type="${kind(a)}" data-start="${esc(a.start)}" data-page="${esc(a.page)}"><h3>${esc(a.page)}</h3><span class="soft small">${kind(a)}, ${a.start ? `chạy <span class="num t-long">${num(age(a.start))} ngày</span> (từ ${date(a.start)})` : 'chưa rõ ngày chạy'}. ${link(a.url, 'Mở trên Facebook')}</span><p class="cut">${esc(a.text.trim()) || 'Không có nội dung chữ'}</p><button type="button" aria-expanded="false">Xem hết nội dung</button></article>`).join('')}</div>
+<p id="none" class="pad" hidden>Không có quảng cáo nào khớp bộ lọc.</p></section>
 
-<section id="du-lieu"><h2>Dữ liệu và giới hạn</h2><p class="soft">${esc(summary(r))}</p>
+<section class="card" id="du-lieu">${head('file', 'Dữ liệu và giới hạn')}<p class="note first">${esc(summary(r))}</p>
 <table><tbody><tr><td>Từ khóa đã tìm</td><td>${r.keywords.map(esc).join(', ')}</td></tr>
 ${m.related?.length ? `<tr><td>Từ khóa liên quan tự tìm</td><td>${m.related.map(esc).join(', ')}</td></tr>` : ''}
 <tr><td>Đã tích hợp</td><td>Thư viện quảng cáo Meta (Facebook, Instagram)</td></tr>
 <tr><td>Chưa tích hợp</td><td>Website người bán, Shopee, Lazada, TikTok, Google. Vì vậy chưa có đánh giá khách hàng và thông số.</td></tr></tbody></table>
-${unread.length ? `<details><summary>${unread.length} page chưa đọc hết quảng cáo</summary><p>${unread.map((p) => `${esc(p.page)} (${p.total === null ? 'chưa mở được' : `${p.got}/${p.total}`})`).join(', ')}</p></details>` : ''}
-${r.unsure.length ? `<details><summary>${r.unsure.length} quảng cáo chưa xác định, không tính vào các số trên</summary><p class="soft">Meta trả về cho từ khóa này nhưng phần chữ không nhắc rõ sản phẩm, có thể sản phẩm chỉ nằm trong ảnh hoặc video.</p><div class="scroll"><table><tbody>${r.unsure.map((a) => `<tr><td>${link(a.url, esc(a.page))}</td><td>${esc(a.text.slice(0, 160)) || '–'}</td></tr>`).join('')}</tbody></table></div></details>` : ''}</section>
+${unread.length ? `<details><summary>${unread.length} page chưa đọc hết quảng cáo</summary><p class="note">${unread.map((p) => `${esc(p.page)} (${p.total === null ? 'chưa mở được' : `${p.got}/${p.total}`})`).join(', ')}</p></details>` : ''}
+${r.unsure.length ? `<details><summary>${r.unsure.length} quảng cáo chưa xác định, không tính vào các số trên</summary><p class="note">Meta trả về cho từ khóa này nhưng phần chữ không nhắc rõ sản phẩm, có thể sản phẩm chỉ nằm trong ảnh hoặc video.</p><div class="scroll"><table><tbody>${r.unsure.map((a) => `<tr><td>${link(a.url, esc(a.page))}</td><td>${esc(a.text.slice(0, 160)) || '–'}</td></tr>`).join('')}</tbody></table></div></details>` : ''}</section>
 </main><script>${SCRIPT}</script>`);
 }
