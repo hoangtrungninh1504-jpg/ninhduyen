@@ -11,7 +11,7 @@ export async function run({ keywords, country = 'VN', minPrice = 0, max, minutes
   let browser = null;
   try {
     const store = await openStore(country);
-    if (unlock) browser = await chromium.launch({ headless: process.env.HIEN_TRINH_DUYET !== '1', handleSIGINT: false });
+    if (unlock) browser = await chromium.launchPersistentContext('data/facebook-trinh-duyet', { headless: process.env.HIEN_TRINH_DUYET !== '1', handleSIGINT: false, locale: 'vi-VN', viewport: { width: 1300, height: 1000 } });
     const meta = await metaAds(browser, { keywords, country, max, minutes, store, signal, onProgress, log });
     const report = analyze({ keywords, country, minPrice, meta });
     const id = new Date().toISOString().replace(/\D/g, '').slice(0, 17);

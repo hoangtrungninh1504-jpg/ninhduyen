@@ -12,6 +12,7 @@ body{height:100vh;height:100dvh;display:grid;grid-template-columns:224px minmax(
 #main.flush .view{max-width:none;height:100%;gap:0;grid-template-rows:auto minmax(0,1fr)}iframe{border:0;width:100%;height:100%}.crumb{padding:10px 20px;background:var(--card);border-bottom:1px solid var(--line)}
 .head{display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center;justify-content:space-between}.acts{display:flex;flex-wrap:wrap;gap:8px}.t2{display:grid;grid-template-columns:minmax(0,3fr) minmax(0,2fr);gap:14px;align-items:start}.t2>*{min-width:0}
 label{display:block;font-size:12.5px;font-weight:600;color:var(--soft);margin-bottom:4px}form{display:grid;grid-template-columns:minmax(0,1fr) 80px 136px 84px auto;gap:12px;align-items:end}form input{width:100%}form p{grid-column:1/-1}
+.plan{display:flex;flex-wrap:wrap;gap:8px 10px;align-items:center;padding:12px 16px;border-top:1px solid var(--line)}.plan label{display:flex;gap:8px;align-items:center;margin:0;font-size:14px;color:var(--ink)}.plan input[type=checkbox]{width:16px;height:16px;accent-color:var(--fill)}.plan input[type=number]{width:80px}.changes p{padding:9px 16px;border-top:1px solid var(--line)}
 .phases{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px}.phase{padding:14px 16px;display:grid;gap:8px}.phase div{display:flex;align-items:center;gap:8px;font-weight:600}.phase .ic{color:var(--c)}.phase .pill{margin-left:auto;font-size:12.5px}.phase b{font-size:26px;line-height:1.1;color:var(--c)}.phase b small{font-size:15px;color:var(--mute);font-weight:500}.phase.now{border-color:var(--c)}
 .box{max-height:430px;overflow:auto}.box thead th{position:sticky;top:0;z-index:1}.steps td:nth-child(2){width:26%;min-width:90px}.steps .sub{color:var(--mute);font-size:12.5px;display:block}
 .log{font-size:12.5px;padding:10px 16px;display:grid;gap:5px}.log p{overflow-wrap:anywhere}
@@ -77,6 +78,8 @@ function client(ICONS) {
         card('t-page', 'store', 'Page quảng cáo nhiều nhất', btn('Xem tất cả', null, '', go(`#/page/${r.id}`)), el('div', { className: 'pad bars' }, r.pages.slice(0, 8).map((p) => el('div', {}, el('span', {}, p.name), track(p.ads, r.pages[0].ads), el('b', {}, n(p.ads)))))),
         el('div', { style: 'display:grid;gap:14px' },
           card('', 'gauge', 'Đánh giá tiềm năng', null, el('div', { className: 'sig' }, r.signals.map((s) => el('div', {}, el('div', { className: 'head' }, el('h3', {}, s.name), pill(LEVEL[s.level] ?? 'off', s.level[0].toUpperCase() + s.level.slice(1))), el('p', { className: 'soft small' }, s.evidence))))),
+          r.changes && card('t-ad', 'ad', 'Thay đổi 7 ngày qua', null, el('div', { className: 'facts' }, r.changes.tracked ? [el('div', { className: 't-long' }, el('b', {}, `+${n(r.changes.fresh.length)}`), 'quảng cáo mới thấy'), el('div', { className: 't-price' }, el('b', {}, n(r.changes.ended.length)), 'quảng cáo đã dừng')] : 'Cần quét ít nhất hai ngày khác nhau để so sánh.'),
+            el('div', { className: 'changes' }, r.changes.fresh.slice(0, 4).map((a) => el('p', {}, pill('good', 'Mới'), ' ', out(a.url, a.page))), r.changes.ended.slice(0, 4).map((a) => el('p', {}, pill('off', 'Dừng'), ' ', out(a.url, a.page))))),
           card('t-ad', 'cover', 'Độ phủ theo từ khóa', btn('Quét tiếp', 'play', '', go('#/quet')), el('div', { className: 'pad bars' }, r.searches.map((s) => el('div', {}, el('span', {}, s.keyword), track(s.got, s.total ?? 0), el('b', {}, s.total == null ? 'chưa rõ' : `${s.got}/${s.total}`))))))));
   }
 
@@ -87,16 +90,25 @@ function client(ICONS) {
       field('k', 'Từ khóa, cách nhau bằng dấu phẩy', { required: true, value: 'máy rửa bát công nghiệp, máy rửa chén công nghiệp' }),
       field('c', 'Quốc gia', { required: true, value: 'VN', maxLength: 2, pattern: '[A-Za-z]{2}' }),
       field('p', 'Bỏ giá dưới (đ)', { type: 'number', min: 0, value: '5000000' }),
-      field('m', 'Số phút', { type: 'number', min: 0, max: 180, required: true, value: '20' }),
+      field('m', 'Số phút', { type: 'number', min: 0, max: 720, required: true, value: '20' }),
       el('button', { id: 'go', className: 'btn main' }, ic('play'), 'Bắt đầu quét'),
-      el('p', { className: 'soft small' }, 'App tự tìm thêm từ khóa liên quan. Đặt 0 phút để chỉ dựng báo cáo từ dữ liệu đã lưu.'));
+      el('p', { className: 'soft small' }, 'App tự tìm thêm từ khóa liên quan. Quét lâu và quét nhiều ngày sẽ đọc được nhiều hơn. Đặt 0 phút để chỉ dựng báo cáo từ dữ liệu đã lưu.'));
+    const on = el('input', { type: 'checkbox' }), at = el('input', { type: 'time', value: '02:00', ariaLabel: 'Giờ quét' }), long = el('input', { type: 'number', min: 10, max: 720, value: '240', ariaLabel: 'Số phút mỗi ngày' }), note = el('span', { className: 'soft small', role: 'status' });
+    const plan = el('div', { className: 'plan' }, el('label', {}, on, 'Tự quét mỗi ngày lúc'), at, 'trong', long, 'phút', note);
+    const say = (s) => { note.textContent = s.enabled ? `Đã bật cho: ${s.keywords}. Cần để app mở.` : 'Đang tắt. Khi bật sẽ dùng từ khóa ở trên.'; };
+    get('/api/lich').then((s) => { on.checked = s.enabled; at.value = s.time; long.value = s.minutes; say(s); }).catch(() => {});
+    on.onchange = at.onchange = long.onchange = async () => {
+      const s = { enabled: on.checked, time: at.value, minutes: long.value, keywords: $('#k').value, country: $('#c').value, minPrice: $('#p').value };
+      const x = await post('/api/lich', s).catch(() => null);
+      if (x?.ok) say(s); else { note.textContent = x ? await x.text() : 'Không lưu được lịch.'; on.checked = false; }
+    };
     form.onsubmit = async (e) => {
       e.preventDefault(); $('#go').disabled = true; $('#err').textContent = '';
       const r = await post('/api/job', { keywords: $('#k').value, country: $('#c').value, minPrice: $('#p').value, minutes: $('#m').value }).catch(() => null);
       if (!r?.ok) { $('#err').textContent = r ? await r.text() : 'Không kết nối được với app.'; $('#go').disabled = false; return; }
       job = { kind: 'facebook', running: true, logs: [] }; poll();
     };
-    show(false, title('Quét sản phẩm', 'Từ khóa tìm ra page bán hàng, rồi app đọc quảng cáo của từng page.', el('span', { id: 'state' })), el('section', { className: 'card' }, form), el('p', { id: 'err', className: 'bad', role: 'alert' }), el('div', { id: 'phases', className: 'phases' }), el('div', { id: 'work', className: 't2' }));
+    show(false, title('Quét sản phẩm', 'Từ khóa tìm ra page bán hàng, rồi app đọc quảng cáo của từng page.', el('span', { id: 'state' })), el('section', { className: 'card' }, form, plan), el('p', { id: 'err', className: 'bad', role: 'alert' }), el('div', { id: 'phases', className: 'phases' }), el('div', { id: 'work', className: 't2' }));
     drawJob();
   }
 
@@ -264,6 +276,6 @@ export function demoPage({ item, report, html, tiktok = null }) {
 const idle={running:false,logs:[],id:null,progress:null,error:null,stopping:false};let start=0,stop=0;const S=D.report.steps,order=['main','related','page','inside','slice'],seq=S.filter(s=>order.includes(s.kind)).sort((a,b)=>order.indexOf(a.kind)-order.indexOf(b.kind)),T=700;
 const job=()=>{if(!start)return idle;const i=Math.floor(((stop||Date.now())-start)/T),end=stop||i>=seq.length;
 return{...idle,running:!end,id:end?D.item.id:null,logs:[...seq.slice(0,i).filter(s=>s.total!=null).map(s=>s.label+' ['+s.name+']: '+s.got+'/'+s.total),...(end?['Mô phỏng xong. Báo cáo dùng dữ liệu của lượt quét thật.']:[])],progress:{current:seq[Math.min(i,seq.length-1)]?.label??'',deadline:start+20*6e4,ads:Math.round(D.report.ads.length*Math.min(1,i/seq.length)),steps:seq.map((s,x)=>x<i?s:{...s,state:x===i&&!end?'run':'wait',got:null,total:null})}}};
-window.fetch=async(u,o)=>{const ok=x=>new Response(JSON.stringify(x),{status:200});if(o?.method==='POST'){if(u==='/api/tiktok')return new Response('Bản dùng thử không quét TikTok thật.',{status:400});if(u==='/api/job'){start=Date.now();stop=0}else stop=Date.now();return ok({})}return ok(u==='/api/job'?job():u==='/api/reports'?[D.item]:u==='/api/tiktok'?D.tiktok:D.report)}})()</script>`;
+window.fetch=async(u,o)=>{const ok=x=>new Response(JSON.stringify(x),{status:200});if(o?.method==='POST'){if(u==='/api/tiktok'||u==='/api/lich')return new Response('Chỉ dùng được trong app thật.',{status:400});if(u==='/api/job'){start=Date.now();stop=0}else stop=Date.now();return ok({})}return ok(u==='/api/job'?job():u==='/api/reports'?[D.item]:u==='/api/tiktok'?D.tiktok:u==='/api/lich'?{enabled:false,time:'02:00',minutes:240}:D.report)}})()</script>`;
   return page('Nghiên cứu sản phẩm, bản dùng thử', CSS, body(mock, '<p id="demo" class="small">Bản dùng thử: số liệu là của một lượt quét thật, còn phần quét chỉ mô phỏng nhanh, không gọi Facebook.</p>')).replace('<body>', '<body class="demo">');
 }

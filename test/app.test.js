@@ -7,6 +7,7 @@ import { tmpdir } from 'node:os';
 import { lockScan } from '../src/store.js';
 import { analyze } from '../src/analyze.js';
 import { downloadVideo, fromSearch, fromYtdlp, handlesFromAds, parseHandle, relevantVideos, scanTiktok } from '../src/sources/tiktok.js';
+import { isDue } from '../src/schedule.js';
 import { demoPage } from '../src/app.js';
 import { renderReport } from '../src/report.js';
 
@@ -111,9 +112,9 @@ test('page mới đọc một phần thì không báo đủ', async () => {
 });
 test('bị giới hạn, mất mạng và không có kết quả là ba chuyện khác nhau', async () => {
   let n = 0;
-  const two = { keywords: [...kw, 'b', 'c'] };
+  const two = { keywords: [...kw, 'b', 'c', 'd'] };
   const lim = await scan(async () => (n++, res(0, [], { limited: true })), fakeStore(), two);
-  assert.equal(lim.status, 'blocked'); assert.equal(n, 8); assert.match(lim.stopped, /giới hạn/);
+  assert.equal(lim.status, 'blocked'); assert.equal(n, 10); assert.match(lim.stopped, /giới hạn/);
   const net = await scan(async () => res(null, [], { error: 'net::ERR' }), fakeStore(), two);
   assert.match(net.stopped, /kết nối/);
   assert.equal((await scan(async () => res(0))).status, 'empty');
@@ -212,4 +213,21 @@ test('TikTok: bấm tải hai lần chỉ tải một lượt', async () => {
 test('độ phủ từ khóa tính cả quảng cáo tìm ra qua page', async () => {
   const r = await scan(async (_, s) => (s.pageId ? res(2, [A1, ad('2', 'A', kw[0])]) : s.main ? res(4, [A1]) : res(1, [A1])));
   assert.equal(r.searches[0].got, 2);
+});
+test('bị giới hạn thì nghỉ lâu dần, không gọi dồn tới hết giờ', async () => {
+  let n = 0; const t0 = Date.now();
+  const r = await scan(async () => (n++, res(0, [], { limited: true })), fakeStore(), { cooldown: 40, minutes: 0.005 });
+  assert.ok(n <= 4, `gọi ${n} lần`); assert.match(r.stopped, /quét lại sau/); assert.ok(Date.now() - t0 < 1500);
+});
+test('lịch quét: đúng giờ, một lần mỗi ngày, chạy bù khi mở muộn', () => {
+  const s = { enabled: true, keywords: 'a', time: '02:00', last: '2026-12-25' };
+  assert.ok(!isDue(s, new Date(2026, 11, 26, 1, 59))); assert.ok(isDue(s, new Date(2026, 11, 26, 9, 5)));
+  assert.ok(!isDue({ ...s, last: '2026-12-26' }, new Date(2026, 11, 26, 9, 5))); assert.ok(!isDue({ ...s, enabled: false }, new Date(2026, 11, 26, 9, 5)));
+});
+test('quảng cáo đã dừng chỉ được kết luận khi page đọc hết', async () => {
+  const ago = (d) => new Date(Date.now() - d * 864e5).toISOString();
+  const mk = () => fakeStore({}, { 0: { ...ad('0', 'Z', 'x'), firstSeen: ago(20), lastSeen: ago(20) }, 7: { ...ad('7', 'A', kw[0]), firstSeen: ago(10), lastSeen: ago(3) } });
+  const go = (total) => scan(async (_, s) => (s.pageId ? res(total, [A1]) : res(1, [A1])), mk());
+  assert.deepEqual((await go(1)).changes.ended.map((a) => a.id), ['7']);
+  assert.deepEqual((await go(9)).changes.ended, []);
 });

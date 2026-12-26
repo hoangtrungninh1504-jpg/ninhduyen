@@ -132,12 +132,11 @@ export function markRelevant(ads, keywords, keywordIds = new Set()) {
 }
 
 /** Mở một trang kết quả. total = null: không đọc được. error: lỗi mạng, giữ lại phần đã đọc. */
-async function openSlice(browser, slice, { country, delay, max, scroll }) {
+async function openSlice(ctx, slice, { country, delay, max, scroll }) {
   const found = new Map();
-  let total = null, limited = false, scrollLimited = false, scrolling = false, error = null, ctx;
+  let total = null, limited = false, scrollLimited = false, scrolling = false, error = null, page;
   try {
-    ctx = await browser.newContext({ locale: 'vi-VN', viewport: { width: 1300, height: 1000 } });
-    const page = await ctx.newPage();
+    page = await ctx.newPage(); // dùng chung một phiên trình duyệt như người dùng bình thường
     page.on('response', async (r) => {
       if (!r.url().includes('/api/graphql')) return;
       const body = await r.text().catch(() => '');
@@ -164,12 +163,12 @@ async function openSlice(browser, slice, { country, delay, max, scroll }) {
   } catch (e) {
     error = e.message.split('\n')[0];
   } finally {
-    await ctx?.close().catch(() => {}); // đóng ngay để trang không tự gọi lại khi đang bị giới hạn
+    await page?.close().catch(() => {}); // đóng ngay để trang không tự gọi lại khi đang bị giới hạn
   }
   return { total, ads: [...found.values()], limited, scrollLimited, error };
 }
 
-export async function metaAds(browser, {
+export async function metaAds(ctx, {
   keywords, country, store, max = 2000, delay = 6000, cooldown = 45000, minutes = 20,
   log = () => {}, onProgress = () => {}, open = openSlice, signal = {}, now = Date.now,
 }) {
@@ -283,7 +282,7 @@ export async function metaAds(browser, {
     report(`${t.s.label}, ${t.s.name}`, t);
     const { s } = t;
     visits++;
-    const r = await open(browser, s, { country, delay, max, scroll: s.scroll && scrollBlocks < 2 });
+    const r = await open(ctx, s, { country, delay, max, scroll: s.scroll && scrollBlocks < 2 });
     const added = store.add(r.ads, new Date(now()).toISOString());
     fresh += added;
     t.tries++;
@@ -294,6 +293,7 @@ export async function metaAds(browser, {
 
     if (total === null || badZero) {
       t.rank += 50; // thử lại sau, không chặn các lát khác
+      if (r.limited) t.tries--; // lỗi do giới hạn tốc độ, không phải do lát này: còn giờ thì còn thử
       if (t.tries >= 3) t.done = true;
       if (r.error) {
         log(`${s.label} [${s.name}]: lỗi kết nối, ${r.error}`);
@@ -301,8 +301,10 @@ export async function metaAds(browser, {
         else await pause(Math.min(delay, 5000));
         continue;
       }
-      if (++strikes >= 8) { stopped = 'Facebook giới hạn liên tục'; break; }
-      const wait = cooldown * 2 ** Math.min(Math.floor((strikes - 1) / 2), 2);
+      if (++strikes >= 10) { stopped = 'Facebook giới hạn liên tục'; break; }
+      // Càng bị từ chối càng nghỉ lâu, tối đa 30 phút. Gọi dồn lúc này chỉ làm bị giới hạn lâu hơn.
+      const wait = Math.min(cooldown * 2 ** (strikes - 1), 30 * 60000);
+      if (wait > deadline - now()) { stopped = 'Facebook đang giới hạn, hãy quét lại sau vài giờ'; break; }
       log(`${s.label} [${s.name}]: Facebook không trả kết quả thật, nghỉ ${Math.round(wait / 1000)} giây rồi thử lại sau`);
       await pause(wait);
       continue;
@@ -337,7 +339,19 @@ export async function metaAds(browser, {
     const e = store.slices[slices.find((s) => s.keyword === k && s.name === 'có từ trước 90 ngày').key];
     return { keyword: k, total: totalOf(k), older90: e && now() - new Date(e.at) < LIVE ? e.total : null };
   });
+  // Thay đổi gần đây. Chỉ coi là đã dừng khi page được đọc hết sau lần cuối thấy quảng cáo mà không còn thấy nó.
+  const since = now() - 7 * DAY, stored = Object.values(store.ads), begun = Math.min(now(), ...stored.map((a) => +new Date(a.firstSeen ?? a.lastSeen)));
+  const known = markRelevant(stored, keywords).filter((a) => a.relevant);
+  const brief = (a) => ({ id: a.id, page: a.page, text: a.text.slice(0, 160), start: a.start, url: a.url, firstSeen: a.firstSeen, lastSeen: a.lastSeen });
+  const changes = {
+    since: isoDay(Math.max(since, begun)), tracked: now() - begun >= DAY,
+    fresh: known.filter((a) => live(a.id) && +new Date(a.firstSeen) > Math.max(since, begun + DAY)).map(brief),
+    ended: known.filter((a) => {
+      const e = store.slices[`page|${a.pageId}`];
+      return e && e.ids.length >= e.total && !e.ids.includes(a.id) && new Date(e.at) > new Date(a.lastSeen) && +new Date(e.at) > since;
+    }).map(brief),
+  };
   const complete = searches.every((s) => s.complete) && pages.every((p) => p.complete);
   const status = complete ? (ads.length ? 'ok' : 'empty') : ads.length ? 'partial' : 'blocked';
-  return { status, stopped, visits, fresh, related: [...related], steps: steps(), searches, older, pages: pages.map(({ ids, ...p }) => p), ads };
+  return { status, changes, stopped, visits, fresh, related: [...related], steps: steps(), searches, older, pages: pages.map(({ ids, ...p }) => p), ads };
 }

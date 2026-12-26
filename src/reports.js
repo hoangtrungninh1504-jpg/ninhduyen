@@ -19,7 +19,7 @@ export function trimReport(id, r) {
   // Báo cáo cũ chưa lưu id của page.
   const idOf = (p) => p.id ?? r.ads.find((a) => a.page === p.name)?.pageId ?? p.name;
   return {
-    id, keywords: r.keywords, country: r.country, date: r.date, status: r.meta.status, stopped: r.meta.stopped ?? null, signals: r.signals ?? [], price: r.adPrice ?? null, long: r.longRunning.length, unsure: r.unsure?.length ?? 0,
+    id, keywords: r.keywords, country: r.country, date: r.date, status: r.meta.status, changes: r.meta.changes ?? null, stopped: r.meta.stopped ?? null, signals: r.signals ?? [], price: r.adPrice ?? null, long: r.longRunning.length, unsure: r.unsure?.length ?? 0,
     searches: r.meta.searches.map((s) => ({ keyword: s.keyword, got: s.got, total: s.total })), steps: r.meta.steps ?? [],
     pages: r.pages.map((p) => ({ id: idOf(p), name: p.name, ads: p.ads, likes: p.likes, oldest: p.oldest, total: totals.get(idOf(p)) ?? null })),
     ads: r.ads.map(({ id: adId, pageId, text, start, media, url }) => ({ id: adId, pageId, text, start, media, url })),
