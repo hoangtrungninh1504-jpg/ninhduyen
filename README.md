@@ -4,6 +4,8 @@ Nhập từ khóa và quốc gia, app quét quảng cáo đang chạy trên Face
 
 ## Cài đặt (Windows hoặc Mac)
 
+**Windows:** giải nén rồi bấm đúp `ChayApp.bat`. File này tự cài những thứ cần thiết và mở app. Các bước dưới dành cho Mac hoặc khi muốn cài tay.
+
 Cài [Node.js](https://nodejs.org) bản 20 trở lên, mở terminal trong thư mục này rồi chạy lần lượt:
 
 ```bash
