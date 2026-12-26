@@ -57,3 +57,27 @@ export const median = (xs) => {
   const i = s.length >> 1;
   return s.length % 2 ? s[i] : (s[i - 1] + s[i]) / 2;
 };
+
+/** Đếm cụm "<phần đầu> + 1-3 chữ" theo số nhóm (page) khác nhau cùng dùng. */
+export function countPhrases(items, cores) {
+  const groups = new Map();
+  for (const { group, text } of items) {
+    for (const line of String(text ?? '').normalize('NFKC').split(/[\n.,;:!?()|/–"“”]+|\s-\s/).map(normalize)) {
+      for (const core of cores.map(normalize)) {
+        for (let i = line.indexOf(core); i >= 0; i = line.indexOf(core, i + 1)) {
+          const words = line.slice(i + core.length).match(/^(?:\s+\p{L}+){1,3}/u)?.[0].trim().split(/\s+/) ?? [];
+          for (let n = 1; n <= words.length; n++) {
+            const last = words[n - 1];
+            if (STOP.has(last)) break;
+            if (n === 1 && words.length > 1 && !STOP.has(words[1])) continue; // một chữ thường là nửa từ ghép
+            const phrase = `${core} ${words.slice(0, n).join(' ')}`;
+            if (!groups.has(phrase)) groups.set(phrase, new Set());
+            groups.get(phrase).add(group);
+          }
+        }
+      }
+    }
+  }
+  return [...groups].map(([phrase, g]) => ({ phrase, groups: g.size }));
+}
+const STOP = new Set('là và cho của với có được giúp để này đó thì mà ở tại từ đến khi như hay hoặc đã đang sẽ không chỉ cần nào gì bạn anh chị em mình bên rất ra vào trong ngoài lên xuống bằng sạch giá mới chính về theo tự'.split(' '));

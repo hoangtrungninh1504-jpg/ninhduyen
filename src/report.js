@@ -19,10 +19,10 @@ const LEVEL = {
 export function summary(r) {
   const m = r.meta;
   const kw = m.searches.map((s) => `${s.got}/${s.total ?? '?'} "${s.keyword}"`).join(', ');
-  const full = m.pages.filter((p) => p.total !== null && p.got >= p.total).length;
+  const full = m.pages.filter((p) => p.complete).length;
   const head = m.status === 'ok' ? 'Đã lấy đủ số quảng cáo Meta công bố' : m.status === 'blocked' ? 'CHƯA LẤY ĐƯỢC DỮ LIỆU, không có nghĩa là không có quảng cáo'
     : m.status === 'empty' ? 'Meta không có quảng cáo nào khớp' : 'CHƯA ĐỦ, các số là mức tối thiểu';
-  return `${head}. Theo từ khóa: ${kw}. Page bán hàng đọc hết: ${full}/${m.pages.length}.${m.stopped ? ` Dừng vì: ${m.stopped}.` : ''}`;
+  return `${head}. Theo từ khóa: ${kw}. Page bán hàng đọc xong: ${full}/${m.pages.length}.${m.stopped ? ` Dừng vì: ${m.stopped}.` : ''}`;
 }
 
 const CSS = `
@@ -68,7 +68,7 @@ export function renderReport(r) {
   const topPage = r.pages[0]?.ads ?? 0;
   const pageRow = (p) => `<tr><td>${p.id ? link(`https://www.facebook.com/ads/library/?active_status=active&ad_type=all&country=${encodeURIComponent(r.country)}&search_type=page&view_all_page_id=${encodeURIComponent(p.id)}`, esc(p.name)) : esc(p.name)}</td><td>${bar(p.ads, topPage)}</td><td class="n">${p.ads}</td><td class="n">${num(p.likes)}</td><td class="n">${p.oldest ? `${num(age(p.oldest))} ngày` : '–'}</td></tr>`;
   const pageTable = (ps) => `<div class="scroll"><table class="pages"><thead><tr><th>Page</th><th><span class="soft">So sánh</span></th><th class="n">Quảng cáo</th><th class="n">Lượt thích</th><th class="n">Chạy lâu nhất</th></tr></thead><tbody>${ps.map(pageRow).join('')}</tbody></table></div>`;
-  const unread = m.pages.filter((p) => p.total === null || p.got < p.total);
+  const unread = m.pages.filter((p) => !p.complete);
   const ads = [...r.ads].sort((a, b) => (a.start ?? '9').localeCompare(b.start ?? '9'));
   const kind = (a) => (a.media === 'video' ? 'Video' : 'Ảnh');
 
@@ -112,6 +112,7 @@ ${r.adPrice ? `<p class="soft">Từ ${vnd(r.adPrice.min)} đến ${vnd(r.adPrice
 
 <section id="du-lieu"><h2>Dữ liệu và giới hạn</h2><p class="soft">${esc(summary(r))}</p>
 <table><tbody><tr><td>Từ khóa đã tìm</td><td>${r.keywords.map(esc).join(', ')}</td></tr>
+${m.related?.length ? `<tr><td>Từ khóa liên quan tự tìm</td><td>${m.related.map(esc).join(', ')}</td></tr>` : ''}
 <tr><td>Đã tích hợp</td><td>Thư viện quảng cáo Meta (Facebook, Instagram)</td></tr>
 <tr><td>Chưa tích hợp</td><td>Website người bán, Shopee, Lazada, TikTok, Google. Vì vậy chưa có đánh giá khách hàng và thông số.</td></tr></tbody></table>
 ${unread.length ? `<details><summary>${unread.length} page chưa đọc hết quảng cáo</summary><p>${unread.map((p) => `${esc(p.page)} (${p.total === null ? 'chưa mở được' : `${p.got}/${p.total}`})`).join(', ')}</p></details>` : ''}

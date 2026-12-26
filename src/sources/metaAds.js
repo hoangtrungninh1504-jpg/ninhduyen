@@ -1,4 +1,4 @@
-import { matchesAny, normalize } from '../text.js';
+import { countPhrases, matchesAny, normalize } from '../text.js';
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 export const isRateLimited = (s) => s.includes('"code":1675004') || s.includes('Rate limit exceeded');
@@ -90,6 +90,30 @@ export function slicesFor(keyword, now = Date.now()) {
 const coresOf = (keywords) =>
   keywords.map((k) => k.trim().split(/\s+/)).filter((w) => w.length >= 4).map((w) => w.slice(0, 3).join(' '));
 
+/**
+ * Từ khóa liên quan, học từ chính quảng cáo của các page bán đúng sản phẩm: "máy rửa bát" + 1-3 chữ đi sau.
+ * Phải có ít nhất 2 page khác nhau cùng dùng, để không lấy câu chữ riêng của một shop.
+ */
+export function relatedKeywords(ads, keywords, limit = 8) {
+  const sellers = sellerPages(ads, keywords);
+  const cores = coresOf(keywords);
+  const own = ads.filter((a) => sellers.has(a.pageId));
+  const all = countPhrases(own.map((a) => ({ group: a.pageId, text: a.text })), cores).filter((p) => p.groups >= 2);
+  const out = [];
+  const add = (p) => { if (out.length < limit && ![...keywords, ...out].some((k) => p.includes(normalize(k)))) out.push(p); };
+  for (const { phrase, groups } of all.sort((a, b) => b.groups - a.groups || a.phrase.length - b.phrase.length)) {
+    // "máy rửa bát sóng siêu" gần như luôn đi với "âm": lấy cụm dài hơn nếu phần lớn page cùng dùng.
+    const full = all.filter((p) => p.phrase.startsWith(`${phrase} `) && p.groups >= groups * 0.6).sort((a, b) => b.phrase.length - a.phrase.length)[0]?.phrase ?? phrase;
+    add(full);
+    // Cùng ý với cách gọi khác: "máy rửa bát ..." và "máy rửa chén ...".
+    for (const c of cores.map(normalize)) {
+      const from = cores.map(normalize).find((x) => full.startsWith(`${x} `));
+      if (from && c !== from) add(c + full.slice(from.length));
+    }
+  }
+  return out;
+}
+
 /** Page bán đúng sản phẩm: tên page hoặc ít nhất một quảng cáo khớp từ khóa. */
 export const sellerPages = (ads, keywords) =>
   new Map(ads.filter((a) => matchesAny(a.text, keywords) || matchesAny(a.page, keywords)).map((a) => [a.pageId, a.page]));
@@ -165,6 +189,8 @@ export async function metaAds(browser, {
 
   /** Số 0 là đáng ngờ nếu trái với quảng cáo đã biết. */
   const contradicted = (s) => {
+    if (s.core) return liveAds().some((a) => a.pageId === s.pageId && matchesAny(a.text, [s.core]));
+    if (s.related) return liveAds().some((a) => matchesAny(a.text, [s.keyword]));
     if (s.pageId) return true; // page chỉ được quét khi đã có quảng cáo đang chạy
     return [...idsOf(s.keyword)].some((id) => {
       const a = store.ads[id];
@@ -186,25 +212,63 @@ export async function metaAds(browser, {
     // Lát chưa quét đi trước, lát mới lấy được một phần trong 24 giờ qua để sau.
     tasks.set(s.key, { s, rank: rank + (fresh ? 30 : 0), tries: 0, done: false });
   };
-  for (const k of keywords) slicesFor(k, now()).forEach((s, i) => addTask(s, s.main ? 0 : 10 + i));
+  for (const k of keywords) slicesFor(k, now()).forEach((s, i) => addTask(s, s.main ? 0 : 200 + i));
   const addPages = () => {
     for (const [id, page] of sellerPages(liveAds(), keywords))
-      addTask({ key: `page|${id}`, pageId: id, name: 'cả page', label: page, scroll: true, params: { search_type: 'page', view_all_page_id: id } }, 14.5);
+      addTask({ key: `page|${id}`, pageId: id, name: 'cả page', label: page, scroll: true, params: { search_type: 'page', view_all_page_id: id } }, 20);
+  };
+  const doneSlice = (key) => {
+    const e = store.slices[key];
+    if (!e || now() - new Date(e.at) >= LIVE) return null;
+    const got = e.ids.filter(live).length;
+    return { total: e.total, got, full: got >= e.total && !(e.total === 0) };
+  };
+  const cores = coresOf(keywords);
+  // Page có quá nhiều quảng cáo: tìm riêng sản phẩm bên trong page thay vì đọc hết.
+  const addInsidePages = () => {
+    for (const t of [...tasks.values()].filter((x) => x.s.pageId && !x.s.core)) {
+      const e = doneSlice(t.s.key);
+      if (!e || e.full) continue;
+      for (const core of cores.length ? cores : keywords) addTask({
+        key: `page|${t.s.pageId}|${normalize(core)}`, pageId: t.s.pageId, core, name: `tìm "${core}" trong page`, label: t.s.label, scroll: true,
+        params: { search_type: 'keyword_exact_phrase', q: core, view_all_page_id: t.s.pageId },
+      }, 30);
+    }
+  };
+  // Nhánh từ khóa liên quan chỉ dùng để tìm thêm page, không tính vào độ phủ của từ khóa chính.
+  const related = new Set();
+  const addRelated = () => {
+    for (const k of relatedKeywords(liveAds(), keywords)) {
+      if (related.size >= 8 || related.has(k)) continue;
+      related.add(k);
+      addTask({ key: `kw|${k}|tất cả`, keyword: k, related: true, name: 'từ khóa liên quan', label: k, scroll: true, params: { search_type: 'keyword_exact_phrase', q: k } }, 10);
+    }
   };
   const next = () => {
     addPages();
+    addInsidePages();
+    addRelated();
     return [...tasks.values()]
-      .filter((t) => !t.done && (t.s.main || t.s.pageId || (totalOf(t.s.keyword) !== null && !covered(t.s.keyword))))
+      .filter((t) => !t.done && (t.s.main || t.s.pageId || t.s.related || (totalOf(t.s.keyword) !== null && !covered(t.s.keyword))))
       .sort((a, b) => a.rank - b.rank)[0];
   };
   const save = () => store.save().catch((e) => log(`Không lưu được dữ liệu: ${e.message}`));
 
   let strikes = 0, netErrors = 0, scrollBlocks = 0, stopped = null, visits = 0, fresh = 0;
   const started = now();
-  const report = (current) => {
-    const pages = [...tasks.values()].filter((t) => t.s.pageId);
+  /** Danh sách bước để giao diện vẽ từng nhánh. Lát chia nhỏ chỉ hiện khi đã chạy. */
+  const steps = (running) => [...tasks.values()].filter((t) => t.tries || t.done || t === running || t.s.main || t.s.pageId || t.s.related).map((t) => {
+    const d = doneSlice(t.s.key);
+    return {
+      kind: t.s.core ? 'inside' : t.s.pageId ? 'page' : t.s.related ? 'related' : t.s.main ? 'main' : 'slice',
+      label: t.s.label, name: t.s.name, state: t === running ? 'run' : t.done ? (d ? 'done' : 'fail') : t.tries ? 'retry' : 'wait',
+      got: d?.got ?? null, total: d?.total ?? null,
+    };
+  });
+  const report = (current, running) => {
+    const pages = [...tasks.values()].filter((t) => t.s.pageId && !t.s.core);
     onProgress({
-      current, started, deadline, ads: liveAds().filter((a) => matchesAny(a.text, keywords)).length,
+      current, started, deadline, steps: steps(running), ads: liveAds().filter((a) => matchesAny(a.text, keywords)).length,
       searches: keywords.map((k) => ({ keyword: k, total: totalOf(k), got: idsOf(k).size })),
       pagesDone: pages.filter((t) => t.done).length, pagesTotal: pages.length,
     });
@@ -212,7 +276,7 @@ export async function metaAds(browser, {
   while (active() && !stopped) {
     const t = next();
     if (!t) break;
-    report(`${t.s.label}, ${t.s.name}`);
+    report(`${t.s.label}, ${t.s.name}`, t);
     const { s } = t;
     visits++;
     const r = await open(browser, s, { country, delay, max, scroll: s.scroll && scrollBlocks < 2 });
@@ -249,24 +313,27 @@ export async function metaAds(browser, {
     await pause(r.scrollLimited ? cooldown : delay);
   }
   if (visits) await save();
-  addPages();
   if (!stopped && signal.stop) stopped = 'Người dùng dừng';
   if (!stopped && next()) stopped = 'Hết thời gian quét';
 
   const searches = keywords.map((k) => ({ keyword: k, total: totalOf(k), got: idsOf(k).size, complete: covered(k) }));
-  const pages = [...tasks.values()].filter((t) => t.s.pageId).map((t) => {
-    const e = store.slices[t.s.key];
-    const ids = (e?.ids ?? []).filter(live);
-    return { id: t.s.pageId, page: t.s.label, total: e && ids.length ? e.total : null, got: ids.length, ids };
+  const pages = [...tasks.values()].filter((t) => t.s.pageId && !t.s.core).map((t) => {
+    const e = doneSlice(t.s.key);
+    const inside = [...tasks.values()].filter((x) => x.s.core && x.s.pageId === t.s.pageId);
+    const ids = [t, ...inside].flatMap((x) => store.slices[x.s.key]?.ids ?? []).filter(live);
+    // Đọc hết cả page, hoặc đọc hết phần nhắc tới sản phẩm trong page.
+    const productDone = inside.length > 0 && inside.every((x) => { const d = doneSlice(x.s.key); return d && d.got >= d.total; });
+    return { id: t.s.pageId, page: t.s.label, total: e?.total || null, got: e?.got ?? 0, complete: Boolean(e?.full || productDone), ids };
   });
   const keywordIds = new Set(keywords.flatMap((k) => [...idsOf(k)]));
-  const wanted = new Set([...keywordIds, ...pages.flatMap((p) => p.ids)]);
+  const relatedIds = [...related].flatMap((k) => store.slices[`kw|${k}|tất cả`]?.ids ?? []).filter(live);
+  const wanted = new Set([...keywordIds, ...relatedIds, ...pages.flatMap((p) => p.ids)]);
   const ads = markRelevant(liveAds().filter((a) => wanted.has(a.id) || matchesAny(a.text, keywords)), keywords, keywordIds);
   const older = keywords.map((k) => {
     const e = store.slices[slices.find((s) => s.keyword === k && s.name === 'có từ trước 90 ngày').key];
     return { keyword: k, total: totalOf(k), older90: e && now() - new Date(e.at) < LIVE ? e.total : null };
   });
-  const complete = searches.every((s) => s.complete) && pages.every((p) => p.total !== null && p.got >= p.total);
+  const complete = searches.every((s) => s.complete) && pages.every((p) => p.complete);
   const status = complete ? (ads.length ? 'ok' : 'empty') : ads.length ? 'partial' : 'blocked';
-  return { status, stopped, visits, fresh, searches, older, pages: pages.map(({ ids, ...p }) => p), ads };
+  return { status, stopped, visits, fresh, related: [...related], steps: steps(), searches, older, pages: pages.map(({ ids, ...p }) => p), ads };
 }

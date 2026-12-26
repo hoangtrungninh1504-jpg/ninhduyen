@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { extractOffers, extractPrices, matchesAny, median } from '../src/text.js';
-import { parseHtml, parseGraphql, isRateLimited, markRelevant, metaAds } from '../src/sources/metaAds.js';
+import { parseHtml, parseGraphql, isRateLimited, markRelevant, metaAds, relatedKeywords } from '../src/sources/metaAds.js';
 import { mkdtemp, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { lockScan } from '../src/store.js';
@@ -135,4 +135,25 @@ test('không cho hai lượt quét chạy cùng lúc, khóa cũ thì bỏ qua', 
   await unlock();
   await writeFile(`${dir}/dang-quet.lock`, '999999999');
   await (await lockScan(dir))();
+});
+test('từ khóa liên quan học từ nhiều page, bỏ cụm của riêng một page', () => {
+  const x = [ad('1', 'A', kw[0]), ad('2', 'A', 'Máy rửa bát sóng siêu âm giá tốt'), ad('3', 'B', kw[0]), ad('4', 'B', 'máy rửa bát sóng siêu âm, rửa nhanh'), ad('5', 'B', 'máy rửa bát thần kỳ'), ad('6', 'C', 'máy rửa bát Bosch'), ad('7', 'D', 'máy rửa bát Bosch')];
+  assert.deepEqual(relatedKeywords(x, kw), ['máy rửa bát sóng siêu âm']);
+});
+test('từ khóa liên quan có biến thể theo cách gọi khác', () => {
+  const x = [ad('1', 'A', `${kw[0]}. máy rửa bát siêu âm`), ad('2', 'B', `${kw[0]}. máy rửa bát siêu âm`)];
+  assert.deepEqual(relatedKeywords(x, [...kw, 'máy rửa chén công nghiệp']), ['máy rửa bát siêu âm', 'máy rửa chén siêu âm']);
+});
+test('thứ tự: từ khóa, từ khóa liên quan, page, tìm trong page lớn', async () => {
+  const seen = [];
+  const r = await scan(async (_, s) => {
+    seen.push(s.core ? 'trong page' : s.pageId ? 'page' : s.related ? 'liên quan' : s.main ? 'chính' : 'lát');
+    if (s.core) return res(1, [ad('8', s.pageId, 'máy rửa bát băng chuyền')]);
+    if (s.pageId) return s.pageId === 'A' ? res(100, [A1]) : res(1, [ad('b', s.pageId, kw[0])]);
+    if (s.related) return res(1, [ad('c', 'C', kw[0])]);
+    return s.main ? res(2, [ad('1', 'A', `${kw[0]}. máy rửa bát siêu âm`), ad('b', 'B', `${kw[0]}. máy rửa bát siêu âm`)]) : res(0);
+  });
+  assert.deepEqual(seen, ['chính', 'liên quan', 'page', 'page', 'page', 'trong page']);
+  assert.equal(r.status, 'ok');
+  assert.ok(r.ads.find((a) => a.id === '8').relevant && r.ads.some((a) => a.id === 'c'));
 });
