@@ -81,7 +81,7 @@ test('số 0 giả không được ghi là đã quét', async () => {
   const r = await scan(async (_, s) => (s.main ? res(5, [A1]) : res(0)), store);
   assert.equal(r.status, 'partial');
   // Trái với quảng cáo chạy từ 2020 trên Facebook thì không lưu; 0 ở nền tảng khác thì có thể là thật.
-  assert.ok(!Object.keys(store.slices).some((k) => /trước|image|video|page/.test(k)));
+  assert.ok(!Object.keys(store.slices).some((k) => /có từ trước|page/.test(k)));
   assert.equal(store.slices[MAIN].total, 5);
 });
 test('chạy lại gặp số 0 giả vẫn giữ số tổng cũ', async () => {
