@@ -6,6 +6,7 @@ import { mkdtemp, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { lockScan } from '../src/store.js';
 import { analyze } from '../src/analyze.js';
+import { demoPage } from '../src/app.js';
 import { renderReport } from '../src/report.js';
 
 const kw = ['máy rửa bát công nghiệp'];
@@ -156,4 +157,9 @@ test('thứ tự: từ khóa, từ khóa liên quan, page, tìm trong page lớn
   assert.deepEqual(seen, ['chính', 'liên quan', 'page', 'page', 'page', 'trong page']);
   assert.equal(r.status, 'ok');
   assert.ok(r.ads.find((a) => a.id === '8').relevant && r.ads.some((a) => a.id === 'c'));
+});
+test('bản dùng thử không để dữ liệu quảng cáo chen được mã', () => {
+  const html = demoPage({ item: { id: '1' }, report: { ads: [{ text: '</script><script>alert(1)</script>' }] }, html: '<!DOCTYPE html></script>' });
+  assert.equal(html.split('</script>').length, 3);
+  assert.ok(!html.includes('<script>alert'));
 });
