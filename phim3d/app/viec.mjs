@@ -8,7 +8,7 @@ import { APP, DU_AN, MOI_TRUONG, PHIM3D, coNhanh, envClaude, envDung, kieuVe, ma
 import { chuanBiCanh } from './canh_nhanh.mjs';
 import { laHetDia, veNhanh } from './ve_nhanh.mjs';
 import { CHAT_LUONG, SaiYeuCau, chonModel, docModel, docSua, docTen, docYeuCau, loiNhac, monNhacTen, tieuDe } from './kho.mjs';
-import { ghiBen } from './ben_vung.mjs';
+import { chac, ghiBen } from './ben_vung.mjs';
 import { cauGianDoan, docPhim } from './khoi_phuc.mjs';
 import { nhoVe } from './con_sot.mjs';
 import { giuThuc } from './giu_thuc.mjs';
@@ -73,8 +73,8 @@ export class HangDoi {
     v.id = `${n.getFullYear()}${hai(n.getMonth() + 1)}${hai(n.getDate())}${hai(n.getHours())}${hai(n.getMinutes())}${hai(n.getSeconds())}${randomBytes(3).toString('hex')}`;
     Object.assign(v, { trang_thai: 'cho', buoc: 'Đang chờ tới lượt', tao_luc: Date.now(), xep_luc: Date.now() });
     mkdirSync(this.d(v.id), { recursive: true });
-    chuanBi(v);
-    this.luu(v); this.ds.set(v.id, v); this.keTiep();
+    try { chuanBi(v); chac(...readdirSync(this.d(v.id)).map((f) => this.d(v.id, f))); this.luu(v); } catch (e) { rmSync(this.d(v.id), { recursive: true, force: true }); throw e; } // không để lại thư mục thừa
+    this.ds.set(v.id, v); this.keTiep();
     return v;
   }
 
@@ -111,8 +111,9 @@ export class HangDoi {
   lamLai(id) {
     const v = this.lay(id);
     if (!['loi', 'huy', 'gian_doan'].includes(v.trang_thai)) throw new SaiYeuCau('Phim này không cần làm lại.');
-    Object.assign(v, { trang_thai: 'cho', buoc: 'Đang chờ tới lượt', xep_luc: Date.now(), loi: undefined, con_lai: undefined });
-    this.luu(v); this.keTiep(); return v;
+    const cu = { ...v }; Object.assign(v, { trang_thai: 'cho', buoc: 'Đang chờ tới lượt', xep_luc: Date.now(), loi: undefined, con_lai: undefined });
+    try { this.luu(v); } catch (e) { Object.assign(v, cu); throw e; } // ổ đầy: để bấm lại được
+    this.keTiep(); return v;
   }
 
   huy(id) {
@@ -219,7 +220,7 @@ export class HangDoi {
     v.ghi_chu = kq.chu.slice(0, 3000);
     if (!existsSync(canh)) throw new Error(`Claude chưa viết được cảnh. Claude trả lời: ${v.ghi_chu.slice(0, 500)}`);
     if (dauCu && this.dauVanTay(canh) === dauCu) throw new Error(`Claude chưa sửa gì trong cảnh. Claude trả lời: ${v.ghi_chu.slice(0, 500)}`);
-    v.canh_xong = true;
+    chac(canh); v.canh_xong = true;
     this.luu(v);
   }
 
@@ -309,6 +310,7 @@ export class HangDoi {
     const ds = khung().sort();
     v.khung = ds.length;
     if (ds.length < tong || !existsSync(this.d(v.id, 'phim.mp4'))) throw new Error(`Mới dựng được ${ds.length}/${tong} khung. Bấm Làm lại để dựng nốt.`);
+    chac(this.d(v.id, 'phim.mp4')); // rồi mới được xóa khung
     copyFileSync(path.join(kho, ds[ds.length >> 1]), this.d(v.id, 'bia.png'));
     rmSync(kho, { recursive: true, force: true }); rmSync(tepDau, { force: true });
   }

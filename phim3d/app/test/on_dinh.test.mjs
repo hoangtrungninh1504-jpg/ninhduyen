@@ -107,6 +107,26 @@ test('hết chỗ lúc ghi thông tin phim thì báo bằng tiếng Việt, tệ
   await thayFs({ fsyncSync: () => { throw giu('ENOSPC'); } }, async () => assert.throws(() => h.doiTen(v.id, 'x'), /Ổ đĩa đã đầy/)); assert.equal(readFileSync(f, 'utf8'), truoc);
 });
 
+test('mất điện ngay sau khi xong: phim, cảnh, giọng nói đã xuống đĩa trước khi ghi là xong', async () => {
+  const k = kho('fsync'), h = new HangDoi({ thuMuc: k.d }), wav = Buffer.alloc(48); wav.write('RIFF', 0); wav.write('WAVEfmt ', 8); wav.writeUInt32LE(16, 16); wav.writeUInt16LE(1, 20); wav.writeUInt16LE(1, 22); wav.writeUInt16LE(16, 34); wav.write('data', 36);
+  const mo = new Map(), xong = []; let v;
+  await thayFs({ openSync: (f, ...x) => { const n = c.openSync(f, ...x); mo.set(n, path.basename(String(f))); return n; }, fsyncSync: (n) => { xong.push(mo.get(n)); return c.fsyncSync(n); } }, async (goc) => { c = goc; v = h.tao({ ...YC, loi_thoai: [{ loi: 'x', wav: wav.toString('base64') }] }); await trongKho(k, () => xongViec(h, v.id)); });
+  assert.equal(v.trang_thai, 'xong', v.loi); const o = (t) => xong.indexOf(t); assert.ok(o('giong_1.wav') >= 0 && o('giong_1.wav') < o('viec.json.tam')); assert.ok(o('canh.py') > 0); assert.ok(o('phim.mp4') > o('canh.py') && o('phim.mp4') < xong.lastIndexOf('viec.json.tam'), xong.join());
+  const id = k.them({ trang_thai: 'render', bat_dau: 1 }, { 'phim.mp4': Buffer.alloc(5000) }); assert.equal(new HangDoi({ thuMuc: k.d }).ds.get(id).trang_thai, 'gian_doan', 'phim toàn byte 0 không phải phim');
+}); let c;
+
+test('ổ đầy lúc bấm Làm lại hay tạo phim: dọn chỗ xong bấm lại là chạy, không để thư mục thừa', async () => {
+  const k = kho('day2'), id = k.them({ trang_thai: 'loi', loi: 'cũ' }), h = new HangDoi({ thuMuc: k.d }), truoc = readdirSync(k.d).length; h.keTiep = () => {};
+  await thayFs({ fsyncSync: () => { throw giu('ENOSPC'); } }, async () => { assert.throws(() => h.lamLai(id), /đã đầy/); assert.throws(() => h.tao(YC), /đã đầy/); });
+  assert.deepEqual([h.ds.get(id).trang_thai, h.ds.get(id).loi], ['loi', 'cũ']); assert.equal(readdirSync(k.d).length, truoc); h.lamLai(id); assert.equal(h.ds.get(id).trang_thai, 'cho');
+});
+
+test('tệp lành bị giữ lúc mở app thì không dựng "Phim khôi phục" đè lên', async () => {
+  const k = kho('khoa2'), a = k.them(), b = k.them(); writeFileSync(`${k.f(b, 'viec.json')}.cu`, readFileSync(k.f(b, 'viec.json'))); writeFileSync(k.f(b, 'viec.json'), '{hỏng');
+  const mo = await thayFs({ readFileSync: (f, ...x) => { if (f === k.f(a, 'viec.json') || f === `${k.f(b, 'viec.json')}.cu`) throw giu('EBUSY'); return doc(f, ...x); } }, async (goc) => { doc = goc.readFileSync; return new HangDoi({ thuMuc: k.d }); });
+  assert.equal(mo.ds.size, 0); const h = new HangDoi({ thuMuc: k.d }); assert.deepEqual([a, b].map((i) => h.ds.get(i).tieu_de), [`Phim ${a}`, `Phim ${b}`]);
+});
+
 test('dọn khung của phim đã hủy quá 24 giờ, không đụng thứ khác', async () => {
   const { donKhungHuy } = await import('../o_dia.mjs'), k = kho('don'), cu = Date.now() - 25 * 3600e3;
   const tao = (tt, luc, them = {}) => { const id = k.them({ trang_thai: tt }, { 'khung.txt': 'x', ...them }), d = k.f(id, 'phim'); mkdirSync(d); for (const f of ['f_0001.png', 'f_0002.png', 'cua_toi.png']) writeFileSync(path.join(d, f), 'x'); for (const f of [d, k.f(id, 'viec.json')]) utimesSync(f, new Date(luc), new Date(luc)); return id; };

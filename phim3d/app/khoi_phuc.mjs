@@ -5,7 +5,8 @@ import { docBen, thayHong } from './ben_vung.mjs';
 import { CHAT_LUONG, DAI } from './kho.mjs';
 
 const MA_APP = /^20\d{12}[0-9a-f]{6}$/; // mã do app đặt; thư mục tên khác là của người dùng, không tự nhận là phim
-const coDuLieu = (f) => { try { const s = statSync(f); return s.isFile() && s.size > 0 ? s : null; } catch { return null; } };
+/** Phim có thật: mất điện có thể để lại tệp rỗng hoặc toàn byte 0. */
+const coDuLieu = (f) => { let h; try { const s = statSync(f), b = Buffer.alloc(12); if (!s.isFile()) return null; h = openSync(f, 'r'); readSync(h, b, 0, 12, 0); return b.some((x) => x) ? s : null; } catch { return null; } finally { if (h !== undefined) closeSync(h); } };
 
 /** Độ dài và chiều cao ghi trong phần đầu của mp4; không đọc được thì bỏ trống. */
 export function docMp4(f) {
@@ -42,7 +43,8 @@ export function docPhim(d, id) {
   const f = path.join(d, 'viec.json'), phim = coDuLieu(path.join(d, 'phim.mp4'));
   const k = docBen(f, (x) => x.id === id && typeof x.trang_thai === 'string' && typeof x.tieu_de === 'string'); let v = k.du, moi = k.cu;
   if (!v) {
-    if (!phim || !MA_APP.test(id)) { if (k.hong || k.giu) console.error(`Phim ${id}: không đọc được viec.json và không có phim.mp4 nên bỏ qua.`); return null; }
+    if (k.giu) { console.error(`Phim ${id}: tệp thông tin đang bị chương trình khác giữ. Đóng app rồi mở lại là phim hiện ra.`); return null; } // tệp có thể vẫn lành, đừng dựng mục mới đè lên
+    if (!phim || !MA_APP.test(id)) { if (k.hong) console.error(`Phim ${id}: không đọc được viec.json và không có phim.mp4 nên bỏ qua.`); return null; }
     v = dungLai(d, id, phim); moi = true; console.error(`Phim ${id}: mất viec.json, đã dựng lại mục từ phim.mp4.`);
   } else if (k.cu) console.error(`Phim ${id}: viec.json hỏng, đã lấy bản viec.json.cu.`);
   // phim.mp4 chỉ hiện ra khi đã ghép xong. Tắt máy ngay sau đó, hoặc phải lấy bản .cu, thì trạng thái còn ghi là đang vẽ.
