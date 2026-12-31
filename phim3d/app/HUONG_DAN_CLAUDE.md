@@ -118,7 +118,7 @@ Công thức đã thử, thú trên xe bánh lớn (cao khoảng 3 m):
 | Hai xe nối đuôi | theo xe **trước**, `lech=(4.2, -9, 2.6), nhin=(0, 4, 1.6), tieu_cu=28` |
 | Hai xe song song (làn -1.8 và 1.8) | theo xe làn -1.8, `lech=(1.8, -11, 2.4), nhin=(1.8, 0, 1.7), tieu_cu=30` |
 
-Thú ngồi trong thùng `ben_ut` bị buồng lái che gần hết mặt khi nhìn từ trước. Tự chọn thì đừng ghép cặp này; người dùng yêu cầu thì đặt máy cao bên hông, `lech=(7, -4, 4.6), nhin=(0, .8, 2.4)`, và để Bến Út nói là chính.
+Thú ngồi trong thùng `ben_ut` bị buồng lái che gần hết mặt khi nhìn từ trước. Tự chọn thì đừng ghép cặp này; người dùng yêu cầu thì đặt máy cao bên hông, `lech=(7, -4, 4.6), nhin=(0, .8, 2.4)`, và để Bến Út nói là chính. Thú ngồi trong `gio` bị kính chắn gió che một phần miệng: đặt máy cao hơn, `lech=(2.8, -6, 3)`.
 
 Điều chỉnh theo cỡ xe:
 

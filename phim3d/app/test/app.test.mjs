@@ -10,7 +10,7 @@ const T = path.dirname(fileURLToPath(import.meta.url)), GOC = mkdtempSync(path.j
 Object.assign(process.env, { NTV_DU_AN: path.join(GOC, 'du_an'), NTV_CLAUDE: path.join(T, 'claude_gia.mjs'), NTV_PYTHON: path.join(T, 've_gia.mjs'), PHIM_MAY_VE: 'CYCLES' });
 chmodSync(process.env.NTV_PYTHON, 0o755);
 const { taoServer, moCong, duocPhep } = await import('../server.mjs');
-const { HangDoi, conLai } = await import('../viec.mjs');
+const { HangDoi, giayKhung } = await import('../viec.mjs');
 const { giaiCmd, timClaude, thamSoClaude, docSuKien, giaiThichLoi } = await import('../claude.mjs');
 const { docYeuCau, laWav16, loiNhac } = await import('../kho.mjs');
 const { themPath } = await import('../moi_truong.mjs');
@@ -165,7 +165,7 @@ test('đọc luồng stream-json, giải thích lỗi, thời gian còn lại', 
   assert.match(b('Read', { file_path: 'C:\\a\\xem_thu.png' }), /soi ảnh/); assert.match(b('Write'), /viết cảnh/); assert.match(b('PowerShell', { command: 'node app/xem_thu.mjs a 1' }), /xem thử/); assert.match(b('Bash', { command: 'ls' }), /xem kho/);
   assert.equal(docSuKien('không phải JSON'), null); assert.equal(docSuKien('null'), null); assert.equal(docSuKien('{"type":"assistant"}'), null);
   assert.match(giaiThichLoi("You've hit your session limit · resets 3pm"), /giới hạn/); assert.match(giaiThichLoi(''), /không rõ/);
-  assert.equal(conLai([0], 10), null); assert.equal(conLai([0, 2000, 4000], 10), 20);
+  assert.equal(giayKhung([[0, 1]]), null); assert.equal(giayKhung([[0, 1], [2000, 2], [4000, 3]]), 2); assert.equal(giayKhung([[0, 10], [400, 18]]), 0.05, 'nhiều khung trong một nhịp đếm');
 });
 
 test('cổng bận thì sang cổng khác; app đã mở sẵn thì nhận ra', async () => {

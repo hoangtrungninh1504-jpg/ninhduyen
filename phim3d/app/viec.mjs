@@ -19,10 +19,10 @@ const anhDu = (f) => { // PNG bị cắt ngang khi tắt máy thì không có kh
   } catch { return false; } finally { if (h !== undefined) closeSync(h); }
 };
 
-/** Thời gian còn lại tính từ những khung vừa dựng xong ở lượt này; chưa đủ 2 khung thì chưa đoán. */
-export function conLai(moc, conKhung) {
+/** Giây cho mỗi khung, đo từ các mốc [lúc, số khung đã xong] của lượt này; một nhịp đếm có thể thấy nhiều khung mới. */
+export function giayKhung(moc) {
   const m = moc.slice(-13);
-  return m.length < 2 ? null : Math.round(((m.at(-1) - m[0]) / (m.length - 1) / 1000) * conKhung);
+  return m.length < 2 ? null : (m.at(-1)[0] - m[0][0]) / 1000 / (m.at(-1)[1] - m[0][1]);
 }
 
 export class HangDoi {
@@ -209,7 +209,7 @@ export class HangDoi {
     const dem = setInterval(() => {
       try {
         const n = khung().length;
-        if (n > v.khung) { v.khung = n; moc.push(Date.now()); v.con_lai = conLai(moc, tong - n) ?? undefined; if (moc.length > 1) v.giay_khung = +((moc.at(-1) - moc[0]) / (moc.length - 1) / 1000).toFixed(2); }
+        if (n > v.khung) { v.khung = n; moc.push([Date.now(), n]); const g = giayKhung(moc); if (g) { v.giay_khung = +g.toFixed(2); v.con_lai = Math.round(g * (tong - n)); } }
         if (n >= tong && !dangGhep) { dangGhep = true; v.buoc = 'Đang ghép video'; v.con_lai = undefined; }
       } catch { /* thư mục đang đổi */ }
     }, 400);
