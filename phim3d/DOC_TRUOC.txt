@@ -2,75 +2,73 @@ NTV RENDER VIDEO GAME
 Gõ một câu mô tả, app dựng thành video hoạt hình 3D trên máy của bạn.
 
 
-1. CÀI SẴN BA THỨ (chỉ làm một lần, cần có mạng)
+1. MỞ APP (Windows)
 
-   Node.js     Vào nodejs.org, tải bản LTS, bấm Next đến hết.
-
-   Python 3.13 Vào python.org/downloads, chọn đúng bản 3.13 (64-bit).
-               Ở màn hình đầu, đánh dấu ô "Add python.exe to PATH".
-
-   Claude Code Mở PowerShell (bấm phím Windows, gõ PowerShell, Enter),
-               dán dòng này rồi Enter:
-                   npm install -g @anthropic-ai/claude-code
-               Nếu Windows chặn npm, gõ npm.cmd thay cho npm.
-               Cài xong, gõ claude rồi Enter và đăng nhập tài khoản
-               Claude theo hướng dẫn trên màn hình.
-
-
-2. MỞ APP
-
-   - Bấm chuột phải vào tệp zip, chọn "Extract All" (Giải nén tất cả).
+   - Bấm chuột phải vào tệp zip, chọn "Extract All" (Giải nén tất cả),
+     giải nén vào nơi có đường dẫn ngắn, ví dụ D:\NTV.
      Đừng chạy app ngay bên trong tệp zip.
-   - Nên giải nén vào nơi có đường dẫn ngắn, ví dụ D:\NTV.
    - Bấm đúp NTVRenderVideoGame.bat. App mở ra trong trình duyệt.
+   - Nếu hiện bảng xanh "Windows protected your PC" và bạn nhận app từ
+     đúng người gửi: bấm More info, rồi Run anyway.
    - Giữ cửa sổ đen mở trong lúc dùng. Đóng cửa sổ đó là tắt app.
-   - Lần đầu, bấm "Cài đặt" và chờ xong. App tải công cụ dựng hình
-     khá nặng, thời gian tùy tốc độ mạng.
+
+
+2. LẦN ĐẦU: VÀO MỤC "CÀI ĐẶT" TRONG APP (cần có mạng)
+
+   Bạn không phải tự tải hay cài gì bên ngoài, chỉ bấm nút trong app:
+
+   - Bấm "Cài Claude Code", chờ cửa sổ vừa mở chạy xong rồi đóng lại.
+   - Bấm "Kiểm tra lại", rồi bấm "Đăng nhập Claude" và đăng nhập tài
+     khoản Claude trên trang web hiện ra. Xong bấm "Kiểm tra lại".
+   - Nếu còn mục nào chưa xong, bấm "Cài đặt" và chờ. Bản đầy đủ chỉ
+     thử card đồ họa. Bản nhẹ (không có thư mục bo_chay) còn phải tải
+     bộ dựng hình, khá lâu.
 
 
 3. LÀM VIDEO ĐẦU TIÊN
 
-   Gõ một câu mô tả, nói rõ ai, ở đâu, làm gì, dài bao lâu. Ví dụ:
+   Gõ rõ ai, ở đâu, làm gì, rồi bấm "Làm phim". Ví dụ:
 
        Hổ lái xe chạy trên đường rừng buổi trưa, tê giác lái xe
-       đuổi theo phía sau, cả hai cười vui. Video dài 10 giây.
+       đuổi theo phía sau, cả hai cười vui.
 
-   - Xem ảnh thử trước để biết cảnh đã đúng ý chưa.
-   - Dựng bản nháp để xem chuyển động. Chưa ưng thì mô tả lại chỗ
-     cần đổi.
-   - Ưng rồi mới dựng bản đẹp, vì bản đẹp lâu hơn nhiều. Máy có card
-     đồ họa rời sẽ nhanh hơn.
-   - Nếu bị ngắt giữa chừng, dựng lại là app làm tiếp phần còn thiếu.
+   - Để "Nháp nhanh" cho lần đầu, chọn độ dài ngắn, khoảng 6 giây.
+   - Chưa ưng thì bấm "Sửa cảnh này" và viết điều cần đổi.
+   - Ưng rồi mới bấm "Xuất bản đẹp", vì bản đẹp lâu hơn nhiều.
 
 
 4. VIDEO NẰM Ở ĐÂU
 
-   Trong thư mục du_an, ngay cạnh tệp NTVRenderVideoGame.bat. Mỗi phim
-   một thư mục riêng, tệp video tên là phim.mp4.
-   Khi thay app bằng bản mới, hãy chép thư mục du_an sang trước.
+   Xem trong mục "Thư viện" của app, bấm "Tải về" để lấy video.
+   Tệp gốc ở thư mục du_an, cạnh NTVRenderVideoGame.bat: mỗi phim một
+   thư mục, video tên là phim.mp4.
+   Khi thay bằng bản app mới, hãy chép thư mục du_an sang trước.
 
 
 5. LỖI THƯỜNG GẶP
 
-   Windows hiện bảng xanh "Windows protected your PC"
-       Nếu bạn nhận app từ đúng người gửi: More info, rồi Run anyway.
+   Đã cài Claude Code nhưng app vẫn báo chưa thấy
+       Bấm "Kiểm tra lại". Vẫn chưa được thì đóng cửa sổ đen, mở lại app.
 
-   Báo không tìm thấy Node, Python hoặc Claude
-       Cài lại mục còn thiếu ở phần 1, đóng cửa sổ đen, mở lại app.
+   Claude báo hết lượt
+       Chờ đến giờ Claude báo rồi thử lại.
 
-   Đã có Python nhưng app vẫn báo thiếu
-       App cần đúng bản 3.13. Cài thêm bản 3.13, không cần gỡ bản khác.
-
-   Claude báo chưa đăng nhập hoặc hết lượt
-       Mở PowerShell, gõ claude để đăng nhập lại. Nếu hết lượt, chờ
-       đến giờ Claude báo rồi thử lại.
-
-   Cài đặt dừng giữa chừng
-       Kiểm tra mạng và chỗ trống trên ổ đĩa, rồi bấm "Cài đặt" lại.
+   Giải nén báo đường dẫn quá dài, hoặc app báo thiếu tệp
+       Giải nén lại toàn bộ vào D:\NTV. Cần trống khoảng 3 GB.
 
    Dựng quá lâu
-       Làm video ngắn lại, chỉ dựng bản nháp, đóng bớt chương trình
+       Làm video ngắn lại, dùng "Nháp nhanh", đóng bớt chương trình
        nặng. Đừng để máy ngủ trong lúc dựng.
 
    Trình duyệt không hiện app
        Đóng cửa sổ đen rồi bấm đúp NTVRenderVideoGame.bat lần nữa.
+
+   Lỗi khác
+       Chụp màn hình app và cửa sổ đen, gửi cho người đưa app cho bạn.
+
+
+6. DÙNG TRÊN LINUX
+
+   Dùng bản nhẹ. Cần có sẵn Node.js 18 trở lên và Python 3.13.
+   Mở Terminal ở thư mục vừa giải nén rồi chạy:  sh app/chay.sh
+   Sau đó làm tiếp từ phần 2.

@@ -1,0 +1,125 @@
+name: NTV Render Video Game
+
+on:
+  push:
+    branches: [claude/trusting-ptolemy-jna3zj]
+    paths: ['phim3d/**', '.github/workflows/ntv-windows.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ntv-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  PYTHONUTF8: '1'
+  PHIM_MAY_VE: CYCLES
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 25
+    defaults:
+      run:
+        shell: pwsh
+        working-directory: phim3d
+    env:
+      KET_QUA: ${{ github.workspace }}\ket_qua
+    steps:
+      - uses: actions/checkout@v4
+        with: { persist-credentials: false }
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.13' }
+      - name: Gộp bộ chạy kèm (Node, Python, bpy, ffmpeg)
+        run: python gop_bo_chay.py bo_chay "$env:RUNNER_TEMP\tam"
+
+      # Từ đây chỉ dùng node và python trong bo_chay.
+      - name: Bài thử của app
+        run: |
+          $env:PATH = "$env:SystemRoot\System32;$env:SystemRoot"
+          if (Get-Command node, python, ffmpeg -ErrorAction SilentlyContinue) { throw 'PATH vẫn còn node, python hoặc ffmpeg của máy' }
+          $env:PATH = "$PWD\bo_chay\python;$env:PATH"   # một bài thử gọi python theo tên
+          .\bo_chay\node\node.exe --import ./app/test/ci/vo_mjs.mjs --test --test-reporter=spec app/test/app.test.mjs
+          exit $LASTEXITCODE
+      - name: Nạp bpy
+        if: ${{ !cancelled() }}
+        run: |
+          $env:PATH = "$env:SystemRoot\System32;$env:SystemRoot"
+          .\bo_chay\node\node.exe app/test/ci/thu_may.mjs bpy
+          exit $LASTEXITCODE
+      - name: Dựng khung hình 320x180
+        if: ${{ !cancelled() }}
+        run: |
+          $env:PATH = "$env:SystemRoot\System32;$env:SystemRoot"
+          .\bo_chay\node\node.exe app/test/ci/thu_may.mjs khung $env:KET_QUA
+          exit $LASTEXITCODE
+      - name: Chép sang thư mục có dấu cách và dấu tiếng Việt
+        id: chep
+        if: ${{ !cancelled() }}
+        run: |
+          $env:PATH = "$env:SystemRoot\System32;$env:SystemRoot"
+          .\bo_chay\node\node.exe app/test/ci/thu_may.mjs chep "$env:RUNNER_TEMP\Phim hoạt hình của Thủy"
+          exit $LASTEXITCODE
+      - name: Dựng phim mp4 như app, từ thư mục có dấu
+        if: ${{ !cancelled() && steps.chep.outcome == 'success' }}
+        run: |
+          $env:PATH = "$env:SystemRoot\System32;$env:SystemRoot"
+          Set-Location "$env:RUNNER_TEMP\Phim hoạt hình của Thủy"
+          .\bo_chay\node\node.exe app/test/ci/thu_may.mjs phim $env:KET_QUA
+          exit $LASTEXITCODE
+      - name: Mở NTVRenderVideoGame.bat từ thư mục có dấu
+        if: ${{ !cancelled() && steps.chep.outcome == 'success' }}
+        run: |
+          $env:PATH = "$env:SystemRoot\System32;$env:SystemRoot"
+          Set-Location "$env:RUNNER_TEMP\Phim hoạt hình của Thủy"
+          .\bo_chay\node\node.exe app/test/ci/thu_may.mjs mo
+          exit $LASTEXITCODE
+      - name: Thử card đồ họa (chỉ để biết)
+        if: ${{ !cancelled() }}
+        continue-on-error: true
+        run: |
+          $env:PATH = "$env:SystemRoot\System32;$env:SystemRoot"
+          .\bo_chay\node\node.exe app/test/ci/thu_may.mjs eevee
+          exit $LASTEXITCODE
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() }}
+        with: { name: hinh-va-phim-windows, path: ket_qua, if-no-files-found: warn, retention-days: 14 }
+
+  ubuntu:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    defaults:
+      run:
+        working-directory: phim3d
+    steps:
+      - uses: actions/checkout@v4
+        with: { persist-credentials: false }
+      - uses: actions/setup-node@v4
+        with: { node-version: '22' }
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.13' }
+      - name: Bài thử của app
+        run: node --test --test-reporter=spec app/test/app.test.mjs
+      - name: Cài thư viện dựng hình
+        if: ${{ !cancelled() }}
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -y -q --no-install-recommends ffmpeg libgl1 libegl1 libsm6 libxi6 libxxf86vm1 libxfixes3 libxrender1 libxkbcommon0
+          python -m venv "$RUNNER_TEMP/v"
+          "$RUNNER_TEMP/v/bin/pip" install -q bpy==5.3.1 numpy scipy scikit-image pillow
+          echo "NTV_PYTHON=$RUNNER_TEMP/v/bin/python" >> "$GITHUB_ENV"
+      - name: Nạp bpy
+        run: node app/test/ci/thu_may.mjs bpy
+      - name: Dựng khung hình 320x180
+        run: node app/test/ci/thu_may.mjs khung "$GITHUB_WORKSPACE/ket_qua"
+      - name: Dựng phim mp4 và mở app từ thư mục có dấu
+        run: |
+          node app/test/ci/thu_may.mjs chep "$RUNNER_TEMP/Phim hoạt hình của Thủy"
+          cd "$RUNNER_TEMP/Phim hoạt hình của Thủy"
+          node app/test/ci/thu_may.mjs phim "$GITHUB_WORKSPACE/ket_qua"
+          node app/test/ci/thu_may.mjs mo
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() }}
+        with: { name: hinh-va-phim-ubuntu, path: ket_qua, if-no-files-found: warn, retention-days: 14 }

@@ -1,7 +1,9 @@
 #!/usr/bin/env python3
 """Đóng gói app thành NTVRenderVideoGame.zip rồi mở lại để kiểm tra.
 
-    python dong_goi.py [--goc <thư mục phim3d>] [--ra <tệp .zip>]
+    python dong_goi.py [--ra <tệp .zip>]                    gói nhẹ, app tự tải phần còn thiếu
+    python dong_goi.py --bo_chay <thư mục> [--ra <tệp .zip>]  gói đầy đủ cho Windows, kèm Node, Python,
+                                                            Blender, ffmpeg do gop_bo_chay.py tạo ra
 
 Chỉ dùng thư viện chuẩn. Thoát 0 khi gói đạt, 1 khi có lỗi (không để lại gói hỏng).
 """
@@ -22,11 +24,15 @@ BAT = TEN + ".bat"
 THU_MUC = ["app", "nguon", "anh"]
 BAT_BUOC = [
     BAT, "DOC_TRUOC.txt",
-    "app/ve.py", "app/cai_dat.mjs", "app/web/index.html", "app/web/logo.png",
+    "app/server.mjs", "app/viec.mjs", "app/claude.mjs", "app/kho.mjs", "app/moi_truong.mjs",
+    "app/tien_trinh.mjs", "app/xem_thu.mjs", "app/chay_canh.py", "app/thu_eevee.py",
+    "app/HUONG_DAN_CLAUDE.md", "app/chay.sh",
+    "app/web/index.html", "app/web/app.js", "app/web/app.css", "app/web/logo.png",
     "nguon/chung.py", "nguon/thu.py", "nguon/phim.py", "nguon/duong_rung.py",
     "nguon/thanh_pho.py", "nguon/xe_song.py",
     "anh/ho.png", "anh/te.png",
 ]
+BO_CHAY_BAT_BUOC = ["bo_chay/node/node.exe", "bo_chay/python/python.exe", "bo_chay/ffmpeg/ffmpeg.exe"]
 BO_THU_MUC = {"du_an", "phim", "__pycache__", "node_modules", "cache", "tmp", "temp",
               "tam", "test", "tests", "test-results", "coverage", "venv"}
 BO_DUOI = {".blend", ".pyc", ".pyo", ".log", ".tmp", ".bak", ".zip", ".mp4", ".part"}
@@ -87,6 +93,36 @@ def gom_tep(goc):
     return lay, bo
 
 
+def gom_bo_chay(bo_chay):
+    """Các tệp của bộ chạy: {đường dẫn trong gói: tệp thật}. Giữ nguyên hết, chỉ bỏ bộ nhớ đệm Python."""
+    lay = {}
+    for cha, con, tep in os.walk(bo_chay):
+        con[:] = sorted(t for t in con if t != "__pycache__")
+        for t in sorted(tep):
+            p = Path(cha) / t
+            rel = "bo_chay/" + p.relative_to(bo_chay).as_posix()
+            if p.is_symlink():
+                raise LoiDongGoi([f"Không đóng gói liên kết: {rel}"])
+            lay[rel] = p
+    thieu = [t for t in BO_CHAY_BAT_BUOC if t not in lay or not lay[t].stat().st_size]
+    if thieu:
+        raise LoiDongGoi([f"Bộ chạy thiếu tệp: {t}" for t in thieu])
+    return lay
+
+
+def bo_chu_png(d):
+    """Bỏ phần chữ trong ảnh PNG: Blender ghi vào đó đường dẫn tệp trên máy dựng."""
+    if not d.startswith(b"\x89PNG\r\n\x1a\n"):
+        return d
+    ra, i = [d[:8]], 8
+    while i + 12 <= len(d):
+        het = i + 12 + int.from_bytes(d[i:i + 4], "big")
+        if d[i + 4:i + 8] not in (b"tEXt", b"zTXt", b"iTXt", b"eXIf"):
+            ra.append(d[i:het])
+        i = het
+    return b"".join(ra)
+
+
 def chuan_hoa(rel, du_lieu):
     """Đưa xuống dòng về đúng hệ điều hành: .bat và tài liệu là CRLF, .sh là LF."""
     duoi = Path(rel).suffix.lower()
@@ -99,10 +135,12 @@ def chuan_hoa(rel, du_lieu):
         du_lieu = du_lieu.replace(b"\r\n", b"\n")
     elif duoi == ".py":
         du_lieu = THU_MUC_THU.sub(rb"\1./thu/\2/\1", du_lieu)
+    elif duoi == ".png":
+        du_lieu = bo_chu_png(du_lieu)
     return du_lieu
 
 
-def ghi_goi(goc, dich, tep):
+def ghi_goi(goc, dich, tep, bo_chay):
     with zipfile.ZipFile(dich, "w", zipfile.ZIP_DEFLATED, compresslevel=9) as z:
         for rel in tep:
             p = goc / rel
@@ -111,6 +149,8 @@ def ghi_goi(goc, dich, tep):
             tt.external_attr = (0o100755 if rel.endswith(".sh") else 0o100644) << 16
             tt.compress_type = zipfile.ZIP_DEFLATED
             z.writestr(tt, chuan_hoa(rel, p.read_bytes()))
+        for rel, p in bo_chay.items():  # hơn 1 GB nên chỉ nén nhẹ cho nhanh
+            z.write(p, f"{TEN}/{rel}", zipfile.ZIP_DEFLATED, 1)
 
 
 def kiem_js(node, tep):
@@ -130,36 +170,40 @@ def kiem_js(node, tep):
     return next((d for d in dong if "Error" in d), dong[0] if dong else "không rõ lỗi")
 
 
-def kiem_goi(dich):
+def kiem_goi(dich, bo_chay):
     """Mở lại gói và kiểm từng tệp. Trả về (danh sách lỗi, số liệu)."""
     goi_ngoai = {}
-    loi, dem = [], {"tep": 0, "py": 0, "js": 0}
+    loi, dem = [], {"tep": 0, "bo_chay": 0, "py": 0, "js": 0}
     node = shutil.which("node")
     with zipfile.ZipFile(dich) as z, tempfile.TemporaryDirectory(prefix="ntv_goi_") as tam:
         hong = z.testzip()
         if hong:
             return [f"Gói bị hỏng tại {hong}"], dem
-        co = set()
+        co, co_chay = set(), set()
         for tt in z.infolist():
             if not tt.filename.startswith(TEN + "/") or ".." in tt.filename.split("/"):
                 loi.append(f"Tệp nằm ngoài thư mục {TEN}: {tt.filename}")
                 continue
             rel = tt.filename[len(TEN) + 1:]
+            if rel.startswith("bo_chay/"):
+                co_chay.add(rel)  # phần mềm của bên khác, chỉ kiểm đủ tệp và tên
+                continue
             co.add(rel)
             if any(bi_bo(m, True) for m in rel.split("/")[:-1]) or bi_bo(rel.split("/")[-1], False):
                 loi.append(f"Tệp không được có trong gói: {rel}")
             if rel.endswith(".sh") and not (tt.external_attr >> 16) & 0o111:
                 loi.append(f"Thiếu quyền chạy: {rel}")
-        dem["tep"] = len(co)
+        dem["tep"], dem["bo_chay"] = len(co), len(co_chay)
+        loi += [f"Gói thiếu tệp: {t}" for t in bo_chay if t not in co_chay]
         # Windows không phân biệt hoa thường và cấm một số tên.
         thuong = {}
-        for rel in sorted(co):
+        for rel in sorted(co | co_chay):
             if any(TEN_CAM.search(m) for m in rel.split("/")):
                 loi.append(f"Tên tệp không dùng được trên Windows: {rel}")
             if thuong.setdefault(rel.lower(), rel) != rel:
                 loi.append(f"Hai tệp trùng tên trên Windows: {thuong[rel.lower()]} và {rel}")
         loi += [f"Gói thiếu tệp: {t}" for t in BAT_BUOC if t not in co]
-        z.extractall(tam)
+        z.extractall(tam, [f"{TEN}/{rel}" for rel in co])
         for rel in sorted(co):
             tep = Path(tam) / TEN / rel
             d, duoi = tep.read_bytes(), tep.suffix.lower()
@@ -229,17 +273,18 @@ def kiem_goi(dich):
     return list(dict.fromkeys(loi)), dem
 
 
-def dong_goi(goc, ra):
+def dong_goi(goc, ra, bo_chay=None):
     thieu = [t for t in BAT_BUOC if not (goc / t).is_file()]
     thieu += [f"{t} (tệp rỗng)" for t in BAT_BUOC if (goc / t).is_file() and not (goc / t).stat().st_size]
     if thieu:
         raise LoiDongGoi([f"Thiếu tệp bắt buộc: {t}" for t in thieu])
     tep, bo = gom_tep(goc)
+    chay = gom_bo_chay(bo_chay) if bo_chay else {}
     ra.parent.mkdir(parents=True, exist_ok=True)
     tam = ra.with_name(ra.name + ".part")
     try:
-        ghi_goi(goc, tam, tep)
-        loi, dem = kiem_goi(tam)
+        ghi_goi(goc, tam, tep, chay)
+        loi, dem = kiem_goi(tam, chay)
         if loi:
             raise LoiDongGoi(loi)
         os.replace(tam, ra)
@@ -253,12 +298,13 @@ def main():
         luong.reconfigure(encoding="utf-8", errors="replace")
     ts = argparse.ArgumentParser(description="Đóng gói NTV Render Video Game")
     ts.add_argument("--goc", type=Path, default=Path(__file__).resolve().parent)
-    ts.add_argument("--ra", type=Path)
+    ts.add_argument("--ra", type=Path, help="tệp .zip tạo ra")
+    ts.add_argument("--bo_chay", type=Path, help="thư mục bo_chay của Windows, để làm gói đầy đủ")
     a = ts.parse_args()
     goc = a.goc.resolve()
-    ra = (a.ra or goc / f"{TEN}.zip").resolve()
+    ra = (a.ra or goc / (f"{TEN}-day-du.zip" if a.bo_chay else f"{TEN}.zip")).resolve()
     try:
-        bo, dem = dong_goi(goc, ra)
+        bo, dem = dong_goi(goc, ra, a.bo_chay and a.bo_chay.resolve())
     except LoiDongGoi as e:
         print(f"KHÔNG ĐÓNG GÓI ĐƯỢC, có {len(e.cac_loi)} lỗi:", file=sys.stderr)
         for d in e.cac_loi:
@@ -278,6 +324,7 @@ def main():
     if not dem["node"]:
         print("CẢNH BÁO: máy này không có Node nên chưa kiểm cú pháp JavaScript.")
     print(f"Đạt: {dem['tep']} tệp, đã kiểm {dem['py']} tệp Python và {dem['js']} tệp JavaScript.")
+    print(f"Bộ chạy kèm theo: {dem['bo_chay']} tệp." if a.bo_chay else "Gói nhẹ, không kèm bộ chạy.")
     print(f"Gói: {ra} ({ra.stat().st_size / 1e6:.1f} MB)")
     return 0
 
