@@ -52,9 +52,9 @@ export function thamSoClaude(viec, { phien, help, model }) {
   if (!/^[a-z0-9]{6,40}$/.test(viec)) throw new Error('Mã việc không hợp lệ');
   if (phien && !/^[0-9a-f-]{36}$/i.test(phien)) phien = null;
   const co = (c) => new RegExp(`(^|\\s)${c}(?![\\w-])`, 'm').test(help);
-  for (const c of ['--output-format', '--allowedTools', '--permission-mode']) if (!co(c)) throw new Error(`Bản Claude Code trên máy đã cũ (thiếu ${c}). Mở cửa sổ lệnh, gõ: claude update`);
+  for (const c of ['--output-format', '--allowedTools', '--permission-mode']) if (!co(c)) throw new Error(`Bản Claude Code trên máy đã cũ (thiếu ${c}). Mở mục Cài đặt, bấm Cập nhật Claude Code (hoặc ở cửa sổ lệnh, gõ: claude update)`);
   const chon = /^claude-[a-z0-9-]{3,40}$/.test(model ?? '') ? model : null;
-  if (chon && !co('--model')) throw new Error('Bản Claude Code trên máy đã cũ, chưa cho chọn model. Mở cửa sổ lệnh, gõ: claude update');
+  if (chon && !co('--model')) throw new Error('Bản Claude Code trên máy đã cũ, chưa cho chọn model. Mở mục Cài đặt, bấm Cập nhật Claude Code (hoặc ở cửa sổ lệnh, gõ: claude update)');
   const xem = `node app/xem_thu.mjs ${viec} *`;
   return [
     '-p', '--output-format', 'stream-json', '--verbose',
@@ -72,7 +72,7 @@ export function thamSoClaude(viec, { phien, help, model }) {
 /** Chỉ hỏi và nhận chữ: không cho công cụ nào. */
 export function thamSoGoiY({ help, model }) {
   const co = (c) => new RegExp(`(^|\\s)${c}(?![\\w-])`, 'm').test(help);
-  if (!co('--output-format')) throw new SaiYeuCau('Bản Claude Code trên máy đã cũ. Mở cửa sổ lệnh, gõ: claude update');
+  if (!co('--output-format')) throw new SaiYeuCau('Bản Claude Code trên máy đã cũ. Mở mục Cài đặt, bấm Cập nhật Claude Code (hoặc ở cửa sổ lệnh, gõ: claude update)');
   const chon = /^claude-[a-z0-9-]{3,40}$/.test(model ?? '') && co('--model') ? model : null;
   return ['-p', '--output-format', 'stream-json', '--verbose', ...(co('--permission-mode') ? ['--permission-mode', /dontAsk/.test(help) ? 'dontAsk' : 'default'] : []),
     ...(co('--restricted') ? ['--restricted'] : []), ...(co('--strict-mcp-config') ? ['--strict-mcp-config'] : []), ...(co('--tools') ? ['--tools', ''] : []), ...(chon ? ['--model', chon] : [])];

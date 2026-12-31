@@ -41,7 +41,7 @@ jobs:
           $env:PATH = "$env:SystemRoot\System32;$env:SystemRoot"
           if (Get-Command node, python, ffmpeg -ErrorAction SilentlyContinue) { throw 'PATH vẫn còn node, python hoặc ffmpeg của máy' }
           $env:PATH = "$PWD\bo_chay\python;$PWD\bo_chay\ffmpeg;$env:PATH"   # bài thử gọi python và ffmpeg theo tên
-          .\bo_chay\node\node.exe --import ./app/test/ci/vo_mjs.mjs --test --test-reporter=spec app/test/app.test.mjs app/test/ve_nhanh.test.mjs app/test/tu_tao.test.mjs app/test/am_thanh.test.mjs app/test/thu_vien.test.mjs
+          .\bo_chay\node\node.exe --import ./app/test/ci/vo_mjs.mjs --test --test-reporter=spec app/test/app.test.mjs app/test/ve_nhanh.test.mjs app/test/tu_tao.test.mjs app/test/am_thanh.test.mjs app/test/thu_vien.test.mjs app/test/mo_app.test.mjs
           exit $LASTEXITCODE
       - name: Nạp bpy
         if: ${{ !cancelled() }}
@@ -121,6 +121,45 @@ jobs:
         if: ${{ !cancelled() }}
         with: { name: hinh-va-phim-windows, path: ket_qua, if-no-files-found: warn, retention-days: 14 }
 
+  # Mở, tắt, nâng cấp app trên Windows. LongPathsEnabled=0 như Windows 11 mặc định.
+  mo_app:
+    runs-on: windows-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        buoc: [bat man_hinh, cua_so, loi_tat ban_cu, claude]
+    timeout-minutes: 30
+    defaults:
+      run:
+        shell: pwsh
+        working-directory: phim3d
+    env:
+      KET_QUA: ${{ github.workspace }}\ket_qua
+    steps:
+      - uses: actions/checkout@v4
+        with: { persist-credentials: false }
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.13' }
+      - name: Gộp bộ chạy kèm
+        run: |
+          python gop_bo_chay.py bo_chay "$env:RUNNER_TEMP\tam"
+          Set-ItemProperty 'HKLM:\SYSTEM\CurrentControlSet\Control\FileSystem' LongPathsEnabled 0
+      - name: Thử ${{ matrix.buoc }}
+        timeout-minutes: 18
+        run: |
+          $env:PATH = "$env:SystemRoot\System32;$env:SystemRoot"
+          $hong = @()
+          foreach ($b in '${{ matrix.buoc }}'.Split(' ')) {
+            Write-Host "##[group]$b"
+            .\bo_chay\node\node.exe app/test/ci/thu_mo.mjs $b $env:KET_QUA
+            if ($LASTEXITCODE -ne 0) { $hong += $b }
+            Write-Host '##[endgroup]'
+          }
+          if ($hong) { throw "Hỏng: $hong" }
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() }}
+        with: { name: 'anh-mo-app-${{ strategy.job-index }}', path: ket_qua, if-no-files-found: warn, retention-days: 14 }
+
   ubuntu:
     runs-on: ubuntu-latest
     timeout-minutes: 70
@@ -135,7 +174,7 @@ jobs:
       - uses: actions/setup-python@v5
         with: { python-version: '3.13' }
       - name: Bài thử của app
-        run: node --test --test-reporter=spec app/test/app.test.mjs
+        run: node --test --test-reporter=spec app/test/app.test.mjs app/test/mo_app.test.mjs
       - name: Cài thư viện dựng hình
         if: ${{ !cancelled() }}
         run: |
@@ -167,7 +206,7 @@ jobs:
 
   # Đóng gói bản đầy đủ cho Windows để tải ở mục Artifacts của lượt chạy; chỉ khi cả hai máy thử đều đạt.
   dong_goi:
-    needs: [windows, ubuntu]
+    needs: [windows, mo_app, ubuntu]
     runs-on: ubuntu-latest
     timeout-minutes: 40
     steps:

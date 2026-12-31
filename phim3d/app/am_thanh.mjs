@@ -134,6 +134,12 @@ export async function kiemGiong() {
 export class KhoAm {
   constructor({ thuMuc = KHO_AM, claude = timClaude, taoAm } = {}) {
     this.goc = thuMuc; this.timClaude = claude; this.ds = new Map(); this.dang = {}; this.thu = path.join(MOI_TRUONG, 'thu_am'); this.taoAm = taoAm ?? ((...t) => this.chayMay(...t)); this.help = null; this.doi = Promise.resolve();
+    this.napLai();
+  }
+
+  /** Đọc kho từ ổ đĩa; gọi lại sau khi lấy kho từ bản cũ. */
+  napLai() {
+    const thuMuc = this.goc;
     // Kho chỉ được tạo khi có âm đầu tiên.
     for (const ma of existsSync(thuMuc) ? readdirSync(thuMuc) : []) {
       if (/^tam_[a-f0-9]{8}$/.test(ma)) { try { if (Date.now() - statSync(path.join(thuMuc, ma)).mtimeMs > 3600e3) rmSync(path.join(thuMuc, ma), { recursive: true, force: true }); } catch { /* đang bị giữ: lần sau dọn */ } continue; }

@@ -1,0 +1,7 @@
+
+  Node.js trên máy đã cũ, app cần bản 18 trở lên.
+
+  Cách sửa:
+    1. Vào trang https://nodejs.org (app vừa mở giúp bạn), bấm tải bản LTS.
+    2. Cài xong, mở lại tệp NTVRenderVideoGame.
+

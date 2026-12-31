@@ -1,0 +1,9 @@
+
+  Máy chưa có Node.js và app không tự cài được.
+
+  Cách sửa:
+    1. Vào trang https://nodejs.org (app vừa mở giúp bạn), bấm tải bản LTS.
+    2. Cài xong, mở lại tệp NTVRenderVideoGame.
+
+  Hoặc tải bản đầy đủ của app: bản đó có sẵn Node.js, không phải cài gì.
+

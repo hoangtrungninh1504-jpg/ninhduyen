@@ -1,0 +1,10 @@
+
+  App đang nằm trong thư mục tạm, có thể vì bạn mở thẳng từ tệp zip.
+  Làm phim ở đây thì Windows có thể xóa mất phim.
+
+  Cách sửa:
+    1. Đóng cửa sổ này.
+    2. Bấm chuột phải vào tệp zip, chọn Extract All (Giải nén tất cả).
+    3. Giải nén vào nơi dễ nhớ, ví dụ D:\NTV.
+    4. Vào thư mục vừa giải nén, bấm đúp NTVRenderVideoGame.
+
