@@ -123,3 +123,27 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: ${{ !cancelled() }}
         with: { name: hinh-va-phim-ubuntu, path: ket_qua, if-no-files-found: warn, retention-days: 14 }
+
+  # Đóng gói bản đầy đủ cho Windows để tải ở mục Artifacts của lượt chạy; chỉ khi cả hai máy thử đều đạt.
+  dong_goi:
+    needs: [windows, ubuntu]
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with: { persist-credentials: false }
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.13' }
+      - name: Gộp bộ chạy và đóng gói
+        working-directory: phim3d
+        run: |
+          python gop_bo_chay.py "$RUNNER_TEMP/bo_chay" "$RUNNER_TEMP/tam"
+          python dong_goi.py --bo_chay "$RUNNER_TEMP/bo_chay" --ra "$RUNNER_TEMP/day-du.zip"
+          unzip -q "$RUNNER_TEMP/day-du.zip" -d "$RUNNER_TEMP/goi"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: NTVRenderVideoGame-Windows
+          path: ${{ runner.temp }}/goi
+          include-hidden-files: true
+          if-no-files-found: error
+          retention-days: 90
