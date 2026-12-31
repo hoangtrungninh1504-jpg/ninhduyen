@@ -181,9 +181,9 @@ test('Cài đặt cho biết kiểu vẽ và card, không gọi EEVEE là nhanh'
   const t = await M.mayNhanh({ lai: true }); assert.deepEqual([t.may, t.phan_mem], ['AMD Radeon 780M Graphics', false]);
   // Trình duyệt đầu hỏng thì thử cái thứ hai, giống lúc vẽ thật.
   if (process.platform !== 'win32') {
-    const bin = path.join(GOC, 'bin'), cu = { PATH: process.env.PATH, t: process.env.NTV_TRINH_DUYET }; mkdirSync(bin);
-    writeFileSync(path.join(bin, 'chromium'), '#!/bin/sh\nexit 7\n', { mode: 0o755 }); writeFileSync(path.join(bin, 'chromium-browser'), `#!/bin/sh\nexec '${process.execPath}' '${GIA}' "$@"\n`, { mode: 0o755 });
-    delete process.env.NTV_TRINH_DUYET; process.env.PATH = `${bin}:${cu.PATH}`;
+    const bin = path.join(GOC, 'bin'), bin2 = path.join(GOC, 'bin2'), cu = { PATH: process.env.PATH, t: process.env.NTV_TRINH_DUYET }; mkdirSync(bin); mkdirSync(bin2);
+    writeFileSync(path.join(bin, 'chromium'), '#!/bin/sh\nexit 7\n', { mode: 0o755 }); writeFileSync(path.join(bin2, 'chromium'), `#!/bin/sh\nexec '${process.execPath}' '${GIA}' "$@"\n`, { mode: 0o755 });
+    delete process.env.NTV_TRINH_DUYET; process.env.PATH = `${bin}:${bin2}:${cu.PATH}`; // cùng tên, đứng đầu: máy thử có thể cài sẵn Chromium thật
     try { assert.equal((await M.mayNhanh({ lai: true })).may, 'AMD Radeon 780M Graphics'); } finally { process.env.PATH = cu.PATH; process.env.NTV_TRINH_DUYET = cu.t; }
   }
   const xem = async () => (await M.kiemTra()).muc.find((m) => m.ma === 'may_ve').chu; assert.match(await xem(), /máy vẽ nhanh.*AMD Radeon 780M/);
