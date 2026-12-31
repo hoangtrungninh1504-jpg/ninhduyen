@@ -150,7 +150,7 @@ def ghi_goi(goc, dich, tep, bo_chay):
             tt.compress_type = zipfile.ZIP_DEFLATED
             z.writestr(tt, chuan_hoa(rel, p.read_bytes()))
         for rel, p in bo_chay.items():  # hơn 1 GB nên chỉ nén nhẹ cho nhanh
-            z.write(p, f"{TEN}/{rel}", zipfile.ZIP_DEFLATED, 1)
+            z.write(p, f"{TEN}/{rel}", zipfile.ZIP_DEFLATED, 9)
 
 
 def kiem_js(node, tep):

@@ -329,9 +329,19 @@ class Phim:
         """Render ra thu_muc/ten.mp4"""
         s.hoan_tat(); d = os.path.join(thu_muc or os.path.join(GOC, 'phim'), ten); os.makedirs(d, exist_ok=True)
         if luu_blend: luu(d+'.blend')
+        for f in os.listdir(d):
+            if f.startswith('f_') and f.endswith('.png') and not nguyen_ven(os.path.join(d, f)): os.remove(os.path.join(d, f))
         bpy.context.scene.render.use_overwrite = False     # chạy lại thì render tiếp chỗ dở
         render(os.path.join(d, 'f_'), rong, cao, mau, 1, s.so_khung)
-        ghep(d, d+'.mp4', s.tieng, s.giay); return d+'.mp4'
+        thieu = [i for i in range(1, s.so_khung+1) if not os.path.isfile(os.path.join(d, f'f_{i:04d}.png'))]
+        if thieu: raise RuntimeError(f'render dừng giữa chừng, còn thiếu {len(thieu)} hình, hãy render lại để làm tiếp')
+        ghep(d, d+'_tam.mp4', s.tieng, s.so_khung/KHUNG_GIAY); os.replace(d+'_tam.mp4', d+'.mp4'); return d+'.mp4'
+
+
+def nguyen_ven(f):
+    """PNG ghi dở (tắt máy giữa chừng) thì thiếu khối IEND ở cuối."""
+    with open(f, 'rb') as t: d = t.read()
+    return d[:8] == b'\x89PNG\r\n\x1a\n' and d[-12:] == b'\0\0\0\0IEND\xaeB`\x82'
 
 
 def ghep(thu_muc, mp4, tieng=(), giay=None):

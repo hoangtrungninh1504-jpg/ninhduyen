@@ -2,182 +2,259 @@
 
 Bạn viết **một tệp** `du_an/<mã việc>/canh.py` có hàm `tao()` trả về một `Phim`. App tự render. Người xem không rành kỹ thuật: họ cần một cảnh vui, rõ, đẹp ngay từ khung đầu.
 
-## Quy trình
+## 0. Quy trình
 1. Đọc tệp này. Đủ để viết cảnh; chỉ mở `nguon/phim.py` khi thật sự cần.
 2. Viết `du_an/<mã việc>/canh.py`.
 3. Chạy đúng lệnh `node app/xem_thu.mjs <mã việc> <giây>`, chọn giây có khoảnh khắc quan trọng nhất. Lệnh mất từ nửa phút đến vài phút, không ghép thêm lệnh khác.
-4. Đọc các dòng `CẢNH BÁO`, dùng Read mở `du_an/<mã việc>/xem_thu.png`, soi theo danh sách tự kiểm tra. Chỉ sửa và xem lại khi có lỗi thật, tối đa 3 lần.
+4. Đọc các dòng `CẢNH BÁO`, dùng Read mở `du_an/<mã việc>/xem_thu.png`, soi theo mục 9. Chỉ sửa và xem lại khi có lỗi thật, tối đa 3 lần.
 5. Trả lời người dùng tối đa 4 câu tiếng Việt, không nhắc đến mã.
 
-Không gọi `p.xuat()`, `p.anh()`, `p.hoan_tat()`. Chỉ được import `Phim`, `Vector`, `CAM_XUC` từ `phim`, cùng `math` và `random`. App từ chối mọi import khác, `open`, `exec` và thuộc tính bắt đầu bằng dấu gạch dưới.
-
-## Phong cách
-Hoạt hình **game 3D tươi sáng**: trời xanh, nắng trưa, bóng gọn, màu sạch, khối to dễ đọc. Không tả thực, không sương mù, không bẩn. Diễn xuất phóng đại, nhịp nhanh, có một ý hài rõ ràng. Máu me hay nội dung người lớn thì đổi thành trò đùa vui.
-
-**Chỉ dùng nhân vật và bối cảnh trong kho này.** Người dùng nhắc nhân vật, xe, phim, game có bản quyền hoặc người thật thì chọn nhân vật trong kho hợp tính cách nhất, không gọi tên hay bắt chước nhân vật kia, và nói rõ trong câu trả lời: "App chỉ dùng nhân vật gốc, nên tôi dùng Hổ Vằn Lửa thay cho ...". Đồ vật, địa điểm hay hành động mà kho không có (nhảy xuống xe, mưa, máy bay) cũng làm vậy: diễn bằng thứ đang có và nói rõ đã đổi gì.
-
-## Kho nhân vật
-Thú, mỗi con có sẵn xe bánh lớn của mình (dài khoảng 4,5 m):
-
-| Mã | Tên | Tính cách, cách diễn |
-|---|---|---|
-| `ho` | Hổ Vằn Lửa | Kiêu, thích thể hiện, giọng to. `nham_hiem`, `cuoi`; nói `luc=1` |
-| `soi` | Sói Khói | Ranh mãnh, hay liếc và cười đểu. `nham_hiem`, `nhin_x` đảo nhanh |
-| `te` | Tê Đá Tảng | Chậm mà chắc, dễ nổi nóng, thật thà. `gian`, `thuong`; nói chậm `toc=3.6` |
-| `sau` | Sấu Đầm Lầy | Lì lợm, rình rập, ít nói. `nham_mat=.35`, rồi há hàm thật to |
-
-Xe biết nói (có mặt, đi một mình được):
-
-| Mã | Tên | Dài | Tính cách |
-|---|---|---|---|
-| `dom_dom` | Đom Đóm | 2,35 m | Xe bọ tí hon dũng cảm, hay ngạc nhiên |
-| `lam_lam` | Lam Lam | 3,5 m | Xe lam hay chuyện, nói nhanh `toc=5.4` |
-| `bac_buyt` | Bác Buýt | 6,6 m | Buýt già hiền hậu có ria mép, nói chậm `toc=3.8` |
-| `cuu_hoa` | Lửa Nhỏ | 6,3 m | Cứu hỏa hăng hái, luôn vội |
-| `ben_ut` | Bến Út | 5,7 m | Xe ben cau có, có nút `ben` 0..1 để nâng thùng |
-| `gio` | Gió | 4,2 m | Xe mui trần điệu đà, thích khoe tốc độ |
-
-Mỗi mã chỉ dùng **một lần** trong một cảnh. Từ 1 đến 3 nhân vật là đẹp nhất, nhiều nhất 4.
-
-## Bối cảnh
-- `'rung'`: đường nhựa hai làn qua rừng, dùng được từ mét 5 đến 595. 0–150 rừng rậm; 150–260 trảng nắng nhìn xuống thung lũng; 270–370 rừng; 383 cầu gỗ qua suối; 470–550 khúc cua vách đá.
-- `'pho'`: phố Việt Nam nhà ống, dây điện, tòa kính; dùng được từ mét 5 đến **220**. Ngã tư ở mét 90.
-
-Kiểm tra trước: `s + tốc độ × số giây` phải nằm trong đoạn đường đó. Ở phố, cảnh 15 giây nên chạy dưới 13 m/s.
-
-## Hệ trục
-Mét, Z lên. Xe chạy về **-Y** của chính nó, nên trước mặt xe là Y âm. +X là **bên trái** xe (bên phải khung hình khi máy đứng trước nhìn lại). Làn đường: `lan` dương là làn trái, âm là làn phải, luôn trong khoảng -3..3. Đường Việt Nam đi bên phải: chạy bình thường `lan=-1.8`, vượt thì sang `1.8`.
-
-## Các hàm
-```python
-from phim import Phim, Vector
-
-p = Phim('rung', giay=8)                       # giay phải đúng bằng độ dài được giao
-
-ho = p.them('ho', s=40, lan=-1.8, toc_do=14)   # thú trên xe bánh lớn. s: mét xuất phát, toc_do: m/s
-bu = p.them('bac_buyt', s=52, lan=1.8, toc_do=11)      # xe biết nói
-sc = p.them(('soi', 'cuu_hoa'), s=70, lan=-1.8)        # sói ngồi trên xe cứu hỏa
-```
-Xe dẫn trước có `s` lớn hơn. Hai xe cùng làn cách nhau ít nhất 9 m tính từ tâm (xe dài thì 11 m). 14 m/s là nhanh, 6 m/s là dạo chơi, 0 là đứng yên.
-
-**Chuyển động**
-```python
-ho.toc(2, 14); ho.toc(3, 22)        # từ giây 2 đến 3 tăng từ 14 lên 22 m/s
-ho.doi_lan(2, -1.8); ho.doi_lan(3.2, 1.8)   # đổi làn trong khoảng giây 2 đến 3.2
-```
-Tốc độ và làn nội suy thẳng giữa các mốc. **Luôn đặt mốc bắt đầu đổi**, nếu không xe đổi dần từ giây 0. Đổi làn mất ít nhất 1 giây. Bánh quay, đánh lái, nhún, nghiêng, chúi mũi khi phanh đều tự động; đừng đặt `quang_duong lai nhun nghieng chui`.
-
-**Diễn xuất** (gọi theo đúng thứ tự thời gian cho từng nhân vật)
-```python
-ho.cam_xuc(0, 'nham_hiem')          # thuong cuoi nham_hiem gian buon ngac_nhien so ngu
-ho.cam_xuc(3, 'ngac_nhien', trong=.15)      # trong: số giây chuyển nét mặt
-ho.chop(1.2)                        # chớp mắt
-xong = ho.noi(1.5, 'Đường này là của ta!')  # khớp miệng, trả về giây nói xong
-xong = ho.noi(1.5, 'Chậm thôi…', toc=3.6, luc=.7)   # toc: tiếng mỗi giây, luc: độ há miệng
-xong = ho.noi_theo_tieng(1.5, 'giong_1.wav')        # khớp theo giọng thu sẵn và đưa tiếng vào phim
-```
-Khi thú ngồi trên xe biết nói, lệnh mặc định điều khiển mặt **thú**; thêm `_xe=True` để điều khiển mặt **xe**: `sc.noi(3, 'Bám chắc nhé!', _xe=True)`, `sc.cam_xuc(0, 'cuoi', _xe=True)`. Bốn xe bánh lớn của thú không có mặt, không dùng `_xe=True`.
-
-`noi()` chỉ cử động miệng, không tạo ra tiếng. Phim chỉ có tiếng khi dùng `noi_theo_tieng`. Lời thoại 4,6 tiếng mỗi giây: đếm số tiếng để chắc câu nói kịp trước khi hết phim.
-
-**Nút chi tiết** qua `dat(giây, nút=giá trị)`. Giá trị trượt dần giữa hai lần đặt, nên đặt cả lúc bắt đầu và lúc kết thúc.
-
-| Nút | Khoảng | Ý nghĩa |
-|---|---|---|
-| `ham` | 0..1 | há hàm (gầm, cười to) |
-| `cuoi` | -1..1 | mếu .. cười |
-| `tron` | 0..1 | miệng chữ O, U |
-| `nham_mat` | 0..1 | nhắm mắt |
-| `may` | -1..1 | mày giận .. ngạc nhiên |
-| `nhin_x` | -1..1 | liếc; dương là về +X, bên trái xe |
-| `nhin_z` | -1..1 | nhìn xuống .. lên |
-| `sang` | 0..1 | độ sáng mắt, đèn; trên .5 bật đèn rọi |
-| `ben` | 0..1 | chỉ `ben_ut`: nâng thùng |
+## 1. Khung bắt buộc
 
 ```python
-ho.dat(4, ham=0); ho.dat(4.2, ham=1); ho.dat(5, ham=1); ho.dat(5.3, ham=0)   # gầm một giây
-ho.dat(2, nhin_x=0); ho.dat(2.2, nhin_x=1); ho.dat(3.2, nhin_x=1); ho.dat(3.4, nhin_x=0)   # liếc sang trái
-```
-
-## Máy quay
-`p.may_theo(nhân vật, lech, nhin, tieu_cu, tu, den, lech2)`: máy chạy cùng xe. `lech` là chỗ đặt máy, `nhin` là điểm nhìn, đều tính theo xe. `lech2` là chỗ máy trượt tới lúc hết đoạn.
-`p.may_dung(vi_tri, nhin, tieu_cu, tu, den)`: máy đứng yên; `nhin` là nhân vật thì máy lia theo. Lấy chỗ đặt bằng `p.ven_duong(mét, ngang, cao)`.
-
-Mỗi lần gọi là một cú máy, bắt đầu ở giây `tu`. Phải có một máy với `tu=0`. Luôn ghi `tu` và `den`; các đoạn nối liền nhau. Mỗi cú 2 đến 4 giây; phim dưới 5 giây dùng 1 hoặc 2 cú.
-
-Công thức đã thử, thú trên xe bánh lớn (cao khoảng 3 m):
-
-| Cú máy | Lệnh |
-|---|---|
-| Chân dung chạy, dùng nhiều nhất | `p.may_theo(ho, lech=(3.5, -7, 1.8), nhin=(0, -.3, 1.9), tieu_cu=32)` |
-| Cận mặt lúc nói | `p.may_theo(ho, lech=(1.6, -5.6, 2.5), nhin=(0, -1, 2.35), tieu_cu=38)` |
-| Đẩy máy vào mặt | thêm `lech2=(2, -5, 2.3)` vào cú chân dung |
-| Thấp sát đường, oai | `p.may_theo(ho, lech=(2.6, -6.5, .6), nhin=(0, 0, 2), tieu_cu=26)` |
-| Ngang hông, thấy tốc độ | `p.may_theo(ho, lech=(8.5, -1.5, 1.7), nhin=(0, -.5, 1.6), tieu_cu=32)` |
-| Vụt qua máy | `p.may_dung(p.ven_duong(q, 5.2, 1.1), ho, tieu_cu=28)`, `q` là mét xe tới ở giữa đoạn |
-| Hai xe nối đuôi | theo xe **trước**, `lech=(4.2, -9, 2.6), nhin=(0, 4, 1.6), tieu_cu=28` |
-| Hai xe song song (làn -1.8 và 1.8) | theo xe làn -1.8, `lech=(1.8, -11, 2.4), nhin=(1.8, 0, 1.7), tieu_cu=30` |
-
-Điều chỉnh theo cỡ xe:
-
-| Nhân vật | Chân dung |
-|---|---|
-| `dom_dom` | `lech=(2, -4.6, 1.2), nhin=(0, -.2, .85)` |
-| `lam_lam`, `gio` | `lech=(2.8, -6.2, 1.5), nhin=(0, -.5, 1)` |
-| `bac_buyt`, `cuu_hoa`, `ben_ut` | `lech=(4, -9.5, 2.2), nhin=(0, -1.2, 1.6)` |
-| Thú ngồi trên xe nhỏ | `lech=(3, -7, 2), nhin=(0, -.2, 1.5)` |
-| Thú ngồi trên xe to | `lech=(5, -12, 3.2), nhin=(0, -.8, 2.5)` |
-
-Ở `'rung'`, giữ máy trong khoảng |ngang| dưới 5,5 m so với tim đường; ở `'pho'`, dưới 9 m. Xa hơn là vào cây, vào nhà. Nhân vật ở làn -1.8 mà `lech` x = 8.5 thì máy ở ngang 6,7: cú ngang hông trong rừng nên lấy `lech` x = 6.5 và `tieu_cu=24`. Khúc cua gắt thì máy đặt trước xa dễ lệch, để `lech` y không quá -9.
-
-## Cách dựng một cảnh hay
-- Khung đầu phải có nhân vật rõ mặt, không mở bằng đường trống.
-- Một câu chuyện nhỏ: giới thiệu, sự cố, phản ứng. Cú cuối là nét mặt buồn cười.
-- Ai nói thì máy nhìn người đó, cận hơn cú trước. Người nghe vẫn phải có phản ứng: chớp mắt, liếc, đổi nét mặt.
-- Hai nhân vật nói chuyện khi chạy cùng tốc độ thì cho liếc về phía nhau bằng `nhin_x`.
-- Cho mỗi nhân vật chớp mắt mỗi 2 đến 3 giây.
-
-## Danh sách tự kiểm tra
-- [ ] `giay` đúng bằng độ dài được giao, `tao()` có `return p`.
-- [ ] Đúng nhân vật, đúng bối cảnh, đúng từng chữ lời thoại.
-- [ ] Xe không chạy quá đoạn đường, không ra khỏi làn, không đâm xuyên nhau khi đổi làn hoặc vượt.
-- [ ] Các cú máy phủ kín từ 0 đến hết phim.
-- [ ] Mọi câu nói xong trước khi hết phim, máy đang nhìn đúng người nói.
-- [ ] Trong ảnh: mặt nằm trọn trong khung, không bị cắt tai hay sừng, không có cây, nhà che, đường không nghiêng lạ.
-- [ ] Ảnh đang ở nét mặt đúng ý.
-
-## Kịch bản mẫu
-Hổ định vượt Bác Buýt, bị bác nhắc khéo. Rừng, 8 giây.
-
-```python
-"""Hổ Vằn Lửa đòi vượt Bác Buýt nhưng bị bác nhắc nhẹ, đành ngượng ngùng chạy theo sau."""
 from phim import Phim
 
-
 def tao():
-    p = Phim('rung', giay=8)
-    bu = p.them('bac_buyt', s=170, lan=-1.8, toc_do=11)
-    ho = p.them('ho', s=156, lan=-1.8, toc_do=13)
-
-    # Hổ lấn sang làn trái, vọt lên ngang Bác Buýt rồi giữ đều tốc độ
-    ho.doi_lan(.4, -1.8); ho.doi_lan(1.8, 1.8)
-    ho.toc(1, 13); ho.toc(2, 18); ho.toc(3, 11)
-
-    ho.cam_xuc(0, 'nham_hiem')
-    ho.chop(.3)
-    ho.noi(.7, 'Tránh ra cho ta đi trước!')
-    ho.cam_xuc(5.2, 'ngac_nhien', trong=.2)
-    ho.chop(6)
-    ho.cam_xuc(6.4, 'buon')
-
-    bu.cam_xuc(0, 'thuong')
-    bu.chop(1.5)
-    bu.dat(2.8, nhin_x=0); bu.dat(3.1, nhin_x=.8)
-    bu.cam_xuc(3.1, 'cuoi')
-    bu.noi(3.3, 'Từ từ thôi cháu ơi!', toc=3.8)
-
-    p.may_theo(ho, lech=(2.2, -7.6, 2.2), nhin=(0, -.4, 2), tieu_cu=32, tu=0, den=2.6)
-    p.may_theo(bu, lech=(2.6, -9, 2.4), nhin=(.6, -2, 1.7), tieu_cu=32, tu=2.6, den=5.2, lech2=(1.8, -8, 2.2))
-    p.may_theo(ho, lech=(2, -7.2, 2.3), nhin=(0, -.6, 2.1), tieu_cu=34, tu=5.2, den=8, lech2=(1.5, -6.2, 2.4))
+    p = Phim('rung', giay=8)                         # 'rung' hoặc 'pho'
+    ho = p.them('ho', s=50, lan=-1.6, toc_do=12)
+    ho.cam_xuc(0, 'cuoi')
+    ho.noi(.6, 'Chào cả nhà!')
+    p.may_theo(ho, lech=(4.2, -8.2, 2.1), nhin=(0, -.6, 1.9), tieu_cu=32)
     return p
 ```
+
+- `giay` phải đúng bằng độ dài được giao, nếu lệch app báo lỗi.
+- Chỉ được import `Phim`, `Vector`, `CAM_XUC` từ `phim`, cùng `math` và `random`. App từ chối mọi import khác, `open`, `exec`, `eval`, `getattr` và thuộc tính bắt đầu bằng dấu gạch dưới.
+- Chỉ viết `canh.py`. Không sửa `nguon/` và `app/`. Không gọi `p.xuat()`, `p.anh()`, `p.hoan_tat()`: app làm việc đó.
+- Không dùng tên hàm, tên nhân vật hay tham số không có trong tài liệu này.
+- Mỗi cảnh một bối cảnh, 24 hình mỗi giây, không có tiếng động sẵn.
+- Mẫu chạy được nằm trong `app/mau/`: `ruot_duoi_rung.py`, `tro_chuyen_pho.py`, `cuoi_xe_noi.py`, `can_canh_noi.py`. Đọc mẫu gần ý người dùng nhất rồi sửa theo.
+
+## 2. Phong cách
+
+Hoạt hình game 3D tươi sáng: trời xanh, nắng, khối to, màu sạch, biểu cảm rõ. Không tả thực, không u ám, không máu me. Va chạm chỉ là suýt trúng, phanh gấp, giật mình.
+
+**Chỉ dùng nhân vật gốc của app.** Khi người dùng xin nhân vật, xe hay địa danh của phim, game, đồ chơi có sẵn, hãy chọn nhân vật của ta có tính cách hợp nhất, giữ ý câu chuyện, và nói rõ một câu, ví dụ: "App chỉ dùng nhân vật riêng của NTV, nên tôi cho Lửa Nhỏ đóng vai này nhé." Không đặt tên, câu nói cửa miệng hay kiểu dáng của nhân vật kia cho nhân vật của ta. Không dùng thương hiệu thật trong lời thoại.
+
+## 3. Dàn nhân vật
+
+Tính cách dưới đây là gợi ý diễn xuất, người dùng muốn khác thì theo người dùng. "Toc" là tham số `toc` của `noi()`.
+
+### Bốn con thú (mỗi con ngồi trên xe bánh lớn của mình, rộng 3,5 m, cao khoảng 3,8 đến 4,2 m)
+| Mã | Tên | Dài | Tính cách | Giọng, câu chữ | toc |
+|---|---|---|---|---|---|
+| `ho` | Hổ Vằn Lửa | 5,8 m | nóng nảy, sĩ diện, thua thì ngơ ngác | to, câu ngắn, hay ra lệnh, xưng "ta" | 4,6 |
+| `soi` | Sói Khói | 6,7 m | lém lỉnh, hay bày trò | nhanh, mỉa mai, xưng "tớ" | 5 |
+| `te` | Tê Đá Tảng | 5,3 m | chậm mà chắc, tốt bụng, khỏe | trầm, chậm, ít lời, xưng "tôi" | 3,6 |
+| `sau` | Sấu Đầm Lầy | 7,3 m | bí hiểm, thích dọa, ham ăn | kéo dài, thì thầm, xưng "ta" | 3,8 |
+
+### Sáu xe biết nói (mắt là đèn pha, miệng là cản trước)
+| Mã | Tên | Dài x rộng x cao | Tính cách | Giọng, câu chữ | toc |
+|---|---|---|---|---|---|
+| `dom_dom` | Đom Đóm | 2,4 x 1,3 x 1,2 | bọ tí hon dũng cảm | cao, líu lo, hào hứng | 5,2 |
+| `lam_lam` | Lam Lam | 3,8 x 1,7 x 2,0 | xe lam hay chuyện, tò mò | liến thoắng, hay hỏi | 4,8 |
+| `bac_buyt` | Bác Buýt | 6,9 x 2,7 x 3,0 | già, hiền hậu, có ria mép | ấm, chậm, gọi "cháu" | 4 |
+| `cuu_hoa` | Lửa Nhỏ | 6,8 x 2,7 x 2,9 | hăng hái, sẵn sàng giúp | dõng dạc, câu cảm thán | 4,8 |
+| `ben_ut` | Bến Út | 5,9 x 2,5 x 2,7 | cau có nhưng tốt bụng | cộc lốc, càu nhàu | 4,2 |
+| `gio` | Gió | 4,2 x 2,1 x 1,2 | xe thể thao điệu đà | duyên dáng, hơi khoe | 4,8 |
+
+### Thú cưỡi xe biết nói
+`p.them(('soi', 'cuu_hoa'), s=20)`: phần tử đầu là thú, phần tử sau là xe biết nói. Rõ cả hai mặt nhất: `cuu_hoa` (đã thử với Sói), rồi `dom_dom` (đã thử với Hổ). **Tránh `ben_ut`**: thú ngồi trong thùng nên cabin che gần hết mặt. Thú tự thu nhỏ cho vừa ghế; các cặp khác phải xem ảnh thử trước.
+
+Hàm trả về một nhân vật duy nhất có hai gương mặt. Không ghi gì thêm là mặt thú, thêm `_xe=True` là mặt xe:
+```python
+doi.noi(.4, 'Nhanh nữa lên!')                 # thú nói
+doi.noi(3, 'Bám chắc vào nhé!', _xe=True)     # xe nói
+```
+Thú trên xe bánh lớn của nó (`p.them('ho')`) thì xe không có mặt: không dùng `_xe=True`.
+
+Mỗi mã chỉ dùng một lần trong một cảnh. Từ 1 đến 3 nhân vật là đẹp nhất; 4 chỉ khi người dùng đã chọn đủ 4.
+
+## 4. Bối cảnh, đường, làn
+
+| | `'rung'` | `'pho'` |
+|---|---|---|
+| Đường | uốn chữ S, dài 600 m | thẳng rồi lượn, dài 600 m |
+| Địa danh theo `s` | 0-150 rừng rậm; 150-260 trảng nắng nhìn xuống thung lũng (bên phải chiều chạy); 270-370 rừng; 383 cầu gỗ qua suối; 470-550 cua vách đá; 550-600 rừng | 0-170 phố nhà ống, ngã tư ở 90; 170-290 đại lộ có dải cây giữa; 290-345 vòng quanh quảng trường đài phun nước (bên trái chiều chạy); 412-500 cầu vòm qua sông; 500-600 khu tháp kính |
+
+- `s` là mét dọc đường lúc bắt đầu. Xe luôn chạy theo chiều `s` tăng. `s` lớn hơn là ở phía trước.
+- `lan` là mét lệch tim đường, từ -3 đến 3. **Âm là bên phải chiều chạy (đúng luật Việt Nam), dương là bên trái.**
+- Quãng chạy = tốc độ x giây. Giữ `s` từ 5 trở lên và `s + quãng chạy` không quá **570** ở cả hai bối cảnh: qua mốc đó xe tự hãm dần rồi dừng.
+- Xe ở `'pho'` đi qua ngã tư ở `s=90` không cần dừng.
+
+### Khoảng cách an toàn
+`s` tính từ tâm xe, nên khoảng cách giữa hai xe cùng làn phải trừ nửa dài mỗi xe.
+- Cùng làn: hai tâm cách nhau ít nhất 10 m, rượt đuổi 12 đến 15 m. Sát hơn thì hai xe lớn chạm nhau.
+- Song song: hai tâm lệch ngang ít nhất bằng nửa rộng xe này cộng nửa rộng xe kia cộng 0,5 m. Hai xe nhỏ: `-1.7` và `1.7`. Xe nhỏ và buýt: `-1.9` và `1.9`. Hai xe thú: `-2.1` và `2.1`.
+- Vượt hay đổi làn chỉ khi làn kia trống. Xe trước đổi làn xong rồi xe sau mới tăng tốc.
+- Tự tính vị trí từng xe tại các mốc chính trước khi viết: `s + tích lũy tốc độ`.
+
+### Tốc độ (m/giây)
+| Cảm giác | toc_do |
+|---|---|
+| đứng yên | 0 |
+| dạo phố, trò chuyện | 4 đến 7 |
+| chạy bình thường | 10 đến 13 |
+| rượt đuổi | 14 đến 18 |
+| bứt tốc ngắn | 20 đến 24 |
+
+Không dùng số âm (không có chạy lùi). Tăng giảm tốc trong 1 đến 2 giây, phanh gấp khoảng 0,8 giây.
+
+## 5. Điều khiển
+
+### Phim
+- `Phim(boi_canh, giay=4)`
+- `p.them(ten, s=40, lan=0, toc_do=12)` trả về nhân vật. Tham số `mat_do` (độ dày lông, mặc định 1) không cần đụng tới.
+- `p.ven_duong(q, ngang, cao)` trả về tọa độ cạnh đường ở mét thứ `q`, lệch ngang (dương là trái), cao mét. Dùng cho `may_dung`.
+
+### Chạy
+- `nv.toc(t, v)`: đúng giây `t` đạt tốc độ `v`, thay đổi đều **từ mốc trước**. Muốn giữ tốc độ rồi mới tăng thì ghi hai mốc: `nv.toc(5, 15); nv.toc(7, 21)`.
+- `nv.doi_lan(t, lan, trong=1.4)`: giữ làn cũ tới giây `t`, sang làn mới xong sau `trong` giây. Nên dùng 1,2 đến 2 giây. Không có `trong` thì xe trôi dần từ mốc trước.
+
+### Nét mặt
+- `nv.cam_xuc(t, ten, trong=.3)`: giữ mặt cũ tới `t` rồi chuyển.
+
+| ten | Dùng khi |
+|---|---|
+| `thuong` | bình thường, đang nghe |
+| `cuoi` | vui, chào, thắng |
+| `nham_hiem` | bày trò, thách đố |
+| `gian` | quát, đuổi |
+| `buon` | thua, tiếc |
+| `ngac_nhien` | bị bất ngờ |
+| `so` | bị đuổi, suýt đâm |
+| `ngu` | buồn ngủ, mắt gần nhắm |
+
+- `nv.chop(t)`: chớp mắt. Mỗi nhân vật trong hình chớp một lần mỗi 2 đến 4 giây, thường ngay sau câu nói.
+- `nv.dat(t, nut=giá_trị, ...)`: đúng giây `t` đạt giá trị, giữa hai mốc đi dần. Thêm `trong=.3` thì giữ giá trị cũ tới `t` rồi mới chuyển.
+
+| Nút | Khoảng | Nghĩa |
+|---|---|---|
+| `nhin_x` | -1 đến 1 | nhìn ngang, dương là bên trái của nhân vật |
+| `nhin_z` | -1 đến 1 | nhìn xuống, nhìn lên |
+| `may` | -1 đến 1 | mày giận tới ngạc nhiên |
+| `cuoi` | -1 đến 1 | mếu tới cười |
+| `ham` | 0 đến 1 | há miệng (khi đang nói thì lời nói thắng) |
+| `tron` | 0 đến 1 | miệng tròn chữ O |
+| `nham_mat` | 0 đến 1 | nhắm mắt |
+| `sang` | 0 đến 1 | độ sáng mắt; ở xe biết nói trên .5 là bật đèn rọi |
+| `ben` | 0 đến 1 | chỉ `ben_ut`: nâng thùng |
+| `nhun` | -.12 đến .15 | cộng thêm: nảy lên (m) |
+| `nghieng` | -.2 đến .2 | cộng thêm: nghiêng sang trái (rad) |
+| `chui` | -.12 đến .12 | cộng thêm: chúi mũi (rad) |
+
+Bốn nút `nhun`, `nghieng`, `chui`, `lai` được máy tự tính khi xe chạy; giá trị bạn đặt chỉ cộng thêm nên nhớ đặt lại 0. Ví dụ giật mình nảy lên: `nv.dat(2, nhun=0); nv.dat(2.12, nhun=.12); nv.dat(2.3, nhun=0)`. Không đặt `quang_duong`.
+
+**Nhìn nhau khi chạy song song:** xe ở làn phải (`lan` âm) nhìn `nhin_x=.8`, xe ở làn trái nhìn `nhin_x=-.8`. Nhìn vào máy: dấu của `nhin_x` giống dấu số đầu của `lech`.
+
+### Lời nói
+- `xong = nv.noi(t, 'Lời thoại', toc=4.6, luc=1)` trả về giây nói xong. `toc` là số tiếng mỗi giây, `luc` là độ há miệng: thì thầm .6, bình thường 1, hét 1.3.
+- Thời lượng = số tiếng / toc + 0,28 giây cho mỗi dấu câu `, . ! ? …`. Ví dụ "Đứng lại! Trả bánh cho ta!" có 6 tiếng, 2 dấu, toc 4,6: khoảng 1,9 giây.
+- Mỗi câu 3 đến 9 tiếng. Nói từ 1 câu, tối đa 2 câu trong một cú máy.
+- Không để hai người nói chồng nhau. Người sau bắt đầu sau `xong` 0,3 đến 0,6 giây: `b.noi(a.noi(.5, 'Đi không?')+.4, 'Đi luôn!')`.
+- Viết số và chữ viết tắt thành chữ: "ba mươi", không "30". Luôn viết đủ dấu tiếng Việt.
+- **`noi()` chỉ làm miệng cử động, phim không có tiếng.** Muốn có tiếng: `nv.noi_theo_tieng(t, 'ten_file.wav')` với file âm thanh người dùng đã đưa, nằm cạnh `canh.py` (app đặt tên `giong_1.wav`, `giong_2.wav`). Miệng khớp theo tiếng. Chỉ dùng file thật sự tồn tại, và không gọi cả `noi` lẫn `noi_theo_tieng` cho cùng một câu.
+
+## 6. Máy quay
+
+- `p.may_theo(nv, lech=(x, y, z), nhin=(x, y, z), tieu_cu=32, tu=0, den=None, lech2=None, rung=.012)`: máy chạy cùng nhân vật. Tọa độ tính theo xe: **y âm là phía trước mặt**, x dương là bên trái xe, z là chiều cao. `lech2` là vị trí lúc kết thúc, để máy trượt dần.
+- `p.may_dung(vi_tri, nhin, tieu_cu=35, tu=0, den=None)`: máy đứng yên. `nhin` là tọa độ, hoặc một nhân vật thì máy lia theo.
+- Mỗi lệnh là một cú máy, tự cắt tại `tu`. Cú đầu phải có `tu=0`; `den` của cú trước bằng `tu` của cú sau.
+
+### Công thức đã thử
+| Cú máy | Nhân vật | lech | nhin | tieu_cu |
+|---|---|---|---|---|
+| Toàn thân chéo trước | xe thú (cao 4 m) | `(4.2, -8.2, 2.1)` | `(0, -.6, 1.9)` | 32 |
+| Cận mặt | xe thú | `(2.2, -7.2, 2.5)` | `(0, -1.2, 2.4)` | 40 |
+| Toàn thân chéo trước | `dom_dom`, `gio` (thấp) | `(2.6, -5, 1.3)` | `(0, 0, .8)` | 32 |
+| Mặt xe nhỏ | `lam_lam` | `(1.4, -5.8, 1.3)` | `(0, -.8, 1.05)` | 35 |
+| Mặt xe lớn | `bac_buyt`, `cuu_hoa`, `ben_ut` | `(-1.8, -9, 1.9)` | `(0, -2.5, 1.5)` | 35 |
+| Thú cưỡi xe, thấy cả hai | trên `cuu_hoa`, `bac_buyt` | `(4, -11, 2.8)` | `(0, -1, 2.5)` | 32 |
+| Hai xe song song (lệch 3,8 m) | theo xe làn phải | `(1.9, -11, 2.2)` | `(1.9, 0, 1.4)` | 32 |
+| Xe vụt qua | mọi xe | `may_dung(p.ven_duong(q, -5.5, 1.2), nv, 28)` | | 28 |
+
+Muốn soi từ phía kia thì đổi dấu số x của `lech`. Với cú xe vụt qua, chọn `q` là chỗ xe tới ở khoảng giữa cú máy.
+
+### Góc đẹp có sẵn trong rừng
+Máy đứng yên, đã chọn chỗ thoáng. Viết `p.may_dung(p.ven_duong(...), nhin, tieu_cu, tu, den)`; `nhin` là điểm trong bảng, hoặc nhân vật để máy lia theo. Phải cho xe đi qua đúng đoạn đó lúc cú máy chạy.
+
+| Cảnh | Chỗ đặt máy | Điểm nhìn | tieu_cu | Xe nên ở mét |
+|---|---|---|---|---|
+| Thấp, rừng rậm | `ven_duong(62, -1.6, 1.1)` | `ven_duong(96, 0, 2.6)` | 26 | 72 đến 100 |
+| Trảng nắng, thung lũng | `ven_duong(172, 6, 4.2)` | `ven_duong(214, -30, -3)` | 22 | 180 đến 215 |
+| Đường xen đồng cỏ | `ven_duong(318, 2, 1.8)` | `ven_duong(350, 0, 2)` | 28 | 328 đến 355 |
+| Lên cầu gỗ | `ven_duong(362, 1.5, 2.4)` | `ven_duong(384, 0, .6)` | 28 | 372 đến 395 |
+| Cua vách đá | `ven_duong(474, 2.6, 1.5)` | `ven_duong(512, -5, 3.6)` | 24 | 484 đến 515 |
+| Vách đá nhìn từ cao | `ven_duong(560, 1.5, 9)` | `ven_duong(512, -6, 3)` | 26 | 500 đến 545 |
+
+Trừ dòng cuối, các góc này nhìn theo chiều chạy nên thấy **lưng xe**: chỉ dùng làm cú cho thấy nơi chốn, không dùng khi đang nói. Máy nằm trong lòng đường (lệch dưới 3 m) thì xe phải ở phía trước máy suốt cú, nếu không sẽ chạy xuyên qua máy. Mỗi cú như vậy 1,5 đến 2 giây.
+
+### Quy tắc khung hình
+- Bề rộng thấy được ở khoảng cách d là `36 / tieu_cu x d`, bề cao là `20 / tieu_cu x d`. Xe cao 4 m nên chiếm 60 đến 75% chiều cao: ở tiêu cự 32 cần d khoảng 9 đến 10 m.
+- Xe thú rộng và dài: đặt máy gần hơn 6 m tính từ tâm xe là cắt mất bánh hoặc chui vào đầu xe. Mũi xe buýt nằm ở `y=-3.5`, mõm Sấu ở `y=-3.4`.
+- Máy cao ngang mắt nhân vật: xe thú 2 đến 2,6 m, xe nhỏ 0,9 đến 1,4 m. Máy thấp làm nhân vật oai, máy cao làm nhân vật nhỏ bé. Không để z dưới 0,4.
+- `lech` x trong khoảng -6 đến 6 cộng `lan` để máy không đâm vào cây, nhà.
+- Mặt luôn quay về máy khi đang nói. Không quay từ sau lưng xe khi có lời thoại.
+- **Xe đi trước có thể chắn máy.** Máy ở `y=-8` nằm trước xe 8 m; nếu xe kia ở cách 10 đến 13 m cùng làn, đuôi nó có thể lọt vào ống kính. Giữ x của `lech` từ 4 trở lên, hoặc quay qua phía làn trống.
+
+## 7. Từ ý tưởng mơ hồ tới kịch bản
+
+Người dùng thường chỉ nói "làm phim hổ đuổi nhau vui vui". Không hỏi lại được: tự chọn rồi kể lại lựa chọn trong một câu.
+
+1. Rút ra: ai, ở đâu, muốn gì, điều gì cản, kết thúc vui thế nào. Thiếu thì tự điền: rừng cho rượt đuổi, phố cho trò chuyện, 2 nhân vật.
+2. Chia nhịp, mỗi nhịp 2 đến 3,5 giây và một cú máy:
+
+| Nhịp | Nội dung | Máy |
+|---|---|---|
+| Mở | thấy ai, ở đâu, chuyện gì | toàn thân |
+| Đẩy | nhân vật kia phản ứng, đáp lời | mặt người đó |
+| Bất ngờ | đổi làn, bứt tốc, giật mình | máy vụt qua hoặc trượt |
+| Kết | mặt cười, câu chốt, giữ 0,8 giây sau câu cuối | cận mặt |
+
+3. Mỗi nhịp có một thay đổi cảm xúc. Cảm xúc đổi **trước** lời nói 0,2 đến 0,4 giây.
+4. Cắt cảnh khi câu nói đã xong hoặc ngay trước phản ứng, không cắt giữa tiếng. Cú máy ngắn nhất 1,5 giây.
+5. Cộng thời lượng lời thoại, câu cuối phải xong trước khi hết phim ít nhất 0,8 giây; thiếu chỗ thì bớt câu tự nghĩ, tăng nhẹ `toc`.
+
+Ví dụ: "hổ với xe bọ đua nhau" thành: (0-3) Hổ đuổi sát, giận, "Đứng lại! Trả bánh cho ta!"; (3-6) Đom Đóm cười gian, "Đuổi kịp thì trả!", lách sang trái; (6-9) Đom Đóm bứt đi, Hổ ngơ ngác "Ơ, nhanh thế!". Mã đầy đủ ở `app/mau/ruot_duoi_rung.py`.
+
+Độ dài luôn theo số giây được giao (2 đến 30). Dưới 5 giây thì 1 hoặc 2 cú máy, một câu nói. Truyện dài hơn thì làm đoạn hay nhất và đề nghị làm tiếp phần sau.
+
+## 8. Khi người dùng xin thứ app chưa có
+
+Nói thật trong một câu, làm ngay bản gần nhất. Không tự dựng mô hình bằng `bpy`.
+
+| Xin | Làm thay |
+|---|---|
+| người, con vật khác | thú hoặc xe có tính cách gần nhất |
+| nhân vật của phim, game, đồ chơi | nhân vật gốc của ta, nói rõ (mục 2) |
+| biển, tuyết, vũ trụ, ban đêm, mưa | trảng nắng ở rừng (`s` khoảng 170) hoặc phố; nói bối cảnh này chưa có |
+| cháy nổ, đâm xe, bay, lật | suýt đâm: phanh gấp, nảy `nhun`, mặt `so` |
+| cầm đồ vật, đi bộ, bắt tay | kể bằng lời thoại và ánh mắt |
+| chạy ngược chiều, lùi, quay đầu, rẽ ở ngã tư | rượt cùng chiều, vượt, đứng yên; lời thoại nói chỗ rẽ |
+| chữ trên màn hình, nhạc nền | chưa có; người dùng ghép sau |
+| lồng tiếng | miệng đã khớp lời; cần file tiếng để dùng `noi_theo_tieng` |
+| bạo lực, dọa trẻ em, xúc phạm | từ chối nhẹ nhàng, gợi ý bản vui |
+
+## 9. Kiểm tra trước khi giao
+
+`node app/xem_thu.mjs <mã việc> <giây>` tạo `du_an/<mã việc>/xem_thu.png`. Chọn lúc đang nói, ở giữa một cú máy, rồi mở ảnh ra nhìn:
+- [ ] Thấy trọn mặt, không cụt tai, không cụt bánh ở cú toàn thân
+- [ ] Không có xe khác, cây, cột chắn trước nhân vật
+- [ ] Xe không chồng lên nhau, không ra ngoài lề
+- [ ] Đúng người đang nói đang ở trong hình, miệng mở
+- [ ] Mắt nhìn đúng hướng, biểu cảm khớp lời
+- [ ] Nhân vật chiếm từ một phần ba khung hình trở lên
+- [ ] Không có dòng `CẢNH BÁO` (hết đường, ra ngoài làn)
+
+Và đọc lại mã:
+- [ ] `giay` đúng bằng độ dài được giao, `tao()` có `return p`, đúng nhân vật, đúng bối cảnh, đúng từng chữ lời thoại
+- [ ] Cú máy đầu `tu=0`, các cú nối liền nhau, cú cuối `den` bằng `giay`
+- [ ] Không ai nói chồng; câu cuối xong trước khi hết phim 0,8 giây
+- [ ] Các xe giữ khoảng cách an toàn ở mọi mốc
+- [ ] Không có nhân vật, thương hiệu của người khác
+
+Hình sai thì sửa `lech` trước, `tieu_cu` sau. Sửa tối đa ba vòng rồi giao bản tốt nhất, nói thật chỗ chưa ưng.
+
+Khi người dùng xin sửa ("cho hổ cười to hơn", "chậm lại"), chỉ sửa đúng chỗ đó và giữ nguyên phần còn lại.
+
+Câu trả lời cuối cho người dùng: tối đa 4 câu kể nội dung phim, thời lượng, và điều app chưa làm được nếu có.

@@ -5,7 +5,7 @@ import { createHash } from 'node:crypto';
 import { createReadStream, existsSync, readFileSync, statSync } from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { APP, PHIM3D, caiDat, kiemTra, moCuaSoClaude } from './moi_truong.mjs';
+import { APP, PHIM3D, caiDat, kiemTra, mayVe, moCuaSoClaude, pythonMoiTruong, thuMayVe } from './moi_truong.mjs';
 import { BOI_CANH, CHAT_LUONG, DAI, NHIEU_NHAT, SaiYeuCau, THU, XE } from './kho.mjs';
 import { HangDoi } from './viec.mjs';
 
@@ -106,7 +106,7 @@ export function taoServer({ hang = new HangDoi(), xemMoiTruong = kiemTra, cai = 
       if (!res.headersSent) json({ loi: e instanceof SaiYeuCau ? e.message : 'App gặp lỗi khi xử lý. Xem cửa sổ đen để biết chi tiết.' }, e.ma ?? (e instanceof SaiYeuCau ? 400 : 500));
     }
   });
-  srv.hang = hang;
+  srv.hang = hang; srv.kiemLai = kiem;
   return srv;
 }
 
@@ -140,7 +140,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
   if (coSan) { console.log(`App đang mở sẵn tại ${u}`); moTrinhDuyet(u); process.exit(0); }
   await new Promise((r) => thu.close(r));
   const srv = taoServer();
-  srv.listen(cong, '127.0.0.1', () => { console.log(`\nNTV Render Video Game đang chạy tại ${u}\nGiữ cửa sổ này mở. Muốn tắt app thì đóng cửa sổ này.`); moTrinhDuyet(u); srv.hang.keTiep(); });
+  srv.listen(cong, '127.0.0.1', () => { console.log(`\nNTV Render Video Game đang chạy tại ${u}\nGiữ cửa sổ này mở. Muốn tắt app thì đóng cửa sổ này.`); moTrinhDuyet(u); if (existsSync(pythonMoiTruong()) && !mayVe()) thuMayVe().catch((e) => console.error('Thử card đồ họa lỗi:', e.message)).then(() => srv.kiemLai()).finally(() => srv.hang.keTiep()); else srv.hang.keTiep(); });
   let dangTat = false;
   for (const s of ['SIGINT', 'SIGTERM', 'SIGHUP', 'SIGBREAK']) process.on(s, async () => { if (dangTat) return; dangTat = true; srv.dangCai?.huy(); await srv.hang.tat(); process.exit(0); });
 }
