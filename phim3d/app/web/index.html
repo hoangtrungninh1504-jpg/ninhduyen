@@ -15,6 +15,7 @@
   <a class="hieu" href="#tao"><img src="/logo.png" alt="" width="40" height="40"><span><b>NTV</b> Render Video Game</span></a>
   <nav aria-label="Các màn hình">
     <a href="#tao" data-trang="tao">Làm phim</a>
+    <a href="#tu-tao" data-trang="tu-tao">Tự tạo</a>
     <a href="#thu-vien" data-trang="thu-vien">Thư viện <span class="so" id="so-phim" hidden></span></a>
     <a href="#cai-dat" data-trang="cai-dat">Cài đặt <span class="cham" id="cham-cai" hidden><span class="an">còn mục cần làm</span></span></a>
   </nav>
@@ -39,6 +40,9 @@
           <div class="the-ds" id="kho-thu"></div>
           <h3>Xe biết nói</h3>
           <div class="the-ds" id="kho-xe"></div>
+          <h3 id="h-rieng" hidden>Nhân vật của bạn</h3>
+          <div class="the-ds" id="kho-rieng"></div>
+          <a class="nut nhe them-rieng" href="#tu-tao">Tạo nhân vật riêng</a>
           <ul class="doi" id="doi" aria-label="Nhân vật đã chọn" hidden></ul>
         </fieldset>
 
@@ -53,7 +57,8 @@
           <fieldset><legend>Bối cảnh</legend><div class="doan" id="boi-canh">
             <label><input type="radio" name="boi_canh" value="tu_chon" checked><span>Claude chọn</span></label>
             <label><input type="radio" name="boi_canh" value="rung"><span>Rừng</span></label>
-            <label><input type="radio" name="boi_canh" value="pho"><span>Thành phố</span></label></div></fieldset>
+            <label><input type="radio" name="boi_canh" value="pho"><span>Thành phố</span></label></div>
+            <div class="bc-rieng" id="bc-rieng" hidden><label for="bc-chon" class="nho">Hoặc bối cảnh của bạn</label><select id="bc-chon"></select></div></fieldset>
           <fieldset><legend>Độ phân giải</legend><div class="doan">
             <label><input type="radio" name="chat_luong" value="nhap" checked><span>Nháp</span></label>
             <label><input type="radio" name="chat_luong" value="dep"><span>1080p</span></label>
@@ -62,6 +67,9 @@
           <fieldset><legend><label for="dai">Độ dài</label> <output id="dai-chu" for="dai">6 giây</output></legend>
             <input type="range" id="dai" min="2" max="30" value="6"></fieldset>
         </div>
+        <div class="chon-model"><label for="model">Model viết cảnh</label>
+          <select id="model" aria-describedby="nhac-model"><option value="tu_dong">Tự động</option></select>
+          <p class="nho" id="nhac-model"></p></div>
         <p class="nho" id="nhac-dai"></p>
         <p class="loi" id="loi-form" role="alert" hidden></p>
         <button class="nut chinh to" id="gui" type="submit">Làm phim</button>
@@ -73,6 +81,16 @@
         <p class="an" id="doc-tien-do" role="status"></p>
       </aside>
     </div>
+  </section>
+
+  <section id="trang-tu-tao" aria-labelledby="t-tt" hidden>
+    <div id="tt-kho">
+      <h1 id="t-tt" tabindex="-1">Nhân vật và bối cảnh của bạn</h1>
+      <p class="mo">Tự tạo tại đây, rồi chọn trong mục Làm phim như những nhân vật có sẵn.</p>
+      <div class="tt-moi"><button class="nut chinh" id="tt-nv" type="button">Tạo nhân vật</button><button class="nut chinh" id="tt-bc" type="button">Tạo bối cảnh</button></div>
+      <div id="tt-ds"></div>
+    </div>
+    <form id="tt-sua" novalidate hidden></form>
   </section>
 
   <section id="trang-thu-vien" aria-labelledby="t-tv" hidden>

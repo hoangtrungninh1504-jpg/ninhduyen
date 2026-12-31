@@ -5,7 +5,7 @@ import path from 'node:path';
 import { APP, MOI_TRUONG, PHIM3D, envDung, pythonMoiTruong } from './moi_truong.mjs';
 import { chay, doiTen } from './tien_trinh.mjs';
 
-const KHO = path.join(MOI_TRUONG, 'canh_nhanh'), GIU = 3;
+const KHO_PHIM = path.join(MOI_TRUONG, 'canh_nhanh'), GIU = 3;
 /** Cảnh đủ tệp và đọc được. Mất điện lúc vừa ghi có thể để lại tệp rỗng hoặc cụt: coi như chưa có để dựng lại. */
 const du = (d) => {
   try {
@@ -14,14 +14,20 @@ const du = (d) => {
   } catch { return false; }
 };
 
+/** Mọi tệp quyết định hình dựng ra: mã Python và các bảng tùy chọn. */
+export function tepMaDung() {
+  const nguon = path.join(PHIM3D, 'nguon');
+  return [path.join(APP, 'chay_canh.py'), ...readdirSync(nguon).filter((f) => /\.py$|^tuy_chon_.*\.json$/.test(f)).sort().map((f) => path.join(nguon, f))];
+}
+
 /** Đổi khi cảnh, giọng nói, độ dài hoặc bộ dựng hình đổi. */
 export function khoaCanh(canh, dai, cao = 1080) {
-  const h = createHash('sha256').update(`1|${dai}|${cao}|`), d = path.dirname(canh), nguon = path.join(PHIM3D, 'nguon');
-  for (const f of [canh, ...readdirSync(d).filter((f) => /^giong_\d+\.wav$/.test(f)).sort().map((f) => path.join(d, f)), path.join(APP, 'chay_canh.py'), ...readdirSync(nguon).filter((f) => f.endsWith('.py')).sort().map((f) => path.join(nguon, f))]) h.update(`${path.basename(f)}\0`).update(readFileSync(f));
+  const h = createHash('sha256').update(`1|${dai}|${cao}|`), d = path.dirname(canh);
+  for (const f of [canh, ...readdirSync(d).filter((f) => /^(giong_\d+\.wav|tu_tao\.json)$/.test(f)).sort().map((f) => path.join(d, f)), ...tepMaDung()]) h.update(`${path.basename(f)}\0`).update(readFileSync(f));
   return h.digest('hex').slice(0, 24);
 }
 
-function don(giu) {
+function don(giu, KHO) {
   const ds = readdirSync(KHO).map((t) => { const f = path.join(KHO, t); try { return { t, f, luc: statSync(f).mtimeMs }; } catch { return null; } }).filter(Boolean).sort((a, b) => b.luc - a.luc);
   let n = 0;
   for (const x of ds) if (x.t.endsWith('.dang') ? Date.now() - x.luc > 3600e3 : x.t !== giu && ++n >= GIU) try { rmSync(x.f, { recursive: true, force: true }); } catch { /* đang bị giữ: lần sau dọn */ }
@@ -39,11 +45,11 @@ export function docBao(khi) {
 }
 
 /** Trả về { thuMuc, tieng, nhac, coSan }. chayPy(lệnh, tham số, tùy chọn) để người gọi giữ được tiến trình mà hủy. */
-export async function chuanBiCanh({ canh, dai, rong, cao, bao, chayPy = (...t) => chay(...t).xong }) {
+export async function chuanBiCanh({ canh, dai, rong, cao, bao, kho: KHO = KHO_PHIM, chayPy = (...t) => chay(...t).xong }) {
   // Bộ chuyển cảnh bỏ vật nhỏ hơn một điểm ảnh, nên mọi cỡ tới 1080p dùng chung một bản chuyển cho 1080p.
   if (cao < 1080) { rong = Math.round((rong * 1080) / cao); cao = 1080; }
   const khoa = khoaCanh(canh, dai, cao), dich = path.join(KHO, khoa);
-  const doc = (coSan) => { const n = new Date(); utimesSync(dich, n, n); don(khoa); const t = JSON.parse(readFileSync(path.join(dich, 'them.json'), 'utf8')); 
+  const doc = (coSan) => { const n = new Date(); utimesSync(dich, n, n); don(khoa, KHO); const t = JSON.parse(readFileSync(path.join(dich, 'them.json'), 'utf8')); 
     // Cảnh có thể dựng từ thư mục của bản nháp: giọng nói lấy trong thư mục việc hiện tại.
     const tieng = t.tieng.map(([g, f]) => { const o = path.join(path.dirname(canh), path.basename(f.replace(/\\/g, '/'))); return [g, existsSync(o) ? o : f]; });
     return { thuMuc: dich, tieng, nhac: t.nhac, coSan }; };

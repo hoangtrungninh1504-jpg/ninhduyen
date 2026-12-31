@@ -12,7 +12,7 @@
 import sys, os
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from chung import *
-import unicodedata, subprocess, shutil, zlib, chung, kho_dem
+import json, unicodedata, subprocess, shutil, zlib, chung, kho_dem
 
 THU_TEN = ('ho', 'soi', 'te', 'sau')
 CAM_XUC = {   # may, cuoi, nham_mat
@@ -46,6 +46,15 @@ def _moc(ds):
     d = {}
     for t, v in ds: d[t] = v
     return sorted(d.items())
+
+
+def _mon_rieng():
+    """Nhân vật, bối cảnh người dùng tự tạo: app chép công thức vào tu_tao.json cạnh canh.py."""
+    for g in (os.getcwd(), THU_MUC_CANH):
+        f = g and os.path.join(g, 'tu_tao.json')
+        if f and os.path.isfile(f):
+            with open(f, encoding='utf-8') as t: return json.load(t)
+    return {}
 
 
 def _tim_tep(tep):
@@ -102,7 +111,7 @@ class NhanVat:
     """Thú trên xe, hoặc xe biết nói. _xe=True ở mọi hàm nét mặt: mặt của xe thay vì mặt thú ngồi trên."""
     def __init__(s, phim, xe, thu, s0, lan, toc_do):
         s.p, s.xe, s.thu, s.s0, s.lan, s.toc_do = phim, xe, thu, s0, lan, toc_do
-        s.mat = thu or xe
+        s.mat = thu or xe; s.xe_cam = False      # xe_cam: xe bánh lớn của thú, không có mặt
         s.moc_toc = [(0., toc_do)]; s.moc_lan = [(0., lan)]
         s.nut = {}; s.nhay = {}; s.loi = {}; s._bao = False      # theo root: nút, nháy mắt, lời nói
 
@@ -111,7 +120,7 @@ class NhanVat:
 
     def _mat(s, _xe):
         o = s.xe if _xe else s.mat
-        if o is s.xe and s.thu and s.ten in THU_TEN: raise ValueError('xe của thú không có mặt, bỏ _xe=True')
+        if o is s.xe and s.thu and s.xe_cam: raise ValueError('xe của thú không có mặt, bỏ _xe=True')
         return o
 
     def _nut(s, o, k):
@@ -247,12 +256,17 @@ class Phim:
         s.giay = _so(giay, 'giay')
         if not .1 <= s.giay <= 300: raise ValueError('giay phải từ 0.1 đến 300')
         canh_moi(); s._xong = False; s.nv = []; s.may = []; s.tieng = []
-        c = bo_suu_tap('BOI_CANH')
-        if boi_canh == 'rung': import duong_rung as b
+        c = bo_suu_tap('BOI_CANH'); s.rieng = _mon_rieng(); bc = s.rieng.get(boi_canh) if isinstance(boi_canh, str) else None
+        if bc and bc.get('nhom') == 'boi_canh': b = None
+        elif boi_canh == 'phong': import phong as b      # nền trơn để chụp ảnh nhân vật
+        elif boi_canh == 'rung': import duong_rung as b
         elif boi_canh == 'pho': import thanh_pho as b
         elif hasattr(boi_canh, 'dung'): b = boi_canh
         else: raise ValueError("bối cảnh phải là 'rung' hoặc 'pho'")
-        g = kho_dem.boi_canh(b, c); s.duong, s.dai = g['duong'], float(g.get('dai', 220)); s.cot = bo_suu_tap('NHAN_VAT')
+        if b is None:
+            import tu_tao_bc; g = tu_tao_bc.dung(bc, c)
+        else: g = kho_dem.boi_canh(b, c)
+        s.duong, s.dai = g['duong'], float(g.get('dai', 220)); s.cot = bo_suu_tap('NHAN_VAT')
 
     def _lan(s, lan):
         lan = _so(lan, 'lan')
@@ -268,13 +282,16 @@ class Phim:
         s, lan, toc_do = _so(s, 's'), self._lan(lan), _so(toc_do, 'toc_do')
         if not 0 <= s <= self.dai-5: raise ValueError(f's={s:g} nằm ngoài đường, chọn từ 0 đến {self.dai-5:.0f}')
         cuoi, xe = ten if isinstance(ten, tuple) else (None, ten); t = None
-        if (xe not in xe_song.XE and (cuoi or xe not in THU_TEN)) or (cuoi and cuoi not in THU_TEN):
-            raise ValueError(f"không có nhân vật {ten!r}; thú: {', '.join(THU_TEN)}; xe biết nói: {', '.join(xe_song.XE)}")
-        if xe in THU_TEN: x, t = kho_dem.xe_thu(xe, self.cot, mat_do)
+        rg = {k: m for k, m in self.rieng.items() if m.get('nhom') == 'nhan_vat'}; r_xe, r_cuoi = rg.get(xe), rg.get(cuoi)
+        la_thu = lambda k: k in THU_TEN or (k in rg and rg[k]['loai'] == 'thu')
+        if (xe not in xe_song.XE and not (r_xe and r_xe['loai'] == 'xe') and (cuoi or not la_thu(xe))) or (cuoi and not la_thu(cuoi)):
+            raise ValueError(f"không có nhân vật {ten!r}; thú: {', '.join(THU_TEN)}; xe biết nói: {', '.join(xe_song.XE)}" + (f"; tự tạo: {', '.join(rg)}" if rg else ''))
+        if rg: import tu_tao_nv
+        if la_thu(xe): x, t = tu_tao_nv.xe_thu(r_xe, self.cot, mat_do) if r_xe else kho_dem.xe_thu(xe, self.cot, mat_do)
         else:
-            x = kho_dem.xe(xe, self.cot)
-            if cuoi: t = kho_dem.thu(cuoi, self.cot, mat_do); thu.gan_ngoi(t, x, next(o for o in x.children_recursive if '_GHE' in o.name))
-        n = NhanVat(self, x, t, s, lan, toc_do); n.ten = ' trên '.join(ten) if cuoi else ten; self.nv.append(n); return n
+            x = tu_tao_nv.xe(r_xe, self.cot) if r_xe else kho_dem.xe(xe, self.cot)
+            if cuoi: t = tu_tao_nv.thu(r_cuoi, self.cot, mat_do) if r_cuoi else kho_dem.thu(cuoi, self.cot, mat_do); thu.gan_ngoi(t, x, next(o for o in x.children_recursive if '_GHE' in o.name))
+        n = NhanVat(self, x, t, s, lan, toc_do); n.ten = ' trên '.join(ten) if cuoi else ten; n.xe_cam = la_thu(xe); self.nv.append(n); return n
 
     def _may(s, ten, tieu_cu):
         o = may_quay((0, 0, 0), (0, 1, 0), tieu_cu, ten); s.may.append(o); return o

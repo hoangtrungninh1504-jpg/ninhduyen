@@ -8,12 +8,12 @@ import { fileURLToPath } from 'node:url';
 import { CHAT_LUONG } from '../kho.mjs';
 
 const T = path.dirname(fileURLToPath(import.meta.url)), GOC = mkdtempSync(path.join(tmpdir(), 'ntv phim ')); // có dấu cách như đường dẫn Windows
-Object.assign(process.env, { NTV_DU_AN: path.join(GOC, 'du_an'), NTV_CLAUDE: path.join(T, 'claude_gia.mjs'), NTV_PYTHON: path.join(T, 've_gia.mjs'), PHIM_MAY_VE: 'CYCLES', NTV_KIEU_VE: 'ky', NTV_TRINH_DUYET: path.join(GOC, 'khong_co') });
+Object.assign(process.env, { NTV_DU_AN: path.join(GOC, 'du_an'), NTV_TU_TAO: path.join(GOC, 'tu_tao'), NTV_CLAUDE: path.join(T, 'claude_gia.mjs'), NTV_PYTHON: path.join(T, 've_gia.mjs'), PHIM_MAY_VE: 'CYCLES', NTV_KIEU_VE: 'ky', NTV_TRINH_DUYET: path.join(GOC, 'khong_co') });
 chmodSync(process.env.NTV_PYTHON, 0o755);
 const { taoServer, moCong, duocPhep } = await import('../server.mjs');
 const { HangDoi, giayKhung } = await import('../viec.mjs');
 const { giaiCmd, timClaude, thamSoClaude, docSuKien, giaiThichLoi } = await import('../claude.mjs');
-const { docYeuCau, laWav16, loiNhac } = await import('../kho.mjs');
+const { chonModel, docYeuCau, laWav16, loiNhac } = await import('../kho.mjs');
 const { themPath } = await import('../moi_truong.mjs');
 
 let srv, cong;
@@ -59,6 +59,27 @@ test('sửa cảnh: bản mới, cùng phiên Claude, giữ phim cũ; phiên m�
   assert.ok(g.p.includes('gầm to hơn')); assert.equal(viec(id).trang_thai, 'xong');
   const r2 = await goi(`/api/viec/${id}/sua`, { than: { yeu_cau: 'MAT_PHIEN' } }); await toi(r2.j.id, 'xong');
   assert.deepEqual(nhatKy(r2.j.id).map((x) => x.ts.includes('--resume')), [true, false]);
+});
+
+test('chọn model: truyền đúng cờ, ghi lại model đã viết, sửa cảnh đổi được model', async () => {
+  const co = (g) => (g.ts.includes('--model') ? g.ts[g.ts.indexOf('--model') + 1] : null);
+  const a = await tao({ model: 'claude-opus-5-6' }), v = await toi(a, 'xong');
+  assert.equal(co(nhatKy(a)[0]), 'claude-opus-5-6'); assert.equal(v.model_that, 'claude-opus-5-6');
+  const r = await goi(`/api/viec/${a}/sua`, { than: { yeu_cau: 'x', model: 'claude-haiku-5-5' } }); await toi(r.j.id, 'xong'); assert.equal(co(nhatKy(r.j.id)[0]), 'claude-haiku-5-5');
+  const r2 = await goi(`/api/viec/${a}/sua`, { than: { yeu_cau: 'y' } }); await toi(r2.j.id, 'xong'); assert.equal(co(nhatKy(r2.j.id)[0]), 'claude-opus-5-6', 'không chọn thì giữ model cũ');
+  const m = await tao({ model: 'mac_dinh' }); await toi(m, 'xong'); assert.equal(co(nhatKy(m)[0]), null);
+  assert.equal((await goi('/api/viec', { than: { ...YC, model: '--x' } })).ma, 400);
+  const t = await tao(); await toi(t, 'xong'); assert.equal(co(nhatKy(t)[0]), 'claude-haiku-5-5', 'tự động: cảnh ngắn một nhân vật');
+  const l = await tao({ prompt: 'CANH_LOI' }); await toi(l, 'xong'); assert.deepEqual(nhatKy(l).map(co), ['claude-haiku-5-5', 'claude-sonnet-5-6'], 'cảnh lỗi thì lên một bậc');
+  const k = await tao({ prompt: 'KHONG_CO_MODEL' }); await toi(k, 'xong'); assert.deepEqual(nhatKy(k).map(co), ['claude-haiku-5-5', null], 'tài khoản không có model thì dùng model của máy');
+});
+
+test('tự động chọn model theo độ khó', () => {
+  const m = (doi, tc) => chonModel({ model: 'tu_dong', prompt: 'Hổ gầm', dai: 4, nhan_vat: [{ ten: 'ho' }], loi_thoai: [], ...doi }, tc).model;
+  assert.equal(m({}), 'claude-haiku-5-5'); assert.equal(m({ nhan_vat: [] }), 'claude-sonnet-5-6', 'để Claude tự chọn nhân vật');
+  assert.equal(m({ yeu_cau: 'gầm to hơn' }), 'claude-sonnet-5-6'); assert.equal(m({ dai: 15 }), 'claude-sonnet-5-6');
+  assert.equal(m({ dai: 15, nhan_vat: [{ ten: 'ho' }, { ten: 'ben_ut', cuoi: 'te' }] }), 'claude-opus-5-6');
+  assert.equal(m({ prompt: 'x'.repeat(700) }), 'claude-opus-5-6'); assert.equal(m({}, { loi: 'x', truoc: 'claude-opus-5-6' }), 'claude-opus-5-6');
 });
 
 test('xuất bản đẹp dùng lại cảnh, không gọi Claude', async () => {

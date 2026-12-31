@@ -32,20 +32,37 @@ Gõ một câu mô tả, app dựng thành video hoạt hình 3D trên máy củ
        Hổ lái xe chạy trên đường rừng buổi trưa, tê giác lái xe
        đuổi theo phía sau, cả hai cười vui.
 
-   - Để "Nháp nhanh" cho lần đầu, chọn độ dài ngắn, khoảng 6 giây.
+   - Để "Nháp" cho lần đầu, chọn độ dài ngắn, khoảng 6 giây.
    - Chưa ưng thì bấm "Sửa cảnh này" và viết điều cần đổi.
-   - Ưng rồi mới bấm "Xuất bản đẹp", vì bản đẹp lâu hơn nhiều.
+   - Ưng rồi mới bấm "Xuất 1080p" (hoặc 2K, 4K), vì bản đẹp lâu hơn nhiều.
 
 
-4. VIDEO NẰM Ở ĐÂU
+4. TỰ TẠO NHÂN VẬT, BỐI CẢNH
+
+   - Mở mục "Tự tạo", bấm "Tạo nhân vật" hoặc "Tạo bối cảnh", chọn một
+     mẫu có sẵn rồi chỉnh màu, tai, cây cối... theo ý bạn. Hoặc gõ vài
+     chữ tả rồi bấm "Để Claude tạo" (cần đã đăng nhập Claude).
+   - Bấm "Xem thử" để coi hình. Đặt tên rồi bấm "Lưu vào kho".
+   - Món đã lưu hiện trong chỗ chọn nhân vật, bối cảnh khi làm phim.
+   - Xóa hay sửa một món không làm hỏng phim đã làm.
+   - App chỉ tạo hình gốc, không làm y hệt nhân vật có bản quyền.
+
+
+5. VIDEO NẰM Ở ĐÂU
 
    Xem trong mục "Thư viện" của app, bấm "Tải về" để lấy video.
    Tệp gốc ở thư mục du_an, cạnh NTVRenderVideoGame.bat: mỗi phim một
    thư mục, video tên là phim.mp4.
-   Khi thay bằng bản app mới, hãy chép thư mục du_an sang trước.
+
+   Khi thay bằng bản app mới:
+   - Đóng app (đóng cửa sổ đen) ở cả bản cũ và bản mới.
+   - Chép hai thư mục du_an (phim) và tu_tao (nhân vật, bối cảnh tự
+     tạo) từ thư mục cũ sang thư mục mới, đặt cạnh tệp
+     NTVRenderVideoGame.bat. Windows hỏi gộp thư mục thì đồng ý.
+   - Mở bản mới, thấy đủ phim và nhân vật rồi mới xóa bản cũ.
 
 
-5. LỖI THƯỜNG GẶP
+6. LỖI THƯỜNG GẶP
 
    Đã cài Claude Code nhưng app vẫn báo chưa thấy
        Bấm "Kiểm tra lại". Vẫn chưa được thì đóng cửa sổ đen, mở lại app.
@@ -57,7 +74,7 @@ Gõ một câu mô tả, app dựng thành video hoạt hình 3D trên máy củ
        Giải nén lại toàn bộ vào D:\NTV. Cần trống khoảng 3 GB.
 
    Dựng quá lâu
-       Làm video ngắn lại, dùng "Nháp nhanh", đóng bớt chương trình
+       Làm video ngắn lại, dùng "Nháp", đóng bớt chương trình
        nặng. Đừng để máy ngủ trong lúc dựng.
 
    Trình duyệt không hiện app
@@ -67,7 +84,7 @@ Gõ một câu mô tả, app dựng thành video hoạt hình 3D trên máy củ
        Chụp màn hình app và cửa sổ đen, gửi cho người đưa app cho bạn.
 
 
-6. DÙNG TRÊN LINUX
+7. DÙNG TRÊN LINUX
 
    Dùng bản nhẹ. Cần có sẵn Node.js 18 trở lên và Python 3.13.
    Mở Terminal ở thư mục vừa giải nén rồi chạy:  sh app/chay.sh

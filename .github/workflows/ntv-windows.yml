@@ -20,7 +20,7 @@ env:
 jobs:
   windows:
     runs-on: windows-latest
-    timeout-minutes: 25
+    timeout-minutes: 45
     defaults:
       run:
         shell: pwsh
@@ -41,7 +41,7 @@ jobs:
           $env:PATH = "$env:SystemRoot\System32;$env:SystemRoot"
           if (Get-Command node, python, ffmpeg -ErrorAction SilentlyContinue) { throw 'PATH vẫn còn node, python hoặc ffmpeg của máy' }
           $env:PATH = "$PWD\bo_chay\python;$PWD\bo_chay\ffmpeg;$env:PATH"   # bài thử gọi python và ffmpeg theo tên
-          .\bo_chay\node\node.exe --import ./app/test/ci/vo_mjs.mjs --test --test-reporter=spec app/test/app.test.mjs app/test/ve_nhanh.test.mjs
+          .\bo_chay\node\node.exe --import ./app/test/ci/vo_mjs.mjs --test --test-reporter=spec app/test/app.test.mjs app/test/ve_nhanh.test.mjs app/test/tu_tao.test.mjs
           exit $LASTEXITCODE
       - name: Nạp bpy
         if: ${{ !cancelled() }}
@@ -81,6 +81,17 @@ jobs:
           Set-Location "$env:RUNNER_TEMP\Phim hoạt hình của Thủy"
           .\bo_chay\node\node.exe app/test/ci/thu_may.mjs nhanh $env:KET_QUA
           exit $LASTEXITCODE
+      - name: Tự tạo nhân vật, bối cảnh rồi làm phim có cả hai, từ thư mục có dấu
+        if: ${{ !cancelled() && steps.chep.outcome == 'success' }}
+        timeout-minutes: 15
+        run: |
+          $env:PATH = "$env:SystemRoot\System32;$env:SystemRoot"
+          $edge = "${env:ProgramFiles(x86)}\Microsoft\Edge\Application\msedge.exe"
+          if (-not (Test-Path $edge)) { throw 'Máy thử không có Microsoft Edge' }
+          $env:NTV_TRINH_DUYET = $edge
+          Set-Location "$env:RUNNER_TEMP\Phim hoạt hình của Thủy"
+          .\bo_chay\node\node.exe app/test/ci/thu_may.mjs tu_tao $env:KET_QUA
+          exit $LASTEXITCODE
       - name: Mở NTVRenderVideoGame.bat từ thư mục có dấu
         if: ${{ !cancelled() && steps.chep.outcome == 'success' }}
         run: |
@@ -101,7 +112,7 @@ jobs:
 
   ubuntu:
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 45
     defaults:
       run:
         working-directory: phim3d
@@ -123,7 +134,7 @@ jobs:
           "$RUNNER_TEMP/v/bin/pip" install -q bpy==5.3.1 numpy scipy scikit-image pillow
           echo "NTV_PYTHON=$RUNNER_TEMP/v/bin/python" >> "$GITHUB_ENV"
       - name: Bài thử của máy vẽ nhanh
-        run: node --test --test-reporter=spec app/test/ve_nhanh.test.mjs
+        run: node --test --test-reporter=spec app/test/ve_nhanh.test.mjs app/test/tu_tao.test.mjs
       - name: Nạp bpy
         run: node app/test/ci/thu_may.mjs bpy
       - name: Dựng khung hình 320x180
@@ -134,6 +145,7 @@ jobs:
           cd "$RUNNER_TEMP/Phim hoạt hình của Thủy"
           node app/test/ci/thu_may.mjs phim "$GITHUB_WORKSPACE/ket_qua"
           node app/test/ci/thu_may.mjs nhanh "$GITHUB_WORKSPACE/ket_qua"
+          node app/test/ci/thu_may.mjs tu_tao "$GITHUB_WORKSPACE/ket_qua"
           node app/test/ci/thu_may.mjs mo
       - uses: actions/upload-artifact@v4
         if: ${{ !cancelled() }}
