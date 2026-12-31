@@ -132,7 +132,7 @@ export function loiNhac(v, { loi } = {}) {
   const tep = `du_an/${v.id}/canh.py`, ds = Object.values(v.rieng ?? {}), bc = v.rieng?.[v.boi_canh], bcRieng = ds.filter((c) => c.nhom === 'boi_canh'), nvRieng = ds.filter((c) => c.nhom === 'nhan_vat');
   const mon = ds.map((c) => c.nhom === 'boi_canh' ? `- Bối cảnh "${c.ten}"${c.tinh ? `, ${c.tinh}` : ''}: Phim('${c.ma}', ...). Đường, làn, địa danh và góc máy y như '${c.loai}'.`
     : c.loai === 'thu' ? `- "${c.ten}"${c.tinh ? `, tính: ${c.tinh}` : ''}: mã '${c.ma}', dùng y như 'ho' (thú trên xe bánh lớn, cùng cỡ, cùng công thức máy quay).`
-      : `- "${c.ten}"${c.tinh ? `, tính: ${c.tinh}` : ''}: mã '${c.ma}', xe biết nói, dùng y như '${c.gia_tri.dang}' (cùng cỡ, cùng công thức máy quay).`);
+      : `- "${c.ten}"${c.tinh ? `, tính: ${c.tinh}` : ''}: mã '${c.ma}', xe biết nói, dùng y như '${c.gia_tri.kieu}' (cùng cỡ, cùng công thức máy quay).`);
   return `Bạn viết một cảnh phim hoạt hình 3D cho app NTV Render Video Game. Đọc app/HUONG_DAN_CLAUDE.md trước khi viết.
 
 THÔNG SỐ BẮT BUỘC

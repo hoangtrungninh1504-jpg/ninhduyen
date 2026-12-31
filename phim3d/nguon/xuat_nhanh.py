@@ -698,7 +698,7 @@ def xuat_canh(phim, thu_muc, rong, cao, bao=None):
     try:
         X = Xuat(thu_muc, Tep(tb)); X.may = Mm[::3, :3, 3]; g = X.tep; ghi_mt = lambda M: g.ghi(np.swapaxes(M, -1, -2))
         J = dict(phien_ban=1, fps=24, khung=K, rong=int(rong), cao=int(cao), may=dict(vi_tri=g.ghi(Mm[:, :3, 3]), quat=g.ghi(_quat(Rm)), fov_doc=g.ghi(fov)))
-        J['mat_troi'] = dict(huong=[round(float(x), 6) for x in nang], mau=[float(x) for x in mat_troi.data.color] if mat_troi else [1, 1, 1], manh=float(mat_troi.data.energy) if mat_troi else 3.); J['troi'] = _troi(sc); J['suong'] = None
+        J['mat_troi'] = dict(huong=[round(float(x), 6) for x in nang], mau=[float(x) for x in mat_troi.data.color] if mat_troi else [1, 1, 1], manh=float(mat_troi.data.energy) if mat_troi else 3.); J['troi'] = _troi(sc); J['suong'] = json.loads(sc.world.get('NTV_SUONG', 'null')) if sc.world else None
 
         # 2. bối cảnh: chung mesh thì chung lưới, bỏ vật không bao giờ thấy
         nhom, vat = {}, []
