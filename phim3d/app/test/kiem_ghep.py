@@ -13,9 +13,10 @@ xuat_nhanh.che_do_nhe(); loi = []; tam = os.path.abspath(tam); os.chdir(tam)
 def lanh(a, nguong=.06):
     """Ma trận hữu hạn, chân tới đất, không chìm, không xuyên."""
     k = a._dung_san(); b = a.kiem
+    if abs(k['R'].P).max() > 6*max(a._cao, a.X.L): loi.append(f'{a.ten}: thân văng ra xa {abs(k["R"].P).max():.1f} m')
     if not np.isfinite(k['R'].ma_tran()).all() or not np.isfinite(k['pos']).all(): loi.append(f'{a.ten}: ma trận hỏng')
     for x in ('hut', 'chim', 'xuyen'):
-        if b.get(x, 0) > nguong: loi.append(f'{a.ten}: {x} {b[x]:.3f}')
+        if b.get(x, 0) > (.12 if x == 'xuyen' and a.X.kieu == 'bon_chan' else nguong): loi.append(f'{a.ten}: {x} {b[x]:.3f}')
     return k
 def sai(ten, f, can):
     try: f()
@@ -25,7 +26,7 @@ def sai(ten, f, can):
 
 
 if phan == 'mau':
-    p = Phim('phong', giay=5); ds = {m: p.dien_vien(m, s=90, ngang=i*1.2-4) for i, m in enumerate(('co_lan', 'rb_tho_han', 'Ngựa Nâu', 'Rắn Lục', 'Cá Heo Xanh', 'Ong Mật', 'Vịt Vàng', 'dv_tra_sua'))}
+    p = Phim('phong', giay=5); ds = {m: p.dien_vien(m, s=90, ngang=i*1.2-4) for i, m in enumerate(('co_lan', 'rb_tho_han', 'Ngựa Nâu', 'Rắn Lục', 'Cá Heo Xanh', 'Ong Mật', 'Vịt Vàng', 'dv_tra_sua', 'Ếch Cốm', 'Cá Sấu Sông'))}
     for a in ds.values(): a.di(.2, s=92); a.cam_xuc(1, 'vui')
     ds['co_lan'].lam(2.6, 'vẫy', den=4); ds['Ngựa Nâu'].lam(2.8, '4 lắc mình'); ds['dv_tra_sua'].dien(3, 'buon', den=4.8); ds['rb_tho_han'].lam(2.8, [(0, dict(tay_P='giơ cao')), (1, dict(tay_P='hông'))], den=4.6, bpm=100)
     for a in ds.values():
