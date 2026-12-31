@@ -65,7 +65,7 @@ export function tepHoTro({ hang, xuong, moiTruong, cai }) {
     `Ổ đĩa còn trống: phim ${gb(trongGB(hang.goc))}, bộ dựng hình ${gb(trongGB(MOI_TRUONG))}, tệp tạm ${gb(trongGB(tmpdir()))}`, '',
     '== Kiểm tra trong Cài đặt ==', ...(moiTruong?.muc ?? []).map((m) => `${m.tot ? '[đạt]' : '[thiếu]'} ${m.ten}: ${m.chu}`), ...(moiTruong?.loi ? [moiTruong.loi] : []), ...(cai?.loi ? [`Lần cài gần nhất lỗi: ${anTrich(cai.loi)}`] : []), '',
     `== Phim: ${ds.length} (${Object.entries(dem).map(([k, n]) => `${k} ${n}`).join(', ')}), món tự tạo: ${xuong.ds.size} ==`,
-    ...ds.slice(0, 40).map((v) => JSON.stringify({ id: v.id, trang_thai: v.trang_thai, dai: v.dai, chat_luong: v.chat_luong, model: v.model_that, may: v.may, card: v.card, khung: v.khung, tong: v.tong, giay_khung: v.giay_khung, giay_lam: v.giay_lam, do_ve: v.do_ve, khoi_phuc: v.khoi_phuc, loi: anTrich(v.loi?.slice(0, 4000)), nhac_ve: anTrich(v.nhac_ve) })), '',
+    ...ds.slice(0, 40).map((v) => JSON.stringify({ id: v.id, trang_thai: v.trang_thai, dai: v.dai, chat_luong: v.chat_luong, model: v.model_that, may: v.may, card: v.card, khung: v.khung, tong: v.tong, giay_khung: v.giay_khung, giay_lam: v.giay_lam, do_ve: v.do_ve, khoi_phuc: v.khoi_phuc, ma_loi: v.ma_loi, loi: anTrich(v.loi?.slice(0, 4000)), nhac_ve: anTrich(v.nhac_ve) })), '',
     '== Nhật ký ==', anTrich(docNhatKy()),
   ];
   let u = ''; try { u = userInfo().username; } catch { /* máy không cho biết */ }

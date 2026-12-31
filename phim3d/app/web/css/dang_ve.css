@@ -1,0 +1,57 @@
+/* Đang vẽ phim: nền xanh, bản vẽ hiện màu theo vệt chéo logo, dải cú máy, nhân vật lái xe trên đường tiến độ */
+:root{--ve-san:#123ea7;--ve-bang:#1b4bbf}:root[data-nen=toi]{--ve-san:#0c2c80;--ve-bang:#12389a}
+.ve{--cao:clamp(76px,10vh,124px);height:calc(100dvh - 60px);min-height:560px;display:grid;grid-template-rows:minmax(0,1fr) auto;background:var(--ve-san);color:#fff;position:relative;overflow:hidden}
+.ve>.bang{position:absolute;inset:0;width:100%;height:100%;fill:none;stroke:var(--ve-bang);stroke-width:120}
+.ve .giua{position:relative;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:48px;padding:30px 56px 26px;align-items:center;width:100%;margin:0 auto;min-height:0;height:100%}
+.ve .loi-ke-ben{max-width:clamp(440px,32vw,620px);min-width:0;max-height:100%;overflow:auto;scrollbar-width:thin}
+.ve h1{font-size:clamp(42px,2.9vw,56px);letter-spacing:-.025em;line-height:1.18}.ve h1:focus{outline:0}
+.ve .so-lon{font-size:18px;font-weight:500;margin-top:14px;color:#dbe6ff;line-height:1.55}.ve .ten-phim{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.ve .hang{margin-top:24px;display:flex;flex-wrap:wrap;gap:10px}
+.ve .nut{color:#fff;background:none;clip-path:none;box-shadow:inset 0 0 0 1.5px #7f9fee;border-radius:4px;min-height:52px;font-size:16px;padding:0 26px}.ve .nut:hover{background:var(--ve-bang);box-shadow:inset 0 0 0 1.5px #fff}
+:root[data-nen=toi] .ve .nut:not(.chinh){background:none}:root[data-nen=toi] .ve .nut:not(.chinh):hover{background:var(--ve-bang)}
+.ve .nut.chinh{color:#123ea7;background:#fff;box-shadow:none;border-radius:0;clip-path:polygon(0 0,calc(100% - 14px) 0,100% 14px,100% 100%,0 100%);transition:clip-path .25s var(--em)}.ve .nut.chinh:hover{background:#fff;clip-path:polygon(0 0,100% 0,100% 0,100% 100%,0 100%)}
+.ve :focus-visible,.ve .nut:focus-visible{outline:3px solid #fff;outline-offset:3px}.ve .nut.chinh:focus-visible{outline-color:#123ea7;outline-offset:-6px}
+.ve .khung-loi{margin-top:16px;border-left:6px solid #ffb4ab;background:#0b2872;padding:12px 16px;font-size:16px;color:#fff;overflow-wrap:anywhere}.ve details{margin-top:8px;font-size:14px;color:#dbe6ff}.ve details summary::before{border-color:#fff}.ve details p{overflow-wrap:anywhere;max-height:110px;overflow:auto}
+.ve .cho-ds{margin-top:18px;font-size:15px;display:grid;grid-template-columns:minmax(0,1fr);gap:2px}.ve .cho-ds li>span{flex:none;white-space:nowrap}.ve .cho-ds li{display:flex;align-items:center;gap:8px}.ve .cho-ds a{color:#fff;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.ve .cho-ds .tron{color:#fff;flex:none;margin-left:auto}.ve .cho-ds .tron:hover{background:var(--ve-bang)}
+/* khung hình */
+.kh{position:relative;overflow:hidden;background:#0c2f85;container-type:inline-size;isolation:isolate}
+.ve .kh.lon{width:min(54vw,(100dvh - 60px - 194px - var(--cao))*var(--r));max-width:1100px;aspect-ratio:var(--r);box-shadow:0 24px 60px rgb(3 12 45/.45)}
+.kh .lop-hinh,.kh .lop-hinh>img.day,.kh .lop-hinh>canvas{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.kh .lop-hinh img.nv{position:absolute;height:auto;max-width:none;width:42%;bottom:5%;transform:translateX(-50%)}.kh .lop-hinh img.nv.lat{scale:none;transform:translateX(-50%) scaleX(-1)}
+.phac{position:absolute;inset:0;z-index:15;background:#1a49bd;clip-path:polygon(calc(var(--q)*1.6 - 60%) 100%,calc(var(--q)*1.6) 0,100% 0,100% 100%);transition:clip-path 1s linear}
+.phac .lop-hinh{filter:grayscale(1) contrast(1.35) brightness(1.2);mix-blend-mode:luminosity;opacity:.6}
+.phac::after{content:"";position:absolute;inset:0;background:repeating-linear-gradient(0deg,#ffffff1f 0 1px,transparent 1px 5cqw),repeating-linear-gradient(90deg,#ffffff1f 0 1px,transparent 1px 5cqw)}
+.net-ve{position:absolute;inset:0;z-index:16;background:#fff;clip-path:polygon(calc(var(--q)*1.6 - 60%) 100%,calc(var(--q)*1.6) 0,calc(var(--q)*1.6 + .9%) 0,calc(var(--q)*1.6 - 59.1%) 100%);transition:clip-path 1s linear}
+.kh.dat .phac,.kh.dat .net-ve{transition:none}
+.ve button.kh{border:0;padding:0;cursor:pointer}.ve button.kh .phat{position:absolute;left:22px;bottom:22px;width:64px;height:64px;--v:14px;z-index:20}.ve button.kh .phat svg{width:26px;height:26px}.ve button.kh:hover .phat{transform:scale(1.06)}
+/* dải cú máy */
+.ve .duoi-ve{position:relative;background:#0b2872}
+.dai-cu{display:flex;gap:6px;padding:12px 28px 4px;overflow-x:auto;scrollbar-width:none;min-width:0}
+.ocu{position:relative;flex:var(--g) 1 0;min-width:104px}.ocu .kh{height:var(--cao)}.ocu .kh .lop-hinh>img.day,.ocu .kh .lop-hinh>canvas{object-position:50% 32%}.ocu .kh .lop-hinh img.nv{width:auto;height:92%;bottom:1%}
+.ocu .nhan{display:flex;justify-content:space-between;gap:8px;font-size:14px;font-weight:500;padding-top:5px;color:#c9d8ff;white-space:nowrap}.ocu .nhan span{overflow:hidden;text-overflow:ellipsis}.ocu.nay .nhan{color:#fff;font-weight:700}.ocu.nay .kh{outline:3px solid #fff}
+.ocu .kh::before{content:"";position:absolute;inset:0;background:#2a59c9;opacity:0;transition:opacity .8s;z-index:3}
+.ocu .kh .lop-hinh{transition:filter .8s,opacity .8s}.ocu.cho .kh{background:#1a49bd}.ocu.cho .kh .lop-hinh{filter:grayscale(1) contrast(1.35) brightness(1.2);mix-blend-mode:luminosity;opacity:.6}
+.ocu .kh .so-cu{position:absolute;inset:0;display:grid;place-items:center;font-weight:800;font-size:26px;color:#fff;z-index:4}
+/* con đường */
+.lo{position:relative;height:76px;margin:0 28px}.lo svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}.lo path{fill:none;stroke-linejoin:miter;stroke-width:9}
+.lo .nen-lo{stroke:#2450b8}.lo .da{stroke:#fff}.lo .vach{stroke:#0b2872;stroke-width:1.5;stroke-dasharray:9 8}
+.lo .xe{position:absolute;left:0;top:0;width:58px;height:46px;object-fit:contain;object-position:50% 100%;pointer-events:none;z-index:2}
+body[data-mat] .ve .lo *{animation-play-state:paused!important}
+@media(max-width:1020px){.ve{height:auto;min-height:calc(100dvh - 60px)}.ve .giua{grid-template-columns:minmax(0,1fr);align-content:start;gap:22px;padding:22px 24px}.ve .loi-ke-ben{order:2;max-width:none;overflow:visible}.ve .kh.lon{width:min(100%,46dvh*var(--r));margin:auto}}
+@media(max-width:760px){.ve{min-height:calc(100dvh - 118px)}.ve .giua{padding:16px}.ve h1{font-size:28px}.dai-cu{padding-inline:14px}.lo{margin:0 14px}.ve .nut{padding:0 14px}}
+.ve{grid-template-columns:minmax(0,1fr)}
+
+.ve .so-lon b{font-weight:500}.ve .so-lon.con-lai b{font-size:24px;font-weight:700;color:#fff}
+/* hình riêng cho bốn chặng khi chưa biết các cú máy */
+.trang-ke{background:#fff;padding:9px 14px}.trang-ke p{color:#123ea7;font-size:13px;line-height:1.45;font-weight:500;height:100%;overflow:hidden}
+.song-am{background:#123ea7;display:flex;align-items:center;justify-content:center;gap:4px}.song-am i{width:5px;flex:none;background:#fff;height:calc(var(--c)*1%)}.song-am i:nth-child(3n){background:#8fb0ff}
+.ocu.cho .kh .trang-ke,.ocu.cho .kh .song-am{opacity:.35}
+/* chưa đo được phần trăm thì xe nhún và vạch đường chạy, để biết máy vẫn đang làm */
+.lo.dang-lam .xe{animation:nhun .7s ease-in-out infinite}.lo.dang-lam .vach{animation:vach .6s linear infinite}@keyframes nhun{50%{translate:0 -4px}}@keyframes vach{to{stroke-dashoffset:-17}}
+@media(max-width:760px){.ve{--cao:64px}.ve .giua{gap:14px;padding:14px 14px 12px}.ve .rong{display:none}.ve .hang{margin-top:16px;flex-wrap:nowrap}.ve .hang .nut{flex:0 1 auto;min-width:0}.ve .hang .nut.chinh{flex:1}.ve .so-lon{font-size:16px;margin-top:8px}.ve .so-lon.con-lai b{font-size:20px}.ve .cho-ds{margin-top:10px}.ve .hang:has(.nut:nth-child(3)){flex-wrap:wrap}.ve .hang:has(.nut:nth-child(3)) .nut.chinh{flex:1 0 100%}}
+#ve-phu{color:#c5d3f7;margin-top:6px}
+/* phim dọc: dải cú hiện trọn hình thay vì cắt ngang mặt nhân vật */
+.dung-doc .ocu .kh .lop-hinh>img.day,.dung-doc .ocu .kh .lop-hinh>canvas{object-fit:contain;object-position:50% 50%}
+.dung-doc .ocu{max-width:140px}.dung-doc .dai-cu{justify-content:safe center}
+@media(min-width:1021px) and (max-height:680px){.ve{--cao:60px}.ve .giua{padding:14px 56px}.ve h1{font-size:32px}.ve .so-lon{margin-top:8px;font-size:16px}.ve .hang{margin-top:14px}.ve .nut{min-height:44px;padding:0 18px}}
+.cuon.dung-doc .cu{max-width:140px}.cuon.dung-doc .cu .k{background:#050d2b}.cuon.dung-doc .cu .k img{object-fit:contain}

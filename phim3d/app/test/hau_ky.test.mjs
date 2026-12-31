@@ -132,7 +132,10 @@ test('hủy lúc ghép phụ đề: phim đã vẽ vẫn xem được, ghép ti�
 test('đang chờ duyệt, sửa rồi hủy thì về lại bảng phân cảnh cũ', { skip: !dung }, async () => {
   const id = (await goi('/api/viec', { ...YC, duyet: true })).j.id; await toi(id, 'duyet'); const f = srv.hang.d(id, 'canh.py'), cu = readFileSync(f, 'utf8');
   await goi(`/api/viec/${id}/sua`, { yeu_cau: 'khác đi', cu: 1 }); writeFileSync(f, '# dở dang'); await goi(`/api/viec/${id}/huy`, {}); await toi(id, 'duyet');
-  assert.equal(readFileSync(f, 'utf8'), cu); assert.equal(viec(id).yeu_cau, undefined); assert.ok(existsSync(srv.hang.d(id, 'cu_01.png'))); assert.ok(!existsSync(srv.hang.d(id, 'truoc_sua'))); assert.equal((await goi(`/api/viec/${id}/ve`, {})).ma, 200); await toi(id, 'xong');
+  assert.equal(readFileSync(f, 'utf8'), cu); assert.equal(viec(id).yeu_cau, undefined); assert.ok(existsSync(srv.hang.d(id, 'cu_01.png'))); assert.ok(!existsSync(srv.hang.d(id, 'truoc_sua'))); assert.ok(!viec(id).sua_hong, 'tự bỏ thì không phải lỗi');
+  // Claude sửa không được: về bảng cũ kèm dấu báo lỗi, gửi lại hoặc bấm vẽ thì dấu đó mất
+  await goi(`/api/viec/${id}/sua`, { yeu_cau: 'CHUA_DANG_NHAP' }); await toi(id, 'duyet'); assert.equal(viec(id).sua_hong, true); assert.match(viec(id).buoc, /^Chưa sửa được: .*trước đó vẫn còn/); assert.doesNotMatch(viec(id).buoc, /Làm lại/); assert.equal(readFileSync(f, 'utf8'), cu);
+  assert.equal((await goi(`/api/viec/${id}/ve`, {})).ma, 200); assert.ok(!viec(id).sua_hong); await toi(id, 'xong');
   // tên bản xuất khác giữ được đuôi phân biệt
   await goi(`/api/viec/${id}/doi-ten`, { ten: 'Hổ Vằn Lửa đòi vượt Bác Buýt trên đường rừng, bị bác nhắc khéo nên ngượng ngùng chạy theo sau' });
   const r = await goi(`/api/viec/${id}/ban-dep`, { chat_luong: 'dep', ti_le: 'doc' }); assert.match(tenTai(viec(r.j.id)), / - 1080p doc\.mp4$/); await goi(`/api/viec/${r.j.id}/huy`, {});

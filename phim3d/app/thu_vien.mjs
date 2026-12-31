@@ -149,7 +149,7 @@ export class ThuVien {
   /** Bỏ vào Thùng rác: kiểm hết rồi mới ghi, vướng giữa chừng thì trả lại. Trả về đúng những mã vừa bỏ, dùng cho Hoàn tác. */
   bo(d) {
     const ds = this.docIds(d).filter((v) => !v.xoa_luc), luc = Date.now(), dang = ds.find((v) => this.hang.dang?.v === v), xong = [];
-    if (dang) throw new SaiYeuCau(`“${dang.tieu_de}” đang được làm. Bấm Hủy ở trang Làm phim trước, rồi hãy xóa.`);
+    if (dang) throw new SaiYeuCau(`“${dang.tieu_de}” đang được làm. Bấm Dừng vẽ ở trang của phim đó trước, rồi hãy xóa.`);
     try {
       for (const v of ds) { const cu = { trang_thai: v.trang_thai, buoc: v.buoc, xoa_luc: undefined, xoa_cho: undefined }; this.ghi(v, { xoa_luc: luc, ...(v.trang_thai === 'cho' ? { trang_thai: 'huy', buoc: 'Đã hủy', xoa_cho: true } : {}) }); xong.push([v, cu]); }
     } catch (e) { for (const [v, cu] of xong) try { this.ghi(v, cu); } catch { /* đĩa vẫn lỗi: phim nằm trong Thùng rác, còn lấy lại được */ } throw e; }
@@ -203,7 +203,7 @@ export class ThuVien {
     if (!v.ghep && !existsSync(this.hang.d(id, 'canh.py'))) throw new SaiYeuCau('Tệp cảnh của phim cũng đã mất nên không vẽ lại được. Hãy làm phim mới từ lời kể cũ.');
     mkdirSync(this.hang.d(id), { recursive: true });
     if (v.bia_luc && existsSync(this.hang.d(id, 'bia.png'))) copyFileSync(this.hang.d(id, 'bia.png'), this.hang.d(id, 'bia_giu.png'));
-    Object.assign(v, { trang_thai: 'cho', buoc: 'Đang chờ tới lượt', xep_luc: Date.now(), canh_xong: true, ve_lai: true, khung: undefined, loi: undefined });
+    Object.assign(v, { trang_thai: 'cho', buoc: 'Đang chờ tới lượt', xep_luc: Date.now(), canh_xong: true, ve_lai: true, khung: undefined, loi: undefined, ma_loi: undefined, loi_ky_thuat: undefined });
     this.hang.luu(v); this.hang.keTiep();
   }
 
@@ -253,6 +253,8 @@ export class ThuVien {
     return { dung_luong, mat_tep, thung_rac, giu_ngay: GIU_NGAY };
   }
 
+  thuMuc(id) { const d = this.hang.d(this.hang.lay(id).id); if (!existsSync(d)) throw new SaiYeuCau('Thư mục của phim này không còn trên máy.'); return d; }
+
   /** Lệnh gửi lên máy chủ. Trả về { ma, than } hoặc null khi không phải việc của Thư viện. */
   async lenh(url, d) {
     let m;
@@ -263,11 +265,12 @@ export class ThuVien {
       if (m[1] === 'ghep') return { ma: 201, than: { id: this.ghep(d).id } };
       this.sao(d); return { than: null };
     }
+    if (url === '/api/mo-thu-muc') { await this.mo(d.id === undefined ? this.hang.goc : this.thuMuc(d.id)); return { than: null }; }
     if ((m = /^\/api\/viec\/([a-z0-9]{6,40})\/(ve-lai|mo-thu-muc|dat-bia)$/.exec(url))) {
       const [, id, lam] = m;
       if (lam === 've-lai') this.veLai(id);
       if (lam === 'dat-bia') await this.datBia(id, d.giay);
-      if (lam === 'mo-thu-muc') { const dir = this.hang.d(this.hang.lay(id).id); if (!existsSync(dir)) throw new SaiYeuCau('Thư mục của phim này không còn trên máy.'); await this.mo(dir); }
+      if (lam === 'mo-thu-muc') await this.mo(this.thuMuc(id));
       return { than: null };
     }
     return null;

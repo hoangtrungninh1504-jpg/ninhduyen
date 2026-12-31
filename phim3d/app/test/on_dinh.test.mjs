@@ -145,7 +145,7 @@ test('câu "Làm tiếp" nói đúng việc sẽ xảy ra', () => {
 
 test('ảnh có ETag: chưa đổi thì 304, đổi thì gửi lại; phim vẫn tua được', async () => {
   const v = srv.hang.tao(YC); await xongViec(srv.hang, v.id); const u = `/api/viec/${v.id}/bia`;
-  for (const d of [u, '/logo.png', '/anh/ho.png', '/app.js']) { const a = await goi(d); assert.ok(a.dau.etag, d); const b = await goi(d, { dau: { 'if-none-match': a.dau.etag } }); assert.deepEqual([b.ma, b.t.length, b.dau.etag], [304, 0, a.dau.etag], d); }
+  for (const d of [u, '/logo.png', '/anh/ho.png', '/js/app.js']) { const a = await goi(d); assert.ok(a.dau.etag, d); const b = await goi(d, { dau: { 'if-none-match': a.dau.etag } }); assert.deepEqual([b.ma, b.t.length, b.dau.etag], [304, 0, a.dau.etag], d); }
   const e = (await goi(u)).dau.etag; writeFileSync(srv.hang.d(v.id, 'bia.png'), 'ảnh mới dài hơn'); const m = await goi(u, { dau: { 'if-none-match': e } }); assert.equal(m.ma, 200); assert.notEqual(m.dau.etag, e);
   assert.equal((await goi(`/api/viec/${v.id}/phim`, { dau: { range: 'bytes=1-2', 'if-none-match': '*' } })).ma, 206);
 });

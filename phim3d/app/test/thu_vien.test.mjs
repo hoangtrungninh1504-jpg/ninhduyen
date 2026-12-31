@@ -92,7 +92,7 @@ test('ghi đĩa lỗi giữa chừng: bộ nhớ và đĩa vẫn khớp, không 
 });
 
 test('Hoàn tác trả phim đang chờ về hàng chờ; tập ghép xong mà chưa kịp ghi vẫn là xong; viec.json thiếu tên không chặn app', async () => {
-  const lau = await tao({ prompt: 'LAM_LAU' }), a = await tao(); await cho(() => viec(lau).trang_thai === 'claude', 'đang chạy'); assert.match((await goi('/api/thu-vien/bo', { ids: [lau] })).j.loi, /LAM_LAU.*Hủy/);
+  const lau = await tao({ prompt: 'LAM_LAU' }), a = await tao(); await cho(() => viec(lau).trang_thai === 'claude', 'đang chạy'); assert.match((await goi('/api/thu-vien/bo', { ids: [lau] })).j.loi, /LAM_LAU.*Dừng vẽ/);
   await goi('/api/thu-vien/bo', { ids: [a] }); await goi('/api/thu-vien/khoi-phuc', { ids: [a], hoan_tac: true }); assert.equal(doc(srv.hang, a).trang_thai, 'cho'); await lam(lau, 'huy', {}, 200); await toi(a, 'xong');
   const d = path.join(GOC, 'la'); ghi(d, { id: 'tapghep', tao_luc: 1, trang_thai: 'render', ghep: [], nhom: 'tapghep', ban: 1 }); writeFileSync(path.join(d, 'tapghep', 'phim.mp4'), 'x'); ghi(d, { id: 'thieuten', tao_luc: 1, goc: 'khongcon', tieu_de: undefined });
   ghi(d, { id: 'gocphim', tao_luc: 1, tieu_de: 'Đại chiến ở Sa Pa' }); ghi(d, { id: 'banhai', tao_luc: 2, goc: 'gocphim', yeu_cau: 'x', tieu_de: `${YC.prompt} (1080p) (sửa: gầm to)` });

@@ -1,0 +1,40 @@
+// Các ô chọn dùng ở nhiều nơi: model, logo, âm trong kho, đồ vật và ảnh. Trang Làm phim, hộp Sửa phim, hộp Phụ đề và logo cùng dùng.
+import { api } from './api.js';
+import { bao, congTac, docLogo, el, ic, nut, nutNghe, oChon, so, truong } from './chung.js';
+import { KHO, dsAm, monNgan, taiKho } from './trang_thai.js';
+
+export const oModel = (v, doi) => {
+  const nhom = new Map(), ds = []; // giữ thứ tự của máy chủ, gom theo nhóm Opus, Sonnet...
+  for (const [ma, x] of Object.entries(KHO.model)) { if (!x.nhom) ds.push([ma, x.ten]); else if (nhom.has(x.nhom)) nhom.get(x.nhom).ds.push([ma, x.ten]); else { const g = { nhom: x.nhom, ds: [[ma, x.ten]] }; nhom.set(x.nhom, g); ds.push(g); } }
+  const ta = el('p', { class: 'mo nho' }), ve = (m) => { ta.textContent = KHO.model[m]?.ta ?? ''; }, o = oChon(ds, v, (m) => { ve(m); doi(m); }, { 'aria-label': 'Claude nào viết cảnh' }); ve(v);
+  return el('div', { class: 'truong' }, el('span', {}, 'Claude nào viết cảnh'), o, ta);
+};
+
+export const chonTepLogo = async (tep) => { const d = await docLogo(tep), l = await api.logo(d); await taiKho(); return l; };
+/** x = { goc, mo_dau, ket }; doi() gọi sau mỗi lần đổi. */
+export function oLogo(x, doi) {
+  const o = el('div', { class: 'o-logo' });
+  const ve = () => {
+    const l = KHO.logo, f = el('input', { type: 'file', accept: 'image/png,image/jpeg,image/webp', 'aria-label': l ? 'Đổi ảnh logo' : 'Chọn ảnh logo', onchange: async () => { const t = f.files[0]; if (!t) return; try { const moi = !KHO.logo; await chonTepLogo(t); if (moi) x.goc = 'phai'; ve(); doi(); } catch (e) { bao(e.message, { xau: true }); } } });
+    o.replaceChildren(el('div', { class: 'logo-hang' }, l && el('img', { src: api.uLogo(l), alt: 'Logo của bạn', class: l.sang ? 'toi' : '' }), el('label', { class: 'nut tep-nut' }, ic(l ? 'lai' : 'them'), l ? 'Đổi logo' : 'Chọn ảnh logo', f), l && nut('Bỏ logo', async () => { try { await api.logo({ xoa: true }); await taiKho(); ve(); doi(); } catch (e) { bao(e.message, { xau: true }); } }, { kieu: 'xau' })),
+      ...(l ? [truong('Chỗ đặt logo', oChon([['phai', 'Góc trên bên phải'], ['trai', 'Góc trên bên trái'], ['khong', 'Không để ở góc']], x.goc, (v) => { x.goc = v; doi(); })),
+        congTac('Mở đầu bằng logo', 'Màn logo ngắn trước khi vào phim', x.mo_dau, (v) => { x.mo_dau = v; doi(); }), congTac('Kết phim bằng logo', '', x.ket, (v) => { x.ket = v; doi(); })]
+        : [el('p', { class: 'mo nho' }, 'Chọn một lần, phim sau tự dùng lại.')]));
+  };
+  ve(); return o;
+}
+export const cachLogo = () => (KHO.logo ? { goc: KHO.logo.goc ?? 'phai', mo_dau: !!KHO.logo.mo_dau, ket: !!KHO.logo.ket } : undefined);
+
+/** Danh sách âm trong kho, chọn nhiều, nghe được. chon là mảng mã, sửa tại chỗ. */
+export function oAmKho(chon, doi, { nhieu = 12 } = {}) {
+  const ds = dsAm(); if (!ds.length) return el('p', { class: 'mo nho' }, 'Kho chưa có âm nào. Thêm nhạc, tiếng động ở trang Kho tài nguyên.');
+  return el('ul', { class: 'giong-ds' }, ds.map((x) => el('li', { class: 'giong' }, el('label', {}, el('input', { type: 'checkbox', checked: chon.includes(x.ma), onchange: (e) => { if (!e.target.checked) chon.splice(chon.indexOf(x.ma), 1); else if (chon.length >= nhieu) { e.target.checked = false; return bao(`Mỗi lần chọn tối đa ${nhieu} âm.`, { xau: true }); } else chon.push(x.ma); doi(); } }), el('span', {}, x.ten, el('small', { class: 'mo nho khoi' }, `${KHO.am.loai[x.loai]}, ${so(x.dai, 0)} giây`))), nutNghe(api.uAm(x), x.ten))));
+}
+
+/** Đồ vật 3D và ảnh của người dùng để đặt vào phim. */
+export function oTaiNguyen(chon, doi, { nhieu = 8 } = {}) {
+  const ds = [...monNgan('do_vat'), ...monNgan('hinh_anh')]; if (!ds.length) return null;
+  return el('div', { class: 'luoi' }, ds.map((x) => oThe({ kieu: 'checkbox', ten: 'tn', ma: x.ma, chon: chon.includes(x.ma), hinh: x.hinh, chu: x.ten, dau: '✓', doi: (o) => { if (!o.checked) chon.splice(chon.indexOf(x.ma), 1); else if (chon.length >= nhieu) { o.checked = false; return bao(`Mỗi phim chọn tối đa ${nhieu} đồ vật và ảnh.`, { xau: true }); } else chon.push(x.ma); doi(); } })));
+}
+/** Thẻ có hình, chọn được. */
+export const oThe = ({ kieu = 'radio', ten, ma, chon, hinh, chu, ta, dau = '', doi, lopHinh = '', trong }) => el('label', { class: 'chon' }, el('input', { type: kieu, name: ten, value: ma, checked: chon, onchange: (e) => doi(e.target) }), el('span', { class: `k vat ${lopHinh}` }, hinh ? el('img', { src: hinh, alt: '', loading: 'lazy' }) : trong, el('i', { class: 'dau-tich' }, dau)), el('b', {}, chu), ta && el('small', {}, ta));

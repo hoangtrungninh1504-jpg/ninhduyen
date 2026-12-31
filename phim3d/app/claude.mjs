@@ -107,12 +107,21 @@ export function docSuKien(dong) {
 
 export const khongCoModel = (chu) => /model/i.test(chu) && /not (exist|found|available|have access)|may not exist|unavailable|invalid model|no access/i.test(chu);
 
+/** Loại lỗi khi gọi Claude, để trang chọn đúng nút giúp người dùng: dang_nhap | het_luot | model | mang | dung. */
+export function maLoi(chu) {
+  if (/not logged in|\/login|authenticat|invalid api key|401|oauth/i.test(chu)) return 'dang_nhap';
+  if (/usage limit|limit reached|rate.?limit|hit your .*limit|429|quota/i.test(chu)) return 'het_luot';
+  if (khongCoModel(chu)) return 'model';
+  return /overloaded|529|50[023]|ENOTFOUND|ECONN|network|fetch failed|connection/i.test(chu) ? 'mang' : 'dung';
+}
+
 /** Lời giải thích dễ hiểu cho lỗi hay gặp khi gọi Claude. lai = nút để thử lại ở màn hình đang dùng. */
 export function giaiThichLoi(chu, lai = 'Làm lại') {
-  if (/not logged in|\/login|authenticat|invalid api key|401|oauth/i.test(chu)) return `Claude Code chưa đăng nhập hoặc phiên đăng nhập đã hết hạn. Mở mục Cài đặt, bấm Kiểm tra lại rồi bấm Đăng nhập Claude. Không thấy nút đó thì mở cửa sổ lệnh, gõ: claude auth login. Xong quay lại bấm ${lai}.`;
-  if (/usage limit|limit reached|rate.?limit|hit your .*limit|429|quota/i.test(chu)) return `Tài khoản Claude đã chạm giới hạn sử dụng. Chờ tới lúc được dùng lại rồi bấm ${lai}. (${chu.slice(0, 160)})`;
-  if (khongCoModel(chu)) return lai === 'Làm lại' ? 'Tài khoản Claude của bạn chưa dùng được model đã chọn. Chọn model khác hoặc Tự động rồi làm lại phim.' : `Tài khoản Claude của bạn chưa dùng được model đang chọn. Sang mục Làm phim, đổi ô “Model viết cảnh” thành Tự động, rồi quay lại bấm ${lai}.`;
-  if (/overloaded|529|50[023]/i.test(chu)) return `Máy chủ Claude đang quá tải. Chờ vài phút rồi bấm ${lai}.`;
-  if (/ENOTFOUND|ECONN|network|fetch failed|connection/i.test(chu)) return `Không kết nối được tới Claude. Kiểm tra mạng rồi bấm ${lai}.`;
-  return `Claude dừng giữa chừng: ${chu.slice(0, 300) || 'không rõ lý do'}`;
+  return {
+    dang_nhap: () => `Claude Code chưa đăng nhập hoặc phiên đăng nhập đã hết hạn. Mở mục Cài đặt, bấm Kiểm tra lại rồi bấm Đăng nhập Claude. Không thấy nút đó thì mở cửa sổ lệnh, gõ: claude auth login. Xong quay lại bấm ${lai}.`,
+    het_luot: () => `Tài khoản Claude đã chạm giới hạn sử dụng. Chờ tới lúc được dùng lại rồi bấm ${lai}. (${chu.slice(0, 160)})`,
+    model: () => (lai === 'Làm lại' ? 'Tài khoản Claude của bạn chưa dùng được model đã chọn. Chọn model khác hoặc Tự động rồi làm lại phim.' : `Tài khoản Claude của bạn chưa dùng được model đang chọn. Sang mục Làm phim, đổi ô “Model viết cảnh” thành Tự động, rồi quay lại bấm ${lai}.`),
+    mang: () => (/overloaded|529|50[023]/i.test(chu) ? `Máy chủ Claude đang quá tải. Chờ vài phút rồi bấm ${lai}.` : `Không kết nối được tới Claude. Kiểm tra mạng rồi bấm ${lai}.`),
+    dung: () => `Claude dừng giữa chừng: ${chu.slice(0, 300) || 'không rõ lý do'}`,
+  }[maLoi(chu)]();
 }

@@ -134,7 +134,7 @@ export function npzLanh(f) {
 /** Ngăn của Xưởng tự tạo. Ghi thẳng vào kho của Xưởng để trang Tự tạo và phim thấy ngay. */
 export const nganTuTao = (xuong, nhom, ten) => ({
   ma: nhom, ten, mau: nhom === 'nhan_vat' ? /^nv_[a-z0-9]{6}$/ : /^bc_[a-z0-9]{6}$/, the: 'cong_thuc.json', tep: ['anh.png'],
-  danhSach: () => xuong.danhSach().filter((c) => c.nhom === nhom).map((c) => ({ ma: c.ma, loai: c.loai, ten: c.ten, tinh: c.tinh, luc: c.luc, anh: c.anh ? `/anh-rieng/${c.ma}.png` : null })),
+  danhSach: () => xuong.danhSach().filter((c) => c.nhom === nhom).map((c) => ({ ma: c.ma, loai: c.loai, ten: c.ten, tinh: c.tinh, luc: c.luc, anh: c.anh ? `/anh-rieng/${c.ma}.png` : null, anh_trong: c.anh_trong ? `/anh-rieng/${c.ma}.trong.png` : undefined })),
   d: (...t) => xuong.d(...t),
   quen(ma) { xuong.ds.delete(ma); xuong.dangKy(); },
   docThe(t, ma, tenTrong) { const c = docCongThuc(t); if (c.nhom !== nhom || !c.ten) throw HONG_NTV(); return { ...c, ten: tenTrong(c.ten, 40), ma, luc: Date.now() }; },
@@ -201,7 +201,7 @@ export class KhoTaiNguyen {
   }
 
   /** Thư mục chỉ còn ảnh nhỏ, không có thẻ hay dữ liệu: vỏ rỗng, dọn được. */
-  laVo(thuMuc) { return readdirSync(thuMuc).every((f) => ['anh.png', 'anh_moi.png'].includes(f)); }
+  laVo(thuMuc) { return readdirSync(thuMuc).every((f) => ['anh.png', 'anh_moi.png', 'anh_trong.png'].includes(f)); }
   /** Thẻ của món trong thùng rác. Lúc xóa mà đĩa đầy thì không ghi được thẻ này: dựng lại từ thẻ của chính món đó. */
   docRac(ma) {
     try { const x = docJson(this.r(ma, 'rac.json')); if (typeof x.muc === 'string' && x.mon?.ma === ma && Number.isFinite(x.xoa_luc)) return x; } catch { /* thiếu hoặc dở */ }
@@ -314,7 +314,7 @@ export class KhoTaiNguyen {
   tomTat() {
     this.donRac();
     const mon = [...this.dsSan(), ...[...this.ngan.values()].flatMap((n) => n.danhSach().map((c) => ({ ...c, muc: n.ma, nguon: 'rieng', an: false })).sort((a, b) => b.luc - a.luc))];
-    const rac = [...this.rac.values()].filter((x) => this.ngan.has(x.muc)).sort((a, b) => b.xoa_luc - a.xoa_luc).map((x) => ({ ...x.mon, muc: x.muc, nguon: 'rieng', anh: existsSync(this.r(x.mon.ma, 'anh.png')) ? `/anh-rac/${x.mon.ma}.png` : null, tieng: undefined, xoa_luc: x.xoa_luc, con_ngay: Math.max(1, Math.ceil(NGAY_GIU - (Date.now() - x.xoa_luc) / NGAY)) }));
+    const rac = [...this.rac.values()].filter((x) => this.ngan.has(x.muc)).sort((a, b) => b.xoa_luc - a.xoa_luc).map((x) => ({ ...x.mon, muc: x.muc, nguon: 'rieng', anh: existsSync(this.r(x.mon.ma, 'anh.png')) ? `/anh-rac/${x.mon.ma}.png` : null, tieng: undefined, anh_trong: undefined, xoa_luc: x.xoa_luc, con_ngay: Math.max(1, Math.ceil(NGAY_GIU - (Date.now() - x.xoa_luc) / NGAY)) }));
     return { muc: [...this.ngan.values()].map(({ ma, ten }) => ({ ma, ten })), mon, rac, gioi_han: { mb: NANG_NHAT / 1048576, duoi: [...DUOI_3D, 'zip', ...DUOI_ANH, 'ntv'], cach: CACH } };
   }
   anh(ma) { return this.ds.has(ma) ? this.d(ma, 'anh.png') : null; }
