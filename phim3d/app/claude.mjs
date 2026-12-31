@@ -78,6 +78,13 @@ export function thamSoGoiY({ help, model }) {
     ...(co('--restricted') ? ['--restricted'] : []), ...(co('--strict-mcp-config') ? ['--strict-mcp-config'] : []), ...(co('--tools') ? ['--tools', ''] : []), ...(chon ? ['--model', chon] : [])];
 }
 
+/** Xem ảnh rồi trả lời bằng chữ: chỉ đọc được ảnh trong thư mục con anh/ của nơi đang chạy, không ghi, không chạy lệnh. */
+export function thamSoXemAnh({ help, model }) {
+  const ts = thamSoGoiY({ help, model }), co = (c) => new RegExp(`(^|\\s)${c}(?![\\w-])`, 'm').test(help);
+  for (const c of ['--allowedTools', '--permission-mode', '--tools']) if (!co(c)) throw new SaiYeuCau(`Bản Claude Code trên máy đã cũ (thiếu ${c}). Mở mục Cài đặt, bấm Cập nhật Claude Code (hoặc ở cửa sổ lệnh, gõ: claude update)`);
+  ts.splice(ts.indexOf('--tools'), 2, '--tools', 'Read', '--allowedTools', 'Read(./anh/**)'); return ts;
+}
+
 const ten = (p) => String(p ?? '').split(/[\\/]/).pop();
 
 /** Đổi một sự kiện stream-json thành { phien, buoc, ketQua } dễ hiểu; bỏ qua thứ không cần. */
