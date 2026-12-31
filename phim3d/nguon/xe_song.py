@@ -1,0 +1,1128 @@
+"""Gia đình xe biết nói: 6 xe nguyên bản. Mắt = đèn pha, miệng = cản trước có hàm bản lề.
+
+    from xe_song import XE, dung
+    goc = dung('bac_buyt', col); goc['ham'] = .6; goc.update_tag()
+
+Hướng tới -Y, mét. Thuộc tính trên gốc (keyframe được, driver tự nối):
+  quang_duong mét (+ = tiến)   lai rad (+ = rẽ về +X, tức bên TRÁI xe)   nhun m
+  nghieng rad (+ = ngả về +X)  chui rad (+ = chúi mũi)
+  ham 0..1  cuoi -1..1  tron 0..1  nham_mat 0..1  may -1..1  nhin_x (+ = +X)  nhin_z  sang 0..1
+  ben_ut có thêm 'ben' 0..1 (nâng thùng).
+'<ten>_GHE' (con của thân) = chỗ đặt nhân vật; ['co'] = tỉ lệ nên dùng (1 = đế rộng 1.6 m).
+"""
+import bpy, math, os, sys
+import numpy as np
+from mathutils import Matrix, Vector
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from chung import *
+from skimage.measure import marching_cubes
+
+pi = math.pi
+A = lambda *a: np.array(a, float)
+
+# ───────────────────────── SDF (mọi hàm nhận mảng broadcast) ─────────────────────────
+def smin(a, b, k):
+    h = np.maximum(k - np.abs(a - b), 0) / k
+    return np.minimum(a, b) - h * h * k * .25
+def smax(a, b, k): return -smin(-a, -b, k)
+def hop3(x, y, z, c, h, r):
+    q = [np.abs(v - m) - (s - r) for v, m, s in zip((x, y, z), c, h)]
+    ngoai = np.sqrt(sum(np.maximum(v, 0) ** 2 for v in q))
+    return ngoai + np.minimum(np.maximum(np.maximum(q[0], q[1]), q[2]), 0) - r
+def hop2(u, v, cu, cv, hu, hv, r):
+    a, b = np.abs(u - cu) - (hu - r), np.abs(v - cv) - (hv - r)
+    return np.sqrt(np.maximum(a, 0) ** 2 + np.maximum(b, 0) ** 2) + np.minimum(np.maximum(a, b), 0) - r
+def elip(x, y, z, c, r):
+    p = [(v - m) / s for v, m, s in zip((x, y, z), c, r)]
+    k0 = np.sqrt(sum(v * v for v in p))
+    k1 = np.sqrt(sum((v / s) ** 2 for v, s in zip(p, r)))
+    return k0 * (k0 - 1) / np.maximum(k1, 1e-6)
+def tru_x(y, z, cy, cz, r): return np.sqrt((y - cy) ** 2 + (z - cz) ** 2) - r
+def bo_goc(P, r):
+    """Bo các góc đa giác. r: số hoặc danh sách."""
+    P = np.asarray(P, float); n = len(P); r = np.broadcast_to(r, n); ra = []
+    for i in range(n):
+        p, a, b = P[i], P[i - 1], P[(i + 1) % n]
+        la, lb = np.linalg.norm(a - p), np.linalg.norm(b - p)
+        d = min(r[i], la * .49, lb * .49)
+        if d < 1e-4: ra.append(p); continue
+        pa, pb = p + (a - p) / la * d, p + (b - p) / lb * d
+        for t in np.linspace(0, 1, 7): ra.append((1 - t) ** 2 * pa + 2 * t * (1 - t) * p + t * t * pb)
+    return np.array(ra)
+def da_giac(P, r=0):
+    P = bo_goc(P, r)
+    def f(u, v):
+        d, s = None, None
+        for i in range(len(P)):
+            a, b = P[i], P[i - 1]
+            e = b - a; wu, wv = u - a[0], v - a[1]
+            t = np.clip((wu * e[0] + wv * e[1]) / max(e @ e, 1e-12), 0, 1)
+            dd = (wu - e[0] * t) ** 2 + (wv - e[1] * t) ** 2
+            c1, c2, c3 = v >= a[1], v < b[1], e[0] * wv > e[1] * wu
+            lat = (c1 & c2 & c3) | (~c1 & ~c2 & ~c3)
+            d = dd if d is None else np.minimum(d, dd)
+            s = lat if s is None else s ^ lat
+        return np.where(s, -1, 1) * np.sqrt(d)
+    return f
+
+def tia(f, o, huong, xa=9., buoc=110):
+    """Dò tia tới mặt f. o: Nx3. Tia trượt: dừng ở chỗ gần mặt nhất."""
+    o = np.asarray(o, float); h = np.asarray(huong, float)
+    t = np.zeros(len(o)); tot = np.full(len(o), 9e9); tt = t.copy()
+    for _ in range(buoc):
+        p = o + t[:, None] * h
+        d = f(p[:, 0], p[:, 1], p[:, 2])
+        m = d < tot - 1e-5
+        tot = np.where(m, d, tot); tt = np.where(m, t, tt)
+        t = np.minimum(t + np.where(np.abs(d) < 5e-4, 0, d * .85), xa)
+    return o + tt[:, None] * h
+
+# ───────────────────────── Hình cơ bản: trả (đỉnh, mặt) ─────────────────────────
+def luoi_vong(V, kin_u=False, nap=(False, False)):
+    """V: (nu, nv, 3), v luôn khép vòng."""
+    nu, nv = V.shape[:2]; v = V.reshape(-1, 3); m = []
+    for i in range(nu if kin_u else nu - 1):
+        a, b = i * nv, ((i + 1) % nu) * nv
+        for j in range(nv):
+            k = (j + 1) % nv
+            m.append((a + j, a + k, b + k, b + j))
+    if nap[0]: m.append(tuple(range(nv))[::-1])
+    if nap[1]: m.append(tuple(range((nu - 1) * nv, nu * nv)))
+    return v, m
+def tien(P, n=32, truc='x'):
+    """Tiện tròn: P = [(bán kính, dọc trục)]."""
+    P = np.asarray(P, float); a = np.linspace(0, 2 * pi, n, endpoint=False)
+    r, t = P[:, 0, None], P[:, 1, None] * np.ones(n)
+    V = np.stack([t, r * np.cos(a), r * np.sin(a)], -1)
+    if truc == 'y': V = V[..., [2, 0, 1]]
+    if truc == 'z': V = V[..., [1, 2, 0]]
+    v, m = luoi_vong(V, nap=(P[0, 0] > 1e-6, P[-1, 0] > 1e-6))
+    return v, [f[::-1] for f in m]
+def quet(P, td, len_=(0, 0, 1), kin=False, bo=None):
+    """Quét tiết diện td (Nx2: ngang, đứng) dọc đường P; bo = bán kính bo tròn hai đầu."""
+    P = np.asarray(P, float); td = np.asarray(td, float); n = len(P)
+    T = np.roll(P, -1, 0) - np.roll(P, 1, 0)
+    if not kin: T[0], T[-1] = P[1] - P[0], P[-1] - P[-2]
+    T /= np.linalg.norm(T, axis=1)[:, None] + 1e-12
+    U = np.zeros_like(P); u = A(*len_)
+    for i in range(n):
+        w = (A(*len_) if len_ != (0, 0, 0) else u); w = w - T[i] * (w @ T[i])
+        if np.linalg.norm(w) < .15: w = u - T[i] * (u @ T[i])
+        u = w / (np.linalg.norm(w) + 1e-12); U[i] = u
+    S = np.cross(T, U); tl = np.ones(n)
+    if bo and not kin:
+        g = np.array([0, .35, .65, .88]); q = np.sqrt(1 - (1 - g) ** 2); q[0] = .08
+        P = np.vstack([P[0] - T[0] * bo * (1 - g)[:, None], P, P[-1] + T[-1] * bo * (1 - g)[::-1, None]])
+        S = np.vstack([np.repeat(S[:1], 4, 0), S, np.repeat(S[-1:], 4, 0)])
+        U = np.vstack([np.repeat(U[:1], 4, 0), U, np.repeat(U[-1:], 4, 0)])
+        tl = np.concatenate([q, tl, q[::-1]])
+    V = P[:, None] + tl[:, None, None] * (S[:, None] * td[None, :, :1] + U[:, None] * td[None, :, 1:])
+    v, m = luoi_vong(V, kin, (not kin, not kin))
+    return v, [f[::-1] for f in m]
+def tron_td(r, n=10, r2=None):
+    a = np.linspace(0, 2 * pi, n, endpoint=False)
+    return np.stack([np.cos(a) * r, np.sin(a) * (r2 or r)], 1)
+def vuong_td(a, b, r):
+    return bo_goc([(-a, -b), (a, -b), (a, b), (-a, b)], r * 1.4)[::2]
+def ong(P, r, kin=False, n=10): return quet(P, tron_td(r, n), (0, 0, 0) if False else (.03, .02, 1), kin, None if kin else r)
+def cong(P, n=24):
+    """Catmull-Rom qua các điểm."""
+    P = np.asarray(P, float); Q = np.vstack([2 * P[0] - P[1], P, 2 * P[-1] - P[-2]]); ra = []
+    k = len(P) - 1
+    for t in np.linspace(0, k, n):
+        i = min(int(t), k - 1); u = t - i; a, b, c, d = Q[i:i + 4]
+        ra.append(.5 * (2 * b + (c - a) * u + (2 * a - 5 * b + 4 * c - d) * u * u + (3 * b - a - 3 * c + d) * u ** 3))
+    return np.array(ra)
+def hop(h, r, c=(0, 0, 0), k=3):
+    """Hộp bo cạnh, nửa kích thước h."""
+    h = A(*h); r = min(r, h.min() * .999); vs, ms, o = [], [], 0
+    s = np.linspace(0, 1, k + 1)
+    ax = [np.concatenate([-H + r * s, H - r * s[::-1]]) for H in h]
+    for d in range(3):
+        a, b = (d + 1) % 3, (d + 2) % 3
+        for sg in (-1, 1):
+            U, V = np.meshgrid(ax[a], ax[b], indexing='ij'); q = np.zeros((*U.shape, 3))
+            q[..., a], q[..., b], q[..., d] = U, V, sg * h[d]
+            nu, nv = U.shape; I = np.arange(nu * nv).reshape(nu, nv) + o
+            f = np.stack([I[:-1, :-1], I[1:, :-1], I[1:, 1:], I[:-1, 1:]], -1).reshape(-1, 4)
+            ms.append(f if sg > 0 else f[:, ::-1]); vs.append(q.reshape(-1, 3)); o += nu * nv
+    q = np.vstack(vs); c0 = np.clip(q, -(h - r), h - r); e = q - c0
+    q = c0 + r * e / (np.linalg.norm(e, axis=1)[:, None] + 1e-12)
+    _, i, inv = np.unique(np.round(q, 5), axis=0, return_index=True, return_inverse=True)
+    return q[i] + A(*c), [tuple(f) for f in inv.ravel()[np.vstack(ms)]]
+def cau(r, c=(0, 0, 0), n=24, duoi=0., tren=pi):
+    """Cầu/chỏm trục Z; r có thể là 3 bán kính; duoi..tren = góc từ cực trên."""
+    r = np.broadcast_to(r, 3); t = np.linspace(duoi, tren, max(4, int(n * (tren - duoi) / pi)))
+    v, m = tien([(max(math.sin(k), 1e-7), math.cos(k)) for k in t], n, 'z')
+    return v * r + A(*c), [f[::-1] for f in m]
+def bien(g, R=None, T=(0, 0, 0)):
+    v = np.asarray(g[0], float)
+    if R is not None: v = v @ np.array(R).T
+    return v + A(*T), g[1]
+def quay(x=0, y=0, z=0):
+    return np.array((Matrix.Rotation(z, 3, 'Z') @ Matrix.Rotation(y, 3, 'Y') @ Matrix.Rotation(x, 3, 'X')))
+def guong_x(g): return np.asarray(g[0]) * A(-1, 1, 1), [tuple(f)[::-1] for f in g[1]]
+
+class Gom:
+    """Gom nhiều mảnh thành một mesh nhiều vật liệu."""
+    def __init__(s): s.v, s.f, s.i, s.vl, s.o = [], [], [], [], 0
+    def them(s, g, vl, doi=False):
+        if vl not in s.vl: s.vl.append(vl)
+        for q in ([g, guong_x(g)] if doi else [g]):
+            s.v.append(np.asarray(q[0])); s.f += [tuple(int(k) + s.o for k in f) for f in q[1]]
+            s.i += [s.vl.index(vl)] * len(q[1]); s.o += len(q[0])
+    def xong(s, ten, col, cha, goc=(0, 0, 0), sac=40):
+        m = mesh(ten, np.vstack(s.v) - A(*goc), s.f, s.vl, s.i)
+        if sac: m.set_sharp_from_angle(angle=math.radians(sac))
+        return vat_the(ten, m, col, cha)
+
+# ───────────────────────── Vật liệu ─────────────────────────
+def _nut(m):
+    n, l = m.node_tree.nodes, m.node_tree.links
+    def toan(op, a, b=0., c=0.):
+        k = n.new('ShaderNodeMath'); k.operation = op
+        for i, v in enumerate((a, b, c)):
+            if hasattr(v, 'links'): l.new(v, k.inputs[i])
+            else: k.inputs[i].default_value = v
+        return k.outputs[0]
+    def tron(f, a, b, mau=True):
+        k = n.new('ShaderNodeMix'); k.data_type = 'RGBA' if mau else 'FLOAT'; o = 6 if mau else 2
+        for i, v in ((0, f), (o, a), (o + 1, b)):
+            if hasattr(v, 'links'): l.new(v, k.inputs[i])
+            else: k.inputs[i].default_value = (*v[:3], 1) if (mau and i) else v
+        return k.outputs[2 if mau else 0]
+    return n, l, toan, tron
+def son_xe(ten, mau, lop, bui=(.25, .75), nham=.22):
+    """Sơn bóng nhiều lớp; mỗi lớp là một thuộc tính khoảng cách 'd<i>' trên đỉnh nên mép luôn sắc.
+    lop: dict(f, mau, nham, kim, bong, vien=(rộng, màu, kim), khe=nửa bề rộng)"""
+    m = bpy.data.materials.new(ten); m.use_nodes = True
+    n, l, T, X = _nut(m); b = n['Principled BSDF']
+    m.diffuse_color = (*mau, 1)
+    tc = n.new('ShaderNodeTexCoord').outputs['Object']
+    def nhieu(s, d=5):
+        k = n.new('ShaderNodeTexNoise'); k.inputs['Scale'].default_value = s; k.inputs['Detail'].default_value = d
+        l.new(tc, k.inputs['Vector']); return k.outputs[0]
+    n1, n2 = nhieu(2.3), nhieu(38, 3)
+    c = X(T('MULTIPLY', T('SUBTRACT', n1, .35), .7), tuple(v * .86 for v in mau), tuple(min(1, v * 1.06) for v in mau))
+    r = T('ADD', nham - .07, T('MULTIPLY', n1, .2)); k = 0.; bg = 1.
+    cao = None
+    for i, L in enumerate(lop):
+        a = n.new('ShaderNodeAttribute'); a.attribute_name = f'd{i}'; d = a.outputs['Fac']
+        if 'khe' in L:
+            t = T('LESS_THAN', T('ABSOLUTE', d), L['khe'])
+            c = X(t, c, L.get('mau', (.012, .012, .014))); r = X(t, r, L.get('nham', .6), False)
+            k = X(t, k, L.get('kim', 0.), False); bg = X(t, bg, L.get('bong', 0.), False)
+            continue
+        if 'vien' in L:
+            w, vm, vk = L['vien']; t = T('LESS_THAN', d, w)
+            c = X(t, c, vm); r = X(t, r, .14 if vk else .5, False); k = X(t, k, vk, False); bg = X(t, bg, 0., False)
+            q = T('MULTIPLY', T('SUBTRACT', 1., T('ABSOLUTE', T('DIVIDE', T('SUBTRACT', d, w / 2), w / 2))), 1.)
+            q = T('SQRT', T('MAXIMUM', q, 0.)); cao = q if cao is None else T('ADD', cao, q)
+        t = T('LESS_THAN', d, 0.)
+        lm = L['mau']
+        if L.get('kinh'):
+            z = n.new('ShaderNodeSeparateXYZ'); l.new(tc, z.inputs[0])
+            lm = X(T('MULTIPLY', n1, .9), lm, tuple(min(1, v * 2.6 + .01) for v in lm))
+        c = X(t, c, lm); r = X(t, r, L.get('nham', nham), False)
+        k = X(t, k, L.get('kim', 0.), False); bg = X(t, bg, L.get('bong', 1.), False)
+    # bụi đường bám phần thấp
+    s = n.new('ShaderNodeSeparateXYZ'); l.new(tc, s.inputs[0])
+    f = n.new('ShaderNodeMapRange'); l.new(s.outputs[2], f.inputs[0])
+    f.inputs[1].default_value, f.inputs[2].default_value, f.inputs[3].default_value, f.inputs[4].default_value = bui[0], bui[1], .75, 0
+    g = T('MULTIPLY', f.outputs[0], T('MINIMUM', 1., T('MAXIMUM', 0., T('MULTIPLY', T('SUBTRACT', n1, .32), 2.6))))
+    c = X(g, c, (.30, .215, .13)); r = X(g, r, .75, False); bg = X(g, bg, .1, False)
+    l.new(c, b.inputs['Base Color']); l.new(r, b.inputs['Roughness'])
+    for v, ten_ in ((k, 'Metallic'), (bg, 'Coat Weight')):
+        if hasattr(v, 'links'): l.new(v, b.inputs[ten_])
+        else: b.inputs[ten_].default_value = v
+    b.inputs['Coat Roughness'].default_value = .06
+    if cao is not None:
+        bp = n.new('ShaderNodeBump'); bp.inputs['Strength'].default_value = .8; bp.inputs['Distance'].default_value = .012
+        l.new(cao, bp.inputs['Height']); l.new(bp.outputs[0], b.inputs['Normal'])
+    return m
+def vl_mat(ten, mong):
+    """Nhãn cầu-đèn pha: con ngươi, mống phát sáng, chóa đèn có khía."""
+    m = bpy.data.materials.new(ten); m.use_nodes = True
+    n, l, T, X = _nut(m); b = n['Principled BSDF']
+    tc = n.new('ShaderNodeTexCoord').outputs['Object']
+    vm = n.new('ShaderNodeVectorMath'); vm.operation = 'NORMALIZE'; l.new(tc, vm.inputs[0])
+    s = n.new('ShaderNodeSeparateXYZ'); l.new(vm.outputs[0], s.inputs[0])
+    g = T('ARCCOSINE', T('MULTIPLY', s.outputs[1], -1.)); q = T('ARCTAN2', s.outputs[2], s.outputs[0])
+    tia_ = T('MULTIPLY_ADD', T('SINE', T('MULTIPLY', q, 34.)), .5, .5)
+    khia = T('MULTIPLY_ADD', T('SINE', T('MULTIPLY', q, 48.)), .5, .5)
+    trang = X(khia, (.80, .79, .74), (.92, .91, .87))
+    t = T('DIVIDE', T('SUBTRACT', g, .27), .34)
+    sg = tuple(min(1, v * 1.5 + .22) for v in mong); dam = tuple(v * .45 for v in mong)
+    ir = X(T('MULTIPLY', T('SUBTRACT', 1., t), .9), mong, sg)
+    ir = X(T('MULTIPLY', tia_, .28), ir, dam)
+    c = X(T('LESS_THAN', g, .66), trang, tuple(v * .22 for v in mong))
+    c = X(T('LESS_THAN', g, .60), c, ir)
+    c = X(T('LESS_THAN', g, .30), c, (.004, .004, .006))
+    l.new(c, b.inputs['Base Color']); l.new(c, b.inputs['Emission Color'])
+    e = X(T('LESS_THAN', g, .60), .22, 1.3, False); e = X(T('LESS_THAN', g, .30), e, 0., False)
+    sang = n.new('ShaderNodeValue'); sang.name = 'SANG'; sang.outputs[0].default_value = .5
+    l.new(T('MULTIPLY', e, sang.outputs[0]), b.inputs['Emission Strength'])
+    b.inputs['Roughness'].default_value = .12; b.inputs['Coat Weight'].default_value = 1; b.inputs['Coat Roughness'].default_value = .02
+    return m
+def vl_den(ten, mau, manh):
+    m = bpy.data.materials.new(ten); m.use_nodes = True
+    n, l, T, X = _nut(m); b = n['Principled BSDF']
+    b.inputs['Base Color'].default_value = (*mau, 1); b.inputs['Emission Color'].default_value = (*mau, 1)
+    b.inputs['Roughness'].default_value = .1; b.inputs['Coat Weight'].default_value = 1
+    s = n.new('ShaderNodeValue'); s.name = 'SANG'; s.outputs[0].default_value = .5
+    l.new(T('MULTIPLY', s.outputs[0], manh), b.inputs['Emission Strength'])
+    m.diffuse_color = (*mau, 1)
+    return m
+def vl_kinh(ten, mau=(.75, .85, .9)):
+    m = bpy.data.materials.new(ten); m.use_nodes = True
+    n, l, T, X = _nut(m); n.remove(n['Principled BSDF'])
+    fr = n.new('ShaderNodeFresnel'); fr.inputs[0].default_value = 1.5
+    a, g, x = n.new('ShaderNodeBsdfTransparent'), n.new('ShaderNodeBsdfGlossy'), n.new('ShaderNodeMixShader')
+    a.inputs[0].default_value = (*mau, 1); g.inputs['Roughness'].default_value = .03
+    l.new(T('MINIMUM', 1., T('ADD', fr.outputs[0], .04)), x.inputs[0]); l.new(a.outputs[0], x.inputs[1]); l.new(g.outputs[0], x.inputs[2])
+    l.new(x.outputs[0], n['Material Output'].inputs[0])
+    return m
+
+# ───────────────────────── Khung chung của một xe ─────────────────────────
+THUOC_TINH = dict(  # tên: (mặc định, min, max, mô tả)
+    quang_duong=(0., -1e5, 1e5, 'mét đã đi, + = tiến'), lai=(0., -.55, .55, 'góc lái rad, + = về +X (trái xe)'),
+    nhun=(0., -.12, .15, 'nhún thân, m'), nghieng=(0., -.2, .2, 'nghiêng thân rad, + = về +X'),
+    chui=(0., -.12, .12, 'chúi mũi rad'), ham=(0., 0., 1., 'há hàm'), cuoi=(.5, -1., 1., 'buồn..cười'),
+    tron=(0., 0., 1., 'miệng tròn O/U'), nham_mat=(0., 0., 1., 'chớp mắt'), may=(.1, -1., 1., 'mày giận..ngạc nhiên'),
+    nhin_x=(0., -1., 1., 'nhìn ngang, + = +X'), nhin_z=(0., -1., 1., 'nhìn dọc'), sang=(.5, 0., 1., 'độ sáng đèn; >.5 bật đèn rọi'))
+
+class Xe:
+    def __init__(s, ten, col, them=None):
+        s.ten = ten; s.col = bo_suu_tap(ten + '_XE', col)
+        g = bpy.data.objects.new(ten + '_GOC', None); s.col.objects.link(g); g.empty_display_size = .5; s.goc = g
+        for k, (d, a, b, mo) in {**THUOC_TINH, **(them or {})}.items():
+            g[k] = float(d); g.id_properties_ui(k).update(default=d, min=a, max=b, soft_min=a, soft_max=b, description=mo)
+        s.tam = .5
+        s.than = s.rong('THAN', g, (0, 0, s.tam))
+        s.dk(s.than, 'location', f'{s.tam}+a', 2, a='nhun')
+        s.dk(s.than, 'rotation_euler', 'a', 0, a='chui'); s.dk(s.than, 'rotation_euler', 'a', 1, a='nghieng')
+        s.g, s.gh, s.g0 = Gom(), Gom(), Gom()   # chi tiết gắn thân / gắn hàm / gắn gầm
+        s.vl = {}; s.den_vl = []; s.lop = []
+    def rong(s, t, cha, vt=(0, 0, 0), co=.15):
+        o = vat_the(f'{s.ten}_{t}', None, s.col, cha, vt); o.empty_display_size = co; return o
+    def dk(s, o, duong, bt, i=-1, **bien_):
+        fc = o.driver_add(duong, i) if i >= 0 else o.driver_add(duong)
+        for md in list(fc.modifiers): fc.modifiers.remove(md)
+        d = fc.driver; d.type = 'SCRIPTED'
+        for k, p in bien_.items():
+            v = d.variables.new(); v.name = k; v.type = 'SINGLE_PROP'
+            v.targets[0].id = s.goc; v.targets[0].data_path = f'["{p}"]'
+        d.expression = bt
+    def M(s, k, *a, **kw):
+        """Vật liệu theo tên; có bảng dựng sẵn."""
+        if k in s.vl: return s.vl[k]
+        t = f'{s.ten}_{k}'
+        ban = dict(crom=dict(mau=(.78, .79, .80), nham=.13, kim_loai=1, lem=.12), thep=dict(mau=(.42, .43, .45), nham=.38, kim_loai=1, lem=.3),
+            cao_su=dict(mau=(.022, .022, .024), nham=.72, lem=.3), nhua=dict(mau=(.035, .036, .04), nham=.45),
+            rang=dict(mau=(.86, .84, .77), nham=.22, phu_bong=.6), loi=dict(mau=(.55, .12, .13), nham=.3, phu_bong=.5),
+            luoi=dict(mau=(.72, .16, .18), nham=.34, phu_bong=.5, go=.25, ti_le_go=30), hong=dict(mau=(.16, .012, .018), nham=.5),
+            gam=dict(mau=(.03, .031, .034), nham=.7, kim_loai=.3, lem=.4), dong=dict(mau=(.80, .50, .16), nham=.2, kim_loai=1, lem=.15))
+        if k == 'kinh': m = vl_kinh(t)
+        elif k.startswith('den'): m = vl_den(t, *a); s.den_vl.append(m)
+        else: m = vat_lieu(t, **(kw or ban[k]))
+        s.vl[k] = m; return m
+    # ---- vỏ SDF
+    def khoi(s, t, f, lo, hi, vx, cha, vl, lop=(), dinh=None, goc=(0, 0, 0)):
+        ax = [np.arange(a - 2 * vx, b + 2.01 * vx, vx, dtype='f4') for a, b in zip(lo, hi)]
+        x, y, z = ax[0][:, None, None], ax[1][None, :, None], ax[2][None, None, :]
+        V = np.broadcast_to(f(x, y, z), [len(a) for a in ax]).astype('f4')
+        v, m, _, _ = marching_cubes(V, 0., spacing=(vx,) * 3, gradient_direction='ascent')
+        v = v + A(*[a[0] for a in ax])
+        me = mesh(f'{s.ten}_{t}', v, m[:0], [vl])
+        me.clear_geometry(); me.from_pydata(v.tolist(), [], m.tolist())
+        if dinh and len(v) > dinh:
+            o = bpy.data.objects.new('tam', me); bpy.context.scene.collection.objects.link(o)
+            d = o.modifiers.new('d', 'DECIMATE'); d.ratio = dinh / len(v)
+            bpy.context.view_layer.update()
+            m2 = bpy.data.meshes.new_from_object(o.evaluated_get(bpy.context.evaluated_depsgraph_get()))
+            bpy.data.objects.remove(o); bpy.data.meshes.remove(me); me = m2; me.name = f'{s.ten}_{t}'
+        if not me.materials: me.materials.append(vl)
+        n = len(me.vertices); p = np.empty(n * 3, 'f4'); me.vertices.foreach_get('co', p); p = p.reshape(-1, 3).astype(float)
+        X_ = [p[:, i] for i in range(3)]; e = vx * .45; N = np.zeros((n, 3))
+        for i in range(3):
+            a, b = list(X_), list(X_); a[i] = a[i] + e; b[i] = b[i] - e; N[:, i] = f(*a) - f(*b)
+        N /= np.linalg.norm(N, axis=1)[:, None] + 1e-9
+        q = me.polygons[len(me.polygons) // 3]; d = sum(np.dot(np.array(q.normal), N[k]) for k in q.vertices)
+        if d < 0: me.flip_normals()
+        for i, L in enumerate(lop):
+            at = me.attributes.new(f'd{i}', 'FLOAT', 'POINT')
+            at.data.foreach_set('value', np.broadcast_to(L['f'](*X_), n).astype('f4'))
+        if any(goc): me.vertices.foreach_set('co', (p - A(*goc)).astype('f4').ravel())
+        me.polygons.foreach_set('use_smooth', np.ones(len(me.polygons), bool)); me.update()
+        me.normals_split_custom_set_from_vertices(N.tolist())
+        return vat_the(f'{s.ten}_{t}', me, s.col, cha)
+    # ---- chiếu điểm lên vỏ
+    def truoc(s, x, z, ra=0.):
+        x, z = np.broadcast_arrays(np.asarray(x, float), np.asarray(z, float)); sh = x.shape
+        p = tia(s.f0, np.stack([x.ravel(), np.full(x.size, s.lo[1] - .3), z.ravel()], 1), (0, 1, 0), 2.6)
+        p[:, 1] -= ra; return p.reshape(*sh, 3)
+    def hong_(s, y, z, ra=0.):
+        y, z = np.broadcast_arrays(np.asarray(y, float), np.asarray(z, float)); sh = y.shape
+        p = tia(s.f0, np.stack([np.full(y.size, s.hi[0] + .3), y.ravel(), z.ravel()], 1), (-1, 0, 0), s.hi[0] + .2)
+        p[:, 0] += ra; return p.reshape(*sh, 3)
+    def tren(s, x, y, ra=0.):
+        x, y = np.broadcast_arrays(np.asarray(x, float), np.asarray(y, float)); sh = x.shape
+        p = tia(s.f0, np.stack([x.ravel(), y.ravel(), np.full(x.size, s.hi[2] + .3)], 1), (0, 0, -1), s.hi[2])
+        p[:, 2] += ra; return p.reshape(*sh, 3)
+
+    # ---- MIỆNG
+    def mieng(s, z, W, H, sau=.4, ha=.2, day=.0, rong=None, ban_le=1.1, bulge=.03, lip=.05, mau=(.9, .85, .7), mau_moi=None,
+              rang=(9, 8), rang_duoi=1., cui=.0, can=None):
+        """z,W,H: tâm, nửa rộng, nửa cao; sau: sâu khoang; ha: độ hạ hàm; can=dict(rong,cao,day,z,vl)"""
+        yF = float(s.truoc(0., z)[1]); s.yF, s.mz, s.mW, s.mH = yF, z, W, H
+        th = ha / ban_le; bl = A(0, yF + ban_le, z)
+        s.ham_e = s.rong('HAM', s.than, bl - A(0, 0, s.tam)); s.ham_g = bl
+        s.dk(s.ham_e, 'rotation_euler', f'a*{th:.5f}', 0, a='ham')
+        Wj = rong or W + .09
+        lo_ = lambda x, zz: ((np.abs(x / W) ** 3 + np.abs((zz - z) / H) ** 3 + 1e-9) ** (1 / 3) - 1) * H
+        lom = lambda x, y, zz: np.maximum(lo_(x, zz), y - (yF + sau + .05))
+        vung = lambda x, y, zz: np.maximum(np.maximum(zz - z, np.abs(x) - Wj), y - (yF + sau + .07))
+        s.khoet_mieng = lambda f, x, y, zz: smax(smax(f, -lom(x, y, zz), .025), -vung(x, y, zz), .015)
+        s.vo_ham = lambda x, y, zz: smax(smax(s.f0(x, y, zz), -(lom(x, y, zz)), .025), vung(x, y, zz) + .012, .02)
+        s.ham_hop = ((-Wj, yF - .15, s.lo[2]), (Wj, yF + sau + .1, z + .02))
+        # lưới môi
+        nphi = 104; phi = np.linspace(0, 2 * pi, nphi, endpoint=False); C, S = np.cos(phi), np.sin(phi)
+        mu = lambda v, e: np.sign(v) * np.abs(v) ** e
+        ngoai = np.stack([W * mu(C, .72), z + H * mu(S, .72)], 1)
+        ss = lambda t: np.clip(t, 0, 1) ** 2 * (3 - 2 * np.clip(t, 0, 1))
+        wo, wi = ss((-S + .02) / .3), np.where(S < 0, .3 + .7 * ss(-S / .75), .3 * (1 - ss(S / .5)))
+        def dang(cuoi=0., buon=0., tron_=0., ham=0.):
+            tr = 1 - tron_
+            w = (.64 + .19 * cuoi - .06 * buon - .05 * ham) * W * tr + tron_ * min(.36 * W, 1.0 * H)
+            hu = (.03 + .10 * cuoi + .02 * buon + .34 * ham) * H * tr + tron_ * .42 * H
+            hl = (.05 + .46 * cuoi + .02 * buon + .12 * ham) * H * tr + tron_ * .42 * H
+            goc_ = (.10 + .40 * cuoi - .62 * buon) * H * tr; z0 = (-.02 - .04 * cuoi + .28 * buon) * H * tr
+            trong = np.stack([w * C, z + z0 + goc_ * np.abs(C) ** 1.7 + np.where(S > 0, hu, hl) * S], 1)
+            n = ngoai - trong; L = np.linalg.norm(n, axis=1)[:, None]; n = n / L
+            tien_ = .06 * tron_ * (H / .16)
+            R = []
+            def vong(p, dy, wj, tuck=0):
+                P = s.truoc(p[:, 0], p[:, 1]); P[:, 1] += dy
+                if ham:
+                    t = -th * 0 + th * ham * wj; d = P - bl
+                    P = np.stack([P[:, 0], bl[1] + d[:, 1] * np.cos(t) - d[:, 2] * np.sin(t), bl[2] + d[:, 1] * np.sin(t) + d[:, 2] * np.cos(t)], 1)
+                R.append(P)
+            kq = lip * 1.35
+            nr_ = (ngoai - A(0, z)) / np.linalg.norm(ngoai - A(0, z), axis=1)[:, None]
+            vong(ngoai + nr_ * .03, .045, wo); vong(ngoai + nr_ * .004, .02, wo)
+            for t in (.03, .1, .22, .38, .55, .72, .88, 1.):   # má: từ mép ngoài tới chân môi
+                p = ngoai * (1 - t) + (trong + n * np.minimum(kq, L * .8)) * t
+                vong(p, .008 - bulge * math.sin(min(1, t * 1.6) * pi / 2) * (1 + .5 * cuoi * (np.abs(C) ** 3)) - tien_ * t, wo * (1 - t) + wi * t)
+            for a in np.linspace(0, 1, 9):                       # cuộn môi
+                q = a * pi
+                vong(trong + n * lip * .55 * (1 + math.cos(q)) , -bulge - tien_ - math.sin(q) * lip * .62 + a * lip * .7, wi)
+            k = len(R)
+            for a, dy in ((.35, .035), (.85, .045), (.95, .07), (.93, .2), (.8, 1.)):
+                vong(trong * (1 - a) + (A(0, z) + (ngoai - A(0, z)) * .97) * a, bulge * 0 + (lip * .75 if dy < .05 else 0) + (dy if dy < 1 else sau), wo * a + wi * (1 - a))
+            return np.stack(R), k
+        V0, k = dang(); nr = len(V0)
+        me = mesh(f'{s.ten}_MIENG', *(lambda g: (g[0] - A(0, 0, s.tam), [f[::-1] for f in g[1]]))(luoi_vong(V0, nap=(False, True))),
+                  [s.M('ma', mau=mau, nham=.3, phu_bong=.7, lem=.08), s.M('moi', mau=mau_moi or tuple(v * .62 for v in mau), nham=.3, phu_bong=.7), s.M('hong')],
+                  sum([[0] * nphi if i < 10 else [1] * nphi if i < k else [2] * nphi for i in range(nr - 1)], []) + [2])
+        o = vat_the(f'{s.ten}_MIENG', me, s.col, s.than); o.shape_key_add(name='Goc')
+        for t, kw, bt, bi in (('cuoi', dict(cuoi=1.), 'max(a,0)*(1-.75*b)', dict(a='cuoi', b='tron')), ('buon', dict(buon=1.), 'max(-a,0)*(1-.75*b)', dict(a='cuoi', b='tron')),
+                          ('tron', dict(tron_=1.), 'a', dict(a='tron')), ('ham', dict(ham=1.), 'a', dict(a='ham'))):
+            kb = o.shape_key_add(name=t); kb.data.foreach_set('co', (dang(**kw)[0].reshape(-1, 3) - A(0, 0, s.tam)).astype('f4').ravel())
+            s.dk(kb, 'value', bt, **bi)
+        # răng
+        def ham_rang(n, zc, h, cha, ten, lui, day_, goc_, rongr, nuou):
+            G = Gom(); xs = np.linspace(-rongr, rongr, n + 1)
+            yy = lambda x: s.truoc(x, z)[..., 1] + lui + .35 * (np.abs(x) / rongr) ** 2.4 * sau * .55
+            for i in range(n):
+                xm = (xs[i] + xs[i + 1]) / 2; r_ = (xs[i + 1] - xs[i]) / 2 * .97
+                dd = float(yy(np.array([xs[i + 1]]))[0] - yy(np.array([xs[i]]))[0]); g_ = math.atan2(dd, 2 * r_)
+                hh = h * (1 - .22 * (abs(xm) / rongr) ** 2)
+                G.them(bien(hop((r_ / math.cos(g_), day_, hh), min(r_, day_, hh) * .75), quay(z=g_), (xm, float(yy(np.array([xm]))[0]) + day_, zc + (h - hh) * nuou)), s.M('rang'))
+            xx = np.linspace(-rongr * 1.03, rongr * 1.03, 21)
+            G.them(quet(np.stack([xx, yy(xx) + day_, np.full(21, zc + nuou * h * .95)], 1), tron_td(day_ * 1.25, 10, h * .42), bo=.02), s.M('loi'))
+            o_ = G.xong(f'{s.ten}_{ten}', s.col, cha, goc_); return o_
+        lui = lip * .75 + .055
+        rt = ham_rang(rang[0], z + .26 * H, .42 * H, s.than, 'RANG_TREN', lui, .022 * W / .5, (0, 0, s.tam), .66 * W, 1)
+        s.dk(rt, 'location', f'a*{.36 * H:.4f}', 2, a='tron')
+        rd = ham_rang(rang[1], z - .60 * H, .30 * H * rang_duoi, s.ham_e, 'RANG_DUOI', lui + .012, .02 * W / .5, tuple(bl), .60 * W, -1)
+        s.dk(rd, 'location', f'-a*{.22 * H:.4f}', 2, a='tron')
+        # lưỡi
+        v, f = cau(1., n=28); v = v.copy()
+        v[:, 2] = np.where(v[:, 2] > 0, v[:, 2] * (1 - .45 * np.exp(-(v[:, 0] / .16) ** 2)), v[:, 2])
+        v = v * A(.40 * W, sau * .36, .26 * H) + A(0, 0, 0); v[:, 2] += .10 * H * ((v[:, 1] / (sau * .36)) ** 2)
+        G = Gom(); G.them((v + A(0, yF + lui + .06 + sau * .36, z - .62 * H), f), s.M('luoi'))
+        G.xong(f'{s.ten}_LUOI', s.col, s.ham_e, tuple(bl))
+        # cản = hàm dưới
+        if can:
+            xx = np.linspace(-can['rong'], can['rong'], 41); zz = can.get('z', z - H - can['cao'] - .012)
+            P = s.truoc(xx, np.full(41, zz), can.get('ra', can['day'] * .55))
+            P[:, 1] = np.minimum(P[:, 1], P[20, 1] + can.get('om', .5))
+            P[:, 1] = np.convolve(np.pad(P[:, 1], 3, 'edge'), np.ones(7) / 7, 'valid'); P[:, 2] = zz
+            s.can_P = P
+            s.gh.them(quet(P, vuong_td(can['day'], can['cao'], can.get('r', can['cao'] * .7)), bo=can['day']), can['vl'])
+
+    # ---- MẮT
+    def mat(s, x, z, R, mong=(.1, .5, .8), xoe=.12, mo=62, duoi=58, vo=None, long_mi=False, ra=.0, may_day=.085, xam=0.):
+        """R bán kính nhãn cầu; xoe: xoay hốc đèn ra ngoài; mo/duoi: góc mở mí; xam: nghiêng mí sẵn"""
+        vl_m = vl_mat(f'{s.ten}_MAT', mong); s.den_vl.append(vl_m); vo = vo or s.M('mi')
+        y = float(s.truoc(x, z)[1]) - R * (.12 + ra); s.mat_vt = (x, y, z, R)
+        v, f = cau(R, n=48); nc = mesh(f'{s.ten}_NHANCAU', v, f, [vl_m])
+        # hốc đèn
+        H_ = Gom(); a = np.linspace(-.5, 1, 9)
+        H_.them(tien([(R * 1.12, -R * .02), (R * 1.13, R * .5), (R * .6, R * 1.0), (.0001, R * 1.05)], 48, 'y'), s.M('nhua'))
+        H_.them(tien([(R * 1.30, 0), (R * 1.33, R * .3), (R * 1.28, R * .9), (R * .95, R * 1.5)], 48, 'y'), s.M('hoc', mau=(.5, .5, .5), nham=.3))
+        q = np.linspace(0, 2 * pi, 13)
+        H_.them(tien([(R * (1.215 + .125 * math.cos(t)), -R * .02 + R * .15 * math.sin(t) * -1) for t in q], 56, 'y'), s.M('crom'))
+        for i in range(4):
+            t = pi / 4 + i * pi / 2; H_.them(bien(tien([(R * .045, 0), (R * .045, -R * .03), (R * .02, -R * .045)], 8, 'y'), None, (R * 1.215 * math.cos(t), -R * .15, R * 1.215 * math.sin(t))), s.M('thep'))
+        hm = H_.xong(f'{s.ten}_HOCDEN_', s.col, None); hm_m = hm.data; bpy.data.objects.remove(hm)
+        def mi(t, sg):
+            G = Gom(); Rl = R * 1.075
+            v, f = cau(Rl, n=48, duoi=0 if sg > 0 else pi / 2, tren=pi / 2 if sg > 0 else pi); G.them((v, f), vo)
+            v2, f2 = cau(R * 1.02, n=48, duoi=0 if sg > 0 else pi / 2, tren=pi / 2 if sg > 0 else pi); G.them((v2, [k[::-1] for k in f2]), s.M('nhua'))
+            c = np.linspace(0, 2 * pi, 64, endpoint=False)
+            G.them(quet(np.stack([np.cos(c) * R * 1.05, np.sin(c) * R * 1.05, 0 * c], 1), tron_td(R * .042, 8), kin=True), s.M('crom'))
+            if long_mi and sg > 0:
+                for g in np.linspace(-.95, .95, 7):
+                    d = A(math.sin(g), -math.cos(g), 0); L = R * (.34 + .08 * math.sin(abs(g)))
+                    P = [d * R * 1.04, d * (R * 1.04 + L * .5) + A(0, 0, L * .1), d * (R * 1.04 + L) + A(0, 0, L * .42)]
+                    v3, f3 = quet(cong(P, 6), tron_td(R * .035, 6)); G.them((v3, f3), s.M('nhua'))
+            o = G.xong(t, s.col, None); d = o.data; bpy.data.objects.remove(o); return d
+        mt, md = mi(f'{s.ten}_MITREN', 1), mi(f'{s.ten}_MIDUOI', -1)
+        r = math.radians
+        for sg, tn in ((1, 'T'), (-1, 'P')):
+            e = s.rong(f'MATDEN_{tn}', s.than, (sg * x, y, z - s.tam)); e.rotation_euler = (0, 0, sg * xoe)
+            vat_the(f'{s.ten}_HOCDEN_{tn}', hm_m, s.col, e)
+            nn = vat_the(f'{s.ten}_NHANCAU_{tn}', nc, s.col, e)
+            s.dk(nn, 'rotation_euler', '-.34*a', 0, a='nhin_z'); s.dk(nn, 'rotation_euler', f'.42*a-{sg * xoe:.4f}', 2, a='nhin_x')
+            kx = r(12)
+            o = vat_the(f'{s.ten}_MITREN_{tn}', mt, s.col, e)
+            s.dk(o, 'rotation_euler', f'-(({r(mo):.4f}+{r(24):.4f}*m+.12*z)*(1-b)-{kx:.4f}*b)', 0, m='may', b='nham_mat', z='nhin_z')
+            s.dk(o, 'rotation_euler', f'{sg}*(.46*min(m,0)+.1*max(m,0)-{xam})*(1-b)', 1, m='may', b='nham_mat')
+            o = vat_the(f'{s.ten}_MIDUOI_{tn}', md, s.col, e)
+            s.dk(o, 'rotation_euler', f'({r(duoi):.4f}-.2*max(c,0)+.12*min(m,0)-.1*z)*(1-b)+{kx:.4f}*b', 0, m='may', b='nham_mat', c='cuoi', z='nhin_z')
+            # mày: lưỡi trai kim loại
+            G = Gom(); t = np.linspace(pi / 2 - 1.02, pi / 2 + 1.02, 25)
+            P = np.stack([np.cos(t) * R * 1.40, 0 * t - R * .12, np.sin(t) * R * 1.40], 1)
+            G.them(quet(P[::-1], vuong_td(R * .52, R * may_day, R * .07), len_=(0, -1, 0) if False else (0, 0, 1), bo=R * .1), vo) if False else None
+            n_, T_ = 25, vuong_td(R * may_day, R * .50, R * .08)
+            V = np.stack([np.stack([(R * 1.42 + T_[:, 0] * (.35 + .65 * math.sin((i + .5) / n_ * pi) ** .5)) * math.cos(a_), T_[:, 1] * (.5 + .5 * math.sin((i + .5) / n_ * pi) ** .5) - R * .28,
+                                     (R * 1.42 + T_[:, 0] * (.35 + .65 * math.sin((i + .5) / n_ * pi) ** .5)) * math.sin(a_)], 1) for i, a_ in enumerate(t)])
+            vv, ff = luoi_vong(V, nap=(True, True)); G.them((vv, ff), s.M('may'))
+            o = G.xong(f'{s.ten}_MAY_{tn}', s.col, e)
+            s.dk(o, 'location', f'{R * .15:.4f}*max(m,0)+{R * .06:.4f}*min(m,0)', 2, m='may')
+            s.dk(o, 'rotation_euler', f'{sg}*(.52*min(m,0)+.16*max(m,0)-{xam})', 1, m='may')
+            # đốm sáng & đèn rọi
+            dm = bpy.data.meshes.get(f'{s.ten}_DOM') or mesh(f'{s.ten}_DOM', *cau((R * .12, R * .03, R * .15), n=16), [s.M('dom', mau=(1, 1, 1), nham=.2, phat_sang=1.6)])
+            d = A(-.30, -.86, .42); d /= np.linalg.norm(d)
+            do = vat_the(f'{s.ten}_DOM_{tn}', dm, s.col, nn, d * R * 1.0); do.rotation_euler = Vector(d).to_track_quat('-Y', 'Z').to_euler()
+            L = bpy.data.lights.new(f'{s.ten}_ROI_{tn}', 'SPOT'); L.spot_size, L.spot_blend, L.color, L.shadow_soft_size = 1.1, .6, (1, .9, .7), .08
+            lo = vat_the(f'{s.ten}_ROI_{tn}', L, s.col, e, (0, -R * 1.5, 0), (r(-82), 0, 0)); s.dk(L, 'energy', 'max(a-.5,0)*1600', a='sang')
+        s.vl_hoc = s.vl['hoc']
+
+    # ---- BÁNH
+    def banh(s, t, x, y, r, w, kieu, lai=False, mau=None):
+        nm = f'{s.ten}_LOP_{r:.2f}_{w:.2f}_{kieu}'
+        me = bpy.data.meshes.get(nm)
+        if not me:
+            G = Gom(); n = 96; rm = r * .60; h = w / 2
+            pr = [(rm, -h * .80), (rm * 1.04, -h * .93), (rm + (r - rm) * .45, -h * 1.0), (rm + (r - rm) * .8, -h * .95), (r * .965, -h * .86)]
+            tr = [(-.80, 0), (-.46, 0), (-.42, 1), (-.32, 1), (-.28, 0), (.28, 0), (.32, 1), (.42, 1), (.46, 0), (.80, 0)]
+            P = pr + [(r * (1 if not g else .955), u * h) for u, g in tr] + [(a, -b) for a, b in pr[::-1]]
+            P = np.array(P); a = np.linspace(0, 2 * pi, n, endpoint=False); R_ = np.repeat(P[:, 0, None], n, 1)
+            for j in range(4, 4 + len(tr) + 2):   # gai lốp
+                lech = 0 if P[j, 1] < -h * .3 else 2 if P[j, 1] < h * .3 else 1
+                R_[j, (np.arange(n) + lech) % 4 == 0] -= r * .035
+            V = np.stack([np.repeat(P[:, 1, None], n, 1), R_ * np.cos(a), R_ * np.sin(a)], -1)
+            v, f = luoi_vong(V); G.them((v, [k[::-1] for k in f]), s.M('cao_su'))
+            sm = s.M('mam', mau=mau or (.8, .8, .8), nham=.25, phu_bong=.8, lem=.15); cr = s.M('crom')
+            G.them(tien([(rm * 1.0, -h * .8), (rm * .93, -h * .6), (rm * .93, h * .55), (rm * 1.03, h * .78), (rm * 1.05, h * .90), (rm * 1.0, h * .93), (rm * .95, h * .82), (rm * .9, h * .5)], 48), cr)
+            if kieu == 'chup':     # chụp tròn cổ điển
+                G.them(tien([(rm * .93, h * .5), (rm * .9, h * .62), (rm * .72, h * .55), (rm * .62, h * .72), (rm * .4, h * .86)], 48), sm)
+                G.them(tien([(rm * .42, h * .80), (rm * .42, h * .92), (rm * .3, h * 1.06), (0.0001, h * 1.12)], 32), cr)
+            elif kieu == 'lo':      # mâm thép đục lỗ
+                G.them(tien([(rm * .93, h * .3), (rm * .88, h * .5), (rm * .6, h * .42), (rm * .42, h * .25), (0.0001, h * .25)], 48), sm)
+                for i in range(8):
+                    q = i * pi / 4; c = A(h * .455, rm * .74 * math.cos(q), rm * .74 * math.sin(q))
+                    G.them(bien(tien([(rm * .11, -.02), (rm * .11, h * .06), (rm * .085, h * .06), (rm * .08, h * .0), (.0001, h * 0)], 14), None, c), s.M('gam'))
+                G.them(tien([(rm * .3, h * .2), (rm * .28, h * .75), (rm * .2, h * .88), (.0001, h * .9)], 24), cr)
+                for i in range(8):
+                    q = (i + .5) * pi / 4; G.them(bien(tien([(rm * .05, 0), (rm * .05, h * .2), (rm * .03, h * .25)], 6), None, (h * .27, rm * .48 * math.cos(q), rm * .48 * math.sin(q))), s.M('thep'))
+            elif kieu == 'nan':     # chong chóng: nan cong
+                G.them(tien([(rm * .93, 0), (.0001, 0)], 32), s.M('gam'))
+                for i in range(7):
+                    q = i * 2 * pi / 7; P_ = []
+                    for u in np.linspace(.16, .95, 8): P_.append((h * (.62 + .2 * (u - .5) ** 2), rm * u * math.cos(q + .75 * (u - .16)), rm * u * math.sin(q + .75 * (u - .16))))
+                    G.them(quet(P_, vuong_td(rm * .085, h * .13, h * .06), len_=(1, 0, 0)), sm)
+                G.them(tien([(rm * .24, 0), (rm * .24, h * .7), (rm * .17, h * .86), (.0001, h * .9)], 28), cr)
+            elif kieu == 'hoa':     # 5 cánh hoa
+                G.them(tien([(rm * .93, h * .1), (.0001, h * .1)], 32), s.M('gam'))
+                for i in range(5):
+                    q = i * 2 * pi / 5
+                    G.them(bien(cau((h * .28, rm * .34, rm * .25), n=20), quay(x=q), (h * .42, rm * .56 * math.cos(q), rm * .56 * math.sin(q))), sm)
+                G.them(cau((h * .45, rm * .28, rm * .28), (h * .5, 0, 0), 20), s.M('nhuy', mau=(.95, .6, .08), nham=.25, phu_bong=1))
+            o = G.xong(nm, s.col, None, sac=32); me = o.data; me.name = nm; bpy.data.objects.remove(o)
+        l = s.rong(f'LAI_{t}', s.goc, (x, y, r))
+        if lai: s.dk(l, 'rotation_euler', 'a', 2, a='lai')
+        q = s.rong(f'QUAY_{t}', l); s.dk(q, 'rotation_euler', f'a/{r}', 0, a='quang_duong')
+        vat_the(f'{s.ten}_BANH_{t}', me, s.col, q, xoay=(0, 0, 0 if x >= 0 else pi))
+        if x == 0: vat_the(f'{s.ten}_BANH_{t}b', me, s.col, q, xoay=(0, 0, pi), ti_le=(1, .995, .995))
+        return l
+    def cau_xe(s, y, r, x, day=.045):
+        s.g0.them(tien([(day, -x), (day, x)], 14), s.M('gam')); s.g0.them(cau((day * 3, day * 2.6, day * 2.6)), s.M('gam'))
+        n = len(s.g0.v)
+        for i in (n - 2, n - 1): s.g0.v[i] = s.g0.v[i] + A(0, y, r)
+
+    # ---- phụ kiện
+    def tay_nam(s, y, z, L=.09, vl='crom', doi=True, ben_=1):
+        p = s.hong_([y - L, y + L], [z, z]); P = cong([p[0], p[0] + A(.035, .01, 0), p[1] + A(.035, -.01, 0), p[1]], 14)
+        g = quet(P, vuong_td(.011, .016, .008), bo=.01)
+        s.g.them(g if ben_ > 0 else guong_x(g), s.M(vl), doi)
+    def guong_chieu(s, p, d, h=(.03, .10, .13), vl='crom', canh=None):
+        """p: gốc cần, d: vị trí mặt gương"""
+        p, d = A(*p), A(*d); s.g.them(ong(cong([p, (p + d) / 2 + A(.02, 0, .04), d], 12), .013), s.M('thep'), True)
+        hx, hw, hh = h[0], h[1], h[2]
+        s.g.them(bien(hop((hw, hx, hh), min(h) * .95), quay(z=-.25), d + A(hw * .7, 0, 0)), s.M(vl), True)
+        s.g.them(bien(hop((hw * .84, .006, hh * .84), .005), quay(z=-.25), d + A(hw * .7 + hx * .25, hx * .98, 0)), s.M('guong', mau=(.75, .82, .86), nham=.03, kim_loai=1), True)
+    def gat_nuoc(s, x0, z0, L, goc=.5, doi=True):
+        t = np.linspace(0, 1, 12); d = A(math.sin(goc), math.cos(goc))
+        for u in ([1, -1] if doi else [1]):
+            xx = u * x0 + d[0] * L * .55 * t; P = s.truoc(xx, z0 + d[1] * L * .55 * t, .028); s.g.them(ong(P, .008), s.M('nhua'))
+            m = A(u * x0 + d[0] * L * .55, z0 + d[1] * L * .55); k = np.linspace(-.5, .5, 14); e = A(math.cos(goc) * -.35 + d[0] * .8, d[1] * .8 + .1); e /= np.linalg.norm(e)
+            s.g.them(quet(s.truoc(m[0] + e[0] * L * k, m[1] + e[1] * L * k, .014), vuong_td(.007, .014, .004)), s.M('cao_su'))
+            c = s.truoc(u * x0, z0, .02); s.g.them(cau(.022, c, 12), s.M('nhua'))
+    def den_nho(s, p, r, vl, huong='y', day=.02, sg=-1, vien=True, doi=True):
+        """đèn tròn dẹt: xi nhan, đèn hậu"""
+        g = tien([(r, 0), (r, sg * day), (r * .8, sg * day * 1.8), (.0001, sg * day * 2.2)], 24, huong)
+        if sg < 0: g = (g[0], [f[::-1] for f in g[1]])
+        s.g.them(bien(g, None, p), vl, doi)
+        if vien:
+            t = np.linspace(0, 2 * pi, 28, endpoint=False); k = np.zeros((28, 3)); i, j = dict(y=(0, 2), x=(1, 2), z=(0, 1))[huong]
+            k[:, i], k[:, j] = np.cos(t) * r * 1.08, np.sin(t) * r * 1.08
+            s.g.them(quet(k + A(*p), tron_td(r * .14, 8), len_=dict(y=(0, 1, 0), x=(1, 0, 0), z=(0, 0, 1))[huong], kin=True), s.M('crom'), doi)
+    def chu(s, t, noi, co, vt, xoay, vl, cha=None, day=.006):
+        c = bpy.data.curves.new('chu', 'FONT'); c.body = noi; c.size = co; c.align_x = 'CENTER'; c.align_y = 'CENTER'; c.extrude = day; c.resolution_u = 4
+        o = bpy.data.objects.new('chu', c); bpy.context.scene.collection.objects.link(o); bpy.context.view_layer.update()
+        me = bpy.data.meshes.new_from_object(o.evaluated_get(bpy.context.evaluated_depsgraph_get())); bpy.data.objects.remove(o); bpy.data.curves.remove(c)
+        me.name = f'{s.ten}_{t}'; me.materials.clear(); me.materials.append(vl)
+        return vat_the(me.name, me, s.col, cha or s.than, A(*vt) - A(0, 0, s.tam), xoay)
+    def bien_so(s, y, z, noi, mau=(.93, .92, .86), rong=.26, cao=.085, x=0.):
+        s.g.them(hop((rong, .012, cao), .01, (x, y, z)), s.M('bien', mau=mau, nham=.4)); s.g.them(hop((rong + .018, .008, cao + .018), .008, (x, y - .008, z)), s.M('crom'))
+        s.chu('BIEN', noi, cao * 1.35, (x, y + .014, z), (pi / 2, 0, pi), s.M('muc', mau=(.03, .05, .12), nham=.5))
+    def ghe(s, vt, co, cha=None, goc_cha=None):
+        o = vat_the(f'{s.ten}_GHE', None, s.col, cha or s.than, A(*vt) - A(*(goc_cha or (0, 0, s.tam)))); o.empty_display_size = .3
+        o['co'] = float(co); s.goc['co_ghe'] = float(co); return o
+    def vo(s, mau, vx=.025, dinh=42000, **kw):
+        """Đúc thân + hàm + gom chi tiết, nối đèn."""
+        lop = s.lop; vl = son_xe(f'{s.ten}_SON', mau, lop, **kw); s.vl['son'] = vl
+        s.vl_hoc.node_tree.nodes['Principled BSDF'].inputs['Base Color'].default_value = (*mau, 1)
+        s.vl_hoc.node_tree.nodes['Principled BSDF'].inputs['Coat Weight'].default_value = 1
+        f = lambda x, y, z: s.khoet_mieng(s.f1(x, y, z), x, y, z)
+        s.khoi('VO', f, s.lo, s.hi, vx, s.than, vl, lop, dinh).location = (0, 0, -s.tam)
+        o = s.khoi('VOHAM', s.vo_ham, *s.ham_hop, .013 if s.mW < .5 else .017, s.ham_e, vl, lop, 9000, goc=tuple(s.ham_g))
+        s.xong()
+    def xong(s):
+        s.g.xong(f'{s.ten}_CHITIET', s.col, s.than, (0, 0, s.tam))
+        if s.gh.v: s.gh.xong(f'{s.ten}_CAN', s.col, s.ham_e, tuple(s.ham_g))
+        if s.g0.v: s.g0.xong(f'{s.ten}_GAM', s.col, s.goc)
+        for m in s.den_vl: s.dk(m.node_tree.nodes['SANG'].outputs[0], 'default_value', 'a', a='sang')
+
+def kinh_xe(f0, wins, sau=.022):
+    """Lõm vùng cửa kính xuống."""
+    def f(x, y, z):
+        d = f0(x, y, z); w = wins(x, y, z)
+        return smax(d, -smax(w, -(d + sau), .008), .012)
+    return f
+def nhieu_min(fs):
+    def f(*a):
+        d = fs[0](*a)
+        for g in fs[1:]: d = np.minimum(d, g(*a))
+        return d
+    return f
+KINH = dict(mau=(.018, .035, .045), nham=.04, bong=1., kinh=1)
+CROM = (.78, .79, .80)
+
+# ═════════════════════════ 1. ĐOM ĐÓM ═════════════════════════
+def dom_dom(col):
+    s = Xe('dom_dom', col); LX = (.62, .80, .03); s.lo, s.hi = (-.74, -1.08, .14), (.74, 1.26, 1.12)
+    r = .29; by = (-.60, .68); bx = .56
+    ghe_z = .60
+    def f0(x, y, z):
+        ax = np.abs(x)
+        d = elip(x, y, z, (0, -.52, .44), (.50, .50, .36))
+        d = smin(d, hop3(x, y, z, (0, .04, .40), (.50, .70, .185), .13), .12)
+        cn = smin(elip(x, y, z, (0, .72, .46), (.53, .47, .46)), 9., .01)
+        d = smin(d, cn, .07)
+        d = smax(d, -hop3(x, y, z, (0, .03, ghe_z + .5), (.8, .42, .5), .06), .07)
+        for b in by: d = smin(d, elip(ax, y, z, (.55, b, .34), (.16, .40, .35)), .07)
+        return smax(d, .19 - z, .05)
+    def f1(x, y, z):
+        d = f0(x, y, z); ax = np.abs(x)
+        for b in by: d = smax(d, -np.maximum(tru_x(y, z, b, r, r + .055), .40 - ax), .02)
+        return d
+    s.f0, s.f1 = f0, f1
+    canh = lambda x, y, z: np.maximum(elip(x, y, z, (0, .72, .46), (.545, .485, .475)), .50 - z + .25 * np.maximum(y - .5, 0))
+    cham = nhieu_min([lambda x, y, z, c=c: np.sqrt((np.abs(x) - c[0]) ** 2 + (y - c[1]) ** 2 + (z - c[2]) ** 2) - c[3]
+                      for c in ((.22, .66, .90, .095), (.40, .82, .70, .085), (.17, 1.0, .73, .07), (.42, .52, .72, .055))])
+    s.lop = [dict(f=canh, mau=(.10, .34, .05), nham=.16, vien=(.02, (.95, .72, .10), 0.)),
+             dict(f=lambda x, y, z: np.maximum(cham(x, y, z), canh(x, y, z) + .01), mau=(.98, .80, .10), nham=.2),
+             dict(f=lambda x, y, z: np.where((y > .2) & (canh(x, y, z) < .02), x, 9.), khe=.007),
+             dict(f=lambda x, y, z: np.where(z > .5, np.maximum(hop2(x, y, 0, -.60, .24, .24, .16), -9), 9.), khe=.005)]
+    CR = (.95, .90, .66)
+    s.mieng(.44, .285, .115, sau=.27, ha=.125, ban_le=.75, bulge=.02, lip=.032, mau=CR, mau_moi=(.55, .52, .12), rang=(6, 5),
+            can=dict(rong=.33, cao=.034, day=.035, z=.262, vl=s.M('crom'), om=.22))
+    s.M('mi', mau=(.42, .62, .03), nham=.25, phu_bong=1); s.M('may', mau=(.10, .34, .05), nham=.2, phu_bong=1)
+    s.mat(.265, .73, .165, mong=(.95, .50, .04), xoe=.16, mo=70, duoi=66)
+    for t, x, y in (('TT', bx, by[0]), ('TP', -bx, by[0]), ('ST', bx, by[1]), ('SP', -bx, by[1])): s.banh(t, x, y, r, .19, 'hoa', y < 0, (.97, .93, .78))
+    for y in by: s.cau_xe(y, r, .5, .03)
+    G = s.g
+    # râu đom đóm
+    db = s.M('den_duoi', (.80, 1., .18), 9.); p0 = s.tren(.11, -.60)
+    R_ = cong([p0 - A(0, 0, .02), p0 + A(.03, -.04, .20), p0 + A(.12, -.17, .37), p0 + A(.25, -.33, .40)], 22)
+    G.them(ong(R_, .0125), s.M('nhua'), True); G.them(cau(.052, R_[-1], 20), db, True); G.them(tien([(.03, 0), (.035, .02), (.02, .05)], 14, 'z') and bien(tien([(.032, 0), (.034, .015), (.018, .04)], 14, 'z'), None, p0 - A(0, 0, .015)), s.M('crom'), True)
+    # đuôi phát sáng
+    G.them(bien(cau((.20, .17, .16), n=28), None, (0, 1.16, .42)), db)
+    for i, (y, q) in enumerate(((1.125, .212), (1.205, .196), (1.275, .148))):
+        t = np.linspace(0, 2 * pi, 36, endpoint=False); G.them(quet(np.stack([np.cos(t) * q, 0 * t + y, .42 + np.sin(t) * q * .8], 1), tron_td(.011, 8), (0, 1, 0), True), s.M('nhua'))
+    # ghế, tay nắm, kính chắn thấp
+    nem = s.M('nem', mau=(.36, .15, .06), nham=.5, go=.2, ti_le_go=40)
+    G.them(hop((.38, .34, .04), .04, (0, .03, ghe_z + .015)), nem)
+    for i in (-1, 0, 1): G.them(ong([(i * .15, -.26, ghe_z + .056), (i * .15, .32, ghe_z + .056)], .006), s.M('muc2', mau=(.2, .07, .03), nham=.6))
+    G.them(ong(cong([(-.30, -.50, .76), (-.24, -.46, .92), (0, -.44, .95), (.24, -.46, .92), (.30, -.50, .76)], 30), .014), s.M('crom'))
+    v = [[(x * (1 - .18 * k), -.50 + .055 * k, .74 + .19 * k * (1 - .25 * (x / .3) ** 2)) for k in np.linspace(0, 1, 6)] for x in np.linspace(-.29, .29, 14)]
+    V = np.array(v); n1, n2 = V.shape[:2]
+    G.them((V.reshape(-1, 3), [(i * n2 + j, i * n2 + j + 1, (i + 1) * n2 + j + 1, (i + 1) * n2 + j) for i in range(n1 - 1) for j in range(n2 - 1)]), s.M('kinh'))
+    # bậc lên, xi nhan, đèn hậu
+    G.them(quet([(.535, -.24, .27), (.535, .24, .27)], vuong_td(.05, .018, .012), bo=.03), s.M('crom'), True)
+    xn = s.M('den_xn', (1., .38, .03), 1.5); dh = s.M('den_hau', (.9, .03, .02), 2.)
+    p = s.truoc(.55, .52, 0.); s.den_nho(p + A(0, .01, 0), .032, xn)
+    p = tia(f0, A((.52, 2, .55)), (0, -1, 0), 2.); s.den_nho(p[0], .04, dh, sg=1)
+    s.bien_so(.985, .235, 'ĐÓM 01', rong=.13, cao=.04) if False else None
+    s.ghe((0, .03, ghe_z + .062), .48)
+    s.vo(LX, .0135, 40000, bui=(.18, .42)); return s
+
+# ═════════════════════════ 2. LAM LAM ═════════════════════════
+def lam_lam(col):
+    s = Xe('lam_lam', col); NG = (.02, .47, .47); KEM = (.93, .86, .68); s.lo, s.hi = (-.84, -1.85, .24), (.84, 1.80, 2.0)
+    r = .26; bs = (.60, 1.00)
+    cab = da_giac([(-1.66, .30), (-1.74, .55), (-1.70, .92), (-1.50, 1.12), (-1.27, 1.72), (-1.10, 1.86), (-.36, 1.86), (-.36, .30)], [.1, .2, .25, .22, .16, .2, .04, .05])
+    def f0(x, y, z):
+        ax = np.abs(x)
+        d = smax(smax(cab(y, z), hop2(x, y, 0, -.70, .66, 1.05, .40), .14), ax - .66 + .10 * np.maximum(z - 1.0, 0) + .15 * np.maximum(.6 - z, 0), .1)
+        h = hop3(x, y, z, (0, .68, 1.17), (.72, 1.06, .74), .085)
+        rong_ = hop3(x, y, z, (0, .72, 1.20), (.64, .98, .56), .06)          # lòng thùng
+        rong_ = smin(rong_, hop3(x, y, z, (0, .68, 1.33), (1.2, .92, .31), .09), .01)   # ô thoáng hai bên
+        rong_ = smin(rong_, hop3(x, y, z, (0, 1.6, 1.20), (.48, .5, .54), .09), .01)    # cửa sau
+        h = smax(h, -rong_, .025)
+        d = smin(d, h, .03)
+        return smin(d, elip(ax, y, z, (.66, bs[1], .36), (.15, .42, .34)), .05)
+    kt = lambda x, y, z: np.maximum(hop2(x, z, 0, 1.45, .47, .235, .10), y + 1.1)
+    ks = lambda x, y, z: np.maximum(da_giac([(-1.20, 1.18), (-1.05, 1.68), (-.52, 1.68), (-.52, 1.18)], .09)(y, z), .4 - np.abs(x))
+    win = nhieu_min([kt, ks]); f0k = kinh_xe(f0, win)
+    def f1(x, y, z):
+        d = f0k(x, y, z); ax = np.abs(x)
+        d = smax(d, -np.maximum(tru_x(y, z, bs[1], r, r + .06), .42 - ax), .02)
+        return smax(d, -np.maximum(np.maximum(tru_x(y, z, -1.12, r, r + .09), ax - .27), z - .56), .02)
+    s.f0, s.f1 = f0, f1
+    cua = lambda x, y, z: np.where(np.abs(x) > .45, hop2(y, z, -.82, 1.08, .43, .68, .1), 9.)
+    s.lop = [dict(f=lambda x, y, z: np.where(y < -.36, 1.065 - z, np.minimum(1.62 - z, .0 * z + np.abs(z - .95) - .055)), mau=KEM, nham=.25, vien=(.014, CROM, 1.)),
+             dict(f=cua, khe=.006), dict(f=win, vien=(.026, (.02, .02, .02), 0.), **KINH)]
+    s.mieng(.625, .37, .125, sau=.26, ha=.165, ban_le=.95, bulge=.025, lip=.04, mau=KEM, mau_moi=(.80, .30, .20), rang=(8, 7),
+            can=dict(rong=.55, cao=.042, day=.045, z=.435, vl=s.M('crom'), om=.45))
+    s.M('mi', mau=(.02, .42, .42), nham=.25, phu_bong=1); s.M('may', mau=KEM, nham=.25, phu_bong=1)
+    s.mat(.365, .945, .185, mong=(.55, .24, .05), xoe=.12, mo=72, duoi=62)
+    s.banh('T', 0., -1.12, r, .17, 'chup', True, KEM)
+    for t, x in (('ST', bs[0]), ('SP', -bs[0])): s.banh(t, x, bs[1], r, .18, 'chup', False, KEM)
+    s.cau_xe(bs[1], r, .55, .035)
+    G = s.g; go = s.M('go', mau=(.42, .22, .09), nham=.5, lem=.45, go=.3, ti_le_go=14)
+    # càng bánh trước
+    for x in (.125, -.125): s.g0.them(ong([(x, -1.12, r), (x, -1.02, .62)], .022), s.M('thep'))
+    # băng ghế gỗ hai bên lòng thùng
+    G.them(hop((.13, .88, .025), .012, (.48, .70, .92)), go, True); G.them(hop((.62, .95, .02), .01, (0, .70, .655)), s.M('gam'))
+    # bạt cuộn & dây buộc
+    bat = s.M('bat', mau=(.80, .42, .16), nham=.85, go=.4, ti_le_go=24)
+    G.them(quet([(.735, -.18, 1.665), (.745, .68, 1.655), (.735, 1.54, 1.665)], tron_td(.052, 14), bo=.03), bat, True)
+    for y in (.02, .68, 1.34):
+        t = np.linspace(0, 2 * pi, 18, endpoint=False); G.them(quet(np.stack([.742 + np.cos(t) * .057, 0 * t + y, 1.66 + np.sin(t) * .057], 1), tron_td(.011, 6), (0, 1, 0), True), go, True)
+    # chấn song ô thoáng
+    for z in (1.10, 1.18): G.them(ong([(.695, -.2, z), (.695, 1.56, z)], .013), s.M('crom'), True)
+    # giá nóc
+    zr = 1.91
+    for z in (zr + .035, zr + .12):
+        P = bo_goc([(-.60, -.10), (.60, -.10), (.60, 1.48), (-.60, 1.48)], .16); G.them(ong(np.c_[P, np.full(len(P), z)], .016, True), s.M('crom'))
+    for x, y in ((.60, .15), (.60, .69), (.60, 1.22), (.25, -.1), (.25, 1.48)): G.them(ong([(x, y, zr - .03), (x, y, zr + .12)], .012), s.M('crom'), True)
+    for i in range(7): G.them(hop((.555, .085, .014), .009, (0, .03 + i * .22, zr + .024)), go)
+    s.guong_chieu(s.hong_(-1.27, 1.25), (.75, -1.42, 1.38), (.025, .062, .085))
+    s.gat_nuoc(.20, 1.17, .34, -.35)
+    s.tay_nam(-.50, 1.02, .055); s.tay_nam(-.50, 1.02, .055)
+    xn = s.M('den_xn', (1., .38, .03), 1.5); dh = s.M('den_hau', (.9, .03, .02), 2.)
+    s.den_nho(s.truoc(.53, .72), .036, xn); s.den_nho((.60, 1.735, .76), .045, dh, sg=1); s.den_nho((.60, 1.735, .64), .035, xn, sg=1)
+    G.them(quet([(-.66, 1.78, .48), (.66, 1.78, .48)], vuong_td(.03, .04, .02), bo=.03), s.M('crom')); G.them(hop((.45, .12, .015), .012, (0, 1.80, .53)), s.M('thep'))
+    s.bien_so(1.80, .40, 'LAM·88', rong=.15, cao=.045)
+    # biển tên trên trán cabin
+    p = s.truoc(0., 1.765); G.them(bien(hop((.30, .02, .05), .018), quay(x=-.35), p - A(0, .01, 0)), s.M('bien2', mau=(.82, .16, .12), nham=.3, phu_bong=1))
+    s.chu('TEN', 'LAM LAM', .085, p - A(0, .034, -.002), (pi / 2 - .35, 0, 0), s.M('chu', mau=KEM, nham=.4))
+    s.ghe((0, .69, zr + .040), .72)
+    s.vo(NG, .0195, 44000, bui=(.25, .6)); return s
+
+# ═════════════════════════ 3. BÁC BUÝT ═════════════════════════
+def bac_buyt(col):
+    s = Xe('bac_buyt', col); CAM = (.86, .27, .03); KEM = (.94, .87, .70); s.lo, s.hi = (-1.28, -3.42, .30), (1.28, 3.32, 2.86)
+    r = .45; bx = .95; by = (-2.05, 1.85)
+    ben = da_giac([(-3.18, .38), (-3.30, .75), (-3.24, 1.35), (-2.92, 2.42), (-2.45, 2.72), (2.55, 2.72), (3.08, 2.35), (3.20, 1.2), (3.08, .38)], [.12, .3, .4, .35, .5, .5, .5, .4, .15])
+    mt = da_giac([(-1.05, .38), (-1.15, .75), (-1.15, 1.35), (-1.04, 2.30), (-.72, 2.74), (.72, 2.74), (1.04, 2.30), (1.15, 1.35), (1.15, .75), (1.05, .38)], [.1, .2, .3, .3, .35, .35, .3, .3, .2, .1])
+    def f0(x, y, z):
+        d = smax(smax(ben(y, z), hop2(x, y, 0, -.05, 1.15, 3.28, .55), .12), mt(x, z), .12)
+        for b in by: d = smin(d, np.maximum(tru_x(y, z, b, r, r + .15), np.abs(np.abs(x) - 1.0) - .165), .06)
+        return d
+    kt = lambda x, y, z: np.maximum(hop2(np.abs(x), z, .455, 1.92, .405, .33, .13), y + 2.2)
+    ds = [(-1.62 + i * .78) for i in range(6)]
+    kb = nhieu_min([lambda x, y, z, c=c: np.maximum(hop2(y, z, c, 1.88, .325, .30, .11), .6 - np.abs(x)) for c in ds] +
+                   [lambda x, y, z: np.maximum(hop2(y, z, -2.42, 1.86, .28, .32, .12), .6 - np.abs(x)), lambda x, y, z: np.maximum(hop2(x, z, 0, 1.88, .70, .30, .14), 2.4 - y)])
+    # cửa gấp bên phải (-X)
+    win = nhieu_min([kt, kb]); f0k = kinh_xe(f0, win)
+    def f1(x, y, z):
+        d = f0k(x, y, z)
+        for b in by: d = smax(d, -np.maximum(tru_x(y, z, b, r, r + .085), .62 - np.abs(x)), .025)
+        return d
+    s.f0, s.f1 = f0, f1
+    s.lop = [dict(f=lambda x, y, z: 1.475 - z, mau=KEM, nham=.24, vien=(.022, CROM, 1.)),
+             dict(f=lambda x, y, z: np.where(y > -2.9, np.abs(z - 1.33) - .035, 9.), mau=(.36, .07, .03), nham=.25),
+             dict(f=lambda x, y, z: np.where(x < -.6, hop2(y, z, -1.26 + .86 * 0 - .0, 1.35, .40, .86, .12), 9.), khe=.009),
+             dict(f=lambda x, y, z: np.where((x < -.6) & (np.abs(z - 1.35) < .85), y + 1.26, 9.), khe=.007),
+             dict(f=win, vien=(.035, (.02, .02, .02), 0.), **KINH)]
+    s.mieng(.745, .60, .17, sau=.42, ha=.23, ban_le=1.35, bulge=.035, lip=.058, mau=(.95, .80, .56), mau_moi=(.62, .22, .10), rang=(9, 8),
+            can=dict(rong=1.06, cao=.062, day=.07, z=.488, vl=s.M('crom'), om=.62))
+    s.M('mi', mau=(.80, .24, .03), nham=.25, phu_bong=1); s.M('may', mau=(.92, .90, .84), nham=.35, phu_bong=.6)
+    s.mat(.68, 1.215, .245, mong=(.16, .36, .55), xoe=.10, mo=60, duoi=60, may_day=.12)
+    for t, x, y in (('TT', bx, by[0]), ('TP', -bx, by[0]), ('ST', bx, by[1]), ('SP', -bx, by[1])): s.banh(t, x, y, r, .28, 'chup', y < 0, KEM)
+    for y in by: s.cau_xe(y, r, .9)
+    G = s.g
+    # ria mép = nan ga-lăng cong
+    for i in range(4):
+        t = np.linspace(0, 1, 26); xx = .035 + t * (.43 - .035 * i); zz = 1.045 + .062 * (i - 1) * (1 - .35 * t) - .16 * np.sin(t * pi * .62) ** 2 * (1 - .12 * i) + .10 * t ** 4
+        tl = np.sin(np.clip(t * .93 + .07, 0, 1) * pi) ** .6
+        P = s.truoc(xx, zz, .028); td = tron_td(1., 10)
+        V = P[:, None] + np.stack([0 * td[:, 0] * tl[:, None], td[:, 0] * .030 * tl[:, None], td[:, 1] * .027 * tl[:, None]], -1)
+        v, f = luoi_vong(V, nap=(True, True)); G.them((v, [k[::-1] for k in f]), s.M('crom'), True)
+    G.them(bien(cau((.075, .05, .062), n=24), None, s.truoc(0., 1.12, .02)), s.M('dong'))       # mũi: huy hiệu tròn trơn
+    # biển tuyến
+    p = s.truoc(0., 2.42); G.them(bien(hop((.56, .06, .10), .04), quay(x=-.42), p + A(0, .01, 0)), s.M('nhua'))
+    s.chu('TUYEN', 'PHỐ – RỪNG', .135, p - A(0, .052, -.024), (pi / 2 - .42, 0, 0), s.M('den_bien', (1., .72, .25), 3.))
+    s.gat_nuoc(.40, 1.56, .56, -.45); s.guong_chieu(s.hong_(-2.86, 1.72), (1.22, -3.10, 1.90), (.04, .09, .17))
+    # giá nóc: đệm gỗ
+    z0 = 2.735; go = s.M('go', mau=(.45, .24, .10), nham=.5, lem=.45, go=.3, ti_le_go=10)
+    for i in range(12): G.them(hop((.80, .10, .02), .012, (0, -1.02 + i * .24, z0 + .055)), go)
+    for x in (.45, .0): G.them(hop((.03, 1.48, .03), .01, (x, .30, z0 + .008)), s.M('thep'), x > 0)
+    for z in (z0 + .10, z0 + .22):
+        P = bo_goc([(-.86, -1.20), (.86, -1.20), (.86, 1.80), (-.86, 1.80)], .2); G.them(ong(np.c_[P, np.full(len(P), z)], .02, True), s.M('crom'))
+    for y in (-.9, -.2, .5, 1.2, 1.6): G.them(ong([(.86, y, z0 - .10), (.86, y, z0 + .22)], .016), s.M('crom'), True)
+    # thang sau, đèn, tay nắm, máng nước
+    for x in (.62, .92): G.them(ong(cong([(x, 3.30, .75), (x, 3.33, 1.4), (x, 3.26, 2.2), (x, 2.95, 2.72), (x, 2.75, 2.80)], 20), .018), s.M('crom'))
+    for z in np.linspace(.9, 2.2, 6): G.them(ong([(.62, 3.31 - .04 * max(0, z - 1.5), z), (.92, 3.31 - .04 * max(0, z - 1.5), z)], .014), s.M('crom'))
+    xn = s.M('den_xn', (1., .38, .03), 1.5); dh = s.M('den_hau', (.9, .03, .02), 2.)
+    s.den_nho(s.truoc(.90, .84), .055, xn); sau_ = lambda x, z: tia(f0, A((x, 5, z)), (0, -1, 0), 4.)[0]
+    s.den_nho(sau_(.86, 1.0), .075, dh, sg=1); s.den_nho(sau_(.86, .82), .055, xn, sg=1)
+    P = np.array([sau_(x, .5) + A(0, .04, 0) for x in np.linspace(-1.0, 1.0, 21)]); G.them(quet(P, vuong_td(.06, .07, .04), bo=.05), s.M('crom'))
+    s.bien_so(sau_(0, .8)[1] + .02, .80, 'BB–1975', rong=.24, cao=.075)
+    s.tay_nam(-1.36, 1.25, .05, doi=False, ben_=-1); s.tay_nam(-1.16, 1.25, .05, doi=False, ben_=-1)
+    for y in (-.3, .1, .5, .9): G.them(hop((.012, .15, .012), .008, s.hong_(y, .62)), s.M('nhua'), True); G.them(hop((.012, .15, .012), .008, s.hong_(y, .67)), s.M('nhua'), True)
+    for y in by: G.them(hop((.13, .012, .13), .01, (bx, y + r + .14, .36)), s.M('cao_su'), True)
+    s.ghe((0, .30, z0 + .077), 1.0)
+    s.vo(CAM, .027, 52000, bui=(.35, .85)); return s
+
+# ═════════════════════════ 4. LỬA NHỎ ═════════════════════════
+def cuu_hoa(col):
+    s = Xe('cuu_hoa', col); DO = (.62, .018, .022); TR = (.92, .90, .84); s.lo, s.hi = (-1.24, -3.25, .34), (1.24, 3.15, 2.52)
+    r = .46; bx = .93; by = (-1.95, 1.75)
+    cab = da_giac([(-3.02, .42), (-3.12, .75), (-3.08, 1.40), (-2.86, 2.14), (-2.62, 2.36), (-.95, 2.36), (-.86, 2.25), (-.86, .42)], [.1, .22, .3, .2, .22, .08, .08, .05])
+    def f0(x, y, z):
+        ax = np.abs(x)
+        d = smax(smax(cab(y, z), hop2(x, y, 0, -1.55, 1.10, 1.57, .32), .09), ax - 1.10 + .09 * np.maximum(z - 1.35, 0), .1)
+        d = smin(d, hop3(x, y, z, (0, 1.16, 1.33), (1.10, 1.86, .80), .07), .01)
+        d = smin(d, hop3(x, y, z, (0, 0, .75), (.85, 2.9, .25), .05), .01)
+        for b in by: d = smin(d, np.maximum(tru_x(y, z, b, r, r + .15), np.abs(ax - .98) - .175), .05)
+        return d
+    kt = lambda x, y, z: np.maximum(da_giac([(-.90, 1.50), (-.82, 2.13), (.82, 2.13), (.90, 1.50)], .12)(x, z), y + 2.2)
+    ks = nhieu_min([lambda x, y, z: np.maximum(da_giac([(-2.72, 1.50), (-2.52, 2.10), (-2.02, 2.10), (-2.02, 1.50)], .1)(y, z), .6 - np.abs(x)),
+                    lambda x, y, z: np.maximum(hop2(y, z, -1.42, 1.80, .36, .30, .09), .6 - np.abs(x))])
+    tu_ = [(.02, .47, .76, 1.96), (.60, .5, 1.36, 1.96), (1.75, .50, 1.24, 1.96), (2.72, .22, .76, 1.96)]     # khoang cửa cuốn (tâm y, nửa rộng, z0, z1)
+    tu_ = [(-.12, .46, .74, 1.94), (.92, .46, .74 + .0, 1.94), (1.78, .32, 1.26, 1.94), (2.58, .36, .74, 1.94)]
+    kh = nhieu_min([lambda x, y, z, c=c: np.maximum(hop2(y, z, c[0], (c[2] + c[3]) / 2, c[1], (c[3] - c[2]) / 2, .05), .8 - np.abs(x)) for c in tu_])
+    win = nhieu_min([kt, ks]); f0k = kinh_xe(kinh_xe(f0, win), kh, .06)
+    def f1(x, y, z):
+        d = f0k(x, y, z)
+        for b in by: d = smax(d, -np.maximum(tru_x(y, z, b, r, r + .085), .60 - np.abs(x)), .025)
+        return d
+    s.f0, s.f1 = f0, f1
+    cua = nhieu_min([lambda x, y, z: np.where(np.abs(x) > .7, da_giac([(-2.80, 1.28), (-2.58, 2.19), (-1.90, 2.19), (-1.90, 1.02), (-2.58, 1.02)], .1)(y, z), 9.),
+                     lambda x, y, z: np.where(np.abs(x) > .7, hop2(y, z, -1.40, 1.38, .43, .81, .1), 9.)])
+    s.lop = [dict(f=lambda x, y, z: np.where(y < -.86, 2.245 - z, 9.), mau=TR, nham=.25, vien=(.014, CROM, 1.)),
+             dict(f=lambda x, y, z: np.where((np.abs(x) > .6) & (y < 2.98), np.abs(z - 1.36 + .0) - .06, 9.), mau=TR, nham=.25),
+             dict(f=cua, khe=.008), dict(f=kh, mau=(.25, .25, .26), nham=.5, bong=0., vien=(.025, CROM, 1.)), dict(f=win, vien=(.032, (.02, .02, .02), 0.), **KINH)]
+    s.mieng(.79, .60, .18, sau=.42, ha=.24, ban_le=1.25, bulge=.035, lip=.058, mau=(.88, .87, .84), mau_moi=(.42, .02, .03), rang=(8, 7),
+            can=dict(rong=1.04, cao=.066, day=.075, z=.515, vl=s.M('crom'), om=.5))
+    s.M('mi', mau=(.58, .02, .025), nham=.22, phu_bong=1); s.M('may', mau=(.95, .62, .06), nham=.25, phu_bong=1)
+    s.mat(.645, 1.265, .255, mong=(.05, .42, .75), xoe=.08, mo=76, duoi=68)
+    for t, x, y in (('TT', bx, by[0]), ('TP', -bx, by[0]), ('ST', bx, by[1]), ('SP', -bx, by[1])): s.banh(t, x, y, r, .30, 'lo', y < 0, (.70, .03, .03))
+    for y in by: s.cau_xe(y, r, .9)
+    G = s.g; cr = s.M('crom'); nh = s.M('nhom', mau=(.62, .63, .65), nham=.32, kim_loai=1, lem=.15)
+    for c in tu_:                                                # nan cửa cuốn
+        n = int((c[3] - c[2]) / .062)
+        for i in range(n): G.them(quet([(1.056, c[0] - c[1] + .012, c[2] + .03 + i * .062), (1.056, c[0] + c[1] - .012, c[2] + .03 + i * .062)], vuong_td(.014, .029, .012)), nh, True)
+        G.them(ong([(1.085, c[0] - .1, c[2] + .06), (1.085, c[0] + .1, c[2] + .06)], .014), cr, True)
+    # mặt nạ giữa hai mắt: loa + lưới thông gió tròn
+    p = s.truoc(0., 1.235); 
+    for i, q in enumerate((.17, .125, .08)):
+        t = np.linspace(0, 2 * pi, 36, endpoint=False); G.them(quet(s.truoc(np.cos(t) * q * 1.15, 1.235 + np.sin(t) * q, .012 + .008 * i), tron_td(.015, 8), (0, 1, 0), True), cr)
+    G.them(cau((.05, .03, .045), p - A(0, .02, 0), 18), s.M('dong'))
+    # dàn đèn ưu tiên
+    G.them(hop((.72, .13, .03), .025, (0, -2.44, 2.385)), cr)
+    xd, cam = s.M('den_xanh', (.03, .18, 1.), 7.), s.M('den_cam', (1., .35, .02), 5.)
+    for x, v in ((.52, xd), (.27, cam)):
+        G.them(bien(cau((.105, .105, .13), n=24, tren=pi / 2), None, (x, -2.44, 2.41)), v, True); G.them(bien(tien([(.115, 0), (.115, .02), (.1, .03)], 24, 'z'), None, (x, -2.44, 2.405)), cr, True)
+    v, f = tien([(.0, .13), (.035, .125), (.055, .06), (.085, .01), (.095, 0), (.08, .0), (.0, .03)], 24, 'z'); G.them((v + A(0, -2.44, 2.44), f), s.M('dong')); G.them(ong([(0, -2.44, 2.40), (0, -2.44, 2.46)], .012), cr)
+    # thang trên nóc thùng
+    P = lambda y: 2.36 + (y + .55) * .085
+    for tang, (xr, y0, y1, dz) in enumerate(((.36, -.45, 3.10, .0), (.28, -.62, 2.75, .085))):
+        for z in (0, .15): G.them(quet([(xr, y0, P(y0) + dz + z), (xr, y1, P(y1) + dz + z)], vuong_td(.018, .022, .012), bo=.015), nh, True)
+        for y in np.arange(y0 + .12, y1, .27):
+            G.them(ong([(-xr, y, P(y) + dz + .02), (xr, y, P(y) + dz + .02)], .017), nh)
+            G.them(ong([(xr, y, P(y) + dz), (xr, min(y + .13, y1), P(y) + dz + .15)], .009), nh, True)
+    G.them(bien(tien([(.42, 0), (.42, .07), (.34, .10), (.34, .16), (.2, .2)], 36, 'z'), None, (0, 1.9, 2.12)), s.M('son2', mau=DO, nham=.25, phu_bong=1)); G.them(hop((.30, .05, .16), .03, (0, -.28, 2.24)), cr); G.them(hop((.44, .06, .10), .03, (0, 2.3, 2.42)), s.M('son2'))
+    # vòi rồng cuộn hai bên nóc & lăng phun
+    voi = s.M('voi', mau=(.88, .74, .42), nham=.8, go=.3, ti_le_go=60)
+    for k in range(5):
+        P_ = bo_goc([(.60 + k * .0, -.35 + k * .05), (1.0, -.35 + k * .05), (1.0, 1.15 - k * .05), (.60, 1.15 - k * .05)], .2); P_[:, 0] = .8 + (P_[:, 0] - .8) * (1 - k * .19)
+        G.them(ong(np.c_[P_, np.full(len(P_), 2.175)], .036, True), voi, True)
+    G.them(bien(tien([(.05, 0), (.045, .2), (.028, .42), (.036, .5), (.03, .5)], 20, 'y'), quay(z=.1), (.74, 1.4, 2.20)), s.M('dong'), True)
+    # tang cuộn vòi phía sau, van đồng
+    G.them(tien([(.34, -.30), (.34, -.27), (.10, -.26), (.10, .26), (.34, .27), (.34, .30)], 36) and bien(tien([(.36, -.32), (.36, -.28), (.10, -.27), (.10, .27), (.36, .28), (.36, .32)], 40), None, (0, 3.10, 1.50)), s.M('son2'))
+    for i in range(7): G.them(bien(tien([(.2 , -.04), (.30, -.03), (.30, .03), (.2, .04)], 32), None, (-.24 + i * .08, 3.10, 1.50)), voi)
+    for x in (.62, .85): G.them(bien(tien([(.075, 0), (.075, .05), (.05, .06), (.05, .14), (.065, .14), (.065, .19), (.0001, .19)], 20, 'y'), None, (x, 3.02, .85)), s.M('dong'), True)
+    G.them(quet([(-1.08, 3.10, .56), (1.08, 3.10, .56)], vuong_td(.13, .035, .03), bo=.05), nh)
+    s.guong_chieu(s.hong_(-2.78, 1.62), (1.20, -2.98, 1.84), (.04, .09, .16)); s.gat_nuoc(.35, 1.53, .54, -.45)
+    s.tay_nam(-2.02, 1.21, .06); s.tay_nam(-1.09, 1.21, .06)
+    for y in (-1.06, -2.72): G.them(ong(cong([s.hong_(y, 1.1), s.hong_(y, 1.1, .05), s.hong_(y, 1.75, .05), s.hong_(y, 1.75)], 16), .014), cr, True) if y > -2 else None
+    xn = s.M('den_xn', (1., .38, .03), 1.5); dh = s.M('den_hau', (.9, .03, .02), 2.)
+    s.den_nho(s.truoc(.88, .90), .055, xn); s.den_nho((.98, 3.02, 1.92), .06, xd, sg=1); s.den_nho((.98, 3.02, 1.15), .07, dh, sg=1); s.den_nho((.98, 3.02, 1.0), .05, xn, sg=1)
+    G.them(hop((.05, .38, .025), .015, (1.08, -1.10 + .0, .47)), nh, True) if False else None
+    for sg, q in ((1, pi / 2), (-1, -pi / 2)): s.chu(f'CHU{sg}', 'CỨU HỎA', .17, (sg * 1.107, .68, 2.03), (pi / 2, 0, q), s.M('chu', mau=(.98, .80, .25), nham=.3))
+    s.bien_so(3.03, .70, 'LN–114', rong=.22, cao=.07)
+    s.ghe((0, -1.50, 2.362), .82)
+    G.them(hop((.66, .62, .02), .018, (0, -1.50, 2.352)), s.M('nhua'))   # thảm nóc chống trượt
+    s.vo(DO, .026, 56000, bui=(.4, .85)); return s
+
+# ═════════════════════════ 5. BẾN ÚT ═════════════════════════
+def ben_ut(col):
+    s = Xe('ben_ut', col, dict(ben=(0., 0., 1., 'nâng thùng ben'))); VA = (.93, .52, .02); DE = (.03, .031, .034); s.lo, s.hi = (-1.20, -2.95, .40), (1.20, .05, 2.45)
+    r = .49; bx = .95; by = (-1.72, .98, 2.02)
+    mui = da_giac([(-2.70, .46), (-2.80, .80), (-2.76, 1.36), (-2.52, 1.56), (-1.2, 1.66), (-1.2, .46)], [.08, .2, .22, .2, .02, .02])
+    cab = da_giac([(-1.62, .55), (-1.62, 1.55), (-1.40, 2.22), (-1.28, 2.34), (-.42, 2.34), (-.32, 2.24), (-.30, .55)], [.02, .1, .15, .12, .1, .1, .05])
+    def f0(x, y, z):
+        ax = np.abs(x)
+        d = smax(smax(mui(y, z), hop2(x, y, 0, -1.7, .84, 1.10, .22), .08), hop2(x, z, 0, 1.0, .84, .66, .16), .08)
+        c = smax(smax(cab(y, z), hop2(x, y, 0, -.95, 1.0, .68, .10), .05), ax - 1.0 + .10 * np.maximum(z - 1.4, 0), .07)
+        d = smin(d, c, .05)
+        return smin(d, smax(np.maximum(tru_x(y, z, by[0], r, r + .20), np.abs(ax - .92) - .20), .62 - z, .03), .06)
+    kt = lambda x, y, z: np.maximum(da_giac([(-.80, 1.70), (-.74, 2.15), (.74, 2.15), (.80, 1.70)], .08)(x, z), np.maximum(y + 1.1, 1.6 - z))
+    ks = lambda x, y, z: np.maximum(da_giac([(-1.42, 1.52), (-1.27, 2.12), (-.58, 2.12), (-.58, 1.52)], .08)(y, z), .6 - np.abs(x))
+    win = nhieu_min([kt, ks, lambda x, y, z: np.maximum(hop2(x, z, 0, 1.95, .5, .16, .06), -.5 - y)]); f0k = kinh_xe(f0, win)
+    def f1(x, y, z):
+        d = f0k(x, y, z)
+        return smax(d, -np.maximum(np.maximum(tru_x(y, z, by[0], r, r + .10), .58 - np.abs(x)), y + .75), .025)
+    s.f0, s.f1 = f0, f1
+    s.lop = [dict(f=lambda x, y, z: np.where((np.abs(x) > .3) & (y > -1.7), .80 - 0 + (z - 1.62) * 0 + np.where(z < .88, z - .88 - .8, 9.), 9.), mau=DE, nham=.4, bong=.2),
+             dict(f=lambda x, y, z: np.where(np.abs(x) > .8, da_giac([(-1.50, 1.42), (-1.32, 2.21), (-.50, 2.21), (-.50, .92), (-1.02, .92), (-1.18, 1.42)], .08)(y, z), 9.), khe=.008),
+             dict(f=lambda x, y, z: np.where((z > 1.2) & (y < -1.65), np.abs(np.abs(x) - .60), 9.), khe=.006),
+             dict(f=lambda x, y, z: np.where((z > 1.45) & (y < -1.66), np.abs(x) - .20, 9.), mau=DE, nham=.35, bong=.6),
+             dict(f=win, vien=(.03, (.02, .02, .02), 0.), **KINH)]
+    s.mieng(.85, .55, .17, sau=.40, ha=.22, ban_le=1.15, bulge=.035, lip=.056, mau=(.20, .205, .215), mau_moi=(.09, .09, .10), rang=(7, 6), rang_duoi=1.5,
+            can=dict(rong=1.06, cao=.085, day=.085, z=.575, vl=s.M('nhua'), om=.30, r=.05))
+    s.M('mi', mau=(.88, .46, .02), nham=.28, phu_bong=1); s.M('may', mau=DE, nham=.35, phu_bong=.5)
+    s.mat(.50, 1.28, .225, mong=(.50, .20, .05), xoe=.05, mo=48, duoi=52, may_day=.15, xam=.10)
+    for i, y in enumerate(by):
+        for tn, sg in (('T', 1), ('P', -1)): s.banh(f'{"TGS"[i]}{tn}', sg * bx, y, r, .34, 'lo', i == 0, VA)
+        s.cau_xe(y, r, .9, .06)
+    G = s.g; cr, th, gm = s.M('crom'), s.M('thep'), s.M('gam'); vg = s.M('son2', mau=VA, nham=.28, phu_bong=1, lem=.12)
+    # vằn cảnh báo trên cản (theo hàm)
+    P = s.can_P
+    for i in range(1, 40, 4):
+        a = P[i:i + 3] + A(0, -.0, 0); V = []
+        for q, k in zip(a, (0, .5, 1)):
+            n = A(0, -1, 0); V.append(q + n * .090 + A(-.03, 0, -.062)); V.append(q + n * .090 + A(.03, 0, .062))
+        V = np.array(V); W_ = np.vstack([V, V + A(0, .02, 0)])
+        F = [(0, 2, 3, 1), (2, 4, 5, 3), (0, 1, 7, 6), (4, 10, 11, 5), (1, 3, 9, 7), (3, 5, 11, 9), (0, 6, 8, 2), (2, 8, 10, 4)]
+        s.gh.them((W_, F), vg)
+    for x in (.42,): s.gh.them(bien(ong(cong([(0, 0, 0), (0, -.09, 0), (0, -.09, -.08), (0, 0, -.08)], 14), .017), None, s.truoc(x, .55, .10)), s.M('do', mau=(.6, .03, .03), nham=.35, phu_bong=.6), True)
+    # ga-lăng khe dọc giữa mắt
+    for x in np.linspace(-.18, .18, 6): G.them(ong(s.truoc(np.full(6, x), np.linspace(1.10, 1.44 - abs(x) * .3, 6), .012), .016), cr)
+    # khung gầm + bậc thang + bình dầu
+    s2 = lambda *a: G.them(hop(*a), gm)
+    for x in (.38, -.38): s2((.07, 2.05, .11), .02, (x, .72, .74))
+    for y in (.1, 1.5, 2.6): s2((.36, .05, .07), .02, (0, y, .74))
+    v, f = tien([(.20, -.36), (.23, -.33), (.23, .33), (.20, .36)], 28, 'y'); G.them((v + A(.80, .08, .72), f), cr, True)
+    for y in (-.1, .25): G.them(bien(quet(np.stack([np.cos(np.linspace(0, 2 * pi, 24, endpoint=False)) * .236, np.zeros(24), np.sin(np.linspace(0, 2 * pi, 24, endpoint=False)) * .236], 1), vuong_td(.012, .025, .006), (0, 1, 0), True), None, (.80, y, .72)), gm, True)
+    for z in (.50, .74): G.them(hop((.10, .20, .02), .012, (1.0, -.82, z)), th, True)
+    for y in (-.99, -.65): G.them(ong([(1.02, y, .50), (1.02, y, .90)], .015), th, True)
+    # ống xả đứng (sau cabin, hai bên)
+    G.them(ong(cong([(.90, -.20, .80), (.90, -.20, 1.3), (.90, -.20, 2.45), (.92, -.16, 2.60), (.96, -.04, 2.68)], 26), .055, n=16), cr, True)
+    G.them(bien(tien([(.075, 0), (.085, .03), (.085, .62), (.075, .65)], 24, 'z'), None, (.90, -.20, 1.35)), th, True)
+    # đèn nóc cabin, còi, gương, gạt nước
+    xn = s.M('den_xn', (1., .38, .03), 1.5); dh = s.M('den_hau', (.9, .03, .02), 2.)
+    for x in (.0, .24, .48): G.them(bien(cau((.05, .07, .035), n=16), None, (x, -1.22, 2.352)), xn, x > 0)
+    s.guong_chieu(s.hong_(-1.38, 1.62), (1.10, -1.56, 1.86), (.04, .10, .17), 'nhua')
+    s.gat_nuoc(.30, 1.71, .40, -.6); s.tay_nam(-.62, 1.36, .06)
+    s.den_nho(s.truoc(.93, 1.02, .01), .06, xn)
+    # --- thùng ben (bản lề phía sau)
+    bl = A(0, 2.45, .92); be = s.rong('BEN', s.than, bl - A(0, 0, s.tam)); s.dk(be, 'rotation_euler', 'a*-.80', 0, a='ben')
+    def ft(x, y, z):
+        ax = np.abs(x); lo = .10 * (z - 1.0)
+        ng = smax(smax(da_giac([(-.16, .93), (-.24, 2.10), (2.86, 2.02), (2.66, .93)], .05)(y, z), ax - 1.04 - lo, .04), .93 - z, .03)
+        tr = smax(smax(da_giac([(-.08, 1.05), (-.15, 2.6), (2.90, 2.6), (2.60, 1.05)], .08)(y, z), ax - .97 - lo, .05), 1.05 - z, .05)
+        gan = np.minimum(np.minimum.reduce([hop2(y, z, c, 1.5, .045, .46, .03) for c in (.10, .72, 1.34, 1.96, 2.52)]), hop2(y, z, 1.3, 2.02 - .013, 1.6, .05, .04))
+        ng = smin(ng, np.maximum(np.maximum(gan, ax - 1.09 - lo), .8 - ax), .02)
+        d = smax(ng, -tr, .03)
+        return smin(d, hop3(x, y, z, (0, -.56, 2.44), (.96, .42, .03), .025), .02) if False else d
+    soc = lambda x, y, z: np.where((np.abs(x) > .9) & (y > 0), np.abs((y + z) % .52 - .26) - .13, 9.)
+    lopb = [dict(f=lambda x, y, z: np.where((np.abs(x) > 1.0) & (z < 1.9), np.maximum(np.maximum(1.02 - z, z - 1.17), 0) + soc(x, y, z) * 0 + 0 * x + np.where((z > 1.03) & (z < 1.16), -.05, .05), 9.), mau=DE, nham=.4, bong=.3),
+            dict(f=lambda x, y, z: np.maximum(np.maximum(np.abs(x) - .955 - .10 * (z - 1.0), 1.0 - z), 0 * x) - .0 + np.where((z > 1.0) & (np.abs(x) < 1.0 + .1 * (z - 1.)) & (y > -.13) & (y < 2.8) & (z < 2.03), -.03, .03), mau=(.30, .29, .28), nham=.45, kim=.7, bong=0.)]
+    s.khoi('THUNG', ft, (-1.28, -.30, .88), (1.28, 2.95, 2.16), .026, be, son_xe(f'{s.ten}_SONTHUNG', VA, lopb, bui=(.8, 1.4)), lopb, 34000, goc=tuple(bl))
+    Gt = Gom(); Gt.them(hop((.96, .42, .03), .025, (0, -.62, 2.47)), vg); Gt.them(quet([(.80, -.22, 2.06), (.80, -.26, 2.30), (.80, -.36, 2.46)], vuong_td(.03, .05, .02)), vg, True)
+    for x in (-.6, -.2, .2, .6): Gt.them(hop((.035, .38, .015), .012, (x, -.62, 2.505)), s.M('nhua'))
+    # đệm rơm-bao tải trong thùng cho khách ngồi
+    Gt.them(hop((.90, 1.10, .05), .045, (0, 1.28, 1.095)), s.M('chieu', mau=(.52, .36, .17), nham=.9, go=.5, ti_le_go=30))
+    Gt.them(tien([(.05, -1.0), (.05, 1.0)], 16) and bien(tien([(.05, -1.0), (.05, 1.0)], 16), None, tuple(bl)), th)
+    s.den_nho  # (giữ API)
+    Gt.xong(f'{s.ten}_THUNGCT', s.col, be, tuple(bl))
+    # ben thủy lực: hai ống lồng, tự nhắm vào nhau
+    a0, b0 = A(0, .22, .80), A(0, .30, .95)
+    e0 = s.rong('XILANH', s.than, a0 - A(0, 0, s.tam)); e1 = s.rong('PITTONG', be, b0 - bl)
+    for e_, d_ in ((e0, e1), (e1, e0)):
+        c = e_.constraints.new('DAMPED_TRACK'); c.target = d_; c.track_axis = 'TRACK_Z'
+    for e_, rr, L, m_, t_ in ((e0, .085, .14, vg, 'a'), (e1, .055, .12, cr, 'b')):
+        o = Gom(); o.them(tien([(rr, -.03), (rr, 1.0)], 20, 'z'), m_); ob = o.xong(f'{s.ten}_BENTL_{t_}', s.col, e_); s.dk(ob, 'scale', f'.10+{.72 if t_ == "a" else .95}*b', 2, b='ben')
+    # đuôi: đèn, chắn bùn, biển
+    G.them(hop((.95, .04, .07), .03, (0, 2.78, .72)), gm); s.den_nho((.78, 2.82, .72), .05, dh, sg=1); s.den_nho((.60, 2.82, .72), .04, xn, sg=1); s.bien_so(2.83, .72, 'ÚT–60', rong=.2, cao=.055)
+    for y in (1.52, 2.72): G.them(hop((.16, .012, .16), .01, (bx, y, .34 if y > 2 else .55)), s.M('cao_su'), True) if y > 2 else None
+    s.ghe((0, 1.28, 1.146), 1.05, be, tuple(bl))
+    s.vo(VA, .024, 40000, bui=(.5, 1.1)); return s
+
+# ═════════════════════════ 6. GIÓ ═════════════════════════
+def gio(col):
+    s = Xe('gio', col); TI = (.20, .045, .46); BA = (.70, .71, .76); s.lo, s.hi = (-1.0, -2.25, .14), (1.0, 2.18, 1.16)
+    r = .335; bx = .80; by = (-1.30, 1.25)
+    ben = da_giac([(-1.98, .20), (-2.10, .40), (-2.00, .62), (-1.2, .80), (-.60, .86), (.9, .86), (1.55, .93), (2.02, .90), (2.06, .62), (1.92, .24)], [.08, .16, .2, .5, .3, .3, .3, .06, .1, .1])
+    plan = da_giac([(-.55, -2.12), (-.86, -1.75), (-.90, -1.2), (-.83, -.1), (-.92, 1.1), (-.84, 1.8), (-.62, 2.08), (.62, 2.08), (.84, 1.8), (.92, 1.1), (.83, -.1), (.90, -1.2), (.86, -1.75), (.55, -2.12)], .3)
+    def f0(x, y, z):
+        ax = np.abs(x)
+        d = smax(smax(ben(y, z), plan(x, y), .14), ax - .93 + .55 * np.maximum(z - .62, 0) ** 1.3 + .25 * np.maximum(.38 - z, 0), .08)
+        d = smin(d, elip(ax, y, z, (.70, by[0], .40), (.225, .62, .46)), .14)
+        d = smin(d, elip(ax, y, z, (.70, by[1] + .03, .42), (.255, .72, .52)), .14)
+        d = smin(d, elip(ax, y, z, (.33, 1.12, .80), (.21, .62, .28)), .10)       # hai bướu tựa đầu
+        return d
+    buong = lambda x, y, z: hop3(x, y, z, (0, .22, .95), (.62, .60, .45), .16)
+    def f1(x, y, z):
+        d = smax(f0(x, y, z), -buong(x, y, z), .04); ax = np.abs(x)
+        for b in by: d = smax(d, -np.maximum(tru_x(y, z, b, r, r + .055), .56 - ax), .015)
+        # hốc gió bên hông
+        return smax(d, -elip(ax, y, z, (.98, .52, .56), (.13, .30, .10)), .04)
+    s.f0, s.f1 = f0, f1
+    s.lop = [dict(f=lambda x, y, z: np.where(np.abs(x) > .55, z - .30, 9.) if False else np.where(np.abs(x) > .0, z - .285 - .05 * np.sin(np.clip((y + 1.) / 2, 0, 1) * pi), 9.), mau=BA, nham=.2, kim=.9, vien=(.008, (.02, .02, .02), 0.)),
+             dict(f=lambda x, y, z: np.where(z > .5, np.abs(np.abs(x) - .10 - .03 * (y + 2)) - .028, 9.), mau=BA, nham=.2, kim=.9),
+             dict(f=lambda x, y, z: np.where(np.abs(x) > .6, da_giac([(-.62, .80), (-.68, .38), (.38, .36), (.50, .60), (.46, .84)], .08)(y, z), 9.), khe=.006),
+             dict(f=lambda x, y, z: np.where((z > .6) & (y < -.5), hop2(x, y, 0, -1.16, .52, .62, .12), 9.), khe=.0055),
+             dict(f=lambda x, y, z: np.maximum(buong(x, y, z) - .012, z - 1.4), mau=(.80, .74, .66), nham=.5, bong=.1),
+             dict(f=lambda x, y, z: elip(np.abs(x), y, z, (.98, .52, .56), (.12, .28, .09)), mau=(.02, .02, .025), nham=.5, bong=0.)]
+    s.mieng(.455, .43, .105, sau=.28, ha=.15, ban_le=.85, bulge=.02, lip=.036, mau=(.72, .70, .78), mau_moi=(.38, .05, .30), rang=(9, 8),
+            can=dict(rong=.74, cao=.030, day=.045, z=.285, vl=s.M('crom'), om=.42))
+    s.M('mi', mau=(.17, .035, .42), nham=.2, phu_bong=1); s.M('may', mau=BA, nham=.18, kim_loai=1)
+    s.mat(.60, .715, .165, mong=(.08, .62, .45), xoe=.14, mo=46, duoi=62, may_day=.05, long_mi=True, ra=.25)
+    for t, x, y in (('TT', bx, by[0]), ('TP', -bx, by[0]), ('ST', bx, by[1]), ('SP', -bx, by[1])): s.banh(t, x, y, r, .24, 'nan', y < 0, BA)
+    for y in by: s.cau_xe(y, r, .75, .035)
+    G = s.g; cr = s.M('crom')
+    # kính chắn gió cong
+    U = np.linspace(-1, 1, 25); K = np.linspace(0, 1, 9)
+    V = np.array([[(u * (.70 - .10 * k), -.62 + .20 * u * u + k * (.36 + .02 * u * u), .84 + k * .33 * (1 - .10 * u * u) - .035 * abs(u) ** 3) for k in K] for u in U])
+    n1, n2 = V.shape[:2]; G.them((V.reshape(-1, 3), [(i * n2 + j, i * n2 + j + 1, (i + 1) * n2 + j + 1, (i + 1) * n2 + j) for i in range(n1 - 1) for j in range(n2 - 1)]), s.M('kinh'))
+    G.them(ong(np.vstack([V[0], V[1:-1, -1], V[-1, ::-1]]), .014), cr); G.them(ong(V[:, 0], .016), s.M('cao_su'))
+    # nội thất: tựa lưng, vô lăng thấp, táp lô
+    da = s.M('da', mau=(.62, .16, .24), nham=.45, phu_bong=.2)
+    for i in range(6): G.them(hop((.088, .05, .12), .045, (-.45 + i * .18, .75, .68)), da)
+    G.them(hop((.56, .44, .045), .04, (0, .24, .515)), da)
+    t = np.linspace(0, 2 * pi, 32, endpoint=False); Q = quay(x=-.45)
+    G.them(bien(quet(np.stack([np.cos(t) * .13, 0 * t, np.sin(t) * .13], 1), tron_td(.014, 8), (0, 1, 0), True), Q, (.32, -.40, .80)), s.M('nhua'))
+    for a in (0, 2.1, 4.2): G.them(bien(ong([(0, 0, 0), (math.cos(a + pi / 2) * .13, 0, math.sin(a + pi / 2) * .13)], .010), Q, (.32, -.40, .80)), cr)
+    # cánh gió đuôi thanh mảnh như dải lụa
+    xx = np.linspace(-.80, .80, 31); G.them(quet(np.stack([xx, 1.98 - .10 * (xx / .8) ** 2, 1.10 + .05 * np.cos(xx / .8 * pi)], 1), vuong_td(.105, .014, .012), bo=.04), s.M('son2', mau=TI, nham=.2, phu_bong=1))
+    for x in (.42,): G.them(quet([(x, 1.88, .86), (x, 1.96, 1.09)], vuong_td(.05, .012, .01), len_=(1, 0, 0)), cr, True)
+    # đèn hậu dải, ống xả đôi, gương, tay nắm chìm
+    sau_ = lambda x, z: tia(f0, A((x, 4, z)), (0, -1, 0), 3.)[0]
+    dh = s.M('den_hau', (.9, .02, .10), 2.5); xn = s.M('den_xn', (1., .38, .03), 1.5)
+    G.them(quet(np.array([sau_(x, .72) + A(0, .004, .02 * math.sin(x * 9)) for x in np.linspace(.22, .80, 16)]), tron_td(.018, 10, .026), bo=.02), dh, True)
+    for x in (.40, .52): G.them(bien(tien([(.045, -.15), (.045, .06), (.052, .07), (.038, .07), (.036, -.1), (.0001, -.1)], 20, 'y'), None, (x, 1.98, .30)), cr, True)
+    p = s.hong_(-.62, .82); s.guong_chieu(p - A(.03, 0, 0), p + A(.10, -.02, .13), (.035, .075, .05), 'son2')
+    s.tay_nam(.33, .69, .07); s.den_nho(s.truoc(.74, .50), .028, xn)
+    s.bien_so(sau_(0, .52)[1] + .012, .52, 'GIÓ–77', rong=.19, cao=.055)
+    s.gat_nuoc  # kính cong: không gắn gạt nước
+    s.ghe((0, .24, .562), .62)
+    s.vo(TI, .0205, 46000, bui=(.18, .4), nham=.14); return s
+
+XE = {  # tên: (hàm, tên hiển thị, dài m, tính cách)
+    'dom_dom': (dom_dom, 'Đom Đóm', 2.35, 'xe bọ tí hon dũng cảm'), 'lam_lam': (lam_lam, 'Lam Lam', 3.5, 'xe lam hay chuyện'),
+    'bac_buyt': (bac_buyt, 'Bác Buýt', 6.6, 'buýt già hiền hậu, ria mép'), 'cuu_hoa': (cuu_hoa, 'Lửa Nhỏ', 6.3, 'cứu hỏa hăng hái'),
+    'ben_ut': (ben_ut, 'Bến Út', 5.7, 'xe ben cau có'), 'gio': (gio, 'Gió', 4.2, 'xe thể thao mui trần điệu đà')}
+
+def dung(ten, col=None):
+    """Dựng xe vào collection col, trả về Empty gốc."""
+    return XE[ten][0](col or bpy.context.scene.collection).goc
+
+# ───────────────────────── Thử ─────────────────────────
+def _studio(L, H):
+    s = bpy.context.scene; w = bpy.data.worlds.new('W'); s.world = w; w.use_nodes = True
+    n, l = w.node_tree.nodes, w.node_tree.links
+    g = n.new('ShaderNodeTexGradient'); m = n.new('ShaderNodeMapping'); t = n.new('ShaderNodeTexCoord'); r = n.new('ShaderNodeValToRGB')
+    m.inputs['Rotation'].default_value = (0, pi / 2, 0); l.new(t.outputs['Generated'], m.inputs[0]); l.new(m.outputs[0], g.inputs[0]); l.new(g.outputs[0], r.inputs[0])
+    e = r.color_ramp.elements; e[0].position, e[0].color = 0., (.55, .72, .95, 1); e[1].position, e[1].color = 1., (.25, .22, .2, 1)
+    l.new(r.outputs[0], n['Background'].inputs[0]); n['Background'].inputs[1].default_value = .75
+    vat_the('San', mesh('San', [(-60, -60, 0), (60, -60, 0), (60, 60, 0), (-60, 60, 0)], [(0, 1, 2, 3)], [vat_lieu('San', (.42, .40, .37), .7)]), s.collection)
+    mat_troi(42, -38, 3.6)
+    d = bpy.data.lights.new('Phu', 'AREA'); d.energy = 60 * L; d.size = L; o = vat_the('Phu', d, s.collection, vi_tri=(L, -L * 1.1, L * .8)); nhin_vao(o, (0, 0, H / 2))
+
+if __name__ == '__main__':
+    import time
+    ten = sys.argv[1]; che = sys.argv[2] if len(sys.argv) > 2 else 'goc,truoc,ben,mat'; ra = sys.argv[3] if len(sys.argv) > 3 else '/tmp/xe'
+    os.makedirs(ra, exist_ok=True); t0 = time.time(); sc = canh_moi(); g = dung(ten); print('dựng', round(time.time() - t0, 1), 's')
+    L = XE[ten][2]; H = max((o.matrix_world @ Vector(c)).z for o in g.children_recursive if o.type == 'MESH' for c in o.bound_box) if not bpy.context.view_layer.update() else 1
+    luu(f'{ra}/{ten}.blend'); print('MB', round(os.path.getsize(f'{ra}/{ten}.blend') / 1e6, 2), 'cao', round(H, 2), 'đỉnh', sum(len(o.data.vertices) for o in g.children_recursive if o.type == 'MESH'))
+    _studio(L, H); sc.render.threads_mode = 'FIXED'; sc.render.threads = 2
+    def bo(**kw):
+        for k, v in THUOC_TINH.items(): g[k] = float(v[0])
+        if 'ben' in g: g['ben'] = 0.
+        for k, v in kw.items(): g[k] = float(v)
+        g.update_tag(); bpy.context.view_layer.update()
+    def anh(t, vt, d, f=50, w=640, h=360):
+        c = bpy.data.objects.get('MayQuay')
+        if c: bpy.data.objects.remove(c)
+        may_quay(vt, d, f); render(f'{ra}/{ten}_{t}.png', w, h, 12)
+    D = L * .5 + H; m = Vector((0, 0, H * .46))
+    if 'goc' in che: bo(); anh('goc', (D * 1.35, -D * 1.95, H * .85), m, 46)
+    if 'truoc' in che: bo(); anh('truoc', (0, -L * .5 - H * 2.6, H * .55), m, 50)
+    if 'ben' in che: bo(); anh('ben', (D * 3.1, 0, H * .7), m, 50)
+    if 'sau' in che: bo(ben=1.) if ten == 'ben_ut' else bo(); anh('sau', (-D * 1.45, D * 1.95, H * 1.5), m, 46)
+    if 'mat' in che:                                     # bảng biểu cảm
+        bd = dict(cuoi=dict(cuoi=1.), ha=dict(ham=1., cuoi=.5), o=dict(tron=1., ham=.25, may=.7), nham=dict(nham_mat=1.), gian=dict(may=-1., cuoi=-1., nhin_x=.5), lai=dict(lai=.5, ham=.4, nhin_x=1., nhin_z=.5, may=1., chui=.06, nghieng=.08, sang=1.))
+        from PIL import Image
+        B = Image.new('RGB', (960, 540)); e = bpy.data.objects[ten + '_HAM'].matrix_world.translation; x, y, z, R = [bpy.data.objects[ten + '_MATDEN_T'].matrix_world.translation[i] for i in range(3)] + [0]
+        t = Vector((0, y + .1, z * .72)); q = max(x * 2.6, z)
+        for i, (k, kw) in enumerate(bd.items()):
+            bo(**kw); anh('_t', (q * 1.1, y - q * 2.7, z * 1.15), t, 48, 320, 270); B.paste(Image.open(f'{ra}/{ten}__t.png').convert('RGB'), (i % 3 * 320, i // 3 * 270))
+        B.save(f'{ra}/{ten}_mat.png'); os.remove(f'{ra}/{ten}__t.png')
+    if 'kiem' in che:                                    # khách có chạm xe không?
+        bo(); gh = bpy.data.objects[ten + '_GHE']; p = gh.matrix_world.translation; R = .8 * gh['co']; print('GHE', [round(v, 3) for v in p], 'co', gh['co'])
+        for o in g.children_recursive:
+            if o.type != 'MESH': continue
+            v = np.empty(len(o.data.vertices) * 3); o.data.vertices.foreach_get('co', v); M_ = np.array(o.matrix_world); v = v.reshape(-1, 3) @ M_[:3, :3].T + M_[:3, 3] - np.array(p)
+            k = (np.hypot(v[:, 0], v[:, 1]) < R) & (v[:, 2] > .012) & (v[:, 2] < 2 * R)
+            if k.any(): print('  CHẠM', o.name, int(k.sum()), 'bán kính nhỏ nhất', round(float(np.hypot(v[k, 0], v[k, 1]).min()), 3), 'cao', round(float(v[k, 2].max()), 3))
+    print('xong', round(time.time() - t0, 1), 's')
