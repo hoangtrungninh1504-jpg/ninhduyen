@@ -63,7 +63,7 @@ test('mo_app chạy máy chủ ẩn, báo mở xong rồi thoát; tắt được
   assert.match(readFileSync(path.join(mt, 'app.log'), 'utf8'), /đang chạy tại/);
   env.NTV_CONG = String(+cong + 1); const l2 = chay(); assert.equal(l2.status, 0); assert.equal(cho_(), u, 'mở lại phải nhận ra bản đang chạy ở cổng khác'); assert.match(readFileSync(path.join(mt, 'app.log'), 'utf8'), /đang mở sẵn/); env.NTV_CONG = cong;
   const h = await fetch(`${u}/api/tat`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{}' }); assert.equal(h.status, 200);
-  const nhanh = chay(); assert.equal(nhanh.status, 0, nhanh.stdout); u = cho_(); assert.equal((await (await fetch(`${u}/api/mo-app`)).json()).dang_tat, false, 'tắt rồi mở lại ngay thì có máy chủ mới'); await fetch(`${u}/api/tat`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{}' });
+  const nhanh = chay(); assert.equal(nhanh.status, 0, nhanh.stdout); await new Promise((r) => setTimeout(r, 100)); /* để kết nối cũ kịp đóng */ u = cho_(); assert.equal((await (await fetch(`${u}/api/mo-app`)).json()).dang_tat, false, 'tắt rồi mở lại ngay thì có máy chủ mới'); await fetch(`${u}/api/tat`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{}' });
   await cho(() => fetch(`${u}/api/song`).then(() => false, () => true), 'máy chủ tắt hẳn');
   writeFileSync(path.join(GOC, 'tep'), 'x'); env.NTV_DU_AN = path.join(GOC, 'tep', 'con'); const l = chay(); assert.equal(l.status, 1); assert.match(l.stdout, /dừng ngay khi mở/);
   env.NTV_MOI_TRUONG = path.join(GOC, 'tep', 'con'); const k = chay(); assert.equal(k.status, 2); assert.match(k.stdout, /không ghi được/);
