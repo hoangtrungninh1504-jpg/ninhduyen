@@ -27,7 +27,7 @@ export const CHAT_LUONG = {
 };
 /** Model viết cảnh, khóa là mã model truyền cho --model. Có bản mới thì thêm một dòng ở đây; mac_dinh thì không truyền --model. */
 export const MODEL = {
-  tu_dong: { ten: 'Tự động', nhom: '', ta: 'App xét độ khó của cảnh: đơn giản dùng Haiku 5.5, vừa phải dùng Sonnet 5.6, nhiều chi tiết dùng Opus 5.6.' },
+  tu_dong: { ten: 'Tự động', nhom: '', ta: 'Cảnh ngắn dùng Sonnet 5.6; phim từ 12 giây, nhiều nhân vật hoặc nhiều chi tiết dùng Opus 5.6.' },
   'claude-opus-5-6': { ten: 'Opus 5.6', nhom: 'Opus', ta: 'Kỹ, hợp cảnh nhiều nhân vật và nhiều chi tiết. Thường lâu hơn và tốn hạn mức hơn Sonnet.' },
   'claude-opus-5-5': { ten: 'Opus 5.5', nhom: 'Opus', ta: 'Bản Opus trước.' },
   'claude-sonnet-5-6': { ten: 'Sonnet 5.6', nhom: 'Sonnet', ta: 'Cân bằng, hợp phần lớn cảnh phim.' },
@@ -39,23 +39,21 @@ export const MODEL = {
 };
 export const docModel = (m) => { if (m === undefined || m === null || m === '') return 'tu_dong'; if (typeof m !== 'string' || !Object.hasOwn(MODEL, m)) throw new SaiYeuCau('Model không hợp lệ.'); return m; };
 
-const BAC = ['claude-haiku-5-5', 'claude-sonnet-5-6', 'claude-opus-5-6'];
-/** Chế độ Tự động: chấm độ khó từ chính yêu cầu, không gọi thêm Claude. loi = cảnh vừa hỏng thì lên một bậc so với lần trước. */
-export function chonModel(v, { loi, truoc } = {}) {
+const BAC = ['claude-sonnet-5-6', 'claude-opus-5-6'];
+/** Chế độ Tự động: chấm độ khó từ chính yêu cầu, không gọi thêm Claude. Lời tả ngắn không phải cảnh dễ: Claude phải tự nghĩ phần còn lại, nên không dùng model nhẹ nhất. loi = cảnh vừa hỏng. */
+export function chonModel(v, { loi } = {}) {
   if (v.model !== 'tu_dong') return { model: v.model ?? 'mac_dinh', vi: '' };
-  if (loi) return { model: BAC[Math.min(2, Math.max(0, BAC.indexOf(truoc)) + 1)], vi: 'cảnh vừa gặp lỗi nên cần model kỹ hơn' };
+  if (loi) return { model: BAC[1], vi: 'cảnh vừa gặp lỗi nên cần model kỹ hơn' };
   const so = v.nhan_vat.reduce((n, x) => n + (x.cuoi ? 2 : 1), 0), chu = v.prompt.length + (v.yeu_cau?.length ?? 0), thoai = v.loi_thoai.length;
   const diem = [
     [so >= 4 ? 2 : so === 3 ? 1 : 0, `${so} nhân vật`],
-    [v.dai >= 20 ? 2 : v.dai >= 12 ? 1 : 0, `dài ${v.dai} giây`],
+    [v.dai >= 12 ? 2 : 0, `dài ${v.dai} giây`],
     [thoai >= 5 ? 2 : thoai >= 3 ? 1 : 0, `${thoai} câu thoại`],
     [chu >= 600 ? 2 : chu >= 300 ? 1 : 0, 'lời kể nhiều chi tiết'],
   ];
   const tong = diem.reduce((s, [d]) => s + d, 0), co = diem.filter(([d]) => d).map(([, t]) => t).join(', ');
-  if (tong >= 2) return { model: BAC[2], vi: co };
-  // Sửa cảnh có sẵn phải hiểu đúng mã cũ nên không dùng model nhẹ nhất.
-  if (tong === 0 && !v.yeu_cau && v.dai <= 6 && so === 1 && thoai <= 1 && chu <= 160) return { model: BAC[0], vi: 'cảnh ngắn, đơn giản' };
-  return { model: BAC[1], vi: co || 'cảnh vừa phải' };
+  if (tong >= 2) return { model: BAC[1], vi: co };
+  return { model: BAC[0], vi: co || 'cảnh ngắn' };
 }
 export const DAI = { min: 2, max: 30 };
 export const NHIEU_NHAT = 4;
@@ -133,7 +131,7 @@ export function loiNhac(v, { loi } = {}) {
   const mon = ds.map((c) => c.nhom === 'boi_canh' ? `- Bối cảnh "${c.ten}"${c.tinh ? `, ${c.tinh}` : ''}: Phim('${c.ma}', ...). Đường, làn, địa danh và góc máy y như '${c.loai}'.`
     : c.loai === 'thu' ? `- "${c.ten}"${c.tinh ? `, tính: ${c.tinh}` : ''}: mã '${c.ma}', dùng y như 'ho' (thú trên xe bánh lớn, cùng cỡ, cùng công thức máy quay).`
       : `- "${c.ten}"${c.tinh ? `, tính: ${c.tinh}` : ''}: mã '${c.ma}', xe biết nói, dùng y như '${c.gia_tri.kieu}' (cùng cỡ, cùng công thức máy quay).`);
-  return `Bạn viết một cảnh phim hoạt hình 3D cho app NTV Render Video Game. Đọc app/HUONG_DAN_CLAUDE.md trước khi viết.
+  return `Bạn viết một cảnh phim hoạt hình 3D cho app NTV Render Video Game. Đọc app/DAO_DIEN.md và app/HUONG_DAN_CLAUDE.md trước khi viết.
 
 THÔNG SỐ BẮT BUỘC
 Mã việc: ${v.id}

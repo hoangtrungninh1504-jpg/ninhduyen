@@ -176,7 +176,7 @@ export class HangDoi {
       if (lan.huy || this.tatHan) throw new Error('Đã hủy');
     }
     const canh = this.d(v.id, 'canh.py'), dauCu = loi ? this.dauVanTay(canh) : v.dau_goc;
-    const chon = chonModel(v, { loi, truoc: v.model_dung });
+    const chon = chonModel(v, { loi });
     v.model_dung = chon.model; v.model_vi = chon.vi;
     const goi = async (phien, model = v.model_dung) => {
       let kq = null, moi = null, ts;

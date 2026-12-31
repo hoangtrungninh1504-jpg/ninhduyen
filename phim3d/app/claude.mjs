@@ -97,7 +97,7 @@ export function docSuKien(dong) {
     else if (c.name === 'Edit') buoc = 'Claude đang chỉnh cảnh';
     else if (/(^|[;&|]\s*)(timeout\s+\d+\s+)?node\s+\S*app[\\/]xem_thu\.mjs\s+[a-z0-9]{1,40}\s/.test(c.input?.command ?? '')) buoc = 'Đang dựng một ảnh xem thử';
     else if (f === 'xem_thu.png') buoc = 'Claude đang soi ảnh xem thử';
-    else if (f === 'HUONG_DAN_CLAUDE.md') buoc = 'Claude đang đọc hướng dẫn làm phim';
+    else if (f === 'HUONG_DAN_CLAUDE.md' || f === 'DAO_DIEN.md') buoc = 'Claude đang đọc hướng dẫn làm phim';
     else if (f === 'canh.py') buoc = 'Claude đang đọc lại cảnh';
     else buoc = 'Claude đang xem kho nhân vật và bối cảnh';
   }
