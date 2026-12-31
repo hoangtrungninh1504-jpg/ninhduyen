@@ -1126,7 +1126,7 @@ def lam_do(B, ct, g):
     B.xuong(ZD+.035, ZD+.035+(zd-ZD-.035)*.36, ZD+.035+(zd-ZD-.035)*.68, zd-.012, zd, (vx-.02, 0, vz), Lt+.02, Lc, h, (x1, 0, ZD+.045), (x1+.003, -.003, (ZD+.045+.55*f)/2+.01), (x1+.008, 0, .55*f), (x1+.02, -.42*f, .15*f)); B.H0 = max(s['tren'], .86); K = B.khop
     B.cot = chuoi(['hong', 'lung', 'nguc', 'co', 'dau'], [K['lung'], K['nguc'], K['co'], K['dau']], [(0, 0, 1)]*4, [.05, .05, .05, .05])
     for q in B.mem: q['w'] = B.cot(q['v'])
-    B.k = g['cao']/B.H0; mc = mau(g['mau_tay_chan']) if g['mau_tay_chan'] else (.03, .026, .03); mg = mau(g['mau_gang']); mgi = mau(g['mau_giay']); rt = .031*g['tay_map']; _tay_chan_do(B, g, mc, mg, mgi, rt, .036*g['tay_map'], h, f, g['giay'], -.038 if k in ('dien_thoai', 'goi_mi') else .02)
+    B.k = g['cao']/B.H0; mc = mau(g['mau_tay_chan']) if g['mau_tay_chan'] else (.03, .026, .03); mg = mau(g['mau_gang']); mgi = mau(g['mau_giay']); rt = .031*g['tay_map']; _tay_chan_do(B, g, mc, mg, mgi, rt, .036*g['tay_map'], h, f, g['giay'], -.038 if k in ('dien_thoai', 'goi_mi') else dict(trai_tim=.10, dau_tay=.09, ngoi_sao=.06, tao=.04).get(k, .02))
     # mặt
     zm, R = s['mat'], s['R']*g['mat_to']; be = BeMat(B.bvh(), 0, zm-R*.6, .25, -1, 76); da = {'dien_thoai': m2, 'to_pho': m1, 'kem_oc_que': m1, 'ly_ca_phe': TRANG, 'but_chi': m1, 'goi_mi': m1}.get(k, m1); x0 = {'chuoi': 0.}.get(k, 0.); dz = s.get('mieng_dz', s['R']*1.62)
     gg = dict(g, trang=None); gg['mieng_to'] = g['mieng_to']*s.get('mieng', 1.)*s['R']/R*(.82 if (g['chu'] or g['nhan_anh']) and g['nhan_cho'] == 'truoc' else 1); return_ = bo_mat(B, be, gg, zm, R, da, sep=max(R*1.18, s['R']*1.28), zm=zm-dz-(R-s['R'])*.4, mat_day=.46, noi_=.0065)
