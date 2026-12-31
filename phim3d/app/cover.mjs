@@ -11,7 +11,7 @@ import { AN, BOI_CANH, CHAT_LUONG, HIEU_UNG, RIENG, SaiYeuCau, THU, XE, docModel
 import { docBen, ghiBen } from './ben_vung.mjs';
 import { canTrong } from './o_dia.mjs';
 import { giuThuc } from './giu_thuc.mjs';
-import { BoCongCu, PHAN } from './cover_tai.mjs';
+import { BoCongCu } from './cover_tai.mjs';
 import { DAI_NHAT, DOC_DUOC, TIENG, VAO, chepBanDung, chiaDoan, chu, docBanDung, docCheDo, docPhanTich, giuEdit, gopLoi, layJson, loiKe, nhacPhanTich, nhacViet, raKichBan, so3, tongMau, vaoKhung, vaoKichBan } from './cover_viet.mjs';
 import { chamDiem, choTrang, docCham, loiSua } from './cover_diem.mjs';
 
@@ -54,7 +54,7 @@ export function ghepHinh(sl, h) {
 
 export class Cover {
   constructor({ hang, am, thuMuc = KHO_COVER, claude = timClaude, congCu = new BoCongCu(), coGiong = () => true, nhip = 2000 } = {}) {
-    Object.assign(this, { hang, am, goc: thuMuc, timClaude: claude, cc: congCu, coGiong, help: null, viec: null, cho: [], ds: new Map(), dangTat: false });
+    Object.assign(this, { hang, am, goc: thuMuc, timClaude: claude, cc: congCu, coGiong, help: null, viec: null, cho: [], dangCho: new Set(), ds: new Map(), dangTat: false });
     for (const m of existsSync(thuMuc) ? readdirSync(thuMuc) : []) {
       if (!MA_CV.test(m)) continue; const x = docBen(this.d(m, 'thong_tin.json'), (y) => y.ma === m).du;
       if (!x) { // app bị tắt lúc đang nhận tệp: chỉ còn video dở, không ai mở được nữa
@@ -83,10 +83,10 @@ export class Cover {
     if (loai !== 'do' && this.viec?.loai === 'do') this.viec.huy(); // đo phim là việc phụ, nhường việc người dùng vừa bấm
     this.cho.push(v); this.keTiep(); return v.xong;
   }
-  keTiep() { if (this.viec || !this.cho.length) return; const v = this.viec = this.cho.shift(); v.chay().catch(() => {}); v.xong.catch(() => {}).then(() => { this.viec = null; this.keTiep(); }); }
-  dangCo(ma, loai) { return [this.viec, ...this.cho].find((v) => v && v.ma === ma && (!loai || v.loai === loai)); }
+  keTiep() { if (this.viec || !this.cho.length) return; const v = this.viec = this.cho.shift(); if (v.tiep) { const t = v.tiep; v.tiep = null; return t(); } v.chay().catch(() => {}); v.xong.catch(() => {}).then(() => { if (this.viec === v) this.viec = null; this.keTiep(); }); }
+  dangCo(ma, loai) { return [this.viec, ...this.dangCho, ...this.cho].find((v) => v && v.ma === ma && (!loai || v.loai === loai)); }
   /** Dừng mọi việc của một video và chờ chúng dừng hẳn. */
-  async dungHet(ma, loai) { const ds = [this.viec, ...this.cho].filter((v) => v && (!ma || v.ma === ma) && (!loai || v.loai === loai)); this.cho = this.cho.filter((v) => !ds.includes(v)); for (const v of ds) if (v === this.viec) v.huy(); else v.bo(); await Promise.all(ds.map((v) => v.xong.catch(() => {}))); await new Promise((r) => setImmediate(r)); }
+  async dungHet(ma, loai) { const ds = [this.viec, ...this.dangCho, ...this.cho].filter((v) => v && (!ma || v.ma === ma) && (!loai || v.loai === loai)); this.cho = this.cho.filter((v) => !ds.includes(v)); for (const v of ds) if (v === this.viec || this.dangCho.has(v)) v.huy(); else v.bo(); await Promise.all(ds.map((v) => v.xong.catch(() => {}))); await new Promise((r) => setImmediate(r)); }
   async tat() { this.dangTat = true; clearInterval(this.hen); this.cc.dung(); await this.dungHet(); }
   noiLoi(e) { if (e instanceof SaiYeuCau) return e.message; console.error('Cover lỗi:', e); return e?.code === 'ENOSPC' ? 'Ổ đĩa đã đầy. Dọn bớt chỗ trống rồi thử lại.' : 'App gặp lỗi khi làm việc này. Bấm thử lại.'; }
 
@@ -106,12 +106,12 @@ export class Cover {
   tom(x) { const f = this.phimCua(x); return { ma: x.ma, ten: x.ten, dai: x.dai ?? 0, byte: x.byte ?? 0, tao_luc: x.tao_luc, cua_toi: x.cua_toi, trang_thai: x.trang_thai, phan: this.phanMo(x), buoc: BUOC.find(([b]) => b === this.dangCo(x.ma, 'mo')?.buoc)?.[1] ?? null, loi: x.loi ?? null, co_bia: existsSync(this.d(x.ma, 'bia.jpg')), nguon: x.nguon, kich_ban: x.kb?.trang_thai ?? 'chua', phim: f?.v.id ?? null, diem: f && f.p.diem && f.p.diem.giai_doan === 'phim' ? f.p.diem.diem : null }; }
   tomTat() { return { cong_cu: this.cc.tinh(), gioi_han: { byte: NANG_NHAT, giay: DAI_VIDEO, phim_giay: DAI_NHAT }, tieng: TIENG, doc_duoc: [...DOC_DUOC], video: [...this.ds.values()].sort((a, b) => b.tao_luc - a.tao_luc).map((x) => this.tom(x)), cong_thuc: this.congThuc().map((c) => ({ ma: c.ma, ten: c.ten, so_cu: c.cu.length, dai: c.dai, bpm: c.nhip?.tin >= .45 ? c.nhip.nhip : null, tao_luc: c.luc, co_bia: false })) }; }
   chiTiet(ma) {
-    const x = this.lay(ma), v = this.dangCo(ma, 'mo'), sl = this.doc(x, 'so_lieu.json'), pt = this.doc(x, 'phan_tich.json'), lo = this.doc(x, 'loi.json'), bd = this.doc(x, 'ban_dung.json'), f = this.phimCua(x), chu_ = { tieng: x.co_tieng === false ? 'Video không có tiếng' : x.bo?.includes('tieng') ? 'Chưa tải công cụ tách tiếng nên bỏ qua' : 'Đã tách giọng và nhạc', loi: x.co_tieng === false ? 'Video không có tiếng' : x.bo?.includes('loi') ? 'Chưa tải công cụ nghe lời, bạn tự gõ lời được' : `Chép được ${lo?.cau.length ?? 0} câu`, doc: x.rong ? `Hình ${x.rong} × ${x.cao}` : '', cat: sl ? `Tìm thấy ${sl.cu.length} cú máy` : '', claude: pt ? `Thấy ${pt.vai.length} vai, ${pt.noi.length} nơi` : '' };
-    const cac_buoc = BUOC.map(([b, ten]) => { const xong = this.buocXong(x, b), dang = v && v === this.viec && v.buoc === b; return { ma: b, ten, trang_thai: dang ? 'dang' : xong ? (x.bo?.includes(b) || (['tieng', 'loi'].includes(b) && x.co_tieng === false) ? 'bo' : 'xong') : x.trang_thai === 'loi' && x.buoc_loi === b ? 'loi' : 'cho', phan: dang ? v.phan : null, chu: xong && !dang ? chu_[b] : dang && v.cho ? v.cho : '' }; });
+    const x = this.lay(ma), v = this.dangCo(ma, 'mo'), sl = this.doc(x, 'so_lieu.json'), pt = this.doc(x, 'phan_tich.json'), lo = this.doc(x, 'loi.json'), bd = this.doc(x, 'ban_dung.json'), f = this.phimCua(x), chu_ = { tieng: x.co_tieng === false ? 'Video không có tiếng' : x.bo?.includes('tieng') ? 'Không tách, nghe thẳng tiếng của video' : 'Đã tách giọng và nhạc', loi: x.co_tieng === false ? 'Video không có tiếng' : x.bo?.includes('loi') ? 'Chưa tải công cụ nghe lời, bạn tự gõ lời được' : `Chép được ${lo?.cau.length ?? 0} câu`, doc: x.rong ? `Hình ${x.rong} × ${x.cao}` : '', cat: sl ? `Tìm thấy ${sl.cu.length} cú máy` : '', claude: pt ? `Thấy ${pt.vai.length} vai, ${pt.noi.length} nơi` : '' };
+    const cac_buoc = BUOC.map(([b, ten]) => { const xong = this.buocXong(x, b), dang = v && (v === this.viec || v.cho) && v.buoc === b; return { ma: b, ten, trang_thai: dang ? 'dang' : xong ? (x.bo?.includes(b) || (['tieng', 'loi'].includes(b) && x.co_tieng === false) ? 'bo' : 'xong') : x.trang_thai === 'loi' && x.buoc_loi === b ? 'loi' : 'cho', phan: dang ? v.phan : null, chu: xong && !dang ? chu_[b] : dang && v.cho ? v.cho : '' }; });
     const cuPt = new Map((pt?.cu ?? []).map((c) => [c.goc, c])), nhip = sl?.nhip?.tin >= .45 ? sl.nhip : null, wav = (t) => x.cua_toi === true && existsSync(this.d(ma, t));
     return { ...this.tom(x), cac_buoc, doan: x.doan ?? null, co_giong: wav('giong.wav') || wav('tieng.wav'), co_nhac: wav('nhac.wav'), chua_nghe: x.nguon === 'video' && !!x.bo?.includes('loi'), chua_tach: x.nguon === 'video' && !!x.bo?.includes('tieng'), dong_tac: x.dong_tac ?? null, dong_tac_dang: !!this.dangCo(ma, 'dong_tac'), loi_viec: x.loi_viec ?? null,
       hinh: sl && { rong: x.rong ?? 16, cao: x.cao ?? 9, fps: 24, dai: sl.dai, cu: sl.cu.map((c) => { const p = cuPt.get(c.so); return { tu: c.tu, den: c.den, anh: x.nguon === 'video' ? [`cu_${hai(c.so)}.jpg`, `cu_${hai(c.so)}_a.jpg`, `cu_${hai(c.so)}_c.jpg`] : [], co_canh: p?.co ?? null, may: { kieu: MAY_TRANG[c.ten_may] ?? c.ten_may, dx: c.may?.ngang ?? 0, dy: c.may?.doc ?? 0, zoom: c.may?.phong ?? 0, xoay: 0 }, chuyen: c.vao === 'dau' ? 'cat' : c.vao, mau: c.mau?.mau ?? [], chu: p?.chu ? [{ tu: c.tu, den: c.den, noi_dung: p.chu, vi_tri: null, kieu: null }] : [], so_nguoi: p ? p.vai.length : null, ta: p?.ke ?? null }; }) },
-      tieng: x.co_tieng === false || (!sl && !lo) ? null : { ngon_ngu: x.tieng ?? null, loi: (lo?.cau ?? []).map((l) => ({ tu: l.tu, den: l.den, chu: l.chu, nguoi: l.nguoi ?? null, tin: 1 })), nhac: nhip && sl.dai ? [{ tu: 0, den: sl.dai, bpm: nhip.nhip, nhip: nhip.phach }] : [], tieng_dong: [], am_luong: (sl?.to ?? []).map((d) => +(10 ** (d / 20)).toFixed(4)), tep: { giong: wav('giong.wav') ? 'giong.wav' : null, nhac: wav('nhac.wav') ? 'nhac.wav' : null, khac: null } },
+      tieng: x.co_tieng === false || (!sl && !lo) ? null : { ngon_ngu: x.tieng ?? null, loi: (lo?.cau ?? []).map((l) => ({ tu: l.tu, den: l.den, chu: l.chu, nguoi: l.nguoi ?? null, tin: 1 })), nhac: nhip && sl.dai ? [{ tu: 0, den: sl.dai, bpm: nhip.nhip, nhip: nhip.phach }] : [], tieng_dong: [], da_bo: lo?.bo ?? [], am_luong: (sl?.to ?? []).map((d) => +(10 ** (d / 20)).toFixed(4)), tep: { giong: wav('giong.wav') ? 'giong.wav' : null, nhac: wav('nhac.wav') ? 'nhac.wav' : null, khac: null } },
       phan_tich: pt && { tom_tat: pt.tom_tat, the_loai: pt.the_loai, khong_khi: pt.khong_khi, kich_ban: pt.kich_ban, cach_dung: pt.cach_dung, nguoi: pt.vai.map((n) => { const c = pt.cu.filter((k) => k.vai.includes(n.ma)); return { ma: n.ma, ten: n.ten, ta: n.ta, so_cu: c.length, giay: +c.reduce((a, k) => a + (sl?.cu[k.goc - 1] ? sl.cu[k.goc - 1].den - sl.cu[k.goc - 1].tu : 0), 0).toFixed(1), goi_y: n.goi_y, ly_do: n.ly_do || n.ta }; }), noi: pt.noi.map((n) => ({ ma: n.ma, ten: n.ten, ta: n.ta, so_cu: pt.cu.filter((k) => k.noi === n.ma).length, goi_y: n.goi_y, ly_do: n.ly_do || n.ta })) },
       lua_chon: x.chon ? { ...x.chon, chon: x.chon.che_do } : {}, kich_ban_ct: { trang_thai: x.kb?.trang_thai ?? 'chua', loi: x.kb?.loi ?? null, ...(bd ? raKichBan(bd) : {}) },
       cham: !f ? { trang_thai: 'chua' } : f.p.diem && f.p.diem.id === f.v.id && f.p.da_cham === this.dauPhim(f.v) ? { ...choTrang(f.p.diem, f.p.bd), sua_lan: f.p.sua_lan, may_doc: f.p.may_doc, nhac: [...(f.p.nhac ?? []), ...(x.bo?.includes('loi') && !f.p.bd.loi.length ? ['App chưa nghe được lời của video gốc nên điểm này chưa tính lời thoại.'] : [])].join(' ') || null } : f.p.khong_cham && f.p.da_cham === this.dauPhim(f.v) ? { trang_thai: 'loi', loi: 'Phim này không có bảng phân cảnh nên chưa chấm được.' } : { trang_thai: ['duyet', 'xong'].includes(f.v.trang_thai) ? 'dang' : 'chua' } };
@@ -167,20 +167,22 @@ export class Cover {
       buoc('tieng'); if (coTieng && !existsSync(d('giong.wav'))) { await this.choCongCu('tach', v, th); if (this.cc.coPhan('tach')) await this.py('cover_ai.py', [this.cc.goc, 'tach', d('tieng.wav'), d('giong.wav'), d('nhac.wav')], th, phan); else x.bo.push('tieng'); }
       buoc('cat'); let sl = this.doc(x, 'so_lieu.json'); if (!sl?.cu?.length) { await this.py('cover_do.py', [ff, d('xem.mp4'), coTieng ? (existsSync(d('nhac.wav')) ? d('nhac.wav') : d('tieng.wav')) : '-', d('so_lieu.json')], th, (e) => { if (e.khung && x.dai) v.phan = Math.min(.9, e.khung / 24 / x.dai); }); sl = this.doc(x, 'so_lieu.json'); const h = await this.moHinh(x, th); if (h) { const moi = ghepHinh(sl, h); if (moi) { sl = moi; this.ghi(x, 'so_lieu.json', sl); } } }
       if (sl.dai < 2) throw new SaiYeuCau('Video này ngắn hơn 2 giây, không đủ để cover.'); x.dai = sl.dai; if (!existsSync(d('anh', 'xong'))) await this.chup(x, sl, th);
-      buoc('loi'); if (coTieng && !this.doc(x, 'loi.json')) { await this.choCongCu('nghe', v, th); if (this.cc.coPhan('nghe')) { await this.py('cover_ai.py', [this.cc.goc, 'nghe', existsSync(d('giong.wav')) ? d('giong.wav') : d('tieng.wav'), d('loi_nghe.json'), '-', d('tieng.wav')], th, phan); const l = this.doc(x, 'loi_nghe.json'); x.tieng = l.tieng; this.ghi(x, 'loi.json', l); } else x.bo.push('loi'); }
+      buoc('loi'); if (coTieng && (x.nghe_lai || !this.doc(x, 'loi.json'))) { await this.choCongCu('nghe', v, th); if (this.cc.coPhan('nghe')) { await this.py('cover_ai.py', [this.cc.goc, 'nghe', existsSync(d('giong.wav')) ? d('giong.wav') : d('tieng.wav'), d('loi_nghe.json'), '-', d('tieng.wav')], th, phan); const l = this.doc(x, 'loi_nghe.json'); x.tieng = l.tieng; this.ghi(x, 'loi.json', l); x.nghe_lai = undefined; } else x.bo.push('loi'); }
       x.doan ??= this.doanDau(sl); this.luu(x); buoc('claude'); if (!this.doc(x, 'phan_tich.json')) await this.phanTich(x, th);
     }).then(() => Object.assign(x, { trang_thai: 'xong', loi: undefined }), (e) => Object.assign(x, e.message === 'Đã dừng.' ? { trang_thai: 'huy' } : { trang_thai: 'loi', loi: this.noiLoi(e), buoc_loi: nay })).then(() => this.luu(x));
   }
-  /** Công cụ đang tải dở thì chờ, đừng bỏ qua phần tiếng. Bấm Tạm dừng tải hay dừng mổ thì thôi chờ. */
+  /** Công cụ đang tải dở thì chờ, đừng bỏ qua phần tiếng. Trong lúc chờ nhường hàng đợi cho video khác. Bấm Tạm dừng tải hay dừng mổ thì thôi chờ. */
   async choCongCu(phan, v, th) {
-    if (this.cc.coPhan(phan) || !this.cc.dang) return; v.cho = 'Đang chờ tải xong bộ công cụ'; let thoi;
-    try { await Promise.race([this.cc.dang.xong, new Promise((_, sai) => { thoi = () => sai(DA_DUNG()); if (th.aborted) thoi(); else th.addEventListener('abort', thoi, { once: true }); })]); } finally { th.removeEventListener('abort', thoi); v.cho = null; }
+    if (this.cc.coPhan(phan) || !this.cc.dang?.cac.includes(phan)) return; v.cho = 'Đang chờ tải xong bộ công cụ'; let thoi; this.dangCho.add(v); if (this.viec === v) this.viec = null; this.keTiep();
+    try { await Promise.race([this.cc.dang.xong, new Promise((_, sai) => { thoi = () => sai(DA_DUNG()); if (th.aborted) thoi(); else th.addEventListener('abort', thoi, { once: true }); })]); } finally { th.removeEventListener('abort', thoi); v.cho = null; this.dangCho.delete(v); }
+    await new Promise((ok) => { v.tiep = ok; this.cho.unshift(v); this.keTiep(); }); if (th.aborted) throw DA_DUNG();
   }
   /** Lúc mổ chưa có công cụ nghe, nay có rồi: nghe lại, rồi để Claude xem lại vì lời làm đổi cách hiểu video. */
+  // Lời cũ giữ nguyên tới khi nghe xong (x.nghe_lai).
   ngheLai(ma) {
     const x = this.lay(ma); if (x.nguon !== 'video' || !x.bo?.length) throw new SaiYeuCau('Video này đã nghe rồi.'); if (this.dangCo(ma)) throw new SaiYeuCau('App đang làm việc với video này. Chờ xong rồi nghe lại.');
-    if (!this.cc.dang && !x.bo.some((p) => this.cc.coPhan(p === 'loi' ? 'nghe' : 'tach'))) throw new SaiYeuCau('Chưa có công cụ nghe. Tải phần còn thiếu ở đầu trang Cover video rồi bấm lại.');
-    this.boTep(x, 'loi.json', 'phan_tich.json', 'ban_dung.json'); x.kb = { trang_thai: 'chua' }; x.chon = undefined; x.bo = []; this.moXe(x);
+    if (!this.cc.coPhan('nghe') && !this.cc.dang?.cac.includes('nghe')) throw new SaiYeuCau('Chưa có công cụ nghe. Tải phần còn thiếu ở đầu trang Cover video rồi bấm lại.');
+    this.boTep(x, 'phan_tich.json', 'ban_dung.json'); x.kb = { trang_thai: 'chua' }; x.chon = undefined; x.bo = []; x.nghe_lai = true; this.moXe(x);
   }
   /** Bộ mổ hình riêng (nguon/cover_hinh.py) định tâm chỗ hòa mờ và hướng máy chắc hơn. Thiếu hay hỏng thì dùng số của cover_do.py. */
   async moHinh(x, th) {
@@ -226,7 +228,7 @@ export class Cover {
     else if (d?.viec === 'them') { if (pt.vai.length >= 4) throw new SaiYeuCau('Mỗi phim tối đa 4 vai. Gộp bớt rồi thêm.'); const so_ = [1, 2, 3, 4].find((n) => !pt.vai.some((v) => v.ma === `n${n}`)), dung = new Set(pt.vai.map((v) => v.goi_y)); pt.vai.push({ ma: `n${so_}`, ten: chu(d.ten, 40) || `Người ${so_}`, ta: 'Người dùng thêm', goi_y: layKho().nhan_vat.find((n) => !dung.has(n.ma))?.ma ?? null, ly_do: 'Bạn tự thêm' }); }
     else if (d?.viec === 'gop') {
       const a = tim(d.ma), b = tim(d.vao); if (a === b) throw new SaiYeuCau('Chọn hai người khác nhau để gộp.'); pt.vai = pt.vai.filter((v) => v !== a); for (const c of pt.cu) c.vai = [...new Set(c.vai.map((m) => (m === a.ma ? b.ma : m)))];
-      const lo = this.doc(x, 'loi.json'); if (lo) { for (const l of lo.cau) if (l.nguoi === a.ma) l.nguoi = b.ma; this.ghi(x, 'loi.json', lo); } if (x.chon?.vai) delete x.chon.vai[a.ma];
+      const lo = this.doc(x, 'loi.json'); if (lo) { for (const l of lo.cau) if (l.nguoi === a.ma) l.nguoi = b.ma; this.ghi(x, 'loi.json', lo); } this.boTep(x, 'ban_dung.json'); x.kb = { trang_thai: 'chua' }; x.chon = undefined; // kịch bản cũ còn vai đã mất
     } else throw new SaiYeuCau('Chưa rõ muốn sửa gì.'); this.ghi(x, 'phan_tich.json', pt); this.luu(x);
   }
 
@@ -255,7 +257,7 @@ export class Cover {
     return { tu, den, sl: { ...sl, cu, dai: so3(den - tu), nhip: sl.nhip && { ...sl.nhip, phach: undefined } }, loi };
   }
   /** Mọi chữ của mẫu để so chép lời: cả bản máy nghe được lẫn bản người dùng sửa, của cả video. */
-  chuGoc(x) { const l = [this.doc(x, 'loi_nghe.json'), this.doc(x, 'loi.json')].flatMap((y) => (y?.cau ?? []).flatMap((c) => [c.chu, c.sua].filter(Boolean))); return { loi: [...new Set([...l])], hinh: (this.doc(x, 'phan_tich.json')?.cu ?? []).map((c) => c.chu).filter(Boolean) }; }
+  chuGoc(x) { const l = [this.doc(x, 'loi_nghe.json'), this.doc(x, 'loi.json')].flatMap((y) => [...(y?.bo ?? []), ...(y?.cau ?? []).flatMap((c) => [c.chu, c.sua].filter(Boolean))]); return { loi: [...new Set([...l])], hinh: (this.doc(x, 'phan_tich.json')?.cu ?? []).map((c) => c.chu).filter(Boolean) }; }
 
   /* ── Gọi Claude ── */
   async hoiClaude(x, vao, th, { anh = false, model = 'tu_dong' } = {}) {
@@ -275,12 +277,13 @@ export class Cover {
 
   /** Bước cuối của việc mổ, cũng chạy lại khi đổi đoạn. */
   async phanTich(x, th) {
-    const { tu, den, sl, loi } = this.layDoan(x), kho = layKho(), anh = await this.ghepAnh(x, sl.cu, th), anhLoi = await this.ghepAnhLoi(x, loi, tu, th), pt = docPhanTich(await this.hoiClaude(x, nhacPhanTich({ sl, loi, kho, anh, anhLoi, tu, den }), th, { anh: true }), { sl, loi, kho }); pt.cu.forEach((c, i) => { c.goc = sl.cu[i].goc; });
+    const { tu, den, sl, loi } = this.layDoan(x), dau = this.doc(x, 'loi.json')?.cau ?? [], kho = layKho(), anh = await this.ghepAnh(x, sl.cu, th), anhLoi = await this.ghepAnhLoi(x, loi, tu, th), pt = docPhanTich(await this.hoiClaude(x, nhacPhanTich({ sl, loi, kho, anh, anhLoi, tu, den }), th, { anh: true }), { sl, loi, kho }); pt.cu.forEach((c, i) => { c.goc = sl.cu[i].goc; });
     // Ai nói câu nào ghi ngay vào từng câu, để người dùng thêm bớt câu thì không bị lệch vai.
     const tat = this.doc(x, 'loi.json'); if (tat) {
-      loi.forEach((l, k) => { tat.cau[l.i].nguoi = pt.loi_ai[k]; });
+      const cauNay = loi.map((l) => tat.cau.find((y) => y.tu === dau[l.i].tu && y.chu === dau[l.i].chu)); // người dùng có thể vừa thêm bớt câu trong lúc Claude xem
+      cauNay.forEach((c, k) => { if (c) c.nguoi = pt.loi_ai[k]; });
       // Claude sửa chữ nghe sai theo phụ đề, chỉ ở câu người dùng chưa động tới. Bản nghe được vẫn giữ, kèm chữ đã sửa, để còn so chống chép.
-      const nghe = this.doc(x, 'loi_nghe.json'); for (const s of pt.sua_loi) { const c = tat.cau[loi[s.i].i], g = nghe?.cau.find((y) => y.chu === c.chu && Math.abs(y.tu - c.tu) < .3); if (g) { g.sua = s.chu; c.chu = s.chu; } } if (nghe) this.ghi(x, 'loi_nghe.json', nghe);
+      const nghe = this.doc(x, 'loi_nghe.json'); for (const s of pt.sua_loi) { const c = cauNay[s.i], g = c && nghe?.cau.find((y) => y.chu === c.chu && Math.abs(y.tu - c.tu) < .3); if (g) { g.sua = s.chu; c.chu = s.chu; } } if (nghe) this.ghi(x, 'loi_nghe.json', nghe);
       this.ghi(x, 'loi.json', tat); } delete pt.loi_ai; delete pt.sua_loi; this.ghi(x, 'phan_tich.json', pt); this.boTep(x, 'ban_dung.json'); x.kb = { trang_thai: 'chua' }; x.chon = undefined;
   }
 
@@ -409,9 +412,10 @@ export class Cover {
   /* ── Công thức dùng lại: chỉ giữ cách dựng, không giữ lời hay hình của mẫu ── */
   tepCt() { return path.join(this.goc, 'cong_thuc.json'); }
   congThuc() { const d = docBen(this.tepCt()).du; return Array.isArray(d?.ds) ? d.ds : []; }
+  /** Gộp người làm mã vai bị thủng, mà công thức cần n1, n2 liền nhau, nên đánh số lại (soVai). */
   luuCt(d) {
-    const x = this.lay(d?.ma), pt = this.doc(x, 'phan_tich.json'); if (!pt) throw new SaiYeuCau('Chờ mổ video xong đã.'); const { sl } = this.layDoan(x), ten = chu(d?.ten, 80) || x.ten, ds = this.congThuc(); if (ds.length >= 100) throw new SaiYeuCau('Đã có 100 công thức. Xóa bớt rồi lưu.');
-    ds.unshift({ ma: `ct_${randomBytes(4).toString('hex')}`, ten, luc: Date.now(), dai: sl.dai, rong: x.rong, cao: x.cao, tieng: x.tieng ?? null, so_vai: Math.max(1, pt.vai.length), goi_y: pt.vai.map((v) => x.chon?.vai?.[v.ma] ?? v.goi_y), noi_y: pt.noi.map((n) => x.chon?.noi?.[n.ma] ?? n.goi_y), nhip: sl.nhip && { nhip: sl.nhip.nhip, tin: sl.nhip.tin }, mau: sl.mau, cu: sl.cu.map((c, i) => ({ tu: c.tu, den: c.den, vao: c.vao, co: pt.cu[i].co, huong: pt.cu[i].huong, vai: pt.cu[i].vai, noi: pt.cu[i].noi, may: c.may, ten_may: c.ten_may, mau: { sang: c.mau.sang, tuoi: c.mau.tuoi, am: c.mau.am, mau: c.mau.mau } })) });
+    const x = this.lay(d?.ma), pt = this.doc(x, 'phan_tich.json'); if (!pt) throw new SaiYeuCau('Chờ mổ video xong đã.'); const soVai = new Map(pt.vai.map((v, i) => [v.ma, `n${i + 1}`])); const { sl } = this.layDoan(x), ten = chu(d?.ten, 80) || x.ten, ds = this.congThuc(); if (ds.length >= 100) throw new SaiYeuCau('Đã có 100 công thức. Xóa bớt rồi lưu.');
+    ds.unshift({ ma: `ct_${randomBytes(4).toString('hex')}`, ten, luc: Date.now(), dai: sl.dai, rong: x.rong, cao: x.cao, tieng: x.tieng ?? null, so_vai: Math.max(1, pt.vai.length), goi_y: pt.vai.map((v) => x.chon?.vai?.[v.ma] ?? v.goi_y), noi_y: pt.noi.map((n) => x.chon?.noi?.[n.ma] ?? n.goi_y), nhip: sl.nhip && { nhip: sl.nhip.nhip, tin: sl.nhip.tin }, mau: sl.mau, cu: sl.cu.map((c, i) => ({ tu: c.tu, den: c.den, vao: c.vao, co: pt.cu[i].co, huong: pt.cu[i].huong, vai: pt.cu[i].vai.map((m) => soVai.get(m)).filter(Boolean), noi: pt.cu[i].noi, may: c.may, ten_may: c.ten_may, mau: { sang: c.mau.sang, tuoi: c.mau.tuoi, am: c.mau.am, mau: c.mau.mau } })) });
     return ghiBen(this.tepCt(), JSON.stringify({ ds }));
   }
   xoaCt(ma) { const ds = this.congThuc(), c = ds.filter((y) => y.ma !== ma); if (c.length === ds.length) throw Object.assign(new SaiYeuCau('Không tìm thấy công thức này.'), { ma: 404 }); return ghiBen(this.tepCt(), JSON.stringify({ ds: c })); }
@@ -438,7 +442,7 @@ export class Cover {
   /** POST dạng JSON. Trả { than, ma } hoặc null khi không phải việc của mình. */
   async lenh(url, d) {
     let m; const xong = (than = null, ma = 200) => ({ than, ma });
-    if (url === '/api/cover/cong-cu/tai') { this.cc.tai(d.phan === undefined ? Object.keys(PHAN) : d.phan)?.catch?.(() => {}); return xong(null, 202); } if (url === '/api/cover/cong-cu/dung') { this.cc.dung(); return xong(); }
+    if (url === '/api/cover/cong-cu/tai') { this.cc.tai(d.phan)?.catch?.(() => {}); return xong(null, 202); } if (url === '/api/cover/cong-cu/dung') { this.cc.dung(); return xong(); }
     if (url === '/api/cover/cong-thuc/luu') { await this.luuCt(d); return xong(null, 201); } if ((m = /^\/api\/cover\/cong-thuc\/(ct_[a-z0-9]{8})\/(dung|xoa)$/.exec(url))) { if (m[2] === 'dung') return xong(this.dungCt(m[1]), 201); await this.xoaCt(m[1]); return xong(); }
     if (!(m = /^\/api\/cover\/(cv_[a-z0-9]{8})\/([a-z-]+)$/.exec(url))) return null; const [, ma, viec] = m;
     const NGAY = { 'cua-toi': () => this.cuaToi(ma, d), huy: () => this.huy(ma), xoa: () => this.xoa(ma), 'doi-ten': () => this.doiTen(ma, d), loi: () => this.suaLoi(ma, d), nguoi: () => this.suaNguoi(ma, d), 'kich-ban': () => this.suaKichBan(ma, d) }, SAU = { 'lam-lai': () => this.moXe(this.lay(ma)), 'nghe-lai': () => this.ngheLai(ma), doan: () => this.suaDoan(ma, d), viet: () => this.viet(ma, d), cham: () => this.chamLai(ma), 'dong-tac': () => this.dongTac(ma) };
