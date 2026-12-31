@@ -71,7 +71,7 @@ test('chọn model: truyền đúng cờ, ghi lại model đã viết, sửa c�
   assert.equal((await goi('/api/viec', { than: { ...YC, model: '--x' } })).ma, 400);
   const t = await tao(); await toi(t, 'xong'); assert.equal(co(nhatKy(t)[0]), 'claude-sonnet-5-6', 'tự động: cảnh ngắn một nhân vật');
   const l = await tao({ prompt: 'CANH_LOI' }); await toi(l, 'xong'); assert.deepEqual(nhatKy(l).map(co), ['claude-sonnet-5-6', 'claude-opus-5-6'], 'cảnh lỗi thì lên một bậc');
-  const k = await tao({ prompt: 'KHONG_CO_MODEL' }); await toi(k, 'xong'); assert.deepEqual(nhatKy(k).map(co), ['claude-sonnet-5-6', null], 'tài khoản không có model thì dùng model của máy');
+  const k = await tao({ prompt: 'KHONG_CO_MODEL' }); await toi(k, 'xong'); assert.deepEqual(nhatKy(k).map(co), ['claude-sonnet-5-6', 'claude-sonnet-5-5', null], 'tài khoản không có model thì dùng model của máy');
 });
 
 test('tự động chọn model theo độ khó', () => {

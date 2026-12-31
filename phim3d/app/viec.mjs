@@ -198,7 +198,10 @@ export class HangDoi {
     // Phiên cũ có thể đã bị dọn khỏi máy: cảnh vẫn còn trong tệp nên mở phiên mới làm tiếp.
     if (v.phien && !(kq && !kq.loi) && /no conversation found|session id/i.test(`${kq?.chu ?? ''} ${r.duoi.join(' ')}`)) ({ r, kq, moi } = await goi(null));
     // Tự động mà tài khoản không có model đó: dùng model đặt sẵn trên máy, không bắt người dùng làm lại.
-    if (v.model === 'tu_dong' && kq?.loi && khongCoModel(kq.chu)) { v.model_dung = 'mac_dinh'; v.model_vi = 'tài khoản chưa có model phù hợp nên dùng model đặt trên máy'; ({ r, kq, moi } = await goi(v.dau_goc ? v.phien : null)); }
+    for (const m of [v.model_dung.replace(/-5-6$/, '-5-5'), 'mac_dinh']) {
+      if (v.model !== 'tu_dong' || !kq?.loi || !khongCoModel(kq.chu)) break;
+      v.model_dung = m; v.model_vi = m === 'mac_dinh' ? 'tài khoản chưa có model phù hợp nên dùng model đặt trên máy' : 'tài khoản chưa có bản 5.6 nên dùng bản 5.5'; ({ r, kq, moi } = await goi(v.dau_goc ? v.phien : null));
+    }
     if (moi) v.phien = moi;
     if (r.hetGio) throw new Error('Claude làm quá một giờ chưa xong nên app đã dừng. Thử rút gọn yêu cầu rồi bấm Làm lại.');
     if (!kq || kq.loi || r.ma !== 0) throw new Error(giaiThichLoi(kq?.chu || r.loi || r.duoi.filter((d) => !d.startsWith('{')).slice(-3).join(' ')));

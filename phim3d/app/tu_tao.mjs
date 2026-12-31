@@ -203,7 +203,7 @@ export class Xuong {
         return { r, kq };
       };
       let { r, kq } = await goi(model === 'tu_dong' ? 'claude-sonnet-5-6' : model);
-      if (model === 'tu_dong' && kq?.loi && khongCoModel(kq.chu)) ({ r, kq } = await goi('mac_dinh'));
+      for (const m of ['claude-sonnet-5-5', 'mac_dinh']) if (model === 'tu_dong' && kq?.loi && khongCoModel(kq.chu)) ({ r, kq } = await goi(m));
       if (th.aborted) throw new Error();
       if (!kq || kq.loi || r.ma !== 0) throw new SaiYeuCau(r.hetGio ? 'Claude trả lời quá lâu. Thử lại sau.' : giaiThichLoi(kq?.chu || r.loi || r.duoi.filter((x) => !x.startsWith('{')).slice(-3).join(' '), 'Để Claude tạo'));
       return docGoiY(kq.chu, goc, d.sua === true);

@@ -32,10 +32,10 @@ export const MODEL = {
   'claude-opus-5-5': { ten: 'Opus 5.5', nhom: 'Opus', ta: 'Bản Opus trước.' },
   'claude-sonnet-5-6': { ten: 'Sonnet 5.6', nhom: 'Sonnet', ta: 'Cân bằng, hợp phần lớn cảnh phim.' },
   'claude-sonnet-5-5': { ten: 'Sonnet 5.5', nhom: 'Sonnet', ta: 'Bản Sonnet trước.' },
-  'claude-haiku-5-5': { ten: 'Haiku 5.5', nhom: 'Haiku', ta: 'Nhanh và nhẹ, hợp cảnh ngắn, đơn giản.' },
-  'claude-haiku-4-5': { ten: 'Haiku 4.5', nhom: 'Haiku', ta: 'Bản Haiku trước.' },
   'claude-fable-5-2': { ten: 'Fable 5.2', nhom: 'Fable', ta: 'Mạnh nhất, tốn hạn mức nhất. Chỉ nên dùng cho cảnh thật khó.' },
   mac_dinh: { ten: 'Theo Claude Code trên máy', nhom: '', ta: 'Dùng model đang đặt trong Claude Code của bạn.' },
+  'claude-haiku-5-5': { ten: 'Haiku 5.5', nhom: 'Model nhẹ, ít dùng', ta: 'Nhanh và nhẹ, hợp cảnh ngắn, đơn giản.' },
+  'claude-haiku-4-5': { ten: 'Haiku 4.5', nhom: 'Model nhẹ, ít dùng', ta: 'Bản Haiku trước.' },
 };
 export const docModel = (m) => { if (m === undefined || m === null || m === '') return 'tu_dong'; if (typeof m !== 'string' || !Object.hasOwn(MODEL, m)) throw new SaiYeuCau('Model không hợp lệ.'); return m; };
 
