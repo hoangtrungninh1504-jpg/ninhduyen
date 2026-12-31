@@ -122,7 +122,7 @@ TAY = {
     'ngua_tay': ((.55, .32, -.72), (.72, .72, .12), 120, -10, 'mo'), 'vay': ((.72, .22, .30), (.35, .30, 1), 0, 0, 'mo'), 'tho': ((.55, .20, .82), (-.30, .16, 1), 0, 45, 'mo'), 'mat_troi': ((.9, .12, .45), (.62, .24, .78), 0, -10, 'xoe'),
     'may_90': ((.10, .06, -1), (.05, 1, .02), 0, 0, 'phang'), 'may_ngang': ((1, .06, 0), (.03, 1, .02), 0, 0, 'phang'), 'may_len': ((1, .06, .02), (.02, .12, 1), 0, 0, 'phang'), 'may_xuong': ((1, .06, .02), (.02, .10, -1), 0, 0, 'phang'),
     'sen_cao': ((.60, .28, .62), (.10, .36, .95), 0, -38, 'sen'), 'sen_ngang': ((.86, .36, -.12), (.72, .56, .38), 70, -38, 'sen'), 'sen_thap': ((.60, .34, -.76), (.62, .70, -.12), 100, -34, 'sen'), 'cuon': ((.52, .55, -.52), (-.42, .82, .42), 40, 30, 'sen'),
-    'canh_len': ((.95, .10, .34), (.95, .18, .10), 0, 28, 'mem'), 'canh_xuong': ((.88, .16, -.48), (.92, .28, -.18), 0, -26, 'mem'), 'song_len': ((.92, .30, .22), (.92, .38, .02), 0, 24, 'mem'), 'song_xuong': ((.92, .30, -.26), (.90, .40, .12), 0, -24, 'mem'),
+    'canh_len': ((.95, .10, .34), (.95, .18, .10), 0, 28, 'mem'), 'canh_xuong': ((.88, .16, -.48), (.92, .28, -.18), 0, -26, 'mem'), 'song_len': ((.88, .30, .46), (.92, .40, -.02), 0, 30, 'mem'), 'song_xuong': ((.84, .32, -.55), (.88, .46, .10), 0, -30, 'mem'),
 }
 # tay chạm một điểm trên người: (x theo nửa vai, ra trước theo bề dài tay, lên theo khoảng hông tới vai), hướng khuỷu, xoay, cổ tay, bàn tay
 CHAM_NGUOI = {
@@ -271,13 +271,14 @@ _dieu('bon_chan', 'Nhún nhảy bốn chân', (84, 110, 138), [
 
 def _tach(s): return [q.split() for q in s.split(';') if q.strip()]
 def _so(ds): return [float(x) for x in ds]
+def _o(b): return round(float(b)*O_NHIP)/O_NHIP      # lúc nhấc chân, đặt chân, bật, đáp đều rơi đúng một mốc ghi ra
 
 
 def _guong_cau(c, lui=False):
     """Đổi trái phải cả câu. lui: đổi luôn trước sau của bước chân, dành cho người theo trong nhảy đôi."""
     d = {'T': 'P', 'P': 'T', 'TT': 'TP', 'TP': 'TT'}; dau = -1 if lui else 1; ra = dict(c)
     ra['chan'] = '; '.join(' '.join([b, d[f], repr(-float(x)), repr(dau*float(y)), *q[:1], *(repr(-float(z)) for z in q[1:])]) for b, f, x, y, *q in _tach(c['chan']))
-    ra['tay'] = '; '.join(f"{b} {p if p != '=' else t} {t if p != '=' else '='}" for b, t, p in _tach(c['tay']))
+    ra['tay'] = '; '.join(f"{b} {t if p == '=' else p} {'=' if p == '=' else t}" for b, t, p in _tach(c['tay']))
     def t3(q): return [q[0], *sum(([k, a, repr(-float(y)), repr(-float(z))] for k, a, y, z in zip(q[1::4], q[2::4], q[3::4], q[4::4])), [])]
     ra['than'] = '; '.join(' '.join(t3(q)) for q in _tach(c['than'])); ra['got'] = '; '.join(f'{b} {d[f]} {v}' for b, f, v in _tach(c['got'])); ra['nam'] = '; '.join(f'{b} {p} {t}' for b, t, p in _tach(c['nam']))
     if c['quay']: b, n, h = c['quay'].split(); ra['quay'] = f'{b} {n} {-int(h)}'
@@ -300,10 +301,10 @@ def _gop(cau, vong):
     """Nối các câu thành đường liền cho cả bài: bàn chân, tay, thân. Chân cuối câu lệch chỗ thì tự bước về cho câu sau."""
     chan, tay, than, got, nhay, nam, b0, vong_quay = {}, [], {}, {}, [], [], 0., 0.; dang = {}
     for c in cau:
-        dai = c.get('dai', 8); buoc = [(b0+float(b), f, float(x), float(y), float(q[0]) if q else 0., float(q[1]) if len(q) > 1 else 0.) for b, f, x, y, *q in _tach(c['chan'])]; them = 0.
-        if c['quay']:      # năm bước đổi chân, mỗi bước xoay thêm một góc
-            b, n, h = _so(c['quay'].split()); them = 360*h; dau = 'TP' if h > 0 else 'PT'
-            for i, (f, g) in enumerate(((dau[1], 90), (dau[0], 180), (dau[1], 270), (dau[0], 360), (dau[1], 360))): buoc.append((b0+b+n*(i+1)/5, f, None, None, 0., g*h))
+        dai = c.get('dai', 8); buoc = [(_o(b0+float(b)), f, float(x), float(y), float(q[0]) if q else 0., float(q[1]) if len(q) > 1 else 0.) for b, f, x, y, *q in _tach(c['chan'])]; them = 0.
+        if c['quay']:      # xoay một vòng bằng nhiều bước nhỏ đổi chân, bước cuối khép chân
+            b, n, h = _so(c['quay'].split()); them = 360*h; dau = 'TP' if h > 0 else 'PT'; m = int(max(5, min(9, round(2*n))))
+            for i in range(m): buoc.append((_o(b0+b+n*(i+1)/m), dau[(i+1) % 2], None, None, 0., min(360, 360*(i+1)/(m-1))*h))
         for b, f, x, y, z, g in sorted(buoc, key=lambda q: q[0]): chan.setdefault(f, []).append((b, x, y, z, g+vong_quay if not (them and x is not None and b > b0+_so(c['quay'].split())[0]) else g+vong_quay+them))
         vong_quay += them
         for b, *q in _tach(c['tay']) or [['0', 'xuoi', '=']]: tay.append((b0+float(b), q[0], q[0] if q[1] == '=' else q[1]))
@@ -315,7 +316,7 @@ def _gop(cau, vong):
             if not ds or ds[0][0] > b0+.01: than[k].append((b0, [0., 0., 0.]))
             than[k] += ds
         for b, f, v in _tach(c['got']): got.setdefault(f, []).append((b0+float(b), float(v)))
-        nhay += [(b0+_so(q)[0], b0+_so(q)[1], float(q[2])) for q in _tach(c['nhay'])]; nam += [(b0+float(b), float(t), float(p)) for b, t, p in _tach(c['nam']) or [['0', 0, 0]]]; b0 += dai
+        nhay += [(_o(b0+_so(q)[0]), _o(b0+_so(q)[1]), float(q[2])) for q in _tach(c['nhay'])]; nam += [(b0+float(b), float(t), float(p)) for b, t, p in _tach(c['nam']) or [['0', 0, 0]]]; b0 += dai
     return dict(chan=chan, tay=tay, than=than, got=got, nhay=nhay, nam=nam, dai=b0, xoay=vong_quay)
 
 
@@ -352,7 +353,7 @@ def _chan_dat(moc, goc, L, B, dai, vong, nhay, xoay, tam):
     if vong and np.abs(cuoi-dich).max() > 1e-6: ds.append((dai, dich, False))
     n = len(B); P = np.tile(dau[1], (n, 1)); tru = np.ones(n, bool) if not dau[2] else np.zeros(n, bool); truoc, bt, tren = dau[1], 0., dau[2]; doan = []
     for b, v, bay in ds:
-        nh = next(((a, e) for a, e, _ in nhay if abs(e-b) < .02), None); lau = b-nh[0] if nh else min(b-bt, max(.38, min(.75, .45+.5*np.linalg.norm(v[:2]-truoc[:2])/L)))
+        nh = next(((a, e) for a, e, _ in nhay if abs(e-b) < .02), None); lau = b-nh[0] if nh else min(b-bt, max(.375, _o(min(.8, .45+.5*np.linalg.norm(v[:2]-truoc[:2])/L+abs(v[3]-truoc[3])/300))))
         d = (B-(b-lau))/max(lau, 1e-6); k = d > 0; u = _muot(d[k])[:, None]; Q = truoc+(v-truoc)*u; e = np.clip(d[k], 0, 1)
         if not nh and not bay and not tren and np.abs(v-truoc).max() > 1e-6: Q[:, 2] += (.055+.10*min(1, np.linalg.norm(v[:2]-truoc[:2])/L))*L*np.sin(math.pi*e)**2
         P[k] = Q; dung = np.abs(v-truoc).max() < 1e-6 and not bay and not tren
@@ -389,7 +390,7 @@ def _tinh(g, sd, B, d, vong, cao_nam=None):
     # bàn chân
     chan = [(f'{ten}_{b}', b if ten == 'hang' else 'T'+b, bo) for bo in sd['chan'] for ten in bo[:1] for b in 'TP']; tam = np.mean([K[f'{bo[2]}_{b}'] for _, _, bo in chan[::2] for b in 'TP'], axis=0); F, TRU, CHAM = {}, {}, []
     for ten, ma, bo in chan:
-        p, t, ds = _chan_dat(g['chan'].get(ma, []), K[f'{bo[2]}_{ten[-1]}'], L, B, dai, vong, g['nhay'], g['xoay'], tam); F[ten], TRU[ten] = p, t; CHAM += [(f'{bo[2]}_{ten[-1]}', a, e) for a, e in ds]
+        p, t, ds = _chan_dat(g['chan'].get(ma, []), K[f'{bo[2]}_{ten[-1]}'], g.get('buoc') or L, B, dai, vong, g['nhay'], g['xoay'], tam); F[ten], TRU[ten] = p, t; CHAM += [(f'{bo[2]}_{ten[-1]}', a, e) for a, e in ds]
     # trọng tâm đi theo chân trụ
     buoc = B[1]-B[0] if n > 1 else 1.; mem = lambda x, s: gaussian_filter1d(x, s/buoc, axis=0, mode='nearest') if n > 3 else x
     def mem_vong(x, s, them=0.):
@@ -399,7 +400,7 @@ def _tinh(g, sd, B, d, vong, cao_nam=None):
     lech = sum((F[k][:, :2]-K[f'{bo[2]}_{k[-1]}'][:2])*w[k][:, None] for k, _, bo in chan)/tong[:, None]; deu = sum(F[k][:, :2] for k in F)/len(F)-tam[:2]; nang = sum(F[k][:, :2]*w[k][:, None] for k in F)/tong[:, None]-tam[:2]
     c, s = np.cos(yaw*DO), np.sin(yaw*DO); X = np.zeros((n, 3)); r0 = goc_h[:2]-tam[:2]; X[:, :2] = tam[:2]+mem_vong(deu+(nang-deu)*(.75 if not bon else .5), .20)+np.stack([c*r0[0]-s*r0[1], s*r0[0]+c*r0[1]], 1)
     # nhún, đưa hông
-    ph = 2*math.pi*B/d['nhip_nhun']; nh = (.5+.5*np.cos(ph)); sau = nh**1.4 if d['nhip_nhun'] < 3 else .5-.5*np.cos(ph-2.0); X[:, 2] = goc_h[2]-L*(.022+vao*d['nhun']*sau); lac = vao*np.sin(math.pi*B+.35); X[:, 0] += c*lac*d['lac']*L; X[:, 1] += s*lac*d['lac']*L
+    ph = 2*math.pi*B/d['nhip_nhun']; nh = (.5+.5*np.cos(ph)); sau = nh**1.4 if d['nhip_nhun'] < 3 else .5-.5*np.cos(ph-2.0); X[:, 2] = goc_h[2]-L*(.022+vao*d['nhun']*sau); lac = g.get('dau', 1)*vao*np.sin(math.pi*B+.35); X[:, 0] += c*lac*d['lac']*L; X[:, 1] += s*lac*d['lac']*L
     for a, e, h in g['nhay']:
         u = (B-a)/(e-a); k = (u > 0) & (u < 1); X[k, 2] += 4*u[k]*(1-u[k])*h*L*1.02
         for tamb, r_, sau_ in ((a-.10, .30, .55), (e+.12, .30, .7)):      # khuỵu gối trước khi bật và sau khi đáp
@@ -413,10 +414,9 @@ def _tinh(g, sd, B, d, vong, cao_nam=None):
     # hông không được cao quá tầm với của bàn chân đang đặt: kiễng gót trước, rồi mới hạ hông
     G = {}
     for ten, ma, bo in chan:
-        m = g['got'].get(ma); G[ten] = np.clip(duong(m, 0, 9)[:, 0], 0, 60) if m else np.zeros(n); bay = (F[ten][:, 2]-K[f'{bo[2]}_{ten[-1]}'][2])/L; G[ten] = G[ten]+(~TRU[ten])*0+np.clip(bay, 0, .25)*110      # chân rời đất thì mũi chân chúi xuống
+        m = g['got'].get(ma); G[ten] = np.clip(duong(m, 0, 9)[:, 0], 0, 60) if m else np.zeros(n); bay = (F[ten][:, 2]-K[f'{bo[2]}_{ten[-1]}'][2])/L; G[ten] = G[ten]+np.clip(bay, 0, .25)*110      # chân rời đất thì mũi chân chúi xuống
     def ban_chan(ten, bo):
-        b = ten[-1]; mui, cc = K[f'{bo[3]}_{b}'], K[f'{bo[2]}_{b}']; quay = _truc(2, F[ten][:, 3]*DO); P = F[ten][:, :3]; nga = _truc(0, G[ten]*DO); r = (cc-mui)*np.array([1, 1, 1.]); r[2] = cc[2]; m0 = np.array([mui[0]-cc[0], mui[1]-cc[1], -cc[2]])
-        return P+_nhan(quay, m0+_nhan(nga, r-np.array([0, 0, 0.])*0+np.array([cc[0]-mui[0]-r[0], 0, 0]))), quay@nga
+        b = ten[-1]; mui, cc = K[f'{bo[3]}_{b}'], K[f'{bo[2]}_{b}']; quay = _truc(2, F[ten][:, 3]*DO); nga = _truc(0, G[ten]*DO); return F[ten][:, :3]+_nhan(quay, mui-cc+_nhan(nga, cc-mui)), quay@nga      # kiễng gót: xoay quanh khớp mũi chân, mũi chân đứng yên
     def noi(k, p): CO[k] = CO[p]+_nhan(W[p], K[k]-K[p]); W[k] = W[p]@R[k] if k in R else W[p]
     def than():
         CO['hong'] = X
@@ -449,7 +449,7 @@ def _tay(g, sd, B, d, duong, n, R, W, CO, yaw, X, cao_nam):
         kh += tre*3*np.cos(2*math.pi*B/d['nhip_nhun']-.8)*(d['nhun'] > 0); RK = _truc(2, -np.clip(kh, 2, 150)*DO)
         nam = duong([(t, (a, c)) for t, a, c in g['nam']], 0, 9)[:, 0 if b == 'T' else 1]
         if (nam > 1e-6).any():      # nắm tay bạn nhảy: bàn tay ở giữa hai người, tính theo sàn chứ không theo ngực
-            D = g.get('cach', .9*sd['L']); cy, sy = np.cos(yaw*DO), np.sin(yaw*DO); r = np.stack([np.full(n, s*max(1.0*abs(K['vai_T'][0]), .16*sd['L'])), np.full(n, -D/2+K['hong'][1])], 1); dich = np.stack([X[:, 0]+cy*r[:, 0]-sy*r[:, 1], X[:, 1]+sy*r[:, 0]+cy*r[:, 1], np.full(n, cao_nam)], 1)
+            D = g.get('cach', .9*sd['L']); cy, sy = np.cos(yaw*DO), np.sin(yaw*DO); r = np.stack([np.full(n, s*g['rong_nam']), np.full(n, -D/2+K['hong'][1])], 1); dich = np.stack([X[:, 0]+cy*r[:, 0]-sy*r[:, 1], X[:, 1]+sy*r[:, 0]+cy*r[:, 1], np.full(n, cao_nam)], 1)
             v = CO['nguc']+_nhan(W['nguc'], K['vai_'+b]-K['nguc']); dv = _nhan(_chuyen(W['nguc']), dich-v)*[s, 1, 1]; a, c = (float(np.linalg.norm(K[p]-K[o])) for p, o in (('khuyu_T', 'vai_T'), ('co_tay_T', 'khuyu_T')))
             u, f = _hai_doan(dv, a, c, np.array([.6, .25, -1.])); co = np.clip((u*f).sum(1), -1, .9962); e2 = _dv(u*(u*f).sum(1, keepdims=True)-f); RN = np.stack([u, e2, np.cross(u, e2)], -1); RV = _pha(RV, RN, nam); RK = _pha(RK, _truc(2, -np.arccos(co)), nam); xo = xo*(1-nam)
         R['vai_'+b] = M@RV@M; R['khuyu_'+b] = M@(RK@_truc(0, xo*.55*DO))@M; R['co_tay_'+b] = M@(_truc(0, xo*.45*DO)@_truc(1, ct[:, 6]*DO))@M; W['vai_'+b] = W['nguc']@R['vai_'+b]
@@ -486,9 +486,10 @@ def nhay(ma, so_do=None, so_cau=8, bpm=None, lap=True, guong=False, hat=0, vai=N
     if lap and not cau and len(thu_tu) > 2 and thu_tu[0] == thu_tu[-1] and (manh is None): thu_tu[-1] = (thu_tu[-1][0], 1-thu_tu[-1][1])
     ds = [_guong_cau(d['cau'][a]) if g != bool(guong) else d['cau'][a] for a, g in ((a, bool(g)) for a, g in thu_tu)]
     if d.get('doi_ban') and vai == 'theo': ds = [_guong_cau(c, True) for c in ds]
-    if not (d.get('doi_ban') and vai): ds = [{**c, 'nam': '', 'tay': c['tay'].replace('nam ', 'om_bong ').replace(' nam;', ' om_bong;')+''} if d.get('doi_ban') else c for c in ds]; ds = [{**c, 'tay': c['tay'][:-4]+' om_bong' if c['tay'].endswith(' nam') else c['tay']} for c in ds]
-    g = _gop(ds, lap); nguc = lambda s: .62*s['K']['vai_T'][2]+.38*s['K']['hong'][2]; bn = ban if isinstance(ban, dict) and 'K' in ban else so_do_tu(ban) if ban else sd; g['cach'] = cach or .5*(1.12*min(sd['tay']+bn['tay'], 9)+.3*(sd['L']+bn['L']))*.62
-    dk = {**d, 'nhun': d['nhun']*min(1., (118/max(bpm, 40))**.8) if bpm > 118 else d['nhun']}
+    if d.get('doi_ban') and not vai: ds = [{**c, 'nam': ''} for c in ds]      # nhảy một mình thì tay ôm khung như đang có bạn nhảy
+    g = _gop(ds, lap); nguc = lambda s: .62*s['K']['vai_T'][2]+.38*s['K']['hong'][2]; bn = ban if isinstance(ban, dict) and 'K' in ban else so_do_tu(ban) if ban else sd; g['cach'] = cach or .74*(sd['tay']+bn['tay'])
+    if d.get('doi_ban'): g['buoc'] = .5*(sd['L']+bn['L']); g['dau'] = -1 if vai == 'theo' else 1; g['rong_nam'] = .5*sum(max(abs(q['K']['vai_T'][0]), .16*q['L']) for q in (sd, bn))      # hai người bước dài bằng nhau thì tay mới không rời nhau
+    khung = 24*60/bpm; dk = {**d, 'doi': max(d['doi'], (4.5 if d.get('cung') else 7)/khung), 'nhun': d['nhun']*min(1., (118/max(bpm, 40))**.8) if bpm > 118 else d['nhun']}
     N = int(round(g['dai']*O_NHIP)); B = np.arange(N+1)/O_NHIP; R, X, CO, W, CHAM, TRU = _tinh(g, sd, B, dk, lap, .5*(nguc(sd)+nguc(bn)))
     khop = [k for k in R if sd['co'] is None and (k in sd['K']) or sd['co'] is not None and k in sd['co']]; goc = {k: np.round(goc_xyz(R[k]), 3) for k in khop}; hd = np.round((X-sd['K']['hong'])/sd['L'], 5)
     moc = [(float(b), {k: tuple(goc[k][i].tolist()) for k in khop}, tuple(hd[i].tolist())) for i, b in enumerate(B)]
@@ -585,7 +586,7 @@ def bat_nhip(tep, bpm_tu=60, bpm_toi=190):
         tb = np.array([dau[p::P].mean() for p in range(P)]); lech = tb-tb.mean(); p = int(tb.argmax()); tq = lambda k: float(np.mean(z(dau)[k:]*z(dau)[:-k])) if N > k+4 else 0.; kq.append((tq(P)+.5*tq(2*P)+.25*lech[p]*math.sqrt(P/4), P, p))
     P, p = max(kq)[1:]
     # độ mạnh và cao trào: theo từng câu hai ô
-    e = np.sqrt(uniform_filter1d(np.interp(np.arange(n)*b, np.arange(len(x)), x*x), 1)) if False else np.sqrt(np.array([np.mean(x[int(max(0, a)*b):int(max(0, a)*b)+max(64, int(T*b))]**2) if int(max(0, a)*b) < len(x) else 0 for a in nh])); day = np.array([on[int(max(0, a)):int(max(0, a)+T)+1].mean() for a in nh]); sang = np.array([bang[int(max(0, a)):int(max(0, a)+T)+1, 14:].mean() for a in nh])
+    e = np.sqrt(np.array([np.mean(x[int(max(0, a)*b):int(max(0, a)*b)+max(64, int(T*b))]**2) if int(max(0, a)*b) < len(x) else 0 for a in nh])); day = np.array([on[int(max(0, a)):int(max(0, a)+T)+1].mean() for a in nh]); sang = np.array([bang[int(max(0, a)):int(max(0, a)+T)+1, 14:].mean() for a in nh])
     chuan = lambda v: v/(np.percentile(v, 95)+1e-9); nang = np.clip(.55*chuan(e)+.2*chuan(day)+.25*chuan(np.sqrt(sang)), 0, 1.2); nang = np.clip(nang/(nang.max()+1e-9), 0, 1); o = 2*P if P == 4 else 4*P; cau = [(i, min(N, i+o)) for i in range(p, N, o)]; ct = []
     if len(cau) > 2:
         c = np.array([nang[a:e_].mean() for a, e_ in cau]); nguong = np.median(c)+.35*(c.max()-np.median(c)); cao = (c >= nguong) & (c > np.median(c)*1.06)
