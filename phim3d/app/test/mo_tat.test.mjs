@@ -85,8 +85,8 @@ test('chay_canh.py tự thoát khi mất tiến trình cha, kể cả lúc Blend
   if (!py) return t.skip('máy không có Python');
   const d = path.join(GOC, 'cha'); for (const x of ['app', 'nguon']) mkdirSync(path.join(d, x), { recursive: true });
   for (const f of ['chay_canh.py', 'canh_cha.py']) if (existsSync(path.join(APP, f))) copyFileSync(path.join(APP, f), path.join(d, 'app', f));
-  // phim giả: xuat() ngủ trong mã C mà không nhả khóa Python, giống Blender đang vẽ.
-  writeFileSync(path.join(d, 'nguon', 'phim.py'), "import ctypes, os\nclass Vector: pass\nclass Phim:\n    def __init__(s, bc, giay=4): s.giay = giay; s.nv = [1]; s.may = [1]\n    def xuat(s, *a, **k):\n        open('pid', 'w').write(str(os.getpid()))\n        if os.name == 'nt': ctypes.PyDLL('kernel32').Sleep(40000)\n        else: ctypes.PyDLL(None).sleep(40)\n");
+  // phim giả: mở cảnh là ngủ trong mã C mà không nhả khóa Python, giống Blender đang vẽ.
+  writeFileSync(path.join(d, 'nguon', 'phim.py'), "import ctypes, os, types\nchuyen_canh = types.SimpleNamespace()\nclass Vector: pass\nclass Phim:\n    def __init__(s, bc, giay=4):\n        open('pid', 'w').write(str(os.getpid()))\n        if os.name == 'nt': ctypes.PyDLL('kernel32').Sleep(40000)\n        else: ctypes.PyDLL(None).sleep(40)\n");
   writeFileSync(path.join(d, 'nguon', 'phan_canh.py'), "def theo_doi(p): pass\ndef so_lieu(p, ma, ti_le): return dict(cu=[], loi=[], nhac=[], bia=1)\n");
   const canh = path.join(d, 'canh.py'), PID = path.join(d, 'pid'); writeFileSync(canh, "from phim import Phim\ndef tao():\n    return Phim('rung', giay=2)\n");
   // Windows: Python tách riêng và canh một tiến trình khác, để chắc là nó tự thoát chứ không phải Windows tắt hộ.
