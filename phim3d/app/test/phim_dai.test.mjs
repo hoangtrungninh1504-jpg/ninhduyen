@@ -152,3 +152,9 @@ test('phim ngắn để Claude tự chọn diễn viên: kéo dài thì dàn ý 
   const c = kq("# p.them('te')\nx = p.them('ho', s=1)\ny = p.them( ('soi', 'gio'), s=2)\nz = p.them('ho')\np.nhac('nhac_vui')\n"); assert.deepEqual([c.nhan_vat, c.nhac, c.canh], [[{ ten: 'ho' }, { ten: 'gio', cuoi: 'soi' }], 'nhac_vui', undefined]);
   assert.match(kq('for m in DAN: p.them(m)').canh, /DAN/);
 });
+
+test('chương dùng bối cảnh mẫu: tắt mở app rồi sửa chương khác thì không vẽ lại nó', can, async () => {
+  const id = await tao({ dai: 40, prompt: 'MAU_TET' }); await toi(id, 'xong'); const so = (x) => statSync(srv.hang.d(`${x}c0001`, 'phim.mp4')).ino, goc = so(id); assert.ok(existsSync(srv.hang.d(`${id}c0001`, 'tu_tao.json')));
+  await dong(); await mo(); const n = dem(), s = (await goi(`/api/viec/${id}/sua`, { yeu_cau: 'gầm', chuong: 2 })).j.id;
+  await toi(s, 'xong'); assert.equal(dem() - n, 1, 'chỉ dựng lại chương 2'); assert.equal(so(s), goc, 'chương 1 phải là đúng hình đã vẽ');
+});
