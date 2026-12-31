@@ -1,8 +1,9 @@
 // Bảng điểm: so phim cover với bản dựng đã duyệt và với video mẫu. Chỉ dùng số đo được, chỗ nào không đo được thì nói là không đo được.
 import { FPS, so3 } from './cover_viet.mjs';
 
-/** Cỡ cảnh trong bảng phân cảnh của app là đo từ hình thật; mỗi cỡ của mẫu chấp nhận những cỡ đo này. */
-const CO_DO = { dai_canh: ['Toàn cảnh'], toan: ['Toàn cảnh', 'Toàn thân'], trung: ['Toàn thân', 'Trung cảnh'], can: ['Trung cảnh', 'Cận cảnh'], dac_ta: ['Cận cảnh'] };
+/** Cỡ cảnh trong bảng phân cảnh của app là đo từ hình thật; mỗi cỡ của mẫu chấp nhận những cỡ đo này.
+ *  Thước của app khá thô: cú 'trung' do chính app đặt máy hay đo ra 'Cận cảnh', nên trung và cận chỉ phân biệt được khi lệch hẳn. */
+const CO_DO = { dai_canh: ['Toàn cảnh'], toan: ['Toàn cảnh', 'Toàn thân'], trung: ['Toàn thân', 'Trung cảnh', 'Cận cảnh'], can: ['Trung cảnh', 'Cận cảnh'], dac_ta: ['Cận cảnh'] };
 export const LECH_CAT = 2; // khung
 const s = (x) => String(+Number(x).toFixed(2)).replace('.', ',');
 const gon = (x) => String(x ?? '').normalize('NFC').toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '');

@@ -40,3 +40,37 @@ Không cần tải thêm gì cho: chỗ cắt, cỡ và chuyển động máy, t
 | Tách nền: BiRefNet (MIT), MediaPipe selfie (Apache-2.0, 16 MB) | Giấy phép đều được. Chưa cho vào vì phim mới dựng toàn bộ bằng 3D, không dán người của video gốc vào |
 | RapidOCR | Apache-2.0, nhưng kéo theo OpenCV và nhiều gói; Claude đã đọc chữ từ ảnh |
 
+## 3. Đường đi của một video
+
+| Bước | Tệp làm | Ghi ra `cover/<mã>/` |
+|---|---|---|
+| Nạp, đổi sang mp4 24 hình mỗi giây rồi bỏ bản gốc | `app/cover.mjs` | `xem.mp4`, `tieng.wav` |
+| Tách giọng, nghe lời | `app/cover_ai.py` | `giong.wav`, `nhac.wav`, `loi.json` |
+| Chỗ cắt, máy quay, màu, âm lượng, nhịp | `app/cover_do.py` | `so_lieu.json` |
+| Ba ảnh mỗi cú, ảnh ghép cho Claude | `app/cover.mjs` | `anh/` |
+| Claude xem và phân tích | `app/cover_viet.mjs` | `phan_tich.json` |
+| Claude viết bản dựng, người dùng sửa | `app/cover_viet.mjs` | `ban_dung.json` |
+| Làm phim | hàng đợi có sẵn, `app/viec.mjs` | `du_an/<phim>/` |
+| Chấm điểm, tự sửa | `app/cover_diem.mjs` | trong `thong_tin.json` |
+| Bắt chuyển động, theo `DONG_TAC.md` | `app/cover_ai.py bat` | `dong_tac/nguoi_1.dongtac.json` |
+
+Trang: `app/web/js/cover.js`, `app/web/css/cover.css`. Bộ tải: `app/cover_tai.mjs`, `app/cover_bung.py`, cất ở `.moi_truong/cover/`.
+Bước nào đã có tệp thì lần Làm tiếp bỏ qua. Đổi đoạn cover thì phân tích và bản dựng cũ bị bỏ.
+
+## 4. Quy tắc không được phá
+- Tệp người dùng nạp chỉ ffmpeg được đọc, khóa ở `KHOA`: chỉ tệp trên máy, chỉ hộp đựng video. Mọi bước sau dùng `xem.mp4` do app ghi lại.
+- Claude xem ảnh bằng `thamSoXemAnh`: chỉ đọc được `anh/` của đúng video đó, không ghi, không chạy lệnh. Lời và chữ trong video nằm trong thẻ `du_lieu_video`, đã gỡ dấu `<` `>`.
+- Giây cắt do app giữ (`docBanDung`), Claude và người dùng không đổi được khi chọn cover cách edit hoặc kịch bản.
+- Video của người khác: `cauChep` so từng câu mới với lời gốc. Giống quá thì Claude viết lại, vẫn giống thì bỏ câu. Không cho dùng tiếng gốc, nhạc gốc. So câu chỉ bắt được chép chữ, không bắt được chép ý.
+- Không có đường nào nhân bản giọng. Supertonic dùng 10 giọng có sẵn.
+
+## 5. Bảng điểm đo gì
+Chấm hai lần: trên bảng phân cảnh (trước khi vẽ, lệch thì tự nhờ Claude sửa, tối đa hai lần) và trên phim đã vẽ.
+Số cú; giây cắt lệch tối đa 2 khung; cỡ cảnh (đo từ hình thật của app, thước khá thô nên trung cảnh và cận cảnh không phân biệt chắc); hướng hình trôi; chữ trên hình; lời đúng câu, lệch tối đa 0,25 giây; câu nào cũng nghe được tiếng.
+Điểm nói phim giống **bản dựng đã duyệt**. Nó không chấm phim hay hay dở, cũng không chấm độ giống về hình.
+
+## 6. Giới hạn
+- Mỗi phim 2 đến 30 giây, tối đa 12 câu thoại, 3 nơi (mỗi nơi từ 2,5 giây), 4 nhân vật, như phần Làm phim. Video dài thì làm từng đoạn rồi ghép.
+- Nhân vật hiện là thú trên xe và xe biết nói, nên cử chỉ người được đổi sang việc tương đương. Tệp động tác xuất ra để dành cho nhân vật có tay chân.
+- Tiếng động lẫn trong phần nhạc sau khi tách, không tách riêng được.
+- Bắt nhịp dùng cho nhạc có trống rõ; nhạc tự do thì báo không rõ.
