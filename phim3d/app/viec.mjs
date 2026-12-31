@@ -8,6 +8,7 @@ import { APP, DU_AN, PHIM3D, coNhanh, envClaude, envDung, kieuVe, mayVe, pythonM
 import { chuanBiCanh } from './canh_nhanh.mjs';
 import { laHetDia, veNhanh } from './ve_nhanh.mjs';
 import { CHAT_LUONG, SaiYeuCau, chonModel, docModel, docSua, docTen, docYeuCau, loiNhac, monNhacTen, tieuDe } from './kho.mjs';
+import { banMoi, caNhom, docDoan, ghepPhim, nhomCua, suyBan } from './thu_vien.mjs';
 
 export const MA = /^[a-z0-9]{6,40}$/;
 const DANG = new Set(['claude', 'render']);
@@ -40,6 +41,7 @@ export class HangDoi {
         this.ds.set(id, v);
       } catch { /* thư mục lạ hoặc hỏng: bỏ qua, không xóa */ }
     }
+    suyBan(this);
   }
 
   d(id, ...ten) { return path.join(this.goc, id, ...ten); }
@@ -53,7 +55,7 @@ export class HangDoi {
 
   danhSach() {
     const cho = [...this.ds.values()].filter((v) => v.trang_thai === 'cho').sort((a, b) => a.xep_luc - b.xep_luc).map((v) => v.id);
-    return [...this.ds.values()].sort((a, b) => b.tao_luc - a.tao_luc).map(({ phien, canh_xong, dau_goc, rieng, ...v }) => ({ ...v, cho_thu: cho.indexOf(v.id) + 1 || undefined, co_canh: existsSync(this.d(v.id, 'canh.py')), co_bia: this.bia(v.id) !== null }));
+    return [...this.ds.values()].filter((v) => !v.xoa_luc).sort((a, b) => b.tao_luc - a.tao_luc).map(({ phien, canh_xong, dau_goc, rieng, ...v }) => ({ ...v, cho_thu: cho.indexOf(v.id) + 1 || undefined, co_canh: existsSync(this.d(v.id, 'canh.py')), co_bia: this.bia(v.id) !== null }));
   }
 
   bia(id) { return ['bia.png', 'xem_thu.png'].map((f) => this.d(id, f)).find((f) => existsSync(f)) ?? null; }
@@ -61,7 +63,7 @@ export class HangDoi {
   them(v, chuanBi) {
     const n = new Date(), hai = (x) => String(x).padStart(2, '0');
     v.id = `${n.getFullYear()}${hai(n.getMonth() + 1)}${hai(n.getDate())}${hai(n.getHours())}${hai(n.getMinutes())}${hai(n.getSeconds())}${randomBytes(3).toString('hex')}`;
-    Object.assign(v, { trang_thai: 'cho', buoc: 'Đang chờ tới lượt', tao_luc: Date.now(), xep_luc: Date.now() });
+    Object.assign(v, { trang_thai: 'cho', buoc: 'Đang chờ tới lượt', tao_luc: Date.now(), xep_luc: Date.now(), nhom: nhomCua(v), ban: v.ban ?? 1 });
     mkdirSync(this.d(v.id), { recursive: true });
     chuanBi(v);
     this.luu(v); this.ds.set(v.id, v); this.keTiep();
@@ -76,10 +78,11 @@ export class HangDoi {
   /** Bản mới nối tiếp từ cảnh đã có; bản cũ giữ nguyên trong thư viện. */
   noiTiep(id, doi) {
     const c = this.lay(id);
+    if (c.xoa_luc) throw new SaiYeuCau('Phim đang ở Thùng rác. Khôi phục rồi làm tiếp.');
     if (['cho', 'claude'].includes(c.trang_thai)) throw new SaiYeuCau('Chờ Claude viết xong cảnh này đã.');
     if (!existsSync(this.d(id, 'canh.py'))) throw new SaiYeuCau('Phim này chưa có cảnh để dùng lại.');
     const { prompt, boi_canh, dai, nhan_vat, loi_thoai, phien, model, model_that, rieng } = c;
-    return this.them({ prompt, boi_canh, dai, nhan_vat, loi_thoai, phien, model, model_that, rieng, chat_luong: c.chat_luong, goc: id, dau_goc: this.dauVanTay(this.d(id, 'canh.py')), ...doi }, (v) => {
+    return this.them({ prompt, boi_canh, dai, nhan_vat, loi_thoai, phien, model, model_that, rieng, chat_luong: c.chat_luong, tieu_de: c.tieu_de, sao: c.sao, nhom: nhomCua(c), ban: banMoi(this, c), goc: id, dau_goc: this.dauVanTay(this.d(id, 'canh.py')), ...doi }, (v) => {
       for (const f of ['canh.py', 'xem_thu.png', 'tu_tao.json', ...loi_thoai.map((t) => t.tep).filter(Boolean)]) if (existsSync(this.d(id, f))) copyFileSync(this.d(id, f), this.d(v.id, f));
       if (doi.rieng) writeFileSync(this.d(v.id, 'tu_tao.json'), JSON.stringify(doi.rieng));
     });
@@ -89,19 +92,20 @@ export class HangDoi {
     const yeu_cau = docSua(d?.yeu_cau), model = d?.model === undefined ? {} : { model: docModel(d.model) };
     // Món tự tạo được nhắc tên trong lời sửa thì chép thêm vào phim; món phim đã có giữ nguyên bản cũ.
     const cu = this.lay(id).rieng ?? {}, moi = monNhacTen(yeu_cau).filter((c) => !Object.hasOwn(cu, c.ma)), rieng = moi.length ? { rieng: { ...cu, ...Object.fromEntries(moi.map((c) => [c.ma, c])) } } : {};
-    return this.noiTiep(id, { yeu_cau, ...rieng, tieu_de: tieuDe(`${this.lay(id).tieu_de.replace(/ \(sửa.*$/, '')} (sửa: ${yeu_cau})`), ...model, ...(Object.hasOwn(CHAT_LUONG, d?.chat_luong) ? { chat_luong: d.chat_luong } : {}) });
+    return this.noiTiep(id, { yeu_cau, ...rieng, ...docDoan(d, this.lay(id)), ...model, chat_luong: Object.hasOwn(CHAT_LUONG, d?.chat_luong) ? d.chat_luong : 'nhap' });
   }
 
   banDep(id, d) {
     const v = this.lay(id), cl = d?.chat_luong ?? 'dep';
     if (!Object.hasOwn(CHAT_LUONG, cl) || cl === 'nhap') throw new SaiYeuCau('Độ phân giải không hợp lệ.');
-    return this.noiTiep(id, { chat_luong: cl, canh_xong: true, ghi_chu: v.ghi_chu, tieu_de: tieuDe(`${v.tieu_de.replace(/ \((?:bản đẹp|1080p|2K|4K)\)$/, '')} (${CHAT_LUONG[cl].ten})`) });
+    return this.noiTiep(id, { chat_luong: cl, canh_xong: true, ghi_chu: v.ghi_chu, xuat: true, ban: v.ban ?? 1 });
   }
 
   lamLai(id) {
     const v = this.lay(id);
+    if (v.xoa_luc) throw new SaiYeuCau('Phim đang ở Thùng rác. Khôi phục rồi làm tiếp.');
     if (!['loi', 'huy', 'gian_doan'].includes(v.trang_thai)) throw new SaiYeuCau('Phim này không cần làm lại.');
-    Object.assign(v, { trang_thai: 'cho', buoc: 'Đang chờ tới lượt', xep_luc: Date.now(), loi: undefined, con_lai: undefined });
+    Object.assign(v, { trang_thai: 'cho', buoc: 'Đang chờ tới lượt', xep_luc: Date.now(), loi: undefined, con_lai: undefined, ve_lai: undefined });
     this.luu(v); this.keTiep(); return v;
   }
 
@@ -113,7 +117,7 @@ export class HangDoi {
     return v;
   }
 
-  doiTen(id, ten) { const v = this.lay(id); v.tieu_de = docTen(ten); this.luu(v); return v; }
+  doiTen(id, ten) { const v = this.lay(id), t = docTen(ten); for (const x of caNhom(this, v)) { x.tieu_de = t; this.luu(x); } return v; }
 
   xoa(id) {
     const v = this.lay(id);
@@ -130,7 +134,7 @@ export class HangDoi {
 
   keTiep() {
     if (this.dang || this.tatHan) return;
-    const v = [...this.ds.values()].filter((x) => x.trang_thai === 'cho').sort((a, b) => a.xep_luc - b.xep_luc)[0];
+    const v = [...this.ds.values()].filter((x) => x.trang_thai === 'cho' && !x.xoa_luc).sort((a, b) => a.xep_luc - b.xep_luc)[0];
     if (!v) return;
     const lan = this.dang = { v, huy: false, t: null };
     this.lam(v, lan).then(
@@ -155,10 +159,11 @@ export class HangDoi {
 
   async lam(v, lan) {
     v.bat_dau = Date.now();
+    if (v.ghep) return ghepPhim(this, v, lan);
     if (!existsSync(pythonMoiTruong())) throw new Error('Bộ dựng hình chưa được cài. Mở mục Cài đặt, bấm Cài đặt rồi quay lại bấm Làm lại.');
     if (!v.canh_xong) await this.vietCanh(v, lan);
     try { await this.render(v, lan); } catch (e) {
-      if (!e.taiCanh || lan.huy || this.tatHan) throw e;
+      if (!e.taiCanh || v.ve_lai || lan.huy || this.tatHan) throw e;
       v.canh_xong = false;                        // cảnh có lỗi: nhờ Claude sửa đúng một lần
       await this.vietCanh(v, lan, e.message);
       await this.render(v, lan);

@@ -152,7 +152,7 @@ ${v.yeu_cau ? `
 <yeu_cau_sua>
 ${v.yeu_cau}
 </yeu_cau_sua>
-` : ''}${loi ? `
+${v.den ? `Chỉ sửa từ giây ${v.tu} đến giây ${v.den}, giữ nguyên các đoạn khác của phim.\n` : ''}${v.dai_cu ? `Độ dài phim đổi từ ${v.dai_cu} thành ${v.dai} giây: đặt lại giay trong Phim(...) và chỉnh các mốc thời gian cho vừa.\n` : ''}` : ''}${loi ? `
 App vừa chạy ${tep} và gặp lỗi sau. Sửa tệp cho chạy được, rồi xem thử lại một ảnh:
 <loi>
 ${loi.slice(0, 1500)}

@@ -1,0 +1,248 @@
+// Thư viện: gom các bản của một phim, Thùng rác, sửa một đoạn, ghép nhiều phim, ảnh bìa, dung lượng.
+import { spawn } from 'node:child_process';
+import { randomBytes } from 'node:crypto';
+import { copyFileSync, existsSync, mkdirSync, readdirSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { readdir, stat } from 'node:fs/promises';
+import path from 'node:path';
+import { hoi } from './tien_trinh.mjs';
+import { timFfmpeg } from './moi_truong.mjs';
+import { laHetDia } from './ve_nhanh.mjs';
+import { CHAT_LUONG, DAI, SaiYeuCau, docTen, tieuDe } from './kho.mjs';
+
+const FPS = 24, NGAY = 86400e3, GHEP_NHIEU_NHAT = 40, MO_DAN = .5;
+export const GIU_NGAY = 30;
+
+/** Tệp video còn thật trên máy; tệp rỗng do mất điện coi như đã mất. */
+const coPhim = (hang, id) => { try { return statSync(hang.d(id, 'phim.mp4')).size > 0; } catch { return false; } };
+
+/* ── Các bản của một phim ── */
+export const nhomCua = (v) => v.nhom ?? v.id;
+export const caNhom = (hang, v) => [...hang.ds.values()].filter((x) => nhomCua(x) === nhomCua(v)).sort((a, b) => a.tao_luc - b.tao_luc);
+export const banMoi = (hang, v) => Math.max(1, ...caNhom(hang, v).map((x) => x.ban ?? 1)) + 1;
+const tenGoc = (t) => t.replace(/ \((?:bản đẹp|1080p|2K|4K)\)$/, '').replace(/ \(sửa.*$/, '');
+
+/** Phim làm từ trước khi có số bản: suy ra nhóm, số bản và tên gốc rồi ghi lại. Trả về số phim vừa suy. */
+export function suyBan(hang) {
+  const cu = [...hang.ds.values()].filter((v) => !v.nhom || !v.ban).sort((a, b) => a.tao_luc - b.tao_luc);
+  if (!cu.length) return 0;
+  const goc = (v) => { // đi ngược tới phim đầu tiên; mất giữa chừng thì lấy mã của phim đã mất, để các bản cùng gốc vẫn về một nhóm
+    const qua = new Set();
+    while (!v.nhom && v.goc && !qua.has(v.id)) { qua.add(v.id); const c = hang.ds.get(v.goc); if (!c) return v.goc; v = c; }
+    return nhomCua(v);
+  };
+  const nhom = new Map(cu.map((v) => [v, goc(v)]));
+  // Bản ở giữa đã bị xóa thì chuỗi đứt: phim cùng phiên Claude và cùng lời kể vẫn là một phim.
+  const dau = (v) => (v.phien ? `${v.phien}|${v.prompt}` : null), theoPhien = new Map();
+  for (const v of [...hang.ds.values()].sort((a, b) => a.tao_luc - b.tao_luc)) { const k = dau(v), n = nhom.get(v) ?? nhomCua(v); if (k && (!theoPhien.has(k) || (hang.ds.has(n) && !hang.ds.has(theoPhien.get(k))))) theoPhien.set(k, n); }
+  for (const [v, n] of nhom) if (!hang.ds.has(n) && ![...hang.ds.values()].some((x) => x.nhom === n)) nhom.set(v, theoPhien.get(dau(v)) ?? n);
+  for (const [v, n] of nhom) v.nhom = n;
+  for (const n of new Set(nhom.values())) {
+    const ds = caNhom(hang, { nhom: n }), moi = ds.filter((v) => nhom.has(v));
+    let so = 0;
+    for (const v of ds) {
+      if (v.goc && !v.yeu_cau) v.xuat = true;
+      if (!v.ban) v.ban = v.xuat && so ? ds.find((x) => x.id === v.goc)?.ban ?? so : so + 1;
+      so = Math.max(so, v.ban);
+    }
+    if (!moi.some((v) => v.goc)) continue;
+    // Tên người dùng tự đặt cho bản mới nhất được ưu tiên; không có thì lấy tên của bản cũ nhất.
+    const ten = ds.map((v) => (v.goc ? tenGoc(v.tieu_de) : v.tieu_de)), rieng = ten.filter((t, i) => t && !t.endsWith('…') && t !== tieuDe(ds[i].prompt ?? ''));
+    for (const v of ds) v.tieu_de = rieng.at(-1) ?? (ten[0] || v.tieu_de);
+  }
+  for (const v of cu) try { hang.luu(v); } catch (e) { console.error('Không ghi được số bản:', e.message); }
+  return cu.length;
+}
+
+/** "Hổ đua xe - ban 2 - 1080p.mp4". Bỏ ký tự Windows không cho đặt tên tệp. */
+export function tenTai(v) {
+  const ten = v.tieu_de.replace(/[\\/:*?"<>|\u0000-\u001f]/g, ' ').replace(/[. ]+$/, '').slice(0, 100).trim() || 'phim';
+  return `${ten} - ban ${v.ban ?? 1} - ${v.chat_luong === 'nhap' ? 'nhap' : CHAT_LUONG[v.chat_luong]?.ten ?? 'phim'}.mp4`;
+}
+
+/* ── Sửa một đoạn ── */
+/** Đọc tu, den (giây trong phim đang có) và dai (độ dài mới của cả phim). Để trống là sửa cả phim, giữ độ dài. */
+export function docDoan(d, v) {
+  const co = (x) => x !== undefined && x !== null && x !== '', ra = {};
+  const so = (x, ten) => { const n = typeof x === 'number' || (typeof x === 'string' && /^\d+([.,]\d+)?$/.test(x.trim())) ? Number(String(x).replace(',', '.')) : NaN; if (!Number.isFinite(n) || n < 0) throw new SaiYeuCau(`Ô ${ten} phải là một số giây.`); return Math.round(n * 100) / 100; };
+  if (co(d?.dai)) {
+    const n = so(d.dai, 'Độ dài');
+    if (!Number.isInteger(n) || n < DAI.min || n > DAI.max) throw new SaiYeuCau(`Độ dài phải là số giây chẵn, từ ${DAI.min} đến ${DAI.max}.`);
+    if (n !== v.dai) Object.assign(ra, { dai: n, dai_cu: v.dai });
+  }
+  if (co(d?.tu) || co(d?.den)) {
+    const het = Math.max(v.dai, ra.dai ?? 0), tu = co(d.tu) ? so(d.tu, 'Từ') : 0, den = co(d.den) ? so(d.den, 'Đến') : het;
+    if (tu >= het || den > het) throw new SaiYeuCau(`Phim chỉ dài ${String(het).replace('.', ',')} giây, hãy chọn đoạn nằm trong đó.`);
+    if (den <= tu) throw new SaiYeuCau('Giây ở ô Đến phải lớn hơn giây ở ô Từ.');
+    if (tu > 0 || den < het) Object.assign(ra, { tu, den });
+  }
+  return ra;
+}
+
+/* ── Ghép nhiều phim thành một tập ── */
+const loiFf = (r, dau) => { const s = `${r.loi ?? ''} ${r.duoi.join(' ')}`; return laHetDia(s) ? new Error('Ổ đĩa đã đầy nên không ghép được. Dọn bớt chỗ trống rồi bấm Làm lại.') : new Error(`${dau}: ${r.duoi.filter((x) => !/^\w+=/.test(x)).slice(-2).join(' ').slice(0, 300) || r.loi || 'ffmpeg dừng giữa chừng'}`); };
+
+/** Chuẩn hóa từng phim về cùng cỡ, đúng số khung, luôn có tiếng (phim câm thì rãnh im), rồi nối thẳng không mã hóa lại hình. */
+export async function ghepPhim(hang, v, lan) {
+  const { rong, cao } = CHAT_LUONG[v.chat_luong], ff = timFfmpeg(), tam = hang.d(v.id, 'ghep'), ra = hang.d(v.id, 'ghep', 'tap.mp4');
+  const tong = v.ghep.reduce((n, g) => n + Math.round(g.dai * FPS), 0), t0 = Date.now();
+  Object.assign(v, { trang_thai: 'render', buoc: 'Đang ghép các phim', khung: 0, tong, con_lai: undefined }); hang.luu(v);
+  rmSync(tam, { recursive: true, force: true }); mkdirSync(tam, { recursive: true });
+  try {
+    let xong = 0;
+    for (const [i, g] of v.ghep.entries()) {
+      const f = hang.d(g.id, 'phim.mp4'), n = Math.round(g.dai * FPS), giay = n / FPS, mo = Math.min(MO_DAN, giay / 3), ten = `Phim “${g.ten}”`;
+      if (!coPhim(hang, g.id)) throw new Error(`${ten} không còn tệp video. Vẽ lại phim đó hoặc ghép tập mới không có nó.`);
+      const tin = await hang.chayCho(lan, ff, ['-hide_banner', '-nostdin', '-i', f], { hanGiay: 60 }), cau = tin.duoi.join('\n');
+      if (!/Stream #.*: Video:/.test(cau)) throw loiFf(tin, `${ten} bị hỏng`);
+      const am = /Stream #.*: Audio:/.test(cau);
+      const hinh = [`scale=${rong}:${cao}:force_original_aspect_ratio=decrease:out_color_matrix=bt709:out_range=tv`, `pad=${rong}:${cao}:(ow-iw)/2:(oh-ih)/2`, 'setsar=1', `fps=${FPS}`, 'tpad=stop=-1:stop_mode=clone', `trim=end_frame=${n}`, 'setpts=PTS-STARTPTS',
+        ...(v.chuyen === 'mo' && i > 0 ? [`fade=t=in:st=0:d=${mo}`] : []), ...(v.chuyen === 'mo' && i < v.ghep.length - 1 ? [`fade=t=out:st=${giay - mo}:d=${mo}`] : []), 'format=yuv420p'];
+      const r = await hang.chayCho(lan, ff, ['-y', '-nostdin', '-loglevel', 'error', '-progress', 'pipe:1', '-i', f, ...(am ? [] : ['-f', 'lavfi', '-i', 'anullsrc=r=48000:cl=stereo']),
+        '-filter_complex', `[0:v:0]${hinh.join(',')}[v];[${am ? '0:a:0' : '1:a:0'}]aresample=48000:async=1:first_pts=0,aformat=sample_fmts=s16:channel_layouts=stereo,apad,atrim=end_sample=${n * 2000},asetpts=PTS-STARTPTS[a]`, '-map', '[v]', '-map', '[a]',
+        '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '18', '-video_track_timescale', '12288', '-colorspace', 'bt709', '-color_primaries', 'bt709', '-color_trc', 'bt709', '-color_range', 'tv', '-c:a', 'pcm_s16le', path.join(tam, `doan_${i}.mov`)],
+      { dong: (d) => { const m = /^frame=\s*(\d+)/.exec(d); if (!m || lan.huy) return; v.khung = Math.min(tong, xong + +m[1]); const s = (Date.now() - t0) / 1000; if (v.khung) v.con_lai = Math.round((s / v.khung) * (tong - v.khung)); } });
+      if (r.ma !== 0) throw loiFf(r, `Không ghép được ${ten.toLowerCase()}`);
+      v.khung = xong += n;
+    }
+    v.con_lai = undefined; v.buoc = 'Đang nối thành một tập';
+    writeFileSync(path.join(tam, 'ds.txt'), v.ghep.map((_, i) => `file 'doan_${i}.mov'\n`).join(''));
+    const r = await hang.chayCho(lan, ff, ['-y', '-nostdin', '-loglevel', 'error', '-f', 'concat', '-safe', '0', '-i', path.join(tam, 'ds.txt'), '-map', '0:v', '-map', '0:a', '-c:v', 'copy', '-c:a', 'aac', '-b:a', '192k', '-movflags', '+faststart', ra]);
+    if (r.ma !== 0) throw loiFf(r, 'Không nối được các phim');
+    renameSync(ra, hang.d(v.id, 'phim.mp4'));
+    const bia = v.ghep.map((g) => ['bia.png', 'xem_thu.png'].map((f) => hang.d(g.id, f)).find((f) => existsSync(f))).find(Boolean);
+    if (bia) copyFileSync(bia, hang.d(v.id, 'bia.png'));
+    v.giay_lam = Math.round((Date.now() - t0) / 1000); v.card = 'phần ghép video';
+  } finally { try { rmSync(tam, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 }); } catch { /* đang bị giữ */ } }
+}
+
+/** Mở thư mục bằng trình quản lý tệp của máy. dir do app tự ghép từ mã phim, không lấy chữ của người gửi. */
+export function moThuMuc(dir) {
+  if (process.env.NTV_KHONG_MO) return Promise.resolve();
+  const win = process.platform === 'win32', lenh = win ? path.win32.join(process.env.SystemRoot || 'C:\\Windows', 'explorer.exe') : 'xdg-open';
+  return new Promise((ok, hong) => {
+    // explorer tách tham số ở dấu phẩy nên phải tự bọc ngoặc kép; tên thư mục trên Windows không thể có ngoặc kép.
+    const con = spawn(lenh, [win ? `"${dir}"` : dir], { stdio: 'ignore', detached: true, windowsVerbatimArguments: win });
+    con.on('error', () => hong(new SaiYeuCau(`Không mở được thư mục. Bạn tự mở theo đường dẫn: ${dir}`))).on('spawn', () => { con.unref(); ok(); });
+  });
+}
+
+export class ThuVien {
+  constructor(hang, { mo = moThuMuc } = {}) { this.hang = hang; this.mo = mo; this.nho = new Map(); this.donRac(); }
+
+  /** Mã phim người dùng gửi; caNhom thì gồm mọi bản của những phim đó. */
+  docIds(d, caNhomLuon = false) {
+    if (!Array.isArray(d?.ids) || !d.ids.length || d.ids.length > 2000) throw new SaiYeuCau('Hãy chọn ít nhất một phim.');
+    const ds = d.ids.map((id) => this.hang.lay(id)); // mã lạ thì lay() báo không tìm thấy
+    return [...new Set(caNhomLuon || d.ca_nhom === true ? ds.flatMap((v) => caNhom(this.hang, v)) : ds)];
+  }
+
+  /** Bỏ vào Thùng rác: kiểm hết rồi mới ghi, để không có phim bị xóa dở. Trả về đúng những mã vừa bỏ, dùng cho Hoàn tác. */
+  bo(d) {
+    const ds = this.docIds(d).filter((v) => !v.xoa_luc), luc = Date.now();
+    if (ds.some((v) => this.hang.dang?.v === v)) throw new SaiYeuCau('Phim đang được làm, hãy hủy trước khi xóa.');
+    for (const v of ds) { if (v.trang_thai === 'cho') Object.assign(v, { trang_thai: 'huy', buoc: 'Đã hủy' }); v.xoa_luc = luc; this.hang.luu(v); }
+    return ds.map((v) => v.id);
+  }
+
+  khoiPhuc(d) { const ds = this.docIds(d).filter((v) => v.xoa_luc); for (const v of ds) { delete v.xoa_luc; this.hang.luu(v); } return ds.map((v) => v.id); }
+
+  xoaHan(d) {
+    const ds = this.docIds(d);
+    if (ds.some((v) => !v.xoa_luc)) throw new SaiYeuCau('Chỉ xóa hẳn được phim đang ở Thùng rác.');
+    let hong = 0; for (const v of ds) try { this.xoaTep(v.id); } catch (e) { hong++; console.error(`Chưa xóa được phim ${v.id}:`, e.message); }
+    if (hong) throw new SaiYeuCau(`Còn ${hong} phim chưa xóa được vì tệp đang mở ở chương trình khác. Đóng chương trình đó rồi thử lại.`);
+    return ds.map((v) => v.id);
+  }
+
+  /** viec.json xóa cuối cùng: vướng tệp đang mở thì phim vẫn còn trong Thùng rác để thử lại. */
+  xoaTep(id) {
+    const d = this.hang.d(this.hang.lay(id).id);
+    if (existsSync(d)) for (const f of readdirSync(d)) if (f !== 'viec.json') rmSync(path.join(d, f), { recursive: true, force: true, maxRetries: 3, retryDelay: 100 });
+    this.hang.xoa(id); this.nho.delete(id);
+  }
+
+  donRac(nay = Date.now()) {
+    let n = 0;
+    for (const v of [...this.hang.ds.values()]) if (typeof v.xoa_luc === 'number' && nay - v.xoa_luc > GIU_NGAY * NGAY) try { this.xoaTep(v.id); n++; } catch (e) { console.error('Chưa dọn được Thùng rác:', e.message); }
+    return n;
+  }
+
+  sao(d) { const sao = d.sao === true, ds = this.docIds(d, true); for (const v of ds) if (!!v.sao !== sao) { v.sao = sao || undefined; this.hang.luu(v); } }
+
+  /** Vẽ lại từ cảnh đã có (hoặc ghép lại), không gọi Claude. */
+  veLai(id) {
+    const v = this.dungDuoc(id);
+    if (v.trang_thai !== 'xong') throw new SaiYeuCau('Phim này chưa làm xong.');
+    if (coPhim(this.hang, id)) throw new SaiYeuCau('Phim vẫn còn tệp, không cần vẽ lại.');
+    if (!v.ghep && !existsSync(this.hang.d(id, 'canh.py'))) throw new SaiYeuCau('Tệp cảnh của phim cũng đã mất nên không vẽ lại được. Hãy làm phim mới từ lời kể cũ.');
+    mkdirSync(this.hang.d(id), { recursive: true });
+    Object.assign(v, { trang_thai: 'cho', buoc: 'Đang chờ tới lượt', xep_luc: Date.now(), canh_xong: true, ve_lai: true, khung: undefined, loi: undefined });
+    this.hang.luu(v); this.hang.keTiep();
+  }
+
+  dungDuoc(id) { const v = this.hang.lay(id); if (v.xoa_luc) throw new SaiYeuCau('Phim đang ở Thùng rác. Khôi phục rồi làm tiếp.'); return v; }
+
+  ghep(d) {
+    if (!Array.isArray(d?.ids) || d.ids.length < 2) throw new SaiYeuCau('Chọn ít nhất hai phim để ghép.');
+    if (d.ids.length > GHEP_NHIEU_NHAT) throw new SaiYeuCau(`Mỗi tập ghép tối đa ${GHEP_NHIEU_NHAT} phim.`);
+    if (!['thang', 'mo'].includes(d.chuyen)) throw new SaiYeuCau('Kiểu chuyển cảnh không hợp lệ.');
+    const ds = d.ids.map((id) => this.dungDuoc(id));
+    for (const v of ds) if (v.trang_thai !== 'xong' || !coPhim(this.hang, v.id)) throw new SaiYeuCau(`Phim “${v.tieu_de}” chưa có tệp video để ghép.`);
+    const cl = ds.map((v) => v.chat_luong).sort((a, b) => CHAT_LUONG[b].cao - CHAT_LUONG[a].cao)[0], dai = Math.round(ds.reduce((n, v) => n + v.dai, 0) * 1000) / 1000;
+    return this.hang.them({ prompt: `Ghép ${ds.length} phim: ${ds.map((v) => v.tieu_de).join(', ')}`.slice(0, 6000), tieu_de: docTen(d.ten || tieuDe(`Tập phim: ${ds[0].tieu_de}`)), boi_canh: 'tu_chon', nhan_vat: [], loi_thoai: [], chat_luong: cl, dai, chuyen: d.chuyen, ghep: ds.map((v) => ({ id: v.id, ten: v.tieu_de, dai: v.dai })) }, () => {});
+  }
+
+  /** Lấy khung hình đang xem làm ảnh bìa. */
+  async datBia(id, giay) {
+    const v = this.dungDuoc(id), f = this.hang.d(id, 'phim.mp4');
+    if (v.trang_thai !== 'xong' || !coPhim(this.hang, id)) throw new SaiYeuCau('Phim chưa có tệp video.');
+    if (typeof giay !== 'number' || !(giay >= 0 && giay <= v.dai + .5)) throw new SaiYeuCau('Khung hình không nằm trong phim.');
+    const k = Math.min(Math.round(v.dai * FPS) - 1, Math.floor(giay * FPS + 1e-3)), tam = this.hang.d(id, `bia_${randomBytes(4).toString('hex')}.png`);
+    try {
+      const r = await hoi(timFfmpeg(), ['-y', '-nostdin', '-loglevel', 'error', '-ss', String(Math.max(0, (k - .5) / FPS)), '-i', f, '-frames:v', '1', '-update', '1', '-vf', "scale='min(1280,iw)':-2", tam], { hanGiay: 60 });
+      if (r.ma !== 0 || !existsSync(tam)) throw new SaiYeuCau('Không lấy được khung hình này. Thử dừng ở chỗ khác.');
+      renameSync(tam, this.hang.d(id, 'bia.png'));
+    } finally { rmSync(tam, { force: true }); }
+    v.bia_luc = Date.now(); this.hang.luu(v);
+  }
+
+  async dungLuong(v) {
+    const khoa = [v.trang_thai, v.xong_luc, v.bia_luc].join('|'), cu = this.nho.get(v.id);
+    if (cu?.khoa === khoa) return cu.byte;
+    const dem = async (d) => { let n = 0; for (const x of await readdir(d, { withFileTypes: true }).catch(() => [])) { const f = path.join(d, x.name); n += x.isDirectory() ? await dem(f) : x.isFile() ? (await stat(f).catch(() => ({ size: 0 }))).size : 0; } return n; };
+    const byte = await dem(this.hang.d(v.id));
+    if (this.hang.dang?.v !== v) this.nho.set(v.id, { khoa, byte });
+    return byte;
+  }
+
+  /** Những thứ phải đọc ổ đĩa, nên trang chỉ hỏi khi mở Thư viện chứ không hỏi mỗi giây. */
+  async tongQuan() {
+    const dung_luong = {}, mat_tep = [], ds = [...this.hang.ds.values()];
+    await Promise.all(ds.map(async (v) => {
+      if (v.trang_thai === 'xong' && !(await stat(this.hang.d(v.id, 'phim.mp4')).catch(() => null))?.size) { mat_tep.push(v.id); this.nho.delete(v.id); }
+      dung_luong[v.id] = await this.dungLuong(v);
+    }));
+    const thung_rac = ds.filter((v) => v.xoa_luc).sort((a, b) => b.xoa_luc - a.xoa_luc || a.tao_luc - b.tao_luc).map(({ id, nhom, ban, xuat, tieu_de, chat_luong, dai, trang_thai, xoa_luc, bia_luc }) => ({ id, nhom, ban, xuat, tieu_de, chat_luong, dai, trang_thai, xoa_luc, bia_luc, co_bia: this.hang.bia(id) !== null }));
+    return { dung_luong, mat_tep, thung_rac, giu_ngay: GIU_NGAY };
+  }
+
+  /** Lệnh gửi lên máy chủ. Trả về { ma, than } hoặc null khi không phải việc của Thư viện. */
+  async lenh(url, d) {
+    let m;
+    if ((m = /^\/api\/thu-vien\/(bo|khoi-phuc|xoa-han|sao|ghep)$/.exec(url))) {
+      if (m[1] === 'bo') return { than: { ids: this.bo(d) } };
+      if (m[1] === 'khoi-phuc') return { than: { ids: this.khoiPhuc(d) } };
+      if (m[1] === 'xoa-han') return { than: { ids: this.xoaHan(d) } };
+      if (m[1] === 'ghep') return { ma: 201, than: { id: this.ghep(d).id } };
+      this.sao(d); return { than: null };
+    }
+    if ((m = /^\/api\/viec\/([a-z0-9]{6,40})\/(ve-lai|mo-thu-muc|dat-bia)$/.exec(url))) {
+      const [, id, lam] = m;
+      if (lam === 've-lai') this.veLai(id);
+      if (lam === 'dat-bia') await this.datBia(id, d.giay);
+      if (lam === 'mo-thu-muc') { const dir = this.hang.d(this.hang.lay(id).id); if (!existsSync(dir)) throw new SaiYeuCau('Thư mục của phim này không còn trên máy.'); await this.mo(dir); }
+      return { than: null };
+    }
+    return null;
+  }
+}
