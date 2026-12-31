@@ -109,6 +109,18 @@ def dai_kich(ra, ds, goc=60, px=1800, cot=8):
     ve_luoi(L, ra, h, np.array([0, 0, z/2]), Wm*1.02, (-z+.25)*1.03, px)
 
 
+
+def dai_cam(ra, o, goc=25, px=1800, cot=8, san=True):
+    """o: [(than, động tác từng khung, số khung)]: mỗi mục một ô. Động tác có đường đi thì mỗi ô vẫn đứng giữa ô."""
+    import cam_xuc_than as C
+    L = Luoi(); g = np.radians(goc); h = np.array([np.sin(g), -np.cos(g), .16]); X = T.don(np.cross([0, 0, 1], h)); cao = max(q[0].cao for q in o); b = .92*cao; z = 0.
+    for i in range(0, len(o), cot):
+        z -= 1.3*cao; ds = o[i:i+cot]
+        for j, (th, d, k) in enumerate(ds): the, dang = C.tu_the(th, d, k); t = d['moc'][k][0]; ve_nguoi(L, th, the, dang, MAU[0], {n: noi_suy(v, t) for n, v in d['nut'].items()}, X*b*(j-(cot-1)/2)+[0, 0, z])
+        if san: L.hop(np.array([0, 0, z-.012*cao]), np.stack([X, np.cross([0, 0, 1], X), [0, 0, 1]], 1), [0, 0, 0], np.array([b*cot/2, .45*cao, .01*cao]), (.55, .62, .5))
+    ve_luoi(L, ra, h, np.array([0, 0, z/2]), b*cot*1.03, (-z+.3*cao)*1.02, px)
+
+
 if __name__ == '__main__':
     a = sys.argv; A = [than(x) for x in a[3].split(',')]; k = T.tao(a[2], *A); goc = float(a[4]) if len(a) > 4 else 60; n = int(a[5]) if len(a) > 5 else 16; t0 = float(a[6]) if len(a) > 6 else 0; t1 = float(a[7]) if len(a) > 7 else k.dai
     dai_kich(a[1], [(k, list(np.linspace(t0, t1, n)))], goc); print(k.kiem())
