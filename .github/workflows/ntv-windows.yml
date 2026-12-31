@@ -20,7 +20,7 @@ env:
 jobs:
   windows:
     runs-on: windows-latest
-    timeout-minutes: 25
+    timeout-minutes: 45
     defaults:
       run:
         shell: pwsh
@@ -81,6 +81,17 @@ jobs:
           Set-Location "$env:RUNNER_TEMP\Phim hoạt hình của Thủy"
           .\bo_chay\node\node.exe app/test/ci/thu_may.mjs nhanh $env:KET_QUA
           exit $LASTEXITCODE
+      - name: Tự tạo nhân vật, bối cảnh rồi làm phim có cả hai, từ thư mục có dấu
+        if: ${{ !cancelled() && steps.chep.outcome == 'success' }}
+        timeout-minutes: 15
+        run: |
+          $env:PATH = "$env:SystemRoot\System32;$env:SystemRoot"
+          $edge = "${env:ProgramFiles(x86)}\Microsoft\Edge\Application\msedge.exe"
+          if (-not (Test-Path $edge)) { throw 'Máy thử không có Microsoft Edge' }
+          $env:NTV_TRINH_DUYET = $edge
+          Set-Location "$env:RUNNER_TEMP\Phim hoạt hình của Thủy"
+          .\bo_chay\node\node.exe app/test/ci/thu_may.mjs tu_tao $env:KET_QUA
+          exit $LASTEXITCODE
       - name: Mở NTVRenderVideoGame.bat từ thư mục có dấu
         if: ${{ !cancelled() && steps.chep.outcome == 'success' }}
         run: |
@@ -101,7 +112,7 @@ jobs:
 
   ubuntu:
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 45
     defaults:
       run:
         working-directory: phim3d
@@ -134,6 +145,7 @@ jobs:
           cd "$RUNNER_TEMP/Phim hoạt hình của Thủy"
           node app/test/ci/thu_may.mjs phim "$GITHUB_WORKSPACE/ket_qua"
           node app/test/ci/thu_may.mjs nhanh "$GITHUB_WORKSPACE/ket_qua"
+          node app/test/ci/thu_may.mjs tu_tao "$GITHUB_WORKSPACE/ket_qua"
           node app/test/ci/thu_may.mjs mo
       - uses: actions/upload-artifact@v4
         if: ${{ !cancelled() }}

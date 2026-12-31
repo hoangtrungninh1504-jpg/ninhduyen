@@ -14,10 +14,16 @@ const du = (d) => {
   } catch { return false; }
 };
 
+/** Mọi tệp quyết định hình dựng ra: mã Python và các bảng tùy chọn. */
+export function tepMaDung() {
+  const nguon = path.join(PHIM3D, 'nguon');
+  return [path.join(APP, 'chay_canh.py'), ...readdirSync(nguon).filter((f) => /\.py$|^tuy_chon_.*\.json$/.test(f)).sort().map((f) => path.join(nguon, f))];
+}
+
 /** Đổi khi cảnh, giọng nói, độ dài hoặc bộ dựng hình đổi. */
 export function khoaCanh(canh, dai, cao = 1080) {
-  const h = createHash('sha256').update(`1|${dai}|${cao}|`), d = path.dirname(canh), nguon = path.join(PHIM3D, 'nguon');
-  for (const f of [canh, ...readdirSync(d).filter((f) => /^(giong_\d+\.wav|tu_tao\.json)$/.test(f)).sort().map((f) => path.join(d, f)), path.join(APP, 'chay_canh.py'), ...readdirSync(nguon).filter((f) => /\.py$|^tuy_chon_.*\.json$/.test(f)).sort().map((f) => path.join(nguon, f))]) h.update(`${path.basename(f)}\0`).update(readFileSync(f));
+  const h = createHash('sha256').update(`1|${dai}|${cao}|`), d = path.dirname(canh);
+  for (const f of [canh, ...readdirSync(d).filter((f) => /^(giong_\d+\.wav|tu_tao\.json)$/.test(f)).sort().map((f) => path.join(d, f)), ...tepMaDung()]) h.update(`${path.basename(f)}\0`).update(readFileSync(f));
   return h.digest('hex').slice(0, 24);
 }
 

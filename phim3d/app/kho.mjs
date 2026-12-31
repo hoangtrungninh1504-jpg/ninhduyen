@@ -76,6 +76,15 @@ export function laWav16(b) {
   return false;
 }
 
+/** Món tự tạo được gọi tên trong lời kể. Tên một tiếng (Bông, Đêm) dễ trùng từ thường nên chỉ nhận khi viết hoa. */
+export function monNhacTen(s) {
+  const ke = String(s).normalize('NFC');
+  return [...RIENG.values()].filter((c) => {
+    const mau = c.ten.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), mot = !/\s/.test(c.ten);
+    return [...ke.matchAll(new RegExp(`(?<![\\p{L}\\p{N}])${mau}(?![\\p{L}\\p{N}])`, 'giu'))].some(([m]) => !mot || !/^\p{Ll}/u.test(m));
+  });
+}
+
 export function docYeuCau(d) {
   const prompt = chu(d?.prompt, 6000);
   if (!prompt) throw new SaiYeuCau('Hãy viết vài dòng kể cảnh phim bạn muốn.');
@@ -104,10 +113,9 @@ export function docYeuCau(d) {
     return r;
   }).filter((r) => r.loi || r.tep);
   // Món tự tạo được chọn, cùng món được nhắc tên trong câu chuyện khi người dùng để Claude chọn.
-  const r = {}, them = (c) => { r[c.ma] = c; }, ke = ` ${prompt.toLowerCase()} `;
+  const r = {}, them = (c) => { r[c.ma] = c; };
   for (const m of [...dung, d.boi_canh]) if (RIENG.has(m)) them(RIENG.get(m));
-  for (const c of RIENG.values()) {
-    if (!new RegExp(`(?<![\\p{L}\\p{N}])${c.ten.toLowerCase().replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?![\\p{L}\\p{N}])`, 'u').test(ke)) continue;
+  for (const c of monNhacTen(prompt)) {
     if (c.nhom === 'boi_canh' ? d.boi_canh === 'tu_chon' : !nhan_vat.length && Object.values(r).filter((x) => x.nhom === 'nhan_vat').length < NHIEU_NHAT) them(c);
   }
   return { yc: { prompt, boi_canh: d.boi_canh, chat_luong: d.chat_luong, model, dai, nhan_vat, loi_thoai, ...(Object.keys(r).length ? { rieng: r } : {}) }, giong };
@@ -121,7 +129,7 @@ export const docSua = (s) => { const t = chu(s, 4000); if (!t) throw new SaiYeuC
 export function loiNhac(v, { loi } = {}) {
   const nv = v.nhan_vat.map((n) => n.cuoi ? `- ${tenCua(n.cuoi, v)} ngồi trên ${tenCua(n.ten, v)}: p.them(('${n.cuoi}', '${n.ten}'), ...)` : `- ${tenCua(n.ten, v)}: p.them('${n.ten}', ...)`);
   const thoai = v.loi_thoai.map((t, i) => `${i + 1}. ${t.ai ? tenCua(t.ai, v) : 'Nhân vật phù hợp'}: ${t.loi ? `"${t.loi}"` : '(chỉ có tiếng)'}${t.tep ? ` [có giọng thu sẵn, dùng noi_theo_tieng(t, '${t.tep}')]` : ''}`);
-  const tep = `du_an/${v.id}/canh.py`, ds = Object.values(v.rieng ?? {}), bc = v.rieng?.[v.boi_canh];
+  const tep = `du_an/${v.id}/canh.py`, ds = Object.values(v.rieng ?? {}), bc = v.rieng?.[v.boi_canh], bcRieng = ds.filter((c) => c.nhom === 'boi_canh'), nvRieng = ds.filter((c) => c.nhom === 'nhan_vat');
   const mon = ds.map((c) => c.nhom === 'boi_canh' ? `- Bối cảnh "${c.ten}"${c.tinh ? `, ${c.tinh}` : ''}: Phim('${c.ma}', ...). Đường, làn, địa danh và góc máy y như '${c.loai}'.`
     : c.loai === 'thu' ? `- "${c.ten}"${c.tinh ? `, tính: ${c.tinh}` : ''}: mã '${c.ma}', dùng y như 'ho' (thú trên xe bánh lớn, cùng cỡ, cùng công thức máy quay).`
       : `- "${c.ten}"${c.tinh ? `, tính: ${c.tinh}` : ''}: mã '${c.ma}', xe biết nói, dùng y như '${c.gia_tri.dang}' (cùng cỡ, cùng công thức máy quay).`);
@@ -132,17 +140,17 @@ Mã việc: ${v.id}
 Tệp duy nhất được viết: ${tep}
 Xem thử một ảnh: node app/xem_thu.mjs ${v.id} <giây>
 Độ dài: đúng ${v.dai} giây
-Bối cảnh: ${v.boi_canh === 'tu_chon' ? "bạn tự chọn 'rung' hoặc 'pho' cho hợp câu chuyện" : `'${v.boi_canh}' (${bc ? bc.ten : BOI_CANH[v.boi_canh]})`}
-Nhân vật: ${nv.length ? `đúng những nhân vật sau\n${nv.join('\n')}` : `bạn tự chọn từ kho, từ 1 đến 3 nhân vật`}
+Bối cảnh: ${v.boi_canh === 'tu_chon' ? `bạn tự chọn 'rung' hoặc 'pho' cho hợp câu chuyện${bcRieng.length ? `; nhưng nếu câu chuyện diễn ra ở ${bcRieng.map((c) => `"${c.ten}" thì bắt buộc dùng '${c.ma}'`).join(', ở ')}` : ''}` : `'${v.boi_canh}' (${bc ? bc.ten : BOI_CANH[v.boi_canh]})`}
+Nhân vật: ${nv.length ? `đúng những nhân vật sau\n${nv.join('\n')}` : `bạn tự chọn từ kho, từ 1 đến ${Math.max(3, nvRieng.length)} nhân vật${nvRieng.length ? '. Món riêng bên dưới được câu chuyện gọi đích danh thì bắt buộc dùng đúng mã của nó, không thay bằng nhân vật có sẵn' : ''}`}
 Lời thoại: ${thoai.length ? `giữ nguyên từng chữ\n${thoai.join('\n')}` : 'người dùng không nhập riêng, theo câu chuyện bên dưới'}${mon.length ? `
-Món riêng do người dùng tự tạo, hợp lệ dù không có trong tài liệu:\n${mon.join('\n')}` : ''}
+Món riêng do người dùng tự tạo, hợp lệ dù không có trong tài liệu. Món chưa được nêu ở mục Bối cảnh, Nhân vật thì chỉ dùng khi cảnh hiện tại đã có nó hoặc người dùng thật sự nói tới nó, không phải trùng một từ thường:\n${mon.join('\n')}` : ''}
 
 CÂU CHUYỆN NGƯỜI DÙNG VIẾT
 <cau_chuyen>
 ${v.prompt}
 </cau_chuyen>
 ${v.yeu_cau ? `
-ĐÂY LÀ LẦN SỬA. ${tep} đã có sẵn cảnh hiện tại. Đọc lại tệp đó (đường dẫn này thay cho mọi đường dẫn cũ), sửa đúng điều được yêu cầu và giữ nguyên phần còn lại:
+ĐÂY LÀ LẦN SỬA. ${tep} đã có sẵn cảnh hiện tại. Đọc lại tệp đó (đường dẫn này thay cho mọi đường dẫn cũ), sửa đúng điều được yêu cầu và giữ nguyên phần còn lại. Nhân vật và bối cảnh đang có trong tệp là đúng, giữ nguyên dù khác mục Bối cảnh, Nhân vật ở trên. Yêu cầu sửa được ưu tiên hơn mục Bối cảnh và Nhân vật ở trên: nó bảo thêm, bớt hay đổi thì làm theo, kể cả với món riêng:
 <yeu_cau_sua>
 ${v.yeu_cau}
 </yeu_cau_sua>

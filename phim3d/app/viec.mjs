@@ -2,12 +2,12 @@
 import { createHash, randomBytes } from 'node:crypto';
 import { copyFileSync, existsSync, mkdirSync, openSync, readSync, closeSync, fstatSync, readFileSync, readdirSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
-import { chay, hoi } from './tien_trinh.mjs';
-import { docSuKien, giaiThichLoi, khongCoModel, thamSoClaude, timClaude } from './claude.mjs';
+import { chay } from './tien_trinh.mjs';
+import { docHelp, docSuKien, giaiThichLoi, khongCoModel, thamSoClaude, timClaude } from './claude.mjs';
 import { APP, DU_AN, PHIM3D, coNhanh, envClaude, envDung, kieuVe, mayVe, pythonMoiTruong, thieuNhanh, thuMayVe, timFfmpeg } from './moi_truong.mjs';
 import { chuanBiCanh } from './canh_nhanh.mjs';
 import { laHetDia, veNhanh } from './ve_nhanh.mjs';
-import { CHAT_LUONG, SaiYeuCau, chonModel, docModel, docSua, docTen, docYeuCau, loiNhac, tieuDe } from './kho.mjs';
+import { CHAT_LUONG, SaiYeuCau, chonModel, docModel, docSua, docTen, docYeuCau, loiNhac, monNhacTen, tieuDe } from './kho.mjs';
 
 export const MA = /^[a-z0-9]{6,40}$/;
 const DANG = new Set(['claude', 'render']);
@@ -81,12 +81,15 @@ export class HangDoi {
     const { prompt, boi_canh, dai, nhan_vat, loi_thoai, phien, model, model_that, rieng } = c;
     return this.them({ prompt, boi_canh, dai, nhan_vat, loi_thoai, phien, model, model_that, rieng, chat_luong: c.chat_luong, goc: id, dau_goc: this.dauVanTay(this.d(id, 'canh.py')), ...doi }, (v) => {
       for (const f of ['canh.py', 'xem_thu.png', 'tu_tao.json', ...loi_thoai.map((t) => t.tep).filter(Boolean)]) if (existsSync(this.d(id, f))) copyFileSync(this.d(id, f), this.d(v.id, f));
+      if (doi.rieng) writeFileSync(this.d(v.id, 'tu_tao.json'), JSON.stringify(doi.rieng));
     });
   }
 
   sua(id, d) {
     const yeu_cau = docSua(d?.yeu_cau), model = d?.model === undefined ? {} : { model: docModel(d.model) };
-    return this.noiTiep(id, { yeu_cau, tieu_de: tieuDe(`${this.lay(id).tieu_de.replace(/ \(sửa.*$/, '')} (sửa: ${yeu_cau})`), ...model, ...(Object.hasOwn(CHAT_LUONG, d?.chat_luong) ? { chat_luong: d.chat_luong } : {}) });
+    // Món tự tạo được nhắc tên trong lời sửa thì chép thêm vào phim; món phim đã có giữ nguyên bản cũ.
+    const cu = this.lay(id).rieng ?? {}, moi = monNhacTen(yeu_cau).filter((c) => !Object.hasOwn(cu, c.ma)), rieng = moi.length ? { rieng: { ...cu, ...Object.fromEntries(moi.map((c) => [c.ma, c])) } } : {};
+    return this.noiTiep(id, { yeu_cau, ...rieng, tieu_de: tieuDe(`${this.lay(id).tieu_de.replace(/ \(sửa.*$/, '')} (sửa: ${yeu_cau})`), ...model, ...(Object.hasOwn(CHAT_LUONG, d?.chat_luong) ? { chat_luong: d.chat_luong } : {}) });
   }
 
   banDep(id, d) {
@@ -167,13 +170,18 @@ export class HangDoi {
     this.luu(v);
     const c = this.timClaude();
     if (!c) throw new Error('Chưa thấy Claude Code trên máy này. Mở mục Cài đặt để xem cách cài.');
-    this.help ??= (await hoi(c.lenh, [...c.truoc, '--help'], { env: envClaude() })).ra;
+    if (!this.help) {
+      const a = new AbortController(); lan.t = { huy: () => a.abort() };
+      try { this.help = await docHelp(c, { env: envClaude(), tinHieu: a.signal }); } finally { lan.t = null; }
+      if (lan.huy || this.tatHan) throw new Error('Đã hủy');
+    }
     const canh = this.d(v.id, 'canh.py'), dauCu = loi ? this.dauVanTay(canh) : v.dau_goc;
     const chon = chonModel(v, { loi, truoc: v.model_dung });
     v.model_dung = chon.model; v.model_vi = chon.vi;
     const goi = async (phien, model = v.model_dung) => {
-      let kq = null, moi = null;
-      const r = await this.chayCho(lan, c.lenh, [...c.truoc, ...thamSoClaude(v.id, { phien, help: this.help, model })], {
+      let kq = null, moi = null, ts;
+      try { ts = thamSoClaude(v.id, { phien, help: this.help, model }); } catch (e) { this.help = null; throw e; } // cập nhật Claude xong thì lần sau hỏi lại
+      const r = await this.chayCho(lan, c.lenh, [...c.truoc, ...ts], {
         cwd: PHIM3D, env: envClaude(), vao: loiNhac(v, { loi }), hanGiay: 3600,
         dong: (d, tu) => {
           const e = tu === 'ra' && docSuKien(d);

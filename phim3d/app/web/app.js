@@ -12,9 +12,9 @@ const NET = {
 const ic = (ten) => { const n = 'http://www.w3.org/2000/svg', s = document.createElementNS(n, 'svg'), p = document.createElementNS(n, 'path'); s.setAttribute('viewBox', '0 0 24 24'); s.setAttribute('class', 'ic'); s.setAttribute('aria-hidden', 'true'); p.setAttribute('d', NET[ten]); s.append(p); return s; };
 const nut = (chu, onclick, lop = '', tt = {}) => el('button', { type: 'button', class: `nut ${lop}`, onclick, ...tt }, chu);
 
-async function goi(duong, than) {
+async function goi(duong, than, tinHieu) {
   let r;
-  try { r = await fetch(duong, than === undefined ? {} : { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(than) }); } catch { throw new Error('App đã dừng. Mở lại tệp NTVRenderVideoGame.'); }
+  try { r = await fetch(duong, than === undefined ? {} : { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(than), signal: tinHieu }); } catch { throw new Error('App đã dừng. Mở lại tệp NTVRenderVideoGame.'); }
   const d = await r.json().catch(() => ({}));
   if (!r.ok) throw new Error(d.loi || 'Có lỗi, thử lại sau.');
   return d;
@@ -58,10 +58,11 @@ function veKho() {
   }
   $('#h-rieng').hidden = !rieng('nhan_vat').length;
   const bc = rieng('boi_canh'), s = $('#bc-chon'), cu = s.value; $('#bc-rieng').hidden = !bc.length;
-  s.replaceChildren(el('option', { value: '' }, 'Không dùng'), ...bc.map((x) => el('option', { value: x.ma }, x.ten))); s.value = bc.some((x) => x.ma === cu) ? cu : '';
+  s.replaceChildren(el('option', { value: '' }, 'Không dùng'), ...bc.map((x) => el('option', { value: x.ma }, x.ten))); s.value = bc.some((x) => x.ma === cu) ? cu : ''; moBc();
 }
-$('#bc-chon').onchange = () => { $('#boi-canh').classList.toggle('mo-di', !!$('#bc-chon').value); };
-for (const r of $$('[name=boi_canh]')) r.onclick = () => { $('#bc-chon').value = ''; $('#boi-canh').classList.remove('mo-di'); };
+const moBc = () => $('#boi-canh').classList.toggle('mo-di', !!$('#bc-chon').value);
+$('#bc-chon').onchange = moBc;
+for (const r of $$('[name=boi_canh]')) r.onclick = () => { $('#bc-chon').value = ''; moBc(); };
 function bamNv(ma) {
   const i = chon.findIndex((c) => c.ten === ma), cuoi = chon.find((c) => c.cuoi === ma);
   if (i >= 0) chon.splice(i, 1); else if (cuoi) cuoi.cuoi = null; else if (chon.length >= KHO.nhieu_nhat) return bao(`Mỗi cảnh tối đa ${KHO.nhieu_nhat} nhân vật. Bỏ bớt một nhân vật trước.`); else chon.push({ ten: ma, cuoi: null });
@@ -146,14 +147,14 @@ $('#form').onsubmit = async (e) => {
   g.disabled = true;
   try {
     await goi('/api/viec', { prompt: $('#prompt').value, boi_canh: $('#bc-chon').value || $('[name=boi_canh]:checked').value, chat_luong: $('[name=chat_luong]:checked').value, model: $('#model').value, dai: +$('#dai').value, nhan_vat: chon, loi_thoai: $$('.cau').map((c) => ({ ai: $('select', c).value || null, loi: $('input[type=text]', c).value, wav: c.wav || undefined })) });
-    $('#prompt').value = ''; $('#thoai').replaceChildren(); nhacTieng(); chon.length = 0; veChon();
+    $('#prompt').value = ''; $('#thoai').replaceChildren(); nhacTieng(); chon.length = 0; veChon(); $('[name=boi_canh][value=tu_chon]').checked = true; $('#bc-chon').value = ''; moBc();
     await capNhat(); $('aside').scrollIntoView({ block: 'nearest', behavior: 'smooth' }); bao('Đã nhận. Phim sẽ hiện trong Thư viện khi xong.');
   } catch (x) { loi.textContent = x.message; loi.hidden = false; } finally { g.disabled = false; }
 };
 
 /* ── Tự tạo nhân vật, bối cảnh ── */
 const NHOM = { nhan_vat: 'nhân vật', boi_canh: 'bối cảnh' };
-const taiKho = async () => { KHO = await goi('/api/kho'); for (let i = chon.length - 1; i >= 0; i--) { const co = (m) => [...dsThu(), ...dsXe()].some((x) => x.ma === m); if (!co(chon[i].ten)) chon.splice(i, 1); else if (chon[i].cuoi && !co(chon[i].cuoi)) chon[i].cuoi = null; } veKho(); veChon(); veTuTao(); };
+const taiKho = async () => { KHO = await goi('/api/kho'); for (let i = chon.length - 1; i >= 0; i--) { const c = chon[i], thu = (m) => dsThu().some((x) => x.ma === m); if (!thu(c.ten) && !laXe(c.ten)) chon.splice(i, 1); else if (c.cuoi && !(laXe(c.ten) && thu(c.cuoi))) c.cuoi = null; } veKho(); veChon(); veTuTao(); };
 const macDinh = (nhom, loai) => Object.fromEntries(KHO.bang[nhom].loai[loai].truong.map((t) => [t.ma, t.mac_dinh]));
 function veTuTao() {
   const o = $('#tt-ds');
@@ -162,64 +163,104 @@ function veTuTao() {
     return [el('h2', {}, t), ds.length ? el('div', { class: 'luoi tt-luoi' }, ds.map((x) => el('article', { class: 'phim' },
       el('div', { class: 'tt-anh' }, x.anh ? el('img', { src: anhRieng(x), alt: `Hình ${x.ten}`, loading: 'lazy' }) : ic(x.loai === 'xe' ? 'xe' : 'thu')),
       el('h3', { class: 'tt-ten' }, x.ten), x.tinh && el('p', { class: 'nho' }, x.tinh),
-      el('div', { class: 'nut-ds' }, nut('Sửa', () => moSua(x), 'nhe', { 'aria-label': `Sửa ${x.ten}` }), nut('Tạo bản khác', () => moSua({ ...x, ma: undefined, ten: '' }), 'nhe', { 'aria-label': `Tạo bản khác từ ${x.ten}` }),
-        nut('Xóa', () => hop(`Xóa ${x.ten}?`, el('p', {}, 'Phim đã làm với món này vẫn giữ nguyên. Không lấy lại được công thức.'), 'Xóa', async () => { await goi(`/api/tu-tao/${x.ma}/xoa`, {}); await taiKho(); bao(`Đã xóa ${x.ten}.`); }, 'do'), 'nhe xoa', { 'aria-label': `Xóa ${x.ten}` })))))
+      el('div', { class: 'nut-ds' }, nut('Sửa', () => moSua(x), 'nhe', { 'aria-label': `Sửa ${x.ten}` }), nut('Tạo bản khác', () => moSua({ ...x, ma: undefined, ten: '' }, x), 'nhe', { 'aria-label': `Tạo bản khác từ ${x.ten}` }),
+        nut('Xóa', () => hop(`Xóa ${x.ten}?`, el('p', {}, 'Phim đã làm với món này vẫn giữ nguyên. Không lấy lại được công thức.'), 'Xóa', async () => { await goi(`/api/tu-tao/${x.ma}/xoa`, {}); await taiKho(); bao(`Đã xóa ${x.ten}.`); return () => $('#t-tt').focus(); }, 'do'), 'nhe xoa', { 'aria-label': `Xóa ${x.ten}` })))))
       : el('p', { class: 'trong' }, n === 'nhan_vat' ? 'Chưa có nhân vật riêng. Tả bằng lời hoặc chọn một mẫu rồi chỉnh theo ý bạn.' : 'Chưa có bối cảnh riêng. Đổi mùa, giờ trong ngày, màu sắc và đồ trang trí hai bên đường.')];
   }));
 }
-let SUA = null;            // món đang sửa: { ma, nhom, loai, ten, tinh, gia_tri }
-const dongSua = () => { goi('/api/tu-tao/dung', {}).catch(() => {}); SUA = null; $('#tt-sua').hidden = true; $('#tt-kho').hidden = false; $('#t-tt').focus(); };
+let SUA = null;            // món đang sửa: { ma, nhom, loai, ten, tinh, gia_tri, chuaLuu, dung }
+const dongSua = () => { SUA?.dung?.abort(); SUA = null; $('#tt-sua').hidden = true; $('#tt-kho').hidden = false; $('#t-tt').focus(); };
+const quayLai = () => (SUA?.chuaLuu ? hop('Bỏ phần chưa lưu?', el('p', {}, 'Những gì bạn vừa điền chưa được lưu vào kho. Bấm Thôi để ở lại rồi bấm Lưu vào kho.'), 'Bỏ, không lưu', () => dongSua, 'do') : dongSua());
+addEventListener('beforeunload', (e) => { if (SUA?.chuaLuu) { e.preventDefault(); e.returnValue = true; } });
 $('#tt-nv').onclick = () => moSua({ nhom: 'nhan_vat', loai: 'thu' }); $('#tt-bc').onclick = () => moSua({ nhom: 'boi_canh', loai: 'rung' });
 
-function moSua(x) {
-  const B = KHO.bang[x.nhom], S = SUA = { ten: '', tinh: '', ...x, gia_tri: { ...macDinh(x.nhom, x.loai), ...x.gia_tri } }, laNv = S.nhom === 'nhan_vat', f = $('#tt-sua');
+function moSua(x, goc) {
+  const B = KHO.bang[x.nhom], S = SUA = { ten: '', tinh: '', ...x, gia_tri: { ...macDinh(x.nhom, x.loai), ...x.gia_tri }, chuaLuu: false, dung: null }, laNv = S.nhom === 'nhan_vat', f = $('#tt-sua');
   let ban = 0, daTa = !!x.gia_tri, anhMoi = false;
+  const theoLoai = {}, cuaClaude = { ten: '', tinh: '' };   // giá trị đã chỉnh của từng loại; chữ do Claude điền lần trước
   const gui = () => ({ ma: S.ma, nhom: S.nhom, loai: S.loai, ten: iTen.value, tinh: iTinh.value, gia_tri: S.gia_tri });
   const khung = el('div', { class: 'tt-khung', role: 'img', 'aria-label': 'Ảnh xem thử' }), chuKhung = el('p', { class: 'nho', role: 'status' });
   const datAnh = (src) => khung.replaceChildren(src ? el('img', { src, alt: '' }) : el('p', { class: 'mo' }, 'Bấm Xem thử để thấy hình.'));
-  datAnh(S.ma && x.anh ? anhRieng(x) : null);
-  const iTen = el('input', { type: 'text', maxlength: 40, value: S.ten, id: 'tt-ten' }), iTinh = el('input', { type: 'text', maxlength: 120, value: S.tinh, id: 'tt-tinh', placeholder: laNv ? 'Ví dụ: nhút nhát nhưng tốt bụng' : 'Ví dụ: thị trấn kẹo ngọt buổi sáng' });
-  const loi = el('p', { class: 'loi', role: 'alert', hidden: true }), baoLoi = (e) => { loi.textContent = e.message; loi.hidden = false; };
-  const doi = () => { anhMoi = false; if (khung.querySelector('img')) { khung.classList.add('cu'); chuKhung.textContent = 'Bạn vừa đổi vài nét. Bấm Xem thử để cập nhật hình.'; } };
-  const cho = async (n, chu, viec) => {
-    const lan = ++ban; loi.hidden = true; f.classList.add('ban'); const cu = n.textContent; n.textContent = chu; for (const b of nutViec) b.disabled = true;
-    const t0 = Date.now(), dh = setInterval(() => { n.textContent = `${chu} ${Math.round((Date.now() - t0) / 1000)} giây`; }, 1000);
-    try { await viec(); } catch (e) { if (SUA === S) baoLoi(e); } finally { clearInterval(dh); n.textContent = cu; for (const b of nutViec) b.disabled = false; if (lan === ban) f.classList.remove('ban'); }
+  const nen = goc ?? x; datAnh(nen.ma && nen.anh ? anhRieng(nen) : null);
+  const suaChu = () => { S.chuaLuu = true; };
+  const iTen = el('input', { type: 'text', maxlength: 40, value: S.ten, id: 'tt-ten', oninput: suaChu }), iTinh = el('input', { type: 'text', maxlength: 120, value: S.tinh, id: 'tt-tinh', oninput: suaChu, placeholder: laNv ? 'Ví dụ: nhút nhát nhưng tốt bụng' : 'Ví dụ: thị trấn kẹo ngọt buổi sáng' });
+  const loi = el('p', { class: 'loi', role: 'alert', hidden: true }), loiTa = el('p', { class: 'loi', role: 'alert', hidden: true });
+  const baoLoi = (e, o = loi) => { o.textContent = e.message; o.hidden = false; };
+  const DOI = 'Bạn vừa đổi vài nét. Bấm Xem thử để cập nhật hình.';
+  const doi = () => { anhMoi = false; S.chuaLuu = true; if (khung.querySelector('img')) { khung.classList.add('cu'); chuKhung.textContent = DOI; } };
+  const khoa = (co) => { for (const o of [bang, hopTen, ta]) o.inert = co; f.classList.toggle('khoa', co); };
+  /* Mỗi lúc một việc: việc mới thay việc cũ, và việc đã bị thay không được báo lỗi hay mở khóa nữa. */
+  const cho = async (n, chu, viec, { khoaO = false, oLoi = loi } = {}) => {
+    S.dung?.abort(); const a = S.dung = new AbortController(), lan = ++ban, con = () => lan === ban && SUA === S, coTieuDiem = document.activeElement === n, t0 = Date.now();
+    loi.hidden = loiTa.hidden = true; f.classList.add('ban'); for (const [b, t] of nutViec) { b.disabled = true; b.textContent = t; } khoa(khoaO);
+    const ve = () => { if (!con()) return; const s = Math.round((Date.now() - t0) / 1000); n.textContent = s ? `${chu} ${s} giây` : chu; }; ve();
+    const dh = setInterval(ve, 1000);
+    try { await viec({ con, tinHieu: a.signal, doiChu: (c) => { chu = c; ve(); } }); } catch (e) { if (con()) baoLoi(e, oLoi); } finally {
+      clearInterval(dh);
+      if (lan === ban) { S.dung = null; f.classList.remove('ban'); for (const [b, t] of nutViec) { b.disabled = false; b.textContent = t; } khoa(false); if (coTieuDiem && SUA === S && document.activeElement === document.body) n.focus({ preventScroll: true }); }
+    }
   };
-  const xem = async () => { const g = gui(), dau = JSON.stringify([g.loai, g.gia_tri]), r = await goi('/api/tu-tao/xem', g); if (SUA !== S) return; datAnh(`/anh-thu/${r.khoa}.png`); const moi = JSON.stringify([S.loai, S.gia_tri]) === dau; khung.classList.toggle('cu', !moi); anhMoi = moi; chuKhung.textContent = moi ? '' : chuKhung.textContent; };
+  /* Màn hẹp: khung ảnh nằm trên, cuộn tới để thấy app đang làm. */
+  const hienKhung = () => { if (matchMedia('(max-width:900px)').matches) khung.scrollIntoView({ block: 'center', behavior: matchMedia('(prefers-reduced-motion:reduce)').matches ? 'auto' : 'smooth' }); };
+  const xem = async ({ con, tinHieu }) => {
+    const g = gui(), dau = JSON.stringify([g.loai, g.gia_tri]), cu = chuKhung.textContent; chuKhung.textContent = 'Đang dựng hình.'; hienKhung();
+    let r; try { r = await goi('/api/tu-tao/xem', g, tinHieu); } catch (e) { if (con()) chuKhung.textContent = khung.classList.contains('cu') ? cu : ''; throw e; }
+    if (!con()) return;
+    datAnh(`/anh-thu/${r.khoa}.png`); anhMoi = JSON.stringify([S.loai, S.gia_tri]) === dau; khung.classList.toggle('cu', !anhMoi); chuKhung.textContent = anhMoi ? '' : DOI;
+  };
   const nXem = nut('Xem thử', () => cho(nXem, 'Đang dựng hình', xem)), nLuu = el('button', { class: 'nut chinh', type: 'submit' }, 'Lưu vào kho');
-  const ta = el('textarea', { rows: 3, maxlength: 2000, id: 'tt-ta', placeholder: laNv ? 'Ví dụ: chú gấu trúc béo tròn, đội mũ đỏ, lái xe bánh lớn màu xanh lá' : 'Ví dụ: đường rừng mùa đông phủ tuyết, hoàng hôn, hai bên có người tuyết và đèn lồng' });
-  const nTa = nut('Để Claude tạo', () => { if (!ta.value.trim()) { baoLoi(new Error('Hãy tả vài chữ trước.')); return ta.focus(); } return cho(nTa, 'Claude đang nghĩ', async () => {
-    const r = await goi('/api/tu-tao/goi-y', { ...gui(), mo_ta: ta.value, sua: daTa, model: $('#model').value }); if (SUA !== S) return;
-    S.loai = r.loai; S.gia_tri = r.gia_tri; if (!iTen.value.trim() || !daTa) iTen.value = r.ten; if (!iTinh.value.trim() || !daTa) iTinh.value = r.tinh; daTa = true; veBang(); doi();
-    chuKhung.textContent = r.loi_nhan || 'Claude điền xong, đang dựng hình.'; nTa.textContent = 'Đang dựng hình'; await xem(); if (r.loi_nhan) chuKhung.textContent = r.loi_nhan;
-  }); }, 'chinh');
-  const nutViec = [nXem, nLuu, nTa], bang = el('div', { class: 'tt-bang' });
+  const ta = el('textarea', { rows: 3, maxlength: 2000, id: 'tt-ta', oninput: suaChu, placeholder: laNv ? 'Ví dụ: chú gấu trúc béo tròn, đội mũ đỏ, lái xe bánh lớn màu xanh lá' : 'Ví dụ: đường rừng mùa đông phủ tuyết, hoàng hôn, hai bên có người tuyết và đèn lồng' });
+  /* Tên và tính cách người dùng tự gõ thì giữ, chỉ thay ô trống hoặc ô chính Claude đã điền. */
+  const dien = (i, k, v) => { if (!i.value.trim() || i.value === cuaClaude[k]) i.value = cuaClaude[k] = v; };
+  const nTa = nut('Để Claude tạo', () => { if (!ta.value.trim()) { baoLoi(new Error('Hãy tả vài chữ trước.'), loiTa); return ta.focus(); } return cho(nTa, 'Claude đang nghĩ', async (v) => {
+    const r = await goi('/api/tu-tao/goi-y', { ...gui(), mo_ta: ta.value, sua: daTa, model: $('#model').value }, v.tinHieu); if (!v.con()) return;
+    if (r.loai !== S.loai) theoLoai[S.loai] = S.gia_tri;
+    S.loai = r.loai; S.gia_tri = r.gia_tri; dien(iTen, 'ten', r.ten); dien(iTinh, 'tinh', r.tinh); if (r.ten && iTen.value.trim() !== r.ten) r.loi_nhan = `${r.loi_nhan ? `${r.loi_nhan} ` : ''}Claude gợi ý tên “${r.ten}”, muốn dùng thì gõ vào ô tên.`; daTa = true; veBang(); doi(); khoa(false);
+    v.doiChu('Đang dựng hình');
+    try { await xem(v); if (v.con() && r.loi_nhan) chuKhung.textContent = r.loi_nhan; } catch (e) { if (v.con()) { chuKhung.textContent = `Claude đã điền xong. ${r.loi_nhan ? `${r.loi_nhan} ` : ''}Bấm Xem thử để dựng hình.`; baoLoi(e); loi.scrollIntoView({ block: 'nearest' }); } }
+  }, { khoaO: true, oLoi: loiTa }); }, 'chinh');
+  const nutViec = new Map([nXem, nLuu, nTa].map((b) => [b, b.textContent])), bang = el('div', { class: 'tt-bang' });
 
   const oNhap = (t) => {
     const id = `tt-${t.ma}`, v = S.gia_tri[t.ma], dat = (x) => { S.gia_tri[t.ma] = x; daTa = true; doi(); };
-    if (t.kieu === 'bat') return el('label', { class: 'tt-bat' }, el('input', { type: 'checkbox', checked: v, onchange: (e) => dat(e.target.checked) }), el('span', {}, t.ten));
-    let o, them = null;
+    if (t.kieu === 'bat') return el('label', { class: 'tt-bat' }, el('input', { type: 'checkbox', id, checked: v, onchange: (e) => dat(e.target.checked) }), el('span', {}, t.ten));
+    let o, so = null;
     if (t.kieu === 'chon') o = el('select', { id, onchange: (e) => dat(e.target.value) }, t.chon.map((c) => el('option', { value: c.ma, selected: c.ma === v }, c.ten)));
-    else if (t.kieu === 'so') { o = el('input', { type: 'range', id, min: t.min, max: t.max, step: t.buoc ?? 'any', value: v, oninput: (e) => dat(+e.target.value) }); o.value = v; }
+    else if (t.kieu === 'so') { const chu = (n) => n.toLocaleString('vi-VN', { maximumFractionDigits: 2 }); so = el('output', { for: id }, chu(v)); o = el('input', { type: 'range', id, min: t.min, max: t.max, step: t.buoc ?? 'any', value: v, oninput: (e) => { so.textContent = chu(+e.target.value); dat(+e.target.value); } }); o.value = v; }
     else if (t.kieu === 'mau') o = el('input', { type: 'color', id, value: v, oninput: (e) => dat(e.target.value) });
     else o = el('input', { type: 'text', id, maxlength: t.dai ?? 20, value: v, oninput: (e) => dat(e.target.value) });
-    if (t.ta) them = el('small', { class: 'nho' }, t.ta);
-    return el('div', { class: `tt-o tt-${t.kieu}` }, el('label', { for: id }, t.ten), o, them);
+    return el('div', { class: `tt-o tt-${t.kieu}` }, el('div', { class: 'tt-nhan' }, el('label', { for: id }, t.ten), so), o, t.ta && el('small', { class: 'nho' }, t.ta));
   };
+  const doiLoai = (k) => { theoLoai[S.loai] = S.gia_tri; S.loai = k; S.gia_tri = theoLoai[k] ?? macDinh(S.nhom, k); veBang(); doi(); };
+  /* Dựng lại bảng nhưng giữ nhóm đang mở và chỗ bàn phím đang đứng. */
   function veBang() {
     const L = B.loai[S.loai], nhom = new Map(); for (const t of L.truong) (nhom.get(t.nhom) ?? nhom.set(t.nhom, []).get(t.nhom)).push(t);
-    bang.replaceChildren(
-      el('fieldset', {}, el('legend', {}, laNv ? 'Loại nhân vật' : 'Dựa trên'), el('div', { class: 'doan' }, Object.entries(B.loai).map(([k, l]) => el('label', {}, el('input', { type: 'radio', name: 'tt-loai', value: k, checked: k === S.loai, onchange: () => { S.loai = k; S.gia_tri = macDinh(S.nhom, k); veBang(); doi(); $(`[name=tt-loai][value=${k}]`, bang).focus(); } }), el('span', {}, l.ten))))),
-      el('fieldset', {}, el('legend', {}, 'Bắt đầu từ mẫu'), el('div', { class: 'tt-mau' }, L.mau_san.map((m) => nut(m.ten, () => { S.gia_tri = { ...macDinh(S.nhom, S.loai), ...m.gia_tri }; daTa = true; veBang(); doi(); cho(nXem, 'Đang dựng hình', xem); }, 'nhe')))),
-      ...[...nhom].map(([k, ds], i) => el('details', { class: 'tt-nhom', open: i === 0 }, el('summary', {}, k), el('div', { class: 'tt-luoi-o' }, ds.map(oNhap)))));
+    const cu = $$('details', bang), mo = new Set(cu.filter((d) => d.open).map((d) => d.dataset.nhom)), hd = bang.contains(document.activeElement) ? document.activeElement : null, dau = hd && (hd.id || hd.dataset.giu);
+    const giuMo = cu.some((d) => nhom.has(d.dataset.nhom));
+    bang.replaceChildren(...[
+      // Món đã lưu có thể đang được dùng làm người cưỡi hoặc xe, nên không đổi loại.
+      !S.ma && el('fieldset', {}, el('legend', {}, laNv ? 'Loại nhân vật' : 'Dựa trên'), el('div', { class: 'doan' }, Object.entries(B.loai).map(([k, l]) => el('label', {}, el('input', { type: 'radio', name: 'tt-loai', value: k, 'data-giu': `loai ${k}`, checked: k === S.loai, onchange: () => doiLoai(k) }), el('span', {}, l.ten))))),
+      el('fieldset', {}, el('legend', {}, 'Bắt đầu từ mẫu'), el('div', { class: 'tt-mau' }, L.mau_san.map((m) => nut(m.ten, () => { S.gia_tri = { ...macDinh(S.nhom, S.loai), ...m.gia_tri }; daTa = true; veBang(); doi(); cho(nXem, 'Đang dựng hình', xem); }, 'nhe', { 'data-giu': `mau ${m.ten}` })))),
+      ...[...nhom].map(([k, ds], i) => el('details', { class: 'tt-nhom', 'data-nhom': k, open: giuMo ? mo.has(k) : i === 0 }, el('summary', { 'data-giu': `nhom ${k}` }, k), el('div', { class: 'tt-luoi-o' }, ds.map(oNhap)))),
+    ].filter(Boolean));
+    if (dau) $$('[id],[data-giu]', bang).find((o) => (o.id || o.dataset.giu) === dau)?.focus({ preventScroll: true });
   }
   veBang();
-  f.replaceChildren(el('div', { class: 'tt-dau' }, nut('Quay lại', dongSua, 'nhe'), el('h1', { tabindex: -1 }, S.ma ? `Sửa ${S.ten}` : `Tạo ${NHOM[S.nhom]}`)),
+  const hopTen = el('div', { class: 'tt-ten-tinh' }, el('div', { class: 'tt-o' }, el('label', { for: 'tt-ten' }, laNv ? 'Tên nhân vật' : 'Tên bối cảnh'), iTen), el('div', { class: 'tt-o' }, el('label', { for: 'tt-tinh' }, laNv ? 'Tính cách' : 'Mô tả ngắn'), iTinh));
+  f.classList.remove('ban', 'khoa');
+  f.replaceChildren(el('div', { class: 'tt-dau' }, nut('Quay lại', quayLai, 'nhe'), el('h1', { tabindex: -1 }, S.ma ? `Sửa ${S.ten}` : goc ? `Tạo bản khác từ ${goc.ten}` : `Tạo ${NHOM[S.nhom]}`)),
     el('div', { class: 'tt-hai' },
-      el('div', { class: 'tt-trai' }, khung, chuKhung, el('div', { class: 'tt-o' }, el('label', { for: 'tt-ten' }, laNv ? 'Tên nhân vật' : 'Tên bối cảnh'), iTen), el('div', { class: 'tt-o' }, el('label', { for: 'tt-tinh' }, laNv ? 'Tính cách' : 'Mô tả ngắn'), iTinh), loi, el('div', { class: 'nut-ds' }, nXem, nLuu)),
-      el('div', { class: 'tt-phai' }, el('div', { class: 'tt-loi' }, el('label', { for: 'tt-ta' }, 'Tả bằng lời'), ta, nTa), bang)));
-  f.onsubmit = (e) => { e.preventDefault(); if (nLuu.disabled) return; if (!iTen.value.trim()) { baoLoi(new Error('Hãy đặt tên trước khi lưu.')); return iTen.focus(); } cho(nLuu, anhMoi ? 'Đang lưu' : 'Đang dựng hình và lưu', async () => { await goi('/api/tu-tao/luu', gui()); if (SUA !== S) return void await taiKho(); const t = iTen.value.trim(); await taiKho(); dongSua(); bao(`Đã lưu ${t}. Chọn được trong mục Làm phim.`); }); };
+      el('div', { class: 'tt-trai' }, khung, chuKhung, hopTen, loi, el('div', { class: 'nut-ds' }, nXem, nLuu)),
+      el('div', { class: 'tt-phai' }, el('div', { class: 'tt-loi' }, el('label', { for: 'tt-ta' }, 'Tả bằng lời'), ta, nTa, loiTa), bang)));
+  f.onsubmit = (e) => {
+    e.preventDefault(); if (nLuu.disabled) return;
+    if (!iTen.value.trim()) { baoLoi(new Error('Hãy đặt tên trước khi lưu.')); return iTen.focus(); }
+    cho(nLuu, anhMoi ? 'Đang lưu' : 'Đang dựng hình và lưu', async ({ tinHieu }) => {
+      try { await goi('/api/tu-tao/luu', gui(), tinHieu); } finally { if (SUA !== S) await taiKho(); }   // đã rời đi: vẫn cho kho hiện đúng thứ đang có
+      if (SUA !== S) return;
+      const t = iTen.value.trim(); S.chuaLuu = false; if ($('#hop-ten')?.textContent === 'Bỏ phần chưa lưu?') $('#hop').close(); await taiKho(); dongSua(); bao(`Đã lưu ${t}. Chọn được trong mục Làm phim.`);
+    }, { khoaO: true });
+  };
   $('#tt-kho').hidden = true; f.hidden = false; scrollTo(0, 0); $('h1', f).focus({ preventScroll: true });
 }
 
@@ -227,7 +268,7 @@ function moSua(x) {
 function hop(tieuDe, than, dong, chay, lop = 'chinh') {
   const h = $('#hop'), loi = el('p', { class: 'loi', role: 'alert', hidden: true }), g = el('button', { class: `nut ${lop}`, value: 'ok' }, dong);
   $('#hop-form').replaceChildren(el('h2', { id: 'hop-ten' }, tieuDe), ...[than].flat(), loi, el('div', { class: 'cuoi-hop' }, nut('Thôi', () => h.close()), g));
-  $('#hop-form').onsubmit = async (e) => { e.preventDefault(); g.disabled = true; try { await chay(); h.close(); } catch (x) { loi.textContent = x.message; loi.hidden = false; } finally { g.disabled = false; capNhat(); } };
+  $('#hop-form').onsubmit = async (e) => { e.preventDefault(); g.disabled = true; try { const sau = await chay(); h.close(); if (typeof sau === 'function') sau(); } catch (x) { loi.textContent = x.message; loi.hidden = false; } finally { g.disabled = false; capNhat(); } };
   h.showModal(); $('textarea,input', h)?.focus();
 }
 const doiTen = (v) => { const i = el('input', { type: 'text', maxlength: 120, value: v.tieu_de, 'aria-labelledby': 'hop-ten' }); hop('Đổi tên phim', i, 'Lưu tên', () => goi(`/api/viec/${v.id}/doi-ten`, { ten: i.value })); i.select(); };
@@ -235,7 +276,7 @@ const xoa = (v) => hop('Xóa phim này?', el('p', {}, `“${v.tieu_de}” sẽ b
 const sua = (v) => {
   const t = el('textarea', { rows: 4, maxlength: 4000, 'aria-labelledby': 'hop-ten', placeholder: 'Ví dụ: cho Hổ gầm to hơn, máy quay lại gần mặt lúc cuối.' });
   const m = el('select', { 'aria-label': 'Model viết cảnh' }); dsModel(m, v.model);
-  hop('Muốn sửa điều gì?', [t, el('label', {}, 'Model viết cảnh ', m), el('p', { class: 'nho' }, 'Claude sửa tiếp từ cảnh này. Phim cũ vẫn được giữ.')], 'Sửa cảnh', async () => { await goi(`/api/viec/${v.id}/sua`, { yeu_cau: t.value, model: m.value }); $('#hop-xem').close(); location.hash = 'tao'; });
+  hop('Muốn sửa điều gì?', [t, el('label', {}, 'Model viết cảnh ', m), el('p', { class: 'nho' }, 'Claude sửa tiếp từ cảnh này. Phim cũ vẫn được giữ. Muốn thêm món tự tạo thì viết hoa đúng tên của nó.')], 'Sửa cảnh', async () => { await goi(`/api/viec/${v.id}/sua`, { yeu_cau: t.value, model: m.value }); $('#hop-xem').close(); location.hash = 'tao'; });
 };
 const banDep = (v, cl) => lam(async () => { await goi(`/api/viec/${v.id}/ban-dep`, { chat_luong: cl }); $('#hop-xem').close(); location.hash = 'tao'; bao(`Đang xuất bản ${KHO.chat_luong[cl].ten}, bản cũ vẫn được giữ.`); });
 

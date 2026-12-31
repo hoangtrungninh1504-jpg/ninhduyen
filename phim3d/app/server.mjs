@@ -82,12 +82,11 @@ export function taoServer({ hang = new HangDoi(), xuong = new Xuong(), xemMoiTru
       for await (const c of req) { if ((n += c.length) > max) { json({ loi: 'Tệp giọng nói quá lớn' }, 413); return void req.destroy(); } khuc.push(c); }
       let d; try { d = JSON.parse(Buffer.concat(khuc).toString('utf8') || '{}'); } catch { return json({ loi: 'JSON không hợp lệ' }, 400); }
       if (url === '/api/viec') return json({ id: hang.tao(d).id }, 201);
-      if ((m = /^\/api\/tu-tao\/(xem|goi-y|luu|dung)$/.exec(url))) {
+      if ((m = /^\/api\/tu-tao\/(xem|goi-y|luu)$/.exec(url))) {
         const a = new AbortController(); res.on('close', () => a.abort()); // đóng trang thì dừng luôn việc đang chạy
         if (m[1] === 'xem') return json(await xuong.xem(d, a.signal));
         if (m[1] === 'goi-y') return json(await xuong.goiY(d, a.signal));
-        if (m[1] === 'luu') return json(await xuong.luu(d, a.signal), 201);
-        xuong.dung(); return json(null);
+        return json(await xuong.luu(d, a.signal), 201);
       }
       if ((m = /^\/api\/tu-tao\/((?:nv|bc)_[a-z0-9]{6})\/xoa$/.exec(url))) { xuong.xoa(m[1]); return json(null); }
       if (url === '/api/kiem-tra') { thuLai().catch(() => {}).then(kiem); return json(null, 202); }

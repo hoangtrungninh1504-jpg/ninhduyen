@@ -1,4 +1,4 @@
-// Thử app thật trên máy CI: node app/test/ci/thu_may.mjs <bpy|khung|phim|nhanh|eevee|chep|mo> [thư mục]
+// Thử app thật trên máy CI: node app/test/ci/thu_may.mjs <bpy|khung|phim|nhanh|tu_tao|eevee|chep|mo> [thư mục]
 // Mọi đường dẫn tính theo chỗ đặt tệp này, nên chạy từ bản chép ở thư mục khác thì thử đúng bản chép đó.
 import { spawn, spawnSync, execFileSync } from 'node:child_process';
 import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs';
@@ -11,6 +11,7 @@ const CI = path.dirname(fileURLToPath(import.meta.url)), PHIM3D = path.resolve(C
 const [buoc, dich] = process.argv.slice(2);
 const TAM = mkdtempSync(path.join(tmpdir(), 'ntv thử '));
 process.env.NTV_DU_AN ??= path.join(TAM, 'du_an');
+process.env.NTV_TU_TAO ??= path.join(TAM, 'tu_tao');
 process.env.NTV_MOI_TRUONG ??= path.join(TAM, 'moi_truong');
 process.env.NTV_DO_PHAN_GIAI = '320x180x2';
 const DAI = .125, KHUNG = 3;
@@ -71,10 +72,39 @@ const VIEC = {
     const sot = hoSo().filter((t) => !cu.has(t)); if (sot.length) hong(`còn sót hồ sơ trình duyệt: ${sot.join(', ')}`);
     if (WIN) { const c = await hoi(heThong('WindowsPowerShell', 'v1.0', 'powershell.exe'), ['-NoProfile', '-NonInteractive', '-Command', "@(Get-CimInstance Win32_Process | Where-Object { $_.ProcessId -ne $PID -and $_.CommandLine -like '*ntv_ve_*' }).Count"], { hanGiay: 60 }); if (c.ma !== 0 || c.ra.trim() !== '0') hong(`còn tiến trình trình duyệt chạy ngầm: ${c.ra} ${c.duoi.join(' ')}`); }
   },
+  async tu_tao() {   // tạo thật mỗi loại một món qua Xuong.luu, rồi một phim ngắn có một nhân vật và một bối cảnh; không được lùi về Blender
+    process.env.NTV_KIEU_VE = 'nhanh';
+    const { thieuNhanh, timFfmpeg } = await import('../../moi_truong.mjs'), { hoi } = await import('../../tien_trinh.mjs'); if (thieuNhanh()) hong(thieuNhanh());
+    const { BANG, Xuong } = await import('../../tu_tao.mjs'), { HangDoi } = await import('../../viec.mjs');
+    const x = new Xuong(), mon = {}; let so = 0; const giay = (t) => ((Date.now() - t) / 1000).toFixed(1);
+    const nhin = async (f, rong, cao, khung, ten) => {   // hình đủ khung và có sáng tối thật
+      const tho = path.join(TAM, 'tho.gray'), r = await hoi(timFfmpeg(), ['-y', '-nostdin', '-loglevel', 'error', '-i', f, '-map', '0:v', '-pix_fmt', 'gray', '-f', 'rawvideo', tho], { hanGiay: 60 });
+      if (r.ma !== 0) hong(`${ten}: không đọc được: ${r.duoi.join(' ')}`);
+      const b = readFileSync(tho), co = rong * cao; if (b.length !== co * khung) hong(`${ten}: có ${b.length / co} khung cỡ ${rong}x${cao}, cần ${khung}`);
+      for (const k of new Set([0, khung - 1])) { let t = 0, t2 = 0; for (let i = k * co; i < (k + 1) * co; i++) { t += b[i]; t2 += b[i] ** 2; } const tb = t / co, lech = Math.sqrt(t2 / co - tb ** 2); console.log(`${ten}, khung ${k}: sáng ${tb.toFixed(0)}, lệch ${lech.toFixed(0)}`); if (tb < 15 || tb > 240 || lech < 10) hong(`${ten}: khung ${k} gần như một màu`); }
+    };
+    for (const [nhom, loai, l] of Object.entries(BANG).flatMap(([n, b]) => Object.entries(b.loai).map((x) => [n, ...x]))) {
+      const m = l.mau_san[0], t0 = Date.now(); let ma;
+      try { ma = (await x.luu({ nhom, loai, ten: `${m.ten} ${loai}`, tinh: 'thử máy', gia_tri: m.gia_tri })).ma; } catch (e) { hong(`${m.ten}: ${e.stack}`); }
+      mon[nhom] ??= ma; so++; const anh = x.d(ma, 'anh.png'); giu(anh, `tu_tao_${loai}.png`);
+      if (readFileSync(anh).readUInt32BE(16) !== 1280) hong(`${m.ten}: ảnh không rộng 1280, app đã lùi về Blender (xem dòng "Máy vẽ nhanh lỗi" ở trên)`);
+      await nhin(anh, 1280, 720, 1, m.ten); console.log(`Đã tạo ${m.ten} (${loai}, ${ma}) trong ${giay(t0)} giây`);
+    }
+    if (new Xuong().danhSach().filter((c) => c.anh).length !== so) hong('mở lại app không thấy đủ các món vừa lưu');
+    const h = new HangDoi(); h.keTiep = () => {};   // không gọi Claude: tự viết cảnh thay
+    const v = h.tao({ prompt: 'Thử món tự tạo', boi_canh: mon.boi_canh, chat_luong: 'nhap', dai: 2, nhan_vat: [{ ten: mon.nhan_vat }], loi_thoai: [] });
+    v.dai = 1; h.luu(v);
+    writeFileSync(h.d(v.id, 'canh.py'), readFileSync(path.join(CI, 'canh_thu.py'), 'utf8').replaceAll('.125', '1').replace("Phim('rung'", `Phim('${mon.boi_canh}'`).replace("p.them('ho'", `p.them('${mon.nhan_vat}'`));
+    for (const ma of Object.values(mon)) x.xoa(ma);   // phim giữ bản chép công thức nên vẫn phải dựng được
+    const t0 = Date.now(); try { await h.render(v, {}); } catch (e) { hong(e.stack); }
+    if (v.may !== 'NHANH') hong(v.nhac_ve);
+    giu(h.d(v.id, 'bia.png'), 'tu_tao_phim.png'); giu(h.d(v.id, 'phim.mp4'), 'tu_tao_phim.mp4');
+    await nhin(h.d(v.id, 'phim.mp4'), 320, 180, 24, 'phim'); console.log(`${v.khung} khung trong ${giay(t0)} giây, ${v.card}`);
+  },
   async eevee() { console.log('Kiểu dựng app sẽ chọn trên máy này:', await thuMayVe()); },
   async chep() {   // chép như người dùng giải nén vào thư mục có dấu
     if (!dich) hong('thiếu thư mục đích');
-    await cp(PHIM3D, dich, { recursive: true, filter: (f) => !['du_an', '.moi_truong', '__pycache__'].includes(path.basename(f)) });
+    await cp(PHIM3D, dich, { recursive: true, filter: (f) => !['du_an', 'tu_tao', '.moi_truong', '__pycache__'].includes(path.basename(f)) });
     console.log('Đã chép vào', dich, readdirSync(dich).join(' '));
   },
   async mo() {
