@@ -98,6 +98,23 @@ def _co(cao):
     return 'Toàn cảnh' if cao < .42 else 'Toàn thân' if cao < 1.0 else 'Trung cảnh' if cao < 1.55 else 'Cận cảnh'
 
 
+def _nua_rong(chu, ti_le):
+    """Nửa bề ngang phụ đề, tính theo bề ngang hình. Cỡ chữ và lề giống khoChu trong app/hau_ky.mjs."""
+    em, le = (.064, .1) if ti_le < .8 else (.056/ti_le, .07) if ti_le < 1.3 else (.058/ti_le, .12)
+    return min(.5-le, len(chu)*em*.28)
+
+
+def _cho_chu(p, tu, den, nua):
+    """Khoảng cao [đáy, đỉnh] (0 đáy hình, 1 đỉnh hình) của các chữ nảy hiện cùng lúc và cùng cột với phụ đề."""
+    import hieu_ung
+    hy = hieu_ung._nua_cao(); ra = []
+    for c in getattr(p, '_chu', ()):
+        if c['tai'] is not None or 'K' not in c or min(den, c['t']+c['dai'])-max(tu, c['t']) < .1: continue
+        k = c['K']; x, y = c['cho'][0]*.8889, c['cho'][1]*hy; rong = hieu_ung.xep_chu(c['loi'], p._kho_chu)[1]*k/2
+        if abs(x)/1.7778-rong/1.7778 < nua: ra.append(((y-.42*k)/hy/2+.5, (y+.84*k)/hy/2+.5))
+    return ra
+
+
 def so_lieu(p, ma='', ti_le=16/9, dau=0., cuoi=True):
     """dau: đoạn này bắt đầu ở giây nào của phim; bảng viết và kết quả đều theo giờ cả phim. cuoi: đoạn cuối cùng."""
     p.hoan_tat(); sc = bpy.context.scene; giay = p.so_khung/24
@@ -135,7 +152,11 @@ def so_lieu(p, ma='', ti_le=16/9, dau=0., cuoi=True):
             # phụ đề nằm dưới; mặt ai chiếm chỗ đó mà phía trên trống thì đưa chữ lên trên
             mat = [w for w in (N.mat(n_) for nv_ in p.nv for n_ in {nv_.mat, nv_.xe} if not (n_ is nv_.xe and nv_.thu and nv_.xe_cam)) if w and w[2] > .1 and w[0] < .9 and w[4] > .1]
             duoi = .30 if ti_le < 1 else .17
-            if any(w[1] < duoi and w[3] > .02 for w in mat) and not any(w[3] > .83 and w[1] < 1 for w in mat): x['tren'] = True
+            # chữ nảy trên hình (p.chu) đang nằm phía nào thì phụ đề tránh phía đó trước: hai lớp chữ chồng nhau thì không đọc được gì
+            chu = _cho_chu(p, q['tu'], max(q['den']+.25, q['tu']+.8), _nua_rong(q.get('chu', ''), ti_le))
+            gia_duoi = any(w[1] < duoi and w[3] > .02 for w in mat)+2*any(y0 < duoi for y0, _ in chu)
+            gia_tren = any(w[3] > .83 and w[1] < 1 for w in mat)+2*any(y1 > .83 for _, y1 in chu)
+            if gia_tren < gia_duoi: x['tren'] = True
     finally:
         for c in lop: c.exclude = False
         sc.frame_set(nho[0]); sc.camera = nho[1]
