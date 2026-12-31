@@ -44,11 +44,13 @@ na.lam(2, [(0, dict(tay_P='giơ cao', hong=(.1, 0, 0))), (1, dict(tay_P='hông',
 nhom = p.doi_hinh(['co_lan', 'be_na', 'rb_ti_tach'], s=228, kieu='chu_v', cach=1.4)      # hang_ngang hai_hang chu_v vong_tron so_le
 p.nhac('nhac_vui', to=.6)
 p.nhay('hip_hop', nhom, t=1, den=9, nhac='nhac_vui')      # đúng nhịp bài nhạc; lech=.5: người sau trễ nửa nhịp
-p.hat(co_lan, 1, bai='Trăng lên cao, soi sáng đường em về')      # app tự soạn, tự hát, nhép miệng; cần giọng đọc đang BẬT
+p.hat(co_lan, 1, bai='Trăng lên cao, soi sáng đường em về')      # app tự soạn, tự hát, nhép miệng; thiếu bộ giọng thì chỉ nhép miệng
+p.hat(co_lan, 1, tep='am_...')                            # hát nhép theo bài trong Kho âm thanh hoặc tệp cạnh canh.py; nhảy theo thì nhac='am_...'
 p.tuong_tac('om', 4, bo, be)                               # người đầu đứng tại chỗ, người sau tự đi tới; trả về giây xong
 ```
 - Điệu: `nhay_vui hien_dai hip_hop mua_mem dan_gian co_dong lac_lu robot the_duc thieu_nhi an_mung`, bốn chân: `bon_chan`. Không chép bài nhảy có thật.
 - Hai người: `bat_tay` `dap_tay` `om` `khoac_vai` `dat_tay` `cong` `khieu_vu` `dua_nhan`. Một người: `cam` `uong` `go_cua` `ngoi_ghe` `lai_xe` `dua` `day_xe` (đồ vật tự hiện ra). Chỉ dành cho nhân vật có hai tay hai chân.
+- Đồ cầm sẵn trong tay (gậy, đèn lồng, mic) tự cất đi lúc nhảy, bắt tay, ôm. Xong khiêu vũ, ôm thì hai người tự lùi nửa bước.
 - Đặt người sau cách người đầu khoảng 1,5 đến 3 m và chừa 2 giây để đi tới.
 
 ## 6. Máy quay

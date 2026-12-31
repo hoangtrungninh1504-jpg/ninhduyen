@@ -124,7 +124,7 @@ def kenh(d, X, giu_cho=True):
     dung = np.percentile(g[:, 2], 85); he = np.stack([g[:, 0], -g[:, 1], g[:, 2]-dung], 1)/L; san = dung-L*1.0
     if not giu_cho: he[:, :2] -= em(he[:, :2], 36)
     K = {'hong': he.copy(), 'hong_x': goc_cnx(Gh), 'lung': goc_cnx(T_(Gh)@Gn), 'dau': np.clip(goc_cnx(T_(Gn)@Gd), -65, 65), 'giu_dau': np.zeros((n, 1))}
-    N = Gn@np.stack([TRAI, TRUOC, LEN], 1)[None]; hx = float(np.median(np.linalg.norm(P[:, 23]-P[:, 24], axis=1)))/2
+    N = Gn @ np.stack([TRAI, TRUOC, LEN], 1)[None]; hx = float(np.median(np.linalg.norm(P[:, 23]-P[:, 24], axis=1)))/2
     for j, t in enumerate('TP'):
         sg = BEN[t]; a, m, e = V[:, VAI[j]], V[:, KHUYU[j]], V[:, CO_TAY[j]]; l = float(np.median(np.linalg.norm(m-a, axis=1)+np.linalg.norm(e-m, axis=1))); w = nhan(T_(N), chuan(e-a))*np.clip(np.linalg.norm(e-a, axis=1)/l, 0, 1)[:, None]; K['tay_'+t] = w*(sg, 1, 1)
         be = nhan(N, np.broadcast_to(A((sg*.42, -.62, -.62)), (n, 3))); K['khuyu_'+t] = em(np.clip(_lech_goc(e-a, m-a, be, -sg, K, ''), -150, 150), 2)

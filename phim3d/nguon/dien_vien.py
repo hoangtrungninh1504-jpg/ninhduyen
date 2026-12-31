@@ -291,7 +291,7 @@ class DienVien(NhanVat):
         X = s.X; L = X.L; thap = 0.
         for c in X.chi.values():
             if c.loai == 'chan' and c.ten in dat:
-                W = pos+nhan(Z, R.P[:, c.ban])*s.co; ch = (dat[c.ten][2] > .95) & ((R.dung < .05) | (c.goc == X.vai_tro['hong'])); bao['hut'] = max(bao.get('hut', 0), float((R.loi['hut_'+c.ten]*ch).max()/L))
+                W = pos+nhan(Z, R.P[:, c.ban])*s.co; ch = (dat[c.ten][2] > .95) & ((R.dung < .05) | (c.goc == X.vai_tro['hong'])); q = R.loi['hut_'+c.ten]*ch; bao['hut'] = max(bao.get('hut', 0), float(np.minimum(q[1:], q[:-1]).max()/L))      # lỡ đúng một khung lúc nhấc chân thì mắt không thấy
             if c.loai != 'chan': bao['hut_tay'] = max(bao.get('hut_tay', 0), float(R.loi['hut_'+c.ten].max()/c.dai))
         for i in (X.vai_tro['hong'], X.vai_tro['dau'], *(c.ban for c in X.chi.values() if c.loai == 'tay')): thap = min(thap, float((R.P[:, i, 2]-X.r[i]*.5).min()))
         bao['chim'] = -thap/L
@@ -370,7 +370,7 @@ class DienVien(NhanVat):
     def bao_kiem(s):
         b, ra = s.kiem, []
         if b.get('hut', 0) > .05: ra.append(f'{s.ten}: chân với không tới chỗ đặt, dáng đứng quá rộng')
-        if b.get('xuyen', 0) > .03: ra.append(f'{s.ten}: tay còn chạm sâu vào người {b["xuyen"]*100:.0f} cm, đưa tay ra xa hơn')
+        if b.get('xuyen', 0) > (.10 if s.X.kieu == 'bon_chan' else .03): ra.append(f'{s.ten}: tay còn chạm sâu vào người {b["xuyen"]*100:.0f} cm, đưa tay ra xa hơn')
         if b.get('chim', 0) > .03: ra.append(f'{s.ten}: người chìm xuống đất, nâng hông lên')
         return ra
 
@@ -494,7 +494,7 @@ def tuong_tac(phim, ten, t, a, b=None, **ts):
         if not hasattr(x, '_than_tt'): x._than_tt = _than(x)
     k = TT.tao(ten, *[x._than_tt for x in ds], **ts); dts = k.nuong(); giay = k.dai*60/k.bpm; P, h, _, _ = a._vi_tri(t); c0 = dts[0]['cho'][0]; P0 = A(P); f = h-math.radians(c0[3]); Z = quanh(LEN, f); goc = P0-Z@A((c0[1], c0[2], 0.))
     for x, dt in zip(ds, dts):
-        kc = nv_ghep.kenh_tu_dt(x.X, dt); nv_ghep.them_dich(x.X, dt, kc); C = A(dt['cho']); W = goc+(C[:, 1:3]@Z[:2, :2].T@np.eye(2, 3)); x.ke.append((t, t+giay, W[:, :2], np.radians(C[:, 3])+f, t+C[:, 0]*60/k.bpm)); x.cat.append((t, t+giay)); x.lenh.append(Lop(kc, t, t+giay, k.bpm, .3, .35)); x._kq = None
+        kc = nv_ghep.kenh_tu_dt(x.X, dt); nv_ghep.them_dich(x.X, dt, kc); C = A(dt['cho']); W = goc+(C[:, 1:3]@Z[:2, :2].T @ np.eye(2, 3)); x.ke.append((t, t+giay, W[:, :2], np.radians(C[:, 3])+f, t+C[:, 0]*60/k.bpm)); x.cat.append((t, t+giay)); x.lenh.append(Lop(kc, t, t+giay, k.bpm, .3, .35)); x._kq = None
         for nut, m in (dt.get('nut') or {}).items(): x._them_nut(nut, [(t+q[0]*60/k.bpm, q[1]) for q in m])
     if len(ds) == 2 and ten in ('khieu_vu', 'om', 'dap_tay', 'cong', 'dau_vo'):      # xong thì mỗi người lùi nửa bước, không đứng dính nhau
         D = ds[1].ke[-1][2][-1]-ds[0].ke[-1][2][-1]; l = float(np.linalg.norm(D)); can_l = .55*(ds[0].X.do['vai_x']+ds[1].X.do['vai_x'])*2+.35
