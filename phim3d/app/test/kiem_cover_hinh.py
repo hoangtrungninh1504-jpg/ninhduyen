@@ -194,6 +194,14 @@ def chu_hien(d):
     print('   đúng giờ hiện và tắt:', dung, '/ 3', '| tất cả', len(ds)); gan = sum(any(abs(q['tu']*24-t0) <= 5 and abs(q['den']*24-t1) <= 5 for q in ds) for t0, t1, *_ in chu); assert (dung == 3 and len(ds) == 3) if co else gan >= 2      # không có bộ đọc chữ thì chỉ đo được áng chừng
 
 
+@bai
+def doc_nhanh(d):
+    """Video dọc 60 hình mỗi giây, cú rất ngắn, chữ nhảy từng tiếng như phim ngắn trên điện thoại."""
+    w, h, ds = 270, 480, [(1, .4, 'rung', 'cat', 0), (6, .25, 'yen', 'cat', 0), (11, .5, 'tien', 'cat', 0), (16, .3, 'phai', 'cat', 0), (21, .8, 'yen', 'cat', 0), (3, .9, 'len', 'hoa', .3), (9, .6, 'yen', 'cat', 0)]
+    k, dap, n = phim_cu(ds, 60, 3, w, h, chu=[(20+i*18, 38+i*18, t, .2, .55, .05) for i, t in enumerate(('NHÌN', 'KÌA', 'ĐẸP', 'QUÁ'))]); ghi(f'{d}/doc.mp4', k, 60, w=w, h=h); q = mo(f'{d}/doc.mp4', d); r = so_cat(q, dap, 1); print('  ', r, q['rong'], q['cao'], q['fps'])
+    assert (q['rong'], q['cao'], q['fps']) == (w, h, 60) and not r['sot'] and not r['thua'] and not r['sai_kieu'] and all(c['anh'] for c in q['cu']); print('  ', [(x['tu'], x['noi_dung'], x['kieu']) for c in q['cu'] for x in c['chu']])
+
+
 # ───────────────────────── bảng điểm ─────────────────────────
 def tieng_go(tep, giay, luc):
     """Tệp wav có tiếng gõ ở các giây cho trước trên nền rì rào nhỏ."""

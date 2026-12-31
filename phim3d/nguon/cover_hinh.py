@@ -510,7 +510,12 @@ def _xet_dan(sl, a, b):
         L = b-a; a2, b2 = max(0, a-max(1, L//4)), min(n-1, b+max(1, L//4)); u = soi_kieu(sl, a2, b2)
         if u[0] == kieu and u[1] == huong and u[3] <= sai*1.05+.01 and _khac(T[a2], T[b2]) > 1.04*_khac(T[a], T[b]): a, b = a2, b2; kieu, huong, s, sai, cat = u
         else: break
-    G = np.arange(a+1, b); G = G[np.linspace(0, len(G)-1, 16).round().astype(int)] if len(G) > 16 else G
+    chon = lambda a, b: (lambda G: G[np.linspace(0, len(G)-1, 16).round().astype(int)] if len(G) > 16 else G)(np.arange(a+1, b)); G = chon(a, b)
+    # rồi co lại sát quãng đang chuyển: phần đứng hai đầu chỉ thêm sai số vì hình trong cú vẫn cử động
+    a2, b2 = int(max(G[s < .05], default=a)), int(min(G[s > .95], default=b))
+    if kieu != 'day' and b2-a2 >= 4 and b2-a2 < .85*(b-a):
+        u = soi_kieu(sl, a2, b2)
+        if u[:2] == (kieu, huong): a, b, G = a2, b2, chon(a2, b2); kieu, huong, s, sai, cat = u
     giua = (s > .08) & (s < .92)
     if giua.sum() < 2 or sai > max(.3, .4*cat): return None
     on = lambda a, b: .4*_dong_ngoai(sl, a, b, 2)/(_khac(T[a], T[b])+1e-6); o = on(a, b)      # máy rung, người cử động làm mọi kiểu đều sai thêm chừng này
@@ -533,7 +538,7 @@ def _xet_dan(sl, a, b):
     if kieu == 'hoa':
         # hòa thật thì nhịp đổi nhanh hơn hẳn hai bên, sau khi đã trừ máy đi
         k = max(3, (b-a)//2)
-        if sai > .22 or (sai > .3*cat and _khac(T[a], T[b])/(b-a) < 1.6*_dong_ngoai(sl, a, b, k)/k): return None
+        if sai > .22 or (sai-o > .45*(cat-o) and _khac(T[a], T[b])/(b-a) < 1.6*_dong_ngoai(sl, a, b, k)/k): return None
         if _tq(T[a], T[b]) > .7: return None
     i = np.interp(.5, np.maximum.accumulate(s)+np.arange(len(s))*1e-6, G); t0, t1 = (np.interp(v, np.maximum.accumulate(s)+np.arange(len(s))*1e-6, G) for v in (.12, .88)); dai = max(2., (t1-t0)/.76)
     a, b = int(max(0, round(i-dai/2))), int(min(n-1, round(i+dai/2)))
