@@ -1,12 +1,12 @@
 // Hậu kỳ: phụ đề, logo, màn mở đầu và màn kết, ảnh bìa, ảnh cho bảng phân cảnh. Chạy trên phim đã vẽ xong nên bật tắt được
 // mà không phải vẽ lại: bản chưa có chữ và logo giữ ở phim_sach.mp4, bản cho người xem là phim.mp4.
-import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { doiTen, hoi } from './tien_trinh.mjs';
 import { ghiBen } from './ben_vung.mjs';
 import { APP, PHIM3D, timFfmpeg } from './moi_truong.mjs';
 import { SaiYeuCau } from './kho.mjs';
-import { chonMaHoa } from './ve_nhanh.mjs';
+import { chonMaHoa, laHetDia } from './ve_nhanh.mjs';
 
 export const PHONG = path.join(APP, 'web', 'phong', 'be-vietnam-pro-bold.ttf');
 const FPS = 24, MAN = 1.6, HOA = .4; // màn logo dài 1,6 giây, hòa vào phim .4 giây
@@ -130,7 +130,7 @@ const chan = (x) => 2 * Math.round(x / 2);
 export const lechMoDau = (logo) => (logo?.mo_dau ? MAN - HOA : 0), lechKet = (logo) => (logo?.ket ? MAN - HOA : 0);
 
 /** Tham số ffmpeg. Chạy trong thư mục có phu_de.ass và phông, để đường dẫn Windows không phải nằm trong bộ lọc. */
-export function lenhHoanThien({ vao, ra, rong, cao, dai, phuDe, logo, tepLogo: tl, coTieng, maHoa }) {
+export function lenhHoanThien({ vao, tieng, ra, rong, cao, dai, phuDe, logo, tepLogo: tl, coTieng, maHoa }) {
   const ngan = Math.min(rong, cao), dung = logo && [logo.goc !== 'khong' && 'g', logo.mo_dau && 'm', logo.ket && 'k'].filter(Boolean), loc = [`[0:v]fps=${FPS},setsar=1,format=yuv420p,settb=1/${FPS}[p0]`];
   let phim = 'p0', t = dai;
   if (dung?.length) loc.push(`[1:v]format=rgba${dung.length > 1 ? `,split=${dung.length}` : ''}${dung.map((x) => `[${x}]`).join('')}`);
@@ -142,23 +142,28 @@ export function lenhHoanThien({ vao, ra, rong, cao, dai, phuDe, logo, tepLogo: t
   const man = (vao_, ra_) => { const nen = logo.sang ? '0x0A1638' : 'white'; loc.push(`color=c=${nen}:s=${rong}x${cao}:r=${FPS}:d=${MAN},format=rgb24[n${ra_}]`, `[${vao_}]scale=${chan(ngan * .62)}:${chan(ngan * .4)}:force_original_aspect_ratio=decrease:flags=lanczos[l${ra_}]`, `[n${ra_}][l${ra_}]overlay=(W-w)/2:(H-h)/2:format=rgb,fade=t=in:d=0.35:color=${nen},${dat709},format=yuv420p,setsar=1,settb=1/${FPS}[${ra_}]`); };
   if (logo?.mo_dau) { man('m', 'm1'); loc.push(`[m1][${phim}]xfade=transition=fade:duration=${HOA}:offset=${(MAN - HOA).toFixed(3)}[p3]`); phim = 'p3'; t += MAN - HOA; }
   if (logo?.ket) { man('k', 'k1'); loc.push(`[${phim}][k1]xfade=transition=fade:duration=${HOA}:offset=${(t - HOA).toFixed(3)}[p4]`); phim = 'p4'; t += MAN - HOA; }
-  const doiTieng = logo?.mo_dau || logo?.ket; if (coTieng && doiTieng) loc.push(`[0:a]${logo.mo_dau ? `adelay=${Math.round(lechMoDau(logo) * 1000)}:all=1,` : ''}apad[a]`);
+  // vao: tên tệp, hoặc sẵn các tham số đầu vào khi phim dài đọc nối các chương; khi đó tieng là tệp rãnh tiếng riêng, đứng sau ảnh logo.
+  const ngoTieng = tieng ? `${dung?.length ? 2 : 1}:a` : '0:a', doiTieng = logo?.mo_dau || logo?.ket; if (coTieng && doiTieng) loc.push(`[${ngoTieng}]${logo.mo_dau ? `adelay=${Math.round(lechMoDau(logo) * 1000)}:all=1,` : ''}apad[a]`);
   loc.push(`[${phim}]format=${maHoa.at(-1)}[v]`);
-  return ['-y', '-nostdin', '-loglevel', 'error', '-i', vao, ...(dung?.length ? ['-i', tl] : []), '-filter_complex', loc.join(';'), '-map', '[v]', ...(coTieng ? (doiTieng ? ['-map', '[a]', '-c:a', 'aac', '-b:a', '192k'] : ['-map', '0:a', '-c:a', 'copy']) : []),
+  return ['-y', '-nostdin', '-loglevel', 'error', ...(Array.isArray(vao) ? vao : ['-i', vao]), ...(dung?.length ? ['-i', tl] : []), ...(tieng ? ['-i', tieng] : []), '-filter_complex', loc.join(';'), '-map', '[v]', ...(coTieng ? (doiTieng ? ['-map', '[a]', '-c:a', 'aac', '-b:a', '192k'] : ['-map', ngoTieng, '-c:a', 'copy']) : []),
     ...maHoa, '-colorspace', 'bt709', '-color_primaries', 'bt709', '-color_trc', 'bt709', '-color_range', 'tv', '-movflags', '+faststart', '-t', t.toFixed(3), ra];
 }
 function oLogo(rong, cao) { const ngan = Math.min(rong, cao), doc = rong < cao; return { rong: ngan * .24, cao: ngan * .115, x: Math.round(rong * (doc ? .045 : .03)), y: Math.round(cao * (doc ? .07 : .045)) }; }
 
-/** Ghép phụ đề và logo vào goc, ghi ra. chayFf(lệnh, tham số, tùy chọn) để người gọi giữ được tiến trình mà hủy. Trả về { nhac, boLogo } khi phải bỏ bớt. */
-export async function hoanThien({ goc, ra, tam, rong, cao, dai, phuDe = [], logo, anhLogo, ffmpeg, chayFf, tinHieu }) {
+/** Ghép phụ đề và logo vào goc, ghi ra. goc: tên tệp, hoặc { vao, tieng } của phim dài. chayFf(lệnh, tham số, tùy chọn) để người gọi giữ được tiến trình mà hủy. Trả về { nhac, boLogo } khi phải bỏ bớt. */
+export async function hoanThien({ goc, ra, tam, rong, cao, dai, phuDe = [], logo, anhLogo, ffmpeg, chayFf, tinHieu, hanGiay = 1200 }) {
+  for (const f of readdirSync(tam)) if (/^hk_\w{6}$/.test(f)) rmSync(path.join(tam, f), { recursive: true, force: true }); // app bị tắt ngang lần trước
   const d = mkdtempSync(path.join(tam, 'hk_'));
   try {
-    const coTieng = /Stream #0:\d+.*Audio:/.test((await hoi(ffmpeg, ['-hide_banner', '-nostdin', '-i', goc], { tinHieu })).ra), maHoa = await chonMaHoa({ ffmpeg, rong, cao, tinHieu }); // ffmpeg báo lỗi thiếu tệp ra: bình thường
+    const nhieu = typeof goc !== 'string', coTieng = nhieu ? !!goc.tieng : /Stream #0:\d+.*Audio:/.test((await hoi(ffmpeg, ['-hide_banner', '-nostdin', '-i', goc], { tinHieu })).ra), maHoa = await chonMaHoa({ ffmpeg, rong, cao, tinHieu }); // ffmpeg báo lỗi thiếu tệp ra: bình thường
     if (logo && !existsSync(anhLogo)) logo = null;
     if (phuDe.length) { copyFileSync(PHONG, path.join(d, 'phong.ttf')); const o = oLogo(rong, cao); writeFileSync(path.join(d, 'phu_de.ass'), vietAss(phuDe, { rong, cao, logoCao: logo && logo.goc !== 'khong' ? Math.round(o.y + o.cao * 1.1) : 0 })); }
     const lam = async (them) => {
-      const r = await chayFf(ffmpeg, lenhHoanThien({ vao: goc, ra, rong, cao, dai, phuDe: phuDe.length > 0, logo, tepLogo: anhLogo, coTieng, maHoa, ...them }), { cwd: d, hanGiay: 1200 });
-      return r.ma === 0 && existsSync(ra) && statSync(ra).size > 0 ? null : r.duoi?.slice(-2).join(' ') || r.loi || `mã ${r.ma}`;
+      const r = await chayFf(ffmpeg, lenhHoanThien({ vao: nhieu ? goc.vao : goc, tieng: nhieu ? goc.tieng : null, ra, rong, cao, dai, phuDe: phuDe.length > 0, logo, tepLogo: anhLogo, coTieng, maHoa, ...them }), { cwd: d, hanGiay });
+      if (r.ma === 0 && existsSync(ra) && statSync(ra).size > 0) return null;
+      const ds = (r.duoi ?? []).filter((x) => !/^\w+=\s*\S*$/.test(x)); // bỏ các dòng số đo của -progress
+      if (laHetDia(ds.join(' '))) throw Object.assign(new Error('Ổ đĩa đã đầy nên không ghép được phim. Dọn bớt chỗ trống rồi bấm Làm lại.'), { hetDia: true });
+      return ds.slice(-2).join(' ') || r.loi || `mã ${r.ma}`;
     };
     const lan = [[{}, null], ...(maHoa[1] !== 'libx264' ? [[{ maHoa: ['-c:v', 'libx264', '-preset', 'veryfast', '-crf', '19', '-pix_fmt', 'yuv420p'] }, null]] : []), ...(phuDe.length && logo ? [[{ logo: null }, 'Ảnh logo không đọc được nên phim chưa có logo.']] : []), ...(phuDe.length ? [[{ phuDe: false }, 'Bộ ghép video trên máy không in được chữ nên phim chưa có phụ đề. Tệp phụ đề .srt vẫn tải được.']] : [])];
     let loi; for (const [them, nhac] of lan) { if (them.phuDe === false && !logo) break; loi = await lam(them); if (!loi) return { nhac, boLogo: them.logo === null }; console.error('Ghép phụ đề, logo lỗi:', loi); }

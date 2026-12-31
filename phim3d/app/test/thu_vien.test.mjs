@@ -110,7 +110,7 @@ test('sửa một đoạn: kiểm khoảng, lời nhắc, đổi độ dài, m�
   const v = { dai: 6 };
   assert.deepEqual(docDoan({}, v), {}); assert.deepEqual(docDoan({ tu: '', den: null, dai: '6' }, v), {}); assert.deepEqual(docDoan({ tu: '1,5', den: 3 }, v), { tu: 1.5, den: 3 }); assert.deepEqual(docDoan({ tu: 4 }, v), { tu: 4, den: 6 }); assert.deepEqual(docDoan({ den: 2 }, v), { tu: 0, den: 2 }); assert.deepEqual(docDoan({ tu: 0, den: 6 }, v), {}, 'cả phim');
   assert.deepEqual(docDoan({ tu: 6, den: 8, dai: 8 }, v), { dai: 8, dai_cu: 6, tu: 6, den: 8 }, 'thêm đoạn cuối');
-  for (const x of [{ tu: -1 }, { tu: 'x' }, { tu: 3, den: 3 }, { tu: 4, den: 2 }, { den: 7 }, { tu: 6 }, { tu: NaN }, { tu: Infinity }, { tu: [1] }, { tu: {} }, { tu: '1e1' }, { dai: 1 }, { dai: 31 }, { dai: 2.5 }, { dai: '2; rm' }]) assert.throws(() => docDoan(x, v), /./, JSON.stringify(x));
+  for (const x of [{ tu: -1 }, { tu: 'x' }, { tu: 3, den: 3 }, { tu: 4, den: 2 }, { den: 7 }, { tu: 6 }, { tu: NaN }, { tu: Infinity }, { tu: [1] }, { tu: {} }, { tu: '1e1' }, { dai: 1 }, { dai: 90000 }, { dai: 2.5 }, { dai: '2; rm' }]) assert.throws(() => docDoan(x, v), /./, JSON.stringify(x));
   const a = await tao({ dai: 3, chat_luong: 'dep' }); await toi(a, 'xong'); assert.equal((await goi(`/api/viec/${a}/sua`, { yeu_cau: 'x', tu: 5 })).ma, 400);
   const { id: b } = await lam(a, 'sua', { yeu_cau: 'gầm', tu: 1, den: 2, dai: 4 }), n = loiNhac(viec(b)); await toi(b, 'xong');
   assert.equal(viec(b).chat_luong, 'nhap'); assert.equal(viec(b).khung, 96); assert.ok(n.includes('Chỉ sửa từ giây 1 đến giây 2') && n.includes('từ 3 thành 4 giây') && n.includes('đúng 4 giây'));

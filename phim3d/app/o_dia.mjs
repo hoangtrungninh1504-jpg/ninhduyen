@@ -26,15 +26,15 @@ export function donKhungHuy(hang, quaMs = 24 * 3600e3) {
   let so = 0;
   for (const v of hang.ds.values()) {
     if (v.trang_thai !== 'huy') continue;
-    const kho = hang.d(v.id, 'phim');
-    try {
-      if (!existsSync(kho) || Date.now() - Math.max(statSync(kho).mtimeMs, statSync(hang.d(v.id, 'viec.json')).mtimeMs) < quaMs) continue;
-      rmSync(hang.d(v.id, 'khung.txt'), { force: true });
+    let ds = [v.id]; try { ds.push(...readdirSync(hang.d(v.id)).filter((t) => /^chuong_\d{4}$/.test(t)).map((t) => `${v.id}c${t.slice(-4)}`)); } catch { /* thư mục đã mất */ }
+    for (const id of ds) { const kho = hang.d(id, 'phim'); try {
+      if (!existsSync(kho) || Date.now() - Math.max(statSync(kho).mtimeMs, statSync(hang.d(id, 'viec.json')).mtimeMs) < quaMs) continue;
+      rmSync(hang.d(id, 'khung.txt'), { force: true });
       const dan = path.join(kho, 'dan'); // bản chép các khung đã dán chữ
       if (existsSync(dan)) { for (const f of readdirSync(dan)) if (/^f_\d{4}\.png(\.tam)?$/.test(f)) rmSync(path.join(dan, f), { force: true }); if (!readdirSync(dan).length) rmdirSync(dan); }
       for (const f of readdirSync(kho)) if (/^(f_\d{4}|duoi_\d+_\d{3}|tam_nguon|tam_ve)\.png(\.tam)?$|^doan_\d+\.json(\.tam)?$/.test(f)) { rmSync(path.join(kho, f), { force: true }); if (/^f_\d{4}\.png$/.test(f)) so++; }
       if (!readdirSync(kho).length) rmdirSync(kho);
-    } catch (e) { console.error(`Chưa dọn được khung của phim ${v.id}:`, e.message); }
+    } catch (e) { console.error(`Chưa dọn được khung của phim ${id}:`, e.message); } }
   }
   if (so) console.log(`Đã dọn ${so} khung hình của phim đã hủy.`);
 }

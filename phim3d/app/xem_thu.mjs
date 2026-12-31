@@ -6,6 +6,7 @@ import { chay } from './tien_trinh.mjs';
 import { DU_AN, APP, coNhanh, pythonMoiTruong, envDung, timFfmpeg } from './moi_truong.mjs';
 import { chuanBiCanh } from './canh_nhanh.mjs';
 import { coHinh } from './kho.mjs';
+import { duongViec } from './ma_viec.mjs';
 import { veNhanh } from './ve_nhanh.mjs';
 
 const [viec, giay = '0'] = process.argv.slice(2);
@@ -13,15 +14,15 @@ const thoat = (s) => { console.error(s); process.exit(2); };
 if (!/^[a-z0-9]{6,40}$/.test(viec ?? '')) thoat('Mã việc không hợp lệ');
 const ca = giay === 'dai';
 if (!ca && !/^\d+(\.\d+)?$/.test(giay)) thoat('Giây xem thử phải là số, ví dụ: 1.5, hoặc chữ dai để xem mọi cú máy');
-const d = path.join(DU_AN, viec), canh = path.join(d, 'canh.py'), anh = path.join(d, ca ? 'xem_dai.png' : 'xem_thu.png');
-if (!existsSync(canh)) thoat(`Chưa có du_an/${viec}/canh.py`);
+const cho = duongViec(viec), d = path.join(DU_AN, cho), canh = path.join(d, 'canh.py'), anh = path.join(d, ca ? 'xem_dai.png' : 'xem_thu.png');
+if (!existsSync(canh)) thoat(`Chưa có du_an/${cho}/canh.py`);
 const { dai, ti_le } = JSON.parse(readFileSync(path.join(d, 'viec.json'), 'utf8')), [rong, cao] = coHinh({ ti_le, chat_luong: 'nhap' });
 if (!ca && +giay > dai) thoat(`LỖI: Giây xem thử phải từ 0 đến ${dai}`);
 rmSync(anh, { force: true });
 let t = null; const dung = new AbortController();
 const chayPy = (...ts) => { t = chay(...ts); return t.xong; };
 for (const s of ['SIGTERM', 'SIGINT', 'SIGHUP']) process.on(s, async () => { t?.huy(); dung.abort(); setTimeout(() => process.exit(1), 1500); });
-const xong = (them = '') => { console.log(`${ca ? `Đã dựng xong ảnh ghép.${them} Tệp: du_an/${viec}/xem_dai.png.` : `Đã dựng xong ảnh ở giây ${giay}: du_an/${viec}/xem_thu.png.`} Dùng công cụ Read mở ảnh này để kiểm tra.`); process.exit(0); };
+const xong = (them = '') => { console.log(`${ca ? `Đã dựng xong ảnh ghép.${them} Tệp: du_an/${cho}/xem_dai.png.` : `Đã dựng xong ảnh ở giây ${giay}: du_an/${cho}/xem_thu.png.`} Dùng công cụ Read mở ảnh này để kiểm tra.`); process.exit(0); };
 
 /** Mỗi cú một hàng ba ảnh; nhiều cú quá thì mỗi cú hai hoặc một ảnh, để cả tấm không quá 18 ô. */
 async function anhDai(c) {

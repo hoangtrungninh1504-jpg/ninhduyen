@@ -33,6 +33,19 @@ const wav = (kieu = 1, bit = 16) => { const b = Buffer.alloc(48); b.write('RIFF'
 before(async () => { srv = taoServer({ xemMoiTruong: async () => ({ muc: [], san: true }), cai: async () => { throw new Error('thiếu mạng'); } }); cong = (await moCong(srv, 20000 + (process.pid % 20000))).cong; });
 after(async () => { await srv.hang.tat(); srv.close(); srv.closeAllConnections?.(); rmSync(GOC, { recursive: true, force: true }); });
 
+test('sửa phim: góp ý chung thì cho dựng lại, chỉ một chỗ thì giữ phần còn lại; thoại quá dài thì nhắc cách xếp; quá mức thì báo chứ không cắt', async () => {
+  const { docYeuCau: doc, loiNhac: nhac, giayNoi, coHinh } = await import('../kho.mjs'), yc = { prompt: 'x', boi_canh: 'rung', chat_luong: 'nhap', dai: 6, nhan_vat: [{ ten: 'ho' }], loi_thoai: [] }, y = (t) => ({ ...doc({ ...yc, ...t }).yc, id: 'abcdef1' });
+  assert.match(nhac({ ...y(), yeu_cau: 'phim nhạt quá' }), /Phân cảnh lại như một đạo diễn/); for (const t of [{ yeu_cau: 'x', tu: 1, den: 2 }, { yeu_cau: 'Chỉ sửa cú máy số 2, từ' }]) assert.doesNotMatch(nhac({ ...y(), ...t }), /Phân cảnh lại như/);
+  const cau = { ai: 'ho', loi: 'một hai ba bốn năm sáu bảy tám chín mười, mười một mười hai mười ba.' }; assert.ok(Math.abs(giayNoi(cau.loi) - 4.14) < .05); assert.doesNotMatch(nhac(y({ loi_thoai: [cau] })), /Lời thoại này cần/); assert.match(nhac(y({ loi_thoai: [cau, cau] })), /cần khoảng 9 giây mà cảnh chỉ dài 6 giây/);
+  assert.throws(() => doc({ ...yc, prompt: 'a'.repeat(6001) }), /6000 chữ cái, đang có 6001/); assert.throws(() => doc({ ...yc, loi_thoai: Array(15).fill(cau) }), /12 câu thoại, đang có 15/); assert.equal(doc({ ...yc, dai: 40, loi_thoai: Array(15).fill(cau) }).yc.loi_thoai.length, 15);
+  assert.deepEqual([coHinh({ chat_luong: 'nhap', nhap_net: true, ti_le: 'doc' }).slice(0, 2), coHinh({ chat_luong: 'nhap' }).slice(0, 2), coHinh({ chat_luong: 'dep', nhap_net: true }).slice(0, 2)], [[720, 1280], [640, 360], [1920, 1080]]);
+});
+
+test('bản nháp nét hơn chỉ bật khi phim nháp gần nhất vẽ nhanh bằng card thật', async () => {
+  const { HangDoi } = await import('../viec.mjs'), h = Object.create(HangDoi.prototype), v = (t) => { h.ds = new Map([['a', { trang_thai: 'xong', may: 'NHANH', chat_luong: 'nhap', xong_luc: 1, phan_mem: false, giay_khung: .03, ...t }]]); return h.nhapNet(); };
+  assert.deepEqual([v(), v({ phan_mem: true }), v({ phan_mem: undefined }), v({ giay_khung: .1 }), v({ nhap_net: true, giay_khung: .1 }), v({ nhap_net: true, giay_khung: .3 }), v({ may: 'CYCLES' })], [true, false, false, false, true, false, false]);
+});
+
 test('luồng việc: Claude viết, app dựng, xem và tải được phim', async () => {
   const id = await tao(), v = await toi(id, 'xong', 'loi');
   assert.equal(v.trang_thai, 'xong', v.loi);
@@ -149,7 +162,7 @@ test('chỉ nhận Host và Origin của chính app', async () => {
 
 test('kiểm tra yêu cầu người dùng gửi', () => {
   const sai = (doi, re) => assert.throws(() => docYeuCau({ ...YC, ...doi }), re);
-  sai({ prompt: '  ' }, /viết vài dòng/); sai({ dai: 31 }, /Độ dài/); sai({ dai: '2; rm' }, /Độ dài/); sai({ boi_canh: 'constructor' }, /Bối cảnh/); sai({ nhan_vat: [{ ten: '__proto__' }] }, /không có trong kho/);
+  sai({ prompt: '  ' }, /viết vài dòng/); sai({ dai: 1 }, /Độ dài/); sai({ dai: '2; rm' }, /Độ dài/); sai({ boi_canh: 'constructor' }, /Bối cảnh/); sai({ nhan_vat: [{ ten: '__proto__' }] }, /không có trong kho/);
   sai({ nhan_vat: [{ ten: 'ho' }, { ten: 'gio', cuoi: 'ho' }] }, /hai lần/); sai({ nhan_vat: [{ ten: 'ho', cuoi: 'te' }] }, /ngồi lên xe/); sai({ loi_thoai: [{ ai: 'te', loi: 'x' }] }, /chưa được chọn/);
   sai({ loi_thoai: [{ loi: 'x', wav: Buffer.from('MP3').toString('base64') }] }, /WAV/);
   assert.ok(laWav16(wav()) && !laWav16(wav(3, 32)) && !laWav16(wav(1, 24)) && !laWav16(Buffer.alloc(3)));
