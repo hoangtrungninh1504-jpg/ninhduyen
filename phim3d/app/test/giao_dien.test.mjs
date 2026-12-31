@@ -140,3 +140,9 @@ test('trang Phân cảnh: phim lỗi, đã dừng hay dở dang mà chưa có b�
   for (const t of ['loi', 'huy', 'gian_doan']) assert.match(m, new RegExp(`\\b${t}: '`));
   assert.ok(ma.indexOf('DUNG[v.trang_thai]') < ma.indexOf('Phim này chưa có bảng phân cảnh'), 'phải xét trạng thái trước câu nói về phim cũ');
 });
+
+test('Thư viện: bấm tên phim cũng mở phim; màn hẹp: chữ trên màn chiếu chừa chỗ cho nhân vật đứng bên phải', () => {
+  const doc = (f) => readFileSync(path.join(T, '../web', f), 'utf8');
+  assert.match(doc('js/thu_vien.js'), /el\('h2', \{ title: tenPhim\(v\), onclick: \(\) => \(chonNhieu \? doi\(\) : moChieu\(v\.id\)\) \}/);
+  assert.match(doc('css/man_hep.css'), /\.man \.ten\{padding:34px 74px 10px 14px\}/);
+});
