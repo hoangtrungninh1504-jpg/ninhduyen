@@ -48,10 +48,12 @@ def kiem_ma(ma):
         elif isinstance(n, ast.Name) and n.id in CAM_TEN:
             raise LoiCanh(d + f'không được dùng {n.id}')
         elif isinstance(n, ast.Attribute):
-            if n.attr.startswith('_'):
+            if n.attr.startswith(('_', 'gi_', 'f_', 'tb_', 'cr_', 'ag_', 'co_', 'func_')):
                 raise LoiCanh(d + f'không được dùng thuộc tính nội bộ .{n.attr}')
             if n.attr in APP_TU_GOI:
                 raise LoiCanh(d + f'không gọi .{n.attr}(); tao() chỉ trả về p, app tự render')
+        elif isinstance(n, getattr(ast, 'Match', ())):
+            raise LoiCanh(d + 'không dùng match, viết bằng if')
     if not any(isinstance(n, ast.FunctionDef) and n.name == 'tao' and not n.args.args for n in cay.body):
         raise LoiCanh('Thiếu hàm tao() không tham số, trả về Phim')
     return cay

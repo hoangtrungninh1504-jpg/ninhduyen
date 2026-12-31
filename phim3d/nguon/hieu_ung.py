@@ -46,7 +46,7 @@ CHO_CHU = {'giua': (0, .06), 'tren': (0, .62), 'duoi': (0, -.68), 'trai': (-.5, 
 # bản ghi hạt, 28 số: chỗ sinh xyz, giờ sinh | vận tốc xyz, tuổi thọ | trọng lực, cản, cỡ đầu, cỡ cuối | màu đầu, độ đậm | màu cuối, góc
 #                     | tốc độ quay, kiểu, ô hình, neo (0: đứng ngoài đời, k: gắn theo nhân vật thứ k) | mặt sàn, số ngẫu nhiên, viền, 0
 # màn hình, 24 số: bão hòa, tương phản, nhuộm rgb, viền tối, quầng sáng, vạch tốc độ | lóe rgb, độ lóe, chỗ lấy nét (m), độ mờ nền, độ nhòe, nắng
-#                | tâm vạch x y, nhòe tỏa, đồng hồ hạt | giờ thật của phim (cho biểu tượng), 0...
+#                | tâm vạch x y, nhòe tỏa, đồng hồ hạt | giờ thật của phim (cho biểu tượng), số thứ tự máy quay, 0...
 SO_MAN = 24
 
 
@@ -123,12 +123,17 @@ class CuaNhanVat:
         s.bieu.append((_so(t, 'thời điểm'), ten, _so(to, 'to', .3, 3), None if dai is None else _so(dai, 'dai', .3, 10)))
 
     # ── phần máy tính
-    def _bat_dau_hd(s): s.viec_hd, s.bieu, s.mat_doi, s._bang, s.doc, s.vet = [], [], [], None, [], []
+    def _bat_dau_hd(s): s.viec_hd, s.bieu, s.mat_doi, s._bang, s.doc, s.vet, s.lan_cham = [], [], [], None, [], [], []
 
-    def _toc_goc(s, t):
+    def _moc_toc(s):
+        """Mốc tốc độ đã gồm các cú phanh. Tới đầu phanh xe giữ tốc độ của mốc ngay trước, mốc viết cho sau đó không kéo ngược lên."""
         m = {}
         for a, v in s.moc_toc: m[a] = v
-        m = sorted(m.items()); return float(np.interp(t, [a for a, _ in m], [v for _, v in m]))
+        for w in sorted((w for w in s.viec_hd if w['loai'] == 'phanh'), key=lambda w: w['t']): t = float(w['t']); v = m[max((a for a in m if a <= t), default=min(m))]; m[t] = v; m[t+w['dai']] = min(v, w['con'])
+        return sorted(m.items())
+
+    def _toc_goc(s, t):
+        m = s._moc_toc(); return float(np.interp(t, [a for a, _ in m], [v for _, v in m]))
 
     def _luc_dap(s, t, cao, doc):
         """Giây chạm đất của cú nhảy bắt đầu ở giây t."""
@@ -138,7 +143,9 @@ class CuaNhanVat:
         return next((x for x in np.arange(t, t+12, 1/48) if p.gio(x) >= het), t+12.)
 
     def _xong_toc(s):
-        """Chốt tốc độ khi mọi lệnh đã ghi: đang bay thì không phanh, không chậm lại (dời tới lúc đáp), rồi mới tính phanh."""
+        """Chốt tốc độ khi mọi lệnh đã ghi: đang bay thì không phanh, không chậm lại (dời tới lúc đáp), rồi mới tính phanh. Đổi làn trúng lúc quay chậm thì xong muộn hơn."""
+        for i, t, trong in s.lan_cham if s.p._cham else ():
+            a, lan = s.moc_lan[i]; g = s.p.gio(t)+trong; ke = min((x for j, (x, _) in enumerate(s.moc_lan) if j != i and x >= a), default=1e9); s.moc_lan[i] = min(ke, max(a, float(np.interp(g, s.p._bg[1], s.p._bg[0])))), lan
         for w in sorted((w for w in s.viec_hd if w['loai'] == 'nhay' and w['doc']), key=lambda w: w['t']):
             a, v = w['t'], s._toc_goc(w['t'])
             if v < 6: continue
@@ -146,9 +153,9 @@ class CuaNhanVat:
             for q in s.viec_hd:
                 if q['loai'] == 'phanh' and a-.1 < q['t'] < b: q['t'] = b
             if min(s._toc_goc(x) for x in np.linspace(a, b, 12)) < .9*v: s.moc_toc = [m for m in s.moc_toc if m[0] < a]+[(a, v), (b, v), (b+.8, s._toc_goc(b+.8))]+[m for m in s.moc_toc if m[0] > b+.8]
-        for w in sorted((w for w in s.viec_hd if w['loai'] == 'phanh'), key=lambda w: w['t']):
-            t, v = float(w['t']), s._toc_goc(w['t']); s.moc_toc += [(t, v), (t+w['dai'], min(v, w['con']))]
-            if v < 4: _bao_loi(s.p, f'{s.ten} phanh ở giây {t:g} khi gần như đứng yên nên không thấy gì')
+        s.moc_toc = s._moc_toc()
+        for w in s.viec_hd:
+            if w['loai'] == 'phanh' and s._toc_goc(w['t']) < 4: _bao_loi(s.p, f'{s.ten} phanh ở giây {float(w["t"]):g} khi gần như đứng yên nên không thấy gì')
 
     def _hop_mat(s):
         """Hộp quanh mắt và miệng, hệ gốc xe: chữ, biểu tượng tránh chỗ này."""
@@ -174,8 +181,9 @@ class CuaNhanVat:
         q = 0.
         for v in s.viec_hd:
             if v['loai'] != 'tang_toc': continue
-            x = u-s.p.gio(v['t']); T = np.array([0, .22, .6, max(.65, v['dai']), max(.65, v['dai'])+.9]); V = np.array([0, -.3, 1, 1, 0])*v['them']
+            x = u-s.p.gio(v['t'])
             if x <= 0: continue
+            T = np.array([0, .22, .6, max(.65, v['dai']), max(.65, v['dai'])+.9]); V = np.array([0, -min(.3*v['them'], .8*max(0., s._toc_goc(v['t']))), v['them'], v['them'], 0])
             k = np.minimum(T, x); V2 = np.interp(k, T, V); q += float(((V2[1:]+V2[:-1])/2*np.diff(k)).sum())
         return q
 
@@ -210,7 +218,7 @@ class CuaNhanVat:
                         v['xa'] = True
                         if v['chinh']: _bao_loi(s.p, f"{s.ten} và {v['khac'].ten} không cụng vè được ở giây {v['t']:g}: phải chạy song song, hai tâm lệch dọc dưới 3 m (đang {ds:.1f} m), hở ngang dưới 4 m")
                         continue
-                k = (x+.45)/.45; d += v['gap']*(-.18*math.sin(math.pi*min(1, k/.45)) if k < .45 else ((k-.45)/.55)**2) if x < 0 else v['gap']*(1-bung(x/.8))
+                k = (x+.45)/.45; d += v['gap']*(k**3-1.8*k*k*(1-k)) if x < 0 else v['gap']*(1-bung(x/.8))
         return d
 
     def _tu_the(s, t, P, xoay, v):
@@ -222,8 +230,8 @@ class CuaNhanVat:
                 D = max(.65, w['dai']); ghi = math.sin(math.pi*min(1, x/.24))*(x < .24); vot = bao(x-.2, .22, .3, .7); chay = bao(x-.2, .3, D, .5)
                 co *= 1-.1*ghi; dai *= 1+.07*chay+.05*vot; ngua -= .15*vot+.02*chay; nut['chui'] += .05*ghi-.03*chay+.06*float(lo_xo(x-D-.2, 1.6, 4)); lan += 5*float(muot(x/.5))
             elif L == 'phanh' and x > 0:
-                D = w['dai']; k = bao(x, .12, D, .08); nut['chui'] += .11*k-.12*float(lo_xo(x-D, 1.9, 5)); co *= 1-.05*k+.05*float(lo_xo(x-D, 1.9, 5)); quay += .012*math.sin(x*14)*k
-                t1 = w['t']; lan -= .85*(s._s(min(t, t1+D))-s._s(t1)) if t > t1 else 0
+                t1 = w['t']; D = s.p.gio(t1+w['dai'])-s.p.gio(t1); k = bao(x, .12, D, .08); nut['chui'] += .11*k-.12*float(lo_xo(x-D, 1.9, 5)); co *= 1-.05*k+.05*float(lo_xo(x-D, 1.9, 5)); quay += .012*math.sin(x*14)*k
+                lan -= .85*(s._s(min(t, t1+w['dai']))-s._s(t1)) if t > t1 else 0
             elif L == 'truot' and x > 0:
                 D, g = w['dai'], w['goc']; k = bao(x-.12, .38, D-.3, .42); quay += g*k+.012*math.sin(x*17)*k-.16*g*math.sin(math.pi*min(1, x/.24))*(x < .24)-.32*g*float(lo_xo(x-D-.05, 1.5, 4.5))
                 nut['nghieng'] -= math.copysign(.10, g)*k; nut['lai'] -= math.copysign(.42, g)*k; co *= 1-.03*k; lan += 4*float(muot(x/D))
@@ -245,7 +253,7 @@ class CuaNhanVat:
                 co *= 1-.26*m*math.exp(-9*x)*math.cos(2*math.pi*2.2*x)-(.18*m*math.exp(-8*(x-.62))*math.cos(2*math.pi*2.5*(x-.62)) if x > .62 else 0)
         cao0 = cao; zd = doc_a = zt_ = zs_ = 0.
         for d in s.doc:      # dốc: trục trước, trục sau đi theo cùng một đường cong nên không cạ dốc
-            con = float(muot(v/max(.05, float(s.p._nhip(np.array([t]))[0]) if s.p._cham else 1.)/d.v*1.4)); zt, tt, _ = d.tai(q0-K['truoc'], con); zs, ts, x = d.tai(q0-K['sau'], con)
+            con = float(muot(v*.15/(s.p.gio(t+.15)-u)/d.v*1.4)); zt, tt, _ = d.tai(q0-K['truoc'], con); zs, ts, x = d.tai(q0-K['sau'], con)
             if zt or zs or tt or ts:
                 if (zt+zs)/2 >= zd: zd, zt_, zs_ = (zt+zs)/2, zt, zs; doc_a = -math.atan2(zt-zs, K['sau']-K['truoc'])      # hai dốc sát nhau: theo cái cao hơn, không cộng
                 khong = max(khong, min(tt, ts))
@@ -258,7 +266,7 @@ class CuaNhanVat:
         if doc_a: y = (K['truoc']+K['sau'])/2; P += R(0, y-y*math.cos(doc_a), 0); cao -= y*math.sin(doc_a)
         if ngua or doc_a: q = b*dai*math.sin(ngua+doc_a); cao += max(0, zt_-cao-K['truoc']*q, zs_-cao-K['sau']*q)      # không trục nào thấp hơn mặt đường, mặt dốc
         if lat: x = lat_x*abs(K['banh'][0][0]); P += R(x-x*math.cos(lat), 0, 0); cao += abs(x*math.sin(lat))
-        P.z += cao; return P, (a+ngua+doc_a, lat, h), (b, b*dai, co), nut, khong, lan
+        P.z += cao; return P, (a*math.cos(quay)+ngua+doc_a, lat-a*math.sin(quay), h), (b, b*dai, co), nut, khong, lan
 
 
 def _nhay_cho(x, cao, lay=.16):
@@ -355,13 +363,14 @@ class CuaPhim:
             if cho not in CHO_CHU: raise ValueError(f"cho phải là một trong: {', '.join(CHO_CHU)}, hoặc (x, y)")
             cho = CHO_CHU[cho]
         else: cho = tuple(_so(v, 'cho', -.95, .95) for v in cho)
-        dai = {'no': 1., 'vut': 1.1, 'ten': 2.4, 'phu': 2.}[kieu] if dai is None else _so(dai, 'dai', .3, 60)
+        dai = {'no': 1., 'vut': 1.1, 'ten': 2.4, 'phu': 2.}[kieu] if dai is None else _so(dai, 'dai', 1. if kieu == 'ten' else .3, 60)      # tên phim ngắn hơn một giây thì chữ cuối chưa kịp rơi xuống
         if len(s._chu) >= 24: raise ValueError('quá nhiều chữ trong một cảnh (tối đa 24)')
         s._chu.append(dict(t=t, loi=loi, dai=dai, kieu=kieu, cho=cho, mau=mau, to=_so(to, 'to', .3, 2.5), tai=tai, goc=bool(ten_cho and '_' in ten_cho)))
 
     def cham_lai(s, t, dai=.8, toc=.35):
         """Quay chậm từ giây t trong dai giây của phim: xe, khói, bụi chậm lại còn `toc` lần. Lời nói, nét mặt, máy quay không đổi."""
-        s._cham.append((_so(t, 'thời điểm'), _so(dai, 'dai', .3, 6), _so(toc, 'toc', .1, 1))); s._cham.sort(); s._bg = None
+        if not 0 <= _so(t, 'thời điểm') < s.giay: _bao_loi(s, f'cham_lai đặt ở giây {t:g}, ngoài phim')
+        s._cham.append((float(t), _so(dai, 'dai', .3, 6), _so(toc, 'toc', .1, 1))); s._cham.sort(); s._bg = None
 
     def mau_sac(s, t, ten, trong=.5):
         """Đổi tông màu từ giây t: thuong, ruc_ro, am, mat, vui, buon, cang_thang, mo_mong."""
@@ -370,7 +379,9 @@ class CuaPhim:
 
     def mo_nen(s, t, den, manh=1):
         """Làm mờ hậu cảnh, nét ở nhân vật máy đang theo. manh=0: tắt phần tự làm mờ khi cận mặt."""
-        s._mo.append((_so(t, 'thời điểm'), _so(den, 'den'), _so(manh, 'manh', 0, 2)))
+        t, den = _so(t, 'thời điểm'), _so(den, 'den')
+        if den <= t: raise ValueError('den là giây kết thúc, phải lớn hơn t')
+        s._mo.append((t, den, _so(manh, 'manh', 0, 2)))
 
     # ── đồng hồ: chậm lại thì giờ của xe và hạt đi chậm hơn giờ phim
     _bg = None
@@ -382,7 +393,7 @@ class CuaPhim:
         if not s._cham: return t
         if s._bg is None:
             x = np.arange(-240, int(s.giay*240)+480)/240; v = s._nhip(x); s._bg = x, x[0]+np.r_[0, np.cumsum((v[1:]+v[:-1])/480)]
-        return float(np.interp(t, *s._bg))
+        x = s._bg[0]; return float(np.interp(t, *s._bg)+t-min(x[-1], max(x[0], t)))
 
     def _co_phu(s): return s._k > 0 or bool(s._chu or s._viec_hu or s._mau)
 
@@ -397,7 +408,7 @@ class CuaPhim:
         for n in s.nv:
             for w in sorted(n.viec_hd, key=lambda w: w['t']):
                 if w['loai'] != 'nhay' or not w['doc']: continue
-                v = (n._s(w['t']+.1)-n._s(w['t']-.1))/.2/max(.05, float(s._nhip(np.array([w['t']]))[0]))
+                a, b = max(0., w['t']-.1), w['t']+.1; v = (n._s(b)-n._s(a))/max(1e-3, s.gio(b)-s.gio(a))
                 if v < 6: continue
                 K = n._do(); d = Doc(n.s0+n._s(w['t'])-K['truoc'], n._lan(w['t']), min(4.4, K['hi'][0]-K['lo'][0]+.7), v, w['cao'])
                 cu = next(((m, e) for m, e in ds if abs(e.lan-d.lan) < .8 and abs(e.s-d.s) < d.DAI+max(d.v*d.T, e.v*e.T)+4), None)      # sát dốc đã có trên cùng làn: dùng chung dốc đó
@@ -414,7 +425,7 @@ class CuaPhim:
                 if not u: continue
                 h = max(abs(n._lan(t)+n._ghe_ngang(t)-d.lan) for t in u); w_ = (K['hi'][0]-K['lo'][0])/2+d.rong/2
                 if h < .8:
-                    e = Doc(d.s, d.lan, d.rong, max(5., (n._s(u[-1])-n._s(u[0]))/max(.05, u[-1]-u[0])), d.vz**2/2/d.G); n.doc.append(e)
+                    e = Doc(d.s, d.lan, d.rong, max(5., (n._s(u[-1])-n._s(u[0]))/max(.05, s.gio(u[-1])-s.gio(u[0]))), d.vz**2/2/d.G); n.doc.append(e)
                     for w in n.viec_hd:
                         if w.get('chung') is d: w['qua_doc'] = e
                 elif h < w_: _bao_loi(s, f'{n.ten} quẹt vào con dốc của {chu.ten}: cho hai xe lệch làn hẳn hoặc cùng làn')
@@ -464,7 +475,7 @@ class CuaPhim:
             f0, f1 = max(0, math.ceil(c['t']*24)), min(s.so_khung, math.ceil((c['t']+c['dai'])*24)); fs = list(range(min(f0+2, f1), max(f0+3, f1-2), 2)); fs = [f for f in fs if 0 <= f < s.so_khung]
             for f in fs: mat.setdefault(f, s._mat_man(f))
             def ke(ax, ay, k):      # giữ trong khung
-                g = .85-rong*k/2; return max(-g, min(g, ax*.8889)) if g > 0 else 0., max(-.94*hy+.45*k, min(.94*hy-(.875 if dau else .55)*k, ay*hy))
+                g = .85-rong*k/2; return max(-g, min(g, ax*.8889)) if g > 0 else 0., max(-hy+.82*k, min(.94*hy-(.97 if dau else .55)*k, ay*hy))
             def che(x, y, k):
                 lon, ai = 0., None; X0, X1, Y0, Y1 = x-rong*k/2-.01, x+rong*k/2+.01, y-.42*k, y+(.84 if dau else .56)*k
                 for f in fs:
@@ -535,17 +546,30 @@ class CuaPhim:
                 K = n._do(); v = n.vet[f+1]; d = np.array(C[0])-np.array(v['P']); c, e = math.cos(v['h']), math.sin(v['h']); q = np.array([d[0]*c+d[1]*e, -d[0]*e+d[1]*c, d[2]])
                 if (o, n.ten) not in chui and (q > K['lo']-.35).all() and (q < K['hi']+.35).all(): chui.add((o, n.ten)); _bao_loi(s, f'máy quay chui vào {n.ten} khoảng giây {f/24:.1f}: đổi lech hoặc chỗ đặt máy')
 
+    def _nhac_du(s, o, tt, f0, f1):
+        """Máy nhấc theo mấy phần độ cao cú bay: thường chỉ một phần cho thấy xe vọt lên, nhấc thêm khi mặt hay nóc xe sắp ra khỏi mép trên khung."""
+        nv = tt['nv']; k = k0 = tt.get('nhac', .42); hy = _nua_cao(); lo, hi = nv._do()['lo'], nv._do()['hi']; than = np.array([[x, y, z] for x in (lo[0], hi[0]) for y in (lo[1], hi[1]) for z in (lo[2], hi[2])])
+        for f in range(max(0, f0), min(f1, s.so_khung)):
+            v = nv.vet[f+1]
+            if v['nhac'] < .1 or s._may_o_k(f)[0] != o.name: continue
+            for H, them, tran in ((nv._hop_mat(), .04, .95), (than, .06, .94)):
+                X = H @ v['M'][:3, :3].T+v['M'][:3, 3]; a, b = (s._chieu(f, X-[0, 0, e*v['nhac']]) for e in (1., k0))
+                if a[:, 2].min() < .5 or b[:, 2].min() < .5: continue
+                y0, y1 = a[:, 1].max(), b[:, 1].max(); lim = max(y0+them*hy, tran*hy)
+                if y1 > lim: k = max(k, k0+(1-k0)*(y1-lim)/(y1-y0))
+        return k
+
     def _rung_may(s, ds):
-        phong = [(n, s.gio(w['t']), max(.65, w['dai'])) for n in s.nv for w in n.viec_hd if w['loai'] == 'tang_toc']; theo = {n: [(w.get('qua_doc'), w) for w in n.viec_hd if w['loai'] == 'nhay'] for n in s.nv}
+        phong = [(n, s.gio(w['t']), max(.65, w['dai'])) for n in s.nv for w in n.viec_hd if w['loai'] == 'tang_toc']; theo = {n: [(w.get('qua_doc'), w) for w in n.viec_hd if w['loai'] == 'nhay'] for n in s.nv}; moc = [(m.frame, m.camera.name) for m in bpy.context.scene.timeline_markers if m.camera]      # mỗi máy ghi tới lúc cắt sang máy sau
         for o in s.may:
-            tt = s._tt_may.get(o.name, {}); nv = tt.get('nv'); f0 = max(0, round(tt.get('tu', 0)*24))-1; f1 = min(s.so_khung+1, round((tt.get('den') or s.giay)*24)+2); cu, tc = False, o.data.lens; pv = [p for p in phong if p[0] is nv and tt.get('theo')]
+            tt = s._tt_may.get(o.name, {}); nv = tt.get('nv'); f0 = max(0, round(tt.get('tu', 0)*24))-1; f1 = min([b+1 for b, _ in moc if b > max([a for a, c in moc if c == o.name], default=0)]+[s.so_khung+1]); cu, tc = False, o.data.lens; pv = [p for p in phong if p[0] is nv and tt.get('theo')]; nhac = s._nhac_du(o, tt, f0, f1) if nv and tt.get('theo') else 0.
             for f in range(f0, f1):
                 tc = s._ong.get((o.name, f), tc); t = f/24; u = s.gio(t); d = Vector((0, 0, 0)); g = [0., 0., 0.]; lan = 0.
                 for a, m in ds:
                     x = u-a
                     if 0 <= x < 1.1: e = m*math.exp(-5.5*x); d += Vector((math.sin(x*67+a), math.sin(x*59+a*2+1), math.sin(x*83+a*3+2)))*.045*e; g = [k+.0075*e*math.sin(x*w+a*q) for k, w, q in zip(g, (71, 53, 61), (1, 2, 3))]
                 for _, a, D in pv: lan = max(lan, bao(u-a-.18, .3, D, .8))
-                if nv and tt.get('theo') and f+1 < len(nv.vet): d.z += tt.get('nhac', .42)*nv.vet[max(0, f+1)]['nhac']      # máy nhấc theo một phần khi xe bay
+                if nv and tt.get('theo') and f+1 < len(nv.vet): d.z += nhac*nv.vet[max(0, f+1)]['nhac']      # máy nhấc theo một phần khi xe bay
                 co = d.length > 1e-6 or any(g) or lan > 0
                 if co or cu:
                     o.delta_location = d; o.delta_rotation_quaternion = Euler(g).to_quaternion(); o.keyframe_insert('delta_location', frame=f+1); o.keyframe_insert('delta_rotation_quaternion', frame=f+1)
@@ -612,7 +636,7 @@ class Dung:
             d.nen_san()
         d.goi(); H = []; nhom = np.zeros((d.N, 6), 'f4'); dau = 0
         for g, k in enumerate((VET, KHOI, BAY)):
-            A = np.concatenate(d.hat[k]) if d.hat[k] else np.zeros((0, 28)); A = A[np.argsort(A[:, 3], kind='stable')]
+            A = np.concatenate(d.hat[k]) if d.hat[k] else np.zeros((0, 28)); A = A[np.lexsort((A[:, 3], (k == BAY) & (A[:, 21] == BIEU)))]      # biểu tượng vẽ sau cùng, lá không đè lên
             if len(A) and k != BAY:
                 het = np.maximum.accumulate((A[:, 3]+A[:, 7])[::-1])[::-1]      # từ đây về sau, hạt sống lâu nhất chết lúc nào
                 hs = A[:, 3]+A[:, 7]; cuoi = np.searchsorted(A[:, 3], d.gio, 'right'); dau_ = np.array([next((i for i in np.flatnonzero(hs[:c] > u)[:1]), c) for u, c in zip(d.gio, cuoi)]); nhom[:, g*2], nhom[:, g*2+1] = dau+dau_, dau+cuoi
@@ -628,23 +652,29 @@ class Dung:
     def xe(d, n, i):
         p, k = d.p, d.k; K = n._do(); rg = _hat('xe', i, n.ten); r_sau = [b for b in K['banh'] if b[1] > 0] or K['banh']; to = min(1.25, .55+.5*K['banh'][0][2]); dat, duong = d.dat_, d.duong_; rung = p.loai_bc == 'rung'
         viec = [(w, p.gio(w['t'])) for w in n.viec_hd]; vet = n.vet; q_cu = None; du = [0.]*4; dot = lambda x: rg.uniform(-1, 1, 3)*x
-        nhip = 0
+        def bui(m, C, u, tre, huong, v, manh, z):
+            kh = rg.random((m, 3)); cung = manh > .15; mau = np.array((.97, .97, .99) if cung and not rung else dat)
+            V = -huong*(.06*v+(1.3 if cung else .5))+(kh-.5)*[1.6, 1.6, .6]+[0, 0, .75 if cung else .5]
+            d.them(m, C+(kh-.5)*[.35, .35, .1], u-kh[:, 0]*tre, V, .55+.45*kh[:, 1]+.45*manh, -.25, 1.6, (.20+.06*manh)*to, (.62+1.0*manh)*to, mau, (.42 if cung else .36 if rung else .24)+.25*manh, np.array(duong)*.5+.5*mau, quay=(kh[:, 2]-.5)*2.2, hinh=rg.integers(0, 4, m), san=z, rg=rg)
+        day = lambda v: (1.15 if rung else .62)*min(1, max(0, (v-6)/7))*k*(.6 if k < 1 else 1)      # số hạt bụi mỗi mét
+        nhip = 0; v = vet[1]['v']
+        for b in r_sau[:4] if vet[1]['khong'] < .3 else ():      # đầu phim xe đang chạy thì sau xe đã có bụi
+            for x in rg.random(round(v*day(v))):
+                q = n.s0-v*x-b[1]-b[2]*.25
+                if q > 0: P, h = p.duong(q); C = np.array(P)+np.array([math.cos(h), math.sin(h), 0])*(n._lan(0)+b[0]); bui(1, C+[0, 0, .05], -x, 0, np.array([math.sin(h), -math.cos(h), 0]), v, 0, C[2])
         for f in range(d.N):
             v0, v1 = vet[f+1], vet[f+2]; t = f/24; u = d.gio[f]; v = v0['v']; a = (v1['v']-v0['v'])*24; tr = v0['khong'] > .3; huong = np.array([math.sin(v0['h0']), -math.cos(v0['h0']), 0])      # chiều chạy
             truot = max([bao(u-e, .15, w['dai'], .25) for w, e in viec if w['loai'] in ('truot', 'xoay')], default=0.); chay = max([bao(u-e, .1, .55, .2) for w, e in viec if w['loai'] == 'tang_toc'], default=0.)
-            phanh = max([bao(u-e, .06, w['dai'], .1) for w, e in viec if w['loai'] == 'phanh'], default=0.); du_u = d.gio[f]-d.gio[f-1] if f else 1/24
+            phanh = max([bao(u-e, .06, p.gio(w['t']+w['dai'])-e, .1) for w, e in viec if w['loai'] == 'phanh'], default=0.); du_u = d.gio[f]-d.gio[f-1] if f else 1/24
             if a < -9 and v > 2.5: phanh = max(phanh, min(1, (-a-9)/8))
             manh = max(truot, phanh, chay)*(not tr)
             for j, b in enumerate(r_sau[:4]):
                 if tr: continue
                 C = d.diem(n, t, (b[0], b[1]+b[2]*.25, .05)); z = v0['z0']
                 # bụi khi chạy: theo quãng đường; khói lốp: theo thời gian
-                du[j] += (v*du_u*24/24*(1.15 if rung else .62)*min(1, max(0, (v-6)/7))+manh*du_u*40)*k*(.6 if k < 1 else 1)
+                du[j] += v*du_u*day(v)+manh*du_u*40*k*(.6 if k < 1 else 1)
                 m = int(du[j]); du[j] -= m; m = min(m, 7)
-                if m:
-                    kh = rg.random((m, 3)); cung = manh > .15; mau = np.array((.97, .97, .99) if cung and not rung else dat)
-                    V = -huong*(.06*v+(1.3 if cung else .5))+(kh-.5)*[1.6, 1.6, .6]+[0, 0, .75 if cung else .5]
-                    d.them(m, C+(kh-.5)*[.35, .35, .1], u-kh[:, 0]*du_u, V, .55+.45*kh[:, 1]+.45*manh, -.25, 1.6, (.20+.06*manh)*to, (.62+1.0*manh)*to, mau, (.42 if cung else .36 if rung else .24)+.25*manh, np.array(duong)*.5+.5*mau, quay=(kh[:, 2]-.5)*2.2, hinh=rg.integers(0, 4, m), san=z, rg=rg)
+                if m: bui(m, C, u, du_u, huong, v, manh, z)
                 # vệt bánh: mỗi khung một đoạn nằm trên mặt đường
                 if max(truot, phanh, chay*.8) > .25 and vet[f+2]['khong'] < .3:
                     for c in ([b] if manh < 1.1 else []):
@@ -690,7 +720,7 @@ class Dung:
     def nen_san(d):
         """Vài chiếc lá, đốm nắng trôi trong không khí cho cảnh khỏi trống."""
         g = d.p.mon_bc; cay = g.get('kieu_cay'); ten, m = ('tuyet', 70) if g.get('tuyet', 0) > 0 else ('dom_sang', 34) if g.get('gio') == 'dem' else ('cat', 30) if cay == 'xuong_rong' else ('cat', 18) if cay in ('pha_le', 'keo', 'kho') else ('la', 34) if d.p.loai_bc == 'rung' else ('canh_hoa', 22)
-        if not any(v['ten'] in QUANH_MAY and v['tai'] is None for v in d.p._viec_hu): d.bay(ten, round(m*d.k), 0, None, 1, 'san')
+        if not any(v['ten'] in QUANH_MAY and v['tai'] is None for v in d.p._viec_hu): d.bay(ten, round(m*d.k), -1, None, 1, 'san')      # có từ trước giây 0 để khung đầu đã đủ
 
     # ── món ghép sẵn
     def bui_vong(d, C, u, to, m, rg, v=0., h=0.):
@@ -726,13 +756,13 @@ class Dung:
         r = rg.uniform(.15, 1, m); e = np.c_[np.cos(g)*r, np.sin(g)*r, rg.uniform(.1, 1.1, m)]; V = np.c_[np.cos(g)*r*7.5, np.sin(g)*r*7.5, rg.uniform(6, 15, m)]*math.sqrt(to)      # bắn ra thật nhanh rồi hãm lại, rơi lả tả
         d.them(m, np.asarray(C)+e*.75*to, u+rg.random(m)*.10, V, rg.uniform(1.7, 2.9, m), 7.5, 3.1, .15*to, .20*to, mau, 1., mau*.85, quay=rg.uniform(-9, 9, m), kieu=HINH, hinh=d.ohinh('giay'), san=-1e3 if neo else float(C[2])-1.6*to, neo=neo, rg=rg)
     BAY_KIEU = {   # hình, màu, cỡ, rơi, trôi, quay, cách vẽ
-        'la': ('la', [(.98, .72, .18), (.93, .45, .13), (.55, .78, .22), (.98, .86, .3)], .15, -.75, .8, 2.2, HINH), 'canh_hoa': ('canh_hoa', [(1, .72, .82), (1, .85, .9), (1, .6, .74)], .11, -.55, .7, 1.8, HINH),
-        'tuyet': ('tuyet', [(1, 1, 1)], .10, -1.0, .5, .8, HINH), 'bong_bong': ('bong', [(.7, .93, 1), (1, .8, .95), (.8, 1, .9)], .22, .45, .35, .2, HINH), 'dom_sang': ('bong', [(1, .88, .28), (.72, 1, .32), (1, .95, .5)], .34, .10, .42, 0., BAY), 'cat': ('bong', [(1, .86, .58), (1, .78, .45)], .05, -.12, 1.5, 0., BAY),
-        'phao_giay': ('giay', [(1, .28, .33), (1, .78, .15), (.2, .75, 1), (.35, .85, .35), (.85, .4, 1)], .12, -1.5, .5, 7., HINH)}
+        'la': ('la', [(.98, .72, .18), (.93, .45, .13), (.55, .78, .22), (.98, .86, .3)], .20, -.75, .8, 2.2, HINH), 'canh_hoa': ('canh_hoa', [(1, .72, .82), (1, .85, .9), (1, .6, .74)], .16, -.55, .7, 1.8, HINH),
+        'tuyet': ('tuyet', [(1, 1, 1)], .14, -1.0, .5, .8, HINH), 'bong_bong': ('bong', [(.7, .93, 1), (1, .8, .95), (.8, 1, .9)], .28, .45, .35, .2, HINH), 'dom_sang': ('bong', [(1, .88, .28), (.72, 1, .32), (1, .95, .5)], .34, .10, .42, 0., BAY), 'cat': ('bong', [(1, .86, .58), (1, .78, .45)], .14, -.12, 1.5, 0., BAY),
+        'phao_giay': ('giay', [(1, .28, .33), (1, .78, .15), (.2, .75, 1), (.35, .85, .35), (.85, .4, 1)], .17, -1.5, .5, 7., HINH)}
     def bay(d, ten, m, t, dai, to, khoa):
         """Hạt trôi trong một hộp luôn bao quanh máy quay: ra khỏi mép này thì vào lại mép kia."""
-        hinh, mau, co, roi, troi, quay, kieu = d.BAY_KIEU[ten]; rg = _hat('bay', ten, khoa); p = d.p; kh = rg.random((m, 6)); u = p.gio(t); het = p.gio(p.giay+1) if dai is None else p.gio(t+dai); mau = np.array(mau)[rg.integers(0, len(mau), m)]
-        d.them(m, kh[:, :3], u, np.c_[(kh[:, 3]-.3)*2*troi, (kh[:, 4]-.5)*2*troi, np.full(m, roi)*(.7+.6*kh[:, 5])], max(.3, het-u), 0, 0, co*to*(.45+1.3*kh[:, 5]**2 if ten == 'dom_sang' else .75+.6*kh[:, 5]), kieu, mau, .95 if ten != 'cat' else .4, mau*.8, None, quay*(kh[:, 3]-.5)*2, BAY, d.ohinh(hinh), vien=-1. if ten in ('dom_sang', 'cat') else 0., rg=rg, nhom=BAY)      # vien=-1: đốm sáng mềm, nhấp nháy
+        hinh, mau, co, roi, troi, quay, kieu = d.BAY_KIEU[ten]; rg = _hat('bay', ten, khoa); p = d.p; kh = rg.random((m, 6)); c = co*to*(.45+1.3*kh[:, 5]**2 if ten == 'dom_sang' else .75+.6*kh[:, 5]); u = p.gio(t); het = p.gio(p.giay+1) if dai is None else p.gio(t+dai); mau = np.array(mau)[rg.integers(0, len(mau), m)]
+        d.them(m, kh[:, :3], u, np.c_[(kh[:, 3]-.3)*2*troi, (kh[:, 4]-.5)*2*troi, np.full(m, roi)*(.7+.6*kh[:, 5])], max(.3, het-u), 0, 0, c, c, mau, .95 if ten != 'cat' else .4, mau*.8, None, quay*(kh[:, 3]-.5)*2, BAY, d.ohinh(hinh), vien=-1. if ten in ('dom_sang', 'cat') else 0., rg=rg, nhom=BAY)      # vien=-1: đốm sáng mềm, nhấp nháy
 
     def goi(d):
         """Hiệu ứng cảnh gọi thẳng, và biểu tượng trên đầu."""
@@ -790,13 +820,13 @@ class Dung:
 
     # ── màn hình
     def man(d):
-        p, k = d.p, d.k; M = np.zeros((d.N, SO_MAN), 'f4'); tat = k <= 0; mm = sorted(p._mau, key=lambda x: x[0])
+        p, k = d.p, d.k; M = np.zeros((d.N, SO_MAN), 'f4'); may = {}; tat = k <= 0; mm = sorted(p._mau, key=lambda x: x[0])
         def tong(t):
             c = MAU_SAC['thuong']; q = np.array([1, 1, 1, 1, 1, 0.] if tat else [*c[:2], *c[2], c[3]], float)
-            for a, ten, tr in mm: c = MAU_SAC[ten]; q = q+(np.array([*c[:2], *c[2], c[3]])-q)*float(muot((t-a)/tr))
+            for a, ten, tr in mm: c = MAU_SAC[ten]; q = q+(np.array([*c[:2], *c[2], c[3]])-q)*(1. if a <= 0 else float(muot((t-a)/tr)))      # đặt từ giây 0 thì có ngay khung đầu
             return q
         for f in range(d.N):
-            t = f/24; u = d.gio[f]; o, tt = d.may[f]; nv = tt.get('nv'); m = M[f]; m[:6] = tong(t); m[6] = min(1.2, .55*k); m[15] = min(1.2, .8*k); m[14] = 0 if tat else .34 if k < 1 else .5; m[19] = u; m[20] = t; L = p._quay.get((o, f))
+            t = f/24; u = d.gio[f]; o, tt = d.may[f]; nv = tt.get('nv'); m = M[f]; m[:6] = tong(t); m[6] = min(1.2, .55*k); m[15] = min(1.2, .8*k); m[14] = 0 if tat else .34 if k < 1 else .5; m[19] = u; m[20] = t; m[21] = may.setdefault(o, len(may)); L = p._quay.get((o, f))
             dich = nv.vet[f+1]['P'] if nv is not None else tt.get('nhin')
             if L is not None and dich is not None: m[12] = max(1., np.linalg.norm(np.array(L[0])-np.array(dich))-(nv._do()['hi'][1]*.2 if nv is not None else 0))      # nét ở nhân vật, ở cả cú máy đứng
             if (o, f) in p._net: m[12] = max(1., p._net[o, f])
@@ -818,16 +848,16 @@ class Dung:
 
     # ── chữ
     def chu(d):
-        p = d.p; chu = {}; ban = []; dau = np.zeros((d.N, 2), 'f4'); kieu = []; kho = p._kho_chu; khung = [[] for _ in range(d.N)]
+        p = d.p; chu = {}; ban = []; dau = np.zeros((d.N, 2), 'f4'); kieu = []; kho = p._kho_chu; hy = _nua_cao(); khung = [[] for _ in range(d.N)]
         for c in p._chu:
-            ds, rong = xep_chu(c['loi'], kho); K = c['K']; mau = MAU_CHU[c['mau']]; b = len(kieu); kieu.append([*mau[0], 0, *mau[1], 0, *mau[2], .055 if c['kieu'] != 'phu' else .05, *mau[3], .11 if c['kieu'] != 'phu' else .0]); rg = _hat('chu', b, c['loi']); lac = rg.uniform(-1, 1, (len(ds), 2)); n = len(ds)
+            ds, rong = xep_chu(c['loi'], kho); K = c['K']; mau = MAU_CHU[c['mau']]; b = len(kieu); kieu.append([*mau[0], 0, *mau[1], 0, *mau[2], .055 if c['kieu'] != 'phu' else .05, *mau[3], .11 if c['kieu'] != 'phu' else .0]); rg = _hat('chu', b, c['loi']); lac = rg.uniform(-1, 1, (len(ds), 2)); n = len(ds); dau_ = any(ord(k_) > 0xBF for k_ in c['loi'])
             for f in range(max(0, math.ceil(c['t']*24-1e-6)), min(d.N, math.ceil((c['t']+c['dai'])*24))):
                 x = f/24-c['t']; con = c['dai']-x; ax, ay = c['cho']; x0 = 0.
                 if c['tai'] is not None:
                     q = d.chieu(c['tai'], f)
                     if q is None: continue
-                    ax = ay = 0; g = min(.80-rong*K/2, .80); ox, oy = max(-g, min(g, q[0])), max(-.76*_nua_cao(), min(_nua_cao()-.6*K, q[1]+.5*K))
-                else: ox = oy = 0.; g = max(0, .84-rong*K/2)/.8889; ax = max(-g, min(g, ax)); hy = _nua_cao(); ay = max(-.94+.45*K/hy, min(.94-(.875 if any(ord(k_) > 0xBF for k_ in c['loi']) else .55)*K/hy, ay))
+                    ax = ay = 0; g = min(.80-rong*K/2, .80); ox, oy = max(-g, min(g, q[0])), max(-hy+.82*K, min(hy-(1.06 if dau_ else .6)*K, q[1]+.5*K))
+                else: ox = oy = 0.; g = max(0, .84-rong*K/2)/.8889; ax = max(-g, min(g, ax)); ay = max(-1+.82*K/hy, min(.94-(.97 if dau_ else .55)*K/hy, ay))
                 for i, (o, vx) in enumerate(ds):
                     if o is None: continue
                     xx, sx, sy, r, al, yy = (vx-rong/2)*K, 1., 1., 0., 1., -.32*K
@@ -836,7 +866,7 @@ class Dung:
                     elif c['kieu'] == 'vut':
                         e = bung(x/.24); ra = float(muot((.18-con)/.18)); xx += -(1-e)*1.7+ra*1.9; sx = 1+.5*(1-min(1, x/.2))+.5*ra; r = .06; yy += xx*.10; al = 1-ra**3
                     elif c['kieu'] == 'ten':
-                        y = x-i*min(.045, .6/n); 
+                        y = x-i*min(.045, .6/n, max(0., c['dai']-.7)/n)
                         if y <= 0: continue
                         e = bung(y/.3); q = float(lo_xo(y-.22, 2.6, 6)); ra = float(muot((.3-con+i*.008)/.22)); yy += (1-e)*.5+.010*math.sin(2.6*x+i*.55); sy = (1-.22*q)*(1-ra); sx = (1+.16*q)*(1-ra); r = .05*lac[i, 0]*(1-e)*6; al = min(1, y/.08)
                     else: e = float(muot(x/.2)); ra = float(muot((.2-con)/.2)); yy -= (1-e)*.03; al = e*(1-ra)
@@ -886,7 +916,7 @@ def ve_hinh():
 
 def _phong(c):
     n = ord(c); viet = n in (0x102, 0x103, 0x110, 0x111, 0x128, 0x129, 0x168, 0x169, 0x1A0, 0x1A1, 0x1AF, 0x1B0) or 0x1EA0 <= n <= 0x1EF9
-    ten = 'vietnamese' if viet else 'latin' if n < 0x100 or 0x2000 <= n < 0x2070 else 'latin-ext' if n < 0x250 else None
+    ten = 'vietnamese' if viet else 'latin' if n < 0x100 or 0x2000 <= n < 0x2070 or n in (0x20AC, 0x2122) else 'latin-ext' if n < 0x250 else None
     if ten is None: return None
     if ten not in _nho:
         from PIL import ImageFont
@@ -904,7 +934,7 @@ def xep_chu(loi, kho):
         if f is None: continue
         w = f.getlength(c)/em
         if c.isspace(): x += .26; ra.append((None, x)); continue
-        if c not in kho: a = Image.new('L', (N, N)); ImageDraw.Draw(a).text((N/2-w*em/2, N*.72), c, 255, f, anchor='ls'); kho[c] = len(HINH_TEN)+len(anh); anh.append(_sdf(np.asarray(a, float)/255, SDF_TAM))
+        if c not in kho: a = Image.new('L', (N, N)); ImageDraw.Draw(a).text((N/2-w*em/2, N*.75), c, 255, f, anchor='ls'); kho[c] = len(HINH_TEN)+len(anh); anh.append(_sdf(np.asarray(a, float)/255, SDF_TAM))
         ra.append((kho[c], x+w/2)); x += w+.045      # thưa ra một chút cho viền dày
     return ra, max(x-.045, .1)
 
@@ -956,7 +986,7 @@ def dan_khung(p, f, vao, ra):
             k = h['kieu'][int(b)]; cx, cy = W/2+ax*W/2+ox*U, H/2-ay*H/2-oy*U; R = max(sx, sy)*U*EM*.75; x0, x1, y0, y1 = max(0, int(cx-R)), min(W, int(cx+R)+1), max(0, int(cy-R)), min(H, int(cy+R)+1)
             if x1 <= x0 or y1 <= y0: continue
             A = I[y0:y1, x0:x1]; dx, dy = x[:, x0:x1]-cx, y[y0:y1]-cy; c, s = math.cos(r_), math.sin(r_); u, v = (dx*c-dy*s)/(sx*U*EM), (dx*s+dy*c)/(sy*U*EM); S = h['sdf'][int(o)].astype('f4')/255; px = 1/(min(sx, sy)*U*EM)
-            lay = lambda le=0.: (map_coordinates(S, [(v-le+.72)*O_SDF-.5, (u+.5)*O_SDF-.5], order=1, mode='constant')-.5)*2*SDF_TAM
+            lay = lambda le=0.: (map_coordinates(S, [(v-le+.75)*O_SDF-.5, (u+.5)*O_SDF-.5], order=1, mode='constant')-.5)*2*SDF_TAM
             phu = lambda d_, v_: np.clip((d_+v_)/px+.5, 0, 1)*al
             if luot == 0:
                 d_ = lay(); 
