@@ -134,3 +134,15 @@ test('giao diện: mọi tệp trang nhắc tới đều được phục vụ, g
   const { j: kho } = await goi('/api/kho'); for (const m of [...kho.thu, ...kho.xe]) assert.equal((await goi(`/hinh/nv-${m.ma}.webp`)).ma, 200, m.ma); for (const m of Object.keys(kho.hieu_ung)) assert.equal((await goi(`/hinh/hu-${m}.jpg`)).ma, 200, m);
   assert.doesNotMatch(doc('js', 'api.js'), /viec\/\$\{id\}\/xoa/);
 });
+
+test('trang Phân cảnh: phim lỗi, đã dừng hay dở dang mà chưa có bảng thì nói đúng lý do, không đổ cho bản app cũ', () => {
+  const ma = readFileSync(path.join(T, '../web/js/phan_canh.js'), 'utf8'), m = /const DUNG = \{(.*?)\};/.exec(ma)[1];
+  for (const t of ['loi', 'huy', 'gian_doan']) assert.match(m, new RegExp(`\\b${t}: '`));
+  assert.ok(ma.indexOf('DUNG[v.trang_thai]') < ma.indexOf('Phim này chưa có bảng phân cảnh'), 'phải xét trạng thái trước câu nói về phim cũ');
+});
+
+test('Thư viện: bấm tên phim cũng mở phim; màn hẹp: chữ trên màn chiếu chừa chỗ cho nhân vật đứng bên phải', () => {
+  const doc = (f) => readFileSync(path.join(T, '../web', f), 'utf8');
+  assert.match(doc('js/thu_vien.js'), /el\('h2', \{ title: tenPhim\(v\), onclick: \(\) => \(chonNhieu \? doi\(\) : moChieu\(v\.id\)\) \}/);
+  assert.match(doc('css/man_hep.css'), /\.man \.ten\{padding:34px 74px 10px 14px\}/);
+});

@@ -30,8 +30,8 @@ THU_MUC = ["app", "nguon", "anh"]
 BAT_BUOC = [
     BAT, "DOC_TRUOC.txt",
     "app/server.mjs", "app/viec.mjs", "app/claude.mjs", "app/kho.mjs", "app/moi_truong.mjs",
-    "app/tien_trinh.mjs", "app/xem_thu.mjs", "app/ve_nhanh.mjs", "app/canh_nhanh.mjs", "app/tu_tao.mjs", "app/kho_tai_nguyen.mjs", "app/am_thanh.mjs", "app/hau_ky.mjs", "app/chay_canh.py", "app/thu_eevee.py", "app/tai_giong.py",
-    "app/HUONG_DAN_CLAUDE.md", "app/DAO_DIEN.md", "app/chay.sh",
+    "app/tien_trinh.mjs", "app/xem_thu.mjs", "app/ve_nhanh.mjs", "app/canh_nhanh.mjs", "app/tu_tao.mjs", "app/mau_san.mjs", "app/kho_tai_nguyen.mjs", "app/am_thanh.mjs", "app/hau_ky.mjs", "app/chay_canh.py", "app/thu_eevee.py", "app/tai_giong.py",
+    "app/HUONG_DAN_CLAUDE.md", "app/DAO_DIEN.md", "app/TRA_CUU.md", "app/chay.sh",
     "app/thu_vien.mjs", "app/web/index.html", "app/web/logo.png",
     *(f"app/web/css/{t}.css" for t in ("chung", "lam_phim", "dang_ve", "phan_canh", "thu_vien", "phong_chieu", "kho", "cai_dat", "cover", "man_hep")),
     *(f"app/web/js/{t}.js" for t in ("nen", "app", "api", "trang_thai", "chung", "tuy_chon", "lam_phim", "dang_ve", "phan_canh", "thu_vien", "phong_chieu", "kho", "xuong", "cai_dat", "mo_app", "cover", "cong_cu")),

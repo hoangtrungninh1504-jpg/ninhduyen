@@ -6,6 +6,7 @@ import { createHash } from 'node:crypto';
 import { createReadStream, existsSync, readFileSync, statSync } from 'node:fs';
 import path from 'node:path';
 import { APP, PHIM3D, caiDat, datKieuVe, kiemTra, mayNhanh, moCuaSoClaude } from './moi_truong.mjs';
+import { MAU } from './mau_san.mjs';
 import { AN, BOI_CANH, CHAT_LUONG, CHUYEN_CANH, DAI, HIEU_UNG, KIEU_QUAY, MODEL, NHIEU_BOI_CANH, NHIEU_NHAT, SaiYeuCau, THU, TI_LE, XE, amGoiTen } from './kho.mjs';
 import { layLogo, luuLogo, tepLogo, xoaLogo } from './hau_ky.mjs';
 import { HangDoi } from './viec.mjs';
@@ -100,7 +101,7 @@ export function taoServer({ hang = new HangDoi(), xuong = new Xuong(), am = new 
         if (url === '/api/song') return json({ app: 'ntv-render-video-game', dau: DAU });
         if (url === '/api/kho') {
           const co = (o) => Object.entries(o).map(([ma, x]) => ({ ma, ...x, an: AN.has(ma), anh: existsSync(path.join(PHIM3D, 'anh', `${ma}.png`)) }));
-          return json({ thu: co(THU), xe: co(XE), boi_canh: BOI_CANH, nhieu_boi_canh: NHIEU_BOI_CANH, chuyen_canh: Object.fromEntries(Object.entries(CHUYEN_CANH).map(([k, x]) => [k, x.ten])), chat_luong: CHAT_LUONG, hieu_ung: HIEU_UNG, model: MODEL, ti_le: TI_LE, kieu_quay: Object.fromEntries(Object.entries(KIEU_QUAY).map(([m, k]) => [m, { ten: k.ten }])), logo: layLogo(), dai: DAI, nhieu_nhat: NHIEU_NHAT, bang: BANG, rieng: xuong.danhSach(), am: am.tomTat(), an: [...AN], mo_thu_muc: true, phien_ban: docPhienBan() });
+          return json({ thu: co(THU), xe: co(XE), boi_canh: BOI_CANH, nhieu_boi_canh: NHIEU_BOI_CANH, chuyen_canh: Object.fromEntries(Object.entries(CHUYEN_CANH).map(([k, x]) => [k, x.ten])), chat_luong: CHAT_LUONG, hieu_ung: HIEU_UNG, model: MODEL, ti_le: TI_LE, kieu_quay: Object.fromEntries(Object.entries(KIEU_QUAY).map(([m, k]) => [m, { ten: k.ten }])), logo: layLogo(), dai: DAI, nhieu_nhat: NHIEU_NHAT, bang: BANG, mau: [...MAU.values()].map((c) => ({ ...c, an: AN.has(c.ma) })), rieng: xuong.danhSach(), am: am.tomTat(), an: [...AN], mo_thu_muc: true, phien_ban: docPhienBan() });
         }
         if (url === '/api/thu-vien') return json({ ...await thuVien.tongQuan(), phien_ban: hang.phienThuVien(), viec: hang.danhSach((v) => v.trang_thai === 'xong') });
         if (url === '/api/ho-tro') { const t = tepHoTro({ hang, xuong, moiTruong: mt, cai: caiVao }); return gui(200, 'text/plain', t.than, { 'content-disposition': `attachment; filename="${t.ten}"` }); }

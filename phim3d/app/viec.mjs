@@ -8,6 +8,7 @@ import { APP, DU_AN, MOI_TRUONG, PHIM3D, coNhanh, envClaude, envDung, kieuVe, ma
 import { chuanBiCanh, khoaCanh } from './canh_nhanh.mjs';
 import { laHetDia, veNhanh } from './ve_nhanh.mjs';
 import { chepAm } from './am_thanh.mjs';
+import { mauTrongCanh } from './mau_san.mjs';
 import { AM, BOI_CANH, CHAT_LUONG, HIEU_UNG, SaiYeuCau, TI_LE, TN, chonModel, coHinh, docAm, docModel, docSua, docTen, docTn, docYeuCau, loiNhac, monNhacTen, tenCua, tieuDe } from './kho.mjs';
 import { banMoi, caNhom, docDoan, ghepPhim, nhomCua, suyBan, traBia } from './thu_vien.mjs';
 import { chac, ghiBen, loiDia } from './ben_vung.mjs';
@@ -149,6 +150,12 @@ export class HangDoi {
       const v = this.lay(t.tu_phim); if (!v.loi_thoai.some((x) => x.tep && x.tep === t.tep) || !existsSync(this.d(v.id, t.tep))) throw new SaiYeuCau('Tệp giọng nói của phim cũ không còn. Chọn lại tệp giọng cho câu đó.');
       return { ...t, wav: readFileSync(this.d(v.id, t.tep)).toString('base64') };
     }) };
+  }
+
+  /** Chép công thức các mẫu mau_... mà cảnh dùng vào phim, để sau này chỉnh mẫu thì phim cũ giữ nguyên hình. */
+  ghiMau(v) {
+    const mau = mauTrongCanh(readFileSync(this.d(v.id, 'canh.py'), 'utf8')); if (!Object.keys(mau).length) return;
+    v.rieng = { ...mau, ...v.rieng }; writeFileSync(this.d(v.id, 'tu_tao.json'), JSON.stringify(v.rieng));
   }
 
   ghiHieuUng(v) { writeFileSync(this.d(v.id, 'hieu_ung.json'), JSON.stringify({ muc: v.hieu_ung })); }
@@ -377,7 +384,7 @@ export class HangDoi {
     v.ghi_chu = kq.chu.slice(0, 3000);
     if (!existsSync(canh)) throw new Error(`Claude chưa viết được cảnh. Claude trả lời: ${v.ghi_chu.slice(0, 500)}`);
     if (dauCu && (loi || !v.canh_nguyen) && this.dauVanTay(canh) === dauCu) throw new Error(`Claude chưa sửa gì trong cảnh. Claude trả lời: ${v.ghi_chu.slice(0, 500)}`);
-    chac(canh); v.canh_xong = true; v.loi_canh = undefined; v.giay_viet = (loi ? v.giay_viet ?? 0 : 0) + Math.round((Date.now() - t0) / 1000);
+    this.ghiMau(v); chac(canh); v.canh_xong = true; v.loi_canh = undefined; v.giay_viet = (loi ? v.giay_viet ?? 0 : 0) + Math.round((Date.now() - t0) / 1000);
     this.luu(v);
   }
 

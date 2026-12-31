@@ -53,13 +53,25 @@ def _moc(ds):
     return sorted(d.items())
 
 
+_MAU = {}
+
+
+def _mau_san():
+    """Bối cảnh, nhân vật mẫu trong tuy_chon_*.json, mã mau_..., cùng dạng với món tự tạo."""
+    if not _MAU:
+        for nhom, tep in (('nhan_vat', 'tuy_chon_nv.json'), ('boi_canh', 'tuy_chon_bc.json')):
+            with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), tep), encoding='utf-8') as f: bang = json.load(f)
+            _MAU.update({m['ma']: dict(m, nhom=nhom, loai=loai) for loai, l in bang['loai'].items() for m in l['mau_san']})
+    return _MAU
+
+
 def _mon_rieng():
-    """Nhân vật, bối cảnh người dùng tự tạo: app chép công thức vào tu_tao.json cạnh canh.py."""
+    """Món mẫu và món người dùng tự tạo. App chép công thức các món phim dùng vào tu_tao.json cạnh canh.py; bản chép đó thắng mẫu hiện tại."""
     for g in (os.getcwd(), THU_MUC_CANH):
         f = g and os.path.join(g, 'tu_tao.json')
         if f and os.path.isfile(f):
-            with open(f, encoding='utf-8') as t: return json.load(t)
-    return {}
+            with open(f, encoding='utf-8') as t: return {**_mau_san(), **json.load(t)}
+    return _mau_san()
 
 
 def _doc_am_thanh():
@@ -614,7 +626,7 @@ class Phim(_AmThanh, mq.MayQuay, hieu_ung.CuaPhim):
         elif boi_canh == 'rung': import duong_rung as b
         elif boi_canh == 'pho': import thanh_pho as b
         elif hasattr(boi_canh, 'dung'): b = boi_canh
-        else: raise ValueError("bối cảnh phải là 'rung' hoặc 'pho'")
+        else: raise ValueError(f"không có bối cảnh {boi_canh!r}; chọn 'rung', 'pho' hoặc: {', '.join(k for k, m in s.rieng.items() if m.get('nhom') == 'boi_canh')}")
         if b is None:
             import tu_tao_bc; g = tu_tao_bc.dung(bc, c)
         else: g = kho_dem.boi_canh(b, c)
@@ -639,8 +651,8 @@ class Phim(_AmThanh, mq.MayQuay, hieu_ung.CuaPhim):
         rg = {k: m for k, m in self.rieng.items() if m.get('nhom') == 'nhan_vat'}; r_xe, r_cuoi = rg.get(xe), rg.get(cuoi)
         la_thu = lambda k: k in THU_TEN or (k in rg and rg[k]['loai'] == 'thu')
         if (xe not in xe_song.XE and not (r_xe and r_xe['loai'] == 'xe') and (cuoi or not la_thu(xe))) or (cuoi and not la_thu(cuoi)):
-            raise ValueError(f"không có nhân vật {ten!r}; thú: {', '.join(THU_TEN)}; xe biết nói: {', '.join(xe_song.XE)}" + (f"; tự tạo: {', '.join(rg)}" if rg else ''))
-        if rg: import tu_tao_nv
+            raise ValueError(f"không có nhân vật {ten!r}; thú: {', '.join(THU_TEN)}; xe biết nói: {', '.join(xe_song.XE)}" + f"; mẫu và tự tạo: {', '.join(rg)}")
+        if r_xe or r_cuoi: import tu_tao_nv
         if la_thu(xe): x, t = tu_tao_nv.xe_thu(r_xe, self.cot, mat_do) if r_xe else kho_dem.xe_thu(xe, self.cot, mat_do)
         else:
             x = tu_tao_nv.xe(r_xe, self.cot) if r_xe else kho_dem.xe(xe, self.cot)
@@ -841,7 +853,7 @@ class Doan:
         if s.giay < .5: raise ValueError('mỗi đoạn phải dài ít nhất 0.5 giây')
         try: inspect.signature(ham).bind(None)
         except TypeError: raise ValueError(f"hàm {getattr(ham, '__name__', 'của đoạn')} phải nhận đúng một tham số: def {getattr(ham, '__name__', 'ten_doan')}(p):") from None
-        if boi_canh not in ('rung', 'pho', 'phong') and not hasattr(boi_canh, 'dung') and not (isinstance(boi_canh, str) and _mon_rieng().get(boi_canh, {}).get('nhom') == 'boi_canh'): raise ValueError(f"bối cảnh của đoạn phải là 'rung' hoặc 'pho', đang là {boi_canh!r}")
+        if boi_canh not in ('rung', 'pho', 'phong') and not hasattr(boi_canh, 'dung') and not (isinstance(boi_canh, str) and _mon_rieng().get(boi_canh, {}).get('nhom') == 'boi_canh'): raise ValueError(f"không có bối cảnh {boi_canh!r} cho đoạn này; chọn 'rung', 'pho' hoặc: {', '.join(k for k, m in _mon_rieng().items() if m.get('nhom') == 'boi_canh')}")
         s.vao = chuyen_canh.Chuyen(vao, trong, mau, huong)
 
     @property
