@@ -6,9 +6,11 @@ import { createReadStream, existsSync, readFileSync, statSync } from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { APP, PHIM3D, caiDat, datKieuVe, kiemTra, mayNhanh, moCuaSoClaude } from './moi_truong.mjs';
-import { BOI_CANH, CHAT_LUONG, DAI, MODEL, NHIEU_NHAT, SaiYeuCau, THU, XE } from './kho.mjs';
+import { BOI_CANH, CHAT_LUONG, DAI, MODEL, NHIEU_NHAT, SaiYeuCau, THU, XE, amGoiTen } from './kho.mjs';
 import { HangDoi } from './viec.mjs';
+import { laHetDia } from './ve_nhanh.mjs';
 import { BANG, Xuong } from './tu_tao.mjs';
+import { KhoAm, NANG_NHAT, kiemGiong } from './am_thanh.mjs';
 
 const CONG = 4173, SO_CONG = 20;
 const DAU = createHash('sha256').update(PHIM3D).digest('hex').slice(0, 16); // nhận ra chính app này đang mở sẵn
@@ -27,10 +29,11 @@ export function duocPhep(h, cong) {
   return !['cross-site', 'same-site'].includes(h['sec-fetch-site']);
 }
 
-export function taoServer({ hang = new HangDoi(), xuong = new Xuong(), xemMoiTruong = kiemTra, cai = caiDat, moClaude = moCuaSoClaude, thuLai = () => mayNhanh({ lai: true }) } = {}) {
+export function taoServer({ hang = new HangDoi(), xuong = new Xuong(), am = new KhoAm(), xemGiong = kiemGiong, xemMoiTruong = kiemTra, cai = caiDat, moClaude = moCuaSoClaude, thuLai = () => mayNhanh({ lai: true }) } = {}) {
   const caiVao = { chay: false, tien_do: null, loi: null };
-  let mt = null, mtDang = null;
-  const kiem = () => (mtDang ??= xemMoiTruong().then((r) => (mt = r), (e) => { console.error('Kiểm tra máy lỗi:', e); mt = { muc: [], san: false, loi: 'Không kiểm tra được máy. Đóng app rồi mở lại.' }; }).finally(() => { mtDang = null; }));
+  let mt = null, mtDang = null, giong = null, giongDang = null;
+  const hoiGiong = () => (giongDang ??= xemGiong().catch((e) => { console.error('Kiểm tra giọng đọc lỗi:', e); return { co: false, ly_do: 'Không kiểm tra được giọng đọc. Mở mục Cài đặt rồi bấm Kiểm tra lại.' }; }).then((g) => { giong = g; }).finally(() => { giongDang = null; }));
+  const kiem = () => (mtDang ??= Promise.all([xemMoiTruong(), hoiGiong()]).then(([r]) => r).then((r) => (mt = r), (e) => { console.error('Kiểm tra máy lỗi:', e); mt = { muc: [], san: false, loi: 'Không kiểm tra được máy. Đóng app rồi mở lại.' }; }).finally(() => { mtDang = null; }));
 
   const srv = http.createServer(async (req, res) => {
     const gui = (ma, kieu, than, them = {}) => { res.writeHead(ma, { ...AN_TOAN, 'content-type': /^(text|application\/json)/.test(kieu) ? `${kieu}; charset=utf-8` : kieu, 'cache-control': 'no-store', ...them }); res.end(req.method === 'HEAD' ? undefined : than); };
@@ -59,12 +62,14 @@ export function taoServer({ hang = new HangDoi(), xuong = new Xuong(), xemMoiTru
         if ((m = /^\/anh\/([a-z_]+)\.png$/.exec(url)) && (Object.hasOwn(THU, m[1]) || Object.hasOwn(XE, m[1]))) return tep(path.join(PHIM3D, 'anh', `${m[1]}.png`), 'image/png');
         if ((m = /^\/anh-rieng\/((?:nv|bc)_[a-z0-9]{6})\.png$/.exec(url))) return tep(xuong.d(m[1], 'anh.png'), 'image/png');
         if ((m = /^\/anh-thu\/([a-f0-9]{24})\.png$/.exec(url))) return tep(xuong.tepThu(m[1]), 'image/png');
+        if ((m = /^\/am\/(am_[a-z0-9]{6})\.wav$/.exec(url))) return tep(am.d(am.lay(m[1]).ma, 'am.wav'), 'audio/wav');
+        if ((m = /^\/am-thu\/([a-f0-9]{24})\.wav$/.exec(url))) return tep(am.tepThu(m[1]), 'audio/wav');
         if (url === '/api/song') return json({ app: 'ntv-render-video-game', dau: DAU });
         if (url === '/api/kho') {
           const co = (o) => Object.entries(o).map(([ma, x]) => ({ ma, ...x, anh: existsSync(path.join(PHIM3D, 'anh', `${ma}.png`)) }));
-          return json({ thu: co(THU), xe: co(XE), boi_canh: BOI_CANH, chat_luong: CHAT_LUONG, model: MODEL, dai: DAI, nhieu_nhat: NHIEU_NHAT, bang: BANG, rieng: xuong.danhSach() });
+          return json({ thu: co(THU), xe: co(XE), boi_canh: BOI_CANH, chat_luong: CHAT_LUONG, model: MODEL, dai: DAI, nhieu_nhat: NHIEU_NHAT, bang: BANG, rieng: xuong.danhSach(), am: am.tomTat() });
         }
-        if (url === '/api/trang-thai') { if (!mt) kiem(); return json({ viec: hang.danhSach(), moi_truong: mt, dang_kiem: !!mtDang, cai: caiVao }); }
+        if (url === '/api/trang-thai') { if (!mt) kiem(); return json({ viec: hang.danhSach(), moi_truong: mt, dang_kiem: !!mtDang, cai: caiVao, giong }); }
         if ((m = /^\/api\/viec\/([a-z0-9]{6,40})\/(kich-ban|phim|tai|bia)$/.exec(url))) {
           const v = hang.lay(m[1]);
           if (m[2] === 'kich-ban') return json(hang.kichBan(v.id));
@@ -76,12 +81,29 @@ export function taoServer({ hang = new HangDoi(), xuong = new Xuong(), xemMoiTru
         return json({ loi: 'Không tìm thấy' }, 404);
       }
       if (req.method !== 'POST') return json({ loi: 'Không hỗ trợ' }, 405);
+      if (url === '/api/am-thanh/nhap') {
+        // Loại này cũng bắt trình duyệt hỏi phép trước nếu lệnh đến từ trang web khác.
+        if (!/^application\/octet-stream\b/.test(req.headers['content-type'] ?? '')) return json({ loi: 'Cần dữ liệu tệp' }, 415);
+        if (+req.headers['content-length'] > NANG_NHAT) { json({ loi: 'Tệp này nặng hơn 100 MB. Cắt ngắn hoặc lưu thành MP3 rồi thêm lại.' }, 413); return void req.destroy(); }
+        let ten = ''; try { ten = decodeURIComponent(String(req.headers['x-ten'] ?? '').slice(0, 2000)); } catch { /* tên hỏng: app tự đặt tên */ }
+        const a = new AbortController(); res.on('close', () => { if (!res.writableEnded) a.abort(); });
+        try { return json(await am.nhap(req, { ten, loai: req.headers['x-loai'] || undefined, tinHieu: a.signal }), 201); } catch (e) { req.unpipe?.(); if (!req.complete) res.once('finish', () => req.destroy()); throw e; }
+      }
       // Bắt buộc JSON: trang web khác không gửi được loại này nếu app không cho phép.
       if (!/^application\/json\b/.test(req.headers['content-type'] ?? '')) return json({ loi: 'Cần JSON' }, 415);
-      const max = url === '/api/viec' ? 40e6 : 20e3, khuc = []; let n = 0;
+      const max = url === '/api/viec' ? 40e6 : url.startsWith('/api/am-thanh/') ? 100e3 : 20e3, khuc = []; let n = 0;
       for await (const c of req) { if ((n += c.length) > max) { json({ loi: 'Tệp giọng nói quá lớn' }, 413); return void req.destroy(); } khuc.push(c); }
       let d; try { d = JSON.parse(Buffer.concat(khuc).toString('utf8') || '{}'); } catch { return json({ loi: 'JSON không hợp lệ' }, 400); }
-      if (url === '/api/viec') return json({ id: hang.tao(d).id }, 201);
+      const tatGiong = () => { if (d?.am_thanh && giong && !giong.co) d.am_thanh.giong = false; }; // máy không đọc được thì không hứa với Claude là có tiếng nói
+      if (url === '/api/viec') { tatGiong(); return json({ id: hang.tao(d).id }, 201); }
+      if (url === '/api/am-thanh/goi-ten') { const g = amGoiTen(String(d?.ke ?? '').slice(0, 6000)); return json({ dung: g.dung.map((c) => c.ten), gan: g.gan.map((c) => c.ten), thieu: g.thieu }); }
+      if ((m = /^\/api\/am-thanh\/(xem|goi-y|luu)$/.exec(url))) {
+        const a = new AbortController(); res.on('close', () => a.abort());
+        if (m[1] === 'xem') return json(await am.xem(d, a.signal));
+        if (m[1] === 'goi-y') return json(await am.goiY(d, a.signal));
+        return json(await am.luu(d, a.signal), 201);
+      }
+      if ((m = /^\/api\/am-thanh\/(am_[a-z0-9]{6})\/(sua|xoa)$/.exec(url))) { if (m[2] === 'sua') return json(await am.sua(m[1], d)); am.xoa(m[1]); return json(null); }
       if ((m = /^\/api\/tu-tao\/(xem|goi-y|luu)$/.exec(url))) {
         const a = new AbortController(); res.on('close', () => a.abort()); // đóng trang thì dừng luôn việc đang chạy
         if (m[1] === 'xem') return json(await xuong.xem(d, a.signal));
@@ -110,6 +132,7 @@ export function taoServer({ hang = new HangDoi(), xuong = new Xuong(), xemMoiTru
         if (lam === 'lam-lai') hang.lamLai(id);
         if (lam === 'doi-ten') hang.doiTen(id, d.ten);
         if (lam === 'xoa') hang.xoa(id);
+        if (lam === 'sua') tatGiong();
         if (lam === 'sua') return json({ id: hang.sua(id, d).id }, 201);
         if (lam === 'ban-dep') return json({ id: hang.banDep(id, d).id }, 201);
         return json(null);
@@ -117,10 +140,10 @@ export function taoServer({ hang = new HangDoi(), xuong = new Xuong(), xemMoiTru
       return json({ loi: 'Không tìm thấy' }, 404);
     } catch (e) {
       if (!(e instanceof SaiYeuCau)) console.error(e);
-      if (!res.headersSent) json({ loi: e instanceof SaiYeuCau ? e.message : 'App gặp lỗi khi xử lý. Xem cửa sổ đen để biết chi tiết.' }, e.ma ?? (e instanceof SaiYeuCau ? 400 : 500));
+      if (!res.headersSent) json({ loi: e instanceof SaiYeuCau ? e.message : e?.code === 'ENOSPC' || laHetDia(e?.message) ? 'Ổ đĩa đã đầy. Dọn bớt chỗ trống rồi thử lại.' : 'App gặp lỗi khi xử lý. Xem cửa sổ đen để biết chi tiết.' }, e.ma ?? (e instanceof SaiYeuCau ? 400 : 500));
     }
   });
-  srv.hang = hang; srv.xuong = xuong; srv.kiemLai = kiem;
+  srv.hang = hang; srv.xuong = xuong; srv.am = am; srv.kiemLai = kiem;
   return srv;
 }
 
@@ -156,5 +179,5 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
   const srv = taoServer();
   srv.listen(cong, '127.0.0.1', () => { console.log(`\nNTV Render Video Game đang chạy tại ${u}\nGiữ cửa sổ này mở. Muốn tắt app thì đóng cửa sổ này.`); moTrinhDuyet(u); srv.hang.keTiep(); });
   let dangTat = false;
-  for (const s of ['SIGINT', 'SIGTERM', 'SIGHUP', 'SIGBREAK']) process.on(s, async () => { if (dangTat) return; dangTat = true; srv.dangCai?.huy(); srv.xuong.dung(); await srv.hang.tat(); process.exit(0); });
+  for (const s of ['SIGINT', 'SIGTERM', 'SIGHUP', 'SIGBREAK']) process.on(s, async () => { if (dangTat) return; dangTat = true; srv.dangCai?.huy(); srv.xuong.dung(); srv.am.dung(); await srv.hang.tat(); process.exit(0); });
 }

@@ -48,7 +48,19 @@ Gõ một câu mô tả, app dựng thành video hoạt hình 3D trên máy củ
    - App chỉ tạo hình gốc, không làm y hệt nhân vật có bản quyền.
 
 
-5. VIDEO NẰM Ở ĐÂU
+5. ÂM THANH
+
+   - Muốn tiếng gì thì viết luôn vào lời kể, ví dụ "kèm tiếng bíp còi,
+     tiếng nổ, nhạc vui". Claude tự tạo và đặt đúng lúc.
+   - Có sẵn tệp nhạc hay tiếng động: mở mục "Âm thanh", kéo tệp vào kho
+     (MP3, WAV, M4A, OGG, FLAC, WMA), rồi gọi đúng tên tệp đó trong lời kể.
+   - Muốn làm riêng một tiếng: mục "Âm thanh", phần "Tạo âm thanh".
+   - Bật "Giọng đọc" thì nhân vật nói thành tiếng Việt. Bản nhẹ cần bấm
+     "Cài đặt" một lần để tải giọng, khoảng 85 MB.
+   - Chỉ dùng nhạc và tiếng mà bạn được phép dùng.
+
+
+6. VIDEO NẰM Ở ĐÂU
 
    Xem trong mục "Thư viện" của app, bấm "Tải về" để lấy video.
    Tệp gốc ở thư mục du_an, cạnh NTVRenderVideoGame.bat: mỗi phim một
@@ -56,13 +68,13 @@ Gõ một câu mô tả, app dựng thành video hoạt hình 3D trên máy củ
 
    Khi thay bằng bản app mới:
    - Đóng app (đóng cửa sổ đen) ở cả bản cũ và bản mới.
-   - Chép hai thư mục du_an (phim) và tu_tao (nhân vật, bối cảnh tự
-     tạo) từ thư mục cũ sang thư mục mới, đặt cạnh tệp
-     NTVRenderVideoGame.bat. Windows hỏi gộp thư mục thì đồng ý.
+   - Chép ba thư mục du_an (phim), tu_tao (nhân vật, bối cảnh tự tạo)
+     và kho_am (kho âm thanh) từ thư mục cũ sang thư mục mới, đặt cạnh
+     tệp NTVRenderVideoGame.bat. Windows hỏi gộp thư mục thì đồng ý.
    - Mở bản mới, thấy đủ phim và nhân vật rồi mới xóa bản cũ.
 
 
-6. LỖI THƯỜNG GẶP
+7. LỖI THƯỜNG GẶP
 
    Đã cài Claude Code nhưng app vẫn báo chưa thấy
        Bấm "Kiểm tra lại". Vẫn chưa được thì đóng cửa sổ đen, mở lại app.
@@ -84,8 +96,28 @@ Gõ một câu mô tả, app dựng thành video hoạt hình 3D trên máy củ
        Chụp màn hình app và cửa sổ đen, gửi cho người đưa app cho bạn.
 
 
-7. DÙNG TRÊN LINUX
+8. DÙNG TRÊN LINUX
 
    Dùng bản nhẹ. Cần có sẵn Node.js 18 trở lên và Python 3.13.
    Mở Terminal ở thư mục vừa giải nén rồi chạy:  sh app/chay.sh
    Sau đó làm tiếp từ phần 2.
+
+
+9. GHI CÔNG
+
+   Giọng đọc tiếng Việt chạy ngay trên máy, không gửi lời thoại đi đâu.
+   - Giọng gốc: vi_VN-vais1000-medium, dự án Piper voices, giấy phép
+     CC BY 4.0 (creativecommons.org/licenses/by/4.0). Làm từ bộ tiếng
+     nói VAIS-1000 (Truong Do) và Hi-Fi TTS (Bakhturina và cộng sự).
+     App có đổi cao độ, âm sắc, tốc độ để làm giọng từng nhân vật.
+   - Bộ đọc: Piper (giấy phép MIT), ONNX Runtime của Microsoft (MIT),
+     espeak-ng (GNU GPL phiên bản 3).
+   - Giấy phép đầy đủ và nơi lấy mã nguồn espeak-ng nằm trong thư mục
+     bo_chay\giong\giay_phep (bản nhẹ: .moi_truong\giong\giay_phep),
+     đọc tệp DOC_GIAY_PHEP.txt.
+
+   Dựng hình và ghép video:
+   - Blender của Blender Foundation (GNU GPL phiên bản 3).
+   - ffmpeg, có x264 và x265 (GNU GPL phiên bản 3).
+   - Ở bản đầy đủ, giấy phép và nơi lấy mã nguồn nằm trong
+     bo_chay\python\giay_phep_blender và bo_chay\ffmpeg\giay_phep.

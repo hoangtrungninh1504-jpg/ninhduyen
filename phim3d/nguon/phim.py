@@ -6,13 +6,14 @@
     p.them(('soi', 'cuu_hoa'), s=70)             # sói ngồi trên xe cứu hỏa
     ho.cam_xuc(1, 'cuoi'); ho.noi(1.5, 'Đường này là của ta!')
     ho.chop(3); ho.dat(2, nhin_x=-.6)
+    p.am('coi_xe', 2, nv=bu); p.nhac('nhac_vui')      # tiếng động, nhạc: xem phần ÂM THANH cuối tệp
     p.may_theo(ho, lech=(3.5, -7, 1.8), tieu_cu=32)
     p.xuat('canh_01')
 """
 import sys, os
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from chung import *
-import json, unicodedata, subprocess, shutil, zlib, chung, kho_dem
+import json, unicodedata, subprocess, shutil, zlib, hashlib, re, chung, kho_dem
 
 THU_TEN = ('ho', 'soi', 'te', 'sau')
 CAM_XUC = {   # may, cuoi, nham_mat
@@ -57,10 +58,26 @@ def _mon_rieng():
     return {}
 
 
+def _doc_am_thanh():
+    """Bật tắt giọng đọc, tiếng tự động và các tệp lấy từ kho: app chép vào cạnh canh.py. Không có tệp này thì phim như trước."""
+    for g in (os.getcwd(), THU_MUC_CANH):
+        f = g and os.path.join(g, 'am_thanh.json')
+        if f and os.path.isfile(f):
+            with open(f, encoding='utf-8') as t: d = json.load(t)
+            return d if isinstance(d, dict) else {}
+    return {}
+
+
 def _tim_tep(tep):
     for g in (os.getcwd(), THU_MUC_CANH, GOC):
         if g and os.path.isfile(os.path.join(g, tep)): return os.path.abspath(os.path.join(g, tep))
     raise ValueError(f'không tìm thấy file tiếng {tep}')
+
+
+def _do_mieng(x):
+    """Độ há miệng 0..1 cho mỗi khung hình, từ tiếng nói mono 24 kHz thang 16 bit."""
+    n = 24000//KHUNG_GIAY; e = np.sqrt((x[:len(x)//n*n].reshape(-1, n)**2).mean(1))
+    e = np.convolve(np.pad(e, 1), [.25, .5, .25], 'valid'); return np.clip(e/max(np.percentile(e, 95), 200), 0, 1)**.7
 
 
 def tim_ffmpeg():
@@ -161,7 +178,7 @@ class NhanVat:
         s.loi.setdefault(o.name, []).append((t, den, *(tuple(np.array(_moc(q)).T) for q in (ham, tron))))
 
     def noi(s, t, loi, toc=4.6, luc=1., _xe=False):
-        """Khớp miệng theo từng tiếng của lời thoại tiếng Việt. Trả về thời điểm nói xong."""
+        """Khớp miệng theo từng tiếng của lời thoại tiếng Việt; giọng đọc bật thì nói ra tiếng. Trả về thời điểm nói xong."""
         o = s._mat(_xe); t = t0 = _so(t, 'thời điểm'); H, T = [(t, 0.)], [(t, 0.)]
         for tu in str(loi).split():
             goc = ''.join(c for c in unicodedata.normalize('NFD', tu.lower()) if not unicodedata.combining(c))
@@ -173,7 +190,8 @@ class NhanVat:
                 t += d; H.append((t, 0 if mo else .10*luc))
             if tu[-1] in ',.!?…:;': H.append((t+.05, 0)); T.append((t+.05, 0)); t += .28
         H.append((t+.1, 0)); T.append((t+.1, 0)); s._them_loi(o, t0, t+.1, H, T)
-        return t
+        x = s.p._noi_ra_tieng(s, o, t0, str(loi), t-t0, luc, T) if t > t0 and s.p._co_giong() else None
+        return x if x else t
 
     def noi_theo_tieng(s, t, tep_wav, luc=1., _xe=False):
         """Khớp hàm theo âm lượng file tiếng (WAV, MP3...) và đưa tiếng vào phim. Trả về thời điểm hết tiếng."""
@@ -181,10 +199,9 @@ class NhanVat:
         r = subprocess.run([tim_ffmpeg(), '-v', 'error', '-i', tep, '-vn', '-ac', '1', '-ar', '24000', '-f', 's16le', '-'], capture_output=True, stdin=subprocess.DEVNULL, **_an())
         x = np.frombuffer(r.stdout[:len(r.stdout)//2*2], '<i2').astype(float); n = 24000//KHUNG_GIAY
         if r.returncode or len(x) < n: raise ValueError(f'không đọc được file tiếng {tep_wav}')
-        e = np.sqrt((x[:len(x)//n*n].reshape(-1, n)**2).mean(1)); dai = len(x)/24000
-        e = np.convolve(np.pad(e, 1), [.25, .5, .25], 'valid'); e = np.clip(e/max(np.percentile(e, 95), 200), 0, 1)**.7
+        e = _do_mieng(x); dai = len(x)/24000
         s._them_loi(o, t, t+dai+.05, [(t+i/KHUNG_GIAY, v*.8*luc) for i, v in enumerate(e)]+[(t+dai+.05, 0)], [(t, 0.), (t+dai+.05, 0.)])
-        s.p.tieng.append((max(0., t), tep))
+        s.p.tieng.append((max(0., t), tep)); s.p._loi.append(dict(nv=s, t=t, dai=dai, tep=tep))
         return t+dai
 
     def _gia_tri(s, o, k, d, t):
@@ -251,11 +268,242 @@ class NhanVat:
                 if k not in CHAY: s._k(o, k, t, s._gia_tri(o, k, d, t))
 
 
-class Phim:
+# ───────────────────────── ÂM THANH: lệnh cho cảnh, ghi lại thành kế hoạch rồi mới trộn ─────────────────────────
+NHANH_NHAT = 1.4        # giọng đọc được phép nhanh hơn bình thường tới mức này
+MAY_XE = dict(dom_dom='xe_may', lam_lam='xe_may', gio='xe_con')      # còn lại là xe to, máy trầm
+MAY_CHON = dict(dong_co=None, dong_co_to='xe_to', xe_may='xe_may')      # tên âm -> kiểu máy; None: theo loại xe của nhân vật
+
+
+def _am_thanh():
+    try: import am_thanh
+    except ImportError as e: raise RuntimeError(f'thiếu bộ tạo âm thanh ({e}), hãy bấm Cài đặt trong app')
+    return am_thanh
+
+
+class _AmThanh:
+    """Phần âm thanh của Phim. Cảnh gọi am, nen, nhac, tao_am, tu_dong; app gọi khop_loi, ke_hoach_am, lam_tieng."""
+    def _bat_dau_am(s, boi_canh):
+        d = s._cd = _doc_am_thanh(); m = d.get('mon')
+        s._mon = {str(k): v for k, v in m.items() if isinstance(v, dict)} if isinstance(m, dict) else {}
+        s._lop, s._tao, s._loi, s._may_q, s._cat_may = [], {}, [], {}, []
+        s._tu = dict.fromkeys(('dong_co', 'phanh', 'vut', 'nen'), d.get('tu_dong') is True)
+        s._bc = boi_canh; s._giong = None; s._da_tron = False; s.nhac_am = []
+        s.thieu_tieng = False; s._am_hong = set()      # thieu_tieng: máy trục trặc nên phim thiếu tiếng, lần dựng sau phải thử lại
+
+    def _nhac_loi(s, loi, chi_tiet=None):
+        """loi: câu cho người dùng và Claude; chi_tiet: lỗi kỹ thuật, chỉ vào nhật ký."""
+        if chi_tiet is not None: print('CHI TIẾT ÂM THANH:', loi, '|', ' '.join(str(chi_tiet).split())[:600], file=sys.stderr, flush=True)
+        if loi not in s.nhac_am: s.nhac_am.append(loi); canh_bao(loi)
+
+    def am_kho(s):
+        """Mã các âm lấy từ kho đang thật sự có trong phim; gọi trước khi trộn thì là các âm cảnh đã đặt."""
+        tep = {os.path.basename(str(v.get('tep') or k+'.wav')): k for k, v in s._mon.items()}
+        ds = {l['ten'] for l in s._lop}-s._am_hong | {tep.get(os.path.basename(str(w))) for w in [*(v.get('tep') for v in s._loi), *(w for _, w in s.tieng)]}-{tep.get(x) for x in s._am_hong}
+        return sorted(ds & set(s._mon))
+
+    # ── lệnh cho cảnh
+    def _ten_am(s, ten):
+        if isinstance(ten, str) and (ten in s._tao or ten in s._mon or ten in _am_thanh().CO_SAN): return ten
+        import difflib
+        co = [*s._tao, *s._mon, *_am_thanh().CO_SAN]; gan = difflib.get_close_matches(str(ten), co, 6, .4)
+        raise ValueError(f"không có âm thanh {ten!r}; " + ('gần giống: ' if gan else 'có sẵn: ')+', '.join(gan or co) + '. Âm chưa có thì tạo bằng p.tao_am(...)')
+
+    def _dat_am(s, kieu, ten, tu, den, to, nv=None, **k):
+        ten, tu, to = s._ten_am(ten), _so(tu, 'thời điểm'), _so(to, 'to'); den = s.giay if den is None else _so(den, 'den')
+        if nv is not None and nv not in s.nv: raise ValueError('nv phải là nhân vật do p.them(...) trả về')
+        if len(s._lop) >= 150: raise ValueError('quá nhiều âm thanh trong một cảnh (tối đa 150)')
+        if not 0 <= tu < s.giay or den <= tu: s._nhac_loi(f"âm '{ten}' đặt ở giây {tu:g} nằm ngoài phim nên không nghe thấy"); return
+        s._lop.append(dict(kieu=kieu, ten=ten, t=tu, den=min(den, s.giay), to=min(2., max(0., to)), nv=nv, **k))
+
+    def am(s, ten, t, to=1, dai=None, toc=1, nv=None):
+        """Một tiếng bắt đầu ở giây t. nv: to nhỏ, trái phải theo chỗ nhân vật đó trong hình. dai: chỉ kêu ngần ấy giây. toc: nhanh và cao hơn."""
+        if dai is not None and _so(dai, 'dai') <= 0: raise ValueError('dai phải lớn hơn 0')
+        if nv is not None and ten in MAY_CHON: s._dat_am('dong_co', ten, t, _so(t, 'thời điểm')+(dai or 4), to, nv); return      # tiếng máy của xe thì theo tốc độ xe
+        s._dat_am('am', ten, t, None if dai is None else _so(t, 'thời điểm')+dai, to, nv, toc=min(4., max(.25, _so(toc, 'toc'))), lap=dai is not None)
+
+    def nen(s, ten, tu=0, den=None, to=.35, nv=None, theo_toc=False):
+        """Tiếng nền lặp liền mạch. nv: phát ra từ nhân vật đó. 'dong_co', 'dong_co_to', 'xe_may' kèm nv thì rú theo tốc độ xe;
+        âm động cơ khác (trong kho, tự tạo) muốn rú theo thì thêm theo_toc=True."""
+        if theo_toc and nv is None: raise ValueError('theo_toc cần nv=nhân vật')
+        s._dat_am('dong_co' if nv is not None and (theo_toc or ten in MAY_CHON) else 'nen', ten, tu, den, to, nv)
+
+    def nhac(s, ten, tu=0, den=None, to=.3):
+        """Nhạc nền, tự nhỏ lại khi có người nói."""
+        s._dat_am('nhac', ten, tu, den, to)
+
+    def tao_am(s, ten, cong_thuc):
+        """Tạo âm mới từ công thức rồi gọi bằng tên đó trong am, nen, nhac."""
+        if not isinstance(ten, str) or not re.fullmatch(r'[a-z][a-z0-9_]{0,39}', ten): raise ValueError('tên âm chỉ gồm chữ thường không dấu, số và gạch dưới, vd còi tàu là "coi_tau"')
+        if ten in s._mon or ten in _am_thanh().CO_SAN: raise ValueError(f"tên '{ten}' đã có sẵn, dùng luôn hoặc đặt tên khác")
+        if not isinstance(cong_thuc, dict): raise ValueError('công thức âm phải là {"loai": ..., "gia_tri": {...}}')
+        ct = {'nhom': 'am_thanh', 'ten': ten, **cong_thuc}
+        try: b = json.dumps(ct, ensure_ascii=False, allow_nan=False)
+        except (TypeError, ValueError): raise ValueError(f"công thức âm '{ten}' chỉ được chứa chữ, số, danh sách") from None
+        if len(b) > 40000 or len(s._tao) >= 40: raise ValueError('công thức âm quá dài hoặc tạo quá 40 âm trong một cảnh')
+        ct = json.loads(b); _am_thanh().du(ct); s._tao[ten] = ct; return ten      # sai công thức thì báo ngay tại dòng này
+
+    def tu_dong(s, bat=True, **rieng):
+        """Tiếng tự thêm theo hình: dong_co, phanh, vut (xe vụt qua máy), nen. tu_dong(False) tắt hết; tu_dong(dong_co=False) tắt một thứ."""
+        la = [k for k in rieng if k not in s._tu]
+        if la: raise ValueError(f"tu_dong không có '{la[0]}', chọn trong: {', '.join(s._tu)}")
+        if not rieng: rieng = dict.fromkeys(s._tu, bat)
+        s._tu.update({k: bool(v) for k, v in rieng.items()})
+
+    # ── lời thoại ra tiếng
+    def _co_giong(s):
+        if s._giong is None:
+            s._giong = False
+            if s._cd.get('giong') is True:
+                try: import giong_noi; s._giong = giong_noi if giong_noi.co_giong() else False
+                except ImportError: pass
+                if not s._giong: s._nhac_loi('chưa có bộ giọng đọc trên máy nên lời thoại chỉ mấp máy miệng, không ra tiếng')
+        return s._giong
+
+    def _doc_cau(s, v):
+        """Đọc câu v với tốc độ v['toc'], cất cạnh canh.py, cập nhật độ dài và khẩu hình."""
+        d = os.path.join(os.getcwd(), 'giong_doc'); os.makedirs(d, exist_ok=True)
+        khoa = hashlib.sha256(json.dumps([v['chu'], v['giong'], round(v['toc'], 3)], ensure_ascii=False).encode()).hexdigest()[:16]
+        tep = os.path.join(d, f'noi_{khoa}.wav')
+        s._giong.noi(v['chu'], giong=v['giong'], toc=round(v['toc'], 3), ra=tep)
+        a = _doc_tep(tep).mean(1); e = np.abs(a); co = np.flatnonzero(e > max(e.max()*.02, 1e-4))
+        if not len(co): raise ValueError('giọng đọc không ra tiếng')
+        # bỏ khoảng lặng hai đầu để miệng mở đúng giây t và câu sau không phải chờ
+        v['bo'] = max(0., co[0]/HZ-.02); v['dai'] = min(len(a)/HZ, co[-1]/HZ+.06)-v['bo']; v['tep'] = tep
+        b = a[int(v['bo']*HZ):int((v['bo']+v['dai'])*HZ)]; b = b[:len(b)//2*2].reshape(-1, 2).mean(1)*32767
+        t, dai = v['t'], v['dai']; H = [(t+i/KHUNG_GIAY, x*.8*v['luc']) for i, x in enumerate(_do_mieng(b))] if len(b) >= 1000 else [(t, 0.)]
+        k = dai/v['uoc']; T = [(t+(x-t)*k, y) for x, y in v['tron'] if x-t <= v['uoc']]
+        v['o_loi'][v['i_loi']] = (t, t+dai+.05, *(tuple(np.array(_moc(q)).T) for q in (H+[(t+dai+.05, 0.)], T+[(t+dai+.05, 0.)])))
+
+    def _noi_ra_tieng(s, nv, o, t, chu, uoc, luc, tron):
+        if not s._giong.chuan_chu(chu): return None      # "..." hay dấu câu trơ trọi: nhân vật im lặng, không có gì để đọc
+        ma = nv.ma[1] if o is nv.xe or not nv.ma[0] else nv.ma[0]
+        giong = s.rieng.get(ma, ma)          # nhân vật tự tạo: đưa cả công thức, bộ giọng tự chọn giọng hợp
+        ds = nv.loi[o.name]
+        v = dict(nv=nv, t=t, chu=chu, giong=giong, toc=1., uoc=uoc, luc=luc, tron=list(tron), o_loi=ds, i_loi=len(ds)-1)
+        try:
+            s._doc_cau(v); v['toc1'] = v['dai']; k = v['dai']/uoc
+            # cảnh được viết theo thời lượng ước tính: chỉnh nhẹ tốc độ đọc cho gần đúng
+            if abs(k-1) > .06: v['toc'] = min(1.2, max(.85, k)); s._doc_cau(v)
+        except Exception as e:
+            s.thieu_tieng = True; s._nhac_loi(f'không đọc được câu "{chu[:40]}", câu này chỉ mấp máy miệng', repr(e)); return None
+        s._loi.append(v); return t+v['dai']
+
+    def khop_loi(s):
+        """Câu nào đọc thật lại dài hơn chỗ dành cho nó thì đọc nhanh hơn trong mức cho phép, và luôn nói ra."""
+        ds = sorted(s._loi, key=lambda v: v['t'])
+        for v in ds:
+            if 'chu' not in v: continue
+            sau = [x['t'] for x in ds if x is not v and x['t'] > v['t']+.35]; het = min([x-.08 for x in sau]+[s.giay-.12]); t = v['t']; cau = f'câu "{v["chu"][:40]}" (giây {t:g})'
+            qua_cuoi = het >= s.giay-.2
+            if t+v['dai'] > het+.03 and v['toc'] < NHANH_NHAT-.005:
+                cu = v['dai'], v['toc']; v['toc'] = min(NHANH_NHAT, v['toc']*min(3., v['dai']/max(.1, het-t))*1.02)
+                try: s._doc_cau(v)
+                except Exception as e: v['toc'] = cu[1]; canh_bao(str(e))
+                if t+v['dai'] <= het+.12: s._nhac_loi(f'{cau} đã được đọc nhanh hơn {round((cu[0]/v["dai"]-1)*100)}% cho kịp {"hết phim" if qua_cuoi else "trước câu sau"}; nên bớt chữ hoặc lùi câu sau')
+            du = t+v['dai']-het
+            if du > .12: s._nhac_loi(f'{cau} đã đọc nhanh hết mức mà vẫn {f"quá phim {du:.1f} giây, sẽ bị cắt cuối" if qua_cuoi else f"chồng lên câu sau {du:.1f} giây"}: bớt chữ, nói sớm hơn hoặc lùi câu sau')
+        for a, b in zip(ds, ds[1:]):
+            if ('chu' in a or 'chu' in b) and b['t'] <= a['t']+.35: s._nhac_loi(f'hai người cùng nói ở giây {b["t"]:g}, nghe sẽ rối')
+
+    # ── vị trí máy quay và xe
+    def _ghi_may(s, o, f, q): s._may_q.setdefault(o.name, {})[f] = (o.location.copy(), q @ Vector((1, 0, 0)))
+
+    def _may_theo_khung(s):
+        """Mỗi khung: (tên máy, chỗ đặt, hướng phải)."""
+        cat = {}; ra = []
+        for f, ten in s._cat_may: cat[f] = ten
+        cat = sorted(cat.items()); i = 0
+        for f in range(s.so_khung+1):
+            while i+1 < len(cat) and cat[i+1][0] <= f: i += 1
+            q = s._may_q[cat[i][1]]; ra.append((cat[i][1], *q[min(max(f, min(q)), max(q))]))
+        return ra
+
+    def _nghe(s, nv, may):
+        """Từng khung: khoảng cách tới máy, lệch trái phải -1..1, tốc độ xe, tốc độ lại gần máy (m/giây)."""
+        P = [nv._vi_tri(f/KHUNG_GIAY)[0]+Vector((0, 0, 1.2)) for f in range(len(may))]
+        d = np.array([(p-m[1]).length for p, m in zip(P, may)]); lech = np.array([(p-m[1]).dot(m[2])/max((p-m[1]).length, .1) for p, m in zip(P, may)])
+        q = np.array([nv._s(f/KHUNG_GIAY) for f in range(-1, len(may)+1)]); v = np.abs(q[2:]-q[:-2])*KHUNG_GIAY/2; v[0] = abs(q[2]-q[1])*KHUNG_GIAY      # trước giây 0 xe chưa chạy
+        gan = np.zeros(len(d)); cung = np.array([a[0] == b[0] for a, b in zip(may, may[1:])]); gan[1:] = np.where(cung, d[1:]-d[:-1], 0)*KHUNG_GIAY
+        return d, lech, v, gan
+
+    # ── kế hoạch âm: chỉ là số liệu, trộn lúc nào cũng được mà không phải dựng lại cảnh
+    def ke_hoach_am(s):
+        """None: cảnh không dùng gì mới, giữ nguyên p.tieng như trước."""
+        loi = [v for v in s._loi if 'chu' in v]
+        if not (s._lop or loi or any(s._tu.values())): return None
+        may = s._may_theo_khung(); nghe = {}; ra = []; tron = lambda a: [round(float(x), 3) for x in a]
+        def cho(nv):
+            if id(nv) not in nghe: nghe[id(nv)] = s._nghe(nv, may)
+            return nghe[id(nv)]
+        def vi_tri(l, nv, noi=False):
+            d, lech, _, _ = cho(nv)
+            if noi: l.update(g=tron(np.clip((9/np.maximum(d, 5))**.4, .65, 1.15)), p=tron(lech*.45))      # lời thoại luôn phải nghe rõ
+            else: l.update(g=tron(np.clip((9/np.maximum(d, 4))**.9, .05, 1.3)), p=tron(lech*.85))
+        def may_no(l, nv):
+            _, _, v, gan = cho(nv); r = 1-np.clip(gan, -40, 40)/343      # lại gần thì cao, ra xa thì trầm
+            if l['ten'] in MAY_CHON: l.update(v=tron(v), may=MAY_CHON[l['ten']] or MAY_XE.get(s._kieu_xe(nv), 'xe_to'))
+            else: l['g'] = tron(np.array(l['g'])*np.clip(.4+.045*v, .4, 1.2)); r = r*np.clip(.75+.036*v, .7, 1.8)
+            l['r'] = tron(r)
+        for l in [*s._lop, *s._them_tu_dong(may, cho)]:
+            l = dict(l); nv = l.pop('nv', None)
+            if nv is not None: vi_tri(l, nv)
+            if l['kieu'] == 'dong_co': may_no(l, nv)
+            ra.append(l)
+        for t, w in s.tieng:
+            v = next((x for x in s._loi if x.get('tep') == w and 'chu' not in x and max(0., x['t']) == t), None); l = dict(kieu='noi', tep=w, t=t, to=1.)
+            if v: vi_tri(l, v['nv'], True); l['den'] = t+v['dai']
+            ra.append(l)
+        for v in loi:
+            l = dict(kieu='noi', t=v['t'], den=v['t']+v['dai'], bo=v['bo'], to=min(1.3, max(.6, .4+.6*v['luc'])), tep=v['tep']); vi_tri(l, v['nv'], True); ra.append(l)
+        return dict(phien_ban=1, giay=s.so_khung/KHUNG_GIAY, lop=ra, tao=s._tao, mon={k: os.path.basename(str(v.get('tep') or k+'.wav')) for k, v in s._mon.items()}, ten={k: str(v.get('ten') or k) for k, v in s._mon.items()})
+
+    def _kieu_xe(s, nv):
+        x = nv.ma[1]; ct = s.rieng.get(x); return ct.get('gia_tri', {}).get('kieu', x) if ct else x
+
+    def _them_tu_dong(s, may, cho):
+        """Động cơ theo tốc độ, phanh, xe vụt qua máy, nền hợp bối cảnh. Cảnh đã tự đặt thứ nào thì thôi thứ đó."""
+        CO = _am_thanh().CO_SAN if any(s._tu.values()) else {}; ra = []
+        gan = lambda dau, t: any(l['ten'].startswith(dau) and abs(l['t']-t) < 1.2 for l in s._lop)
+        if s._tu['nen'] and not any(l['kieu'] == 'nen' and l['nv'] is None for l in s._lop):
+            bc = s.rieng.get(s._bc, {}).get('loai', s._bc) if isinstance(s._bc, str) else None
+            ten = {'rung': 'rung_chim', 'pho': 'pho_xa'}.get(bc)
+            if ten in CO: ra.append(dict(kieu='nen', ten=ten, t=0., den=s.giay, to=.4))
+        for nv in s.nv:
+            d, _, v, g = cho(nv)
+            if s._tu['dong_co'] and v.max() > .3 and not any(l['nv'] is nv and l['kieu'] == 'dong_co' for l in s._lop):
+                ra.append(dict(kieu='dong_co', ten='dong_co', t=0., den=s.giay, to=.7/max(1, len(s.nv))**.5, nv=nv))
+            if s._tu['phanh'] and 'phanh_gap' in CO and len(v) > 6:
+                a = -np.gradient(v)*KHUNG_GIAY; f = 0
+                while f < len(v):
+                    if a[f] > 6 and v[f] > 3:
+                        e = f
+                        while e+1 < len(v) and a[e+1] > 4: e += 1
+                        if e-f >= 5 and not gan('phanh', f/KHUNG_GIAY): ra.append(dict(kieu='am', ten='phanh_gap', t=f/KHUNG_GIAY, den=min(s.giay, e/KHUNG_GIAY+.25), to=float(min(.8, .3+(v[f]-v[e])*.035)), toc=dict(xe_may=1.18, xe_con=1.).get(MAY_XE.get(s._kieu_xe(nv)), .86), lap=False, nv=nv))
+                        f = e+1
+                    else: f += 1
+            if s._tu['vut'] and 'vut_qua' in CO:
+                for f in range(4, len(d)-4):       # gần máy nhất, trong cùng một cú máy, và đang lướt qua chứ không chạy cùng máy
+                    if d[f] < 10 and d[f] == d[f-4:f+5].min() and d[f] < d[f-4] and d[f] < d[f+4] and may[f-4][0] == may[f+4][0] and max(-g[f-4:f+1].min(), g[f:f+5].max()) > 5 and not gan('vut', f/KHUNG_GIAY):
+                        ra.append(dict(kieu='am', ten='vut_qua', t=f/KHUNG_GIAY, den=s.giay, to=float(min(1., .35+v[f]*.03)), toc=1., lap=False, dinh=True, nv=nv)); break
+        return ra
+
+    def lam_tieng(s, thu_muc=None, kh=0):
+        """Trộn mọi âm thành tieng_phim.wav cạnh canh.py rồi đặt p.tieng. Cảnh không dùng gì mới thì không đụng tới."""
+        if s._da_tron: return s.tieng
+        if kh == 0: kh = s.ke_hoach_am()
+        def hong(l, loi, e):
+            s._am_hong.add(os.path.basename(l['tep']) if 'tep' in l else l.get('ten')); s.thieu_tieng |= not isinstance(e, ValueError); s._nhac_loi(loi, repr(e))
+        try:
+            if kh: s._da_tron = True; s.tieng = [(0., tron_tieng(kh, os.path.join(os.path.abspath(thu_muc or os.getcwd()), 'tieng_phim.wav'), hong))]
+        except Exception as e: s.thieu_tieng = True; s._am_hong |= {l['ten'] for l in s._lop}; s._nhac_loi('không ghép được âm thanh vào phim', repr(e))      # hỏng tiếng thì vẫn có hình
+        return s.tieng
+
+
+class Phim(_AmThanh):
     def __init__(s, boi_canh, giay=4):
         s.giay = _so(giay, 'giay')
         if not .1 <= s.giay <= 300: raise ValueError('giay phải từ 0.1 đến 300')
-        canh_moi(); s._xong = False; s.nv = []; s.may = []; s.tieng = []
+        canh_moi(); s._xong = False; s.nv = []; s.may = []; s.tieng = []; s._bat_dau_am(boi_canh)
         c = bo_suu_tap('BOI_CANH'); s.rieng = _mon_rieng(); bc = s.rieng.get(boi_canh) if isinstance(boi_canh, str) else None
         if bc and bc.get('nhom') == 'boi_canh': b = None
         elif boi_canh == 'phong': import phong as b      # nền trơn để chụp ảnh nhân vật
@@ -291,7 +539,7 @@ class Phim:
         else:
             x = tu_tao_nv.xe(r_xe, self.cot) if r_xe else kho_dem.xe(xe, self.cot)
             if cuoi: t = tu_tao_nv.thu(r_cuoi, self.cot, mat_do) if r_cuoi else kho_dem.thu(cuoi, self.cot, mat_do); thu.gan_ngoi(t, x, next(o for o in x.children_recursive if '_GHE' in o.name))
-        n = NhanVat(self, x, t, s, lan, toc_do); n.ten = ' trên '.join(ten) if cuoi else ten; n.xe_cam = la_thu(xe); self.nv.append(n); return n
+        n = NhanVat(self, x, t, s, lan, toc_do); n.ten = ' trên '.join(ten) if cuoi else ten; n.ma = (cuoi, xe); n.xe_cam = la_thu(xe); self.nv.append(n); return n
 
     def _may(s, ten, tieu_cu):
         o = may_quay((0, 0, 0), (0, 1, 0), tieu_cu, ten); s.may.append(o); return o
@@ -322,17 +570,18 @@ class Phim:
     def _khoa(s, o, f):
         o.rotation_mode = 'QUATERNION'; q = o.rotation_euler.to_quaternion()
         if f and o.rotation_quaternion.dot(q) < 0: q.negate()
+        s._ghi_may(o, f, q)
         o.rotation_quaternion = q; o.keyframe_insert('location', frame=f+1); o.keyframe_insert('rotation_quaternion', frame=f+1); o.rotation_mode = 'QUATERNION'
 
     def _cat(s, o, t):
         ds = bpy.context.scene.timeline_markers; f = 1+max(0, round(t*24))
         for m in [m for m in ds if m.frame == f]: ds.remove(m)      # hai máy cùng giây: máy đặt sau thắng
-        m = ds.new(o.name, frame=f); m.camera = o
+        m = ds.new(o.name, frame=f); m.camera = o; s._cat_may.append((f-1, o.name))
 
     def hoan_tat(s):
         """Ghi mọi chuyển động thành keyframe. Gọi sau khi đã đặt xong diễn xuất."""
         if s._xong: return
-        s._xong = True
+        s._xong = True; s.khop_loi()
         if not s.may: s.may_theo(s.nv[0]) if s.nv else s.may_dung(s.ven_duong(10, 2, 2), s.ven_duong(40, 0, 1))
         for n in s.nv: n._chay(s.giay)
         sc = bpy.context.scene; sc.frame_start, sc.frame_end = 1, s.so_khung
@@ -352,6 +601,7 @@ class Phim:
         render(os.path.join(d, 'f_'), rong, cao, mau, 1, s.so_khung)
         thieu = [i for i in range(1, s.so_khung+1) if not os.path.isfile(os.path.join(d, f'f_{i:04d}.png'))]
         if thieu: raise RuntimeError(f'render dừng giữa chừng, còn thiếu {len(thieu)} hình, hãy render lại để làm tiếp')
+        s.lam_tieng(thu_muc)
         ghep(d, d+'_tam.mp4', s.tieng, s.so_khung/KHUNG_GIAY); os.replace(d+'_tam.mp4', d+'.mp4'); return d+'.mp4'
 
 
@@ -372,3 +622,115 @@ def ghep(thu_muc, mp4, tieng=(), giay=None):
     c += ['-c:v', 'libx264', '-crf', '17', '-pix_fmt', 'yuv420p', '-movflags', '+faststart']+(['-t', str(giay)] if giay else [])+[os.path.abspath(mp4)]
     r = subprocess.run(c, cwd=thu_muc, capture_output=True, stdin=subprocess.DEVNULL, **_an())
     if r.returncode: raise RuntimeError('ghép phim thất bại: '+r.stderr.decode('utf8', 'replace').strip()[-300:])
+
+
+# ───────────────────────── bộ trộn âm: không cần cảnh, chỉ cần kế hoạch ─────────────────────────
+HZ = 48000
+DICH = dict(noi=-16., am=-17., nen=-19., nhac=-12., dong_co=-15.)       # độ to (LUFS) khi to=1; nhạc mặc định to=.3 nên nằm dưới lời nói khoảng 8 dB
+TO_HAN = {'tieng_no', 'va_cham', 'sam'}      # tiếng phải nổi hẳn lên: to hơn, và mọi tiếng nền lùi lại nửa giây quanh nó
+NHUONG = dict(am=.4, nen=.45, nhac=.6, dong_co=.55)                    # bớt đi bao nhiêu khi có người nói
+
+
+def _doc_tep(tep):
+    """Tệp tiếng bất kỳ -> (n, 2) float32, 48 kHz."""
+    try:
+        a, hz = _am_thanh().doc_wav(tep)
+        if hz != HZ:
+            from scipy.signal import resample_poly
+            g = math.gcd(hz, HZ); a = resample_poly(a, HZ//g, hz//g, axis=0).astype('f4')
+    except ValueError:
+        r = subprocess.run([tim_ffmpeg(), '-v', 'error', '-i', os.path.abspath(tep), '-vn', '-ac', '2', '-ar', str(HZ), '-f', 'f32le', '-'], capture_output=True, stdin=subprocess.DEVNULL, **_an())
+        a = np.frombuffer(r.stdout[:len(r.stdout)//8*8], '<f4').reshape(-1, 2).copy()
+    if len(a) < 100: raise ValueError(f'tệp âm thanh {os.path.basename(tep)} trống hoặc hỏng')
+    return a
+
+
+def _doi_toc(a, toc):
+    if abs(toc-1) < .01: return a
+    from fractions import Fraction
+    from scipy.signal import resample_poly
+    f = Fraction(toc).limit_denominator(40); return resample_poly(a, f.denominator, f.numerator, axis=0).astype('f4')
+
+
+def _theo_mau(k, i0, n):
+    """Đường theo khung hình -> từng mẫu; làm êm để chuyển máy quay không giật tiếng."""
+    from scipy.ndimage import gaussian_filter1d
+    k = gaussian_filter1d(np.asarray(k, 'f8'), 2.5, mode='nearest'); return np.interp(np.arange(i0, i0+n)*(KHUNG_GIAY/HZ), np.arange(len(k)), k).astype('f4')
+
+
+def tron_tieng(kh, tep, hong=lambda l, loi, e: canh_bao(f'{loi}: {e}')):
+    """Trộn kế hoạch âm thành một WAV 48 kHz stereo dài đúng bằng phim. Trả về đường dẫn."""
+    from scipy.ndimage import gaussian_filter1d, minimum_filter1d, uniform_filter1d
+    A = _am_thanh(); N = round(kh['giay']*HZ); ra = np.zeros((N, 2), 'f4'); d = os.path.dirname(os.path.abspath(tep)); nho, san = {}, set()
+    vong = lambda l, a, x: a if l['ten'] in san else A.lap_muot(a, HZ, x)
+    def to_han(l): ct = kh['tao'].get(l.get('ten')) or A.CO_SAN.get(l.get('ten')) or {}; return l['kieu'] == 'am' and ct.get('loai') == 'tieng_dong' and (ct.get('gia_tri') or {}).get('kieu') in TO_HAN
+    ten_am = lambda l: kh.get('ten', {}).get(l['ten']) or A.CO_SAN.get(l['ten'], {}).get('ten') or l['ten']
+
+    def nguon(l):
+        ten = l.get('ten')
+        if l['kieu'] == 'nhac' and ten not in kh['mon']:      # nhạc app soạn: soạn vừa khít đoạn cần, có đầu có cuối
+            ct = kh['tao'][ten] if ten in kh['tao'] else A.CO_SAN[ten]; dai = l['den']-l['t']
+            if ct['loai'] == 'nhac' and not A.lap_duoc(ct) and 6 <= dai <= 60: l['gon'] = True; return A.tao({**ct, 'gia_tri': {**ct.get('gia_tri', {}), 'dai': dai}}, HZ)
+        if l['kieu'] == 'noi':
+            return _doc_tep(l['tep'])[int(l.get('bo', 0)*HZ):]
+        if ten not in nho:
+            if ten in kh['mon']:
+                f = os.path.join(d, kh['mon'][ten])
+                if not os.path.isfile(f): raise ValueError('không thấy tệp của âm này')
+                nho[ten] = _doc_tep(f)
+            else:
+                ct = kh['tao'][ten] if ten in kh['tao'] else A.CO_SAN[ten]; nho[ten] = np.asarray(A.tao(ct, HZ), 'f4')
+                if A.lap_duoc(ct): san.add(ten)      # đã khép vòng sẵn
+            if nho[ten].ndim != 2 or len(nho[ten]) < 100 or not np.isfinite(nho[ten]).all(): raise ValueError('âm tạo ra bị hỏng')
+        return nho[ten]
+
+    # có người nói: gộp các câu sát nhau để nhạc không nhấp nhô
+    noi = np.zeros(int(kh['giay']*100)+2); q = sorted((l['t'], l.get('den', l['t']+1)) for l in kh['lop'] if l['kieu'] == 'noi'); gop = []
+    for a, b in q:
+        if gop and a-gop[-1][1] < .9: gop[-1][1] = max(b, gop[-1][1])
+        else: gop.append([a, b])
+    for a, b in gop: noi[max(0, int((a-.12)*100)):int((b+.15)*100)+1] = 1
+    noi = np.interp(np.arange(N)*100/HZ, np.arange(len(noi)), gaussian_filter1d(noi, 14)).astype('f4')
+    lui = np.zeros(int(kh['giay']*100)+2)
+    for l in kh['lop']:
+        if to_han(l): i = int(l['t']*100); lui[max(0, i-6):i+55] = max(lui[min(i, len(lui)-1)], .5*min(1., l['to']))
+    lui = np.interp(np.arange(N)*100/HZ, np.arange(len(lui)), gaussian_filter1d(lui, 5)).astype('f4') if lui.any() else None
+
+    for l in kh['lop']:
+        kieu = l['kieu']
+        try: a = A.dong_co_theo(l['v'], 1/KHUNG_GIAY, HZ, l['may']) if 'v' in l else nguon(l)
+        except Exception as e: hong(l, f"không phát được {'lời nói' if kieu == 'noi' else 'âm “'+ten_am(l)+'”'} ở giây {l['t']:g}", e); continue
+        den = min(kh['giay'], l.get('den') or kh['giay']); i0 = max(0, round(l['t']*HZ)); n = min(N, round(den*HZ))-i0
+        he_so = min(16., 10**((DICH[kieu]-A.do_to(a[:n] if kieu in ('noi', 'nhac') else a, HZ))/20))*l['to']      # tệp ngoài to nhỏ thế nào cũng về cùng một cỡ
+        if kieu == 'dong_co':
+            r = _theo_mau(l['r'], i0, n); x = np.cumsum(r, dtype='f8')
+            if 'v' in l: v = a; x = np.minimum(x+i0, len(a)-2); he_so = 10**(3/20)*l['to']      # đã to nhỏ theo tốc độ sẵn
+            else: v = vong(l, a, .35); x %= len(v)
+            j = x.astype('i8'); k = (x-j).astype('f4')[:, None]
+            b = v[j]*(1-k)+v[(j+1) % len(v)]*k; vao = ra_ = .25
+        elif kieu in ('nen', 'nhac'):
+            if len(a) < n: a = np.resize(vong(l, a, .8 if kieu == 'nen' else .03), (n, 2))
+            b = a[:n].copy(); vao, ra_ = (.6, .9) if kieu == 'nen' else (.05 if l['t'] < .05 or 'gon' in l else .3, .3 if 'gon' in l else 1.2)
+        else:
+            a = _doi_toc(a, l.get('toc', 1.))
+            if l.get('dinh'):                      # chỗ to nhất của tiếng rơi đúng giây t
+                e = uniform_filter1d(np.abs(a).max(1), 960); dau = i0-int(e.argmax()); a = a[max(0, -dau):]; i0 = max(0, dau); n = N-i0
+            if l.get('lap') and len(a) < n: a = np.resize(vong(l, a, .08), (n, 2))
+            b = a[:n].copy(); vao, ra_ = .002, .01 if len(b) == len(a) else .08
+        if not len(b): continue
+        n = len(b); g = np.full(n, he_so, 'f4')
+        x = min(n//2, int(vao*HZ)); y = min(n//2, int(ra_*HZ))
+        if x: g[:x] *= np.linspace(0, 1, x)
+        if y: g[-y:] *= np.linspace(1, 0, y)
+        if 'g' in l: g *= _theo_mau(l['g'], i0, n)
+        if kieu in NHUONG: g *= 1-NHUONG[kieu]*noi[i0:i0+n]
+        if to_han(l): g *= 10**(5.5/20)
+        elif lui is not None and kieu in ('nhac', 'nen', 'dong_co'): g *= 1-lui[i0:i0+n]
+        b *= g[:, None]
+        if 'p' in l: c = (_theo_mau(l['p'], i0, n)+1)*(math.pi/4); b[:, 0] *= np.cos(c)*2**.5; b[:, 1] *= np.sin(c)*2**.5
+        ra[i0:i0+n] += b
+    m = min(N, int(.12*HZ)); ra[N-m:] *= np.linspace(1, 0, m, dtype='f4')[:, None]
+    # chống vỡ: nhìn trước, hạ êm quanh chỗ quá to
+    TRAN = .89; g = TRAN/np.maximum(np.abs(ra).max(1), TRAN)
+    if g.min() < 1: w = int(.06*HZ); ra *= uniform_filter1d(minimum_filter1d(g, w+1), w+1)[:, None].astype('f4')
+    A.ghi_wav(tep, np.clip(ra, -TRAN, TRAN), HZ); return tep

@@ -77,7 +77,8 @@ export class Xuong {
   lay(ma) { const c = this.ds.get(ma); if (!c) throw Object.assign(new SaiYeuCau('Không tìm thấy món này.'), { ma: 404 }); return c; }
   danhSach() { return [...this.ds.values()].sort((a, b) => b.luc - a.luc).map((c) => ({ ...c, anh: existsSync(this.d(c.ma, 'anh.png')) })); }
 
-  khoa(ct) { return createHash('sha256').update(JSON.stringify([dauMa(), canhThu(ct), ct.nhom, ct.loai, ct.gia_tri])).digest('hex').slice(0, 24); }
+  /** Đổi giọng nói không đổi hình nên không phải dựng lại ảnh. */
+  khoa(ct) { return createHash('sha256').update(JSON.stringify([dauMa(), canhThu(ct), ct.nhom, ct.loai, { ...ct.gia_tri, giong: undefined }])).digest('hex').slice(0, 24); }
   tepThu(khoa) { return /^[a-f0-9]{24}$/.test(khoa) ? path.join(this.anhThu, `${khoa}.png`) : null; }
 
   /** Mỗi lúc một gợi ý: bấm lại thì việc cũ dừng, việc mới thay chỗ. */

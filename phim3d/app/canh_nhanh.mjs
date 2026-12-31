@@ -1,8 +1,8 @@
 // Dựng cảnh một lần cho máy vẽ nhanh rồi giữ lại: ảnh xem thử, bản nháp và bản 1080p của cùng một canh.py dùng chung.
 import { createHash, randomBytes } from 'node:crypto';
-import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync, utimesSync } from 'node:fs';
+import { copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync, utimesSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
-import { APP, MOI_TRUONG, PHIM3D, envDung, pythonMoiTruong } from './moi_truong.mjs';
+import { APP, MOI_TRUONG, PHIM3D, envDung, pythonMoiTruong, thuMucGiong } from './moi_truong.mjs';
 import { chay, doiTen } from './tien_trinh.mjs';
 
 const KHO_PHIM = path.join(MOI_TRUONG, 'canh_nhanh'), GIU = 3;
@@ -14,16 +14,23 @@ const du = (d) => {
   } catch { return false; }
 };
 
-/** Mọi tệp quyết định hình dựng ra: mã Python và các bảng tùy chọn. */
+/** Giọng đọc đang có trên máy: cài thêm giọng thì cảnh phải dựng lại mới có tiếng nói. */
+function dauGiong() {
+  const g = thuMucGiong(); if (!g) return '';
+  try { return readdirSync(g, { recursive: true }).filter((f) => f.endsWith('.onnx')).sort().map((f) => `${f}|${statSync(path.join(g, f)).size}`).join('\n'); } catch { return ''; }
+}
+
+/** Mọi tệp quyết định hình và tiếng dựng ra: mã Python và các bảng tùy chọn. */
 export function tepMaDung() {
   const nguon = path.join(PHIM3D, 'nguon');
   return [path.join(APP, 'chay_canh.py'), ...readdirSync(nguon).filter((f) => /\.py$|^tuy_chon_.*\.json$/.test(f)).sort().map((f) => path.join(nguon, f))];
 }
 
-/** Đổi khi cảnh, giọng nói, độ dài hoặc bộ dựng hình đổi. */
+/** Đổi khi cảnh, giọng nói, âm thanh, độ dài hoặc bộ dựng hình đổi. tieng_phim.wav là thứ dựng ra nên không tính. */
 export function khoaCanh(canh, dai, cao = 1080) {
   const h = createHash('sha256').update(`1|${dai}|${cao}|`), d = path.dirname(canh);
-  for (const f of [canh, ...readdirSync(d).filter((f) => /^(giong_\d+\.wav|tu_tao\.json)$/.test(f)).sort().map((f) => path.join(d, f)), ...tepMaDung()]) h.update(`${path.basename(f)}\0`).update(readFileSync(f));
+  for (const f of [canh, ...readdirSync(d).filter((f) => /^(giong_\d+\.wav|tu_tao\.json|am_thanh\.json|am_[a-z0-9]{6}\.wav)$/.test(f)).sort().map((f) => path.join(d, f)), ...tepMaDung()]) h.update(`${path.basename(f)}\0`).update(readFileSync(f));
+  if (existsSync(path.join(d, 'am_thanh.json'))) h.update(dauGiong());
   return h.digest('hex').slice(0, 24);
 }
 
@@ -44,15 +51,15 @@ export function docBao(khi) {
   }];
 }
 
-/** Trả về { thuMuc, tieng, nhac, coSan }. chayPy(lệnh, tham số, tùy chọn) để người gọi giữ được tiến trình mà hủy. */
+/** Trả về { thuMuc, tieng, nhac, nhacAm, amKho (mã âm trong kho có trong phim), amQuen, coSan }. chayPy(lệnh, tham số, tùy chọn) để người gọi giữ được tiến trình mà hủy. */
 export async function chuanBiCanh({ canh, dai, rong, cao, bao, kho: KHO = KHO_PHIM, chayPy = (...t) => chay(...t).xong }) {
   // Bộ chuyển cảnh bỏ vật nhỏ hơn một điểm ảnh, nên mọi cỡ tới 1080p dùng chung một bản chuyển cho 1080p.
   if (cao < 1080) { rong = Math.round((rong * 1080) / cao); cao = 1080; }
-  const khoa = khoaCanh(canh, dai, cao), dich = path.join(KHO, khoa);
-  const doc = (coSan) => { const n = new Date(); utimesSync(dich, n, n); don(khoa, KHO); const t = JSON.parse(readFileSync(path.join(dich, 'them.json'), 'utf8')); 
-    // Cảnh có thể dựng từ thư mục của bản nháp: giọng nói lấy trong thư mục việc hiện tại.
-    const tieng = t.tieng.map(([g, f]) => { const o = path.join(path.dirname(canh), path.basename(f.replace(/\\/g, '/'))); return [g, existsSync(o) ? o : f]; });
-    return { thuMuc: dich, tieng, nhac: t.nhac, coSan }; };
+  const khoa = khoaCanh(canh, dai, cao), chinh = path.join(KHO, khoa); let dich = chinh;
+  const doc = (coSan) => { const n = new Date(); utimesSync(dich, n, n); don(path.basename(dich), KHO); const t = JSON.parse(readFileSync(path.join(dich, 'them.json'), 'utf8')); 
+    // Tiếng nằm sẵn trong bản cất này. Cảnh cất từ bản app cũ chưa có thì lấy trong thư mục việc hiện tại.
+    const tieng = t.tieng.map(([g, f]) => { const ten = path.basename(f.replace(/\\/g, '/')); return [g, [path.join(dich, ten), path.join(path.dirname(canh), ten)].find((o) => existsSync(o)) ?? f]; });
+    return { thuMuc: dich, tieng, nhac: t.nhac, nhacAm: t.nhac_am ?? [], amKho: t.am_kho, amQuen: t.am_quen ?? null, coSan }; };
   if (du(dich)) return doc(true);
   const tam = `${dich}.${randomBytes(4).toString('hex')}.dang`; mkdirSync(tam, { recursive: true });
   try {
@@ -60,6 +67,12 @@ export async function chuanBiCanh({ canh, dai, rong, cao, bao, kho: KHO = KHO_PH
     const r = await chayPy(pythonMoiTruong(), [path.join(APP, 'chay_canh.py'), 'nhanh', canh, String(rong), String(cao), String(dai), tam], { cwd: path.dirname(canh), env: envDung(), dong, hanGiay: 900 });
     if (r.ma !== 0) throw Object.assign(new Error(kq.loi ?? (r.hetGio ? 'dựng cảnh quá 15 phút' : r.loi ?? r.duoi.slice(-3).join(' '))), { taiCanh: kq.taiCanh });
     if (!du(tam)) throw new Error('bộ dựng hình không ghi đủ tệp cảnh');
+    // Cất tiếng cùng cảnh: tieng_phim.wav cạnh canh.py bị ghi đè ở lần dựng sau, và mất khi phim gốc bị xóa.
+    const them = path.join(tam, 'them.json'), t = JSON.parse(readFileSync(them, 'utf8'));
+    t.tieng = t.tieng.map(([g, f], i) => { const ten = `tieng_${i + 1}${path.extname(f)}`; copyFileSync(path.resolve(path.dirname(canh), f), path.join(tam, ten)); return [g, ten]; });
+    writeFileSync(them, JSON.stringify(t));
+    // Máy trục trặc nên thiếu tiếng: vẫn dùng cho lần này, nhưng cất dưới tên riêng để lần sau dựng lại chứ không lấy bản câm.
+    if (t.thieu_tieng) dich = path.join(KHO, `${khoa}.thieu.${randomBytes(4).toString('hex')}`);
     // Một lần xem thử chạy song song có thể vừa dựng xong đúng cảnh này: giữ bản đó, có thể đang được đọc.
     if (!du(dich)) { rmSync(dich, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 }); await doiTen(tam, dich); }
   } finally { rmSync(tam, { recursive: true, force: true }); }

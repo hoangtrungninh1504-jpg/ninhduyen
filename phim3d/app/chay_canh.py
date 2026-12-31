@@ -2,18 +2,19 @@
 
     python chay_canh.py xem  <canh.py> <giay xem> <giay phim>        -> xem_thu.png cạnh canh.py
     python chay_canh.py xuat <canh.py> <rong> <cao> <mau> <giay phim> -> phim/f_0001.png..., phim.mp4
-    python chay_canh.py nhanh <canh.py> <rong> <cao> <giay phim> <thu muc> -> canh.json, canh.bin, them.json cho máy vẽ nhanh
+    python chay_canh.py nhanh <canh.py> <rong> <cao> <giay phim> <thu muc> -> canh.json, canh.bin, them.json cho máy vẽ nhanh, tieng_phim.wav cạnh canh.py nếu cảnh có âm thanh
 
 Dòng bắt đầu bằng @@NTV là JSON cho app đọc; các dòng khác là nhật ký của Blender.
 """
 import ast, json, math, os, sys, traceback
+from concurrent.futures import ThreadPoolExecutor
 
 APP = os.path.dirname(os.path.abspath(__file__))
 NGUON = os.path.join(os.path.dirname(APP), 'nguon')
 CHO_NHAP = {'phim': {'Phim', 'Vector', 'CAM_XUC'}, 'math': None, 'random': None}
 CAM_TEN = {'open', 'exec', 'eval', 'compile', '__import__', 'getattr', 'setattr', 'delattr', 'globals', 'locals',
            'vars', 'input', 'breakpoint', '__builtins__', '__loader__', '__spec__', 'help', 'exit', 'quit'}
-APP_TU_GOI = {'xuat', 'anh', 'hoan_tat'}
+APP_TU_GOI = {'xuat', 'anh', 'hoan_tat', 'khop_loi', 'ke_hoach_am', 'lam_tieng', 'nhac_am', 'am_kho', 'thieu_tieng'}
 
 
 class LoiCanh(Exception):
@@ -80,6 +81,13 @@ def nap(tep, giay, nhe=False):
     return p
 
 
+def am_quen(p):
+    """Âm người dùng tự tay chọn từ kho mà cảnh chưa gọi tới; None khi đủ."""
+    co = set(p.am_kho())
+    ds = [f'"{m.get("ten")}" (mã {k})' for k, m in p._mon.items() if m.get('chon') and k not in co]
+    return f'Cảnh chưa dùng âm người dùng tự tay chọn từ kho: {", ".join(ds)}. Đặt đủ các âm này vào chỗ hợp nhất, giữ nguyên phần còn lại' if ds else None
+
+
 def nhac(p, boi_canh_dai):
     """Những lỗi hay gặp mà nhìn một ảnh không thấy được."""
     import bpy
@@ -101,7 +109,8 @@ def nhac(p, boi_canh_dai):
                 ra.append(f'{cho[i][0]} và {cho[j][0]} có lúc chỉ cách nhau {gan:.1f} m, dễ đâm xuyên nhau')
     if not any(int(m.frame) <= 1 for m in bpy.context.scene.timeline_markers):
         ra.append('Không có máy quay nào bắt đầu từ giây 0')
-    return ra
+    p.khop_loi()
+    return ra + [s for s in [am_quen(p)] if s] + p.nhac_am
 
 
 def main(a):
@@ -123,9 +132,12 @@ def main(a):
     elif viec == 'xuat':
         rong, cao, mau, giay = int(a[2]), int(a[3]), int(a[4]), float(a[5])
         p = nap(tep, giay)
+        if os.environ.get('NTV_DOI_AM') == '1' and am_quen(p):      # hỏi trước khi vẽ hàng giờ
+            bao(loi=am_quen(p), tai_canh=True, thieu_am=True)
+            sys.exit(3)
         bao(buoc='render', tong=int(p.giay * 24))
         p.xuat('phim', rong=rong, cao=cao, mau=mau, thu_muc=d)
-        bao(buoc='xong')
+        bao(buoc='xong', nhac_am=p.nhac_am, am_kho=p.am_kho())
     elif viec == 'nhanh':
         rong, cao, giay, ra = int(a[2]), int(a[3]), float(a[4]), os.path.abspath(a[5])
         p = nap(tep, giay, nhe=True)
@@ -136,9 +148,16 @@ def main(a):
         p.hoan_tat()
         bao(buoc='xuat')
         os.makedirs(ra, exist_ok=True)
-        xuat_nhanh.xuat_canh(p, ra, rong, cao, lambda k: bao(xuat=round(float(k), 3)))
+        # trộn tiếng chỉ dùng số liệu nên chạy cùng lúc với việc chuyển cảnh, xem thử ảnh không phải chờ thêm
+        with ThreadPoolExecutor(1) as tho:
+            am = tho.submit(p.lam_tieng, d, p.ke_hoach_am())
+            xuat_nhanh.xuat_canh(p, ra, rong, cao, lambda k: bao(xuat=round(float(k), 3)))
+            tieng = [[t, os.path.abspath(w)] for t, w in am.result()]
+        for s in p.nhac_am:
+            if s not in loi_nhac:
+                loi_nhac.append(s)
         with open(os.path.join(ra, 'them.json'), 'w', encoding='utf-8') as f:
-            json.dump({'tieng': [[t, os.path.abspath(w)] for t, w in p.tieng], 'nhac': loi_nhac, 'dai_bin': os.path.getsize(os.path.join(ra, 'canh.bin'))}, f, ensure_ascii=False)
+            json.dump({'tieng': tieng, 'nhac': loi_nhac, 'nhac_am': p.nhac_am, 'am_kho': p.am_kho(), 'am_quen': am_quen(p), 'thieu_tieng': p.thieu_tieng, 'dai_bin': os.path.getsize(os.path.join(ra, 'canh.bin'))}, f, ensure_ascii=False)
         bao(buoc='xong')
     else:
         raise LoiCanh('Lệnh không hợp lệ')

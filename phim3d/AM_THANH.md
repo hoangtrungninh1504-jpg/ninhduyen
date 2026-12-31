@@ -26,3 +26,21 @@ Người dùng cần: (1) kho âm thanh trong app, bỏ tệp ngoài vào; (2) t
 ## App
 - Kho ở `kho_am/<am_xxxxxx>/{am.json,am.wav}` (NTV_KHO_AM). `app/am_thanh.mjs`: lớp KhoAm (nhập tệp ngoài mọi định dạng qua ffmpeg đi kèm, tạo từ công thức, nhờ Claude tả thành công thức, đổi tên, xóa, nghe).
 - Trang "Âm thanh" và ô chọn âm, bật tắt giọng đọc, bật tắt tiếng tự động trong "Làm phim".
+
+## Yêu cầu người dùng nói rõ thêm (bắt buộc, ưu tiên hơn chỗ nào khác ở trên)
+Hai phần tách riêng, nhìn vào app là thấy hai phần:
+1. **Công cụ tạo âm thanh.** Khi kể cảnh phim, người dùng viết luôn âm muốn có: "kèm tiếng ô tô chạy, tiếng bíp còi, tiếng nổ, tiếng động cơ, tiếng hành động...". Claude tự tạo và đặt đúng giây xảy ra trong hình (xe tăng tốc thì động cơ rú theo, phanh thì két, xe vụt qua thì tiếng vụt), không cần chọn gì trong kho. Trong trang "Âm thanh" có mục "Tạo âm thanh" để tạo lẻ một tiếng, nghe rồi lưu vào kho.
+2. **Kho âm thanh.** Bỏ tệp ngoài vào sẵn; lời kể gọi tên tệp nào thì phim dùng đúng tệp đó.
+Lời nhắc gửi Claude phải tách hai trường hợp này: có tên trong kho thì dùng mã kho, không có thì tạo. Khi soi: thử ít nhất 10 câu kể có xin âm khác nhau và xem âm có đúng loại, đúng giây.
+
+## Gọi tên, thiếu tiếng, âm bị quên
+- `amGoiTen()` trong `app/kho.mjs` dò tên âm trong lời kể: bỏ qua khác biệt có dấu hay không dấu, `_`, `-`, dấu cách. Tên một tiếng hoặc toàn số chỉ nhận khi rõ là nói về âm (sau "tiếng", "âm", "tệp"..., trong ngoặc kép, có đuôi tệp, hoặc "trong kho"). Trả về `dung`, `gan` (tên gần giống, Claude tự xét) và `thieu`. Trang Làm phim hiện kết quả ngay dưới ô kể chuyện qua `/api/am-thanh/goi-ten`.
+- Trong `am_thanh.json` mỗi âm có thể kèm `chon` (tự tay chọn), `goi` (gọi đúng tên) hoặc `gan`. `p.am_kho()` cho biết âm nào thật sự có trong phim. Thiếu âm `chon`: app nhờ Claude sửa một lần; vẫn thiếu thì phim vẫn ra và báo "Chưa đưa được ... vào phim".
+- `p.thieu_tieng`: máy trục trặc nên phim thiếu tiếng. Cảnh đó chỉ dùng cho lần này, lần sau dựng lại. Lỗi kỹ thuật chỉ vào nhật ký, dòng `CHI TIẾT ÂM THANH:`.
+- Tệp nhập vào được cắt khoảng lặng hai đầu, để đặt ở giây nào thì vang đúng giây đó. Mọi định dạng nghĩa là: MP3, WAV, M4A/MP4, OGG, OPUS, FLAC, AAC, AIFF, WMA, AMR, WEBM, MKV.
+- `tieng_no`, `va_cham`, `sam` tự to hơn 5,5 dB và làm nhạc, nền, tiếng máy lùi 6 dB trong nửa giây.
+
+## Bộ giọng đọc và kiểm tra
+- `nguon/giong_can.json`: các tệp bộ giọng bắt buộc phải có, dùng chung cho Python và app. Thiếu một tệp thì coi như chưa có giọng.
+- `app/tai_giong.py`: tải và đối chiếu bộ giọng. Bản đầy đủ để ở `bo_chay/giong`; bản nhẹ tải về `.moi_truong/giong` khi bấm Cài đặt. `thuMucGiong()` trong `app/moi_truong.mjs` chọn chỗ và báo cho Python qua NTV_GIONG.
+- `node app/test/ci/thu_may.mjs am_thanh`: tạo âm, nhập mp3, đọc tiếng Việt, làm phim 4 giây bằng cả hai cách vẽ rồi đo lại tiếng trong phim. Chạy trên cả Windows và Linux ở GitHub.

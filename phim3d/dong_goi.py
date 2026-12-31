@@ -3,7 +3,7 @@
 
     python dong_goi.py [--ra <tệp .zip>]                    gói nhẹ, app tự tải phần còn thiếu
     python dong_goi.py --bo_chay <thư mục> [--ra <tệp .zip>]  gói đầy đủ cho Windows, kèm Node, Python,
-                                                            Blender, ffmpeg do gop_bo_chay.py tạo ra
+                                                            Blender, ffmpeg, giọng đọc do gop_bo_chay.py tạo ra
 
 Thêm --dung_san <python có bpy> để dựng sẵn bối cảnh và nhân vật vào .kho_dem/, lần làm phim đầu tiên trên
 máy người dùng khỏi phải dựng lại từ đầu.
@@ -29,17 +29,28 @@ THU_MUC = ["app", "nguon", "anh"]
 BAT_BUOC = [
     BAT, "DOC_TRUOC.txt",
     "app/server.mjs", "app/viec.mjs", "app/claude.mjs", "app/kho.mjs", "app/moi_truong.mjs",
-    "app/tien_trinh.mjs", "app/xem_thu.mjs", "app/ve_nhanh.mjs", "app/canh_nhanh.mjs", "app/tu_tao.mjs", "app/chay_canh.py", "app/thu_eevee.py",
+    "app/tien_trinh.mjs", "app/xem_thu.mjs", "app/ve_nhanh.mjs", "app/canh_nhanh.mjs", "app/tu_tao.mjs", "app/am_thanh.mjs", "app/chay_canh.py", "app/thu_eevee.py", "app/tai_giong.py",
     "app/HUONG_DAN_CLAUDE.md", "app/chay.sh",
     "app/web/index.html", "app/web/app.js", "app/web/app.css", "app/web/logo.png",
     "app/web3d/ve.html", "app/web3d/ve.js", "nguon/xuat_nhanh.py",
     "nguon/chung.py", "nguon/thu.py", "nguon/phim.py", "nguon/duong_rung.py",
     "nguon/thanh_pho.py", "nguon/xe_song.py", "nguon/kho_dem.py", "nguon/phong.py",
     "nguon/tu_tao_nv.py", "nguon/tu_tao_bc.py", "nguon/tuy_chon_nv.json", "nguon/tuy_chon_bc.json",
+    "nguon/am_thanh.py", "nguon/giong_noi.py", "nguon/giong_can.json", "nguon/tuy_chon_am.json",
     "anh/ho.png", "anh/te.png",
 ]
-BO_CHAY_BAT_BUOC = ["bo_chay/node/node.exe", "bo_chay/python/python.exe", "bo_chay/ffmpeg/ffmpeg.exe"]
-BO_THU_MUC = {"du_an", "tu_tao", "phim", "__pycache__", "node_modules", "cache", "tmp", "temp",
+BO_CHAY_BAT_BUOC = ["bo_chay/node/node.exe", "bo_chay/python/python.exe", "bo_chay/ffmpeg/ffmpeg.exe",
+                    # bắt buộc theo giấy phép GPL: phải đi cùng gói
+                    "bo_chay/ffmpeg/giay_phep/GPL-3.0.txt", "bo_chay/ffmpeg/giay_phep/DOC_GIAY_PHEP.txt",
+                    "bo_chay/python/giay_phep_blender/GPL-3.0.txt", "bo_chay/python/giay_phep_blender/DOC_GIAY_PHEP.txt",
+                    *("bo_chay/giong/" + t for t in (
+                        "piper.exe", "espeak-ng.dll", "onnxruntime.dll", "piper_phonemize.dll",
+                        "msvcp140.dll", "vcruntime140.dll", "vcruntime140_1.dll",
+                        "vi_VN-vais1000-medium.onnx", "vi_VN-vais1000-medium.onnx.json",
+                        "espeak-ng-data/vi_dict", "espeak-ng-data/phontab",
+                        # bắt buộc theo giấy phép: phải đi cùng gói
+                        "giay_phep/DOC_GIAY_PHEP.txt", "giay_phep/piper.txt", "giay_phep/onnxruntime.txt", "giay_phep/espeak-ng-COPYING.txt"))]
+BO_THU_MUC = {"du_an", "tu_tao", "kho_am", "phim", "__pycache__", "node_modules", "cache", "tmp", "temp",
               "tam", "test", "tests", "test-results", "coverage", "venv"}
 BO_DUOI = {".blend", ".pyc", ".pyo", ".log", ".tmp", ".bak", ".zip", ".mp4", ".part"}
 DUOI_CHU = {".py", ".mjs", ".cjs", ".js", ".json", ".html", ".css", ".txt", ".md", ".bat",

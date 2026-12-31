@@ -20,7 +20,7 @@ env:
 jobs:
   windows:
     runs-on: windows-latest
-    timeout-minutes: 45
+    timeout-minutes: 70
     defaults:
       run:
         shell: pwsh
@@ -41,7 +41,7 @@ jobs:
           $env:PATH = "$env:SystemRoot\System32;$env:SystemRoot"
           if (Get-Command node, python, ffmpeg -ErrorAction SilentlyContinue) { throw 'PATH vẫn còn node, python hoặc ffmpeg của máy' }
           $env:PATH = "$PWD\bo_chay\python;$PWD\bo_chay\ffmpeg;$env:PATH"   # bài thử gọi python và ffmpeg theo tên
-          .\bo_chay\node\node.exe --import ./app/test/ci/vo_mjs.mjs --test --test-reporter=spec app/test/app.test.mjs app/test/ve_nhanh.test.mjs app/test/tu_tao.test.mjs
+          .\bo_chay\node\node.exe --import ./app/test/ci/vo_mjs.mjs --test --test-reporter=spec app/test/app.test.mjs app/test/ve_nhanh.test.mjs app/test/tu_tao.test.mjs app/test/am_thanh.test.mjs
           exit $LASTEXITCODE
       - name: Nạp bpy
         if: ${{ !cancelled() }}
@@ -92,6 +92,17 @@ jobs:
           Set-Location "$env:RUNNER_TEMP\Phim hoạt hình của Thủy"
           .\bo_chay\node\node.exe app/test/ci/thu_may.mjs tu_tao $env:KET_QUA
           exit $LASTEXITCODE
+      - name: Tạo âm, nhập mp3, đọc tiếng Việt rồi làm phim có tiếng, từ thư mục có dấu
+        if: ${{ !cancelled() && steps.chep.outcome == 'success' }}
+        timeout-minutes: 20
+        run: |
+          $env:PATH = "$env:SystemRoot\System32;$env:SystemRoot"
+          $edge = "${env:ProgramFiles(x86)}\Microsoft\Edge\Application\msedge.exe"
+          if (-not (Test-Path $edge)) { throw 'Máy thử không có Microsoft Edge' }
+          $env:NTV_TRINH_DUYET = $edge
+          Set-Location "$env:RUNNER_TEMP\Phim hoạt hình của Thủy"
+          .\bo_chay\node\node.exe app/test/ci/thu_may.mjs am_thanh $env:KET_QUA
+          exit $LASTEXITCODE
       - name: Mở NTVRenderVideoGame.bat từ thư mục có dấu
         if: ${{ !cancelled() && steps.chep.outcome == 'success' }}
         run: |
@@ -112,7 +123,7 @@ jobs:
 
   ubuntu:
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 70
     defaults:
       run:
         working-directory: phim3d
@@ -134,18 +145,21 @@ jobs:
           "$RUNNER_TEMP/v/bin/pip" install -q bpy==5.3.1 numpy scipy scikit-image pillow
           echo "NTV_PYTHON=$RUNNER_TEMP/v/bin/python" >> "$GITHUB_ENV"
       - name: Bài thử của máy vẽ nhanh
-        run: node --test --test-reporter=spec app/test/ve_nhanh.test.mjs app/test/tu_tao.test.mjs
+        run: node --test --test-reporter=spec app/test/ve_nhanh.test.mjs app/test/tu_tao.test.mjs app/test/am_thanh.test.mjs
       - name: Nạp bpy
         run: node app/test/ci/thu_may.mjs bpy
       - name: Dựng khung hình 320x180
         run: node app/test/ci/thu_may.mjs khung "$GITHUB_WORKSPACE/ket_qua"
-      - name: Dựng phim mp4 và mở app từ thư mục có dấu
+      - name: Tải giọng đọc tiếng Việt
+        run: python app/tai_giong.py linux bo_chay/giong
+      - name: Dựng phim mp4, làm phim có tiếng và mở app từ thư mục có dấu
         run: |
           node app/test/ci/thu_may.mjs chep "$RUNNER_TEMP/Phim hoạt hình của Thủy"
           cd "$RUNNER_TEMP/Phim hoạt hình của Thủy"
           node app/test/ci/thu_may.mjs phim "$GITHUB_WORKSPACE/ket_qua"
           node app/test/ci/thu_may.mjs nhanh "$GITHUB_WORKSPACE/ket_qua"
           node app/test/ci/thu_may.mjs tu_tao "$GITHUB_WORKSPACE/ket_qua"
+          node app/test/ci/thu_may.mjs am_thanh "$GITHUB_WORKSPACE/ket_qua"
           node app/test/ci/thu_may.mjs mo
       - uses: actions/upload-artifact@v4
         if: ${{ !cancelled() }}
@@ -167,6 +181,16 @@ jobs:
           python gop_bo_chay.py "$RUNNER_TEMP/bo_chay" "$RUNNER_TEMP/tam"
           python dong_goi.py --bo_chay "$RUNNER_TEMP/bo_chay" --ra "$RUNNER_TEMP/day-du.zip"
           unzip -q "$RUNNER_TEMP/day-du.zip" -d "$RUNNER_TEMP/goi"
+      # Blender, ffmpeg, espeak-ng theo giấy phép GPLv3: để mã nguồn đúng bản đang dùng cạnh gói cài.
+      - name: Mã nguồn các phần theo GPL
+        working-directory: phim3d
+        run: python gop_bo_chay.py --ma_nguon "$RUNNER_TEMP/bo_chay" "$RUNNER_TEMP/ma_nguon"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ma-nguon-gpl
+          path: ${{ runner.temp }}/ma_nguon
+          if-no-files-found: error
+          retention-days: 90
       - uses: actions/upload-artifact@v4
         with:
           name: NTVRenderVideoGame-Windows

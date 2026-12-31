@@ -1,0 +1,5 @@
+{
+ "chung": ["vi_VN-vais1000-medium.onnx", "vi_VN-vais1000-medium.onnx.json", "espeak-ng-data/phontab", "espeak-ng-data/phondata", "espeak-ng-data/phonindex", "espeak-ng-data/intonations", "espeak-ng-data/vi_dict", "espeak-ng-data/en_dict", "espeak-ng-data/lang/aav/vi", "espeak-ng-data/lang/gmw/en"],
+ "windows": ["piper.exe", "espeak-ng.dll", "onnxruntime.dll", "piper_phonemize.dll"],
+ "linux": ["piper", "libespeak-ng.so.1", "libonnxruntime.so.1.14.1", "libpiper_phonemize.so.1"]
+}
