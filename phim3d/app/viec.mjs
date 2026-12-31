@@ -1,0 +1,236 @@
+// Hàng đợi: mỗi lần một việc. Claude viết canh.py, sau đó app tự render; dừng giữa chừng thì làm tiếp được.
+import { createHash, randomBytes } from 'node:crypto';
+import { copyFileSync, existsSync, mkdirSync, openSync, readSync, closeSync, fstatSync, readFileSync, readdirSync, renameSync, rmSync, writeFileSync } from 'node:fs';
+import path from 'node:path';
+import { chay, hoi } from './tien_trinh.mjs';
+import { docSuKien, giaiThichLoi, thamSoClaude, timClaude } from './claude.mjs';
+import { APP, DU_AN, PHIM3D, envClaude, envDung, mayVe, pythonMoiTruong } from './moi_truong.mjs';
+import { CHAT_LUONG, SaiYeuCau, docSua, docTen, docYeuCau, loiNhac, tieuDe } from './kho.mjs';
+
+export const MA = /^[a-z0-9]{6,40}$/;
+const DANG = new Set(['claude', 'render']);
+const FPS = 24;
+
+const anhDu = (f) => { // PNG bị cắt ngang khi tắt máy thì không có khối IEND ở cuối
+  let h;
+  try {
+    h = openSync(f, 'r'); const n = fstatSync(h).size; if (n < 60) return false;
+    const b = Buffer.alloc(12); readSync(h, b, 0, 12, n - 12); return b.toString('latin1', 4, 8) === 'IEND';
+  } catch { return false; } finally { if (h !== undefined) closeSync(h); }
+};
+
+/** Thời gian còn lại tính từ những khung vừa dựng xong ở lượt này; chưa đủ 2 khung thì chưa đoán. */
+export function conLai(moc, conKhung) {
+  const m = moc.slice(-13);
+  return m.length < 2 ? null : Math.round(((m.at(-1) - m[0]) / (m.length - 1) / 1000) * conKhung);
+}
+
+export class HangDoi {
+  constructor({ thuMuc = DU_AN, claude = timClaude } = {}) {
+    this.goc = thuMuc; this.timClaude = claude; this.ds = new Map(); this.dang = null; this.help = null; this.tatHan = false;
+    mkdirSync(thuMuc, { recursive: true });
+    for (const id of readdirSync(thuMuc)) {
+      if (!MA.test(id)) continue;
+      try {
+        const v = JSON.parse(readFileSync(path.join(thuMuc, id, 'viec.json'), 'utf8'));
+        if (v.id !== id) continue;
+        if (DANG.has(v.trang_thai)) Object.assign(v, { trang_thai: 'gian_doan', buoc: 'App đã tắt khi đang làm. Bấm Làm tiếp để chạy tiếp từ chỗ dở.' });
+        this.ds.set(id, v);
+      } catch { /* thư mục lạ hoặc hỏng: bỏ qua, không xóa */ }
+    }
+  }
+
+  d(id, ...ten) { return path.join(this.goc, id, ...ten); }
+
+  luu(v) {
+    const f = this.d(v.id, 'viec.json');
+    writeFileSync(`${f}.tam`, JSON.stringify(v, null, 1)); renameSync(`${f}.tam`, f);
+  }
+
+  lay(id) { const v = MA.test(id) && this.ds.get(id); if (!v) throw Object.assign(new SaiYeuCau('Không tìm thấy phim này.'), { ma: 404 }); return v; }
+
+  danhSach() {
+    const cho = [...this.ds.values()].filter((v) => v.trang_thai === 'cho').sort((a, b) => a.xep_luc - b.xep_luc).map((v) => v.id);
+    return [...this.ds.values()].sort((a, b) => b.tao_luc - a.tao_luc).map(({ phien, canh_xong, dau_goc, ...v }) => ({ ...v, cho_thu: cho.indexOf(v.id) + 1 || undefined, co_canh: existsSync(this.d(v.id, 'canh.py')), co_bia: this.bia(v.id) !== null }));
+  }
+
+  bia(id) { return ['bia.png', 'xem_thu.png'].map((f) => this.d(id, f)).find((f) => existsSync(f)) ?? null; }
+
+  them(v, chuanBi) {
+    const n = new Date(), hai = (x) => String(x).padStart(2, '0');
+    v.id = `${n.getFullYear()}${hai(n.getMonth() + 1)}${hai(n.getDate())}${hai(n.getHours())}${hai(n.getMinutes())}${hai(n.getSeconds())}${randomBytes(3).toString('hex')}`;
+    Object.assign(v, { trang_thai: 'cho', buoc: 'Đang chờ tới lượt', tao_luc: Date.now(), xep_luc: Date.now() });
+    mkdirSync(this.d(v.id), { recursive: true });
+    chuanBi(v);
+    this.luu(v); this.ds.set(v.id, v); this.keTiep();
+    return v;
+  }
+
+  tao(d) {
+    const { yc, giong } = docYeuCau(d);
+    return this.them({ ...yc, tieu_de: tieuDe(yc.prompt) }, (v) => { for (const g of giong) writeFileSync(this.d(v.id, g.tep), g.b); });
+  }
+
+  /** Bản mới nối tiếp từ cảnh đã có; bản cũ giữ nguyên trong thư viện. */
+  noiTiep(id, doi) {
+    const c = this.lay(id);
+    if (['cho', 'claude'].includes(c.trang_thai)) throw new SaiYeuCau('Chờ Claude viết xong cảnh này đã.');
+    if (!existsSync(this.d(id, 'canh.py'))) throw new SaiYeuCau('Phim này chưa có cảnh để dùng lại.');
+    const { prompt, boi_canh, dai, nhan_vat, loi_thoai, phien } = c;
+    return this.them({ prompt, boi_canh, dai, nhan_vat, loi_thoai, phien, chat_luong: c.chat_luong, goc: id, dau_goc: this.dauVanTay(this.d(id, 'canh.py')), ...doi }, (v) => {
+      for (const f of ['canh.py', 'xem_thu.png', ...loi_thoai.map((t) => t.tep).filter(Boolean)]) if (existsSync(this.d(id, f))) copyFileSync(this.d(id, f), this.d(v.id, f));
+    });
+  }
+
+  sua(id, d) {
+    const yeu_cau = docSua(d?.yeu_cau);
+    return this.noiTiep(id, { yeu_cau, tieu_de: tieuDe(`${this.lay(id).tieu_de.replace(/ \(sửa.*$/, '')} (sửa: ${yeu_cau})`), ...(Object.hasOwn(CHAT_LUONG, d?.chat_luong) ? { chat_luong: d.chat_luong } : {}) });
+  }
+
+  banDep(id) { const v = this.lay(id); return this.noiTiep(id, { chat_luong: 'dep', canh_xong: true, ghi_chu: v.ghi_chu, tieu_de: tieuDe(`${v.tieu_de} (bản đẹp)`) }); }
+
+  lamLai(id) {
+    const v = this.lay(id);
+    if (!['loi', 'huy', 'gian_doan'].includes(v.trang_thai)) throw new SaiYeuCau('Phim này không cần làm lại.');
+    Object.assign(v, { trang_thai: 'cho', buoc: 'Đang chờ tới lượt', xep_luc: Date.now(), loi: undefined, con_lai: undefined });
+    this.luu(v); this.keTiep(); return v;
+  }
+
+  huy(id) {
+    const v = this.lay(id);
+    if (v.trang_thai === 'cho') { Object.assign(v, { trang_thai: 'huy', buoc: 'Đã hủy' }); this.luu(v); }
+    else if (this.dang?.v === v) { this.dang.huy = true; v.buoc = 'Đang dừng'; this.dang.t?.huy(); }
+    else throw new SaiYeuCau('Phim này không chạy.');
+    return v;
+  }
+
+  doiTen(id, ten) { const v = this.lay(id); v.tieu_de = docTen(ten); this.luu(v); return v; }
+
+  xoa(id) {
+    const v = this.lay(id);
+    if (this.dang?.v === v) throw new SaiYeuCau('Phim đang được làm, hãy hủy trước khi xóa.');
+    rmSync(this.d(id), { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
+    this.ds.delete(id);
+  }
+
+  kichBan(id) {
+    const v = this.lay(id), f = this.d(id, 'canh.py');
+    if (!existsSync(f)) throw Object.assign(new SaiYeuCau('Claude chưa viết xong cảnh này.'), { ma: 404 });
+    return { ma: readFileSync(f, 'utf8'), ghi_chu: v.ghi_chu ?? '', prompt: v.prompt, yeu_cau: v.yeu_cau ?? '' };
+  }
+
+  keTiep() {
+    if (this.dang || this.tatHan) return;
+    const v = [...this.ds.values()].filter((x) => x.trang_thai === 'cho').sort((a, b) => a.xep_luc - b.xep_luc)[0];
+    if (!v) return;
+    const lan = this.dang = { v, huy: false, t: null };
+    this.lam(v, lan).then(
+      () => Object.assign(v, { trang_thai: 'xong', buoc: 'Xong', xong_luc: Date.now(), con_lai: undefined }),
+      (e) => {
+        if (this.tatHan) Object.assign(v, { trang_thai: 'gian_doan', buoc: 'App đã tắt khi đang làm. Bấm Làm tiếp để chạy tiếp từ chỗ dở.' });
+        else if (lan.huy) Object.assign(v, { trang_thai: 'huy', buoc: 'Đã hủy' });
+        else Object.assign(v, { trang_thai: 'loi', buoc: 'Có lỗi', loi: e.message });
+        v.con_lai = undefined;
+      },
+    ).then(() => { this.luu(v); }).catch((e) => console.error('Không ghi được trạng thái:', e.message)).finally(() => { this.dang = null; this.keTiep(); });
+  }
+
+  /** Chạy một tiến trình thuộc việc đang làm để nút Hủy dừng được nó. */
+  async chayCho(lan, ...ts) {
+    if (lan.huy || this.tatHan) throw new Error('Đã hủy');
+    lan.t = chay(...ts);
+    const kq = await lan.t.xong; lan.t = null;
+    if (lan.huy || this.tatHan) throw new Error('Đã hủy');
+    return kq;
+  }
+
+  async lam(v, lan) {
+    v.bat_dau = Date.now();
+    if (!existsSync(pythonMoiTruong())) throw new Error('Bộ dựng hình chưa được cài. Mở mục Cài đặt, bấm Cài đặt rồi quay lại bấm Làm lại.');
+    if (!v.canh_xong) await this.vietCanh(v, lan);
+    try { await this.render(v, lan); } catch (e) {
+      if (!e.taiCanh || lan.huy || this.tatHan) throw e;
+      v.canh_xong = false;                        // cảnh có lỗi: nhờ Claude sửa đúng một lần
+      await this.vietCanh(v, lan, e.message);
+      await this.render(v, lan);
+    }
+  }
+
+  async vietCanh(v, lan, loi) {
+    Object.assign(v, { trang_thai: 'claude', buoc: loi ? 'Cảnh có lỗi, đang nhờ Claude sửa' : 'Đang gọi Claude', khung: undefined, tong: undefined });
+    this.luu(v);
+    const c = this.timClaude();
+    if (!c) throw new Error('Chưa thấy Claude Code trên máy này. Mở mục Cài đặt để xem cách cài.');
+    this.help ??= (await hoi(c.lenh, [...c.truoc, '--help'], { env: envClaude() })).ra;
+    const canh = this.d(v.id, 'canh.py'), dauCu = loi ? this.dauVanTay(canh) : v.dau_goc;
+    const goi = async (phien) => {
+      let kq = null, moi = null;
+      const r = await this.chayCho(lan, c.lenh, [...c.truoc, ...thamSoClaude(v.id, { phien, help: this.help })], {
+        cwd: PHIM3D, env: envClaude(), vao: loiNhac(v, { loi }), hanGiay: 3600,
+        dong: (d, tu) => {
+          const e = tu === 'ra' && docSuKien(d);
+          if (!e) return;
+          if (e.phien) moi = e.phien;
+          if (e.buoc && !lan.huy) v.buoc = e.buoc;
+          if (e.ketQua) kq = e.ketQua;
+        },
+      });
+      return { r, kq, moi };
+    };
+    let { r, kq, moi } = await goi(v.phien);
+    // Phiên cũ có thể đã bị dọn khỏi máy: cảnh vẫn còn trong tệp nên mở phiên mới làm tiếp.
+    if (v.phien && !(kq && !kq.loi) && /no conversation found|session id/i.test(`${kq?.chu ?? ''} ${r.duoi.join(' ')}`)) ({ r, kq, moi } = await goi(null));
+    if (moi) v.phien = moi;
+    if (r.hetGio) throw new Error('Claude làm quá một giờ chưa xong nên app đã dừng. Thử rút gọn yêu cầu rồi bấm Làm lại.');
+    if (!kq || kq.loi || r.ma !== 0) throw new Error(giaiThichLoi(kq?.chu || r.loi || r.duoi.filter((d) => !d.startsWith('{')).slice(-3).join(' ')));
+    v.ghi_chu = kq.chu.slice(0, 3000);
+    if (!existsSync(canh)) throw new Error(`Claude chưa viết được cảnh. Claude trả lời: ${v.ghi_chu.slice(0, 500)}`);
+    if (dauCu && this.dauVanTay(canh) === dauCu) throw new Error(`Claude chưa sửa gì trong cảnh. Claude trả lời: ${v.ghi_chu.slice(0, 500)}`);
+    v.canh_xong = true;
+    this.luu(v);
+  }
+
+  dauVanTay(f) { try { return createHash('sha256').update(readFileSync(f)).digest('hex'); } catch { return null; } }
+
+  async render(v, lan) {
+    const q = process.env.NTV_DO_PHAN_GIAI?.split('x').map(Number) ?? [CHAT_LUONG[v.chat_luong].rong, CHAT_LUONG[v.chat_luong].cao, CHAT_LUONG[v.chat_luong].mau];
+    const canh = this.d(v.id, 'canh.py'), kho = this.d(v.id, 'phim'), tong = v.dai * FPS;
+    Object.assign(v, { trang_thai: 'render', buoc: 'Đang dựng nhân vật và bối cảnh', tong, khung: 0, may: mayVe() ?? 'CYCLES' });
+    this.luu(v);
+    // Chỉ dùng lại khung cũ khi cảnh, cỡ hình và kiểu dựng không đổi.
+    const dau = [this.dauVanTay(canh), q.join('x'), v.may].join(' '), tepDau = this.d(v.id, 'khung.txt');
+    if (!existsSync(tepDau) || readFileSync(tepDau, 'utf8') !== dau) { rmSync(kho, { recursive: true, force: true }); writeFileSync(tepDau, dau); }
+    mkdirSync(kho, { recursive: true });
+    const khung = () => readdirSync(kho).filter((f) => /^f_\d{4}\.png$/.test(f));
+    for (const f of khung()) if (!anhDu(path.join(kho, f))) rmSync(path.join(kho, f), { force: true });
+    v.khung = khung().length;
+    const moc = [];
+    let loi = null, taiCanh = false, dangGhep = false;
+    const dem = setInterval(() => {
+      try {
+        const n = khung().length;
+        if (n > v.khung) { v.khung = n; moc.push(Date.now()); v.con_lai = conLai(moc, tong - n) ?? undefined; if (moc.length > 1) v.giay_khung = +((moc.at(-1) - moc[0]) / (moc.length - 1) / 1000).toFixed(2); }
+        if (n >= tong && !dangGhep) { dangGhep = true; v.buoc = 'Đang ghép video'; v.con_lai = undefined; }
+      } catch { /* thư mục đang đổi */ }
+    }, 400);
+    try {
+      const r = await this.chayCho(lan, pythonMoiTruong(), [path.join(APP, 'chay_canh.py'), 'xuat', canh, ...q.map(String), String(v.dai)], {
+        cwd: this.d(v.id), env: envDung(),
+        dong: (d) => {
+          if (!d.startsWith('@@NTV ')) return;
+          let e; try { e = JSON.parse(d.slice(6)); } catch { return; }
+          if (e.loi) { loi = e.loi; taiCanh = e.tai_canh === true; }
+          if (e.buoc === 'render' && !lan.huy) v.buoc = 'Đang vẽ từng khung hình';
+        },
+      });
+      if (r.ma !== 0) throw Object.assign(new Error(loi && taiCanh ? loi : `Không dựng được phim: ${loi ?? r.loi ?? r.duoi.slice(-3).join(' ')}`), { taiCanh });
+    } finally { clearInterval(dem); }
+    const ds = khung().sort();
+    v.khung = ds.length;
+    if (ds.length < tong || !existsSync(this.d(v.id, 'phim.mp4'))) throw new Error(`Mới dựng được ${ds.length}/${tong} khung. Bấm Làm lại để dựng nốt.`);
+    copyFileSync(path.join(kho, ds[ds.length >> 1]), this.d(v.id, 'bia.png'));
+    rmSync(kho, { recursive: true, force: true }); rmSync(tepDau, { force: true });
+  }
+
+  async tat() { this.tatHan = true; const x = this.dang; if (!x) return; x.t?.huy(); for (let i = 0; i < 40 && this.dang; i++) await new Promise((r) => setTimeout(r, 100)); }
+}

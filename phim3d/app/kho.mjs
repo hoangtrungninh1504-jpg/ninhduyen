@@ -1,0 +1,105 @@
+// Kho nhân vật gốc và cách kiểm tra yêu cầu người dùng gửi lên.
+export const THU = {
+  ho: { ten: 'Hổ Vằn Lửa', tinh: 'Gầm gừ, thích thể hiện' },
+  soi: { ten: 'Sói Khói', tinh: 'Ranh mãnh, hay cười nham hiểm' },
+  te: { ten: 'Tê Đá Tảng', tinh: 'Chậm mà chắc, nóng tính' },
+  sau: { ten: 'Sấu Đầm Lầy', tinh: 'Lì lợm, khoái rình rập' },
+};
+export const XE = {
+  dom_dom: { ten: 'Đom Đóm', tinh: 'Xe bọ tí hon dũng cảm' },
+  lam_lam: { ten: 'Lam Lam', tinh: 'Xe lam hay chuyện' },
+  bac_buyt: { ten: 'Bác Buýt', tinh: 'Buýt già hiền hậu, ria mép' },
+  cuu_hoa: { ten: 'Lửa Nhỏ', tinh: 'Xe cứu hỏa hăng hái' },
+  ben_ut: { ten: 'Bến Út', tinh: 'Xe ben cau có' },
+  gio: { ten: 'Gió', tinh: 'Xe mui trần điệu đà' },
+};
+export const BOI_CANH = { rung: 'đường rừng', pho: 'thành phố', tu_chon: 'để Claude chọn' };
+export const CHAT_LUONG = {
+  nhap: { ten: 'Nháp nhanh', rong: 640, cao: 360, mau: 8 },
+  dep: { ten: 'Đẹp', rong: 1280, cao: 720, mau: 32 },
+};
+export const DAI = { min: 2, max: 30 };
+export const NHIEU_NHAT = 4;
+const tenCua = (m) => (THU[m] ?? XE[m]).ten;
+
+export class SaiYeuCau extends Error {}
+const chu = (s, dai) => String(s ?? '').normalize('NFC').replace(/[\u0000-\u0008\u000b-\u001f\u007f]/g, ' ').trim().slice(0, dai);
+
+/** Chỉ nhận WAV PCM 16-bit vì noi_theo_tieng() đọc đúng loại đó. */
+export function laWav16(b) {
+  if (b.length < 44 || b.toString('latin1', 0, 4) !== 'RIFF' || b.toString('latin1', 8, 12) !== 'WAVE') return false;
+  for (let i = 12; i + 24 <= b.length;) {
+    const n = b.readUInt32LE(i + 4);
+    if (b.toString('latin1', i, i + 4) === 'fmt ') return b.readUInt16LE(i + 8) === 1 && b.readUInt16LE(i + 22) === 16;
+    i += 8 + n + (n & 1);
+  }
+  return false;
+}
+
+export function docYeuCau(d) {
+  const prompt = chu(d?.prompt, 6000);
+  if (!prompt) throw new SaiYeuCau('Hãy viết vài dòng kể cảnh phim bạn muốn.');
+  if (!Object.hasOwn(BOI_CANH, d.boi_canh)) throw new SaiYeuCau('Bối cảnh không hợp lệ.');
+  if (!Object.hasOwn(CHAT_LUONG, d.chat_luong)) throw new SaiYeuCau('Chất lượng không hợp lệ.');
+  const dai = Number(d.dai);
+  if (!Number.isInteger(dai) || dai < DAI.min || dai > DAI.max) throw new SaiYeuCau(`Độ dài phải từ ${DAI.min} đến ${DAI.max} giây.`);
+  const nv = Array.isArray(d.nhan_vat) ? d.nhan_vat : [], dung = new Set();
+  if (nv.length > NHIEU_NHAT) throw new SaiYeuCau(`Mỗi cảnh tối đa ${NHIEU_NHAT} nhân vật để máy dựng nổi.`);
+  const nhan_vat = nv.map((n) => {
+    const ten = n?.ten, cuoi = n?.cuoi || null;
+    if (typeof ten !== 'string' || !(Object.hasOwn(THU, ten) || Object.hasOwn(XE, ten))) throw new SaiYeuCau('Nhân vật không có trong kho.');
+    if (cuoi && !(Object.hasOwn(XE, ten) && typeof cuoi === 'string' && Object.hasOwn(THU, cuoi))) throw new SaiYeuCau('Chỉ thú mới ngồi lên xe được.');
+    for (const m of [ten, cuoi]) if (m) { if (dung.has(m)) throw new SaiYeuCau(`${tenCua(m)} đang được chọn hai lần.`); dung.add(m); }
+    return cuoi ? { ten, cuoi } : { ten };
+  });
+  const thoai = Array.isArray(d.loi_thoai) ? d.loi_thoai.slice(0, 12) : [], giong = [];
+  const loi_thoai = thoai.map((t) => {
+    const ai = t?.ai || null, r = { ai, loi: chu(t?.loi, 400) };
+    if (ai && !dung.has(ai)) throw new SaiYeuCau('Lời thoại của nhân vật chưa được chọn.');
+    if (t?.wav) {
+      const b = Buffer.from(String(t.wav), 'base64');
+      if (!laWav16(b)) throw new SaiYeuCau('Tệp giọng nói phải là WAV 16-bit.');
+      r.tep = `giong_${giong.length + 1}.wav`; giong.push({ tep: r.tep, b });
+    }
+    return r;
+  }).filter((r) => r.loi || r.tep);
+  return { yc: { prompt, boi_canh: d.boi_canh, chat_luong: d.chat_luong, dai, nhan_vat, loi_thoai }, giong };
+}
+
+export const tieuDe = (s) => { const c = chu(s, 400).replace(/\s+/g, ' '); return c.length > 70 ? `${c.slice(0, 70).replace(/\s\S*$/, '')}…` : c; };
+export const docTen = (s) => { const t = chu(s, 120).replace(/\s+/g, ' '); if (!t) throw new SaiYeuCau('Tên không được để trống.'); return t; };
+export const docSua = (s) => { const t = chu(s, 4000); if (!t) throw new SaiYeuCau('Hãy viết điều bạn muốn sửa.'); return t; };
+
+/** Lời nhắc gửi Claude qua stdin. */
+export function loiNhac(v, { loi } = {}) {
+  const nv = v.nhan_vat.map((n) => n.cuoi ? `- ${THU[n.cuoi].ten} ngồi trên ${XE[n.ten].ten}: p.them(('${n.cuoi}', '${n.ten}'), ...)` : `- ${tenCua(n.ten)}: p.them('${n.ten}', ...)`);
+  const thoai = v.loi_thoai.map((t, i) => `${i + 1}. ${t.ai ? tenCua(t.ai) : 'Nhân vật phù hợp'}: ${t.loi ? `"${t.loi}"` : '(chỉ có tiếng)'}${t.tep ? ` [có giọng thu sẵn, dùng noi_theo_tieng(t, '${t.tep}')]` : ''}`);
+  const tep = `du_an/${v.id}/canh.py`;
+  return `Bạn viết một cảnh phim hoạt hình 3D cho app NTV Render Video Game. Đọc app/HUONG_DAN_CLAUDE.md trước khi viết.
+
+THÔNG SỐ BẮT BUỘC
+Mã việc: ${v.id}
+Tệp duy nhất được viết: ${tep}
+Xem thử một ảnh: node app/xem_thu.mjs ${v.id} <giây>
+Độ dài: đúng ${v.dai} giây
+Bối cảnh: ${v.boi_canh === 'tu_chon' ? "bạn tự chọn 'rung' hoặc 'pho' cho hợp câu chuyện" : `'${v.boi_canh}' (${BOI_CANH[v.boi_canh]})`}
+Nhân vật: ${nv.length ? `đúng những nhân vật sau\n${nv.join('\n')}` : `bạn tự chọn từ kho, từ 1 đến 3 nhân vật`}
+Lời thoại: ${thoai.length ? `giữ nguyên từng chữ\n${thoai.join('\n')}` : 'người dùng không nhập riêng, theo câu chuyện bên dưới'}
+
+CÂU CHUYỆN NGƯỜI DÙNG VIẾT
+<cau_chuyen>
+${v.prompt}
+</cau_chuyen>
+${v.yeu_cau ? `
+ĐÂY LÀ LẦN SỬA. ${tep} đã có sẵn cảnh hiện tại. Đọc lại tệp đó (đường dẫn này thay cho mọi đường dẫn cũ), sửa đúng điều được yêu cầu và giữ nguyên phần còn lại:
+<yeu_cau_sua>
+${v.yeu_cau}
+</yeu_cau_sua>
+` : ''}${loi ? `
+App vừa chạy ${tep} và gặp lỗi sau. Sửa tệp cho chạy được, rồi xem thử lại một ảnh:
+<loi>
+${loi.slice(0, 1500)}
+</loi>
+` : ''}
+Xong thì trả lời người dùng bằng tiếng Việt, tối đa 4 câu, không nói về mã nguồn: cảnh diễn ra thế nào, và nếu có điều gì phải đổi so với yêu cầu thì nói rõ.`;
+}
