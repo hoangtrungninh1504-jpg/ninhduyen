@@ -41,6 +41,10 @@ def main(dich, tam):
                 if n.endswith('/') or not q: continue
                 d = os.path.join(sp, *q); os.makedirs(os.path.dirname(d), exist_ok=True)
                 with f.open(n) as a, open(d, 'wb') as b: shutil.copyfileobj(a, b)
+    # Nhân GPU của Cycles: app chỉ dùng Cycles trên CPU (chung.py đặt device = 'CPU') và EEVEE trên card đồ họa.
+    lib = f'{sp}/bpy/5.3/scripts/addons_core/cycles/lib'
+    for n in os.listdir(lib):
+        if n.startswith('kernel_'): os.remove(f'{lib}/{n}')
     # thư viện chạy của Microsoft phải nằm cạnh python.exe để mọi module tìm thấy
     w = next(x for x in os.listdir(wh) if x.lower().startswith('msvc_runtime'))
     with zipfile.ZipFile(os.path.join(wh, w)) as f:
