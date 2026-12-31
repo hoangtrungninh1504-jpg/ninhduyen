@@ -84,6 +84,14 @@ test('chạy thật: hai người nói tiếng Việt trên nền nhạc', { ski
   assert.deepEqual(n.tep, { giong: null, nhac: null, khac: null }); for (const t of ['giong', 'nhac', 'khac']) assert.ok(!existsSync(d('viet', `${t}.wav`)), 'video của người khác không được để lại tiếng gốc');
 });
 
+test('tách giọng: không có tiếng nổ ở mép cuối, giọng cộng phần còn lại đúng bằng bản gốc', { skip: !chay && 'chưa có bộ nghe' }, () => {
+  const r = py(['-c', `import sys;sys.path.insert(0,${JSON.stringify(NGUON)});import cover_tieng as C,am_thanh as A,numpy as np
+from scipy.signal import resample_poly
+x=resample_poly(A.tao({'loai':'nhac','gia_tri':{'khong_khi':'vui','dai':12}}),147,160).astype(np.float32)
+for d in (3,5,10,11.6):
+    z=x[:int(d*C.HZ)]; g,c=C.tach(z); assert g.shape==z.shape and np.abs(g).max()<1.05 and np.abs(g+c-z).max()<1e-3,(d,float(np.abs(g).max()))`], process.env); assert.equal(r.status, 0, r.stderr);
+});
+
 test('đọc câu khớp thời lượng', { skip: !chay && 'chưa có giọng đọc' }, () => {
   for (const n of ['vi', 'en', 'ja'].filter((x) => du.giong[x].co)) for (const dai of [2.6, 3.4]) {
     const chu = { vi: 'Hôm nay chúng ta cùng đi thăm khu rừng nhé!', en: 'Today we are going to visit the forest.', ja: '今日は一緒に森へ行きましょう。' }[n], r = py([CT, '--doc', n, chu, d('c.wav'), String(dai)], process.env); assert.equal(r.status, 0, r.stdout + r.stderr);

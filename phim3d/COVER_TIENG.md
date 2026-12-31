@@ -7,11 +7,23 @@ Từ một video, máy tự nghe ra: ai nói gì ở giây nào, bằng tiếng 
 |---|---|
 | `python cover_tieng.py --kiem` | JSON: đã có gì, thiếu gì, phải tải bao nhiêu MB, từng giọng đọc |
 | `python cover_tieng.py --tai nhe\|vua\|ky` | Tải bộ nghe. Đứt mạng thì lần sau tải nối tiếp |
-| `python cover_tieng.py <video> <thư mục ra> [--muc vua] [--quyen cua_toi\|nguoi_khac] [--ngon_ngu vi] [--so_nguoi 2]` | Ghi `tieng.json` |
+| `python cover_tieng.py <video> <thư mục ra> [--muc vua] [--quyen cua_toi\|nguoi_khac] [--ngon_ngu vi] [--so_nguoi 2] [--tach spleeter\|uvr]` | Ghi `tieng.json` |
 | `python cover_tieng.py --tai_giong en` | Tải giọng đọc một thứ tiếng |
 | `python cover_tieng.py --doc en "Hello" ra.wav 2.5 [giọng nhân vật]` | Đọc một câu cho vừa 2,5 giây |
 
 Chỗ để: biến `NTV_COVER_TIENG`; không đặt thì `<NTV_MOI_TRUONG hoặc .moi_truong>/cover_tieng`. Cần Python 3.13, Windows hoặc Linux 64 bit (Intel, AMD). Không cài gì vào thư viện của app: mọi gói nằm trong `goi/` riêng.
+
+### Dùng chung bộ tải của app
+Có biến `NTV_COVER_CONG_CU` (hoặc `<NTV_MOI_TRUONG>/cover`) thì tệp nào thiếu ở kho riêng sẽ lấy trong đó, theo cách xếp của `app/cover_tai.mjs`: `goi/sherpa_onnx`, `mo_hinh/silero_vad.onnx`, `mo_hinh/whisper/turbo-*`, `mo_hinh/uvr_hq4.onnx`, `mo_hinh/supertonic/*`. Khi đó phần nghe lời dùng luôn Whisper app đã tải (`--muc app`, tự chọn khi không có mức nào khác). Chỉ cần tải thêm khoảng 118 MB:
+
+| Tệp tải | Byte | SHA-256 | Đặt vào `mo_hinh/` |
+|---|---|---|---|
+| `source-separation-models/sherpa-onnx-spleeter-2stems-fp16.tar.bz2` | 35271738 | `d54561979bd2e08a51e7dbd99ac36bb47564e089eefd403636dbca93e811bba2` | `tach/vocals.fp16.onnx`, `tach/accompaniment.fp16.onnx` |
+| `audio-tagging-models/sherpa-onnx-ced-mini-audio-tagging-2024-04-19.tar.bz2` | 47658399 | `bec8bfa0af2c20ec3a9e7c6dd6c92d0fb6e96d6b25370ebe7a48e7283a60a02c` | `loai/model.int8.onnx`, `loai/class_labels_indices.csv` |
+| `speaker-segmentation-models/sherpa-onnx-pyannote-segmentation-3-0.tar.bz2` | 6958444 | `24615ee884c897d9d2ba09bb4d30da6bb1b15e685065962db5b02e76e4996488` | `nguoi/model.onnx`, `nguoi/LICENSE` |
+| `speaker-recongition-models/wespeaker_en_voxceleb_resnet34_LM.onnx` | 26530589 | `ce2c5db3fb2c438f1d58de35577c951bc27ea0d41ef74968de4a480a1a59e39b` | `nguoi/giong.onnx` |
+
+Tất cả ở `https://github.com/k2-fsa/sherpa-onnx/releases/download/`. Trong gói nén, tệp nằm dưới thư mục trùng tên gói.
 
 ## Quyền
 - `--quyen` mặc định là `nguoi_khac`: chỉ ghi số liệu, `tep` toàn `null`, tệp tiếng của lần chạy trước cũng bị xóa. Nhạc trong video của người khác không có đường vào phim; app chỉ dùng số nhịp để soạn nhạc mới bằng `am_thanh.py`.
@@ -57,6 +69,16 @@ Mọi tệp khóa đúng bản và đúng SHA-256 ngay trong mã (`GOI`, `GOI_NE
 - **CTranslate2** kèm Intel oneMKL và OpenMP (giấy phép Intel cho phân phối lại dạng nhị phân, phải giữ nguyên thông báo). Chưa thấy bản liệt kê thành phần chính thức trong gói.
 - **Supertonic 3** (Nhật, Hàn, Indonesia, Thổ Nhĩ Kỳ...) theo OpenRAIL-M: được kinh doanh và đóng gói, nhưng phải kèm bản giấy phép, chuyển các điều cấm (lừa dối, giả giọng người khác...) tới người dùng, và **người đăng video phải ghi rõ giọng do máy tạo**. `--kiem` trả điều này ở `giong.<mã>.dieu_kien` để giao diện nhắc.
 - **CC BY** (WeSpeaker, một số giọng đọc) phải ghi công trong gói.
+
+### Tách giọng: Spleeter hay UVR
+Trộn giọng đọc với nhạc tự soạn rồi so với bản gốc, ba đoạn khoảng 10 giây:
+
+| | Giọng | Nhạc | 10 giây tiếng mất |
+|---|---|---|---|
+| Spleeter, đã vá mép | 16 tới 18 dB | 6 tới 10 dB | 0,6 s |
+| UVR-MDX-NET Inst HQ 4 | 22 tới 25 dB | 12 tới 17 dB | 4 s |
+
+Spleeter chạy qua sherpa-onnx 2.0.4 có lỗi: 10 ms cuối khúc phun ra tiếng to gấp cả nghìn lần, đo thẳng thì ra điểm rất tệ. `tach()` đệm nửa giây hai đầu rồi cắt nên hết. Mặc định dùng Spleeter vì nhanh và giấy phép rõ hơn; UVR sạch hơn, bật bằng `--tach uvr`, nhưng tệp mô hình không có tờ giấy phép riêng. Thiếu Spleeter mà có UVR thì tự dùng UVR.
 
 ### Đã xét mà không dùng
 | Công cụ | Lý do |
@@ -129,7 +151,7 @@ Máy đo: Linux, 4 nhân, 15 GB RAM, không card. Video thử do `app/test/cover
 | Nhật | không | 3,6% chữ | 0,05 / 0,14 s | 0,04 s | 2 > 2 | 87% | |
 | Hàn | không | 0% từ | 0,06 / 0,12 s | 0,05 s | 2 > 2 | 93% | |
 
-Tự nhận đúng tiếng nói cả 9 video (8 thứ tiếng). Phần chưa gán đúng người ở Nhật, Hàn phần lớn là khoảng nghỉ giữa hai câu ngắn.
+Tự nhận đúng tiếng nói cả 9 video (8 thứ tiếng). Video trộn tiếng Việt với tiếng Anh: từng câu ghi đúng tiếng, không bị dịch gộp. Phần chưa gán đúng người ở Nhật, Hàn phần lớn là khoảng nghỉ giữa hai câu ngắn.
 
 ### So ba mức nghe
 | Mức | Tải về | Việt sai | Anh sai | Trung sai | Video 28 giây mất |
@@ -137,6 +159,7 @@ Tự nhận đúng tiếng nói cả 9 video (8 thứ tiếng). Phần chưa gá
 | `nhe` | 317 MB | 23,6% | 3,6% | 0% | 10 s |
 | `vua` | 655 MB | 14,5% | 7,1% | 0% | 14 tới 17 s |
 | `ky` | 1791 MB | 9,1% | 5,4% | 0% | 18 s |
+| `app` (Whisper turbo của app) | thêm 118 MB | 12,7% | 7,1% | ra chữ phồn thể | 18 s |
 
 Video 190 giây, mức vừa: 97 giây, đỉnh bộ nhớ 1,8 GB. Nên để `vua` làm mặc định; video tiếng Việt cần chép sát thì chọn `ky`.
 
@@ -144,9 +167,9 @@ Video 190 giây, mức vừa: 97 giây, đỉnh bộ nhớ 1,8 GB. Nên để `v
 44 bản nhạc tự soạn (11 không khí, 4 tốc độ): 30 bản đúng BPM, 14 bản đo ra gấp đôi hoặc một nửa, không bản nào sai kiểu khác. Bản 70 nhịp hay bị đếm thành 140; hai cách đếm này đều hợp với bài. Khi đúng BPM, 98% nhịp trúng trong 0,07 giây. Riêng ở 170 nhịp, đã gặp một bản sai hẳn (đo ra 113).
 
 ### Tiếng động
-- 9 đoạn thu thật (mèo, chó, còi hú, lợn, trẻ khóc, cười, búng tay, nước, huýt sáo): nhận đúng loại 7 đoạn, có nhạc đè lên hay không cũng vậy. Phần lớn lệch dưới 0,1 giây; tiếng huýt sáo báo trễ hơn 1 giây, khi có nhạc thì còi hú và trẻ khóc cũng trễ 0,5 tới 0,8 giây. Cười và búng tay chưa nhận ra.
+- 9 đoạn thu thật (mèo, chó, còi hú, lợn, trẻ khóc, cười, búng tay, nước, huýt sáo): có nhạc đè lên thì nhận đúng 7 đoạn, còi hú trễ 0,3 giây, còn lại lệch dưới 0,1 giây, không báo thừa. Không nhạc thì cũng ra 7 loại đó nhưng còi hú trễ 0,6 giây, huýt sáo và chó sủa trễ hơn 1 giây (tiếng sủa đầu bị nhận nhầm là chim), và có thêm vài tên sai (phanh gấp, còi xe). Cười và búng tay chưa nhận chắc.
 - Tiếng hoạt hình tự dựng (bôing, còi vui, nổ kiểu hoạt hình): phần lớn chỉ báo `khong_ro` hoặc bỏ sót, vì bộ nhận học từ tiếng thật.
-- Thỉnh thoảng báo thừa: 1 tiếng ếch trong video 3 người.
+- Thỉnh thoảng vẫn báo thừa một tiếng trong lúc có người nói.
 
 ### Người thật
 Thử 4 đoạn thu tiếng người (không đưa vào kho): 2 đoạn Anh 2 người đoán đúng 2; đoạn Trung 4 người đoán thành 5; một đoạn Anh ghi là 2 người đoán thành 1. Vì vậy giao diện nên cho sửa số người rồi chạy lại với `--so_nguoi`.

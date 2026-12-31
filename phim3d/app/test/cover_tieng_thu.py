@@ -19,6 +19,7 @@ BAI = {
         (1, 'All right, but bring a flashlight and stay close to me.'), (0, 'Look, the door is already open.'), (1, 'Then somebody must be waiting for us inside.')]),
     'ba_nguoi': dict(ngon_ngu='vi', nguoi=('nu', 'khong_lo', 'be'), nhac=None, dong=[], loi=[
         (0, 'Các con ơi, đến giờ ăn cơm rồi.'), (2, 'Con muốn ăn trứng rán với cà chua.'), (1, 'Bố vừa nấu một nồi canh rất ngon.'), (0, 'Cả nhà ngồi vào bàn đi nào.'), (2, 'Con mời bố mẹ ăn cơm ạ.'), (1, 'Ngoan lắm, ăn xong bố đưa đi công viên.')]),
+    'hai_tieng': dict(ngon_ngu='vi', nguoi=('nu', 'nam'), nhac=None, dong=[], loi=[(0, 'Chào bạn, bạn đến từ đâu vậy? Mình là người Việt Nam.'), (1, 'en:I come from a small town near the mountains.'), (0, 'Ồ hay quá, mình rất muốn đến đó một lần cho biết.'), (1, 'en:You are welcome to visit us next summer.')]),
     'tay_ban_nha': dict(ngon_ngu='es', nguoi=('nu', 'nam'), nhac=dict(khong_khi='le_hoi', nhip=118), dong=[], loi=[(0, 'Buenos días, hoy vamos a cocinar una sopa deliciosa.'), (1, 'Perfecto, yo voy a cortar las verduras.'), (0, 'No olvides la sal y un poco de aceite.')]),
     'phap': dict(ngon_ngu='fr', nguoi=('nu', 'nam'), nhac=dict(khong_khi='diu_dang', nhip=84), dong=[], loi=[(0, 'Bonjour, est-ce que vous avez du pain frais ce matin ?'), (1, 'Oui madame, il sort du four à l’instant.'), (0, 'Alors je voudrais deux baguettes, s’il vous plaît.')]),
     'duc': dict(ngon_ngu='de', nguoi=('nu', 'nam'), nhac=None, dong=[], loi=[(0, 'Guten Tag, wo finde ich bitte den Bahnhof?'), (1, 'Gehen Sie geradeaus und dann nach links.'), (0, 'Vielen Dank, das ist sehr freundlich von Ihnen.')]),
@@ -33,7 +34,7 @@ def tao(d, ten):
     b = BAI[ten]; os.makedirs(d, exist_ok=True); loi, khuc, t = [], [], 2.4
     with tempfile.TemporaryDirectory() as tam:
         for i, (ng, chu) in enumerate(b['loi']):
-            w = os.path.join(tam, f'{i}.wav'); C.doc_cau(chu, b['ngon_ngu'], w, None, b['nguoi'][ng]); x, _ = A.doc_wav(w); x = x[:, :1] if x.ndim > 1 else x[:, None]
+            nn, _, c = chu.rpartition(':') if re.match(r'[a-z]{2}:', chu) else ('', '', chu); chu = c; w = os.path.join(tam, f'{i}.wav'); C.doc_cau(chu, nn or b['ngon_ngu'], w, None, b['nguoi'][ng]); x, _ = A.doc_wav(w); x = x[:, :1] if x.ndim > 1 else x[:, None]
             loi.append({'tu': round(t+.03, 3), 'den': round(t+len(x)/HZ-.07, 3), 'chu': chu, 'nguoi': ng}); khuc.append((t, x)); t += len(x)/HZ+(.55, .9, .7)[i % 3]
         dai = max(b.get('dai', 0), t+1, *[s+4 for s, _ in b['dong']]); n = int(dai*HZ); a = np.zeros((n, 2), np.float32)
         def dat(x, s, g): i = int(s*HZ); m = min(n-i, len(x)); a[i:i+m] += np.asarray(x[:m], np.float32)*g

@@ -1,6 +1,6 @@
 """Mổ phần tiếng của một video: ai nói gì ở giây nào, nhạc nhanh chậm ra sao, tiếng động gì vang lên lúc nào. Chạy ngay trên máy, không cần card đồ họa, không gửi gì đi đâu.
 
-    python cover_tieng.py <video> <thư mục ra> [--muc nhe|vua|ky] [--quyen cua_toi|nguoi_khac] [--ngon_ngu vi] [--so_nguoi 2]
+    python cover_tieng.py <video> <thư mục ra> [--muc nhe|vua|ky|app] [--quyen cua_toi|nguoi_khac] [--ngon_ngu vi] [--so_nguoi 2] [--tach spleeter|uvr]
     python cover_tieng.py --kiem                      -> JSON: đã có gì, còn thiếu gì, nặng bao nhiêu
     python cover_tieng.py --tai vua                   -> tải bộ nghe về máy, mọi tệp đối chiếu SHA-256
     python cover_tieng.py --tai_giong en              -> tải giọng đọc của một ngôn ngữ
@@ -94,11 +94,27 @@ def _tai(url, tep, ma, dai, khi=lambda n: None):
 
 def _can(muc):
     """(tên tệp phải có khi xong, việc tải) của một mức nghe."""
+    if muc == 'app': return {'goi': ['goi/sherpa_onnx/__init__.py'], 'nghe': [f'whisper/turbo-{t}' for t in ('encoder.int8.onnx', 'decoder.int8.onnx', 'tokens.txt')], **{k: [f'{k}/{t}' for t in v[3]] for k, v in GOI_NEN.items()}, 'le': list(TEP_LE)}      # Whisper turbo do app tải, chạy bằng sherpa-onnx
     return {'goi': ['goi/sherpa_onnx/__init__.py', 'goi/faster_whisper/__init__.py', 'goi/ctranslate2/__init__.py', 'goi/tokenizers/__init__.py', 'goi/xong_'+HE],
             'nghe': [f'nghe_{muc}/{t}' for _, t, _, _ in NGHE[muc]], **{k: [f'{k}/{t}' for t in v[3]] for k, v in GOI_NEN.items()}, 'le': list(TEP_LE)}
 
 
-def _co(ds): return all(os.path.isfile(kho(*t.split('/'))) for t in ds)
+def cong_cu():
+    """Thư mục công cụ do app tải chung cho cả phần Cover (app/cover_tai.mjs), nếu có: goi/ và mo_hinh/."""
+    g = os.environ.get('NTV_COVER_CONG_CU') or os.path.join(os.environ.get('NTV_MOI_TRUONG') or os.path.join(O_DAY, '..', '.moi_truong'), 'cover'); return os.path.abspath(g)
+
+
+TEN_APP = {'co_tieng.onnx': 'silero_vad.onnx', 'giong_supertonic/xong': 'supertonic/voice.bin'}
+
+
+def tim(t):
+    """Đường dẫn của một tệp công cụ: ở kho riêng, không có thì ở thư mục công cụ của app."""
+    p = kho(*t.split('/'))
+    if os.path.isfile(p): return p
+    u = TEN_APP.get(t, t); u = u.replace('giong_supertonic/', 'supertonic/'); q = os.path.join(cong_cu(), *(u if u.startswith('goi/') else 'mo_hinh/'+u).split('/')); return q if os.path.isfile(q) else p
+
+
+def _co(ds): return all(os.path.isfile(tim(t)) for t in ds)
 
 
 def dung_luong(muc): return sum(x[2] for x in GOI[HE])+GOI_CHUNG[2]+sum(v[2] for v in GOI_NEN.values())+sum(v[2] for v in TEP_LE.values())+sum(x[3] for x in NGHE[muc])
@@ -107,7 +123,7 @@ def dung_luong(muc): return sum(x[2] for x in GOI[HE])+GOI_CHUNG[2]+sum(v[2] for
 def kiem():
     """Đã có gì, còn thiếu gì, để app hỏi trước khi chạy."""
     ten = {'goi': 'phần chạy', 'nghe': 'mô hình nghe lời', 'tach': 'tách giọng và nhạc', 'loai': 'nhận loại tiếng', 'nguoi': 'phân biệt người nói', 'le': 'tìm chỗ có lời'}
-    r = {m: {'thieu': [ten[k] for k, ds in _can(m).items() if not _co(ds)], 'tai_mb': round(dung_luong(m)/1e6)} for m in NGHE}
+    r = {m: {'thieu': [ten[k] for k, ds in _can(m).items() if not _co(ds)], 'tai_mb': round(dung_luong(m)/1e6)} for m in NGHE}; r['app'] = {'thieu': [ten[k] for k, ds in _can('app').items() if not _co(ds)], 'tai_mb': None}
     try: ff = _ffmpeg()
     except LoiTieng: ff = None
     return {'kho': kho(), 'python': '%d.%d' % sys.version_info[:2], 'ffmpeg': ff, 'muc': {m: {**v, 'du': not v['thieu'] and bool(ff)} for m, v in r.items()}, 'giong': {n: trang_thai_giong(n) for n in ['vi', *GIONG_NN, *GOI_GIONG_NN]}}
@@ -178,8 +194,9 @@ def _gia(ten):
 
 def _nap(ten):
     """Thư viện trong kho/goi. Hỏng hay thiếu thì báo rõ, không sập."""
-    g = kho('goi')
-    if os.path.isdir(g) and g not in sys.path: sys.path.append(g)
+    g = os.path.dirname(os.path.dirname(tim('goi/sherpa_onnx/__init__.py')))
+    for q in (kho('goi'), g):
+        if os.path.isdir(q) and q not in sys.path: sys.path.append(q)
     try:
         if ten == 'sherpa_onnx' and WIN and os.path.isfile(os.path.join(g, 'sherpa_onnx', 'lib', 'onnxruntime.dll')):
             import ctypes; ctypes.CDLL(os.path.join(g, 'sherpa_onnx', 'lib', 'onnxruntime.dll'))      # Windows có sẵn một onnxruntime.dll cũ, phải nạp đúng bản đi kèm trước
@@ -218,13 +235,18 @@ def doc_tieng(video):
     return np.nan_to_num(x)
 
 
-def tach(x, khi=lambda p: None):
-    """Giọng người và phần còn lại, cùng cỡ với x. Làm từng khúc 30 giây, mép chồng nhau một giây cho liền."""
-    S = _nap('sherpa_onnx'); C = S.OfflineSourceSeparationModelConfig(spleeter=S.OfflineSourceSeparationSpleeterModelConfig(kho('tach', 'vocals.fp16.onnx'), kho('tach', 'accompaniment.fp16.onnx')), num_threads=LUONG)
-    may = S.OfflineSourceSeparation(S.OfflineSourceSeparationConfig(model=C)); n = len(x); K, M = 30*HZ, HZ; giong = np.zeros_like(x); i = 0
+DEM = HZ//2      # Spleeter phun một tiếng nổ to gấp nghìn lần ở 10 ms cuối khúc: đệm nửa giây rồi cắt bỏ
+
+
+def tach(x, khi=lambda p: None, bang='spleeter'):
+    """Giọng người và phần còn lại, cùng cỡ với x. Làm từng khúc 30 giây, mép chồng nhau một giây cho liền.
+    bang: 'spleeter' (nhanh, giấy phép MIT) hoặc 'uvr' (sạch hơn, chậm hơn khoảng bảy lần, mô hình không có tờ giấy phép riêng nên chỉ dùng khi app bảo)."""
+    S = _nap('sherpa_onnx'); uvr = bang == 'uvr'
+    k = {'uvr': S.OfflineSourceSeparationUvrModelConfig(tim('uvr_hq4.onnx'))} if uvr else {'spleeter': S.OfflineSourceSeparationSpleeterModelConfig(tim('tach/vocals.fp16.onnx'), tim('tach/accompaniment.fp16.onnx'))}
+    may = S.OfflineSourceSeparation(S.OfflineSourceSeparationConfig(model=S.OfflineSourceSeparationModelConfig(num_threads=LUONG, **k))); n = len(x); K, M = 30*HZ, HZ; giong = np.zeros_like(x); i = 0
     while i < n:
-        a, b = max(0, i-M), min(n, i+K); r = may.process(HZ, np.ascontiguousarray(np.pad(x[a:b], ((0, max(0, 2*HZ-(b-a))), (0, 0))).T))
-        y = np.asarray(r.stems[0].data, np.float32).T[:b-a]; y = np.pad(y, ((0, b-a-len(y)), (0, 0)))
+        a, b = max(0, i-M), min(n, i+K); r = may.process(HZ, np.ascontiguousarray(np.pad(x[a:b], ((DEM, DEM+max(0, HZ-(b-a))), (0, 0))).T))
+        y = np.asarray(r.stems[1 if uvr else 0].data, np.float32).T[DEM:DEM+b-a]; y = np.clip(np.nan_to_num(np.pad(y, ((0, b-a-len(y)), (0, 0)))), -1.5, 1.5)
         if a < i: v = np.linspace(0, 1, i-a, dtype=np.float32)[:, None]; giong[a:i] = giong[a:i]*(1-v)+y[:i-a]*v
         giong[i:b] = y[i-a:]; i = b; khi(i/n)
     return giong, x-giong
@@ -244,7 +266,7 @@ def _to(x, buoc=.1, hz=HZ):
 # ───────────────────────── lời: chỗ nào có, ngôn ngữ gì, nói gì, ai nói ─────────────────────────
 def co_loi(g16, nguong=.45):
     """Các khoảng có người nói [(từ, đến)]."""
-    S = _nap('sherpa_onnx'); c = S.VadModelConfig(silero_vad=S.SileroVadModelConfig(kho('co_tieng.onnx'), threshold=nguong, min_silence_duration=.25, min_speech_duration=.2, max_speech_duration=25), sample_rate=HZ_NGHE)
+    S = _nap('sherpa_onnx'); c = S.VadModelConfig(silero_vad=S.SileroVadModelConfig(tim('co_tieng.onnx'), threshold=nguong, min_silence_duration=.25, min_speech_duration=.2, max_speech_duration=25), sample_rate=HZ_NGHE)
     v = S.VoiceActivityDetector(c, buffer_size_in_seconds=60); r = []
     def lay():
         while not v.empty(): f = v.front; r.append((f.start/HZ_NGHE, (f.start+len(f.samples))/HZ_NGHE)); v.pop()
@@ -264,43 +286,88 @@ def _khuc_nghe(ds, toi_da=26.):
 NGUOI_LA = re.compile(r'(?i)(subscribe|đăng ký kênh|theo dõi kênh|ghiền mì gõ|amara\.org|sous-titres|subtítulos|untertitel|字幕|ご視聴ありがとう|시청해주셔서|thanks for watching|cảm ơn các bạn đã theo dõi)')      # câu Whisper hay bịa ra ở chỗ không có lời
 
 
+def _bo(chu, khong=0., tin=0., nen=1.):
+    """Đoạn chép này có phải chữ bịa không."""
+    return nen > 2.4 or (khong > .6 and tin < -1) or bool(NGUOI_LA.search(chu) and (khong > .3 or tin < -.6 or len(chu) < 60))
+
+
+class _Whisper:
+    """Whisper qua CTranslate2: có mốc giây từng từ."""
+    def __init__(s, muc):
+        F = _nap('faster_whisper'); import logging; logging.getLogger('faster_whisper').setLevel(logging.ERROR); s.may = F.WhisperModel(kho('nghe_'+muc), device='cpu', compute_type='int8', cpu_threads=LUONG)
+    def tieng(s, x): return s.may.detect_language(x)[:2]
+    def nghe(s, x, n):
+        doan, _ = s.may.transcribe(x, language=n, beam_size=5, word_timestamps=True, condition_on_previous_text=False, vad_filter=False, no_speech_threshold=.6, temperature=(0., .4), max_new_tokens=220, initial_prompt='以下是普通话的句子。' if n == 'zh' else None)      # mở lời bằng chữ giản thể
+        return [{'tu': w.start, 'den': w.end, 'chu': w.word, 'tin': w.probability} for d in doan if not _bo(d.text, d.no_speech_prob, d.avg_logprob, d.compression_ratio) for w in d.words or []]
+
+
+class _WhisperApp:
+    """Whisper turbo do app tải sẵn, chạy bằng sherpa-onnx. Bản này không có mốc từng từ, nên chia đều thời gian của đoạn theo số chữ cái."""
+    def __init__(s): s.S = _nap('sherpa_onnx'); s.may = {}
+    def _doc(s, x, n):
+        if n not in s.may: s.may = {n: s.S.OfflineRecognizer.from_whisper(*(tim('whisper/turbo-'+t) for t in ('encoder.int8.onnx', 'decoder.int8.onnx', 'tokens.txt')), language=n, num_threads=LUONG, enable_segment_timestamps=True)}      # mỗi lúc một bộ, nạp hai bộ tốn thêm hơn 1 GB
+        k = s.may[n].create_stream(); k.set_option('max_tokens_per_second', '20'); k.accept_waveform(HZ_NGHE, np.concatenate([x, np.zeros(4800, np.float32)])); s.may[n].decode_stream(k); return k.result
+    def nghe(s, x, r, n):
+        D = len(x)/HZ_NGHE; ds = [(t, float(a), float(a)+float(d)) for t, a, d in zip(r.segment_texts, r.segment_timestamps, r.segment_durations)] if len(r.segment_texts) > 1 else [(r.text, .2, max(.3, D-.2))]; ra = []; ds = [d for i, d in enumerate(ds) if not i or d[0].strip() != ds[i-1][0].strip()]      # lặp y nguyên câu trước là Whisper bị vấp
+        for t, a, b in ds:
+            t = re.sub(r'\*[^*]*\*|\[[^\]]*\]|\([^)]*\)|[♪♫]', ' ', t); b = min(b, D)
+            if _bo(t) or b <= a or not re.search(r'\w', t): continue
+            w = re.findall(r'\s*\S+', t) if n not in KHONG_CACH else re.findall(r'\S[。！？、，,.!?」』]*', t); q = np.cumsum([0]+[len(z) for z in w])/sum(len(z) for z in w)
+            ra += [{'tu': a+(b-a)*q[i], 'den': a+(b-a)*q[i+1], 'chu': z, 'tin': .8} for i, z in enumerate(w)]
+        return ra
+
+
 def nghe(g16, muc, ngon_ngu=None, khi=lambda p: None):
     """Chép lời: (ngôn ngữ chính, độ tin, [từ: dict(tu, den, chu, tin, nn)])."""
     ds = co_loi(g16)
-    if ds and _co(_can('nhe')['loai']):      # chó sủa, còi hú hay lọt qua đây; để Whisper nghe thì vừa rất lâu vừa bịa ra chữ
+    if ds and _co(_can('app')['loai']):      # chó sủa, còi hú hay lọt qua đây; để Whisper nghe thì vừa rất lâu vừa bịa ra chữ
         nhan = _Nhan(); ds = [(a, b) for a, b in ds if tieng_nguoi(nhan, g16, a, b) >= .03]
     khuc = _khuc_nghe(ds)
     if not khuc: return None, 0., [], ds
-    F = _nap('faster_whisper'); import logging; logging.getLogger('faster_whisper').setLevel(logging.ERROR)
-    may = F.WhisperModel(kho('nghe_'+muc), device='cpu', compute_type='int8', cpu_threads=LUONG); cat = lambda a, b: g16[int(max(0, a-.2)*HZ_NGHE):int((b+.2)*HZ_NGHE)]
-    phieu, dau = {}, {}
-    if ngon_ngu: phieu[ngon_ngu] = 1.
-    else:      # hỏi vài khúc dài nhất, cộng phiếu theo số giây
-        for i in sorted(range(len(khuc)), key=lambda i: khuc[i][0]-khuc[i][1])[:4 if len(khuc) > 1 else 1]:
-            n, p, _ = may.detect_language(cat(*khuc[i])); dau[i] = (n, p); phieu[n] = phieu.get(n, 0)+p*(khuc[i][1]-khuc[i][0])
-    chinh = max(phieu, key=phieu.get); tin = 1. if ngon_ngu else phieu[chinh]/max(1e-9, sum((khuc[i][1]-khuc[i][0]) for i in dau)); lan = len({n for n, p in dau.values() if p > .7}) > 1; tu = []
+    cat = lambda a, b: g16[int(max(0, a-.2)*HZ_NGHE):int((b+.2)*HZ_NGHE)]
+    if muc == 'app':      # nghe từng câu, máy tự nhận tiếng ngay lúc chép; câu ngắn mà ra tiếng lạ thì nghe lại bằng tiếng chính
+        may, tam, phieu, tu, gop = _WhisperApp(), [], {}, [], []
+        for a, b in ds:      # tiếng cụt ngủn đứng một mình ("ừ", "네") thì máy nghe hay bỏ qua: nối với câu sát bên
+            if gop and a-gop[-1][1] < .35 and b-gop[-1][0] < 20: gop[-1] = (gop[-1][0], b)
+            else: gop.append((a, b))
+        ds = gop
+        for i, (a, b) in enumerate(ds): r = may._doc(cat(a, b), ngon_ngu or ''); tam.append(r); phieu[r.lang or ngon_ngu] = phieu.get(r.lang or ngon_ngu, 0)+(b-a)*(1 if b-a > 1.5 else .3); khi((i+1)/len(ds)*.9)
+        chinh = ngon_ngu or max(phieu, key=phieu.get)
+        for (a, b), r in zip(ds, tam):
+            n = ngon_ngu or r.lang
+            if n != chinh and b-a < 2.5: n = chinh; r = may._doc(cat(a, b), chinh)
+            tu += [{**w, 'tu': max(0, a-.2)+w['tu'], 'den': max(0, a-.2)+w['den'], 'nn': n, 'dau': not i} for i, w in enumerate(may.nghe(cat(a, b), r, n))]      # mỗi khoảng có lời là một câu, vì bản này hay bỏ dấu chấm
+        return chinh, round(1. if ngon_ngu else phieu[chinh]/sum(phieu.values()), 2), tu, ds
+    may = _Whisper(muc); phieu, tong = {}, 0.
+    if ngon_ngu: phieu[ngon_ngu] = tong = 1.
+    else:      # hỏi vài câu dài nhất, từng câu một, cộng phiếu theo số giây
+        for a, b in sorted(ds, key=lambda x: x[0]-x[1])[:4]: n, p = may.tieng(cat(a, b)); phieu.setdefault(n, []).append((p, b-a)); tong += b-a
+        lan = len([n for n, v in phieu.items() if max(p for p, _ in v) > .7]) > 1; phieu = {n: sum(p*d for p, d in v) for n, v in phieu.items()}
+    chinh = max(phieu, key=phieu.get); tin = phieu[chinh]/max(1e-9, tong); lan = not ngon_ngu and lan; tu = []
+    if lan: khuc = [list(x) for x in ds]      # nhiều thứ tiếng trong một lượt nghe thì Whisper dịch gộp về một tiếng, nên nghe từng câu
+    def lam(a, b, n):
+        het = min([x for x, _ in ds if x >= b] or [1e9])
+        return [{**w, 'tu': max(0, a-.2)+w['tu'], 'den': max(0, a-.2)+w['den'], 'nn': n} for w in may.nghe(cat(a, min(b+.2, max(b, het-.25))), n) if max(0, a-.2)+w['tu'] < het]
     for i, (a, b) in enumerate(khuc):
         n = chinh
-        if lan:      # video nói nhiều thứ tiếng: hỏi lại từng khúc
-            m, p = dau.get(i) or may.detect_language(cat(a, b))[:2]; n = m if p > .6 else chinh
-        doan, _ = may.transcribe(cat(a, b), language=n, beam_size=5, word_timestamps=True, condition_on_previous_text=False, vad_filter=False, no_speech_threshold=.6, temperature=(0., .4), max_new_tokens=220, initial_prompt='以下是普通话的句子。' if n == 'zh' else None); t0 = max(0, a-.2)
-        for s in doan:
-            if NGUOI_LA.search(s.text) and (s.no_speech_prob > .3 or s.avg_logprob < -.6 or len(s.text) < 60): continue
-            if s.compression_ratio > 2.4 or (s.no_speech_prob > .6 and s.avg_logprob < -1): continue
-            for w in s.words or []: tu.append({'tu': t0+w.start, 'den': t0+w.end, 'chu': w.word, 'tin': w.probability, 'nn': n})
-        khi((i+1)/len(khuc))
+        if lan: l, p = may.tieng(cat(a, b)); n = l if p > .6 and (l in phieu or b-a > 2) else chinh
+        tu += lam(a, b, n); khi((i+1)/len(khuc))
+    # khoảng rõ là có người nói mà không ra chữ nào: Whisper hay nuốt câu khi khúc dài, nên nghe riêng khoảng đó
+    for a, b in ds:
+        if b-a > .6 and sum(max(0, min(b, w['den'])-max(a, w['tu'])) for w in tu) < .25*(b-a): tu += [w for w in lam(a, b, chinh) if w['tin'] > .4]
+    tu.sort(key=lambda w: w['tu'])
     return chinh, round(float(tin), 2), tu, ds
 
 
 def _bo_giong():
-    S = _nap('sherpa_onnx'); return S.SpeakerEmbeddingExtractor(S.SpeakerEmbeddingExtractorConfig(model=kho('nguoi', 'giong.onnx'), num_threads=LUONG))
+    S = _nap('sherpa_onnx'); return S.SpeakerEmbeddingExtractor(S.SpeakerEmbeddingExtractorConfig(model=tim('nguoi/giong.onnx'), num_threads=LUONG))
 
 
 def luot_noi(g16):
     """Các lượt nói [(từ, đến, số tạm)]: chỉ dùng để biết chỗ đổi người, còn ai là ai thì gom_nguoi xếp lại theo cả câu."""
     S = _nap('sherpa_onnx'); c = S.OfflineSpeakerDiarizationConfig(
-        segmentation=S.OfflineSpeakerSegmentationModelConfig(pyannote=S.OfflineSpeakerSegmentationPyannoteModelConfig(model=kho('nguoi', 'model.onnx')), num_threads=LUONG),
-        embedding=S.SpeakerEmbeddingExtractorConfig(model=kho('nguoi', 'giong.onnx'), num_threads=LUONG), clustering=S.FastClusteringConfig(num_clusters=-1, threshold=.6), min_duration_on=.2, min_duration_off=.3)
+        segmentation=S.OfflineSpeakerSegmentationModelConfig(pyannote=S.OfflineSpeakerSegmentationPyannoteModelConfig(model=tim('nguoi/model.onnx')), num_threads=LUONG),
+        embedding=S.SpeakerEmbeddingExtractorConfig(model=tim('nguoi/giong.onnx'), num_threads=LUONG), clustering=S.FastClusteringConfig(num_clusters=-1, threshold=.6), min_duration_on=.2, min_duration_off=.3)
     return [(s.start, s.end, s.speaker) for s in S.OfflineSpeakerDiarization(c).process(g16).sort_by_start_time()]
 
 
@@ -338,7 +405,7 @@ def thanh_cau(tu, nguoi, vad):
     cau = []
     for w in tu:
         w = {**w, 'ai': cua(w)}; c = cau[-1] if cau else None; chu = ''.join(x['chu'] for x in c) if c else ''
-        if not c or HET_CAU.search(chu.strip()) or w['tu']-c[-1]['den'] > NGHI or (w['den']-c[0]['tu'] > 12 and re.search(r'[,，、;]$', chu.strip())) or w['den']-c[0]['tu'] > 20: cau.append([w])
+        if not c or w.get('dau') or HET_CAU.search(chu.strip()) or w['tu']-c[-1]['den'] > NGHI or (w['den']-c[0]['tu'] > 12 and re.search(r'[,，、;]$', chu.strip())) or w['den']-c[0]['tu'] > 20: cau.append([w])
         else: c.append(w)
     # đổi người giữa câu chưa có dấu chấm: chỉ cắt khi cả hai phía đều đủ dài, vì mép giữa hai người đo lệch vài phần mười giây
     r, goc = [], []
@@ -426,7 +493,7 @@ def tieng_nguoi(nhan, g16, a, b):
 class _Nhan:
     """Bộ nhận loại tiếng: mảng 16 kHz -> {tên AudioSet: 0..1}."""
     def __init__(s):
-        S = _nap('sherpa_onnx'); s.may = S.AudioTagging(S.AudioTaggingConfig(model=S.AudioTaggingModelConfig(ced=kho('loai', 'model.int8.onnx'), num_threads=LUONG), labels=kho('loai', 'class_labels_indices.csv'), top_k=30))
+        S = _nap('sherpa_onnx'); s.may = S.AudioTagging(S.AudioTaggingConfig(model=S.AudioTaggingModelConfig(ced=tim('loai/model.int8.onnx'), num_threads=LUONG), labels=tim('loai/class_labels_indices.csv'), top_k=30))
     def __call__(s, x):
         if len(x) < HZ_NGHE: x = np.pad(x, (0, HZ_NGHE-len(x)))
         k = s.may.create_stream(); k.accept_waveform(HZ_NGHE, x); return {e.name: e.prob for e in s.may.compute(k)}
@@ -490,6 +557,7 @@ def tim_dong(g16, k16, nhan, nhac=(), loi=(), nhip=(), khi=lambda q: None):
             x = y[int(max(0, t-.05)*HZ_NGHE):int(het*HZ_NGHE)]; e = float(np.sqrt((x**2).mean())) if len(x) else 0
             if e < 10**(-52/20): continue
             for k, v in nhan.loai(x*min(30, .1/e)).items(): tt[k] = max(tt.get(k, 0), v)
+        if trong_loi and not la_giong and e < .4*float(np.sqrt((g16[int(t*HZ_NGHE):int((t+1)*HZ_NGHE)]**2).mean())): continue      # chỉ là chút giọng nói sót lại sau khi tách
         if la_giong and trong_loi: tt = {k: v for k, v in tt.items() if k in TU_MIENG and v > .3}
         k = max(tt, key=tt.get) if tt else None; co_nhac = not la_giong and any(a <= t <= b for a, b in nhac)
         if not k or tt[k] < (.3 if trong_loi else .2 if co_nhac else .15):      # nghe rõ là có tiếng mà không biết tiếng gì: vẫn báo giây, để xem hình mà đoán
@@ -540,7 +608,7 @@ def tach_khac(con_lai, nhac, dong):
 
 
 # ───────────────────────── làm hết ─────────────────────────
-def mo_tieng(video, ra, muc='vua', quyen='nguoi_khac', ngon_ngu=None, so_nguoi=0, khi=None):
+def mo_tieng(video, ra, muc='vua', quyen='nguoi_khac', ngon_ngu=None, so_nguoi=0, bang=None, khi=None):
     """Mổ tiếng của video, ghi ra/tieng.json. quyen: 'cua_toi' thì để lại tệp giọng, nhạc, tiếng khác; 'nguoi_khac' thì chỉ có số liệu."""
     khi = khi or (lambda b, p: bao(buoc=b, phan=round(p, 3))); os.makedirs(ra, exist_ok=True); muc_that, nhac_nho = muc, []
     for t in ('tieng.json', 'giong.wav', 'nhac.wav', 'khac.wav'):      # lần trước làm với quyền khác thì tệp cũ không được sót lại
@@ -551,8 +619,9 @@ def mo_tieng(video, ra, muc='vua', quyen='nguoi_khac', ngon_ngu=None, so_nguoi=0
     else:
         can = _can(muc); kq['dai'] = round(len(x)/HZ, 2); to = _to(x); kq['am_luong'] = [round(float(v), 2) for v in to]
         if not _co(can['nghe']):
-            co = [m for m in ('ky', 'vua', 'nhe') if _co(_can(m)['nghe'])]
+            co = [m for m in ('app', 'ky', 'vua', 'nhe') if _co(_can(m)['nghe'])]
             if co: muc_that = co[0]
+        can = _can(muc_that); bang = bang or ('spleeter' if _co(can['tach']) or not _co(['uvr_hq4.onnx']) else 'uvr'); can['tach'] = ['uvr_hq4.onnx'] if bang == 'uvr' else can['tach']
         thieu = {k for k in ('goi', 'tach', 'loai', 'nguoi', 'le') if not _co(can[k])} | (set() if _co(_can(muc_that)['nghe']) else {'nghe'}); lam = lambda *k: not ({'goi', *k} & thieu)
         def thu(ten, ham, md):
             """Một phần hỏng thì ghi lại rồi làm tiếp phần khác."""
@@ -560,7 +629,7 @@ def mo_tieng(video, ra, muc='vua', quyen='nguoi_khac', ngon_ngu=None, so_nguoi=0
             except Exception as e: print(f'{ten}: {type(e).__name__}: {e}', file=sys.stderr, flush=True); kq['thieu'].append(ten); return md
         if to.max() <= .02: nhac_nho.append('Video im lặng')
         else:
-            giong, con = thu('tách giọng', lambda: tach(x, lambda p: khi('Tách giọng và nhạc', .03+.22*p)), (x, x)) if lam('tach') else (x, x); da_tach = giong is not x
+            giong, con = thu('tách giọng', lambda: tach(x, lambda p: khi('Tách giọng và nhạc', .03+.22*p), bang), (x, x)) if lam('tach') else (x, x); da_tach = giong is not x
             g16, k16 = _mono(giong), _mono(con); tu, vad = [], []
             if lam('nghe', 'le'):
                 nn, tin, tu, vad = thu('nghe lời', lambda: nghe(g16, muc_that, ngon_ngu, lambda p: khi('Nghe lời', .26+.4*p)), (None, 0., [], [])); kq['ngon_ngu'], kq['tin_ngon_ngu'] = nn, tin
@@ -588,7 +657,7 @@ def mo_tieng(video, ra, muc='vua', quyen='nguoi_khac', ngon_ngu=None, so_nguoi=0
                 for t, y in (('giong', giong), ('nhac', nh), ('khac', kh)): _ghi_wav(os.path.join(ra, t+'.wav'), y); kq['tep'][t] = t+'.wav'
             ten = {'goi': 'phần chạy', 'nghe': 'nghe lời', 'tach': 'tách giọng', 'loai': 'nhận tiếng động và nhạc', 'nguoi': 'phân biệt người nói', 'le': 'tìm chỗ có lời'}; kq['thieu'] += [ten[k] for k in ten if k in thieu]
     if quyen != 'cua_toi' and kq['nhac']: nhac_nho.append('Nhạc trong video là của người khác nên không đưa vào phim, app chỉ dùng số nhịp để soạn nhạc mới')
-    kq['muc'], kq['ghi_chu'] = muc_that, nhac_nho; tam = os.path.join(ra, 'tieng.json.dang')
+    kq['muc'], kq['tach_bang'], kq['ghi_chu'] = muc_that, bang, nhac_nho; tam = os.path.join(ra, 'tieng.json.dang')
     with open(tam, 'w', encoding='utf-8') as f: json.dump(kq, f, ensure_ascii=False, indent=1)
     os.replace(tam, os.path.join(ra, 'tieng.json')); khi('Xong', 1.); return kq
 
@@ -694,7 +763,7 @@ def trang_thai_giong(n):
         ds = {g[0]: g for g in GIONG_NN[n][1:] if g}; thieu = [g for t, g in ds.items() if not _co([f'giong/{t}.onnx', f'giong/{t}.onnx.json'])]; may = _co(['giong/xong_'+HE])
         return {'co': may and len(thieu) < len(ds), 'ten': GIONG_NN[n][0], 'tai_mb': round(sum(g[5] for g in thieu)/1e6)+(0 if may else 25), 'giay_phep': ', '.join(sorted({g[2] for g in ds.values()}))}
     if n in GOI_GIONG_NN:
-        t, g = GOI_GIONG_NN[n]; co = _co([f'giong_{g}/xong']); return {'co': co and _co(_can('nhe')['goi']), 'ten': t, 'tai_mb': 0 if co else round(GOI_GIONG[g][2]/1e6), 'giay_phep': GOI_GIONG[g][3], **({'dieu_kien': 'Khi đăng video phải ghi rõ giọng đọc do máy tạo'} if g == SUPERTONIC else {})}
+        t, g = GOI_GIONG_NN[n]; co = _co([f'giong_{g}/xong']); return {'co': co and _co(_can('app')['goi']), 'ten': t, 'tai_mb': 0 if co else round(GOI_GIONG[g][2]/1e6), 'giay_phep': GOI_GIONG[g][3], **({'dieu_kien': 'Khi đăng video phải ghi rõ giọng đọc do máy tạo'} if g == SUPERTONIC else {})}
     return {'co': False, 'ten': CHUA_CO.get(n, n), 'tai_mb': None, 'giay_phep': None}
 
 
@@ -769,12 +838,12 @@ def _doc_tho(chu, n, phai, toc):
         finally:
             if os.path.isfile(p): os.remove(p)
     if n in GOI_GIONG_NN:
-        g = GOI_GIONG_NN[n][1]; d = lambda t: kho('giong_'+g, t); S = _nap('sherpa_onnx')
-        if not os.path.isfile(d('xong')): raise LoiTieng(f'Chưa tải giọng đọc tiếng {GOI_GIONG_NN[n][0]}')
+        g = GOI_GIONG_NN[n][1]; d = lambda t: tim(f'giong_{g}/{t}'); S = _nap('sherpa_onnx')
+        if not _co([f'giong_{g}/xong']): raise LoiTieng(f'Chưa tải giọng đọc tiếng {GOI_GIONG_NN[n][0]}')
         if g not in _goi_doc:
             m = S.OfflineTtsModelConfig(num_threads=LUONG, provider='cpu')
             if g == SUPERTONIC: m.supertonic = S.OfflineTtsSupertonicModelConfig(d('duration_predictor.int8.onnx'), d('text_encoder.int8.onnx'), d('vector_estimator.int8.onnx'), d('vocoder.int8.onnx'), d('tts.json'), d('unicode_indexer.bin'), d('voice.bin'))
-            else: m.kokoro = S.OfflineTtsKokoroModelConfig(model=d('model.int8.onnx'), voices=d('voices.bin'), tokens=d('tokens.txt'), data_dir=d('espeak-ng-data'), dict_dir=d('dict'), lexicon=d('lexicon-us-en.txt')+','+d('lexicon-zh.txt'))
+            else: m.kokoro = S.OfflineTtsKokoroModelConfig(model=d('model.int8.onnx'), voices=d('voices.bin'), tokens=d('tokens.txt'), data_dir=kho('giong_'+g, 'espeak-ng-data'), dict_dir=kho('giong_'+g, 'dict'), lexicon=d('lexicon-us-en.txt')+','+d('lexicon-zh.txt'))
             c = S.OfflineTtsConfig(model=m, max_num_sentences=1)
             if g == KOKORO: c.rule_fsts = ','.join(d(t) for t in ('date-zh.fst', 'phone-zh.fst', 'number-zh.fst'))
             _goi_doc[g] = S.OfflineTts(c)
@@ -847,8 +916,8 @@ def main(a):
     if a[:1] == ['--doc'] and len(a) >= 4: return print(json.dumps(doc_cau(a[2], a[1], a[3], float(a[4]) if len(a) > 4 else None, a[5] if len(a) > 5 else 'nu'), ensure_ascii=False))
     if len(a) < 2 or a[0].startswith('--'): sys.exit(__doc__)
     muc, quyen, so = lay('--muc', 'vua'), lay('--quyen', 'nguoi_khac'), lay('--so_nguoi', '0')
-    if muc not in NGHE or quyen not in ('cua_toi', 'nguoi_khac') or not so.isdigit(): raise LoiTieng('Tuỳ chọn không đúng')
-    mo_tieng(a[0], a[1], muc, quyen, lay('--ngon_ngu'), int(so))
+    if muc not in (*NGHE, 'app') or lay('--tach') not in (None, 'spleeter', 'uvr') or quyen not in ('cua_toi', 'nguoi_khac') or not so.isdigit(): raise LoiTieng('Tuỳ chọn không đúng')
+    mo_tieng(a[0], a[1], muc, quyen, lay('--ngon_ngu'), int(so), lay('--tach'))
 
 
 if __name__ == '__main__':
