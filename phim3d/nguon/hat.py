@@ -102,13 +102,12 @@ def tung_chu(loi, giong=None):
             k = [(max(a, u), min(b, v)) for u, v in giong['quang'] if v > a+.05 and u < b-.05]
             if k and sum(v-u for u, v in k) > .12*len(w): a, b = max(a, k[0][0]-.03), min(b, k[-1][1])
         c = np.concatenate([[0], np.cumsum(can)])/sum(can)*(b-a)+a; bd = c[:-1].copy()
-        if giong and len(w) > 1:      # quy hoạch động: mỗi tiếng chọn một chỗ bật giọng gần chỗ dự kiến
-            t = np.arange(int(a*100), int(b*100)+1)/100; bat = np.interp(t, giong['t'], giong['bat']); n = len(t); d = np.full(n, 1e9); d[np.abs(t-a) < .12] = 0; d += np.abs(t-a)*2; ve = []; nho = max(.07, .35*(b-a)/len(w))
-            for j in range(1, len(w)):
-                bf = np.minimum.accumulate(np.where(np.arange(n) >= 0, d, 1e9)); ix = np.maximum.accumulate(np.where(d <= bf, np.arange(n), 0)); s = int(nho*100); e = np.full(n, 1e9); e[s:] = bf[:-s]; vj = np.zeros(n, int); vj[s:] = ix[:-s]
-                d = e+((t-c[j])/(.55*(b-a)/len(w)))**2*.55-1.1*bat; ve.append(vj)
-            j = int(d.argmin()); bd = [j]
-            for v in ve[::-1]: j = v[j]; bd.append(j)
+        if giong and len(w) > 1:      # quy hoạch động trên lưới 10 ms: tiếng bắt đầu ở chỗ giọng bật lên, dài ngắn không lệch quá so với dự kiến
+            t = np.arange(int(a*100), int(b*100)+1)/100; bat = np.interp(t, giong['t'], giong['bat']); n = len(t); m = len(w); tb = (b-a)/m; d = np.where(t-a < .3, 3*(t-a)-.6*bat, 1e9); ve = []
+            dt = t[:, None]-t[None]; lg = np.log(np.maximum(dt, 1e-3)/tb); phat = np.where(dt < max(.07, .22*tb), 1e9, 1.1*lg*lg)
+            for j in range(1, m): E = d[None]+phat; k = E.argmin(1); d = E[np.arange(n), k]-1.5*bat; ve.append(k)
+            cuoi = np.maximum(b-t, 1e-3)/tb; d = d+np.where(cuoi < .3, 1e9, .35*np.log(cuoi/1.8)**2); j = int(d.argmin()); bd = [j]
+            for v in ve[::-1]: j = int(v[j]); bd.append(j)
             bd = t[np.array(bd[::-1])]
         for j, q in enumerate(w): e = bd[j+1] if j+1 < len(w) else b; ra.append((round(float(bd[j]), 4), round(float(max(e, bd[j]+.06)), 4), q))
     return ra
@@ -357,7 +356,7 @@ def tieng_hat(bai, giong='be', chu_am=None, rung=.22, to_am=0.):
         def fd(t, f=f, lech=lech, lau=lau, dt=dt):
             u = min(1., max(0., t/lau)); s = lech*(1-u*u*(3-2*u)); v = rung*min(1., max(0., (t-.28)/.25))*math.sin(2*math.pi*5.4*(t-.28)) if dt > .5 else 0.
             return f*2**((s+v)/12)
-        x, tr = _hat_tieng(mo[w.lower()], dt, fd, g, rng); x = x*(1.12 if b % bai['phach'] == 0 else 1.); a = int(t0*G.HZ)-tr; s = max(0, -a); ra[a+s:a+len(x)] += x[s:len(ra)-a if a+len(x) > len(ra) else None][:len(ra)-a-s]; cao.append((t0, t0+dt, f, lau)); chu.append((round(t0, 4), round(t0+dt, 4), w))
+        x, tr = _hat_tieng(mo[w.lower()], dt, fd, g, rng); x = x*(1.12 if b % bai['phach'] == 0 else 1.); a = int(t0*G.HZ)-tr; s = max(0, -a); ra[a+s:a+len(x)] += x[s:len(ra)-a if a+len(x) > len(ra) else None][:len(ra)-a-s]; cao.append((float(t0), float(t0+dt), f, float(lau))); chu.append((round(float(t0), 4), round(float(t0+dt), 4), w))
     ra = G._ke(G._ke(ra[:dai], G.HZ, 220, g['tram'], True), G.HZ, 2800, g['sang'], False); return G._deu(ra, -17.), dict(chu_am=chu_am, cao=cao, chu=chu)
 
 
@@ -390,7 +389,7 @@ def nhac_dem(bai, chu_am, hz=48000, soi_dong=.6):
     for ten, db in (('tram', -23.), ('hoa', -25.), ('trong', -24.), ('dao', -23.)):
         d = A.do_to(be[ten], hz)
         if d > -99: a += be[ten]*np.float32(10**((db-d)/20))
-    return a+A.vang(a, hz, .15, 1.2, 5000)-a*0 if False else a
+    return a
 
 
 def thong_tin_nhip(bai):
