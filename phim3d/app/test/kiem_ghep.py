@@ -36,6 +36,10 @@ if phan == 'mau':
     n = len(ds['Rắn Lục']._dung_san()['T']); q = ds['Rắn Lục']._dung_san()['R'].G; 
     if np.ptp(q[10:50, len(ds['Rắn Lục'].X.ten)//2], axis=0).max() < .05: loi.append('Rắn đi mà thân không uốn')
     sai('tên lạ', lambda: p.dien_vien('ho_lua_bay', s=90), 'không có nhân vật'); sai('động tác lạ', lambda: r.lam(1, 'xoay vũ trụ'), 'không'); sai('ngoài đường', lambda: p.dien_vien('be_na', s=9999), 'nằm ngoài đường')
+    z = p.dien_vien('be_na', s=70); z.di(0, s=74); H = z._dung_san()['R'].P[:, z.X.vai_tro['hong'], 2]
+    if H[1:30].min() < .9*np.median(H[40:60]): loi.append('đi ngay từ đầu phim thì khuỵu gối')
+    o = p.dien_vien('ong_noi', s=80, quay=180); f = o.truc_mat(40)[2]; hd = p.duong(80)[1]
+    if f @ Vector((-math.sin(hd), math.cos(hd), 0)) < .7: loi.append('hướng mặt sai')
     p.hoan_tat()
 if phan == 'chung':
     p = Phim('phong', giay=8); nhom = p.doi_hinh(['co_lan', 'be_na', 'rb_ti_tach'], s=90, kieu='chu_v', cach=1.4)

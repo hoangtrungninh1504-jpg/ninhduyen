@@ -476,14 +476,9 @@ def hat(phim, x, t, tep=None, loi=None, bai=None, giong='be', to=1.):
 
 
 # ───────────────────────── làm chung: bắt tay, ôm, khiêu vũ, cầm cốc, ngồi ghế... ─────────────────────────
-MAU_VAT = {'coc': (.95, .35, .32), 'ban': (.72, .45, .22), 'cua': (.55, .33, .16), 'ghe': (.20, .55, .85), 'ghe_xe': (.18, .20, .26), 'vo_lang': (.07, .07, .08), 'yen': (.45, .25, .14), 'tay_lai': (.1, .1, .12), 'tuong': (.90, .82, .68), 'xe_day': (.95, .62, .12), 'qua': (.95, .30, .42)}
-
-
 def tuong_tac(phim, ten, t, a, b=None, **ts):
     """Hai (hoặc một) diễn viên làm chung một động tác, tay chạm đúng chỗ. a đứng yên tại chỗ của mình, b tự đi tới. Trả về giây xong."""
     import tuong_tac as TT
-    from thu import tien, ong, hop, noi
-    from chung import mesh, vat_lieu
     if ten not in TT.TUONG_TAC: raise _loi(ten, list(TT.TUONG_TAC), 'tương tác')
     ds = [x for x in (a, b) if x is not None]; can_ = TT.TUONG_TAC[ten][1]; t = _so(t, 'thời điểm')
     if len(ds) != can_: raise ValueError(f"'{ten}' cần {can_} nhân vật, đang có {len(ds)}")
@@ -501,13 +496,9 @@ def tuong_tac(phim, ten, t, a, b=None, **ts):
         if .02 < l < can_l:
             for x, sg in zip(ds, (-1, 1)): x.lui.append((t+giay, D/l*sg*(can_l-l)/2))
     gio = np.arange(round(phim.giay*F_)+3)/F_-1/F_
+    vat = TT.dung_vat(k, phim.cot, dat=False)
     for tv, duong in k.nuong_vat().items():
-        v = k.vat[tv]; gs = []
-        for q in v['hinh']:
-            if q[0] == 'hop': gs.append(hop(q[1], tuple(2*u for u in q[2]), min(q[2])*.35))
-            elif q[0] == 'tru': r, H = q[2], q[3]; g = tien([(0, 0), (r*.86, 0), (r, H*.12), (r*1.05, H*.94), (r*1.02, H), (r*.9, H), (r*.88, H*.9), (0, H*.88)], 28, 'z'); gs.append((g[0]+A(q[1]), [u[::-1] for u in g[1]]))
-            elif q[0] == 'vong': gs.append(ong([(q[1]*math.cos(u), q[1]*math.sin(u), 0) for u in np.linspace(0, 2*math.pi, 25)], q[2], 10))
-            elif q[0] == 'nang': gs.append(ong([q[1], q[2]], q[3], 14))
-        V, F, _ = noi(gs); o = vat_the(f'TT_{tv}', mesh(f'TT_{tv}', V, F, [vat_lieu('TT_'+tv, MAU_VAT.get(tv, (.7, .7, .75)), .45, phu_bong=.3)]), phim.cot); o.data.set_sharp_from_angle(angle=math.radians(40)); o.rotation_mode = 'QUATERNION'
+        o = vat[tv]; o.rotation_mode = 'QUATERNION'
         m = t+A([q[0] for q in duong])*60/k.bpm; X_ = goc+A([q[1] for q in duong])@Z.T; Q = quat(Z@tu_quat(A([q[2] for q in duong]))); ghi_khoa(o, 'location', np.stack([np.interp(gio, m, X_[:, j]) for j in range(3)], 1)); ghi_khoa(o, 'rotation_quaternion', chuan(np.stack([np.interp(gio, m, Q[:, j]) for j in range(4)], 1)))
+        if tv in ('coc', 'qua') and duong[-1][1][2]-duong[0][1][2] > .05: ghi_khoa(o, 'scale', np.repeat(np.maximum(1-muot((gio-t-giay+.15)/.25), 1e-3)[:, None], 3, 1))      # làm xong thì cất, không để cốc lơ lửng khi tay đã buông
     return round(t+giay, 3)
