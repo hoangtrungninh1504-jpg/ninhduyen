@@ -179,3 +179,16 @@ test('lấy khung làm bìa: đúng khung đang dừng', async () => {
   for (const k of [0, 1, 17, 47]) { await lam('gheph1', 'dat-bia', { giay: (k + .5) / 24 }, 200); const co = await sang('-i', srv.hang.d('gheph1', 'bia.png')), dung = (24 + k * 4) * 255 / 219; assert.ok(Math.abs(co - dung) < 2.5, `khung ${k}: ${co}, cần ${dung}`); assert.ok(co > truoc); truoc = co; }
   assert.ok(viec('gheph1').bia_luc); for (const giay of [-1, 99, '1', null, undefined]) assert.equal((await goi('/api/viec/gheph1/dat-bia', { giay })).ma, 400); assert.ok(!readdirSync(srv.hang.d('gheph1')).some((x) => /^bia_/.test(x)), 'không để lại tệp tạm');
 });
+
+test('phim.mp4 bị cụt: thư viện nhận ra, Vẽ lại bỏ tệp cụt; bản chưa chữ còn lành thì chỉ ghép lại', async () => {
+  const { mp4Cut } = await import('../khoi_phuc.mjs'), mau = path.join(GOC, 'mau.mp4');
+  for (const co of [[], ['-movflags', '+faststart']]) {
+    assert.equal((await hoi(timFfmpeg(), ['-y', '-loglevel', 'error', '-f', 'lavfi', '-i', 'testsrc=s=160x90:r=24:d=2', ...co, '-pix_fmt', 'yuv420p', mau])).ma, 0); assert.equal(mp4Cut(mau), false);
+    const b = readFileSync(mau), f = path.join(GOC, 'cut.mp4'); for (const n of [4, 20, 500, b.length >> 1, b.length - 3]) { writeFileSync(f, b.subarray(0, n)); assert.equal(mp4Cut(f), n > 8, `${co} ${n}`); }
+  }
+  writeFileSync(path.join(GOC, 'la.mp4'), '0123456789'); assert.equal(mp4Cut(path.join(GOC, 'la.mp4')), false, 'không phải mp4 thì không kết luận'); assert.equal(mp4Cut(path.join(GOC, 'khong.mp4')), false);
+  const a = await tao(); await toi(a, 'xong'); const f = srv.hang.d(a, 'phim.mp4'), s = srv.hang.d(a, 'phim_sach.mp4'), tot = readFileSync(mau), mat = async () => (await goi('/api/thu-vien')).j.mat_tep.includes(a), veLog = () => readFileSync(srv.hang.d(a, 've.log'), 'utf8').length;
+  writeFileSync(f, tot); assert.equal(await mat(), false); writeFileSync(f, tot.subarray(0, tot.length >> 1)); assert.equal(await mat(), true);
+  writeFileSync(s, tot); const n = veLog(); await lam(a, 've-lai', {}, 200); await toi(a, 'xong'); assert.equal(await mat(), false); assert.equal(veLog(), n, 'còn bản chưa chữ thì không vẽ lại'); assert.equal(mp4Cut(f), false);
+  writeFileSync(f, tot.subarray(0, 900)); writeFileSync(s, tot.subarray(0, 900)); await lam(a, 've-lai', {}, 200); await toi(a, 'xong'); assert.equal(await mat(), false); assert.equal(mp4Cut(f), false);
+});
