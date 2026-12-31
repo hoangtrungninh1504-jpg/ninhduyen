@@ -7,15 +7,19 @@ Gõ một câu mô tả, app dựng thành video hoạt hình 3D trên máy củ
    - Bấm chuột phải vào tệp zip, chọn "Extract All" (Giải nén tất cả),
      giải nén vào nơi có đường dẫn ngắn, ví dụ D:\NTV.
      Đừng chạy app ngay bên trong tệp zip.
-   - Bấm đúp NTVRenderVideoGame.bat. App mở ra trong trình duyệt.
+   - Bấm đúp NTVRenderVideoGame.bat. Cửa sổ đen hiện vài giây rồi tự
+     đóng, app mở ra trong cửa sổ riêng (dùng Edge hoặc Chrome có sẵn).
    - Nếu hiện bảng xanh "Windows protected your PC" và bạn nhận app từ
      đúng người gửi: bấm More info, rồi Run anyway.
-   - Giữ cửa sổ đen mở trong lúc dùng. Đóng cửa sổ đó là tắt app.
+   - Muốn lần sau mở nhanh: trong app bấm "Tạo lối tắt để mở app nhanh".
+   - Tắt app: đóng cửa sổ app, khoảng một phút sau app tự tắt hẳn. Đang
+     làm phim thì app làm xong mới tắt. Muốn tắt ngay thì bấm "Tắt app".
 
 
-2. LẦN ĐẦU: VÀO MỤC "CÀI ĐẶT" TRONG APP (cần có mạng)
+2. LẦN ĐẦU: LÀM THEO KHUNG BA BƯỚC TRONG APP (cần có mạng)
 
-   Bạn không phải tự tải hay cài gì bên ngoài, chỉ bấm nút trong app:
+   Bạn không phải tự tải hay cài gì bên ngoài, chỉ bấm nút trong khung
+   hướng dẫn hiện ra khi mở app. Các nút đó cũng có trong mục "Cài đặt":
 
    - Bấm "Cài Claude Code", chờ cửa sổ vừa mở chạy xong rồi đóng lại.
    - Bấm "Kiểm tra lại", rồi bấm "Đăng nhập Claude" và đăng nhập tài
@@ -55,17 +59,17 @@ Gõ một câu mô tả, app dựng thành video hoạt hình 3D trên máy củ
    thư mục, video tên là phim.mp4.
 
    Khi thay bằng bản app mới:
-   - Đóng app (đóng cửa sổ đen) ở cả bản cũ và bản mới.
-   - Chép hai thư mục du_an (phim) và tu_tao (nhân vật, bối cảnh tự
-     tạo) từ thư mục cũ sang thư mục mới, đặt cạnh tệp
-     NTVRenderVideoGame.bat. Windows hỏi gộp thư mục thì đồng ý.
-   - Mở bản mới, thấy đủ phim và nhân vật rồi mới xóa bản cũ.
+   - Tắt bản cũ, mở bản mới, vào "Cài đặt", mục "Lấy phim từ bản cũ".
+   - Bấm "Tự tìm bản cũ" hoặc "Chọn thư mục", rồi bấm "Lấy phim". App
+     chỉ chép sang, không xóa và không ghi đè gì.
+   - Thấy đủ phim và nhân vật rồi mới xóa bản cũ. Bấm "Tạo lại lối tắt"
+     để lối tắt mở bản mới.
 
 
 6. LỖI THƯỜNG GẶP
 
    Đã cài Claude Code nhưng app vẫn báo chưa thấy
-       Bấm "Kiểm tra lại". Vẫn chưa được thì đóng cửa sổ đen, mở lại app.
+       Bấm "Kiểm tra lại". Vẫn chưa được thì tắt app rồi mở lại.
 
    Claude báo hết lượt
        Chờ đến giờ Claude báo rồi thử lại.
@@ -78,10 +82,11 @@ Gõ một câu mô tả, app dựng thành video hoạt hình 3D trên máy củ
        nặng. Đừng để máy ngủ trong lúc dựng.
 
    Trình duyệt không hiện app
-       Đóng cửa sổ đen rồi bấm đúp NTVRenderVideoGame.bat lần nữa.
+       Mở Edge hoặc Chrome, gõ vào ô địa chỉ: 127.0.0.1:4173
 
    Lỗi khác
-       Chụp màn hình app và cửa sổ đen, gửi cho người đưa app cho bạn.
+       Chụp màn hình app, gửi kèm tệp app.log trong thư mục .moi_truong
+       (cạnh NTVRenderVideoGame.bat) cho người đưa app cho bạn.
 
 
 7. DÙNG TRÊN LINUX

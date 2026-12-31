@@ -1,0 +1,8 @@
+
+  Thư mục chứa app nằm quá sâu, đường dẫn quá dài nên Windows không mở hết
+  được các tệp của app.
+
+  Cách sửa: chuyển cả thư mục app ra nơi có đường dẫn ngắn, ví dụ D:\NTV,
+  rồi mở lại tệp NTVRenderVideoGame. Phim đã làm nằm trong thư mục đó nên
+  vẫn còn nguyên.
+

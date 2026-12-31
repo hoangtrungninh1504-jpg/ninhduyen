@@ -1,0 +1,6 @@
+
+  App chưa mở được.
+
+  Cách sửa: đóng cửa sổ này rồi mở lại tệp NTVRenderVideoGame.
+  Vẫn chưa được thì chụp màn hình cửa sổ này, gửi cho người đưa app cho bạn.
+

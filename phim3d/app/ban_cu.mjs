@@ -1,0 +1,223 @@
+// Lấy phim và món tự tạo từ bản app cũ: chỉ chép, không xóa gì ở bản cũ, không ghi đè gì ở bản này, dừng giữa chừng thì chép tiếp được.
+import { existsSync, readFileSync, readdirSync, realpathSync, statSync } from 'node:fs';
+import * as fsp from 'node:fs/promises';
+import { homedir } from 'node:os';
+import path from 'node:path';
+import { doiTen } from './tien_trinh.mjs';
+import { DU_AN, PHIM3D } from './moi_truong.mjs';
+import { MA } from './viec.mjs';
+import { MA_RIENG, TU_TAO, docCongThuc } from './tu_tao.mjs';
+import { SaiYeuCau } from './kho.mjs';
+import { powershell } from './powershell.mjs';
+
+const WIN = process.platform === 'win32', DU_PHONG = 200e6;
+const CON = { phim: 'du_an', mon: 'tu_tao', kho_am: 'kho_am', kho_tn: 'kho_tn' };
+const DICH = { phim: DU_AN, mon: TU_TAO, kho_am: process.env.NTV_KHO_AM || path.join(PHIM3D, 'kho_am'), kho_tn: process.env.NTV_KHO_TN || path.join(PHIM3D, 'kho_tn') };
+const TEP_CHINH = { phim: 'viec.json', mon: 'cong_thuc.json' };
+const HET_DIA = (e) => ['ENOSPC', 'EDQUOT'].includes(e?.code);
+const dungLuong = (b) => (b >= 1e9 ? `${(b / 1e9).toLocaleString('vi-VN', { maximumFractionDigits: 1 })} GB` : `${Math.max(1, Math.round(b / 1e6)).toLocaleString('vi-VN')} MB`);
+const laThuMuc = (d) => { try { return statSync(d).isDirectory(); } catch { return false; } };
+const coKho = (d) => Object.values(CON).some((t) => laThuMuc(path.join(d, t)));
+const long = (cha, con) => { const r = path.relative(cha, con); return r === '' || (!r.startsWith('..') && !path.isAbsolute(r)); };
+const maTrong = { phim: (j) => j.id, mon: (j) => j.ma };
+
+/** Người dùng hay dán cả dấu ngoặc kép, dán tệp .bat, thư mục du_an, hoặc thư mục ngoài cùng sau khi giải nén. */
+export function docThuMuc(s) {
+  let d = String(s ?? '').normalize('NFC').trim().replace(/^["'“”]+|["'“”]+$/g, '').trim();
+  if (!d) throw new SaiYeuCau('Hãy chọn hoặc dán thư mục của bản cũ.');
+  if (!path.isAbsolute(d) || (WIN && /^[\\/](?![\\/])/.test(d))) throw new SaiYeuCau('Hãy dán đường dẫn đầy đủ, ví dụ D:\\NTV. Mở thư mục bản cũ, bấm vào ô địa chỉ phía trên rồi chép.');
+  if (!existsSync(d) && existsSync(String(s).trim())) d = String(s).trim(); // tên thư mục lưu dấu kiểu tổ hợp
+  d = path.resolve(d);
+  if (!existsSync(d)) throw new SaiYeuCau('Không thấy thư mục này. Kiểm tra lại đường dẫn, hoặc cắm lại ổ đĩa chứa bản cũ.');
+  if (!laThuMuc(d) || Object.values(CON).includes(path.basename(d).toLowerCase())) d = path.dirname(d);
+  for (let i = 0; i < 2 && !coKho(d); i++) {
+    let con = []; try { con = readdirSync(d, { withFileTypes: true }).filter((x) => x.isDirectory()).map((x) => path.join(d, x.name)); } catch { /* không đọc được */ }
+    const co = con.filter(coKho); if (co.length > 1) throw new SaiYeuCau('Trong thư mục này có nhiều bản app. Chọn đúng một bản cần lấy phim.');
+    if (co.length) d = co[0]; else if (con.length === 1) [d] = con; else break;
+  }
+  if (!coKho(d)) throw new SaiYeuCau('Thư mục này không có phim của app. Chọn thư mục có tệp NTVRenderVideoGame và thư mục du_an bên trong.');
+  const a = path.resolve(d), that = (f) => { try { return realpathSync.native(f); } catch { return f; } };
+  for (const [k, t] of Object.entries(CON)) {
+    const nguon = that(path.join(a, t)), dich = that(DICH[k]);
+    if (laThuMuc(nguon) && (long(nguon, dich) || long(dich, nguon))) throw new SaiYeuCau('Đây là thư mục của chính bản đang mở. Chọn thư mục của bản cũ.');
+  }
+  return a;
+}
+
+async function lietKe(goc, con = '') {
+  const ra = [];
+  for (const x of await fsp.readdir(path.join(goc, con), { withFileTypes: true })) {
+    const r = con ? path.join(con, x.name) : x.name;
+    if (x.isDirectory()) ra.push(...await lietKe(goc, r));
+    else if (x.isFile() && !/\.tam$/i.test(x.name)) { const s = await fsp.stat(path.join(goc, r)); ra.push({ r, co: s.size, luc: s.mtime }); } // liên kết thì bỏ qua
+  }
+  return ra;
+}
+
+/** Xem có gì để lấy: { muc: [{ loai, ma, nguon, dich, tep, co }], da_co, hong, tong } */
+export async function lapKeHoach(goc) {
+  const muc = [], da_co = { phim: 0, mon: 0 }, hong = [];
+  for (const loai of ['phim', 'mon']) {
+    const d = path.join(goc, CON[loai]); if (!laThuMuc(d)) continue;
+    for (const ma of (await fsp.readdir(d)).filter((t) => (loai === 'phim' ? MA : MA_RIENG).test(t)).sort()) {
+      const nguon = path.join(d, ma), dich = path.join(DICH[loai], ma);
+      if (!existsSync(path.join(nguon, TEP_CHINH[loai]))) continue;
+      if (existsSync(path.join(dich, TEP_CHINH[loai]))) { da_co[loai]++; continue; }
+      try {
+        const j = JSON.parse(readFileSync(path.join(nguon, TEP_CHINH[loai]), 'utf8')); if (maTrong[loai](j) !== ma) throw new Error('sai mã');
+        const tep = await lietKe(nguon); muc.push({ loai, ma, ten: j.tieu_de ?? j.ten ?? ma, nguon, dich, tep, co: tep.reduce((s, t) => s + t.co, 0) });
+      } catch (e) { console.error(`Bỏ qua ${ma} của bản cũ:`, e.message); hong.push(ma); }
+    }
+  }
+  for (const loai of ['kho_am', 'kho_tn']) {
+    const d = path.join(goc, CON[loai]); if (!laThuMuc(d)) continue;
+    try { const tep = (await lietKe(d)).filter((t) => !existsSync(path.join(DICH[loai], t.r))); if (tep.length) muc.push({ loai, ma: loai, ten: loai, nguon: d, dich: DICH[loai], tep, co: tep.reduce((s, t) => s + t.co, 0) }); } catch (e) { console.error(`Không đọc được ${loai} của bản cũ:`, e.message); hong.push(loai); }
+  }
+  return { muc, da_co, hong, tong: muc.reduce((s, m) => s + m.co, 0) };
+}
+
+async function conTrong(d) {
+  while (!existsSync(d) && path.dirname(d) !== d) d = path.dirname(d);
+  try { const s = await fsp.statfs(d); return s.bavail * s.bsize; } catch { return Infinity; } // Node 18 đời đầu không có statfs: để lúc chép tự báo
+}
+
+/** Trạng thái phim lấy về: việc đang dở ở bản cũ không tự chạy ở bản này. */
+export function suaViec(v) {
+  return ['claude', 'render', 'cho'].includes(v.trang_thai) ? { ...v, trang_thai: 'gian_doan', buoc: 'Lấy từ bản cũ khi phim chưa làm xong. Bấm Làm tiếp để làm nốt.' } : v;
+}
+
+export class LayBanCu {
+  constructor({ hang, xuong, trong = conTrong, chep = fsp.copyFile } = {}) { Object.assign(this, { hang, xuong, trong, chep }); this.tt = { chay: false, xong: null, loi: null }; this.dungLai = false; }
+  get dang() { return this.tt.chay; }
+
+  async xem(thuMuc) {
+    const goc = docThuMuc(thuMuc), k = await lapKeHoach(goc), dem = (l) => k.muc.filter((m) => m.loai === l);
+    const trong = await this.trong(DU_AN);
+    return { thu_muc: goc, phim: dem('phim').length, mon: dem('mon').length, tep_kho: [...dem('kho_am'), ...dem('kho_tn')].reduce((s, m) => s + m.tep.length, 0), da_co: k.da_co, hong: k.hong.length, nang: dungLuong(k.tong), tong: k.tong, du_cho: trong >= k.tong + DU_PHONG, trong: Number.isFinite(trong) ? dungLuong(trong) : null };
+  }
+
+  async batDau(thuMuc) {
+    if (this.dang) throw new SaiYeuCau('App đang lấy phim rồi. Chờ xong, hoặc bấm Dừng rồi chọn lại.');
+    this.dungLai = false; this.tt = { chay: true, buoc: 'Đang xem bản cũ có gì', phan: null, loi: null, xong: null };
+    let k;
+    try {
+      const goc = docThuMuc(thuMuc); k = await lapKeHoach(goc);
+      if (!k.muc.length) throw new SaiYeuCau(k.da_co.phim + k.da_co.mon ? 'Bản này đã có đủ phim và món tự tạo của bản cũ, không cần lấy nữa.' : k.hong.length ? 'Các tệp trong bản cũ bị hỏng hoặc không đọc được nên không lấy được gì.' : 'Bản cũ chưa có phim hay món tự tạo nào để lấy.');
+      const can = await this.canThem(k), trong = await this.trong(DU_AN);
+      if (trong < can + DU_PHONG) throw new SaiYeuCau(`Ổ đĩa không đủ chỗ: cần khoảng ${dungLuong(can + DU_PHONG)}, chỉ còn trống ${dungLuong(trong)}. Dọn bớt ổ đĩa rồi bấm Lấy phim lại.`);
+    } catch (e) { this.tt = { chay: false, xong: null, loi: null }; throw e; }
+    this.viec = this.chepHet(k); return this.tt;
+  }
+
+  /** Chỗ trống còn cần, trừ phần lần trước đã chép. */
+  async canThem(k) {
+    let can = 0;
+    for (const m of k.muc) for (const t of m.tep) if (!await this.daChep(this.choTam(m), t)) can += t.co;
+    return can;
+  }
+  choTam(m) { return TEP_CHINH[m.loai] && !existsSync(m.dich) ? path.join(path.dirname(m.dich), `.lay_${m.ma}`) : m.dich; }
+  async daChep(d, t) { try { const s = await fsp.stat(path.join(d, t.r)); return s.size === t.co && Math.abs(s.mtimeMs - t.luc.getTime()) < 2500; } catch { return false; } }
+
+  dung() { if (this.dang) { this.dungLai = true; this.tt.buoc = 'Đang dừng'; } }
+
+  async chepHet(k) {
+    const dem = { phim: 0, mon: 0, tep_kho: 0, co: 0 }, hong = [...k.hong]; let da = 0;
+    const nhip = (co) => { da += co; if (!this.dungLai) this.tt.phan = k.tong ? Math.min(1, da / k.tong) : null; this.tt.chu = `${dungLuong(da)} trên ${dungLuong(k.tong)}`; };
+    let loi = null;
+    try {
+      for (const m of k.muc) {
+        if (this.dungLai) break;
+        const dau = da; this.tt.buoc = m.loai === 'phim' ? `Đang lấy phim “${m.ten}”` : m.loai === 'mon' ? `Đang lấy “${m.ten}”` : 'Đang lấy kho đi kèm';
+        try {
+          const so = await this.chepMuc(m, nhip); if (so === null) break;
+          if (m.loai === 'phim') dem.phim++; else if (m.loai === 'mon') dem.mon++; else dem.tep_kho += so;
+          dem.co += m.co;
+        } catch (e) {
+          if (HET_DIA(e)) throw e;
+          console.error(`Không lấy được ${m.ma}:`, e.message); hong.push(m.ma); nhip(m.co - (da - dau));
+        }
+      }
+    } catch (e) { console.error('Lấy phim từ bản cũ dừng:', e.message); loi = HET_DIA(e) ? 'Ổ đĩa đã đầy nên app dừng lại. Dọn bớt ổ đĩa rồi bấm Lấy phim lần nữa, app chép tiếp phần còn thiếu.' : 'Lấy phim bị dừng giữa chừng. Bấm Lấy phim lần nữa, app chép tiếp phần còn thiếu.'; }
+    const xong = { ...dem, nang: dungLuong(dem.co), da_co: k.da_co, hong: hong.length, dung: this.dungLai };
+    this.tt = { chay: false, loi, xong, chu: baoCao(xong) };
+  }
+
+  /** Trả về số tệp đã chép, null khi người dùng bấm Dừng. Phim chỉ hiện ra khi đã chép đủ mọi tệp. */
+  async chepMuc(m, nhip) {
+    const chinh = TEP_CHINH[m.loai], d = this.choTam(m); let so = 0;
+    // Tệp chính đi cuối: còn thiếu nó thì lần sau app biết là chưa chép xong.
+    for (const t of [...m.tep].sort((a, b) => (a.r === chinh) - (b.r === chinh))) {
+      if (this.dungLai) return null;
+      const f = path.join(d, t.r);
+      if (await this.daChep(d, t)) { nhip(t.co); continue; }
+      if (d === m.dich && existsSync(f)) { nhip(t.co); continue; }   // bản này đã có tệp đó: giữ nguyên
+      await fsp.mkdir(path.dirname(f), { recursive: true });
+      const tam = `${f}.tam`;
+      try {
+        await this.chep(path.join(m.nguon, t.r), tam); await fsp.chmod(tam, 0o644).catch(() => {}); // tệp chỉ đọc ở bản cũ
+        if (t.r === chinh) await this.suaChinh(m, tam); else await fsp.utimes(tam, t.luc, t.luc);
+        await doiTen(tam, f);
+      } catch (e) { await fsp.rm(tam, { force: true }).catch(() => {}); throw e; }
+      so++; nhip(t.co);
+    }
+    if (d !== m.dich) await doiTen(d, m.dich);
+    this.nap(m); return so;
+  }
+
+  async suaChinh(m, tam) {
+    const j = JSON.parse(await fsp.readFile(tam, 'utf8'));
+    if (m.loai === 'phim') return fsp.writeFile(tam, JSON.stringify(suaViec(j), null, 1));
+    const trung = (t) => [...this.xuong.ds.values()].some((c) => c.nhom === j.nhom && c.ten.toLowerCase() === t.toLowerCase());
+    docCongThuc(j); // loại mà bản này không có thì bỏ qua món đó
+    const goc = String(j.ten ?? ''); let ten = goc;
+    for (let i = 1; trung(ten); i++) ten = `${goc.slice(0, 28).trim()} (bản cũ${i > 1 ? ` ${i}` : ''})`;
+    await fsp.writeFile(tam, JSON.stringify({ ...j, ten }, null, 1));
+  }
+
+  /** Cho hiện ngay trong app, không phải mở lại. */
+  nap(m) {
+    if (m.loai === 'phim') this.hang.ds.set(m.ma, JSON.parse(readFileSync(path.join(m.dich, 'viec.json'), 'utf8')));
+    if (m.loai === 'mon') { const c = JSON.parse(readFileSync(path.join(m.dich, 'cong_thuc.json'), 'utf8')); this.xuong.ds.set(m.ma, { ...docCongThuc(c), ma: m.ma, luc: c.luc ?? 0 }); this.xuong.dangKy(); }
+  }
+}
+
+export function baoCao(x) {
+  const co = [x.phim && `${x.phim} phim`, x.mon && `${x.mon} nhân vật, bối cảnh tự tạo`, x.tep_kho && `${x.tep_kho} tệp trong kho đi kèm`].filter(Boolean), san = x.da_co.phim + x.da_co.mon;
+  return [co.length ? `Đã lấy ${co.join(', ')} (${x.nang}).` : 'Chưa lấy được gì.', san && `${san} mục bản này đã có sẵn nên giữ nguyên.`, x.hong && `${x.hong} mục không đọc được nên bỏ qua.`,
+    x.dung ? 'Bạn đã dừng giữa chừng. Bấm Lấy phim lần nữa để lấy tiếp.' : null, 'Bản cũ vẫn còn nguyên.'].filter(Boolean).join(' ');
+}
+
+/** Tìm bản cũ ở những chỗ hay giải nén: cạnh bản này, màn hình nền, Tải về, Tài liệu, gốc các ổ đĩa. Có hạn giờ vì ổ mạng có thể treo. */
+export async function timBanCu({ goc, han = 8000 } = {}) {
+  const nha = homedir(), od = process.env.OneDrive, ra = new Map(), het = Date.now() + han;
+  const cho = goc ?? [[path.dirname(PHIM3D), 2], [path.dirname(path.dirname(PHIM3D)), 2], ...[nha, od].filter(Boolean).flatMap((g) => ['Desktop', 'Downloads', 'Documents'].map((t) => [path.join(g, t), 3])), ...(WIN ? [...'CDEFGHIJKLMNOPQRSTUVWXYZ'].map((c) => [`${c}:\\`, 2]) : [])];
+  const BO = /^(\.|\$)|^(windows|program files.*|programdata|appdata|node_modules|system volume information|recovery|bo_chay|perflogs|proc|sys|dev)$/i;
+  const treo = (p, ms = 1500) => { let h; return Promise.race([p, new Promise((_, k) => { h = setTimeout(() => k(new Error('chờ lâu')), ms); })]).finally(() => clearTimeout(h)); };
+  const xem = async (d, sau) => {
+    if (Date.now() > het) return;
+    let ds; try { ds = (await treo(fsp.readdir(d, { withFileTypes: true }))).filter((x) => x.isDirectory()).map((x) => x.name); } catch { return; }
+    if (ds.includes('app') && (ds.includes('du_an') || ds.includes('tu_tao')) && existsSync(path.join(d, 'app', 'server.mjs'))) {
+      const r = path.resolve(d); if (!long(r, PHIM3D) && !ra.has(r.toLowerCase())) {
+        const dem = async (t, m) => (await fsp.readdir(path.join(r, t)).catch(() => [])).filter((x) => m.test(x)).length, phim = await dem('du_an', MA), mon = await dem('tu_tao', MA_RIENG);
+        if (phim + mon) ra.set(r.toLowerCase(), { thu_muc: r, phim, mon, luc: (await fsp.stat(path.join(r, ds.includes('du_an') ? 'du_an' : 'tu_tao'))).mtimeMs });
+      }
+      return;
+    }
+    if (sau > 0) for (const t of ds) if (!BO.test(t)) await xem(path.join(d, t), sau - 1);
+  };
+  await Promise.all(cho.map(([d, s]) => xem(d, s)));
+  return [...ra.values()].sort((a, b) => b.luc - a.luc).slice(0, 8);
+}
+
+/** Hộp chọn thư mục của Windows. Trả về null khi người dùng bấm Hủy. */
+export async function chonThuMuc() {
+  if (!WIN) throw new SaiYeuCau('Máy này không có hộp chọn thư mục. Hãy dán đường dẫn vào ô bên cạnh.');
+  try {
+    return await powershell(`Add-Type -AssemblyName System.Windows.Forms
+$cha = New-Object System.Windows.Forms.Form -Property @{ TopMost = $true; ShowInTaskbar = $false; Opacity = 0; StartPosition = 'CenterScreen' }
+$cha.Show(); $cha.Activate()
+$h = New-Object System.Windows.Forms.FolderBrowserDialog -Property @{ Description = $env:NTV_CHU; ShowNewFolderButton = $false }
+if ($h.ShowDialog($cha) -eq 'OK') { $h.SelectedPath }
+$cha.Close()`, { NTV_CHU: 'Chọn thư mục của bản app cũ (thư mục có tệp NTVRenderVideoGame)' }, { hanGiay: 600 }) || null;
+  } catch (e) { console.error('Hộp chọn thư mục lỗi:', e.message); throw new SaiYeuCau('Không mở được hộp chọn thư mục. Hãy dán đường dẫn vào ô bên cạnh.'); }
+}

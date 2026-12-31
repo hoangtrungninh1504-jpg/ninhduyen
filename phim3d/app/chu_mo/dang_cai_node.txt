@@ -1,0 +1,3 @@
+
+  Máy chưa có Node.js. App đang cài giúp bạn bằng winget, chờ vài phút.
+
