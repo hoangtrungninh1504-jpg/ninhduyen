@@ -69,7 +69,7 @@ export function dsBoiCanh({ caAn = false } = {}) {
 export const layNV = (ma, v) => dsNhanVat({ caAn: true }).find((x) => x.ma === ma) ?? { ma, ten: v?.rieng?.[ma]?.ten ?? 'Nhân vật đã xóa', hinh: null, tinh: '' };
 export const layBC = (ma) => dsBoiCanh({ caAn: true }).find((x) => x.ma === ma);
 /** Tên các ngăn nhân vật đang có món, theo thứ tự hiện ra. */
-export const nganNV = (ds) => [...new Set(ds.map((x) => x.ngan))];
+export const nganNV = (ds) => { const co = new Set(ds.map((x) => x.ngan)); return [...new Set(['Người', 'Thú trên xe bánh lớn', 'Xe biết nói', ...Object.values(KHO.bang.nhan_vat.loai).map((l) => l.ngan)])].filter((k) => k && co.has(k)); };
 export const HINH_DU = 'hinh/nv-ho.webp';
 
 export const NGAN = [['nhan_vat', 'Nhân vật', 'nguoi', 'Tạo nhân vật'], ['boi_canh', 'Bối cảnh', 'nui', 'Tạo bối cảnh'], ['do_vat', 'Đồ vật 3D', 'kho', 'Thêm đồ vật'], ['hinh_anh', 'Ảnh', 'anh', 'Thêm ảnh'], ['am_thanh', 'Âm thanh', 'loa', 'Thêm âm thanh'], ['logo', 'Logo', 'logo', 'Chọn ảnh logo']];
@@ -81,7 +81,7 @@ export function monNgan(k) {
   return TN.mon.filter((x) => x.muc === k).map((x) => ({ ...x, hinh: x.anh }));
 }
 export const dsAm = () => KHO?.am.ds ?? [];
-export const timMon = (ds, q) => { const t = boDau(q); return t ? ds.filter((x) => boDau(`${x.ten} ${x.tinh ?? ''}`).includes(t)) : ds; };
+export const timMon = (ds, q) => { const t = boDau(q); return t ? ds.filter((x) => boDau(`${x.ten} ${x.tinh ?? ''} ${x.ngan ?? ''}`).includes(t)) : ds; };
 
 export async function taiKho() {
   [KHO, TN] = await Promise.all([api.kho(), api.khoTn()]); phat('kho');

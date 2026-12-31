@@ -40,9 +40,9 @@ export function oTaiNguyen(chon, doi, { nhieu = 8 } = {}) {
 export const TIM = { q: '' };
 export function oTim(nhan, nhom) {
   const co = nhom.filter(Boolean), trong = el('p', { class: 'mo', role: 'status' });
-  const loc = () => { const q = boDau(TIM.q.trim()); let n = 0; for (const g of co) { let k = 0; for (const t of $$('.chon', g)) { t.hidden = !boDau($('b', t).textContent).includes(q); if (!t.hidden) k++; } g.hidden = !k; n += k; } trong.textContent = n ? '' : 'Không có tên nào khớp. Thử một từ ngắn hơn.'; };
+  const loc = () => { const q = boDau(TIM.q.trim()); let n = 0; for (const g of co) { let k = 0; for (const t of $$('.chon', g)) { t.hidden = !boDau(`${$('b', t).textContent} ${t.dataset.tim ?? ''}`).includes(q); if (!t.hidden) k++; } g.hidden = !k; n += k; } trong.textContent = n ? '' : 'Không có tên nào khớp. Thử một từ ngắn hơn.'; };
   const o = el('label', { class: 'tim' }, el('span', { class: 'an' }, nhan), ic('tim'), el('input', { class: 'o', type: 'search', name: 'tim', value: TIM.q, placeholder: nhan, oninput: (e) => { TIM.q = e.target.value; loc(); } })); loc();
   return [o, ...co, trong];
 }
 /** Thẻ có hình, chọn được. */
-export const oThe = ({ kieu = 'radio', ten, ma, chon, hinh, chu, ta, dau = '', doi, lopHinh = '', trong }) => el('label', { class: 'chon' }, el('input', { type: kieu, name: ten, value: ma, checked: chon, onchange: (e) => doi(e.target) }), el('span', { class: `k vat ${lopHinh}` }, hinh ? el('img', { src: hinh, alt: '', loading: 'lazy' }) : trong, el('i', { class: 'dau-tich' }, dau)), el('b', {}, chu), ta && el('small', {}, ta));
+export const oThe = ({ kieu = 'radio', ten, ma, chon, hinh, chu, ta, dau = '', doi, lopHinh = '', trong, tim }) => el('label', { class: 'chon', 'data-tim': tim }, el('input', { type: kieu, name: ten, value: ma, checked: chon, onchange: (e) => doi(e.target) }), el('span', { class: `k vat ${lopHinh}` }, hinh ? el('img', { src: hinh, alt: '', loading: 'lazy' }) : trong, el('i', { class: 'dau-tich' }, dau)), el('b', {}, chu), ta && el('small', {}, ta));

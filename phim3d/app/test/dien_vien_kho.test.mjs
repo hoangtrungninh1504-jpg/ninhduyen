@@ -48,3 +48,8 @@ test('phim dài: diễn viên người dùng chọn được ghi đúng ô dien_
   assert.deepEqual(d[0].dien_vien, ['co_lan']); assert.deepEqual(d[0].nhan_vat.map((n) => n.ten), ['ho']); assert.deepEqual(d[1].dien_vien, ['co_lan']);
   assert.match(P.nhacDanY(v, { tu: 0, den: 40, dy: { chuong: [], mach: [] }, khuc: 1, nhieu: 1 }), /"co_lan" \(Cô giáo Lan, có tay chân/);
 });
+
+test('ô tìm nhân vật tìm được theo nhóm và tính, không chỉ theo tên', () => {
+  const doc = (f) => readFileSync(path.join(T, '../web/js', f), 'utf8');
+  assert.match(doc('tuy_chon.js'), /t\.dataset\.tim/); assert.match(doc('lam_phim.js'), /tim: `\$\{x\.tinh\} \$\{x\.ngan\}`/); assert.match(doc('trang_thai.js'), /x\.ngan \?\? ''/);
+});
