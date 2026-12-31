@@ -88,6 +88,11 @@ test('bảng điểm: bắt đúng cú thiếu, giây lệch, cỡ sai, hướng
   const do_ = { cu: SL.cu.map((c, i) => ({ ...c, may: { ngang: i === 1 ? -.2 : 0 } })), to: Array.from({ length: 100 }, () => -60) }, ph = chamDiem({ bd, pc, do_, sl: SL, canh: 'BÙM!' }); assert.match(ph.muc.find((m) => m.ma === 'huong').lech[0].chu, /trôi ngược/); assert.equal(ph.muc.find((m) => m.ma === 'tieng').lech.length, 1);
 });
 
+test('bảng điểm: phim tự thêm câu nói ngoài bản dựng thì bị bắt; người dùng không thấy mã cỡ cảnh', () => {
+  const bd = V.docBanDung({ cu: cuBd(4) }, { sl: SL, co: true, dai: 10, nv: ['ho'], bc: ['rung'] }); bd.loi = []; bd.cu[1].co = 'can'; const pc = { cu: bd.cu.map((q, i) => ({ tu: q.tu, den: q.den, co: i === 1 ? 'Toàn cảnh' : 'Toàn thân' })), loi: [{ tu: 1, den: 2, chu: 'Chào!', ai: 'ho' }] }, d = chamDiem({ bd, pc }), chu = d.muc.flatMap((m) => m.lech.map((l) => l.chu)).join(' ');
+  assert.match(chu, /1 câu nói mà bản dựng không có/); assert.match(chu, /cần Cận cảnh, đang là Toàn cảnh/i); assert.ok(!/'can'/.test(chu)); assert.match(loiSua(d, bd), /co='can'/); assert.ok(!chamDiem({ bd, pc: { ...pc, loi: [] } }).muc.some((m) => m.ma === 'loi'));
+});
+
 test('bảng điểm nhận thêm số đo trên hình: máy quay, màu, lỗi hoạt ảnh; số lạ thì bỏ', () => {
   const bd = V.docBanDung({ cu: cuBd(4) }, { sl: SL, co: true, dai: 10, nv: ['ho'], bc: ['rung'] }), pc = { cu: bd.cu.map((c) => ({ tu: c.tu, den: c.den, co: 'Cận cảnh' })), loi: [] }, d = { diem_hoat_anh: 100, loi_hoat_anh: [{ tu: 4, cau: 'Giây 4: hình đứng khựng.' }], muc: { may_quay: { diem: 40 }, mau: { diem: null } }, lech: [{ muc: 'may_quay', tu: 3.3, nang: .7, cau: 'Giây 3,3 đến 6: máy mẫu lia sang phải, máy trong phim tiến vào.' }, { muc: 'nhip_cat', tu: 1, cau: 'x' }] };
   const them = docCham(d, { edit: true }), k = chamDiem({ bd, pc, them }), t = choTrang(k, bd); assert.equal(k.diem, Math.round((7 + .8 + 2) / 11 * 100)); assert.deepEqual(t.muc.slice(-2).map((m) => [m.ma, m.diem]), [['may_quay', 40], ['hoat_anh', 100]]); assert.deepEqual(t.lech.map((l) => [l.tu, l.den, l.nang]), [[3.3, 6, 2], [4, 6, 3]]); assert.match(t.lech[0].ta, /^Máy mẫu lia sang phải/); assert.match(loiSua(k, bd), /máy trong phim tiến vào/i);
