@@ -2,8 +2,13 @@
 import { FPS, so3 } from './cover_viet.mjs';
 
 /** Cỡ cảnh trong bảng phân cảnh của app là đo từ hình thật; mỗi cỡ của mẫu chấp nhận những cỡ đo này.
- *  Thước của app khá thô: cú 'trung' do chính app đặt máy hay đo ra 'Cận cảnh', nên trung và cận chỉ phân biệt được khi lệch hẳn. */
-const CO_DO = { dai_canh: ['Toàn cảnh'], toan: ['Toàn cảnh', 'Toàn thân'], trung: ['Toàn thân', 'Trung cảnh', 'Cận cảnh'], can: ['Trung cảnh', 'Cận cảnh'], dac_ta: ['Cận cảnh'] };
+ *  Thước của app đo theo chiều cao nhân vật nên khá thô: cú 'trung' do chính app đặt máy hay đo ra 'Cận cảnh', xe thấp thì đo ra xa hơn mắt thấy. Vì vậy chỉ bắt lỗi khi lệch hẳn. */
+const CO_DO = { dai_canh: ['Toàn cảnh', 'Toàn thân'], toan: ['Toàn cảnh', 'Toàn thân', 'Trung cảnh'], trung: ['Toàn thân', 'Trung cảnh', 'Cận cảnh'], can: ['Trung cảnh', 'Cận cảnh'], dac_ta: ['Cận cảnh'] };
+/** Câu nói vắt qua hai đoạn phim phải tách làm hai lệnh nói liền nhau: nối lại rồi mới so chữ. */
+function noiCau(loi, muon) {
+  const ra = [], du = new Set(muon.map((l) => gon(l.chu))); for (const l of [...loi].sort((a, b) => a.tu - b.tu)) { const c = ra.at(-1), k = c && gon(c.chu + l.chu); if (c && c.ai === l.ai && l.tu - c.den < .8 && !du.has(gon(c.chu)) && !du.has(gon(l.chu)) && [...du].some((d) => d.startsWith(k))) { c.chu += ` ${l.chu}`; c.den = l.den; } else ra.push({ ...l }); }
+  return ra;
+}
 export const LECH_CAT = 2; // khung
 const s = (x) => String(+Number(x).toFixed(2)).replace('.', ',');
 const gon = (x) => String(x ?? '').normalize('NFC').toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '');
@@ -31,7 +36,7 @@ export function chamDiem({ bd, pc, do_ = null, sl = null, canh = '', edit = true
   }
   const coChu = bd.cu.filter((c) => c.chu), ma = gon(canh); if (coChu.length) them('chu', 'Chữ trên hình', coChu.length, coChu.filter((c) => !ma.includes(gon(c.chu))).map((c) => ({ giay: c.tu, chu: `Thiếu chữ "${c.chu}" ở giây ${s(c.tu)}.` })));
   if (bd.loi.length) {
-    const con = [...pc.loi]; them('loi', 'Lời thoại đúng câu, đúng giây', bd.loi.length, bd.loi.flatMap((l, i) => {
+    const con = noiCau(pc.loi, bd.loi); them('loi', 'Lời thoại đúng câu, đúng giây', bd.loi.length, bd.loi.flatMap((l, i) => {
       const k = con.reduce((a, x, j) => { const d = Math.abs(x.tu - l.tu) + (x.chu && gon(x.chu) !== gon(l.chu) ? 3 : 0); return d < a.d ? { d, j } : a; }, { d: 9, j: -1 }), x = con[k.j]; if (!x) return [{ giay: l.tu, chu: `Thiếu câu ${i + 1} ở giây ${s(l.tu)}.` }]; con.splice(k.j, 1);
       if (Math.abs(x.tu - l.tu) > .25) return [{ giay: l.tu, chu: `Câu ${i + 1} phải bắt đầu ở giây ${s(l.tu)}, đang ở giây ${s(x.tu)}.` }]; return x.chu && gon(x.chu) !== gon(l.chu) ? [{ giay: l.tu, chu: `Câu ${i + 1} ở giây ${s(l.tu)} sai chữ.` }] : [];
     }));
