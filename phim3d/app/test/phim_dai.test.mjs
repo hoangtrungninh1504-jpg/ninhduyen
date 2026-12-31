@@ -52,6 +52,8 @@ test('dàn ý của Claude: bắt lỗi nói rõ chỗ sai, bù câu thoại và
   const v = { dai: 40, loi_thoai: [{ loi: 'a' }, { loi: 'b' }, { loi: 'c' }], chuyen_canh: 'cat', am_thanh: { mon: { am_aaaaaa: { ten: 'Còi', loai: 'tieng_dong', chon: true }, am_bbbbbb: { ten: 'Bài', loai: 'nhac', chon: true, tep: 'am_bbbbbb.wav' } } } }, c = (x) => ({ ten: 'x', dai: 20, noi: 'rung', nhan_vat: ['soi+gio'], viec: 'v', vao: 'sao', nhac: 'lạ', thoai: [], mon: ['../x'], ...x }), doc = (...ds) => P.docDanY(`Đây nhé: ${JSON.stringify({ chuong: ds })}`, v, 40);
   const r = doc(c({ thoai: [2, 9] }), c({ thoai: [2, 3] })).chuong; assert.deepEqual([r[0].nhan_vat, r[1].vao, r[0].nhac, r[0].mon], [[{ ten: 'gio', cuoi: 'soi' }], 'cat', '', []]);
   P.lapThieu(r, v); assert.deepEqual(r.map((x) => x.thoai), [[1, 2], [3]]); assert.deepEqual([r[0].mon, r[0].nhac, r[1].nhac], [['am_aaaaaa'], 'am_bbbbbb', 'am_bbbbbb']);
+  const dv = doc(c({ nhan_vat: [], dien_vien: ['be_na', 'be_na', 'Mèo Vàng'] }), c()).chuong; assert.deepEqual(dv[0].dien_vien, ['be_na', 'Mèo Vàng']); assert.ok(!('dien_vien' in dv[1])); assert.throws(() => doc(c({ nhan_vat: [] }), c()), /phải có người diễn/);
+  const nhac = P.nhacDanY({ dai: 40, prompt: 'x', chuyen_canh: 'cat' }, { tu: 0, den: 40, dy: { chuong: [], mach: [] }, khuc: 1, nhieu: 1 }); assert.match(nhac, /`be_na`/); assert.match(nhac, /Mèo Vàng/); assert.match(nhac, /"dien_vien"/);
   assert.throws(() => doc(c()), /từ 2 đến 6 chương/); assert.throws(() => doc(c(), c({ noi: 'biển' })), /Chương 2: "noi"/); assert.throws(() => doc(c({ nhan_vat: ['rồng'] }), c()), /không có nhân vật "rồng"/); assert.throws(() => doc(c({ nhan_vat: ['gio+soi'] }), c()), /không có/); assert.throws(() => P.docDanY('chịu', v, 40), /JSON/);
 });
 

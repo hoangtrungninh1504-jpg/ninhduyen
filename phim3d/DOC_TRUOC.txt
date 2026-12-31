@@ -58,6 +58,16 @@ Gõ một câu mô tả, app dựng thành video hoạt hình 3D trên máy củ
      chỗ đang dừng, tải phụ đề, đổi tên. Không phải vẽ lại phim.
 
 
+   NGƯỜI, CON VẬT, ROBOT, ĐỒ VẬT CÓ TAY CHÂN (phần mới)
+
+   - Cứ kể trong lời kể, Claude tự gọi đúng nhân vật. Ví dụ: "Ông nội và
+     bé gái ôm nhau rồi cùng nhảy", "Robot thi nhảy với quả dưa hấu",
+     "Cô ca sĩ hát trên phố, hai bạn nhỏ nhảy theo".
+   - Có người từ em bé tới ông bà, thú hai chân, bốn chân, chim, cá, robot,
+     quái vật vui, đồ vật sống. Tả được tuổi, dáng, màu tóc, màu áo.
+   - Có bài hát của mình thì thêm vào kho âm thanh rồi gọi tên bài.
+   - Các nhân vật này chưa có trong ô chọn Nhân vật, chỉ gọi bằng lời kể.
+
    PHIM DÀI (trên 30 giây, không giới hạn độ dài)
 
    - Ở thẻ "Khung hình, độ dài", gõ số phút và giây. Trước khi bấm Làm
