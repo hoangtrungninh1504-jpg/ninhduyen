@@ -4,7 +4,7 @@ Mục "Cover video" mổ một video mẫu thành số liệu, rồi dựng phim
 
 ## 1. Công cụ đã chọn
 
-Tải riêng một lần trong Cài đặt, khoảng 855 MB, chia bốn phần, thiếu phần nào thì chỉ mất phần đó. Tất cả chạy bằng bộ xử lý, nên card NVIDIA, AMD, Intel hay không có card đều như nhau. Đổi lại, máy có card mạnh cũng không nhanh hơn.
+Tải riêng một lần trong Cài đặt, khoảng 796 MB, chia ba phần, thêm phần tách giọng 59 MB để tắt sẵn, thiếu phần nào thì chỉ mất phần đó. Tất cả chạy bằng bộ xử lý, nên card NVIDIA, AMD, Intel hay không có card đều như nhau. Đổi lại, máy có card mạnh cũng không nhanh hơn.
 
 | Phần | Công cụ | Giấy phép | Tải | Đo thật |
 |---|---|---|---|---|
@@ -20,7 +20,7 @@ Không cần tải thêm gì cho: chỗ cắt, cỡ và chuyển động máy, t
 
 ### Lưu ý về giấy phép
 - **Supertonic 3** cho dùng để kiếm tiền, nhưng kèm điều cấm: không giả giọng người khác khi họ chưa đồng ý, không lừa dối, và khi đăng phải nói rõ tiếng là do máy tạo. App nhắc điều này cạnh chỗ chọn giọng.
-- **UVR**: README của dự án cho ứng dụng khác dùng mã và mô hình nếu ghi công theo MIT. Bản thân tệp mô hình HQ 4 không có tờ giấy phép riêng, dữ liệu dạy nó cũng không được công bố. Đây là chỗ yếu nhất trong danh sách. Phần này tách rời, bỏ đi thì app vẫn chạy.
+- **UVR**: README của dự án cho ứng dụng khác dùng mã và mô hình nếu ghi công theo MIT. Bản thân tệp mô hình HQ 4 không có tờ giấy phép riêng, dữ liệu dạy nó cũng không được công bố. Đây là chỗ yếu nhất trong danh sách. Vì vậy phần này để tắt sẵn (`chon_them` trong `PHAN`): người dùng đọc một câu giải thích rồi tự bấm tải. Không có nó thì nghe thẳng tiếng của video, cover vẫn chạy trọn, chỉ không dùng lại được nhạc gốc.
 - Giấy phép công cụ cho phép kiếm tiền từ video làm ra **không** cho quyền với nhạc, lời, hình của video mẫu.
 
 ## 2. Đã thử hoặc xem mà không chọn

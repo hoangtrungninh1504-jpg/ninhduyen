@@ -12,7 +12,7 @@ const buoc = async (ten, lam) => { const l = Date.now(), ra = await lam(); conso
 const chay = (l, ts, env = {}) => { const r = spawnSync(l, ts, { encoding: 'utf8', env: { ...envDung(), ...env }, windowsHide: true, timeout: 600000 }); if (r.status !== 0) throw new Error(`${path.basename(ts[0] ?? l)} hỏng, mã ${r.status}: ${r.error ?? ''}${(r.stdout + r.stderr).slice(-3000)}`); return r; };
 const ai = (...ts) => chay(pythonMoiTruong(), [path.join(APP, 'cover_ai.py'), cc.goc, ...ts]);
 
-await buoc('tải bộ công cụ', async () => { await cc.tai(); const c = cc.tinh(); if (cc.loi || c.trang_thai !== 'xong') throw new Error(cc.loi ?? JSON.stringify(c)); return `${Math.round(c.byte / 1e6)} MB`; });
+await buoc('tải bộ công cụ', async () => { await cc.tai(Object.keys(cc.phan)); const c = cc.tinh(); if (cc.loi || !c.phan.every((p) => p.xong)) throw new Error(cc.loi ?? JSON.stringify(c)); return `${Math.round(c.phan.reduce((n, p) => n + p.byte, 0) / 1e6)} MB`; });
 await buoc('đọc một câu', () => { writeFileSync(t('viec.json'), JSON.stringify([{ chu: CAU, tieng: 'vi', giong: 0, dai: 8, ra: t('câu.wav') }])); ai('doc', t('viec.json')); chay(timFfmpeg(), ['-y', '-loglevel', 'error', '-i', t('câu.wav'), '-f', 'lavfi', '-i', 'sine=f=330:d=5', '-filter_complex', '[1]volume=.15[n];[0][n]amix=2:duration=longest:normalize=0,aresample=44100,aformat=channel_layouts=stereo', '-c:a', 'pcm_s16le', t('tiếng.wav')]); });
 await buoc('tách giọng và nhạc', () => { ai('tach', t('tiếng.wav'), t('giọng.wav'), t('nhạc.wav')); });
 await buoc('nghe lời', () => {

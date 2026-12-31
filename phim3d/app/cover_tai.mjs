@@ -30,7 +30,7 @@ export const TEP = {
 };
 export const PHAN = {
   nghe: { ten: 'Nghe lời trong video', ta: 'Chép lời thành chữ có mốc giây, gần 100 thứ tiếng', tep: ['sherpa', 'sherpa_loi', 'vad', 'whisper'] },
-  tach: { ten: 'Tách giọng khỏi nhạc', ta: 'Để nghe lời rõ hơn và dùng lại nhạc trong video của bạn', tep: ['sherpa', 'sherpa_loi', 'uvr'] },
+  tach: { ten: 'Tách giọng khỏi nhạc', ta: 'Để nghe lời rõ hơn và dùng lại nhạc trong video của bạn', chon_them: 'Không bắt buộc, không có thì cover vẫn chạy trọn. Mô hình này (UVR) được tác giả cho dùng kèm ghi công, nhưng không có giấy phép riêng cho tệp mô hình. Bạn đồng ý thì tải.', tep: ['sherpa', 'sherpa_loi', 'uvr'] },
   doc: { ten: 'Giọng đọc 31 thứ tiếng', ta: 'Nhân vật nói đúng thứ tiếng của video mẫu', tep: ['sherpa', 'sherpa_loi', 'supertonic'] },
   dong_tac: { ten: 'Bắt chuyển động người', ta: 'Thân, tay, nét mặt của người trong video', tep: ['litert', 'nguoi', 'than', 'tay', 'mat'] },
 };
@@ -63,14 +63,14 @@ export class BoCongCu {
   /** Cho trang: khuôn cong_cu của hợp đồng. Mỗi tệp chỉ tính cho phần đầu tiên cần nó, để cộng lại đúng tổng phải tải. */
   tinh() {
     const so = this.so(), da = new Set(), nang = (t) => cua(t, this.ds, this.he)?.nang ?? 0, coRoi = (t) => { if (this.coTep(t, so)) return nang(t); const x = cua(t, this.ds, this.he); return x ? Math.min(nang(t), Math.max(0, co(this.tepTam(x)), co(`${this.tepTam(x)}.dang`))) : 0; };
-    const phan = Object.entries(this.phan).map(([ma, p]) => { const ds = p.tep.filter((t) => !da.has(t)); ds.forEach((t) => da.add(t)); return { ma, ten: p.ten, ta: p.ta, byte: ds.reduce((n, t) => n + nang(t), 0), da_tai: ds.reduce((n, t) => n + coRoi(t), 0), xong: this.coPhan(ma, so) }; });
-    const byte = phan.reduce((n, p) => n + p.byte, 0), da_tai = phan.reduce((n, p) => n + p.da_tai, 0), d = this.dang;
-    return { trang_thai: d ? 'dang' : phan.every((p) => p.xong) ? 'xong' : this.loi ? 'loi' : da_tai > 0 ? 'dung' : 'chua', nap_duoc: true, dung_duoc: !!this.he, byte, da_tai, toc_do: d?.toc_do ?? 0, buoc: d?.buoc ?? null, loi: d ? null : this.loi, phan };
+    const phan = Object.entries(this.phan).map(([ma, p]) => { const ds = p.tep.filter((t) => !da.has(t)); ds.forEach((t) => da.add(t)); return { ma, ten: p.ten, ta: p.ta, ...(p.chon_them ? { chon_them: p.chon_them } : {}), byte: ds.reduce((n, t) => n + nang(t), 0), da_tai: ds.reduce((n, t) => n + coRoi(t), 0), xong: this.coPhan(ma, so) }; });
+    const d = this.dang, tinhVao = phan.filter((p) => !p.chon_them || d?.cac.includes(p.ma)), byte = tinhVao.reduce((n, p) => n + p.byte, 0), da_tai = tinhVao.reduce((n, p) => n + p.da_tai, 0); // phần chọn thêm chỉ tính khi đang tải nó
+    return { trang_thai: d ? 'dang' : phan.every((p) => p.xong || p.chon_them) ? 'xong' : this.loi ? 'loi' : da_tai > 0 ? 'dung' : 'chua', nap_duoc: true, dung_duoc: !!this.he, byte, da_tai, toc_do: d?.toc_do ?? 0, buoc: d?.buoc ?? null, loi: d ? null : this.loi, phan };
   }
   tepTam(x) { return path.join(this.goc, 'tai', `${x.ten}-${x.ma.slice(0, 12)}`); }
 
-  /** Bắt đầu tải ngầm. Gọi lại khi đang tải thì thôi. */
-  tai(cac = Object.keys(this.phan)) {
+  /** Bắt đầu tải ngầm. Gọi lại khi đang tải thì thôi. Không nói phần nào thì tải các phần bắt buộc; phần chọn thêm phải gọi đích danh. */
+  tai(cac = Object.keys(this.phan).filter((p) => !this.phan[p].chon_them)) {
     if (this.dang) return this.dang.xong;
     if (!this.he) throw new SaiYeuCau('Bộ công cụ này chỉ có cho Windows và Linux 64-bit.');
     if (!Array.isArray(cac) || !cac.length || !cac.every((p) => typeof p === 'string' && Object.hasOwn(this.phan, p))) throw new SaiYeuCau('Chưa rõ muốn tải phần nào.');
@@ -78,7 +78,7 @@ export class BoCongCu {
     const so = this.so(), can = [...new Set(cac.flatMap((p) => this.phan[p].tep))].filter((t) => !this.coTep(t, so)).map((t) => cua(t, this.ds, this.he));
     this.loi = null; if (!can.length) return Promise.resolve();
     const tong = can.reduce((n, x) => n + x.nang, 0); canTrong(+(tong * 3 / 2 ** 30 + .3).toFixed(1), path.dirname(this.goc), 'tải bộ công cụ Cover', 'bấm Tải lại');
-    const dung = new AbortController(), d = this.dang = { buoc: 'Đang chuẩn bị', da: 0, tong, toc_do: 0, moc: 0, mocLuc: Date.now(), huy: () => dung.abort() };
+    const dung = new AbortController(), d = this.dang = { cac, buoc: 'Đang chuẩn bị', da: 0, tong, toc_do: 0, moc: 0, mocLuc: Date.now(), huy: () => dung.abort() };
     d.xong = this.lam(can, d, dung.signal).catch((e) => { if (!dung.signal.aborted) { console.error('Tải bộ công cụ Cover lỗi:', e.message); this.loi = e.message; } }).finally(() => { this.dang = null; });
     return d.xong;
   }
