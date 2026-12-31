@@ -1,6 +1,6 @@
 # Hướng dẫn viết cảnh cho NTV Render Video Game
 
-Bạn viết **một tệp** `du_an/<mã việc>/canh.py` có hàm `tao()` trả về một `Phim`. App tự render. Người xem không rành kỹ thuật: họ cần một cảnh vui, rõ, đẹp ngay từ khung đầu.
+Bạn viết **một tệp** `du_an/<mã việc>/canh.py` có hàm `tao()` trả về một `Phim`, hoặc danh sách `Doan` khi phim qua nhiều nơi (mục 6b). App tự render. Người xem không rành kỹ thuật: họ cần một cảnh vui, rõ, đẹp ngay từ khung đầu.
 
 ## 0. Quy trình
 1. Đọc tệp này. Đủ để viết cảnh; chỉ mở `nguon/phim.py` khi thật sự cần.
@@ -24,11 +24,11 @@ def tao():
 ```
 
 - `giay` phải đúng bằng độ dài được giao, nếu lệch app báo lỗi.
-- Chỉ được import `Phim`, `Vector`, `CAM_XUC` từ `phim`, cùng `math` và `random`. App từ chối mọi import khác, `open`, `exec`, `eval`, `getattr` và thuộc tính bắt đầu bằng dấu gạch dưới.
+- Chỉ được import `Phim`, `Doan`, `Vector`, `CAM_XUC` từ `phim`, cùng `math` và `random`. App từ chối mọi import khác, `open`, `exec`, `eval`, `getattr` và thuộc tính bắt đầu bằng dấu gạch dưới.
 - Chỉ viết `canh.py`. Không sửa `nguon/` và `app/`. Không gọi `p.xuat()`, `p.anh()`, `p.hoan_tat()`: app làm việc đó.
 - Không dùng tên hàm, tên nhân vật hay tham số không có trong tài liệu này.
-- Mỗi cảnh một bối cảnh, 24 hình mỗi giây, không có tiếng động sẵn.
-- Mẫu chạy được nằm trong `app/mau/`: `ruot_duoi_rung.py`, `tro_chuyen_pho.py`, `cuoi_xe_noi.py`, `can_canh_noi.py`. Đọc mẫu gần ý người dùng nhất rồi sửa theo.
+- Phim đi qua nhiều nơi, hoặc nhảy thời gian: chia thành nhiều đoạn (mục 6b). 24 hình mỗi giây, không có tiếng động sẵn.
+- Mẫu chạy được nằm trong `app/mau/`: `ruot_duoi_rung.py`, `tro_chuyen_pho.py`, `cuoi_xe_noi.py`, `can_canh_noi.py`, `rung_ra_pho.py` (hai bối cảnh, có chuyển cảnh). Đọc mẫu gần ý người dùng nhất rồi sửa theo.
 
 ## 2. Phong cách
 
@@ -200,6 +200,63 @@ Trừ dòng cuối, các góc này nhìn theo chiều chạy nên thấy **lưng
 - Mặt luôn quay về máy khi đang nói. Không quay từ sau lưng xe khi có lời thoại.
 - **Xe đi trước có thể chắn máy.** Máy ở `y=-8` nằm trước xe 8 m; nếu xe kia ở cách 10 đến 13 m cùng làn, đuôi nó có thể lọt vào ống kính. Giữ x của `lech` từ 4 trở lên, hoặc quay qua phía làn trống.
 
+## 6b. Chuyển cảnh và phim nhiều đoạn
+
+**Cắt thẳng là mặc định.** Trong một hành động liền mạch (đuổi nhau, đối đáp) luôn cắt thẳng. Hiệu ứng chỉ dùng khi có điều gì đổi: đổi chỗ, qua thời gian, đổi không khí, mở phim, kết phim. Phim dưới 10 giây dùng 1 đến 3 lần là đủ; hai hiệu ứng liền nhau thì chọn hai kiểu cùng nhóm.
+
+| Ý muốn | Kiểu | Ghi chú |
+|---|---|---|
+| Đang trong một hành động | không ghi gì | cắt thẳng |
+| Sang nơi khác, vui | `'son'` (vệt sơn), `'soc'` (sọc màu), `'sao'` | màu tự hợp với bối cảnh sắp tới |
+| Sang nơi khác, êm | `'hoa'` (hòa mờ), `'quet'` (quét) | |
+| Một lúc sau, hôm sau | `'hoa'`, dài hơn thì `'den'` | là một `Doan` mới, kể cả cùng bối cảnh |
+| Cùng lúc ở chỗ khác | `'quet'` | như lật trang truyện |
+| Nhanh, gấp, bất ngờ | `'lia'` (lia nhòe) | cũng cứu được chỗ xe đổi hướng chạy |
+| Hồi hộp, lắng xuống | `'den'` | |
+| Chói lóa, nhớ lại, bừng tỉnh | `'trang'` | |
+| Hài, chốt trò đùa | `'tron'` (vòng tròn khép vào mặt nhân vật) | |
+| Mở phim | `p.chuyen(0, 'den')`, `'tron'`, `'son'` | tùy ý, không bắt buộc |
+| Kết phim | `p.chuyen(giay, 'tron')` hoặc `'den'` | lời cuối phải xong trước đó |
+
+`p.chuyen(t, kieu, trong=None, mau=None, huong='trai', tam=None)`
+- `t` là đúng giây cắt máy (`tu` của một cú), 0 là mở phim, `giay` là kết phim.
+- `trong` là số giây của hiệu ứng, 0,2 đến 2. Bỏ trống thì máy chọn độ dài hợp với kiểu (0,5 đến 1 giây). Hiệu ứng nằm đều hai bên chỗ cắt, không làm phim dài thêm.
+- `mau='#ff7043'` đổi màu chính. `huong`: `'trai'`, `'phai'`, `'len'`, `'xuong'` cho `quet`, `lia`, `soc`, `son`. `tam=nhan_vat` cho `tron`, `sao`; bỏ trống thì máy nhắm vào mặt nhân vật chính lúc lỗ nhỏ nhất: người máy đang theo, không thì người to và gần giữa hình nhất. Lỗ tự nới cho vừa cả mắt lẫn miệng, nên cận mặt quá thì lỗ gần bằng cả hình: muốn thấy rõ vòng tròn thì dùng cỡ toàn thân.
+- Không để ai nói trong lúc hiệu ứng che hình: lời nói cách chỗ chuyển nửa giây.
+
+### Nhiều đoạn
+Mỗi đoạn là một nơi hoặc một thời điểm, có giờ riêng bắt đầu từ 0. `tao()` trả về danh sách `Doan`:
+
+```python
+from phim import Phim, Doan
+
+def tao():
+    return [Doan('rung', 4, trong_rung), Doan('pho', 4, ra_pho, vao='son')]
+
+def trong_rung(p):                       # p đã mở sẵn đúng bối cảnh, dài 4 giây
+    ho = p.them('ho', s=50, lan=-1.6, toc_do=12)
+    ho.noi(.5, 'Ra phố chơi thôi!')
+    p.may_theo(ho, lech=(4.2, -8.2, 2.1), nhin=(0, -.6, 1.9), tieu_cu=32)
+
+def ra_pho(p):
+    ho = p.them('ho', s=30, lan=-1.6, toc_do=6)
+    p.may_theo(ho, lech=(4.2, -8.2, 2.1), nhin=(0, -.6, 1.9), tieu_cu=32)
+    p.chuyen(4, 'tron')                  # kết phim, tính theo giờ của đoạn cuối
+```
+
+- `Doan(boi_canh, giay, ham, vao=None, trong=None, mau=None, huong=None)`. `vao` là hiệu ứng bước vào đoạn; bỏ trống là cắt thẳng; ở đoạn đầu tiên thì `vao` là hiệu ứng mở phim. Các `giay` cộng lại phải đúng độ dài được giao; dùng số tròn nửa giây.
+- Trong hàm của đoạn dùng `p` như bình thường (`them`, `may_theo`, `chuyen`...), không tạo `Phim` mới, không cần `return`. Nhân vật phải `them` lại ở mỗi đoạn, và có thể ở vị trí khác hẳn.
+- Hiệu ứng giữa hai đoạn chỉ ghi ở `vao`, không gọi `p.chuyen` ở đầu hay cuối đoạn giữa.
+- `tu`, `den`, `noi`, `chuyen` trong hàm tính theo giờ của đoạn, không phải giờ của cả phim: cú đầu của đoạn nào cũng `tu=0`.
+- Mỗi đoạn dài ít nhất 2,5 giây, tối đa 3 đoạn: mỗi đoạn thêm một lần dựng. Người dùng chọn nhiều nơi mà phim ngắn thì chia đều, vẫn đủ các nơi. `node app/xem_thu.mjs` nhận giây của cả phim, ví dụ giây 5 ở phim trên là giây 1 của đoạn phố.
+- Giữ cho người xem nhận ra: cùng nhân vật, cùng chiều chạy trên màn hình (cùng dấu x của `lech`) ở hai bên chỗ chuyển.
+
+### Cắt máy cho mượt
+Máy tự soi và in `CẢNH BÁO` khi: cú quá ngắn; hai cú nối nhau gần giống nhau; xe đang chạy sang trái bỗng chạy sang phải; nhân vật bị che hoặc ở ngoài hình lúc mở cú; cắt giữa câu nói. Gặp cảnh báo nào thì sửa đúng chỗ đó. Tự tránh trước:
+- Hai cú liền nhau về cùng một nhân vật: lệch góc trên 30 độ, hoặc đổi hẳn cỡ (toàn thân sang cận mặt).
+- Cả đoạn rượt đuổi giữ máy một bên: cùng dấu x của `lech`.
+- Cú có `lech2` phải ghi `den` bằng `tu` của cú sau để máy dừng êm trước khi cắt.
+
 ## 7. Từ ý tưởng mơ hồ tới kịch bản
 
 Người dùng thường chỉ nói "làm phim hổ đuổi nhau vui vui". Không hỏi lại được: tự chọn rồi kể lại lựa chọn trong một câu.
@@ -250,8 +307,9 @@ Nói thật trong một câu, làm ngay bản gần nhất. Không tự dựng m
 - [ ] Không có dòng `CẢNH BÁO` (hết đường, ra ngoài làn)
 
 Và đọc lại mã:
-- [ ] `giay` đúng bằng độ dài được giao, `tao()` có `return p`, đúng nhân vật, đúng bối cảnh, đúng từng chữ lời thoại
-- [ ] Cú máy đầu `tu=0`, các cú nối liền nhau, cú cuối `den` bằng `giay`
+- [ ] `giay` đúng bằng độ dài được giao, `tao()` có `return p` hoặc trả về danh sách `Doan`, đúng nhân vật, đúng bối cảnh, đúng từng chữ lời thoại
+- [ ] Trong mỗi đoạn: cú máy đầu `tu=0`, các cú nối liền nhau, cú cuối `den` bằng `giay` của đoạn
+- [ ] Đổi nơi hoặc nhảy thời gian thì là `Doan` riêng, có `vao` hợp ý; trong một hành động thì cắt thẳng
 - [ ] Không ai nói chồng; câu cuối xong trước khi hết phim 0,8 giây
 - [ ] Các xe giữ khoảng cách an toàn ở mọi mốc
 - [ ] Không có nhân vật, thương hiệu của người khác

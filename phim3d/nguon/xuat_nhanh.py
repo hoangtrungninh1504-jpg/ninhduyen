@@ -6,7 +6,8 @@
 
 ĐỊNH DẠNG (little endian, mọi khối thẳng hàng 4 byte; "off" = vị trí byte trong canh.bin; mét, Z lên, thuận tay phải).
 Mọi màu trong json và bin là tuyến tính; ảnh PNG là sRGB.
-  {phien_ban, fps, khung:N, rong, cao}
+  {phien_ban, fps, khung:N, rong, cao}      có hiệu ứng chuyển cảnh thì thêm khung_that (số khung thường, phần còn lại là hình
+      thêm), gio [giờ của từng hình, tính bằng khung], theo [khung thường cùng cú máy với từng hình thêm]; xem chuyen_canh.py
   may {vi_tri:off N*3, quat:off N*4 (xyzw, máy nhìn về -Z, trên là +Y như Blender và three), fov_doc:off N}
   mat_troi {huong (tới mặt trời), mau, manh}     manh = W/m2 của Blender: màu ra = mau_vat/pi * mau*manh * cos
   troi {dinh, chan, manh, moc:[[z, [r,g,b]], ...], nen:{mau, manh}}
@@ -665,7 +666,7 @@ def xuat_canh(phim, thu_muc, rong, cao, bao=None):
     """Ghi canh.json, canh.bin (và ảnh nhỏ) vào thu_muc. bao(phần 0..1) được gọi khi tiến triển. Trả về dict số đo."""
     phim.hoan_tat(); t0 = time.time(); do = {}; moc = [t0]
     def nhip(ten): t = time.time(); do[ten] = round(t - moc[0], 2); moc[0] = t
-    bao = bao or (lambda k: None); os.makedirs(thu_muc, exist_ok=True); sc = bpy.context.scene; vl = bpy.context.view_layer; K = phim.so_khung; nho = sc.frame_current, sc.camera
+    bao = bao or (lambda k: None); os.makedirs(thu_muc, exist_ok=True); sc = bpy.context.scene; vl = bpy.context.view_layer; HINH = phim.hinh_goc; K = len(HINH); K0 = phim.so_khung; nho = sc.frame_current, sc.camera
     for f in ('canh.json', 'canh.bin'):
         if os.path.exists(os.path.join(thu_muc, f)): os.remove(os.path.join(thu_muc, f))
     sc.frame_set(1); nv = set(phim.cot.all_objects); nen, dong, den, may_dong = [], [], [], False; ngau = {}
@@ -701,9 +702,9 @@ def xuat_canh(phim, thu_muc, rong, cao, bao=None):
     try:
         for c in lop: c.exclude = True
         for f in range(K):
-            sc.frame_set(f + 1); dg = bpy.context.evaluated_depsgraph_get()
+            sc.frame_set(HINH[f][0]); dg = bpy.context.evaluated_depsgraph_get()
             Mt[f] = np.array([o.matrix_world for o in dong], float).reshape(-1, 4, 4)      # phim chỉ có cảnh, không nhân vật, cũng chạy
-            may = next((c for a, c in reversed(cat) if a <= f + 1), None) or sc.camera; e = may.evaluated_get(dg); Mm[f] = e.matrix_world
+            may = phim.may_luc(*HINH[f]) if HINH[f][1] is not None else next((c for a, c in reversed(cat) if a <= f + 1), None) or sc.camera; e = may.evaluated_get(dg); Mm[f] = e.matrix_world
             fov[f] = 2 * math.atan(1 / e.calc_matrix_camera(dg, x=rong, y=cao)[1][1])
             for o, k in khoa: Kv[o.name][f] = [q.value for q in k.evaluated_get(dg).key_blocks[1:]]
             Sg[f] = [r['sang'] for r in rs]; Hm[f] = [n.mat['ham'] for n in phim.nv]
@@ -713,12 +714,14 @@ def xuat_canh(phim, thu_muc, rong, cao, bao=None):
         for c in lop: c.exclude = False
         sc.frame_set(nho[0]); sc.camera = nho[1]
     Rm = Mm[:, :3, :3] / np.linalg.norm(Mm[:, :3, :3], axis=1, keepdims=True); fn = 2 * np.arctan(np.tan(fov / 2) * rong / cao)
-    b = np.unique(np.r_[np.arange(0, K, 3), K - 1]); mk = Mm[b, :3, 3], Rm[b], fov[b], fn[b]; nhip('chuyen_dong')
+    b = np.unique(np.r_[np.arange(0, K0, 3), K0 - 1, np.arange(K0, K)]); mk = Mm[b, :3, 3], Rm[b], fov[b], fn[b]; nhip('chuyen_dong')
 
     tb = open(os.path.join(thu_muc, 'canh.bin'), 'wb')
     try:
         X = Xuat(thu_muc, Tep(tb)); X.may = Mm[::3, :3, 3]; g = X.tep; ghi_mt = lambda M: g.ghi(np.swapaxes(M, -1, -2))
         J = dict(phien_ban=1, fps=24, khung=K, rong=int(rong), cao=int(cao), may=dict(vi_tri=g.ghi(Mm[:, :3, 3]), quat=g.ghi(_quat(Rm)), fov_doc=g.ghi(fov)))
+        if K > K0:      # hình thêm cho chuyển cảnh: giờ thật của từng hình, và khung thường cùng cú máy để dùng chung ảnh phản chiếu
+            dau = [c['khung'] for c in phim.cu_hien()] + [K0]; J['khung_that'] = K0; J['gio'] = [a - 1 for a, _ in HINH]; J['theo'] = [min(max(a - 1, max(dau[c], 0)), dau[c + 1] - 1) for a, c in HINH[K0:]]
         J['mat_troi'] = dict(huong=[round(float(x), 6) for x in nang], mau=[float(x) for x in mat_troi.data.color] if mat_troi else [1, 1, 1], manh=float(mat_troi.data.energy) if mat_troi else 3.); J['troi'] = _troi(sc); J['suong'] = json.loads(sc.world.get('NTV_SUONG', 'null')) if sc.world else None
 
         # 2. bối cảnh: chung mesh thì chung lưới, bỏ vật không bao giờ thấy
@@ -781,7 +784,7 @@ def xuat_canh(phim, thu_muc, rong, cao, bao=None):
                     me = o.data; me.calc_loop_triangles(); v = _lay(me.vertices, 'co', 3) @ Mt[f, i, :3, :3].T + Mt[f, i, :3, 3]; V.append(v); T.append(_lay(me.loop_triangles, 'vertices', 3, 'i') + n); n += len(v)
                 troi_cua[q] = f, CheTroi(np.concatenate(V), np.concatenate(T), nv_goc[q][f])
             return troi_cua[q]
-        nv_goc = [np.array([n._vi_tri(f / 24)[0].z for f in range(K)]) for n in phim.nv]
+        nv_goc = [np.array([n._vi_tri((a - 1) / 24)[0].z for a, _ in HINH]) for n in phim.nv]
         def nuong(L, i, G):
             o = dong[i]; q = xe_cua.get(o.name)
             if q is None or not len(L.T) or any(s_['tham_so'].get('sang_dinh') for s_ in (X.vl[int(m)] for m in np.unique(L.M))): return

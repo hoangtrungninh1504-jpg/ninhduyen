@@ -56,6 +56,10 @@ test('mọi kiểu hỏng đều báo rõ và dọn sạch', can, async () => {
   await assert.rejects(ve({ tong: 47 }), /48 khung, phim cần 47/);
 });
 
+test('chưa gửi khung nào nhưng trang còn báo nhịp thì không bị coi là treo', can, async () => {
+  const n = []; await gia('nhip', () => ve({ hanKhungMs: 1500, baoKhung: (x) => n.push(x) })); assert.equal(n.length, 48); await sach();
+});
+
 test('card bị ngắt hoặc trình duyệt sập giữa phim: mở lại một lần rồi vẽ đủ từ đầu', can, async () => {
   for (const k of ['mat_card', 'sap']) {
     process.env.NTV_GIA_CO = path.join(GOC, `co_${k}`); const truoc = nhatKy().length, n = [];

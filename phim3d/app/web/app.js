@@ -60,7 +60,20 @@ function veKho() {
   const bc = rieng('boi_canh'), s = $('#bc-chon'), cu = s.value; $('#bc-rieng').hidden = !bc.length;
   s.replaceChildren(el('option', { value: '' }, 'Không dùng'), ...bc.map((x) => el('option', { value: x.ma }, x.ten))); s.value = bc.some((x) => x.ma === cu) ? cu : ''; moBc();
 }
-const moBc = () => $('#boi-canh').classList.toggle('mo-di', !!$('#bc-chon').value);
+const moBc = () => { $('#boi-canh').classList.toggle('mo-di', !!$('#bc-chon').value); veNoi(); };
+/* Phim đi qua nhiều nơi: chọn nơi mở phim rồi mới hiện ô "Sau đó sang", tối đa ba nơi. */
+const dsNoi = () => $$('#bc-noi select').map((s) => s.value).filter(Boolean);
+function veNoi() {
+  const dau = $('#bc-chon').value || $('[name=boi_canh]:checked').value, o = $('#bc-noi'), dang = document.activeElement?.id ?? '';
+  const giu = dau === 'tu_chon' ? [] : dsNoi(), so = Math.min(giu.length + 1, KHO.nhieu_boi_canh - 1), ds = [['rung', 'Rừng'], ['pho', 'Thành phố'], ...rieng('boi_canh').map((x) => [x.ma, x.ten])];
+  o.hidden = dau === 'tu_chon'; o.replaceChildren();
+  if (o.hidden) return;
+  for (let i = 0; i < so; i++) {
+    const s = el('select', { id: `bc-noi-${i}`, onchange: veNoi }, el('option', { value: '' }, 'Không đổi nơi'), ds.map(([m, t]) => el('option', { value: m }, t)));
+    s.value = ds.some(([m]) => m === giu[i]) ? giu[i] : ''; o.append(el('label', { for: s.id, class: 'nho' }, i ? 'Rồi tới' : 'Sau đó sang'), s);
+  }
+  if (dang.startsWith('bc-noi')) document.getElementById(dang)?.focus();
+}
 $('#bc-chon').onchange = moBc;
 for (const r of $$('[name=boi_canh]')) r.onclick = () => { $('#bc-chon').value = ''; moBc(); };
 function bamNv(ma) {
@@ -146,8 +159,8 @@ $('#form').onsubmit = async (e) => {
   if (!$('#prompt').value.trim()) { loi.textContent = 'Hãy viết vài dòng kể cảnh phim bạn muốn.'; loi.hidden = false; return $('#prompt').focus(); }
   g.disabled = true;
   try {
-    await goi('/api/viec', { prompt: $('#prompt').value, boi_canh: $('#bc-chon').value || $('[name=boi_canh]:checked').value, chat_luong: $('[name=chat_luong]:checked').value, model: $('#model').value, dai: +$('#dai').value, nhan_vat: chon, loi_thoai: $$('.cau').map((c) => ({ ai: $('select', c).value || null, loi: $('input[type=text]', c).value, wav: c.wav || undefined })) });
-    $('#prompt').value = ''; $('#thoai').replaceChildren(); nhacTieng(); chon.length = 0; veChon(); $('[name=boi_canh][value=tu_chon]').checked = true; $('#bc-chon').value = ''; moBc();
+    await goi('/api/viec', { prompt: $('#prompt').value, boi_canh: $('#bc-chon').value || $('[name=boi_canh]:checked').value, boi_canh_them: dsNoi(), chuyen_canh: $('[name=chuyen_canh]:checked').value, chat_luong: $('[name=chat_luong]:checked').value, model: $('#model').value, dai: +$('#dai').value, nhan_vat: chon, loi_thoai: $$('.cau').map((c) => ({ ai: $('select', c).value || null, loi: $('input[type=text]', c).value, wav: c.wav || undefined })) });
+    $('#prompt').value = ''; $('#thoai').replaceChildren(); nhacTieng(); chon.length = 0; veChon(); $('[name=boi_canh][value=tu_chon]').checked = true; $('[name=chuyen_canh][value=tu_chon]').checked = true; $('#bc-chon').value = ''; moBc();
     await capNhat(); $('aside').scrollIntoView({ block: 'nearest', behavior: 'smooth' }); bao('Đã nhận. Phim sẽ hiện trong Thư viện khi xong.');
   } catch (x) { loi.textContent = x.message; loi.hidden = false; } finally { g.disabled = false; }
 };

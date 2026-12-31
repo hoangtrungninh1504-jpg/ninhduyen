@@ -27,6 +27,13 @@ export function giayKhung(moc) {
   return m.length < 2 ? null : (m.at(-1)[0] - m[0][0]) / 1000 / (m.at(-1)[1] - m[0][1]);
 }
 
+/** Khung làm bìa: gần giữa phim nhất mà không bị hiệu ứng chuyển cảnh che. hinh: danh sách trong phim.json, không có thì lấy giữa phim. */
+export function khungBia(tong, hinh) {
+  const g = Math.floor(tong / 2); let k = g, gan = Infinity;
+  hinh?.forEach((x, i) => { if (x.length === 2 && Math.abs(i - g) < gan) { gan = Math.abs(i - g); k = i; } });
+  return k;
+}
+
 export class HangDoi {
   constructor({ thuMuc = DU_AN, claude = timClaude } = {}) {
     this.goc = thuMuc; this.timClaude = claude; this.ds = new Map(); this.dang = null; this.help = null; this.tatHan = false;
@@ -78,8 +85,8 @@ export class HangDoi {
     const c = this.lay(id);
     if (['cho', 'claude'].includes(c.trang_thai)) throw new SaiYeuCau('Chờ Claude viết xong cảnh này đã.');
     if (!existsSync(this.d(id, 'canh.py'))) throw new SaiYeuCau('Phim này chưa có cảnh để dùng lại.');
-    const { prompt, boi_canh, dai, nhan_vat, loi_thoai, phien, model, model_that, rieng } = c;
-    return this.them({ prompt, boi_canh, dai, nhan_vat, loi_thoai, phien, model, model_that, rieng, chat_luong: c.chat_luong, goc: id, dau_goc: this.dauVanTay(this.d(id, 'canh.py')), ...doi }, (v) => {
+    const { prompt, boi_canh, boi_canh_them, chuyen_canh, dai, nhan_vat, loi_thoai, phien, model, model_that, rieng } = c;
+    return this.them({ prompt, boi_canh, boi_canh_them, chuyen_canh, dai, nhan_vat, loi_thoai, phien, model, model_that, rieng, chat_luong: c.chat_luong, goc: id, dau_goc: this.dauVanTay(this.d(id, 'canh.py')), ...doi }, (v) => {
       for (const f of ['canh.py', 'xem_thu.png', 'tu_tao.json', ...loi_thoai.map((t) => t.tep).filter(Boolean)]) if (existsSync(this.d(id, f))) copyFileSync(this.d(id, f), this.d(v.id, f));
       if (doi.rieng) writeFileSync(this.d(v.id, 'tu_tao.json'), JSON.stringify(doi.rieng));
     });
@@ -231,7 +238,7 @@ export class HangDoi {
     const canh = this.d(v.id, 'canh.py'), tong = Math.round(v.dai * FPS), tam = this.d(v.id, 'phim.mp4'), t0 = Date.now();
     Object.assign(v, { trang_thai: 'render', buoc: 'Đang dựng nhân vật và bối cảnh', tong, khung: 0, may: 'NHANH', con_lai: undefined });
     this.luu(v);
-    let tDung = 0; const c = await chuanBiCanh({ canh, dai: v.dai, rong, cao, chayPy: (...ts) => this.chayCho(lan, ...ts), bao: (e) => { if (lan.huy) return; if (e.buoc === 'xuat') v.buoc = 'Đang chuyển cảnh sang máy vẽ nhanh'; else if (e.xuat > 0) v.buoc = `Đang chuyển cảnh sang máy vẽ nhanh, ${Math.round(e.xuat * 100)}%`; } })
+    let tDung = 0; const c = await chuanBiCanh({ canh, dai: v.dai, rong, cao, chayPy: (...ts) => this.chayCho(lan, ...ts), bao: (e) => { if (lan.huy) return; if (e.so_doan) v.buoc = `Đang dựng đoạn ${e.doan} trên ${e.so_doan}`; else if (e.buoc === 'xuat') v.buoc = 'Đang chuyển cảnh sang máy vẽ nhanh'; else if (e.xuat > 0) v.buoc = `Đang chuyển cảnh sang máy vẽ nhanh, ${Math.round(e.xuat * 100)}%`; } })
       .catch((e) => { if (!e.taiCanh) e.message = `Không chuyển được cảnh: ${e.message}`; throw e; });
     if (lan.huy || this.tatHan) throw new Error('Đã hủy');
     v.buoc = 'Đang mở máy vẽ nhanh'; tDung = Date.now() - t0;
@@ -254,8 +261,8 @@ export class HangDoi {
         do_ve: { dung_canh_s: +(tDung / 1000).toFixed(1), canh_co_san: c.coSan, ve_s: +r.giayVe.toFixed(1), ms_moi_khung: r.soDo.msMoiKhung, cho_card_ms: r.soDo.choCard, doc_ms: r.soDo.docMs, js_ms: r.soDo.cpuMoiKhung, tam_giac: r.soDo.tamGiacTB, tam_giac_bong: r.soDo.tamGiacBongTB, lenh_ve: r.soDo.lenhVe, nap_ms: r.soDo.nap_ms, che_do_nhe: r.soDo.nhe, msaa: r.soDo.msaa, bo_nho_mb: r.soDo.boNhoMB, ma_hoa: r.maHoa, trinh_duyet: r.trinhDuyet } });
     } finally { lan.t = null; }
     v.con_lai = undefined; v.buoc = 'Đang ghép video';
-    const bia = this.d(v.id, 'bia.png');
-    const b = await this.chayCho(lan, timFfmpeg(), ['-y', '-nostdin', '-loglevel', 'error', '-ss', String(Math.floor(tong / 2) / FPS), '-i', tam, '-frames:v', '1', '-update', '1', ...(rong > 1280 ? ['-vf', 'scale=1280:-2'] : []), bia], { hanGiay: 60 });
+    const bia = this.d(v.id, 'bia.png'), fPhim = path.join(c.thuMuc, 'phim.json'); let hinh; try { if (existsSync(fPhim)) hinh = JSON.parse(readFileSync(fPhim, 'utf8')).hinh; } catch { /* bìa lấy giữa phim */ }
+    const b = await this.chayCho(lan, timFfmpeg(), ['-y', '-nostdin', '-loglevel', 'error', '-ss', String(khungBia(tong, hinh) / FPS), '-i', tam, '-frames:v', '1', '-update', '1', ...(rong > 1280 ? ['-vf', 'scale=1280:-2'] : []), bia], { hanGiay: 60 });
     if (b.ma !== 0) rmSync(bia, { force: true }); // thiếu bìa thì thư viện dùng ảnh xem thử
     rmSync(this.d(v.id, 'phim'), { recursive: true, force: true }); rmSync(this.d(v.id, 'khung.txt'), { force: true });
   }
@@ -272,7 +279,7 @@ export class HangDoi {
     for (const f of khung()) if (!anhDu(path.join(kho, f))) rmSync(path.join(kho, f), { force: true });
     v.khung = khung().length;
     const moc = [];
-    let loi = null, taiCanh = false, dangGhep = false;
+    let loi = null, taiCanh = false, dangGhep = false, bia = null;
     const dem = setInterval(() => {
       try {
         const n = khung().length;
@@ -287,7 +294,9 @@ export class HangDoi {
           if (!d.startsWith('@@NTV ')) return;
           let e; try { e = JSON.parse(d.slice(6)); } catch { return; }
           if (e.loi) { loi = e.loi; taiCanh = e.tai_canh === true; }
-          if (e.buoc === 'render' && !lan.huy) v.buoc = 'Đang vẽ từng khung hình';
+          if (Number.isInteger(e.bia)) bia = e.bia;
+          if (e.so_doan && !lan.huy) v.buoc = `Đang vẽ từng khung hình, đoạn ${e.doan} trên ${e.so_doan}`;
+          else if (e.buoc === 'render' && !lan.huy) v.buoc = 'Đang vẽ từng khung hình';
         },
       });
       if (r.ma !== 0) throw Object.assign(new Error(loi && taiCanh ? loi : `Không dựng được phim: ${loi ?? r.loi ?? r.duoi.slice(-3).join(' ')}`), { taiCanh });
@@ -295,7 +304,7 @@ export class HangDoi {
     const ds = khung().sort();
     v.khung = ds.length;
     if (ds.length < tong || !existsSync(this.d(v.id, 'phim.mp4'))) throw new Error(`Mới dựng được ${ds.length}/${tong} khung. Bấm Làm lại để dựng nốt.`);
-    copyFileSync(path.join(kho, ds[ds.length >> 1]), this.d(v.id, 'bia.png'));
+    copyFileSync(path.join(kho, ds[bia] ?? ds[ds.length >> 1]), this.d(v.id, 'bia.png'));
     rmSync(kho, { recursive: true, force: true }); rmSync(tepDau, { force: true });
   }
 

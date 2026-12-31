@@ -263,7 +263,7 @@ export function tepTrong(goc, duong) {
   try { const g = realpathSync(goc), f = realpathSync(path.join(g, r)); return f.startsWith(g + path.sep) && statSync(f).isFile() ? f : null; } catch { return null; }
 }
 
-async function veMotLuot({ canhJson, thuMucCanh, tepRa, rong, cao, tong, tieng, ffmpeg, baoKhung, baoMay, tinHieu, trinhDuyet, maHoa, hanMoMs, hanKhungMs, anh, dau }) {
+async function veMotLuot({ canhJson, phimJson, thuMucCanh, tepRa, rong, cao, tong, tieng, ffmpeg, baoKhung, baoMay, tinHieu, trinhDuyet, maHoa, hanMoMs, hanKhungMs, anh, dau }) {
   const co = rong * cao * 4, cho = new Map(), tam = tepRa.replace(/(\.\w+)$/, '_tam$1');
   let tiep = 0, dangGhi = false, soDo = {}, ff = null, lat = null, henKhung = null, p = null, xongHinh, lucDau = 0;
   const duHinh = new Promise((r) => { xongHinh = r; });
@@ -292,8 +292,9 @@ async function veMotLuot({ canhJson, thuMucCanh, tepRa, rong, cao, tong, tieng, 
   try {
     dongHo();
     p = await moPhien({
-      trinhDuyet, tinHieu, hanMoMs, themUrl: (anh ? `&tu=${dau}&den=${dau + 1}` : '') + themVe(), trang: () => readFileSync(path.join(WEB3D, 've.html'), 'utf8'),
+      trinhDuyet, tinHieu, hanMoMs, themUrl: (phimJson ? '&phim=1' : '') + (anh ? `&tu=${dau}&den=${dau + 1}` : '') + themVe(), trang: () => readFileSync(path.join(WEB3D, 've.html'), 'utf8'),
       tep: (d) => {
+        if (d === '/phim.json' && phimJson) return { than: phimJson, kieu: 'application/json' };
         if (d === '/canh.json') return { than: canhJson, kieu: 'application/json' };
         const f = d === '/canh.bin' ? path.join(thuMucCanh, 'canh.bin') : tepTrong(WEB3D, d) ?? tepTrong(thuMucCanh, d);
         return f && { f };
@@ -305,6 +306,7 @@ async function veMotLuot({ canhJson, thuMucCanh, tepRa, rong, cao, tong, tieng, 
           if (i < 0 || i >= tong || i < tiep || cho.has(i) || dai !== co) { req.resume(); gui(409); throw new LoiVeNhanh(dai !== co ? `Khung ${i} dài ${dai} byte, cần ${co} (${rong}x${cao}).` : `Khung ${i} không đúng thứ tự.`); }
           cho.set(i, { req, gui, l: req.headers['x-lat'] === '1' }); await rot(); return;
         }
+        if (duong === '/nhip') { req.resume(); gui(204); if (tiep < tong) dongHo(); return; } // trang còn sống nhưng đang vẽ hình phụ, chưa có khung để gửi
         if (duong === '/xong') { let s = ''; for await (const c of req) if (s.length < 20000) s += c; try { soDo = JSON.parse(s); } catch { /* không bắt buộc */ } gui(204); if (tiep < tong && !cho.size && !dangGhi) throw new LoiVeNhanh(`Trang vẽ dừng sớm ở khung ${tiep}/${tong}.`); return; }
         return false;
       },
@@ -332,8 +334,10 @@ export async function veNhanh({ thuMucCanh, tepRa, rong, cao, tong, tieng = [], 
   if (rong % 2 || cao % 2) throw new LoiVeNhanh('Cỡ hình phải là số chẵn.');
   const c = JSON.parse(readFileSync(path.join(thuMucCanh, 'canh.json'), 'utf8'));
   const anh = anhTai !== undefined;
-  if (anh) tong = 1; else if (c.khung !== tong) throw new LoiVeNhanh(`Cảnh có ${c.khung} khung, phim cần ${tong}.`);
-  const canhJson = JSON.stringify({ ...c, rong, cao }), chung = { canhJson, thuMucCanh, tepRa, rong, cao, tong, tieng, ffmpeg, baoKhung, baoMay, tinHieu, hanMoMs, hanKhungMs, anh, dau: anh ? Math.max(0, Math.min(c.khung - 1, anhTai)) : 0 };
+  // Có chuyển cảnh hoặc nhiều đoạn: phim.json nói từng khung ghép từ hình nào, canh.json chỉ là đoạn đầu.
+  const fPhim = path.join(thuMucCanh, 'phim.json'), phim = existsSync(fPhim) ? JSON.parse(readFileSync(fPhim, 'utf8')) : null, soKhung = phim ? phim.khung : c.khung;
+  if (anh) tong = 1; else if (soKhung !== tong) throw new LoiVeNhanh(`Cảnh có ${soKhung} khung, phim cần ${tong}.`);
+  const canhJson = JSON.stringify({ ...c, rong, cao }), chung = { canhJson, phimJson: phim && JSON.stringify({ ...phim, rong, cao }), thuMucCanh, tepRa, rong, cao, tong, tieng, ffmpeg, baoKhung, baoMay, tinHieu, hanMoMs, hanKhungMs, anh, dau: anh ? Math.max(0, Math.min(soKhung - 1, anhTai)) : 0 };
   let maHoa = anh ? null : await chonMaHoa({ ffmpeg, rong, cao, tinHieu }), loi, daLai = -1;
   for (let i = 0; i < ds.length;) {
     try { return await veMotLuot({ ...chung, trinhDuyet: ds[i], maHoa }); } catch (e) {

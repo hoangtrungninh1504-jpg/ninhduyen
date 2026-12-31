@@ -13,6 +13,8 @@ if (kieu === 'trang_sap') { const c = new AbortController(); fetch(new URL('/giu
 if (kieu === 'khong_webgl') { await json('/loi', { loi: 'Trình duyệt không mở được WebGL2', card: true }); await new Promise(() => {}); }
 await json('/may', { may: 'ANGLE (AMD, AMD Radeon 780M Graphics (0x000015BF) Direct3D11 vs_5_0 ps_5_0, D3D11)' });
 const c = await goi('/canh.json').then((r) => r.json(), () => null);
+if (c && url.searchParams.get('phim') === '1') { const p = await (await goi('/phim.json')).json(); Object.assign(c, { khung: p.khung, rong: p.rong, cao: p.cao }); for (const d of p.doan.slice(1)) await (await goi(`/${d}/canh.bin`)).arrayBuffer(); }
+if (kieu === 'nhip') for (let i = 0; i < 12; i++) { await goi('/nhip', ''); await new Promise((r) => setTimeout(r, 200)); } // lâu chưa có khung nhưng vẫn báo còn sống
 if (c?.khung) {
   await (await goi('/canh.bin')).arrayBuffer();
   const khung = (i) => { const b = Buffer.alloc(c.rong * c.cao * 4, 255); for (let y = 0; y < c.cao; y++) for (let x = 0; x < c.rong; x++) { const o = (y * c.rong + x) * 4, duoi = y < c.cao / 2; b[o] = Math.round(((i) * 255) / 48); b[o + 1] = duoi ? 0 : 200; b[o + 2] = duoi ? 200 : 0; } return b; };
