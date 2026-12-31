@@ -97,7 +97,7 @@ export function taoServer({ hang = new HangDoi(), xemMoiTruong = kiemTra, cai = 
         if (lam === 'doi-ten') hang.doiTen(id, d.ten);
         if (lam === 'xoa') hang.xoa(id);
         if (lam === 'sua') return json({ id: hang.sua(id, d).id }, 201);
-        if (lam === 'ban-dep') return json({ id: hang.banDep(id).id }, 201);
+        if (lam === 'ban-dep') return json({ id: hang.banDep(id, d).id }, 201);
         return json(null);
       }
       return json({ loi: 'Không tìm thấy' }, 404);

@@ -16,7 +16,10 @@ export const XE = {
 export const BOI_CANH = { rung: 'đường rừng', pho: 'thành phố', tu_chon: 'để Claude chọn' };
 export const CHAT_LUONG = {
   nhap: { ten: 'Nháp nhanh', rong: 640, cao: 360, mau: 8 },
-  dep: { ten: 'Đẹp', rong: 1280, cao: 720, mau: 32 },
+  // Bản xuất từ 1080p trở lên. Hình càng to càng ít mẫu mỗi điểm vì bộ khử nhiễu có nhiều điểm hơn để dựa vào.
+  dep: { ten: '1080p', rong: 1920, cao: 1080, mau: 32 },
+  '2k': { ten: '2K', rong: 2560, cao: 1440, mau: 24 },
+  '4k': { ten: '4K', rong: 3840, cao: 2160, mau: 16 },
 };
 export const DAI = { min: 2, max: 30 };
 export const NHIEU_NHAT = 4;
