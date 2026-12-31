@@ -15,7 +15,7 @@
   <a class="hieu" href="#tao"><img src="/logo.png" alt="" width="40" height="40"><span><b>NTV</b> Render Video Game</span></a>
   <nav aria-label="Các màn hình">
     <a href="#tao" data-trang="tao">Làm phim</a>
-    <a href="#tu-tao" data-trang="tu-tao">Tự tạo</a>
+    <a href="#kho" data-trang="kho">Kho tài nguyên</a>
     <a href="#thu-vien" data-trang="thu-vien">Thư viện <span class="so" id="so-phim" hidden></span></a>
     <a href="#cai-dat" data-trang="cai-dat">Cài đặt <span class="cham" id="cham-cai" hidden><span class="an">còn mục cần làm</span></span></a>
   </nav>
@@ -36,14 +36,21 @@
         <fieldset class="kho">
           <legend>Nhân vật</legend>
           <p class="nho" id="nhac-nv">Bấm để thêm vào phim. Không chọn thì Claude tự chọn.</p>
-          <h3>Thú trên xe bánh lớn</h3>
+          <h3 id="h-thu">Thú trên xe bánh lớn</h3>
           <div class="the-ds" id="kho-thu"></div>
-          <h3>Xe biết nói</h3>
+          <h3 id="h-xe">Xe biết nói</h3>
           <div class="the-ds" id="kho-xe"></div>
           <h3 id="h-rieng" hidden>Nhân vật của bạn</h3>
           <div class="the-ds" id="kho-rieng"></div>
-          <a class="nut nhe them-rieng" href="#tu-tao">Tạo nhân vật riêng</a>
+          <a class="nut nhe them-rieng" href="#kho">Mở Kho tài nguyên</a>
           <ul class="doi" id="doi" aria-label="Nhân vật đã chọn" hidden></ul>
+        </fieldset>
+
+        <fieldset>
+          <legend>Đồ vật và hình ảnh <span class="nho">không bắt buộc</span></legend>
+          <ul class="tn-phim" id="tn-phim" aria-label="Đồ vật, hình ảnh đã chọn" hidden></ul>
+          <button class="nut" id="tn-chon-phim" type="button"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>Chọn từ kho</button>
+          <p class="nho" id="tn-phim-nhac" hidden>Kể luôn món này nằm ở đâu, ví dụ “bên đường có thùng hàng”, “trên nóc xe chở chiếc ghế”. Không kể thì Claude tự đặt.</p>
         </fieldset>
 
         <fieldset>
@@ -83,12 +90,24 @@
     </div>
   </section>
 
-  <section id="trang-tu-tao" aria-labelledby="t-tt" hidden>
+  <section id="trang-kho" aria-labelledby="t-tt" hidden>
     <div id="tt-kho">
-      <h1 id="t-tt" tabindex="-1">Nhân vật và bối cảnh của bạn</h1>
-      <p class="mo">Tự tạo tại đây, rồi chọn trong mục Làm phim như những nhân vật có sẵn.</p>
-      <div class="tt-moi"><button class="nut chinh" id="tt-nv" type="button">Tạo nhân vật</button><button class="nut chinh" id="tt-bc" type="button">Tạo bối cảnh</button></div>
-      <div id="tt-ds"></div>
+      <div class="tn-dau">
+        <h1 id="t-tt" tabindex="-1">Kho tài nguyên</h1>
+        <div class="tn-them"><button class="nut chinh" id="tn-them" type="button"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>Thêm từ máy</button><span id="tn-tao"></span></div>
+      </div>
+      <p class="mo tn-gioi">Kéo tệp 3D, ảnh hoặc gói .ntv thả vào trang này để thêm.</p>
+      <input class="an" type="file" id="tn-tep" multiple tabindex="-1" aria-hidden="true" accept=".glb,.gltf,.bin,.obj,.mtl,.fbx,.stl,.ply,.zip,.ntv,.png,.jpg,.jpeg,.webp,.bmp,.gif,.tif,.tiff,.heic,.heif">
+      <ul class="tn-nhap" id="tn-nhap" aria-live="polite" aria-label="Tệp đang thêm" hidden></ul>
+      <div class="tn-muc" id="tn-muc" role="group" aria-label="Loại tài nguyên"></div>
+      <div class="tn-loc" id="tn-loc">
+        <input type="text" id="tn-tim" placeholder="Tìm theo tên" aria-label="Tìm trong kho" autocomplete="off">
+        <select id="tn-nguon" aria-label="Lọc nguồn"><option value="">Tất cả nguồn</option><option value="rieng">Của tôi</option><option value="san">Có sẵn</option></select>
+        <span class="nho" id="tn-dem" role="status"></span>
+      </div>
+      <div id="tn-kho"><div class="tn-luoi" id="tn-ds"></div><div class="trong" id="tn-trong" hidden></div></div>
+      <div id="tn-o-rac" hidden></div>
+      <div class="tn-thanh" id="tn-thanh" role="group" aria-label="Món đã chọn" hidden><b id="tn-so" role="status"></b><button class="nut nhe" id="tn-het" type="button">Chọn hết</button><button class="nut nhe" id="tn-xuat" type="button">Xuất ra tệp</button><button class="nut nhe xoa" id="tn-xoa" type="button">Xóa</button><button class="nut nhe" id="tn-bo" type="button">Bỏ chọn</button></div>
     </div>
     <form id="tt-sua" novalidate hidden></form>
   </section>
@@ -113,6 +132,8 @@
 
 <dialog id="hop-xem" class="rong" aria-labelledby="xem-ten"><div id="xem"></div></dialog>
 <dialog id="hop" aria-labelledby="hop-ten"><form method="dialog" id="hop-form"></form></dialog>
+<dialog id="hop-chinh" class="rong" aria-labelledby="chinh-ten"></dialog>
+<div id="tn-tac" class="tn-tac" hidden><span id="tn-tac-chu" role="status"></span><button type="button" id="tn-hoan">Hoàn tác</button><button type="button" id="tn-tac-dong" aria-label="Đóng"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg></button></div>
 <div id="bao" role="status"></div>
 </body>
 </html>

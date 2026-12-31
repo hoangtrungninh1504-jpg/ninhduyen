@@ -7,7 +7,7 @@ import { docHelp, docSuKien, giaiThichLoi, khongCoModel, thamSoClaude, timClaude
 import { APP, DU_AN, PHIM3D, coNhanh, envClaude, envDung, kieuVe, mayVe, pythonMoiTruong, thieuNhanh, thuMayVe, timFfmpeg } from './moi_truong.mjs';
 import { chuanBiCanh } from './canh_nhanh.mjs';
 import { laHetDia, veNhanh } from './ve_nhanh.mjs';
-import { CHAT_LUONG, SaiYeuCau, chonModel, docModel, docSua, docTen, docYeuCau, loiNhac, monNhacTen, tieuDe } from './kho.mjs';
+import { CHAT_LUONG, SaiYeuCau, TN, chonModel, docModel, docSua, docTen, docTn, docYeuCau, loiNhac, monNhacTen, tieuDe } from './kho.mjs';
 
 export const MA = /^[a-z0-9]{6,40}$/;
 const DANG = new Set(['claude', 'render']);
@@ -63,14 +63,25 @@ export class HangDoi {
     v.id = `${n.getFullYear()}${hai(n.getMonth() + 1)}${hai(n.getDate())}${hai(n.getHours())}${hai(n.getMinutes())}${hai(n.getSeconds())}${randomBytes(3).toString('hex')}`;
     Object.assign(v, { trang_thai: 'cho', buoc: 'Đang chờ tới lượt', tao_luc: Date.now(), xep_luc: Date.now() });
     mkdirSync(this.d(v.id), { recursive: true });
-    chuanBi(v);
+    try { chuanBi(v); } catch (e) { rmSync(this.d(v.id), { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }); throw e; } // chép dở thì không để lại thư mục mồ côi
     this.luu(v); this.ds.set(v.id, v); this.keTiep();
     return v;
   }
 
+  /** Chép đồ vật, hình ảnh vào thư mục phim và ghi tai_nguyen.json, để phim không hỏng khi kho đổi. Bản của phim gốc được ưu tiên, trừ món vừa chọn lại. */
+  ghiTn(v, goc) {
+    if (!v.tai_nguyen) return;
+    for (const [ma, m] of Object.entries(v.tai_nguyen)) {
+      const cu = goc && existsSync(this.d(goc, m.tep)) ? this.d(goc, m.tep) : null, c = TN.get(ma)?.duong, kho = c && existsSync(c) ? c : null, tu = m.chon ? kho ?? cu : cu ?? kho;
+      if (!tu) throw new SaiYeuCau(`“${m.ten}” không còn trong kho. Bỏ chọn món đó rồi làm lại.`);
+      copyFileSync(tu, this.d(v.id, m.tep));
+    }
+    writeFileSync(this.d(v.id, 'tai_nguyen.json'), JSON.stringify(v.tai_nguyen));
+  }
+
   tao(d) {
     const { yc, giong } = docYeuCau(d);
-    return this.them({ ...yc, tieu_de: tieuDe(yc.prompt) }, (v) => { for (const g of giong) writeFileSync(this.d(v.id, g.tep), g.b); if (yc.rieng) writeFileSync(this.d(v.id, 'tu_tao.json'), JSON.stringify(yc.rieng)); });
+    return this.them({ ...yc, tieu_de: tieuDe(yc.prompt) }, (v) => { this.ghiTn(v); for (const g of giong) writeFileSync(this.d(v.id, g.tep), g.b); if (yc.rieng) writeFileSync(this.d(v.id, 'tu_tao.json'), JSON.stringify(yc.rieng)); });
   }
 
   /** Bản mới nối tiếp từ cảnh đã có; bản cũ giữ nguyên trong thư viện. */
@@ -78,8 +89,9 @@ export class HangDoi {
     const c = this.lay(id);
     if (['cho', 'claude'].includes(c.trang_thai)) throw new SaiYeuCau('Chờ Claude viết xong cảnh này đã.');
     if (!existsSync(this.d(id, 'canh.py'))) throw new SaiYeuCau('Phim này chưa có cảnh để dùng lại.');
-    const { prompt, boi_canh, dai, nhan_vat, loi_thoai, phien, model, model_that, rieng } = c;
-    return this.them({ prompt, boi_canh, dai, nhan_vat, loi_thoai, phien, model, model_that, rieng, chat_luong: c.chat_luong, goc: id, dau_goc: this.dauVanTay(this.d(id, 'canh.py')), ...doi }, (v) => {
+    const { prompt, boi_canh, dai, nhan_vat, loi_thoai, phien, model, model_that, rieng, tai_nguyen } = c;
+    return this.them({ prompt, boi_canh, dai, nhan_vat, loi_thoai, phien, model, model_that, rieng, ...(tai_nguyen ? { tai_nguyen: docTn(null, '', tai_nguyen) } : {}), chat_luong: c.chat_luong, goc: id, dau_goc: this.dauVanTay(this.d(id, 'canh.py')), ...doi }, (v) => {
+      this.ghiTn(v, id);
       for (const f of ['canh.py', 'xem_thu.png', 'tu_tao.json', ...loi_thoai.map((t) => t.tep).filter(Boolean)]) if (existsSync(this.d(id, f))) copyFileSync(this.d(id, f), this.d(v.id, f));
       if (doi.rieng) writeFileSync(this.d(v.id, 'tu_tao.json'), JSON.stringify(doi.rieng));
     });
@@ -89,7 +101,8 @@ export class HangDoi {
     const yeu_cau = docSua(d?.yeu_cau), model = d?.model === undefined ? {} : { model: docModel(d.model) };
     // Món tự tạo được nhắc tên trong lời sửa thì chép thêm vào phim; món phim đã có giữ nguyên bản cũ.
     const cu = this.lay(id).rieng ?? {}, moi = monNhacTen(yeu_cau).filter((c) => !Object.hasOwn(cu, c.ma)), rieng = moi.length ? { rieng: { ...cu, ...Object.fromEntries(moi.map((c) => [c.ma, c])) } } : {};
-    return this.noiTiep(id, { yeu_cau, ...rieng, tieu_de: tieuDe(`${this.lay(id).tieu_de.replace(/ \(sửa.*$/, '')} (sửa: ${yeu_cau})`), ...model, ...(Object.hasOwn(CHAT_LUONG, d?.chat_luong) ? { chat_luong: d.chat_luong } : {}) });
+    const tn = docTn(d?.tai_nguyen, yeu_cau, this.lay(id).tai_nguyen), taiNguyen = tn ? { tai_nguyen: tn } : {};
+    return this.noiTiep(id, { yeu_cau, ...rieng, ...taiNguyen, tieu_de: tieuDe(`${this.lay(id).tieu_de.replace(/ \(sửa.*$/, '')} (sửa: ${yeu_cau})`), ...model, ...(Object.hasOwn(CHAT_LUONG, d?.chat_luong) ? { chat_luong: d.chat_luong } : {}) });
   }
 
   banDep(id, d) {

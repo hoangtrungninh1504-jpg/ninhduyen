@@ -184,7 +184,7 @@ uniform sampler2D uAnh;
 #endif
 `;
   let than = '', ket = 'ra=chieu(m,N,V);';
-  if (loai === 'anh') than = 'vec4 t=texture(uAnh,vU); if(t.a<.5) discard; m.mau=t.rgb*(vT.w<0.?vec3(1.):vT.rgb);';
+  if (loai === 'anh') than = 'vec4 t=texture(uAnh,vU); if(t.a<.5||(!gl_FrontFacing&&(int(texelFetch(uVL,ivec2(1,int(vM)),0).w)&32)!=0)) discard; m.mau=t.rgb*texelFetch(uVL,ivec2(0,int(vM)),0).rgb*(vT.w<0.?vec3(1.):vT.rgb); m.sang*=t.rgb;';
   else if (loai === 'nuoc') than = `if(N.z>.75){ vec2 p=vW.xy; float t=uGiay;     // chỉ mặt nước nằm ngang mới gợn
       vec2 g=vec2(cos(p.x*2.1+p.y*.8+t*1.7)*.5+cos(p.x*4.7-p.y*3.1+t*2.6)*.3,cos(p.y*2.4-p.x*.6+t*1.4)*.5+cos(p.y*5.3+p.x*2.2-t*2.1)*.3);
       float xa=1./(1.+length(vW-uMat)*.03); N=normalize(N+vec3(g*.045*xa,0.));
@@ -349,7 +349,7 @@ async function nap(url = '/', header = {}) {
   const maxT = gl.getParameter(gl.MAX_RENDERBUFFER_SIZE); if (Math.max(s.w, s.h) > maxT) throw new Loi(`Card đồ họa chỉ vẽ được tới ${maxT} điểm.`);
   // vật liệu
   const VL = J.vat_lieu.length ? J.vat_lieu : [{ mau: [.8, .8, .8], nham: .5 }], vt = new Float32Array(VL.length * 16);
-  VL.forEach((v, i) => vt.set([...(v.mau || [.8, .8, .8]).slice(0, 3), v.nham ?? .5, v.kim_loai || 0, v.phu_bong || 0, v.tham_so?.bong ?? .5, (v.dung_mau_dinh ? 1 : 0) | (v.tham_so?.tu_sang ? 4 : 0) | (v.tham_so?.theo_sang ? 8 : 0) | (v.tham_so?.sang_dinh ? 16 : 0), ...(v.phat_sang || [0, 0, 0]).slice(0, 3), v.tham_so?.tu_sang || 0], i * 16));
+  VL.forEach((v, i) => vt.set([...(v.mau || [.8, .8, .8]).slice(0, 3), v.nham ?? .5, v.kim_loai || 0, v.phu_bong || 0, v.tham_so?.bong ?? .5, (v.dung_mau_dinh ? 1 : 0) | (v.tham_so?.tu_sang ? 4 : 0) | (v.tham_so?.theo_sang ? 8 : 0) | (v.tham_so?.sang_dinh ? 16 : 0) | (v.tham_so?.mot_mat ? 32 : 0), ...(v.phat_sang || [0, 0, 0]).slice(0, 3), v.tham_so?.tu_sang || 0], i * 16));
   if (VL.length > gl.getParameter(gl.MAX_TEXTURE_SIZE)) throw new Loi('Quá nhiều vật liệu.');
   tex2D(U.vl, gl.RGBA32F, 4, VL.length, gl.RGBA, gl.FLOAT, vt);
   const loai = VL.map(loaiCT);

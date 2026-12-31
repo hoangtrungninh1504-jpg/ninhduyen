@@ -29,17 +29,17 @@ THU_MUC = ["app", "nguon", "anh"]
 BAT_BUOC = [
     BAT, "DOC_TRUOC.txt",
     "app/server.mjs", "app/viec.mjs", "app/claude.mjs", "app/kho.mjs", "app/moi_truong.mjs",
-    "app/tien_trinh.mjs", "app/xem_thu.mjs", "app/ve_nhanh.mjs", "app/canh_nhanh.mjs", "app/tu_tao.mjs", "app/chay_canh.py", "app/thu_eevee.py",
+    "app/tien_trinh.mjs", "app/xem_thu.mjs", "app/ve_nhanh.mjs", "app/canh_nhanh.mjs", "app/tu_tao.mjs", "app/kho_tai_nguyen.mjs", "app/chay_canh.py", "app/thu_eevee.py",
     "app/HUONG_DAN_CLAUDE.md", "app/DAO_DIEN.md", "app/chay.sh",
     "app/web/index.html", "app/web/app.js", "app/web/app.css", "app/web/logo.png",
     "app/web3d/ve.html", "app/web3d/ve.js", "nguon/xuat_nhanh.py",
     "nguon/chung.py", "nguon/thu.py", "nguon/phim.py", "nguon/duong_rung.py",
     "nguon/thanh_pho.py", "nguon/xe_song.py", "nguon/kho_dem.py", "nguon/phong.py",
-    "nguon/tu_tao_nv.py", "nguon/tu_tao_bc.py", "nguon/tuy_chon_nv.json", "nguon/tuy_chon_bc.json",
+    "nguon/tu_tao_nv.py", "nguon/tu_tao_bc.py", "nguon/do_vat.py", "nguon/tuy_chon_nv.json", "nguon/tuy_chon_bc.json",
     "anh/ho.png", "anh/te.png",
 ]
 BO_CHAY_BAT_BUOC = ["bo_chay/node/node.exe", "bo_chay/python/python.exe", "bo_chay/ffmpeg/ffmpeg.exe"]
-BO_THU_MUC = {"du_an", "tu_tao", "phim", "__pycache__", "node_modules", "cache", "tmp", "temp",
+BO_THU_MUC = {"du_an", "tu_tao", "kho_tn", "phim", "__pycache__", "node_modules", "cache", "tmp", "temp",
               "tam", "test", "tests", "test-results", "coverage", "venv"}
 BO_DUOI = {".blend", ".pyc", ".pyo", ".log", ".tmp", ".bak", ".zip", ".mp4", ".part"}
 DUOI_CHU = {".py", ".mjs", ".cjs", ".js", ".json", ".html", ".css", ".txt", ".md", ".bat",

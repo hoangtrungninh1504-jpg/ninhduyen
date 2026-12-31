@@ -10,7 +10,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const T = path.dirname(fileURLToPath(import.meta.url)), GOC = mkdtempSync(path.join(tmpdir(), 'ntv nhanh ')), GIA = path.join(T, 'trinh_duyet_gia.mjs');
 const LOG = path.join(GOC, 'trinh_duyet.jsonl'), WEB = path.join(GOC, 'web3d'), CANH = path.join(GOC, 'canh %d {x}');
-Object.assign(process.env, { NTV_DU_AN: path.join(GOC, 'du_an'), NTV_MOI_TRUONG: path.join(GOC, 'mt'), NTV_CLAUDE: path.join(T, 'claude_gia.mjs'), NTV_PYTHON: path.join(T, 've_gia.mjs'), PHIM_MAY_VE: 'CYCLES', NTV_TRINH_DUYET: GIA, NTV_WEB3D: WEB, NTV_GIA_LOG: LOG, NTV_DO_PHAN_GIAI: '32x18x1' });
+Object.assign(process.env, { NTV_DU_AN: path.join(GOC, 'du_an'), NTV_TU_TAO: path.join(GOC, 'tu_tao'), NTV_KHO_TN: path.join(GOC, 'kho_tn'), NTV_MOI_TRUONG: path.join(GOC, 'mt'), NTV_CLAUDE: path.join(T, 'claude_gia.mjs'), NTV_PYTHON: path.join(T, 've_gia.mjs'), PHIM_MAY_VE: 'CYCLES', NTV_TRINH_DUYET: GIA, NTV_WEB3D: WEB, NTV_GIA_LOG: LOG, NTV_DO_PHAN_GIAI: '32x18x1' });
 delete process.env.NTV_KIEU_VE;
 for (const d of [WEB, CANH]) mkdirSync(d); writeFileSync(path.join(WEB, 've.html'), '<!DOCTYPE html><html><head></head><body></body></html>');
 chmodSync(process.env.NTV_PYTHON, 0o755);
