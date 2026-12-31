@@ -410,7 +410,7 @@ class _Than:
     """Khối bao cho máy quay, đo từ dáng đứng (tay buông)."""
     def __init__(s, nv):
         from may_quay import _bao_loi as bl
-        V = nv._V; X, co = nv.X, nv.co; r = X.do['vai_x']*co*1.9+.05; V = V[abs(V[:, 0]) < r]; s.lo, s.hi = V.min(0), V.max(0); s.dai, s.rong, s.cao = s.hi[1]-s.lo[1], s.hi[0]-s.lo[0], s.hi[2]; c = X.tam_dau*co; k = X.co_mat*co; D = V[V[:, 2] > c[2]-1.0*k]; Mx = D[D[:, 1] < c[1]]; m = X.mat; N = np.concatenate([m['c']*co*(sg, 1, 1)+HUONG_CAU*m['r']*co for sg in (1, -1)])
+        V = nv._V; X, co = nv.X, nv.co; r = X.do['vai_x']*co*1.9+.05; V = V[abs(V[:, 0]) < r]; s.lo, s.hi = V.min(0), V.max(0); s.dai, s.rong, s.cao = s.hi[1]-s.lo[1], s.hi[0]-s.lo[0], s.hi[2]; c = X.tam_dau*co; k = X.co_mat*co; D = V[V[:, 2] > c[2]-1.0*k]; Mx = D[D[:, 1] < c[1]]; m = X.mat; N = np.concatenate([m['c']*co*(sg, 1, 1)+HUONG_CAU*m['r']*co for sg in (1, -1)]); N = np.concatenate([N, A([(0, N[:, 1].min(), X.mieng_z*co-.45*k), (0, N[:, 1].min(), m['c'][2]*co+.75*k)])])      # sát mặt vẫn thấy từ trán tới cằm
         s.than, s.tren, s.mat, s.nhin = bl(V), bl(V[V[:, 2] > X.D[X.vai_tro['nguc']][2]*co]), bl(Mx if len(Mx) > 8 else D), bl(N); y = N[:, 1].min(); e = m['c']*co; s.diem = A([(0, y, e[2]), (e[0], y, e[2]), (-e[0], y, e[2]), (0, y, X.mieng_z*co)]); s.giua = lambda q: (getattr(s, q).min(0)+getattr(s, q).max(0))/2
     def ra(s, tam, h):
         with np.errstate(divide='ignore', invalid='ignore'): t = np.where(h > 0, (s.hi-tam)/h, np.where(h < 0, (s.lo-tam)/h, np.inf))
