@@ -8,11 +8,13 @@ import { APP, MOI_TRUONG, PHIM3D, coNhanh, envClaude, envDung, pythonMoiTruong, 
 import { chuanBiCanh, docBao, tepMaDung } from './canh_nhanh.mjs';
 import { veNhanh } from './ve_nhanh.mjs';
 import { BOI_CANH, RIENG, SaiYeuCau, THU, XE, docModel } from './kho.mjs';
+import { BANG_DV, laLoaiDV } from './mau_san.mjs';
 import { docBen, ghiBen, thayHong } from './ben_vung.mjs';
 
 export const TU_TAO = process.env.NTV_TU_TAO || path.join(PHIM3D, 'tu_tao');
 const NHOM = { nhan_vat: ['nv_', 'tuy_chon_nv.json'], boi_canh: ['bc_', 'tuy_chon_bc.json'] };
 export const BANG = Object.fromEntries(Object.entries(NHOM).map(([k, [, f]]) => [k, JSON.parse(readFileSync(path.join(PHIM3D, 'nguon', f), 'utf8'))]));
+Object.assign(BANG.nhan_vat.loai, BANG_DV.loai); // người, thú đi bằng chân, robot, đồ vật sống nằm chung ngăn nhân vật
 export const MA_RIENG = /^(nv|bc)_[a-z0-9]{6}$/;
 const NHIEU_MON = 200;
 const TEN_CO_SAN = { nhan_vat: [...Object.values(THU), ...Object.values(XE)].map((x) => x.ten), boi_canh: ['Rừng', 'Đường rừng', 'Thành phố', ...Object.values(BOI_CANH)] };
@@ -52,6 +54,7 @@ export function canhThu(ct) {
       ? `from phim import Phim\n\ndef tao():\n    p = Phim('bc_xem000', giay=2)\n    p.them('dom_dom', s=52, lan=-1.7, toc_do=0)\n    p.may_dung(p.ven_duong(28, 1.6, 3.2), p.ven_duong(70, 0, 3.4), 24)\n    return p\n`
       : `from phim import Phim\n\ndef tao():\n    p = Phim('bc_xem000', giay=2)\n    p.them('dom_dom', s=88, lan=-1.7, toc_do=0)\n    p.may_dung(p.ven_duong(62, 1.6, 3), p.ven_duong(100, 0, 3), 24)\n    return p\n`;
   }
+  if (laLoaiDV(ct.loai)) return `from phim import Phim\n\ndef tao():\n    p = Phim('phong', giay=2)\n    n = p.dien_vien('nv_xem000', s=100, quay=${ct.loai === 'ca' ? 30 : 16})\n    n.cam_xuc(0, 'cuoi', trong=.05)\n    c = n.khung_anh()\n    p.may_theo(n, lech=(0, -c[1]*3.4, c[0]*1.05), nhin=(0, 0, c[0]*.5), tieu_cu=42, rung=0)\n    return p\n`;
   const may = ct.loai === 'thu' ? 'lech=(4.4, -8.6, 2.5), nhin=(0, -.4, 2), tieu_cu=34' : "lech=(3.4, -8.4, 2.2), nhin=(0, -.4, 1.1), tieu_cu=38";
   return `from phim import Phim\n\ndef tao():\n    p = Phim('phong', giay=2)\n    n = p.them('nv_xem000', s=100, toc_do=0)\n    n.cam_xuc(0, 'cuoi')\n    n.dat(0, nhin_x=.35)\n    n.dat(0, ham=.18)\n    p.may_theo(n, ${may}, rung=0)\n    return p\n`;
 }

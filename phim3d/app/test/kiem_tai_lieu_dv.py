@@ -13,7 +13,7 @@ def thu(nhom, ds, f):
         except Exception as e: loi.append(f'{nhom}: {x}: {e}')
 ma = lambda s: re.findall(r'`([^`]+)`', s)
 muc = {m[0]: m[1] for m in re.findall(r'^## (\d)\. .*?\n(.*?)(?=^## |\Z)', d, re.S | re.M)}
-m1 = muc['1'].split('**Tả một người riêng**')[0].split('**Người**')[1]
+m1 = muc['1'].split('**Người dùng tự tạo**')[0].split('**Người**')[1]
 thu('nhân vật mã', ma(m1), kho_nv.tim)
 ten = [x.strip() for dong in re.findall(r'\*\*[^*]+\*\*: ([^\n]+)', m1) for doan in dong.split(' · ') for x in re.sub(r'\*\*[^*]+\*\*:?', '', doan).split(',') if '`' not in x and x.strip()]
 thu('nhân vật tên', ten, kho_nv.tim)
@@ -25,4 +25,5 @@ thu('diễn', re.search(r': `([a-z_ ]+)`', m4[1])[1].split(), lambda x: x in cam
 dieu = re.search(r'- Điệu: `([a-z_ ]+)`.*?`(\w+)`', muc['5']); thu('điệu', dieu[1].split()+[dieu[2]], lambda x: x in nhay_mua.DIEU)
 thu('tương tác', ma(re.search(r'- Hai người: (.*)', muc['5'])[1]), lambda x: x in tuong_tac.TUONG_TAC)
 thu('đội hình', re.search(r"# (hang_ngang[a-z_ ]*)", muc['5'])[1].split(), lambda x: len(nhay_mua.doi_hinh(5, x, 1.4)) == 5)
+if json.load(open(os.path.join(G, 'nguon', 'tuy_chon_dv.json'), encoding='utf-8')) != json.loads(json.dumps(kho_nv.bang())): loi.append('tuy_chon_dv.json cũ: chạy lại python nguon/kho_nv.py')
 print(json.dumps(dict(loi=loi, so=so), ensure_ascii=False))

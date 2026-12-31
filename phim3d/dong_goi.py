@@ -42,7 +42,7 @@ BAT_BUOC = [
     "nguon/dien_vien.py", "nguon/xuong.py", "nguon/nv_ghep.py", "nguon/kho_nv.py", "nguon/nguoi.py", "nguon/con_vat.py", "nguon/may_moc.py", "nguon/dong_tac.py", "nguon/dong_tac_chay.py", "nguon/dong_tac_ngoai.py", "nguon/nhay_mua.py", "nguon/hat.py", "nguon/tuong_tac.py", "nguon/cam_xuc_than.py", "nguon/net_mat.py", "nguon/thu_vien_dt.py",
     "nguon/chung.py", "nguon/thu.py", "nguon/phim.py", "nguon/duong_rung.py",
     "nguon/thanh_pho.py", "nguon/xe_song.py", "nguon/kho_dem.py", "nguon/phong.py",
-    "nguon/tu_tao_nv.py", "nguon/tu_tao_bc.py", "nguon/do_vat.py", "nguon/phan_canh.py", "nguon/may_quay.py", "nguon/chuyen_canh.py", "nguon/cat_may.py", "nguon/bc_chung.py", "nguon/cover_hinh.py", "nguon/cover_cham.py", "nguon/cover_dong_tac.py", "app/web/phong/be-vietnam-pro-bold.ttf", "nguon/tuy_chon_nv.json", "nguon/tuy_chon_bc.json",
+    "nguon/tu_tao_nv.py", "nguon/tu_tao_bc.py", "nguon/do_vat.py", "nguon/phan_canh.py", "nguon/may_quay.py", "nguon/chuyen_canh.py", "nguon/cat_may.py", "nguon/bc_chung.py", "nguon/cover_hinh.py", "nguon/cover_cham.py", "nguon/cover_dong_tac.py", "app/web/phong/be-vietnam-pro-bold.ttf", "nguon/tuy_chon_nv.json", "nguon/tuy_chon_dv.json", "nguon/tuy_chon_nguoi.json", "nguon/tuy_chon_con_vat.json", "nguon/tuy_chon_may_moc.json", "nguon/tuy_chon_bc.json",
     "nguon/am_thanh.py", "nguon/giong_noi.py", "nguon/giong_can.json", "nguon/tuy_chon_am.json",
     "anh/ho.png", "anh/te.png",
     "app/ben_vung.mjs", "app/anh_nho.mjs", "app/khoi_phuc.mjs", "app/nhat_ky.mjs", "app/ho_tro.mjs", "app/o_dia.mjs", "app/con_sot.mjs", "app/mot_app.mjs",
@@ -247,7 +247,7 @@ def anh_mau(z, co):
     """Ảnh của các mẫu tạo sẵn và cảnh mẫu: trang ghép tên ảnh từ mã mẫu lúc chạy."""
     doc = lambda t: z.read(f"{TEN}/{t}").decode("utf-8") if t in co else ""
     ra = {f"app/web/hinh/mau-{a}.jpg" for a in re.findall(r"\{ t: '[^']*', a: '([a-z-]+)'", doc("app/web/js/lam_phim.js"))}
-    for tep, dau, duoi in (("nv", "nv", "webp"), ("bc", "bc", "jpg")):
+    for tep, dau, duoi in (("nv", "nv", "webp"), ("dv", "nv", "webp"), ("bc", "bc", "jpg")):
         try:
             loai = json.loads(doc(f"nguon/tuy_chon_{tep}.json") or "{}").get("loai", {})
         except ValueError:

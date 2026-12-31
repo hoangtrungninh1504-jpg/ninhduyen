@@ -376,6 +376,9 @@ class DienVien(NhanVat):
         return ra
 
     # ── cho máy quay, hiệu ứng
+    def khung_anh(s):
+        """(cao, cỡ lớn nhất nhìn từ trước) mét, để chụp ảnh giới thiệu vừa khung."""
+        lo, hi = s._V.min(0), s._V.max(0); return float(hi[2]), float(max(hi[2], (hi[0]-lo[0])*.62, (hi[1]-lo[1])*.55))
     def truc_mat(s, f):
         """Hai mắt, hướng lên đầu, hướng mặt ở khung f (đếm từ 1), cho phân cảnh."""
         k = s._dung_san(); i = min(max(int(f), 0), len(k['T'])-1); X, R = s.X, k['R']; Z = quanh(LEN, k['h'][i]); d = X.vai_tro['dau']; W = lambda p: Vector(k['pos'][i]+Z@(R.P[i, d]+R.G[i, d]@(A(p, float)-X.D[d]))*s.co); G = Z@R.G[i, d]; c = A(X.mat['c'], float); c[0] = max(abs(c[0]), .3*X.co_mat); return [W(c*(-1, 1, 1)), W(c)], Vector(G@A(LEN)), Vector(G@A(TRUOC))

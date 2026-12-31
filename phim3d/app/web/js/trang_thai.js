@@ -49,14 +49,16 @@ export const phanTram = (v) => (v.trang_thai === 'xong' ? 100 : v.tong ? Math.mi
 
 /* ── Kho: nhân vật, bối cảnh thành một danh sách chung ── */
 const MAU_HINH = /^(?:mau_[a-z_]+|ho|soi|te|sau|dom_dom|lam_lam|bac_buyt|cuu_hoa|ben_ut|gio|rung|pho)$/;
+/** Ngăn của diễn viên có tay chân (Người, Thú đi hai chân...); thú trên xe và xe biết nói thì rỗng. */
+const nganDV = (loai) => KHO?.bang?.nhan_vat?.loai?.[loai]?.ngan ?? '';
 const hinhSan = (ma, bc) => (MAU_HINH.test(ma) ? `hinh/${bc ? 'bc' : 'nv'}-${ma}.${bc ? 'jpg' : 'webp'}` : null);
 const hinhRieng = (x) => (x.anh_trong ? `/anh-rieng/${x.ma}.trong.png?l=${x.luc}` : x.anh ? `/anh-rieng/${x.ma}.png?l=${x.luc}` : null);
 const an = (ma) => !!KHO?.an?.includes(ma) || TN.mon.some((x) => x.ma === ma && x.an);
 export function dsNhanVat({ caAn = false } = {}) {
   if (!KHO) return [];
-  const m = (x, xe, nguon) => ({ ma: x.ma, ten: x.ten, tinh: x.tinh ?? '', xe, nguon, hinh: nguon === 'rieng' ? hinhRieng(x) : hinhSan(x.ma) ?? (x.anh ? `/anh/${x.ma}.png` : null), dung: nguon === 'rieng' ? !!x.anh_trong : !!hinhSan(x.ma) }); // dung: hình tách nền, đứng được trên kệ và mép ô
+  const m = (x, xe, nguon, dv = nganDV(x.loai)) => ({ ma: x.ma, ten: x.ten, tinh: x.tinh ?? '', xe, nguon, ngan: dv || (xe ? 'Xe biết nói' : 'Thú trên xe bánh lớn'), dv: !!dv, hinh: nguon === 'rieng' ? hinhRieng(x) : dv ? `hinh/nv-${x.ma}.webp` : hinhSan(x.ma) ?? (x.anh ? `/anh/${x.ma}.png` : null), dung: nguon === 'rieng' ? !!x.anh_trong : !!dv || !!hinhSan(x.ma) }); // dung: hình tách nền, đứng được trên kệ và mép ô
   const mau = (KHO.mau ?? []).filter((x) => x.nhom === 'nhan_vat'), r = (KHO.rieng ?? []).filter((x) => x.nhom === 'nhan_vat');
-  return [...r.map((x) => m(x, x.loai === 'xe', 'rieng')), ...KHO.thu.map((x) => m(x, false, 'san')), ...mau.filter((x) => x.loai === 'thu').map((x) => m(x, false, 'mau')), ...KHO.xe.map((x) => m(x, true, 'san')), ...mau.filter((x) => x.loai === 'xe').map((x) => m(x, true, 'mau'))].filter((x) => caAn || !an(x.ma));
+  return [...r.map((x) => m(x, x.loai === 'xe', 'rieng')), ...KHO.thu.map((x) => m(x, false, 'san')), ...mau.filter((x) => x.loai === 'thu').map((x) => m(x, false, 'mau')), ...KHO.xe.map((x) => m(x, true, 'san')), ...mau.filter((x) => x.loai === 'xe').map((x) => m(x, true, 'mau')), ...mau.filter((x) => nganDV(x.loai)).map((x) => m(x, false, 'mau'))].filter((x) => caAn || !an(x.ma));
 }
 export function dsBoiCanh({ caAn = false } = {}) {
   if (!KHO) return [];
@@ -66,6 +68,8 @@ export function dsBoiCanh({ caAn = false } = {}) {
 /** Tìm cả trong bản chép công thức của phim, để phim cũ vẫn có tên sau khi món gốc bị xóa. */
 export const layNV = (ma, v) => dsNhanVat({ caAn: true }).find((x) => x.ma === ma) ?? { ma, ten: v?.rieng?.[ma]?.ten ?? 'Nhân vật đã xóa', hinh: null, tinh: '' };
 export const layBC = (ma) => dsBoiCanh({ caAn: true }).find((x) => x.ma === ma);
+/** Tên các ngăn nhân vật đang có món, theo thứ tự hiện ra. */
+export const nganNV = (ds) => [...new Set(ds.map((x) => x.ngan))];
 export const HINH_DU = 'hinh/nv-ho.webp';
 
 export const NGAN = [['nhan_vat', 'Nhân vật', 'nguoi', 'Tạo nhân vật'], ['boi_canh', 'Bối cảnh', 'nui', 'Tạo bối cảnh'], ['do_vat', 'Đồ vật 3D', 'kho', 'Thêm đồ vật'], ['hinh_anh', 'Ảnh', 'anh', 'Thêm ảnh'], ['am_thanh', 'Âm thanh', 'loa', 'Thêm âm thanh'], ['logo', 'Logo', 'logo', 'Chọn ảnh logo']];

@@ -8,6 +8,7 @@ import { chay, doiTen } from './tien_trinh.mjs';
 import { docHelp, docSuKien, giaiThichLoi, khongCoModel, thamSoGoiY, thamSoXemAnh, timClaude } from './claude.mjs';
 import { APP, PHIM3D, envClaude, envDung, pythonMoiTruong, timFfmpeg } from './moi_truong.mjs';
 import { AN, BOI_CANH, CHAT_LUONG, HIEU_UNG, RIENG, SaiYeuCau, THU, XE, docModel, tenCua } from './kho.mjs';
+import { BANG_DV } from './mau_san.mjs';
 import { docBen, ghiBen } from './ben_vung.mjs';
 import { canTrong } from './o_dia.mjs';
 import { giuThuc } from './giu_thuc.mjs';
@@ -29,7 +30,7 @@ const so = (x, a, b, mac) => { const n = typeof x === 'number' || typeof x === '
 /** Nhân vật và bối cảnh đang dùng được trong kho. */
 export function layKho() {
   const r = [...RIENG.values()];
-  return { nhan_vat: [...r.filter((c) => c.nhom === 'nhan_vat').map((c) => ({ ma: c.ma, ten: c.ten, tinh: c.tinh ?? '' })), ...Object.entries({ ...THU, ...XE }).filter(([m]) => !AN.has(m)).map(([ma, x]) => ({ ma, ten: x.ten, tinh: x.tinh }))],
+  return { nhan_vat: [...r.filter((c) => c.nhom === 'nhan_vat').map((c) => ({ ma: c.ma, ten: c.ten, tinh: c.tinh ?? '' })), ...Object.entries({ ...THU, ...XE }).filter(([m]) => !AN.has(m)).map(([ma, x]) => ({ ma, ten: x.ten, tinh: x.tinh })), ...Object.values(BANG_DV.loai).flatMap((l) => l.mau_san.filter((m) => !AN.has(m.ma)).map((m) => ({ ma: m.ma, ten: m.ten, tinh: `${l.ten.toLowerCase()}, có tay chân` })))],
     boi_canh: [...r.filter((c) => c.nhom === 'boi_canh').map((c) => ({ ma: c.ma, ten: c.ten })), ...['rung', 'pho'].filter((m) => !AN.has(m)).map((ma) => ({ ma, ten: BOI_CANH[ma] }))] };
 }
 /** Cao độ giữa của 10 giọng Supertonic 3, đo bằng cùng một câu; và của các nhân vật có sẵn. Để giọng trầm vào nhân vật to. */
