@@ -111,8 +111,12 @@ def so_do(ct):
     m.xs = U*(.150+.012*nam-.015*nul+.020*co*lon+.035*max(b, 0)); tay = H*_b(t, [.118, .130, .140, .146, .150, .150, .150, .150]); m.xk = m.xs+tay; m.xt = m.xk+tay*.93; m.ys = .012*u; m.hk = m.hd/.302*_b(t, [.62, .74, .84, .93, 1., 1., 1., 1.])*(1-.07*nul)*(1+.05*max(b, 0))
     m.fk = u*_b(t, [1.22, 1.15, 1.1, 1.06, 1., 1., 1., 1.])*(1-.06*nul)      # bàn chân
     m.zw = m.zh+(m.zs-m.zh)*.42; m.zn = m.zs-.105*u; m.ho = [m.zh+.045*u, m.zh+(m.zs-m.zh)*.34, m.zh+(m.zs-m.zh)*.62, m.zs+.018*u, m.cam+.004*m.hs]; m.zd = m.cam-.003*u
-    m.tam = A((0, -.004*u, m.cam+m.hd/2))      # tâm đầu
+    m.r_co = U*((.0425-.0065*nul+.005*nam+.006*co*lon+.007*max(b, 0))*1.08+.007); m.tam = A((0, -.004*u, m.cam+m.hd/2))      # tâm đầu
     return m
+
+def ngoai_co(m, p):
+    """Khoảng cách ra ngoài ống cổ (âm là trong ống). Chỉ da trong ống mới xoay theo đầu, cơ vai đứng yên cùng áo."""
+    return np.hypot(p[:, 0], p[:, 1]-.010*m.u)-m.r_co
 
 def noi_co(m, y):
     """Độ cao đường nối da đầu với da thân theo y: giấu dưới cằm, hạ xuống ở phía trước để không cắt vào cằm."""
@@ -171,7 +175,7 @@ CS = {t: i for i, t in enumerate(TEN_KHOP)}
 def trong_so(m, p, xoe=.022, tay=True, vay=0., co=1.):
     """Ma trận (n, khớp). xoe: bề rộng chỗ hai chân nối vào nhau (vạt áo, váy thì rộng hơn). vay: 0..1, váy theo đầu gối ít dần. co: áo theo cổ ít hơn da để khỏi xoắn khi quay đầu."""
     u = m.u; x, y, z = p.T; ax = abs(x); W = np.zeros((len(p), len(TEN_KHOP))); tr = x >= 0
-    T = [buoc(m.ho[1]-.055*u, m.ho[1]+.055*u, z), buoc(m.ho[2]-.055*u, m.ho[2]+.055*u, z), co*buoc(m.zs-.004*u, m.zs+.036*u, z-.30*y), buoc(-.036*u, -.004*u, z-noi_co(m, y))]; than_ = [1-T[0], T[0]*(1-T[1]), T[1]*(1-T[2]), T[2]*(1-T[3]), T[3]]
+    T = [buoc(m.ho[1]-.055*u, m.ho[1]+.055*u, z), buoc(m.ho[2]-.055*u, m.ho[2]+.055*u, z), co*buoc(m.zs-.004*u, m.zs+.036*u, z-.30*y), buoc(-.036*u, -.004*u, z-noi_co(m, y))]; trong_ = buoc(.020*m.U, 0, ngoai_co(m, p)); T[2], T[3] = T[2]*trong_, T[3]*trong_; than_ = [1-T[0], T[0]*(1-T[1]), T[1]*(1-T[2]), T[2]*(1-T[3]), T[3]]
     a = np.zeros(len(p))
     if tay: a = buoc(m.xs-.055*u, m.xs+.045*u, ax); g = buoc(m.zs-.150*u, m.zs-.045*u, z); g = g+(1-g)*buoc(m.xs+.005*u, m.xs+.055*u, ax); a = a*g*buoc(m.zs-.30*u, m.zs-.17*u, z)*(1-buoc(m.zs+.05*u, m.zs+.085*u, z)*(ax < m.xs*.7))
     l = buoc(m.zh+.055*u, m.zh-.075*u, z+.35*np.clip(y, -.1, .1)*(1-vay))*(1-a); 
@@ -272,7 +276,7 @@ def dung_mat(m, F, mau, che_toc=None):
     oc = lambda q, s: np.where(q[:, 1] < -.02, np.hypot((s*q[:, 0]-F.xe)/np.where(s*q[:, 0] > F.xe, F.r*1.50, F.r*1.06), (q[:, 2]-F.ze)/np.where(q[:, 2] > F.ze, F.r*1.42, F.r*1.38))-.94, 9)
     om = lambda q: np.where(q[:, 1] < -.02, np.hypot(q[:, 0]/RX, (q[:, 2]-zl(q[:, 0]))/np.where(q[:, 2] > zl(q[:, 0]), RU, RD))-.94, 9)
     for o in (lambda q: oc(q, 1), lambda q: oc(q, -1), om): v, t, a = che(v, t, o(v)); t = t[~a]
-    vai_ = (dau_goc(m, F, v)*m.hs > .010*m.u) & (abs(v[:, 0])*m.hs > .070*m.u); t = t[~vai_[t].any(1)]
+    vai_ = (dau_goc(m, F, v)*m.hs > .010*m.u) & (ngoai_co(m, v*m.hs+m.tam) > 0); t = t[~vai_[t].any(1)]
     if che_toc: v, t = gon(v, t); t = t[~(che_toc(v) < -.0075)[t].all(1)]
     v, t = gon(v, t)
     def to_da(q):
@@ -1198,8 +1202,8 @@ def dung(ct, cot):
     mau = dict(da=da, toc=toc, hong=lai_mau(dam(da, .95), (.85, .13, .10), .55), bong_mat=lai_mau(dam(da, .62), (.35, .10, .08), .25), moi=moi, mi=(.018, .012, .012), may=dam(toc, .75))
     b = Bo(m); mu, xm = dung_mu(m, F, c, T); f_toc, toc_ = dung_toc(m, F, mau, c, T, b, xm); g, cung, mt = tao_mat(m, F, mau, c, T, f_toc); cung += mu+toc_+dung_kinh(m, F, c, T)
     lo, hi = A((-m.xt-.03, -.30*m.u, 0)), A((m.xt+.03, .24*m.u, m.cam+.05*m.u)); v, t = khoi(lambda p: than(m, p), lo, hi, 0, 3, truc_thua(m, lo, hi, .0190*max(m.u, .62)))
-    for cc in (lambda v: np.where(abs(v[:, 0]) < .064*m.u, v[:, 2]-noi_co(m, v[:, 1]), -1), lambda v: abs(v[:, 0])-m.xt, lambda v: .062*m.u-v[:, 2]): v, t, a = che(v, t, cc(v)); t = t[a]
-    v, t = gon(v, t); v = v-phap(v, t)*(.0025*m.u*buoc(.082*m.u, .072*m.u, abs(v[:, 0]))*buoc(-.002*m.u, .003*m.u, v[:, 2]-noi_co(m, v[:, 1])))[:, None]      # dải chồng lên cổ của lưới đầu: thụt vào cho khỏi lấm chấm
+    for cc in (lambda v: np.maximum(-.02*m.u, np.minimum(v[:, 2]-noi_co(m, v[:, 1]), -.004*m.u-ngoai_co(m, v))), lambda v: abs(v[:, 0])-m.xt, lambda v: .062*m.u-v[:, 2]): v, t, a = che(v, t, cc(v)); t = t[a]
+    v, t = gon(v, t); v = v-phap(v, t)*(.0025*m.u*buoc(.008*m.u, 0, ngoai_co(m, v))*buoc(-.002*m.u, .003*m.u, v[:, 2]-noi_co(m, v[:, 1])))[:, None]      # dải chồng lên cổ của lưới đầu: thụt vào cho khỏi lấm chấm
     da_ = Mieng(v, t, 0, da); b2 = Bo(m); vung, f_ao, f_quan = dung_do(b2, ct, da); da_ = an(da_, vung, .017*m.u); tat = giay_f(m, ct['giay'])[1]
     if ct['giay'] in ('the_thao', 'cao_co', 'da', 'bot') and ct['mau_tat']: v, t, a = che(da_.v, da_.t, da_.v[:, 2]-tat-.045*m.u); da_ = Mieng(v, t, a.astype(int), da)
     dau_da = sum(len(d[0].v) for d in b.ds); b.them(da_, [vl_dinh(), vl(tt(ct['mau_tat'] or '#ffffff'), .8)]); gang = tt(ct['mau_gang']) if ct.get('mau_gang') else None; dung_tay_chan(b, da, lai_mau(da, (1, .72, .68), .28), gang); dung_giay(b, ct, da)

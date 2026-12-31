@@ -26,6 +26,7 @@ DANG = {
     'khoanh': {**TAY_XUOI, 'vai_T': (0, 60, -45), 'vai_P': (0, -60, 45), 'khuyu_T': (0, 0, -115), 'khuyu_P': (0, 0, 115)},
     'cui': {**TAY_XUOI, 'hong': (30, 0, 0), 'hang_T': (-40, 0, 0), 'hang_P': (-40, 0, 0), 'lung': (25, 0, 0), 'nguc': (20, 0, 0), 'goi_T': (12, 0, 0), 'goi_P': (12, 0, 0), 'vai_T': (0, 20, -70), 'vai_P': (0, -20, 70), 'dau': (-30, 0, 0)},
     'cam': {**TAY_XUOI, 'vai_P': (0, -62, 30), 'khuyu_P': (0, 0, 118), 'co_tay_P': (-85, 0, 0), **nam('P')},
+    'quay_dau': {**TAY_XUOI, 'co': (8, 0, 20), 'dau': (14, 0, 32)},
     'xoac': {**TAY_XUOI, 'hang_T': (0, -42, 0), 'hang_P': (0, 42, 0), 'vai_T': (0, -30, 0), 'vai_P': (0, 30, 0)},
 }
 
