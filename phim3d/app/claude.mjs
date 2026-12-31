@@ -86,6 +86,8 @@ export function docSuKien(dong) {
   try { e = JSON.parse(dong); } catch { return null; }
   if (!e || typeof e !== 'object') return null;
   if (e.type === 'system' && e.subtype === 'init') return { phien: e.session_id, model: typeof e.model === 'string' ? e.model.slice(0, 80) : undefined, buoc: 'Claude đã nhận yêu cầu' };
+  // Claude Code tự thử lại tới mười lần, có khi mất vài phút: nói ra để người dùng không tưởng app treo.
+  if (e.type === 'system' && e.subtype === 'api_retry') { const m = Number(e.error_status), lan = Number.isInteger(e.attempt) ? ` (lần ${e.attempt})` : ''; return { buoc: (m === 429 ? 'Claude đang giới hạn lượt gọi, chờ rồi gọi lại' : m >= 500 ? 'Máy chủ Claude đang bận, đang gọi lại' : m ? 'Chưa gọi được Claude, đang thử lại' : 'Chưa nối được tới Claude, đang thử lại. Kiểm tra mạng giúp app nhé') + lan }; }
   if (e.type === 'result') return { phien: e.session_id, ketQua: { loi: !!e.is_error || e.subtype !== 'success', chu: String(e.result ?? e.errors?.join?.('; ') ?? e.subtype ?? '') } };
   if (e.type !== 'assistant' || e.parent_tool_use_id) return null;
   let buoc = null;

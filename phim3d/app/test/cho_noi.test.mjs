@@ -113,3 +113,19 @@ def lam(coc):
 print('KQ', json.dumps([lam(False), lam(True)]))`);
   assert.deepEqual(x[0], []); assert.equal(x[1].length, 1); assert.match(x[1][0], /cọc tiêu/);
 });
+
+test('tên món có biểu tượng cảm xúc vẫn được nhận khi lời kể không gõ biểu tượng', async () => {
+  const { TN, RIENG, tnNhacTen, monNhacTen } = await import('../kho.mjs');
+  const mon = [['ha_zzzzz1', 'Biển hội chợ 🎪'], ['ha_zzzzz2', 'Cờ 🇻🇳 đỏ'], ['ha_zzzzz3', '🎁'], ['ha_zzzzz4', 'Hộp 👍🏽'], ['ha_zzzzz5', 'Biển số 5']];
+  try {
+    for (const [ma, ten] of mon) TN.set(ma, { ma, nhom: 'hinh_anh', ten, rong: 1, cao: 1 });
+    const goi = (s) => tnNhacTen(s).map((c) => c.ma.at(-1)).sort().join('');
+    assert.equal(goi('Hổ chạy qua Biển hội chợ, vẫy cờ đỏ.'), '12');
+    assert.equal(goi('Hổ chạy qua biển hội chợ 🎪 rồi dừng'), '1');
+    assert.equal(goi('Tặng 🎁 cho Tê'), '3');
+    assert.equal(goi('Tê thấy Hộp rơi'), '4'); assert.equal(goi('một cái hộp rơi'), '');
+    assert.equal(goi('Đi biển hội chợ_cũ, biển số 55'), '');
+    RIENG.set('nv_zzzzz1', { ma: 'nv_zzzzz1', nhom: 'nhan_vat', ten: 'Gấu Mật 🐻' });
+    assert.deepEqual(monNhacTen('gấu mật ăn kem').map((c) => c.ma), ['nv_zzzzz1']);
+  } finally { for (const [ma] of mon) TN.delete(ma); RIENG.delete('nv_zzzzz1'); }
+});
