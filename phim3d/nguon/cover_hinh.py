@@ -617,22 +617,24 @@ class DocChu:
         s.o = None; s.vi_sao = ''
         try:
             if os.environ.get('NTV_KHONG_DOC_CHU'): raise RuntimeError('đang tắt')
-            import logging; from rapidocr import RapidOCR; s.o = RapidOCR(params={'Det.limit_side_len': 640, 'Det.limit_type': 'max'}); logging.getLogger('RapidOCR').setLevel(logging.ERROR)
+            import logging; from rapidocr import RapidOCR; s.o = RapidOCR(params={'Det.limit_side_len': 512, 'Det.limit_type': 'max'}); logging.getLogger('RapidOCR').setLevel(logging.ERROR)
         except Exception as e: s.vi_sao = f'{type(e).__name__}: {e}'
-    def doc(s, im, cu=()):
-        """[(x0, y0, x1, y1, chữ, độ tin, mảnh hình)]. cu: những dòng đang hiện; vẫn y nguyên thì khỏi đọc lại."""
+    def do(s, im):
+        """Chỗ có dòng chữ trong một hình: [(x0, y0, x1, y1)] 0..1."""
         h, w = im.shape[:2]
-        if s.o:
-            g = im[:, :, ::-1].copy(); r = s.o(g, use_det=True, use_cls=False, use_rec=False); ra = []
-            for b in r.boxes if r.boxes is not None else []:
-                b = np.asarray(b, float); o = (float(b[:, 0].min()/w), float(b[:, 1].min()/h), float(b[:, 0].max()/w), float(b[:, 1].max()/h))
-                if o[3]-o[1] <= .011*max(w, h)/h or o[2]-o[0] < .015: continue
-                m = _mieng(im, o); q = next((c for c in cu if _iou(c['o'], o) > .7 and float((c['mieng']*m).mean()) > .85), None)
-                if q: ra.append((*o, q['chu'], q['tin'], m)); continue
-                l = .08*(o[3]-o[1])*h; x = s.o(g[int(max(0, o[1]*h-l)):math.ceil(o[3]*h+l), int(max(0, o[0]*w-l)):math.ceil(o[2]*w+l)].copy(), use_det=False, use_cls=False, use_rec=True); t, d = (x.txts[0].strip(), float(x.scores[0])) if x.txts else ('', 0)
-                if d > .6 and len(t) > 1: ra.append((*o, t, d, m))
-            return ra
-        return [(*b, '', .4, _mieng(im, b)) for b in vung_chu(im)]
+        if not s.o: return vung_chu(im)
+        try: r = s.o(im[:, :, ::-1].copy(), use_det=True, use_cls=False, use_rec=False); ra = []
+        except Exception as e: s.vi_sao = f'{type(e).__name__}: {e}'; return []
+        for b in r.boxes if r.boxes is not None else []:
+            b = np.asarray(b, float); o = (float(b[:, 0].min()/w), float(b[:, 1].min()/h), float(b[:, 0].max()/w), float(b[:, 1].max()/h))
+            if (o[3]-o[1])*h > .013*max(w, h) and o[2]-o[0] > .015: ra.append(o)
+        return ra
+    def doc(s, manh):
+        """Chữ trong mảnh hình đã cắt sát dòng: (chữ, độ tin)."""
+        if not s.o: return '', .4
+        try: x = s.o(manh[:, :, ::-1].copy(), use_det=False, use_cls=False, use_rec=True)
+        except Exception as e: s.vi_sao = f'{type(e).__name__}: {e}'; return '', 0.
+        return (x.txts[0].strip(), float(x.scores[0])) if x.txts else ('', 0.)
 
 
 def vung_chu(im):
@@ -665,50 +667,62 @@ def giong_chu(a, b):
 
 
 def _mieng(im, o):
-    """Mảnh hình ở vùng chữ, thu về 12 x 60 và chuẩn hóa, để biết hai lần nhìn có phải cùng một dòng chữ không."""
-    h, w = im.shape[:2]; y = np.linspace(o[1]*h, o[3]*h-1, 24).astype(int); x = np.linspace(o[0]*w, o[2]*w-1, 120).astype(int); a = im[np.ix_(np.clip(y, 0, h-1), np.clip(x, 0, w-1))].astype(np.float32).mean(2).reshape(12, 2, 60, 2).mean((1, 3)); return (a-a.mean())/(a.std()+1)
+    """Mảnh hình ở vùng chữ, thu về 24 x 120 và chuẩn hóa, để biết hai lần nhìn có phải cùng một dòng chữ không."""
+    h, w = im.shape[:2]; y = np.linspace(o[1]*h, o[3]*h-1, 48).astype(int); x = np.linspace(o[0]*w, o[2]*w-1, 240).astype(int); a = im[np.ix_(np.clip(y, 0, h-1), np.clip(x, 0, w-1))].astype(np.float32).mean(2).reshape(24, 2, 120, 2).mean((1, 3)); return (a-a.mean())/(a.std()+1)
+
+
+def _giong_mieng(a, b):
+    """Hai mảnh chữ giống nhau tới đâu, cho phép khung dò lệch nhau vài điểm ảnh."""
+    c = a[2:-2, 5:-5]; return max(float((c*b[2+y:22+y, 5+x:115+x]).mean()) for y in range(-2, 3) for x in range(-5, 6))
 
 
 def _chu_trong_canh(sl, cu, vet):
     """Chữ là biển hiệu trong cảnh (trôi theo máy) hay chữ dán lên hình (đứng yên khi máy đi)?"""
-    k, w, h = max(sl.w, sl.h)/2, sl.w, sl.h; goc = lambda o: np.array([complex((x-.5)*w/k, (y-.5)*h/k) for x, y in (o[:2], o[2:])]); theo = yen = 0.
+    k, w, h = max(sl.w, sl.h)/2, sl.w, sl.h; goc = lambda o: np.array([complex((x-.5)*w/k, (y-.5)*h/k) for x, y in (o[:2], o[2:])]); theo = yen = may = 0.
     for c in cu:
         v = [x for x in vet if c['f0'] <= x[0] < c['f1']]
         if len(v) < 2: continue
         (a, p), (b, q) = v[0], v[-1]
-        z, t = _don(sl, a, b); mong = goc(p)*z+t-goc(p); that = goc(q)-goc(p); theo += np.abs(that-mong).mean(); yen += np.abs(that).mean()
-    return bool(yen > .03 and theo < .7*yen)
+        z, t = _don(sl, a, b); mong = goc(p)*z+t-goc(p); that = goc(q)-goc(p); theo += np.abs(that-mong).mean(); yen += np.abs(that).mean(); may += np.abs(goc(p)*z+t-goc(p)).mean()
+    if len(vet) == 1:      # chỉ kịp thấy một lần: máy đang đi mà chữ thoáng qua ở nửa trên thì coi là biển hiệu
+        f, o = vet[0]; q = np.hypot(sl.P[max(1, f-6):f+7, 0], sl.P[max(1, f-6):f+7, 1]); return bool((o[1]+o[3])/2 < .5 and (np.median(q) > .004 or np.median(np.abs(sl.P[max(1, f-6):f+7, 2])) > .004))
+    return bool(yen > .03 and (theo < .7*yen or may > .02))      # nhà cửa ở xa gần khác nhau nên không trôi đúng bằng máy
 
 
 def tim_chu(sl, cu, mau, dc, bao_phan=lambda p: None):
     """Chữ trên hình: mỗi dòng một mục, giờ hiện và tắt đúng tới khung nhờ lượng nét ở vùng chữ."""
+    from scipy import ndimage as nd
     fps, n = sl.fps, sl.n; C = sl.canh; mg = nhip_mau(fps); gh, gw = C.shape[1:]
     # lúc nào phải đọc: đầu, cuối mỗi cú, giữa các cú cứ 1 giây, và sau mỗi lần nét ở vài ô đổi hẳn
-    lay = set()
+    lay, buoc = set(), 1. if dc.o else .34      # dò bằng nét thì nhẹ nhưng hay hụt nên nhìn dày hơn
     for c in cu:
-        a, b = c['f0']/fps+.05, c['f1']/fps-.05; lay |= {math.ceil(a*mg), math.floor(b*mg)}; lay |= {round(t*mg) for t in np.arange(a, b, 1.)}
+        a, b = c['f0']/fps+.05, c['f1']/fps-.05; lay |= {math.ceil(a*mg), math.floor(b*mg)}; lay |= {round(t*mg) for t in np.arange(a+buoc, b-.6*buoc, buoc)}
     b0 = max(1, round(.12*fps))
     for g in range(b0, n-b0, 4096):
         U = C[g-b0:min(n, g+4096+b0)].astype(np.int16); d = (np.abs(U[2*b0:]-U[:-2*b0]) > 14).sum((1, 2)); q = d > max(3, .006*gh*gw)
+        q &= d > 2.5*nd.median_filter(d, 2*round(.5*fps)+1)      # máy đang đi thì nét ở đâu cũng đổi, chỉ lấy lúc đổi vọt
         for i in np.flatnonzero(q & (d >= np.r_[0, d[:-1]]) & (d > np.r_[d[1:], 0])): lay.add(math.ceil(((g+i)/fps+.15)*mg))
     lay = sorted(i for i in lay if 0 <= i < n/fps*mg); tran = max(400, int(n/fps*2.2))
     if len(lay) > tran: lay = [lay[int(i)] for i in np.linspace(0, len(lay)-1, tran)]
     ds, mo, truoc = [], [], None
+    def dong(c):      # dòng chữ đã tắt: đọc một lần trên mảnh rõ nhất rồi bỏ mảnh cho nhẹ bộ nhớ
+        if c['lan'] > 1 or c['oro'][3]-c['oro'][1] > .035: c['chu'], c['tin'] = dc.doc(c['manh'])
+        c['o'] = c['oro']; del c['manh']
+        if (c['tin'] > .6 and len(c['chu']) > 1) if dc.o else c['lan'] > 1: ds.append(c)      # dò bằng nét dễ nhầm: phải thấy ít nhất hai lần
     for k, (i, im) in enumerate(mau.lay(lay)):
         f = min(n-1, math.ceil(i/mg*fps-1e-6)); con = []
-        for x0, y0, x1, y1, t, d, mieng in dc.doc(im, mo):
-            o = (x0, y0, x1, y1); giu = lambda c: t or float((mieng*c['mieng']).mean()) > .5
-            c = max((c for c in mo if _iou(c['o'], o) > .45 and giu(c) and (not t or not c['chu'] or giong_chu(c['chu'], t) > .6)), key=lambda c: _iou(c['o'], o), default=None)
-            if c and c not in con:
-                c['sau'] = f
-                if d > c['tin']: c.update(chu=t, tin=d, i=i, o=o)
-                c['lan'] += 1; c['mieng'] = mieng; c['vet'].append((f, o)); con.append(c)
-            else: con.append(dict(o=o, chu=t, mieng=mieng, vet=[(f, o)], tin=d, dau=f, truoc=truoc, sau=f, lan=1, i=i, sau_mat=None))
+        for o in dc.do(im):
+            mieng = _mieng(im, o); c = max((c for c in mo if _iou(c['o'], o) > .45 and _giong_mieng(mieng, c['mieng']) > .5 and not any(c is x for x in con)), key=lambda c: _iou(c['o'], o), default=None)
+            if c: c['sau'] = f; c['lan'] += 1; c['vet'].append((f, o))
+            else: c = dict(chu='', tin=0., vet=[(f, o)], dau=f, truoc=truoc, sau=f, lan=1, sau_mat=None, ro=-1)
+            c['o'], c['mieng'] = o, mieng; con.append(c); h, w = im.shape[:2]; l = .1*(o[3]-o[1])*h; m = im[int(max(0, o[1]*h-l)):math.ceil(o[3]*h+l), int(max(0, o[0]*w-l)):math.ceil(o[2]*w+l)]
+            ro = m.shape[0]*float(np.abs(np.diff(m[..., 1].astype(np.float32), axis=1)).mean())      # giữ lần nhìn to và nét nhất để đọc
+            if ro > c['ro']: c.update(ro=ro, manh=m.copy(), i=i, oro=o)
         for c in mo:
-            if c not in con: c['sau_mat'] = f; ds.append(c)
+            if not any(c is x for x in con): c['sau_mat'] = f; dong(c)
         mo = con; truoc = f; bao_phan(k/max(1, len(lay)))
-    ds += mo; ra = []
-    if not dc.o: ds = [c for c in ds if c['lan'] > 1]      # dò bằng nét dễ nhầm: phải thấy ít nhất hai lần
+    for c in mo: dong(c)
+    ra = []
     for c in ds:
         x0, y0, x1, y1 = c['o']; o = np.s_[max(0, int(y0*gh)):max(int(y0*gh)+1, math.ceil(y1*gh)), max(0, int(x0*gw)):max(int(x0*gw)+1, math.ceil(x1*gw))]
         def mep(a, b, xuat):      # khung nét ở vùng chữ đổi mạnh nhất giữa hai lần đọc
@@ -723,7 +737,9 @@ def tim_chu(sl, cu, mau, dc, bao_phan=lambda p: None):
     # nối dòng bị đứt vì một lần đọc hụt
     ra.sort(key=lambda c: c['f0']); gon = []
     for c in ra:
-        t = next((g for g in reversed(gon[-8:]) if 0 <= c['f0']-g['f1'] <= .5*fps and _iou(g['o'], c['o']) > .5 and (giong_chu(g['chu'], c['chu']) > .75 if c['chu'] and g['chu'] else float((c['mieng']*g['mieng']).mean()) > .5)), None)
+        def noi(g):      # cùng chỗ, cùng mặt chữ: máy dò hụt một lần nhìn thì vẫn là một dòng
+            m = _giong_mieng(c['mieng'], g['mieng']); k = (c['f0']-g['f1'])/fps; return 0 <= k <= 1.3 and _iou(g['o'], c['o']) > .5 and (m > .6 or (k <= .5 and c['chu'] and giong_chu(g['chu'], c['chu']) > .75))
+        t = next((g for g in reversed(gon[-8:]) if noi(g)), None)
         if t: t['f1'] = c['f1']; t['lan'] += c['lan']; t['trong_canh'] |= c['trong_canh']; c['tin'] > t['tin'] and t.update(chu=c['chu'], tin=c['tin'], i=c['i'])
         else: gon.append(c)
     if not dc.o:      # hoa văn đứng yên trong cảnh (lưới, hàng rào) cũng giống chữ: chỉ hiện đúng từ lúc cắt tới lúc cắt trong cú máy yên thì bỏ
@@ -747,7 +763,7 @@ class TimMat:
         s.d = None; f = tim_mo_hinh('yunet.onnx')
         try:
             import cv2
-            if f: s.k = min(1, 640/max(w, h)); s.co = (round(w*s.k), round(h*s.k)); s.cv = cv2; s.d = cv2.FaceDetectorYN.create(f, '', s.co, .7, .3, 200)
+            if f: s.k = min(1, 640/max(w, h)); s.co = (round(w*s.k), round(h*s.k)); s.cv = cv2; s.d = cv2.FaceDetectorYN.create(f, '', s.co, .85, .3, 200)
         except Exception: s.d = None
     def tim(s, im):
         a = s.cv.resize(im[:, :, ::-1].copy(), s.co, interpolation=s.cv.INTER_AREA); r = s.d.detect(a)[1]
@@ -815,8 +831,9 @@ def mo_hinh_video(tep, ra, anh=True, chu=True, bao_=bao, dem_them=None, xem_so_l
                     Image.fromarray(im).save(os.path.join(ra, *ten.split('/')), quality=88); ds[i]['anh'].append(ten); ds[i].setdefault('anh_giay', []).append(giay(math.ceil(x/mg*fps-1e-6)))
                     if tm.d: mat.setdefault(i, []).append(tm.tim(im))
             for i, m in mat.items():
-                co = [x for x in m if x]; ds[i]['so_nguoi'] = max((len(x) for x in m), default=0) if co else None
+                co = [x for x in m if x]; co = co if len(co) >= max(1, len(m)/2) else []; ds[i]['so_nguoi'] = max(len(x) for x in co) if co else None      # thấy ở một ảnh lẻ thì có thể nhầm
                 if co: ds[i]['co_canh'] = co_canh(max(co, key=len))
+            if tm.d and not all(d['co_canh'] for d in ds): ghi.append('cú nào không thấy rõ mặt người thì cỡ cảnh, số người để trống cho Claude xem ảnh mà điền')
             if not tm.d: ghi.append('chưa có bộ tìm mặt người nên cỡ cảnh, số người để trống cho Claude xem ảnh mà điền')
         if mau and chu:
             bao_(buoc='doc_chu', phan=.72); dc = DocChu(); truoc[0] = 0
@@ -830,6 +847,7 @@ def mo_hinh_video(tep, ra, anh=True, chu=True, bao_=bao, dem_them=None, xem_so_l
                     if min(d['khung_den'], c['f1'])-max(d['khung_tu'], c['f0']) > .1*fps or (d['khung_tu'] <= c['f0'] and c['f1'] <= d['khung_den']): d['chu'].append(q)
             for x, im in mau.lay(anhchu):
                 for (x0, y0, x1, y1), ten in anhchu[x]: h, w = im.shape[:2]; l = .3*(y1-y0)*h; Image.fromarray(im[int(max(0, y0*h-l)):math.ceil(y1*h+l), int(max(0, x0*w-l)):math.ceil(x1*w+l)]).save(os.path.join(ra, *ten.split('/')), quality=90)
+            if dc.o and dc.vi_sao: ghi.append(f'bộ đọc chữ bị lỗi ở vài hình nên có thể sót chữ ({dc.vi_sao[:80]})')
             if not dc.o: ghi.append('chưa có bộ đọc chữ: mới biết chỗ và lúc có chữ, nội dung để Claude nhìn ảnh mà đọc')
             elif tc: ghi.append('chữ máy đọc có thể rơi dấu tiếng Việt, xem ảnh chữ kèm theo để sửa')
         kq = dict(rong=sl.tt['rong'], cao=sl.tt['cao'], fps=round(fps, 4), dai=round(sl.n/fps+sl.dau, 3), so_khung=sl.n, co_tieng=sl.tt['co_tieng'], cu=ds, ghi_chu=ghi, phien_ban=1)
