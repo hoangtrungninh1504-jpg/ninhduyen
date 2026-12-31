@@ -78,4 +78,16 @@ for f, chu in ((lambda: d.lay('nhay lenn'), 'nhay len'), (lambda: d.lam('x', [(0
     except ValueError as e:
         dung(chu in str(e), f'câu báo khó hiểu: {e}')
 
+# 7. Mọi chữ ghi trong hướng dẫn đều dùng được, ví dụ đầu tệp chạy được
+H = d.__doc__
+def chu(tu, toi): return [q.strip() for q in H.split(tu, 1)[1].split(toi, 1)[0].replace(';', ',').replace('hoặc', '').replace('\n', ' ').split(',')]
+for phan, tu, toi in (('dang', 'dang   cả người một lúc:', '.'), ('tay_P', 'dáng: buông,', '\n         đặt'), ('tay_P', 'đặt vào chỗ trên người:', '\n'), ('tay_P', 'bàn tay:', '   lòng'), ('chan_P', 'chan_T, chan_P, chan:', '('), ('chan_P', 'dưới chỗ đứng)', '(')):
+    for q in chu(tu, toi):
+        try:
+            x = d.lam(q, [(0, dict(dang='đứng')), (1, {phan: q}), (2, {phan: q})]); dung(np.isfinite([h for _, _, h in x['moc']]).all(), f'{q}: số hỏng')
+        except Exception as e:
+            loi.append(f'hướng dẫn ghi "{q}" ({phan}) nhưng không dùng được: {e}')
+x = d.lam('quạt nồi cơm', bpm=100, lap=True, dai=2, nhip=[(0, dict(dang='ngồi xổm', tay_P='trước thấp, cầm, lòng vào', tay_T='gối', dau='cúi 15')), (1, dict(tay_P='trước thấp, vào 0.35, cầm', than='xoay trái 8', kieu='bật'))])
+dung(not d.kiem(x), 'ví dụ: ' + d.bao_loi(x))
+
 print('\n'.join(loi) or f'đạt: {sum(map(len, d.TEN.values()))} động tác'); sys.exit(bool(loi))
