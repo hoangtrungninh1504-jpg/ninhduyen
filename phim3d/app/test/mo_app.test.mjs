@@ -57,11 +57,13 @@ test('mo_app chạy máy chủ ẩn, báo mở xong rồi thoát; tắt được
   const cong = String(41000 + (process.pid % 9000)), mt = path.join(GOC, 'mt2'), env = { ...process.env, NTV_KHONG_MO: '1', NTV_CONG: cong, NTV_MOI_TRUONG: mt, NTV_DU_AN: path.join(GOC, 'da2'), NTV_TU_TAO: path.join(GOC, 'tt2') };
   const chay = () => spawnSync(process.execPath, [path.join(PHIM3D, 'app', 'mo_app.mjs')], { env, encoding: 'utf8', timeout: 30000 });
   const r = chay(); assert.equal(r.status, 0, r.stdout + r.stderr); assert.match(r.stdout, /Đang mở/);
-  const u = `http://127.0.0.1:${cong}`; const t = await (await fetch(`${u}/api/mo-app`)).json(); assert.equal(t.chay_an, true);
+  // Cổng xin có thể đang bận vì bài kiểm khác chạy cùng lúc, app sẽ tự sang cổng khác: đọc cổng thật trong nhật ký.
+  const cho_ = () => [...readFileSync(path.join(mt, 'app.log'), 'utf8').matchAll(/đang chạy tại (http:\/\/[\d.]+:\d+)/g)].at(-1)?.[1];
+  let u = cho_(); const t = await (await fetch(`${u}/api/mo-app`)).json(); assert.equal(t.chay_an, true);
   assert.match(readFileSync(path.join(mt, 'app.log'), 'utf8'), /đang chạy tại/);
-  env.NTV_CONG = String(+cong + 1); const l2 = chay(); assert.equal(l2.status, 0); await assert.rejects(fetch(`http://127.0.0.1:${+cong + 1}/api/song`), 'mở lại phải nhận ra bản đang chạy ở cổng khác'); assert.match(readFileSync(path.join(mt, 'app.log'), 'utf8'), /đang mở sẵn/); env.NTV_CONG = cong;
+  env.NTV_CONG = String(+cong + 1); const l2 = chay(); assert.equal(l2.status, 0); assert.equal(cho_(), u, 'mở lại phải nhận ra bản đang chạy ở cổng khác'); assert.match(readFileSync(path.join(mt, 'app.log'), 'utf8'), /đang mở sẵn/); env.NTV_CONG = cong;
   const h = await fetch(`${u}/api/tat`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{}' }); assert.equal(h.status, 200);
-  const nhanh = chay(); assert.equal(nhanh.status, 0, nhanh.stdout); assert.equal((await (await fetch(`${u}/api/mo-app`)).json()).dang_tat, false, 'tắt rồi mở lại ngay thì có máy chủ mới'); await fetch(`${u}/api/tat`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{}' });
+  const nhanh = chay(); assert.equal(nhanh.status, 0, nhanh.stdout); u = cho_(); assert.equal((await (await fetch(`${u}/api/mo-app`)).json()).dang_tat, false, 'tắt rồi mở lại ngay thì có máy chủ mới'); await fetch(`${u}/api/tat`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{}' });
   await cho(() => fetch(`${u}/api/song`).then(() => false, () => true), 'máy chủ tắt hẳn');
   writeFileSync(path.join(GOC, 'tep'), 'x'); env.NTV_DU_AN = path.join(GOC, 'tep', 'con'); const l = chay(); assert.equal(l.status, 1); assert.match(l.stdout, /dừng ngay khi mở/);
   env.NTV_MOI_TRUONG = path.join(GOC, 'tep', 'con'); const k = chay(); assert.equal(k.status, 2); assert.match(k.stdout, /không ghi được/);
