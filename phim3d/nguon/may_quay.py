@@ -186,7 +186,7 @@ def goc_ro(nv):
 class Vet:
     """Đường chạy thật của nhân vật theo khung: P (n,3), h (n,), v. Ngoài phim thì nối thẳng tiếp."""
     def __init__(s, p, nv):
-        s.dau, K = -60, p.so_khung+2; F = np.arange(0, K+1); X = [nv._vi_tri(f/FPS) for f in F]
+        s.dau, K = -60, p.so_khung+2+p._dau_duoi; F = np.arange(0, K+1); X = [nv._vi_tri(f/FPS) for f in F]
         v0 = (X[1][3]-X[0][3])*FPS; ln = nv._lan(0); truoc = []
         for f in range(s.dau, 0):
             P, h = p.duong(max(nv.s0+v0*f/FPS, -20.)); truoc.append((P+Vector((math.cos(h), math.sin(h), 0))*ln, h, 0, v0*f/FPS))
@@ -674,7 +674,7 @@ def than(nv, xe=False):
 
 
 def vet(p, nv):
-    k = (tuple(nv.moc_toc), tuple(nv.moc_lan), p.so_khung, nv.s0, tuple(p._cham), str([(w['loai'], w['t']) for w in nv.viec_hd]))
+    k = (tuple(nv.moc_toc), tuple(nv.moc_lan), p.so_khung, p._dau_duoi, nv.s0, tuple(p._cham), str([(w['loai'], w['t']) for w in nv.viec_hd]))
     if getattr(nv, '_vet', (None,))[0] != k: nv._vet = k, Vet(p, nv)
     return nv._vet[1]
 

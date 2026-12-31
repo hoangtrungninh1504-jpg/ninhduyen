@@ -122,6 +122,9 @@ def so_lieu(p, ma='', ti_le=16/9, dau=0., cuoi=True):
             cu.append(c)
             if _trong(m) and m[4] > .25: diem.append(((m[3]-m[1])*(.6 if chinh[0].mat['nham_mat'] > .4 else 1)*min(1., m[4]+.3), c['anh']))
         for q in LOI:
+            # câu đọc nhanh hơn cho kịp câu sau thì xong sớm hơn lúc cảnh gọi noi()
+            v = next((v for v in p._loi if 'chu' in q and v.get('chu') == q['chu'] and v['nv'] is q['nv'] and round(float(v['t']), 3) == q['tu']), None)
+            if v: q['den'] = round(v['t']+v['dai'], 3)
             nv = q['nv']; goc = nv.xe if q['ai'] == str(nv.ten).split(' trên ')[-1] and nv.thu and not nv.xe_cam else nv.mat
             x = {k: v for k, v in q.items() if k != 'nv'}; giua = min((q['tu']+q['den'])/2, giay-1/24); loi.append(x)
             if q['tu'] >= giay: nhac.append((0, f'giây {q["tu"]:.1f}: câu của {q["ai"]} bắt đầu sau khi phim hết')); continue

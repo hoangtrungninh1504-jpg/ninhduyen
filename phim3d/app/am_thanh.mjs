@@ -120,7 +120,7 @@ const nganKho = (ct, ngan) => (Object.hasOwn(LOAI_AM, ct.loai) ? ct.loai : typeo
 let dau = null;
 const dauMay = () => (dau ??= [MAY_AM, path.join(NGUON, 'tuy_chon_am.json')].reduce((h, f) => h.update(existsSync(f) ? readFileSync(f) : ''), createHash('sha256')).digest('hex'));
 
-const LY_DO_GIONG = { thieu: 'Chưa có giọng đọc, nhân vật chỉ mấp máy miệng. Mở mục Cài đặt rồi bấm Cài đặt để tải, hoặc thêm tệp giọng nói vào từng câu thoại.', python: 'Cần cài bộ dựng hình trước. Mở mục Cài đặt rồi bấm Cài đặt.' };
+const LY_DO_GIONG = { thieu: 'Chưa có giọng đọc, nhân vật chỉ mấp máy miệng. Mở mục Cài đặt rồi bấm Cài phần còn thiếu để tải, hoặc thêm tệp giọng nói vào từng câu thoại.', python: 'Cần cài bộ dựng hình trước. Mở mục Cài đặt rồi bấm Cài phần còn thiếu.' };
 /** Máy này đọc được tiếng Việt không. Trả về { co, ly_do }. */
 export async function kiemGiong() {
   if (!existsSync(path.join(NGUON, 'giong_noi.py'))) return { co: false, ly_do: LY_DO_GIONG.thieu };
@@ -197,7 +197,7 @@ export class KhoAm {
       if (tinHieu?.aborted) throw DA_DUNG();
       if (/no space left/i.test(noi)) throw HET_DIA();
       if (r.hetGio) throw new SaiYeuCau('Tệp này đọc lâu quá nên app đã dừng. Lưu lại thành MP3 hoặc WAV rồi thêm lại.');
-      if (r.loi) { console.error('Không chạy được ffmpeg:', r.loi); throw new SaiYeuCau('App chưa có phần đọc tệp âm thanh. Mở mục Cài đặt rồi bấm Cài đặt.'); }
+      if (r.loi) { console.error('Không chạy được ffmpeg:', r.loi); throw new SaiYeuCau('App chưa có phần đọc tệp âm thanh. Mở mục Cài đặt rồi bấm Cài phần còn thiếu.'); }
       if (!w) { console.error('Không đọc được tệp âm thanh:', noi.slice(0, 400)); throw new SaiYeuCau(/matches no streams/i.test(noi) ? 'Tệp này không có tiếng.' : 'Không đọc được tệp này. Hãy dùng tệp MP3, WAV, M4A, OGG hoặc FLAC.'); }
       if (w.dai > DAI_NHAT + .5) throw new SaiYeuCau('Âm này dài hơn 10 phút. Cắt ngắn rồi thêm lại.');
       if (w.dai < .03) throw new SaiYeuCau('Tệp này không có tiếng.');
@@ -234,7 +234,7 @@ export class KhoAm {
   khoa(ct) { return createHash('sha256').update(JSON.stringify([dauMay(), ct.loai, ct.gia_tri])).digest('hex').slice(0, 24); }
 
   async chayMay(vao, ra, th) {
-    if (!existsSync(pythonMoiTruong())) throw new SaiYeuCau('Bộ dựng hình chưa được cài. Mở mục Cài đặt rồi bấm Cài đặt.');
+    if (!existsSync(pythonMoiTruong())) throw new SaiYeuCau('Bộ dựng hình chưa được cài. Mở mục Cài đặt rồi bấm Cài phần còn thiếu.');
     if (!existsSync(MAY_AM)) throw new SaiYeuCau('Bản app này chưa có phần tạo âm thanh.');
     const r = await chay(pythonMoiTruong(), [MAY_AM, vao, ra], { cwd: NGUON, env: envDung(), hanGiay: 120, tinHieu: th }).xong;
     if (th.aborted) throw DA_DUNG();

@@ -5,7 +5,8 @@ import { DANG, KHO, TT, giaiDoan, layNV, layViec, lenh, nhanBan, nhomCua, tenPhi
 import { hoiXuat } from './phong_chieu.js';
 
 export const TEN = 'Phân cảnh';
-const GOC = ['Toàn cảnh', 'Trung cảnh', 'Cận cảnh', 'Từ trên cao'], QUAY = ['Máy đứng yên', 'Máy chạy theo', 'Lia ngang', 'Đẩy vào', 'Kéo ra', 'Vòng quanh'], VAO = [['', 'Giữ như cũ'], ['Cắt thẳng', 'Cắt thẳng'], ['Mờ dần', 'Mờ dần'], ['Tối dần', 'Tối dần'], ['Quét ngang', 'Quét ngang'], ['Phóng sao', 'Phóng sao']];
+const GOC = ['Toàn cảnh', 'Trung cảnh', 'Cận cảnh', 'Từ trên cao'], QUAY = ['Máy đứng yên', 'Máy chạy theo', 'Lia ngang', 'Đẩy vào', 'Kéo ra', 'Vòng quanh'], VAO = [['', 'Giữ như cũ'], ['Cắt thẳng', 'Cắt thẳng'], ['Mờ dần', 'Mờ dần'], ['Tối dần', 'Tối dần'], ['Quét ngang', 'Quét ngang'], ['Phóng sao', 'Phóng sao']],
+  TEN_VAO = { cat: 'Cắt thẳng', hoa: 'Mờ dần', quet: 'Quét ngang', den: 'Tối dần', trang: 'Lóe trắng', tron: 'Vòng tròn', lia: 'Lia nhanh', sao: 'Phóng sao', soc: 'Sọc màu', son: 'Vệt sơn' };
 const NHAP = new Map();      // mã phim -> { luc, goc: [...], cu: [...] }: chữ sửa dở còn nguyên khi sang trang khác
 const DA_GUI = new Map();    // mã phim đang chờ duyệt -> các cú vừa gửi: Claude sửa không được thì trả lại chữ cho người dùng
 /* Nháp cũng ghi vào trình duyệt theo mã phim và lần viết cảnh, tải lại trang vẫn còn. Giữ 8 phim gần nhất. */
@@ -46,7 +47,7 @@ async function tai(v) {
   const lan = dangTai = `${v.id}${v.cu_luc}`; let b;
   try { b = await api.phanCanh(v.id); } catch (e) { if (khung && dangTai === lan) khung.replaceChildren(el('div', { class: 'trang' }, khoiTrong('hinh/nv-gio.webp', 'Chưa mở được phân cảnh', e.message, nut('Thử lại', () => { khoa = ''; capNhat(); }, { kieu: 'chinh' })))); return; }
   if (!khung || dangTai !== lan) return;
-  const doc = (c, i) => ({ so: i, ten: c.ten, taGoc: c.ke, ta: c.ke || `${c.co}${c.ai?.length ? `: ${c.ai.join(', ')}` : ''}`, loi: (c.loi ?? []).filter((l) => !l.noi).map((l) => ({ ai: l.ai, chu: l.chu })), noi: (c.loi ?? []).filter((l) => l.noi).map((l) => l.chu), co: c.co, may: c.may, vao: '', dai: +(c.den - c.tu).toFixed(1), tu: c.tu });
+  const doc = (c, i) => ({ so: i, ten: c.ten, taGoc: c.ke, ta: c.ke || `${c.co}${c.ai?.length ? `: ${c.ai.join(', ')}` : ''}`, loi: (c.loi ?? []).filter((l) => !l.noi).map((l) => ({ ai: l.ai, chu: l.chu })), noi: (c.loi ?? []).filter((l) => l.noi).map((l) => l.chu), co: c.co, may: c.may, vao: '', vaoCu: c.vao, noiDien: c.ten_noi, dai: +(c.den - c.tu).toFixed(1), tu: c.tu });
   NHAP.set(v.id, { luc: v.cu_luc ?? 0, bang: b.luc ?? 0, goc: b.cu.map(doc), cu: b.cu.map(doc), tong: b.cu.at(-1)?.den ?? v.dai });
   const t = parseFloat(khung.dataset.giay); if (t >= 0) { const i = b.cu.findIndex((c) => t < c.den); chon = i < 0 ? b.cu.length - 1 : i; khung.dataset.giay = ''; }
   const cu = nho.doc('phan-canh')?.[v.id]; if (cu && cu.luc === (v.cu_luc ?? 0) && Array.isArray(cu.cu) && cu.cu.length) NHAP.get(v.id).cu = cu.cu;
@@ -90,10 +91,10 @@ function veSua() {
   const noi = el('div', { class: 'pc-loi' });
   const veLoi = () => noi.replaceChildren(...c.loi.map((l, k) => el('div', { class: 'hai pc-cau' }, oChon([['', 'Không ai'], ...ai.map((x) => [x, x])], l.ai, (v) => { l.ai = v; doi(); }, { 'aria-label': `Ai nói câu ${k + 1}` }), el('input', { class: 'o', value: l.chu, maxlength: 300, placeholder: 'Nói gì?', 'aria-label': `Lời thoại ${k + 1}`, oninput: (e) => { l.chu = e.target.value; if (l.chu && !l.ai && ai.length) { l.ai = ai[0]; $('select', e.target.parentNode).value = l.ai; } veXem(); doi(); } }))));
   veLoi();
-  $('#sua').replaceChildren(truong(`Chuyện xảy ra trong cú ${i + 1}`, el('textarea', { class: 'o', name: 'ta', maxlength: 600, value: c.ta, oninput: (e) => { c.ta = e.target.value; doi(); } })),
+  $('#sua').replaceChildren(truong(`Chuyện xảy ra trong cú ${i + 1}${c.noiDien && new Set(n.goc.map((x) => x.noiDien)).size > 1 ? ` (${c.noiDien})` : ''}`, el('textarea', { class: 'o', name: 'ta', maxlength: 600, value: c.ta, oninput: (e) => { c.ta = e.target.value; doi(); } })),
     el('div', { class: 'truong' }, el('span', { class: 'pc-dong' }, 'Lời thoại', c.loi.length < 3 && el('button', { type: 'button', class: 'pc-them', onclick: () => { c.loi.push({ ai: ai[0] ?? '', chu: '' }); veSua(); $('.pc-cau:last-child input').focus(); } }, 'Thêm câu')), noi),
     el('fieldset', { class: 'truong' }, el('legend', {}, 'Góc máy'), oDoan('goc-may', g.map((x) => [x, x]), c.co, (v) => { c.co = v; doi(); })),
-    el('div', { class: 'hai pc-ba' }, truong('Máy quay', oChon(q.map((x) => [x, x.replace(/^Máy (.)/, (_, a) => a.toUpperCase())]), c.may, (v) => { c.may = v; doi(); })), truong('Vào cú này', oChon(VAO, c.vao, (v) => { c.vao = v; doi(); }, { disabled: !i })), el('div', { class: 'truong' }, el('span', { id: 'l-dai' }, 'Độ dài'), el('div', { class: 'buoc', role: 'group', 'aria-labelledby': 'l-dai' }, el('button', { type: 'button', 'aria-label': 'Ngắn hơn nửa giây', onclick: buoc(-.5) }, '−'), dai, el('button', { type: 'button', 'aria-label': 'Dài hơn nửa giây', onclick: buoc(.5) }, '+')))),
+    el('div', { class: 'hai pc-ba' }, truong('Máy quay', oChon(q.map((x) => [x, x.replace(/^Máy (.)/, (_, a) => a.toUpperCase())]), c.may, (v) => { c.may = v; doi(); })), truong('Vào cú này', oChon(TEN_VAO[c.vaoCu] ? [['', `Giữ như cũ (${TEN_VAO[c.vaoCu]})`], ...VAO.slice(1)] : VAO, c.vao, (v) => { c.vao = v; doi(); }, { disabled: !i })), el('div', { class: 'truong' }, el('span', { id: 'l-dai' }, 'Độ dài'), el('div', { class: 'buoc', role: 'group', 'aria-labelledby': 'l-dai' }, el('button', { type: 'button', 'aria-label': 'Ngắn hơn nửa giây', onclick: buoc(-.5) }, '−'), dai, el('button', { type: 'button', 'aria-label': 'Dài hơn nửa giây', onclick: buoc(.5) }, '+')))),
     el('div', { class: 'nut-hang pc-nut' }, nut('Nhờ Claude sửa cú này', veLai, { kieu: 'can-mang', hinh: 'lai' }), el('span', { class: 'dai' }), nutChu('trai', 'Đưa cú này lên trước', 'Lên trước', () => chuyen(-1), { disabled: !i }), nutChu('phai', 'Đưa cú này ra sau', 'Ra sau', () => chuyen(1), { disabled: i === n.cu.length - 1 }), nutChu('cop', 'Nhân đôi cú này', 'Nhân đôi', nhanDoi), nutChu('xoa', 'Xóa cú này', 'Xóa', xoaCu)),
     el('p', { class: 'mo nho pc-giai' }, phim().trang_thai === 'duyet' ? 'Claude sửa xong sẽ cho bạn xem lại trước khi vẽ.' : 'Cả phim được vẽ lại thành bản mới, bản cũ vẫn còn.'));
 }

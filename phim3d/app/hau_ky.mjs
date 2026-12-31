@@ -1,8 +1,9 @@
 // Hậu kỳ: phụ đề, logo, màn mở đầu và màn kết, ảnh bìa, ảnh cho bảng phân cảnh. Chạy trên phim đã vẽ xong nên bật tắt được
 // mà không phải vẽ lại: bản chưa có chữ và logo giữ ở phim_sach.mp4, bản cho người xem là phim.mp4.
-import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
-import { hoi } from './tien_trinh.mjs';
+import { doiTen, hoi } from './tien_trinh.mjs';
+import { ghiBen } from './ben_vung.mjs';
 import { APP, PHIM3D, timFfmpeg } from './moi_truong.mjs';
 import { SaiYeuCau } from './kho.mjs';
 import { chonMaHoa } from './ve_nhanh.mjs';
@@ -29,7 +30,7 @@ export function layLogo() {
   let c = {}; try { c = JSON.parse(readFileSync(tepCai(), 'utf8')); } catch { /* chưa ghi cách đặt */ }
   return { goc: GOC.has(c.goc) ? c.goc : 'phai', mo_dau: c.mo_dau === true, ket: c.ket === true, sang: c.sang === true, luc: Number(c.luc) || 0 };
 }
-const ghiCai = (c) => { mkdirSync(KHO(), { recursive: true }); writeFileSync(`${tepCai()}.tam`, JSON.stringify(c)); renameSync(`${tepCai()}.tam`, tepCai()); };
+const ghiCai = (c) => { mkdirSync(KHO(), { recursive: true }); const x = ghiBen(tepCai(), JSON.stringify(c)); x.catch((e) => console.error('Chưa ghi được cách đặt logo:', e.message)); return x; };
 /** Trang web đã đổi mọi loại ảnh thành PNG nhỏ hơn 1024 điểm; ở đây kiểm lại đầu tệp. sang: logo màu sáng, cần nền tối ở màn mở đầu. */
 export async function luuLogo(d) {
   const b = Buffer.from(String(d?.png ?? ''), 'base64');
@@ -39,12 +40,12 @@ export async function luuLogo(d) {
   const tam = `${tepLogo()}.tam`; writeFileSync(tam, b);
   const ff = timFfmpeg(), x = ff && await hoi(ff, ['-v', 'error', '-nostdin', '-f', 'png_pipe', '-i', tam, '-frames:v', '1', '-f', 'null', '-']); // đầu tệp đúng mà ruột hỏng thì tới lúc ghép phim mới lỗi
   if (x && x.ma > 0) { rmSync(tam, { force: true }); throw new SaiYeuCau('Ảnh logo không đọc được. Hãy chọn ảnh PNG hoặc JPG.'); }
-  renameSync(tam, tepLogo());
-  ghiCai({ goc: cu?.goc ?? 'phai', mo_dau: cu?.mo_dau ?? false, ket: cu?.ket ?? false, sang: d.sang === true, luc: Date.now() });
+  await doiTen(tam, tepLogo());
+  await ghiCai({ goc: cu?.goc ?? 'phai', mo_dau: cu?.mo_dau ?? false, ket: cu?.ket ?? false, sang: d.sang === true, luc: Date.now() });
   return layLogo();
 }
 export const nhoCachDat = (c) => { const cu = layLogo(); if (cu) ghiCai({ ...cu, ...(c ?? { goc: 'khong', mo_dau: false, ket: false }) }); };
-export const xoaLogo = () => { for (const f of [tepLogo(), tepCai()]) rmSync(f, { force: true }); };
+export const xoaLogo = () => { for (const f of [tepLogo(), tepCai(), `${tepCai()}.cu`]) rmSync(f, { force: true }); };
 
 /* ── Phụ đề ── */
 

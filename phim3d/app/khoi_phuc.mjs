@@ -2,23 +2,28 @@
 import { closeSync, existsSync, openSync, readFileSync, readSync, readdirSync, statSync } from 'node:fs';
 import path from 'node:path';
 import { docBen, thayHong } from './ben_vung.mjs';
-import { CHAT_LUONG, DAI } from './kho.mjs';
+import { CHAT_LUONG, DAI, HIEU_UNG } from './kho.mjs';
 
 const MA_APP = /^20\d{12}[0-9a-f]{6}$/; // mã do app đặt; thư mục tên khác là của người dùng, không tự nhận là phim
 /** Phim có thật: mất điện có thể để lại tệp rỗng hoặc toàn byte 0. */
 const coDuLieu = (f) => { let h; try { const s = statSync(f), b = Buffer.alloc(12); if (!s.isFile()) return null; h = openSync(f, 'r'); readSync(h, b, 0, 12, 0); return b.some((x) => x) ? s : null; } catch { return null; } finally { if (h !== undefined) closeSync(h); } };
 
-/** Độ dài và chiều cao ghi trong phần đầu của mp4; không đọc được thì bỏ trống. */
+/** Độ dài cả tệp (giay), độ dài riêng phần hình (hinh) và cỡ hình của mp4; không đọc được thì bỏ trống. */
 export function docMp4(f) {
-  const ra = {}; let h;
+  const ra = {}; let h, nhip = 0;
   try {
-    h = openSync(f, 'r'); const b = Buffer.alloc(Math.min(1 << 20, statSync(f).size)); readSync(h, b, 0, b.length, 0);
+    h = openSync(f, 'r'); const nang = statSync(f).size, dau = Buffer.alloc(16); let b = Buffer.alloc(0);
+    for (let o = 0; o + 8 <= nang;) { // phần mục lục (moov) có thể nằm đầu hoặc cuối tệp
+      readSync(h, dau, 0, 16, o); let dai = dau.readUInt32BE(0); if (dai === 1) dai = Number(dau.readBigUInt64BE(8)); if (dai < 8) break;
+      if (dau.toString('latin1', 4, 8) === 'moov') { b = Buffer.alloc(Math.min(dai, nang - o, 64 << 20)); readSync(h, b, 0, b.length, o); break; }
+      o += dai;
+    }
     const di = (a, z) => {
       while (a + 8 <= z) {
         const dai = b.readUInt32BE(a), loai = b.toString('latin1', a + 4, a + 8), het = Math.min(z, a + dai); if (dai < 8) return;
         if (loai === 'moov' || loai === 'trak') di(a + 8, het);
-        else if (loai === 'mvhd') { const v = b[a + 8] === 1; ra.giay = v ? Number(b.readBigUInt64BE(a + 32)) / b.readUInt32BE(a + 28) : b.readUInt32BE(a + 24) / b.readUInt32BE(a + 20); }
-        else if (loai === 'tkhd') ra.cao ||= b.readUInt16BE(het - 4);
+        else if (loai === 'mvhd') { const v = b[a + 8] === 1; nhip = b.readUInt32BE(a + (v ? 28 : 20)); ra.giay = (v ? Number(b.readBigUInt64BE(a + 32)) : b.readUInt32BE(a + 24)) / nhip; }
+        else if (loai === 'tkhd' && !ra.cao && b.readUInt16BE(het - 4)) Object.assign(ra, { rong: b.readUInt16BE(het - 8), cao: b.readUInt16BE(het - 4), hinh: (b[a + 8] === 1 ? Number(b.readBigUInt64BE(a + 36)) : b.readUInt32BE(a + 28)) / nhip });
         a += dai;
       }
     };
@@ -28,12 +33,14 @@ export function docMp4(f) {
 }
 
 function dungLai(d, id, phim) {
-  const m = docMp4(path.join(d, 'phim.mp4')), doc = (t) => { try { return readFileSync(path.join(d, t), 'utf8'); } catch { return ''; } };
-  const dai = Math.round(m.giay || Number(/\bgiay\s*=\s*(\d+(?:\.\d+)?)/.exec(doc('canh.py'))?.[1]) || 6), luc = Math.round(phim.mtimeMs);
-  let rieng; try { rieng = JSON.parse(doc('tu_tao.json')); } catch { /* phim không dùng món tự tạo */ }
+  const doc = (t) => { try { return readFileSync(path.join(d, t), 'utf8'); } catch { return ''; } }, docJson = (t) => { try { const x = JSON.parse(doc(t)); return x && typeof x === 'object' && !Array.isArray(x) ? x : undefined; } catch { return undefined; } };
+  // phim.mp4 có thể gồm cả màn logo: độ dài lấy theo bản sạch, rồi tới giờ ghi trong cảnh.
+  const m = docMp4(path.join(d, 'phim.mp4')), sach = docMp4(path.join(d, 'phim_sach.mp4')), py = doc('canh.py').replace(/^\s*#.*$/gm, ''), co = (ten) => [...py.matchAll(new RegExp(`\\b${ten}\\s*\\([^,()]*,\\s*(?:giay\\s*=\\s*)?(\\d+(?:\\.\\d+)?)`, 'g'))].map((x) => Number(x[1])), doan = co('Doan'), ghi = doan.length ? doan.reduce((a, b) => a + b, 0) : co('Phim')[0];
+  const dai = Math.round(sach.hinh || ghi || m.hinh || m.giay || 6), luc = Math.round(phim.mtimeMs);
+  const rieng = docJson('tu_tao.json'), am = docJson('am_thanh.json'), tn = docJson('tai_nguyen.json'), muc = docJson('hieu_ung.json')?.muc, ngan = Math.min(m.rong ?? 0, m.cao ?? 0), tl = m.rong / m.cao;
   return {
     id, tieu_de: 'Phim khôi phục', prompt: 'Không còn lời kể gốc vì tệp thông tin của phim bị hỏng.', boi_canh: 'tu_chon', dai: Math.min(DAI.max, Math.max(DAI.min, dai)), model: 'tu_dong', nhan_vat: [],
-    chat_luong: Object.keys(CHAT_LUONG).find((k) => CHAT_LUONG[k].cao === m.cao) ?? 'nhap', loi_thoai: readdirSync(d).filter((t) => /^giong_\d+\.wav$/.test(t)).sort().map((tep) => ({ ai: null, loi: '', tep })), ...(rieng ? { rieng } : {}),
+    chat_luong: Object.keys(CHAT_LUONG).find((k) => CHAT_LUONG[k].cao === ngan) ?? 'nhap', ...(tl < .8 ? { ti_le: 'doc' } : tl < 1.3 ? { ti_le: 'vuong' } : {}), loi_thoai: readdirSync(d).filter((t) => /^giong_\d+\.wav$/.test(t)).sort().map((tep) => ({ ai: null, loi: '', tep })), ...(rieng ? { rieng } : {}), ...(am?.mon && typeof am.mon === 'object' ? { am_thanh: am } : {}), ...(tn ? { tai_nguyen: tn } : {}), ...(muc === 'tat' || Object.hasOwn(HIEU_UNG, muc ?? '') ? { hieu_ung: muc } : {}),
     trang_thai: 'xong', buoc: 'Xong', canh_xong: existsSync(path.join(d, 'canh.py')), khoi_phuc: true, tao_luc: luc, xep_luc: luc, xong_luc: luc,
   };
 }

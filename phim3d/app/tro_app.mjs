@@ -1,11 +1,12 @@
 // Phần mở, tắt và nâng cấp app: cửa sổ, lối tắt, lấy phim từ bản cũ, cập nhật Claude Code, khung chào.
 // server.mjs chỉ gọi vào đây ở vài chỗ, nên sửa phần này không phải đụng tới phần làm phim.
-import { mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { hoi } from './tien_trinh.mjs';
 import { timClaude } from './claude.mjs';
 import { MOI_TRUONG, envClaude } from './moi_truong.mjs';
 import { SaiYeuCau } from './kho.mjs';
+import { ghiBen } from './ben_vung.mjs';
 import { DemCuaSo } from './cua_so.mjs';
 import { LayBanCu, chonThuMuc, timBanCu } from './ban_cu.mjs';
 import { goLoiTat, taoLoiTat, xemLoiTat } from './loi_tat.mjs';
@@ -60,16 +61,19 @@ export class TroApp {
     srv.on('close', () => clearInterval(this.dem.tim));
   }
 
-  nho() { return docNho(); }
-  ghiNho(x) { mkdirSync(MOI_TRUONG, { recursive: true }); writeFileSync(`${TEP}.tam`, JSON.stringify({ ...this.nho(), ...x })); renameSync(`${TEP}.tam`, TEP); }
+  nho() { return this.choGhi ?? docNho(); }
+  ghiNho(x) {
+    mkdirSync(MOI_TRUONG, { recursive: true }); const moi = { ...this.nho(), ...x }, r = ghiBen(TEP, JSON.stringify(moi)); this.choGhi = moi; // Windows giữ tệp thì ghi xong sau, trong lúc đó đọc bản này
+    r.catch((e) => console.error('Chưa ghi được mo_app.json:', e.message)).finally(() => { if (this.choGhi === moi) this.choGhi = null; });
+  }
 
   dangLam() { return !!this.hang.dang || [...this.hang.ds.values()].some((v) => v.trang_thai === 'cho'); }
   /** Còn việc thì máy chủ ẩn không được tự tắt. */
-  ban() { return this.dangLam() || this.caiVao.chay || this.cn.chay || this.banCu.dang || !!this.dangChon || !!this.xuong.hinh || Object.keys(this.xuong.dang).length > 0 || Object.keys(this.am?.dang ?? {}).length > 0 || !!this.kho?.dangLam.size; }
+  ban() { return this.dangLam() || this.hang.dangGhep?.size > 0 || this.caiVao.chay || this.cn.chay || this.banCu.dang || !!this.dangChon || !!this.xuong.hinh || Object.keys(this.xuong.dang).length > 0 || Object.keys(this.am?.dang ?? {}).length > 0 || !!this.kho?.dangLam.size; }
 
   /** Việc sẽ bị cắt ngang nếu tắt ngay; null khi tắt được luôn. */
   lyDoGiu() {
-    return this.dangLam() ? 'App đang làm phim.' : this.banCu.dang ? 'App đang lấy phim từ bản cũ.' : this.cn.chay ? 'App đang cập nhật Claude Code.' : this.caiVao.chay ? 'App đang cài bộ dựng hình.' : this.xuong.hinh?.luu ? 'App đang lưu nhân vật hoặc bối cảnh.' : null;
+    return this.dangLam() ? 'App đang làm phim.' : this.hang.dangGhep?.size > 0 ? 'App đang ghép phụ đề, logo.' : this.banCu.dang ? 'App đang lấy phim từ bản cũ.' : this.cn.chay ? 'App đang cập nhật Claude Code.' : this.caiVao.chay ? 'App đang cài bộ dựng hình.' : this.xuong.hinh?.luu ? 'App đang lưu nhân vật hoặc bối cảnh.' : null;
   }
 
   trangThai() {

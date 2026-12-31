@@ -156,6 +156,15 @@ test('ghép phim: đúng thứ tự, đúng số khung, phim câm có rãnh im, 
   rmSync(srv.hang.d(v.id, 'phim.mp4')); await lam(v.id, 've-lai', {}, 200); await toi(v.id, 'xong'); assert.ok(existsSync(srv.hang.d(v.id, 'phim.mp4')), 'tập mất tệp thì ghép lại');
 });
 
+test('ghép phim dọc có màn logo: giữ khung dọc, đủ độ dài thật; khác khung thì ra khung ngang', async () => {
+  const logo = { goc: 'phai', mo_dau: true, ket: true }; await phimThat('ghepdoc1', { mau: 'red', dai: 4.4166, co: '360x640', tieng: true, them: { dai: 2, ti_le: 'doc', logo, mo_dau_s: 1.2 } }); await phimThat('ghepdoc2', { mau: 'lime', dai: 2, co: '360x640', them: { ti_le: 'doc' } });
+  const ghep = async (ids) => { const r = await goi('/api/thu-vien/ghep', { ids, chuyen: 'thang' }); assert.equal(r.ma, 201, r.t.toString()); const v = await toi(r.j.id, 'xong'), t = (await hoi(timFfmpeg(), ['-hide_banner', '-nostdin', '-i', srv.hang.d(v.id, 'phim.mp4')])).ra; return [v, /, (\d+x\d+)[ ,]/.exec(t)[1], (await soi(srv.hang.d(v.id, 'phim.mp4'))).khung]; };
+  const [v, co, k] = await ghep(['ghepdoc1', 'ghepdoc2']); assert.deepEqual([v.ti_le, co, k.length, v.tong], ['doc', '360x640', 154, 154]); assert.ok(Math.abs(v.dai - 154 / 24) < .01, `${v.dai}`); assert.ok(k[105][0] > 200 && k[106][1] > 200, 'phim có logo chạy tới khung cuối');
+  const [n, c2] = await ghep(['ghepdoc2', 'gheph2']); assert.deepEqual([n.ti_le, c2], ['ngang', '640x360']);
+  // tập ghép từ bản app trước ghi sai độ dài: vẽ lại thì đo lại
+  viec(v.id).dai = 4; viec(v.id).ghep[0].dai = 2; delete viec(v.id).ti_le; rmSync(srv.hang.d(v.id, 'phim.mp4')); await lam(v.id, 've-lai', {}, 200); const l = await toi(v.id, 'xong'); assert.deepEqual([l.tong, l.ti_le], [154, 'doc']);
+});
+
 test('ghép phim: từ chối yêu cầu sai, tệp hỏng thì báo tên phim', async () => {
   const thu = async (than, re) => { const r = await goi('/api/thu-vien/ghep', than); assert.ok([400, 404].includes(r.ma), JSON.stringify(than)); assert.match(r.j.loi, re); };
   await thu({ ids: ['gheph1'], chuyen: 'mo' }, /hai phim/); await thu({ ids: ['gheph1', 'gheph2'], chuyen: 'x;y' }, /không hợp lệ/); await thu({ ids: ['gheph1', '../x'], chuyen: 'mo' }, /Không tìm thấy/); await thu({ ids: Array(41).fill('gheph1'), chuyen: 'mo' }, /tối đa/);

@@ -85,6 +85,11 @@ export async function lapKeHoach(goc) {
     const d = path.join(goc, CON[loai]); if (!laThuMuc(d)) continue;
     try { const tep = (await lietKe(d)).filter((t) => !existsSync(path.join(DICH[loai], t.r))); if (tep.length) muc.push({ loai, ma: loai, ten: loai, nguon: d, dich: DICH[loai], tep, co: tep.reduce((s, t) => s + t.co, 0) }); } catch (e) { console.error(`Không đọc được ${loai} của bản cũ:`, e.message); hong.push(loai); }
   }
+  const g = path.join(goc, CON.mon); // logo chọn một lần, phim sau tự dùng: bản này đã có logo thì giữ logo của bản này
+  if (existsSync(path.join(g, 'logo.png')) && !existsSync(path.join(TU_TAO, 'logo.png'))) try {
+    const tep = ['logo.png', 'logo.json'].filter((r) => existsSync(path.join(g, r)) && !existsSync(path.join(TU_TAO, r))).map((r) => { const s = statSync(path.join(g, r)); return { r, co: s.size, luc: s.mtime }; });
+    muc.push({ loai: 'logo', ma: 'logo', ten: 'logo', nguon: g, dich: TU_TAO, tep, co: tep.reduce((s, t) => s + t.co, 0) });
+  } catch (e) { console.error('Không đọc được logo của bản cũ:', e.message); hong.push('logo'); }
   return { goc, muc, da_co, hong, tong: muc.reduce((s, m) => s + m.co, 0) };
 }
 
@@ -114,7 +119,7 @@ export class LayBanCu {
   async xem(thuMuc) {
     const goc = docThuMuc(thuMuc); await this.kiemTat(goc); const k = await lapKeHoach(goc), dem = (l) => k.muc.filter((m) => m.loai === l);
     const trong = await this.trong(DU_AN);
-    return { thu_muc: goc, phim: dem('phim').length, mon: dem('mon').length, tep_kho: [...dem('kho_am'), ...dem('kho_tn')].reduce((s, m) => s + m.tep.length, 0), da_co: k.da_co, hong: k.hong.length, nang: dungLuong(k.tong), tong: k.tong, du_cho: trong >= k.tong + DU_PHONG, trong: Number.isFinite(trong) ? dungLuong(trong) : null };
+    return { thu_muc: goc, phim: dem('phim').length, mon: dem('mon').length, logo: dem('logo').length, tep_kho: [...dem('kho_am'), ...dem('kho_tn')].reduce((s, m) => s + m.tep.length, 0), da_co: k.da_co, hong: k.hong.length, nang: dungLuong(k.tong), tong: k.tong, du_cho: trong >= k.tong + DU_PHONG, trong: Number.isFinite(trong) ? dungLuong(trong) : null };
   }
 
   async batDau(thuMuc) {
@@ -142,13 +147,13 @@ export class LayBanCu {
   dung() { if (this.dang) { this.dungLai = true; this.tt.buoc = 'Đang dừng'; } }
 
   async chepHet(k) {
-    const dem = { phim: 0, mon: 0, tep_kho: 0, co: 0 }, hong = [...k.hong]; let da = 0;
+    const dem = { phim: 0, mon: 0, logo: 0, tep_kho: 0, co: 0 }, hong = [...k.hong]; let da = 0;
     const nhip = (co) => { da += co; if (!this.dungLai) this.tt.phan = k.tong ? Math.min(1, da / k.tong) : null; this.tt.chu = `${dungLuong(da)} trên ${dungLuong(k.tong)}`; };
     let loi = null, dung = false;
     try {
       for (const m of k.muc) {
         if (this.dungLai) { dung = true; break; }
-        const dau = da; this.tt.buoc = m.loai === 'phim' ? `Đang lấy phim “${m.ten}”` : m.loai === 'mon' ? `Đang lấy “${m.ten}”` : 'Đang lấy kho đi kèm';
+        const dau = da; this.tt.buoc = m.loai === 'phim' ? `Đang lấy phim “${m.ten}”` : m.loai === 'mon' ? `Đang lấy “${m.ten}”` : m.loai === 'logo' ? 'Đang lấy logo' : 'Đang lấy kho đi kèm';
         try {
           if (!TEP_CHINH[m.loai]) { if (!await this.chepKho(m, nhip, dem, hong, k.goc)) { dung = true; break; } continue; }
           if (!await this.chepMuc(m, nhip)) { dung = true; break; }
@@ -181,7 +186,7 @@ export class LayBanCu {
     for (const t of m.tep) {
       if (this.dungLai) return false;
       const f = path.join(m.dich, t.r);
-      if (!existsSync(f)) try { await this.chepTep(m, t, f); dem.tep_kho++; dem.co += t.co; } catch (e) {
+      if (!existsSync(f)) try { await this.chepTep(m, t, f); if (m.loai !== 'logo') dem.tep_kho++; else dem.logo = 1; dem.co += t.co; } catch (e) {
         if (HET_DIA(e) || !laThuMuc(goc)) throw e;
         console.error(`Không lấy được ${m.ma}/${t.r}:`, e.message); hong.push(t.r);
       }
@@ -230,7 +235,7 @@ export class LayBanCu {
 }
 
 export function baoCao(x) {
-  const co = [x.phim && `${x.phim} phim`, x.mon && `${x.mon} nhân vật, bối cảnh tự tạo`, x.tep_kho && `${x.tep_kho} tệp trong kho đi kèm`].filter(Boolean), san = x.da_co.phim + x.da_co.mon;
+  const co = [x.phim && `${x.phim} phim`, x.mon && `${x.mon} nhân vật, bối cảnh tự tạo`, x.logo && 'logo của bạn', x.tep_kho && `${x.tep_kho} tệp trong kho đi kèm`].filter(Boolean), san = x.da_co.phim + x.da_co.mon;
   return [co.length ? `Đã lấy ${co.join(', ')} (${x.nang}).` : 'Chưa lấy được gì.', san && `${san} mục bản này đã có sẵn nên giữ nguyên.`, x.hong && `${x.hong} mục không chép được nên bỏ qua. Hãy giữ lại bản cũ.`,
     x.dung ? 'Bạn đã dừng giữa chừng. Bấm Lấy phim lần nữa để lấy tiếp.' : null, 'Bản cũ vẫn còn nguyên.'].filter(Boolean).join(' ');
 }

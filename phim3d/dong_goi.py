@@ -46,6 +46,9 @@ BAT_BUOC = [
     "anh/ho.png", "anh/te.png",
     "app/ben_vung.mjs", "app/anh_nho.mjs", "app/khoi_phuc.mjs", "app/nhat_ky.mjs", "app/ho_tro.mjs", "app/o_dia.mjs", "app/con_sot.mjs", "app/mot_app.mjs",
     "app/giu_thuc.mjs", "app/giu_thuc.py", "app/canh_cha.py",
+    # giao diện ghép tên các ảnh này lúc chạy nên không dò được từ mã; ảnh của mẫu tạo sẵn thì anh_mau() lo
+    "app/web/hinh/khung.jpg", *(f"app/web/hinh/nv-{t}.webp" for t in ("ho", "te", "sau", "soi", "gio", "lam_lam", "bac_buyt", "cuu_hoa", "dom_dom", "ben_ut")),
+    *(f"app/web/hinh/bc-{t}.jpg" for t in ("rung", "pho")), *(f"app/web/hinh/hu-{t}.jpg" for t in ("nhe", "vua", "ruc_ro")),
 ]
 BO_CHAY_BAT_BUOC = ["bo_chay/node/node.exe", "bo_chay/python/python.exe", "bo_chay/ffmpeg/ffmpeg.exe",
                     # bắt buộc theo giấy phép GPL: phải đi cùng gói
@@ -59,7 +62,7 @@ BO_CHAY_BAT_BUOC = ["bo_chay/node/node.exe", "bo_chay/python/python.exe", "bo_ch
                         # bắt buộc theo giấy phép: phải đi cùng gói
                         "giay_phep/DOC_GIAY_PHEP.txt", "giay_phep/piper.txt", "giay_phep/onnxruntime.txt", "giay_phep/espeak-ng-COPYING.txt"))]
 BO_THU_MUC = {"du_an", "tu_tao", "kho_am", "kho_tn", "phim", "__pycache__", "node_modules", "cache", "tmp", "temp",
-              "tam", "test", "tests", "test-results", "coverage", "venv"}
+              "tam", "anh_giao_dien", "test", "tests", "test-results", "coverage", "venv"}
 BO_DUOI = {".blend", ".pyc", ".pyo", ".log", ".tmp", ".bak", ".zip", ".mp4", ".part"}
 DUOI_CHU = {".py", ".mjs", ".cjs", ".js", ".json", ".html", ".css", ".txt", ".md", ".bat",
             ".cmd", ".ps1", ".sh", ".svg", ".toml", ".yml", ".yaml", ".csv", ".vbs"}
@@ -238,6 +241,19 @@ def co_trong_ban_do(z, co, ten):
     return any(posixpath.normpath(posixpath.join("app/web3d", v.lstrip("/"), ten[len(k):])) in co for k, v in khop)
 
 
+def anh_mau(z, co):
+    """Ảnh của các mẫu tạo sẵn và cảnh mẫu: trang ghép tên ảnh từ mã mẫu lúc chạy."""
+    doc = lambda t: z.read(f"{TEN}/{t}").decode("utf-8") if t in co else ""
+    ra = {f"app/web/hinh/mau-{a}.jpg" for a in re.findall(r"\{ t: '[^']*', a: '([a-z-]+)'", doc("app/web/js/lam_phim.js"))}
+    for tep, dau, duoi in (("nv", "nv", "webp"), ("bc", "bc", "jpg")):
+        try:
+            loai = json.loads(doc(f"nguon/tuy_chon_{tep}.json") or "{}").get("loai", {})
+        except ValueError:
+            continue  # tệp hỏng đã có bước khác báo
+        ra |= {f"app/web/hinh/{dau}-{m['ma']}.{duoi}" for x in loai.values() for m in x.get("mau_san", []) if m.get("ma")}
+    return sorted(ra)
+
+
 def kiem_goi(dich, bo_chay):
     """Mở lại gói và kiểm từng tệp. Trả về (danh sách lỗi, số liệu)."""
     goi_ngoai = {}
@@ -271,6 +287,7 @@ def kiem_goi(dich, bo_chay):
             if thuong.setdefault(rel.lower(), rel) != rel:
                 loi.append(f"Hai tệp trùng tên trên Windows: {thuong[rel.lower()]} và {rel}")
         loi += [f"Gói thiếu tệp: {t}" for t in [*BAT_BUOC, "phien_ban.json"] if t not in co]
+        loi += [f"Gói thiếu ảnh của mẫu: {t}" for t in anh_mau(z, co) if t not in co]
         z.extractall(tam, [f"{TEN}/{rel}" for rel in co])
         for rel in sorted(co):
             tep = Path(tam) / TEN / rel
