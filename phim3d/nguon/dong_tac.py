@@ -188,7 +188,7 @@ class DuongDi:
 
     def _pha(s):
         X, L = s.X, s.X.L*s.to; v = np.gradient(s.pos[:, :2], s.dt, axis=0) if len(s.t) > 1 else np.zeros((1, 2)); v = np.linalg.norm(v, axis=1); w = abs(np.gradient(np.unwrap(s.h), s.dt)) if len(s.t) > 1 else v*0; s.v = v
-        g = lambda k: A([DANG_DI[q][k] for q in s.kieu]); chuan_ = g('chuan')*math.sqrt(L/.8)*1.0; ti = np.clip(v/np.maximum(chuan_*L/.8, 1e-3), .02, 4); sai = g('sai')*L*np.clip(ti, .15, 2.4)**.45; f = np.maximum(v/sai, np.minimum(w/math.radians(95), 1.6)); f = np.where(v+w*.2 < .02, 0, f); ch = g('cham'); ph = np.zeros(len(v)); nho = 99
+        g = lambda k: A([DANG_DI[q][k] for q in s.kieu]); chuan_ = g('chuan')*math.sqrt(L/.8)*1.0; ti = np.clip(v/np.maximum(chuan_*L/.8, 1e-3), .02, 4); sai = g('sai')*(.74 if X.kieu == 'bon_chan' else 1.)*L*np.clip(ti, .15, 2.4)**.45; f = np.maximum(v/sai, np.minimum(w/math.radians(95), 1.6)); f = np.where(v+w*.2 < .02, 0, f); ch = g('cham'); ph = np.zeros(len(v)); nho = 99
         for i in range(1, len(v)):      # cất bước: một chân nhấc lên ngay, vài bước đầu ngắn và nhanh hơn
             nho = nho+1 if f[i] > 0 else 0; ph[i] = ph[i-1]+(f[i]+f[i-1])/2*s.dt*(1.45 if nho < .45/s.dt and i > 2 else 1)
             if nho == 1 and i > 2: ph[i] += (ch[i]-.02-ph[i]) % .5
@@ -241,7 +241,7 @@ class DuongDi:
     def than(s):
         """Hông, thân, tay đung đưa theo bước: (kênh cộng thêm, độ mạnh)."""
         X = s.X; p = s.ph*2*math.pi; w = s.di; C = np.cos(p-.25); tru = np.cos(p-1.88); chay = np.clip((s.bay_-.02)/.08, 0, 1); K = {}; ti = np.clip(s.ti, .4, 1.3)      # pha 0: chân trái vừa chạm đất phía trước; tru: 1 lúc người dồn lên chân trái
-        nh = -s.nhun_*np.cos(2*p-.63-1.5*chay)*ti; K['hong'] = np.stack([s.lac_*tru, 0*p, nh-.030-.05*chay], 1)*w[:, None]; K['bay'] = (s.bay_*np.maximum(0, np.cos(2*p-5.28))*w)[:, None]
+        nh = -s.nhun_*np.cos(2*p-.63-1.5*chay)*ti; K['hong'] = np.stack([s.lac_*tru, 0*p, nh-.030-.05*chay-(.05 if X.kieu == 'bon_chan' else 0.)], 1)*w[:, None]; K['bay'] = (s.bay_*np.maximum(0, np.cos(2*p-5.28))*w)[:, None]
         K['hong_x'] = np.stack([s.cui_*.35, -3.*tru, -7*C*ti], 1)*w[:, None]; K['lung'] = np.stack([s.cui_*.65, 4.*tru, 13*C*ti], 1)*w[:, None]; K['dau'] = np.stack([-s.cui_*.2+2*np.cos(2*p-.9), 0*p, 0*p], 1)*w[:, None]; K['gian'] = (-.022*np.cos(2*p-.63-1.5*chay)*ti*w*(1+chay))[:, None]
         for ben, sg in BEN.items():      # tay ngược chân; chạy thì gập khuỷu
             d = -sg*C*ti; di = np.stack([.20+.02*abs(d), .10+.44*d, -.93+.13*d*d], 1); ch = np.stack([.13-.22*np.maximum(d, 0), .16+.40*d, -.42+.30*np.maximum(d, 0)-.10*np.maximum(-d, 0)], 1); K['tay_'+ben] = di*(1-chay[:, None])+ch*chay[:, None]; K['long_'+ben] = np.stack([-1+0*d, .1+0*d, .15*chay], 1); K['ngon_'+ben] = A(BAN_TAY['tha'])*(1-chay[:, None])+A((.6, .75, .8, .85, .9, 0))*chay[:, None]; K['gap_'+ben] = np.stack([6-14*np.cos(p+(0 if sg < 0 else math.pi)), 0*p], 1); K['khuyu_'+ben] = (18*chay)[:, None]

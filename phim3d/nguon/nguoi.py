@@ -79,7 +79,7 @@ def dung_nguoi(ct):
     m = Mieng(lambda p: H(p, False), zm, .40*co, co, .050*co if nu else .043*co, cong=.10, y0=D[1]-1.6*co)
     def mau_da(v):
         q = doi(v); c = np.tile(A(da), (len(v), 1)); a = np.exp(-(((q[:, 0]-.60*co)/(.20*co))**2+((v[:, 2]-D[2]+.36*co)/(.15*co))**2))*(v[:, 1] < D[1])*.55; c = c+(A(ma)-c)*a[:, None]; a = buoc(.0, -.10*co, ell(q, D+A((1.03*co, .0, -.12*co)), (.09*co, .14*co, .2*co)))*.4; return c+(A(ma)-c)*a[:, None]
-    lo, hi = D+A((-1.3, -1.45, -1.25))*co, D+A((1.3, 1.3, 1.25))*co; dau_mieng(t, X, H, m, mau_da, moi, (lo, hi), .048*co)
+    lo, hi = D+A((-1.3, -1.45, -1.25))*co, D+A((1.3, 1.3, 1.25))*co; dau_mieng(t, X, H, m, mau_da, moi, (lo, hi), .042*co, moi_dam=.8)
     rang_luoi(t, m, H); doi_mat(t, X, H, dam(da, .10), mau_hex(g('mat', '#7a4a21')), toc_mau, .15 if nu else .21, vien_mi=tuple(A(toc_mau)*.7), long_mi=dict(so=4, dai=.40) if nu else None, trong=.72, con_nguoi=.50)
     toc_nguoi(t, X, H, D, co, g('toc', {}), toc_mau); t.mieng = m
     moc_nguoi(X, lambda p: np.minimum(ao_(p), np.minimum(quan_(p), H(p)))); return t

@@ -189,7 +189,7 @@ def giai(X, K, T, dich=None, chan_dat=None):
     da = {v['hong'], *ds, *co, v['dau'], *(q for c in X.chi.values() for q in (c.vai, c.tren, c.duoi, c.xoan, c.ban, c.mui, *sum(c.ngon, [])) if q is not None)}
     for j in range(X.n):
         if j not in da: R.dat(j, R.G[:, X.cha[j]])
-    R.ban = ban; R.do_gian = k('gian')[:, 0]; return R
+    R.dung = dung; R.ban = ban; R.do_gian = k('gian')[:, 0]; return R
 
 
 def _ban_chan(X, c, k, T, dat, bay):

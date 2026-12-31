@@ -70,3 +70,13 @@ Bên bắt động tác **không cần** làm mượt mạnh tay, chống trư�
 
 ### Quy tắc nội dung
 Chỉ nhận dáng chuyển động, không nhận mặt hay danh tính. Tệp không kèm hình, tên người hay đường dẫn trên máy người dùng.
+
+## 2. Nhân vật có tay chân (mốc 1, còn thay đổi)
+```python
+na = p.dien_vien('na', s=94, ngang=.6)      # na (người), tho (thú hai chân), cun (bốn chân), bip (robot)
+na.di(0, s=97)                              # đi tới mét 97; kieu='chay', 'ron_ren', 'nhun_nhay', 'hung_dung', 'met'
+na.quay(3, 90); na.lam(3.5, 'lac_hong', den=8, bpm=120); na.cam_xuc(3.5, {'vui': .7, 'ngac_nhien': .4})
+na.lam(8, {0: dict(tay_P=(.4, .2, .7), ngon_P='xoe'), 1: dict(tay_P='hong')}, nhip=2, den=10)      # động tác tự viết theo nhịp
+```
+Tên kênh tư thế và đơn vị: đầu tệp `nguon/xuong.py`. Thư viện: `nguon/thu_vien_dt.py`. Nét mặt: `nguon/net_mat.py`.
+Da theo xương: `nguon/da_xuong.py` ghi, `app/web3d/ve.js` (nhánh `XUONG`) vẽ.

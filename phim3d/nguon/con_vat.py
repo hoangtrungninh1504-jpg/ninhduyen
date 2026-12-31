@@ -10,7 +10,7 @@ def long_ngan(dai, huong=(0, .55, -1), cat=None):
 
 def dau_thu(t, X, D, co, ct, mat_c, mat_r, H, mom, nhom_tai, mau, mau2, h=.05):
     """Mặt thú: hốc mắt, mõm, mũi, miệng, răng, tai mềm. H(p, mui): trường đầu. mom: (tâm mõm, bán kính) theo co."""
-    g = ct.get; zm = X.mieng_z; m = Mieng(lambda p: H(p), zm, g('mieng_rong', .34)*co, co, .036*co, cong=.12, y0=D[1]-2.2*co, cam=.55*co); t.mieng = m; c, r = D+A(mom[0])*co, A(mom[1])*co; tai_h = g('tai_hong', (.95, .55, .55))
+    g = ct.get; zm = X.mieng_z; m = Mieng(lambda p: H(p), zm, g('mieng_rong', .34)*co, co, .036*co, cong=.12, y0=D[1]-2.2*co, cam=.55*co, he=.55, nhech=.58); t.mieng = m; c, r = D+A(mom[0])*co, A(mom[1])*co; tai_h = g('tai_hong', (.95, .55, .55))
     def mau_(v):
         q = doi(v); w = np.tile(A(mau), (len(v), 1)); a = buoc(.05*co, -.05*co, np.minimum(ell(q, c+A((.12*co, 0, -.06*co)), r*1.22), ell(q, D+A((mat_c[0], mat_c[1], mat_c[2]+.30))*co, (.22*co, .4*co, .20*co)) if g('dom_may') else 9.)); w = w+(A(mau2)-w)*a[:, None]
         if g('dom_mat'): a = buoc(.03*co, -.03*co, ell(v, D+A(mat_c)*co, (mat_r*1.75*co, .8*co, mat_r*1.9*co))); w = w+(A(mau_hex(g('dom_mat')))-w)*a[:, None]
@@ -46,8 +46,8 @@ def dung_thu2(ct):
     X.xong(); t = Than(X, .30*d['day']); vz = X.D[X.so('tay_tren_T')][2]; rh, rb, rn = d['r_hong'], d['r_bung'], d['r_nguc']
     t.thit('hong', ell, (0, .01, hz+.06*T), (rh, rh*.92, .30*T)); t.thit('lung1', ell, (0, -.03*T, hz+.34*T), (rb, rb*.95, .27*T)); t.thit('lung2', ell, (0, -.01, hz+.60*T), ((rb+rn)/2, (rb+rn)/2*.90, .24*T)); t.thit('nguc', ell, (0, 0, vz-.18*T), (rn, rn*.85, .26*T)); t.thit('co', cap, X.D[4]-A((0, 0, .08*T)), X.C[4]+A((0, 0, .3*co)), d['r_co']*1.2, d['r_co']); t.thit('dau', H)
     for s in 'TP': b = X.so('vai_'+s); t.thit(b, cap, X.D[b], X.C[b], X.r[b]*1.05, X.r[b]*1.12)
-    thit_chi(t, X); F = [f for b, f in t.khoi if X.ten[b] != 'dau' and not X.ten[b].startswith(('ban', 'mui'))]; than = lambda p: smin(.028*k, *[f(p) for f in F]); u = X.D[X.so('ban_tay_T')]; bien = u[0]+.03; h = .0125*k; bt = X.C[X.so('ban_tay_T')]-u; bung = lambda v: ell(v, (0, -.12*T-rb*.45, hz+.36*T), (rb*.74, rb*.75, .40*T)); lg = g('long', 0)
-    than2 = lambda p: np.maximum(np.maximum(than(p), (doi(p)-u)@chuan(bt)-.004), d['co_chan']-.01-p[:, 2])
+    thit_chi(t, X); F = [f for b, f in t.khoi if X.ten[b] != 'dau' and not X.ten[b].startswith(('ban', 'mui'))]; mn = [f for b, f in t.khoi if X.ten[b] in ('hong', 'lung1', 'lung2', 'nguc')]; ph = [f for f in F if f not in mn]; than = lambda p: smin(.030*k, smin(.09*k, *[f(p) for f in mn]), *[f(p) for f in ph]); u = X.D[X.so('ban_tay_T')]; bien = u[0]+.03; h = .0125*k; bt = X.C[X.so('ban_tay_T')]-u; bung = lambda v: ell(v, (0, -.12*T-rb*.45, hz+.36*T), (rb*.74, rb*.75, .40*T)); lg = g('long', 0)
+    than2 = lambda p: np.maximum(np.maximum(than(p), np.minimum((doi(p)-u)@chuan(bt)-.004, .10*k-np.linalg.norm(doi(p)-u, axis=1))), d['co_chan']-.01-p[:, 2])
     t.phan('than', than2, (-bien-.05, -.24*k, d['co_chan']-.02), (bien+.05, .24*k, X.C[4][2]+.36*co), h, mau, 'long', em_nang=4, vung=[(bung, mau2)], long=long_ngan(lg) if lg else None)
     ban_tay(t, X, mau2 if g('tat') else mau, long_mau=mau_hex(g('dem', '#f3a6a0'))); ban_chan_thu(t, X, mau2 if g('tat') else mau, .0095*k, to=1.05)
     fd = g('duoi_r', (.36, .30)); f = lambda p: np.min([cap(p, q[j], q[j+1], fd[j]*co, fd[j+1]*co) for j in range(len(q)-1)], 0); lo, hi = A(q).min(0)-.45*co, A(q).max(0)+.45*co; v, tg = luoi(f, lo, hi, .05*co, 3); Dk = np.stack([cap(v, q[j], q[j+1], .1*co, .1*co) for j in range(len(q)-1)], 1); i, w = trong_so(Dk, .12*co); t.luoi('duoi', v, tg, lambda z: A(mau)+(A(mau2)-A(mau))*buoc(.55, .75, ((z-q[0])@(q[-1]-q[0]))/((q[-1]-q[0])@(q[-1]-q[0])))[:, None], 'long', A(X.chuoi['duoi'])[i], w, long=long_ngan(lg*1.6)(v) if lg else None)
@@ -87,8 +87,8 @@ def dung_thu4(ct):
     dau_thu(t, X, D, co, ct, mat_c, mat_r, H, mom, None, mau, mau2); moc_nguoi(X, lambda p: np.minimum(than(p), H(p))); return t
 
 
-MAU = {'tho': dict(loai=2, ten='Thỏ Mây', mau='#c9c4d6', mau2='#ffffff', rang_cua=.26, mui_mau='#f0829a', mui_to=.10, long=.010, khan='#ff6b5e', mat='#6a3fa0', may_mau='#8d86a3', duoi_r=(.26, .30), duoi=((0, 0), (.22, .10)), tai_hong=(.97, .62, .66), mom=((0, -.80, -.34), (.40, .34, .26))),
-       'cun': dict(loai=4, ten='Cún Bơ', mau='#e9a552', mau2='#fff2dc', dom='#b9692a', tat=True, vong='#2f8fe0', long=.010, tai_mau='#a85c24', dom_mat=None, mat='#5a341a', may_mau='#8a4f22', mui_to=.17)}
+MAU = {'tho': dict(loai=2, ten='Thỏ Mây', mau='#c9c4d6', mau2='#ffffff', rang_cua=.26, mui_mau='#f0829a', mui_to=.10, khan='#ff6b5e', mat='#6a3fa0', may_mau='#8d86a3', duoi_r=(.26, .30), duoi=((0, 0), (.22, .10)), tai_hong=(.97, .62, .66), mom=((0, -.80, -.34), (.40, .34, .26))),
+       'cun': dict(loai=4, ten='Cún Bơ', mau='#e9a552', mau2='#fff2dc', dom='#b9692a', tat=True, vong='#2f8fe0', tai_mau='#a85c24', dom_mat=None, mat='#5a341a', may_mau='#8a4f22', mui_to=.17)}
 
 
 def dung_mau(ct): return (dung_thu4 if ct['loai'] == 4 else dung_thu2)(ct)

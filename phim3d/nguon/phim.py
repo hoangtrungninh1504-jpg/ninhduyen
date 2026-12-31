@@ -647,6 +647,10 @@ class Phim(_AmThanh, mq.MayQuay, hieu_ung.CuaPhim):
             if cuoi: t = tu_tao_nv.thu(r_cuoi, self.cot, mat_do) if r_cuoi else kho_dem.thu(cuoi, self.cot, mat_do); thu.gan_ngoi(t, x, next(o for o in x.children_recursive if '_GHE' in o.name))
         n = NhanVat(self, x, t, s, lan, toc_do); n.ten = ' trên '.join(ten) if cuoi else ten; n.ma = (cuoi, xe); n.xe_cam = la_thu(xe); self.nv.append(n); return n
 
+    def dien_vien(self, ma, s=40, ngang=0., quay=0., co=1., ten=None):
+        """Nhân vật có tay chân: người, thú, robot... ma: tên trong kho (xem DONG_TAC.md) hoặc công thức dict. quay: độ, 0 nhìn theo chiều đường, 180 quay lại."""
+        import kho_nv; return kho_nv.them(self, ma, _so(s, 's'), _so(ngang, 'ngang'), _so(quay, 'quay'), _so(co, 'co'), ten)
+
     def do_vat(self, ma, s, ngang, cao=0., co=1., xoay=0., theo=None):
         """Đặt đồ vật trong kho người dùng, mã dv_... Trả về toạ độ giữa vật, dùng làm nhin cho máy quay.
         Bên đường: s mét dọc đường, ngang mét lệch tim đường (cùng chiều với lan), cao mét trên mặt đất, xoay độ (0: mặt trước quay theo chiều chạy).

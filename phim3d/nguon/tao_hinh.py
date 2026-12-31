@@ -105,8 +105,8 @@ KHOA_MIENG = ('mo', 'cuoi_T', 'cuoi_P', 'buon_T', 'buon_P', 'tron', 'be', 'mim',
 class Mieng:
     """Miệng nặn ở trạng thái hé rồi uốn thành mọi khẩu hình bằng một phép kéo duy nhất cho da, môi, khoang miệng, nên không rách, không lệch.
     H: trường đầu chưa có miệng. z: cao độ miệng, W: nửa bề ngang, co: cỡ chung (bằng nửa bề ngang mặt), r: bề dày môi."""
-    def __init__(s, H, z, W, co, r=None, cong=.10, y0=-3., sau=None, cam=None):
-        s.H, s.z, s.W, s.co, s.r, s.cong = H, z, W, co, r or .045*co, cong; s.hu, s.hl = .10*co, .20*co; s.sau = sau or .75*co; s.cam = cam or .62*co
+    def __init__(s, H, z, W, co, r=None, cong=.10, y0=-3., sau=None, cam=None, he=1., duoi=.8, nhech=1.):
+        s.H, s.z, s.W, s.co, s.r, s.cong = H, z, W, co, r or .045*co, cong; s.hu, s.hl = .10*co*he, .20*co*he; s.sau = sau or .75*co; s.cam = cam or .62*co; s.duoi = duoi; s.nhech = nhech
         # bề mặt trước của mặt: S(x, z) trên lưới
         gx, gz = np.linspace(-1.25*co, 1.25*co, 81), np.linspace(z-1.3*co, z+1.2*co, 81); s.gx, s.gz = gx, gz; ds = np.linspace(y0, 0, 700); Q = np.stack(np.meshgrid(gx, gz, indexing='ij'), -1).reshape(-1, 2); S = np.full(len(Q), np.nan)
         lo, hi = np.full(len(Q), y0), np.full(len(Q), np.nan)
@@ -118,6 +118,7 @@ class Mieng:
         for _ in range(12): m = (a+b)/2; q = H(np.c_[Q[co_, 0], m, Q[co_, 1]]) < 0; b = np.where(q, m, b); a = np.where(q, a, m)
         S[co_] = b; S = S.reshape(81, 81); from scipy.ndimage import distance_transform_edt
         n = np.isnan(S); s.S = S[tuple(distance_transform_edt(n, return_distances=False, return_indices=True))] if n.any() else S
+        from scipy.ndimage import gaussian_filter; s.S = gaussian_filter(np.minimum(s.S, np.nanmin(S)+.75*co), 1.6)      # sau mõm bề mặt lùi đột ngột: làm êm để môi không gãy
         s.goc = dict(W=W, zu=s.hu, zl=-s.hl, gT=0., gP=0., lui=0., day=0., tron=0.); s.kin = dict(s.goc, zu=.42*s.r, zl=-.42*s.r)
 
     def mat(s, x, z):
@@ -128,14 +129,16 @@ class Mieng:
         """Mép môi trên, dưới tại x cho một khẩu hình q; ngoài khoé thì hai mép trùng nhau."""
         u = np.clip(abs(x)/q['W'], 0, 1); e = (1-u**2.4)**(.62-.12*q['tron']); g = np.where(x > 0, q['gT'], q['gP']); duong = s.z+s.cong*s.co*np.clip(abs(x)/s.W, 0, 1.6)**2+g*muot(np.clip(abs(x)/q['W'], 0, 1.35))**1.3
         return duong+q['zu']*e, duong+q['zl']*e
+    def giua(s, x, q): u, l = s.vanh(x, dict(q, zu=0., zl=0.)); return u
 
     def keo(s, v, q, p=None):
         """Dời điểm v từ khẩu hình p (mặc định: lúc nặn) sang q."""
         p = p or s.goc; x, y, z = v.T; ax = abs(x); xa = np.maximum(ax-p['W'], 0); fx = muot(1-xa/(.75*s.co)); gan = muot(1-abs(z-s.z)/(1.1*s.co)); x1 = x+np.sign(x)*(np.minimum(ax, p['W'])/p['W'])*(q['W']-p['W'])*fx*gan
         u0, l0 = s.vanh(x, p); u1, l1 = s.vanh(x1, q); du, dl = (u1-u0)*fx, (l1-l0)*fx; g = np.maximum(u0-l0, 1e-6)
-        tr, du_ = z >= u0, z <= l0; ft = muot(1-(z-u0)/(.36*s.co)); t = np.maximum(l0-z, 0); fd = np.where(t < s.cam*.75, 1-.35*muot(t/(s.cam*.75)), .65*muot(1-(t-s.cam*.75)/(.8*s.co)))
-        z1 = np.where(tr, z+du*ft, np.where(du_, z+dl*fd, z+dl+(du-dl)*(z-l0)/g))
-        truoc = muot(1-(y-s.mat(x, z)-.25*s.co)/(.5*s.co)); dy = (s.mat(x1, z1)-s.mat(x, z))*np.maximum(np.minimum(ft*tr+fd*~tr, fx), 0)*truoc
+        tr, du_ = z >= u0, z <= l0; ft = muot(1-(z-u0)/(.36*s.co)); t = np.maximum(l0-z, 0); ls = (s.giua(x1, q)-s.giua(x, p))*fx      # ls: khoé miệng nhếch lên, trễ xuống; chỉ kéo da sát miệng, không kéo cả hàm
+        hm = (q['zl']-p['zl'])*muot(1.12-(ax/(1.02*s.co))**2*.9); k = muot(t/(.30*s.co)); fd = np.where(t < s.cam*.75, 1-.30*muot(t/(s.cam*.75)), .70*muot(1-(t-s.cam*.75)/(s.duoi*s.co)))      # hm: cả hàm dưới hạ xuống như một khối
+        z1 = np.where(tr, z+du*ft, np.where(du_, z+ls*muot(1-t/(.30*s.co))+((dl-ls)*(1-k)+hm*k)*fd, z+dl+(du-dl)*(z-l0)/g))
+        truoc = muot(1-(y-s.mat(x, z)-.25*s.co)/(.5*s.co)); dy = (s.mat(x1, z1)-s.mat(x, z))*np.maximum(np.minimum(ft*tr+muot(1-t/(.5*s.co))*~tr, fx), 0)*truoc
         r = np.sqrt((x/(1.25*max(q['W'], .3*s.co)))**2+((z-s.z)/(.42*s.co))**2); dy -= q['day']*np.exp(-r**4)*truoc
         ma = np.exp(-(((ax-.72*s.co)/(.26*s.co))**2+((z-s.z-.10*s.co)/(.30*s.co))**2))*truoc; dy -= q['lui']*ma; x1 = x1+np.sign(x)*q['lui']*.6*ma
         z1 = z1+(np.where(x > 0, q['gT'], q['gP']) > 0)*np.maximum(np.where(x > 0, q['gT'], q['gP']), 0)*.45*np.exp(-(((ax-.80*s.co)/(.24*s.co))**2+((z-s.z-.36*s.co)/(.22*s.co))**2))*truoc      # cười thì gò má nhô lên
@@ -144,7 +147,7 @@ class Mieng:
     def hinh(s, **k):
         """Khẩu hình đủ từ các mức 0..1."""
         q = dict(s.kin); W, c = s.W, s.co; g = lambda t: k.get(t, 0.)
-        q['W'] = W*(1+.24*(g('cuoi_T')+g('cuoi_P'))/2-.52*g('tron')+.20*g('be')-.05*g('mo')); q['gT'] = c*(.20*g('cuoi_T')-.17*g('buon_T')); q['gP'] = c*(.20*g('cuoi_P')-.17*g('buon_P'))
+        q['W'] = W*(1+.24*s.nhech*(g('cuoi_T')+g('cuoi_P'))/2-.52*g('tron')+.20*g('be')-.05*g('mo')); q['gT'] = c*(.20*s.nhech*g('cuoi_T')-.17*g('buon_T')); q['gP'] = c*(.20*s.nhech*g('cuoi_P')-.17*g('buon_P'))
         q['zu'] += c*(.13*g('mo')+.075*g('tron')+.03*g('be')+.085*g('rang')-.6*s.r/c*g('mim')); q['zl'] -= c*(.50*g('mo')+.11*g('tron')+.05*g('be')+.095*g('rang')-.6*s.r/c*g('mim')); q['day'] = c*(.12*g('tron')-.03*g('mim')); q['tron'] = g('tron'); q['lui'] = c*.16*g('phong_ma'); return q
 
     def khoet(s, p, d):
@@ -206,15 +209,16 @@ def rang_luoi(t, m, H, mau_rang=(.95, .94, .91), rang_cua=0., duoi_=True, sac=Fa
         F = [(i*n+j, i*n+(j+1) % n, (i+1)*n+(j+1) % n, (i+1)*n+j) for i in range(k-1) for j in range(n)]; F += [list(range(n))[::-1], list(range((k-1)*n, k*n))]; return A(V), F
     v, f = ham(m.z+.012*c, m.z+.22*c, True); khoa = {}; t.luoi('rang_tren', v, f, mau_rang, 'rang', *t.cung(v, 'dau'), 'dau')
     if rang_cua:      # hai răng cửa to (thỏ, sóc)
-        y = m.mat(A([0.]), A([m.z]))[0]+lui*.55; ds = [hop((sg*.058*c, y, m.z-.5*rang_cua*c+.03*c), (.105*c, .05*c, (rang_cua+.12)*c), .028*c) for sg in (-1, 1)]; v, f, _ = noi(ds); t.luoi('rang_cua', v, f, mau_rang, 'rang', *t.cung(v, 'dau'), 'dau')
+        y = m.mat(A([0.]), A([m.z]))[0]-.012*c; ds = [hop((sg*.058*c, y, m.z-.5*rang_cua*c+.03*c), (.105*c, .05*c, (rang_cua+.02)*c), .028*c) for sg in (-1, 1)]; v, f, _ = noi(ds); t.luoi('rang_cua', v, f, mau_rang, 'rang', *t.cung(v, 'dau'), 'dau')
     if sac:
         ds = []
         for x in (-.72, .72): x *= m.W; y = m.mat(A([x]), A([m.z]))[0]+lui*.6; g = tien([(.035*c, .06*c), (.034*c, 0), (.02*c, -.06*c), (0, -.11*c)], 10, 'z'); ds.append((g[0]+A((x, y, m.z)), [q[::-1] for q in g[1]]))
         v, f, _ = noi(ds); t.luoi('nanh', v, f, mau_rang, 'rang', *t.cung(v, 'dau'), 'dau')
-    ha = lambda v, k=1.: {'mo': np.tile((0, .10*c, -.30*c*k), (len(v), 1)), 'tron': np.tile((0, .02*c, -.10*c), (len(v), 1)), 'be': np.tile((0, 0, -.05*c), (len(v), 1)), 'rang': np.tile((0, 0, -.03*c), (len(v), 1))}
+    def ha(v):      # răng dưới, lưỡi bám theo mép môi dưới ở mọi khẩu hình nên không lòi ra khỏi cằm
+        x = np.clip(v[:, 0], -.75*m.W, .75*m.W); g = np.stack([x, m.mat(x, 0*x+m.z)+.3*m.r, m.vanh(x, m.goc)[1]-1e-4], 1); a = m.keo(g, m.hinh()); return {k: (m.keo(g, m.hinh(**{k: 1.}))-a)*(.75, 1, .92) for k in ('mo', 'tron', 'be', 'rang', 'cuoi_T', 'cuoi_P', 'buon_T', 'buon_P')}
     if duoi_: v, f = ham(m.z-.17*c, m.z-.012*c, False); t.luoi('rang_duoi', v, f, mau_rang, 'rang', *t.cung(v, 'dau'), 'dau', ha(v))
-    y = m.mat(A([0.]), A([m.z]))[0]; v, f = luoi(lambda p: smin(.05*c, ell(p, (.12*c, y+.42*c, m.z-.15*c), (.2*c, .34*c, .075*c)), ell(p, (-.12*c, y+.42*c, m.z-.15*c), (.2*c, .34*c, .075*c))), (-.4*c, y, m.z-.3*c), (.4*c, y+.85*c, m.z), .022*c, 3)
-    truoc = buoc(y+.6*c, y+.12*c, v[:, 1])[:, None]; k = ha(v); k['mo'] = k['mo']+truoc*A((0, -.06*c, .03*c)); k['luoi'] = truoc*A((0, -.42*c, -.06*c))-truoc**3*A((0, 0, .16*c)); t.luoi('luoi', v, f, (.72, .13, .16), 'luoi', *t.cung(v, 'dau'), 'dau', k)
+    y = m.mat(A([0.]), A([m.z]))[0]; v, f = luoi(lambda p: smin(.05*c, ell(p, (.09*c, y+.56*c, m.z-.11*c), (.17*c, .34*c, .06*c)), ell(p, (-.09*c, y+.56*c, m.z-.11*c), (.17*c, .34*c, .06*c))), (-.4*c, y, m.z-.3*c), (.4*c, y+1.0*c, m.z), .022*c, 3)
+    truoc = buoc(y+.75*c, y+.26*c, v[:, 1])[:, None]; k = ha(v); k['mo'] = k['mo']+truoc*A((0, -.06*c, .03*c)); k['luoi'] = truoc*A((0, -.56*c, -.08*c))-truoc**3*A((0, 0, .16*c)); t.luoi('luoi', v, f, (.72, .13, .16), 'luoi', *t.cung(v, 'dau'), 'dau', k)
 
 
 # ───────────────────────── lên Blender ─────────────────────────

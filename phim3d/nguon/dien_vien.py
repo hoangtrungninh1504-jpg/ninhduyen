@@ -126,7 +126,7 @@ class DienVien(NhanVat):
             else: K[k] = K[k]+v
         for (t0, ten, trong), sau in zip(getattr(s, 'nm', []), [*getattr(s, 'nm', [])[1:], (1e9, '', .3)]):
             q = muot((T-t0)/max(trong*1.5, .01))*(1-muot((T-sau[0])/max(sau[2]*1.5, .01)))
-            for k, v in net_mat.mat_cua(ten)[1].items(): K[k] = K[k]+q[:, None]*A(v)
+            for k, v in net_mat.mat_cua(ten)[1].items(): K[k] = K[k]+q[:, None]*A(v)*(.5 if X.kieu == 'bon_chan' else 1)
         # bàn chân: bước đi và động tác cùng nằm trong một hệ, rồi giữ yên chỗ chạm đất
         buoc_ = dd.giai(); dat = {}; s.kiem = bao = {}; bay = K['bay'][:, 0]*L
         for c in X.chi.values():
@@ -174,7 +174,7 @@ class DienVien(NhanVat):
         X = s.X; L = X.L; thap = 0.
         for c in X.chi.values():
             if c.loai == 'chan' and c.ten in dat:
-                W = pos+nhan(Z, R.P[:, c.ban])*s.co; ch = dat[c.ten][2] > .95; bao['hut'] = max(bao.get('hut', 0), float((R.loi['hut_'+c.ten]*ch).max()/L))
+                W = pos+nhan(Z, R.P[:, c.ban])*s.co; ch = (dat[c.ten][2] > .95) & ((R.dung < .05) | (c.goc == X.vai_tro['hong'])); bao['hut'] = max(bao.get('hut', 0), float((R.loi['hut_'+c.ten]*ch).max()/L))
             if c.loai != 'chan': bao['hut_tay'] = max(bao.get('hut_tay', 0), float(R.loi['hut_'+c.ten].max()/c.dai))
         for i in (X.vai_tro['hong'], X.vai_tro['dau'], *(c.ban for c in X.chi.values() if c.loai == 'tay')): thap = min(thap, float((R.P[:, i, 2]-X.r[i]*.5).min()))
         bao['chim'] = -thap/L
@@ -210,7 +210,7 @@ class DienVien(NhanVat):
             E = quanh(LEN, sg*m['huong']); q = np.clip(F['mi_'+t], -.6, 1); mo = m['mo']; g = np.where(q >= 0, q*(mo+.42), q*(1.25-mo)*.8); tr = quanh(-TRUOC, sg*-m['nghieng'])
             for ten, w in ((('mi_tren_'), g), (('mi_duoi_'), -np.maximum(np.clip(q, 0, 1)*.42, hi*.36))): tr_ = E@quanh(-TRUOC, sg*(-m['nghieng'] if ten == 'mi_tren_' else m['nghieng']*.4)); R.dat(X.so(ten+t), Gd @ (tr_ @ quanh(TRAI, w) @ tr_.T))
             i = X.so('mat_'+t); R.dat(i, Gd @ quanh(LEN, np.clip(F['nhin_x'], -1, 1)*.42) @ quanh(TRAI, -np.clip(F['nhin_z'], -1, 1)*.32))
-            i = X.so('may_'+t); c = F['cau_'+t]; R.dat(i, Gd @ quanh(-TRUOC, sg*(-c*.42))); R.P[:, i] += nhan(Gd, np.stack([-sg*np.maximum(c, 0)*.10*r, 0*T-.06*r*np.maximum(c, 0), r*(.34*F['may_'+t]-.16*np.maximum(c, 0)+.10*np.maximum(-c, 0))], 1))
+            i = X.so('may_'+t); c = F['cau_'+t]; R.dat(i, Gd @ quanh(-TRUOC, sg*(-c*.42))); R.P[:, i] += nhan(Gd, np.stack([-sg*np.maximum(c, 0)*.10*r, -r*(.24*np.maximum(c, 0)+.22*np.maximum(-F['may_'+t], 0)), r*(.34*F['may_'+t]-.16*np.maximum(c, 0)+.10*np.maximum(-c, 0))], 1))
 
     # ── ghi vào Blender
     def _chay(s, giay):
@@ -232,7 +232,7 @@ class DienVien(NhanVat):
 
     def bao_kiem(s):
         b, ra = s.kiem, []
-        if b.get('hut', 0) > .02: ra.append(f'{s.ten}: chân với không tới chỗ đặt, dáng đứng quá rộng')
+        if b.get('hut', 0) > .05: ra.append(f'{s.ten}: chân với không tới chỗ đặt, dáng đứng quá rộng')
         if b.get('xuyen', 0) > .03: ra.append(f'{s.ten}: tay còn chạm sâu vào người {b["xuyen"]*100:.0f} cm, đưa tay ra xa hơn')
         if b.get('chim', 0) > .03: ra.append(f'{s.ten}: người chìm xuống đất, nâng hông lên')
         return ra

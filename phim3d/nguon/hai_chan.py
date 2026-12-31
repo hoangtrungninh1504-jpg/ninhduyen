@@ -57,7 +57,7 @@ def ban_tay(t, X, mau, vl='da', h=None, mong=None, long_mau=None, gang=0.):
     """Hai bàn tay tròn trịa, ngón thật. mong: màu móng (thú). gang: dày thêm (găng)."""
     bt = X.do['ban_tay']; h = h or bt/26; c = X.chi['tay_T']; C, u, n, f = X.D[c.ban], chuan(X.C[c.ban]-X.D[c.ban]), X.long0['T'], TRUOC; R = np.stack([u, f, n], 1); dc = X.r[c.duoi]*.74
     lk = [(X.ten[b], X.D[b], X.C[b], X.r[b]+gang) for ds in c.ngon for b in ds]
-    def long_(p): q = (p-(C+u*bt*.30))@R; return smin(.10*bt, ell(q, (0, 0, 0), (.33*bt+gang, .275*bt+gang, .155*bt+gang)), cap(p, C-u*bt*.1, C+u*bt*.18, dc*1.02+gang, .19*bt+gang))
+    def long_(p): q = (p-(C+u*bt*.30))@R; return smin(.07*bt, ell(q, (0, 0, 0), (.33*bt+gang, .275*bt+gang, .155*bt+gang)), cap(p, C-u*bt*.1, C+u*bt*.18, dc*1.004+gang, .19*bt+gang))
     ngon = [(b, (lambda p, a=a, e=e, r=r, k=k: cap(p, a-(e-a)*(.35 if k % 2 == 0 else 0), e-chuan(e-a)*r*.6*(k % 2), r*1.02, r*.95))) for k, (b, a, e, r) in enumerate(lk)]
     def F(p):
         d = long_(p)
@@ -109,10 +109,10 @@ def doi_mat(t, X, H, mi_mau, iris, may_mau=None, may_day=.17, may_dai=1., **kw):
 
 def ho_mat(X, H):
     """Đầu có hốc mắt."""
-    m = X.mat; return lambda p: np.maximum(H(p), m['r']*1.03-np.linalg.norm(doi(p)-m['c'], axis=1))
+    m = X.mat; return lambda p: np.maximum(H(p), m['r']*.955-np.linalg.norm(doi(p)-m['c'], axis=1))
 
 
-def dau_mieng(t, X, H, mieng, mau, moi, hop, h, vl='da', nang=None, long=None, ten='mat_da', moi_dam=1.):
+def dau_mieng(t, X, H, mieng, mau, moi, hop, h, vl='da', nang=None, long=None, ten='mat_da', moi_dam=1., vung=()):
     """Da đầu có hốc mắt, miệng, cùng mọi khẩu hình. mau: hàm màu da; moi: màu môi."""
-    G = ho_mat(X, H); v, tg = luoi(lambda p: mieng.khoet(p, G(p)), *hop, h, 3); m = mau(v) if callable(mau) else np.tile(A(mau, float), (len(v), 1)); a = mieng.la_moi(v)[:, None]*moi_dam; m = m+(A(moi)-m)*a; a = mieng.trong_mieng(v)[:, None]; m = m+(A((.20, .018, .03))-m)*a
-    v0, khoa = mieng.khoa(v); i, w = nang(v) if nang else t.cung(v, 'dau'); L = long(v, mieng) if long else None; d = t.luoi(ten, v0, tg, lambda _: m, vl, i, w, 'dau', khoa, L); d['sang_min'] = .62*(1-a[:, 0]); return d
+    G = ho_mat(X, H); v, tg = luoi(lambda p: mieng.khoet(p, G(p)), *hop, h, 3); v, tg, mm = cat_vung(v, tg, vung) if vung else (v, tg, None); m = mau(v) if callable(mau) else np.tile(A(mau, float), (len(v), 1)); a = mieng.la_moi(v)[:, None]*moi_dam; m = m+(A(moi)-m)*a; a = mieng.trong_mieng(v)[:, None]; m = m+(A((.20, .018, .03))-m)*a
+    v0, khoa = mieng.khoa(v); i, w = nang(v) if nang else t.cung(v, 'dau'); L = long(v, mieng) if long else None; d = t.luoi(ten, v0, tg, lambda _: m, vl, i, w, 'dau', khoa, L); d['mau_mat'] = mm; d['sang_min'] = .62*(1-a[:, 0]); return d
