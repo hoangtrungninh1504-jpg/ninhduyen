@@ -12,7 +12,7 @@
 import sys, os
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from chung import *
-import unicodedata, subprocess, shutil, zlib
+import unicodedata, subprocess, shutil, zlib, chung
 
 THU_TEN = ('ho', 'soi', 'te', 'sau')
 CAM_XUC = {   # may, cuoi, nham_mat
@@ -25,6 +25,11 @@ NGUYEN_AM = dict(a=(.75, 0), e=(.45, 0), i=(.22, 0), y=(.22, 0), o=(.50, .75), u
 KHUNG_GIAY = 24
 THU_MUC_CANH = None      # ve.py đặt: thư mục chứa canh.py, để tìm file tiếng theo đường dẫn tương đối
 CHAY = ('quang_duong', 'lai', 'nhun', 'nghieng', 'chui')   # nút do máy tự tính khi xe chạy
+
+
+def render(tep, *a, **k):
+    """Blender coi { } trong đường dẫn là biến, nên nhân đôi để thư mục nào cũng ghi được."""
+    chung.render(str(tep).replace('{', '{{').replace('}', '}}'), *a, **k)
 
 
 def canh_bao(loi): print('CẢNH BÁO:', loi, file=sys.stderr, flush=True)
@@ -50,7 +55,9 @@ def _tim_tep(tep):
 
 
 def tim_ffmpeg():
-    f = os.environ.get('PHIM_FFMPEG') or shutil.which('ffmpeg')
+    f = os.environ.get('PHIM_FFMPEG')          # file ffmpeg, hoặc thư mục chứa nó
+    if f and os.path.isdir(f): f = shutil.which('ffmpeg', path=f)
+    f = os.path.abspath(f) if f and os.path.isfile(f) else shutil.which('ffmpeg')
     if not f:
         try: import imageio_ffmpeg; f = imageio_ffmpeg.get_ffmpeg_exe()
         except Exception: raise RuntimeError('không tìm thấy ffmpeg, hãy bấm Cài đặt trong app')
@@ -238,7 +245,7 @@ class NhanVat:
 class Phim:
     def __init__(s, boi_canh, giay=4):
         s.giay = _so(giay, 'giay')
-        if s.giay < .1: raise ValueError('giay phải lớn hơn 0')
+        if not .1 <= s.giay <= 300: raise ValueError('giay phải từ 0.1 đến 300')
         canh_moi(); s._xong = False; s.nv = []; s.may = []; s.tieng = []
         c = bo_suu_tap('BOI_CANH')
         if boi_canh == 'rung': import duong_rung as b
@@ -329,11 +336,12 @@ class Phim:
 
 def ghep(thu_muc, mp4, tieng=(), giay=None):
     """Ghép f_0001.png... thành mp4 24 hình/giây; tieng = [(giây bắt đầu, file), ...]"""
-    c = [tim_ffmpeg(), '-y', '-nostdin', '-loglevel', 'error', '-framerate', '24', '-i', os.path.join(thu_muc, 'f_%04d.png')]
-    for _, w in tieng: c += ['-i', w]
+    # chạy ngay trong thư mục hình: đường dẫn có dấu % sẽ làm ffmpeg hiểu nhầm mẫu f_%04d
+    c = [os.path.abspath(tim_ffmpeg()), '-y', '-nostdin', '-loglevel', 'error', '-framerate', '24', '-i', 'f_%04d.png']
+    for _, w in tieng: c += ['-i', os.path.abspath(w)]
     if tieng:
         loc = ''.join(f'[{i+1}:a]adelay={int(t*1000)}:all=1[a{i}];' for i, (t, _) in enumerate(tieng))
         c += ['-filter_complex', loc+''.join(f'[a{i}]' for i in range(len(tieng)))+f'amix=inputs={len(tieng)}:normalize=0[a]', '-map', '0:v', '-map', '[a]']
-    c += ['-c:v', 'libx264', '-crf', '17', '-pix_fmt', 'yuv420p', '-movflags', '+faststart']+(['-t', str(giay)] if giay else [])+[mp4]
-    r = subprocess.run(c, capture_output=True, stdin=subprocess.DEVNULL, **_an())
+    c += ['-c:v', 'libx264', '-crf', '17', '-pix_fmt', 'yuv420p', '-movflags', '+faststart']+(['-t', str(giay)] if giay else [])+[os.path.abspath(mp4)]
+    r = subprocess.run(c, cwd=thu_muc, capture_output=True, stdin=subprocess.DEVNULL, **_an())
     if r.returncode: raise RuntimeError('ghép phim thất bại: '+r.stderr.decode('utf8', 'replace').strip()[-300:])

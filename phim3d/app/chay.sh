@@ -1,6 +1,7 @@
 #!/bin/sh
-# Mở app trên macOS hoặc Linux: sh phim3d/app/chay.sh
+# Mở app trên Linux: sh phim3d/app/chay.sh
 cd "$(dirname "$0")/.." || exit 1
+[ -x bo_chay/node/bin/node ] && PATH="$PWD/bo_chay/node/bin:$PATH"
 if ! command -v node >/dev/null 2>&1; then
   echo "Chưa có Node.js. Tải bản LTS tại https://nodejs.org, cài xong chạy lại tệp này."
   exit 1

@@ -5,7 +5,7 @@ import { createHash } from 'node:crypto';
 import { createReadStream, existsSync, readFileSync, statSync } from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { APP, PHIM3D, caiDat, kiemTra } from './moi_truong.mjs';
+import { APP, PHIM3D, caiDat, kiemTra, moCuaSoClaude } from './moi_truong.mjs';
 import { BOI_CANH, CHAT_LUONG, DAI, NHIEU_NHAT, SaiYeuCau, THU, XE } from './kho.mjs';
 import { HangDoi } from './viec.mjs';
 
@@ -26,7 +26,7 @@ export function duocPhep(h, cong) {
   return !['cross-site', 'same-site'].includes(h['sec-fetch-site']);
 }
 
-export function taoServer({ hang = new HangDoi(), xemMoiTruong = kiemTra, cai = caiDat } = {}) {
+export function taoServer({ hang = new HangDoi(), xemMoiTruong = kiemTra, cai = caiDat, moClaude = moCuaSoClaude } = {}) {
   const caiVao = { chay: false, tien_do: null, loi: null };
   let mt = null, mtDang = null;
   const kiem = () => (mtDang ??= xemMoiTruong().then((r) => (mt = r), (e) => { console.error('Kiểm tra máy lỗi:', e); mt = { muc: [], san: false, loi: 'Không kiểm tra được máy. Đóng app rồi mở lại.' }; }).finally(() => { mtDang = null; }));
@@ -80,6 +80,10 @@ export function taoServer({ hang = new HangDoi(), xemMoiTruong = kiemTra, cai = 
       let d; try { d = JSON.parse(Buffer.concat(khuc).toString('utf8') || '{}'); } catch { return json({ loi: 'JSON không hợp lệ' }, 400); }
       if (url === '/api/viec') return json({ id: hang.tao(d).id }, 201);
       if (url === '/api/kiem-tra') { kiem(); return json(null, 202); }
+      if ((m = /^\/api\/claude\/(cai|dang-nhap)$/.exec(url))) {
+        try { await moClaude(m[1]); } catch (e) { return json({ loi: e.message }, 409); }
+        return json(null, 202);
+      }
       if (url === '/api/cai-dat') {
         if (caiVao.chay) return json({ loi: 'Đang cài rồi' }, 409);
         Object.assign(caiVao, { chay: true, loi: null, tien_do: { buoc: 'Bắt đầu', phan: null } });
@@ -124,7 +128,7 @@ export async function moCong(srv, tu = CONG) {
 
 function moTrinhDuyet(u) {
   if (process.env.NTV_KHONG_MO) return;
-  const [l, ...t] = process.platform === 'win32' ? ['rundll32.exe', 'url.dll,FileProtocolHandler', u] : process.platform === 'darwin' ? ['open', u] : ['xdg-open', u];
+  const [l, ...t] = process.platform === 'win32' ? ['rundll32.exe', 'url.dll,FileProtocolHandler', u] : ['xdg-open', u];
   spawn(l, t, { stdio: 'ignore', detached: true }).on('error', () => {}).unref();
 }
 

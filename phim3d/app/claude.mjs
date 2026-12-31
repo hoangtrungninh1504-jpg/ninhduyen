@@ -26,7 +26,7 @@ export function timClaude({ env = process.env, nen = process.platform, co = exis
   const bienPath = env.PATH ?? env.Path ?? '';
   const thuMuc = bienPath.split(P.delimiter).map((d) => d.replace(/^"|"$/g, '')).filter((d) => d && P.isAbsolute(d));
   thuMuc.push(P.join(nha, '.local', 'bin'), P.join(nha, '.claude', 'local'));
-  if (win) { if (env.APPDATA) thuMuc.push(P.join(env.APPDATA, 'npm')); } else thuMuc.push('/opt/homebrew/bin', '/usr/local/bin');
+  if (win) { if (env.APPDATA) thuMuc.push(P.join(env.APPDATA, 'npm')); } else thuMuc.push('/usr/local/bin');
   for (const d of thuMuc) {
     if (!win) { const f = P.join(d, 'claude'); if (co(f)) return { lenh: f, truoc: [] }; continue; }
     const exe = P.join(d, 'claude.exe'), cmd = P.join(d, 'claude.cmd');
