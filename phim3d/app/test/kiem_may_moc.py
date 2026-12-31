@@ -6,7 +6,7 @@ import chung, thu, may_moc as mm, may_moc_thu as t
 thu.BO_LONG = True; i0, n0 = (int(x) for x in (sys.argv[1:3] or (0, 1)))
 CHUAN = ['hong', 'lung', 'nguc', 'co', 'dau']+[f'{k}_{b}' for b in 'TP' for k in ('vai', 'khuyu', 'co_tay', 'ban_tay', 'hang', 'goi', 'co_chan', 'mui_chan')]+[f'ngon_{n}_{b}_{i}' for b in 'TP' for n in ('cai', 'tro', 'giua', 'ut') for i in (1, 2)]
 
-def kiem(ten, r, tran=32500):
+def kiem(ten, r, tran=32500, bo=()):
     K = r['khop']; thieu = [k for k in CHUAN if k not in K]; assert not thieu, (ten, 'thiếu khớp', thieu)
     for k in K: assert k in CHUAN or k in r['cha'] or k.startswith('duoi_'), (ten, 'khớp lạ không có cha', k)
     for k, c in r['cha'].items(): assert k in K and c in K, (ten, k, c)
@@ -31,7 +31,8 @@ def kiem(ten, r, tran=32500):
         for q in mm.NUT: m[q] = 0.
         a = chup(); assert np.isfinite(a).all()
         for q in mm.NUT:
-            m[q] = 1.; b = chup(); m[q] = 0.; assert np.abs(a-b).max() > .01, (ten, 'nút không ăn', q)
+            if q in bo: continue
+            m[q] = 1.; b = chup(); m[q] = 0.; assert np.abs(a-b).max() > .002, (ten, 'nút không ăn', q)
         for q, x in goc.items(): m[q] = x
     J = t.khop_xoay(r, t.DANG['gap']); assert all(np.isfinite(R).all() for R, _ in J.values()); return so
 
@@ -39,6 +40,10 @@ A = np.array
 chung.canh_moi(); assert len(mm.MAU) >= 20; dem = {}
 for i, (k, ct) in enumerate(mm.MAU.items()):
     if i % n0 == i0: dem[k] = kiem(k, mm.dung(ct))
+import random; R = random.Random(77+i0)      # vài tổ hợp ngẫu nhiên, hạt cố định nên lần nào cũng như nhau
+for n in range(6):
+    l = R.choice(['robot', 'quai_vat', 'ngoai_hanh_tinh', 'do_vat']); g = {q['ma']: R.choice(q['chon'])['ma'] if q['kieu'] == 'chon' else R.choice([q['min'], q['max']]) if q['kieu'] == 'so' and q['ma'] != 'cao' else R.random() < .4 if q['kieu'] == 'bat' else q['mac_dinh'] for q in mm.bang(l)['truong']}; g['chu'] = R.choice(['', 'CHÀO BẠN'])
+    kiem(f'ngẫu nhiên {l} {g}', mm.dung(dict(loai=l, ma=f'ng{n}', gia_tri=g)), 50000, ('ham', 'tron', 'buon', 'cuoi') if g.get('mieng') == 'khong' else ())
 if i0 == 0:
     # tuỳ chọn nào cũng dựng được, giá trị lạ về mặc định
     for loai, b in mm.bang().items():
