@@ -8,10 +8,10 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-const T = path.dirname(fileURLToPath(import.meta.url)), GOC = mkdtempSync(path.join(tmpdir(), 'ntv cover ')), PY = process.env.NTV_PYTHON;
+const T = path.dirname(fileURLToPath(import.meta.url)), GOC = mkdtempSync(path.join(tmpdir(), 'ntv cover '));
 Object.assign(process.env, { NTV_COVER: path.join(GOC, 'cover'), NTV_COVER_CONG_CU: path.join(GOC, 'cc'), NTV_DU_AN: path.join(GOC, 'du_an'), NTV_TU_TAO: path.join(GOC, 'tu_tao'), NTV_KHO_AM: path.join(GOC, 'kho_am'), NTV_KHO_TN: path.join(GOC, 'kho_tn'), NTV_MOI_TRUONG: path.join(GOC, 'mt'), NTV_CLAUDE: path.join(T, 'claude_cover_gia.mjs'), NTV_GOI: path.join(GOC, 'goi.jsonl') });
 const V = await import('../cover_viet.mjs'), { chamDiem, choTrang, docCham, loiSua } = await import('../cover_diem.mjs'), { BoCongCu, TEP, PHAN } = await import('../cover_tai.mjs'), { Cover, chiaGiong, ghepHinh, thamSoSach } = await import('../cover.mjs'), { thamSoXemAnh } = await import('../claude.mjs'), { taoServer, moCong } = await import('../server.mjs');
-const coNumpy = !!PY && spawnSync(PY, ['-c', 'import numpy, scipy, PIL']).status === 0, coFf = spawnSync('ffmpeg', ['-version']).status === 0, can = { skip: coNumpy && coFf ? false : 'cần NTV_PYTHON có numpy, scipy, pillow và ffmpeg' };
+const PY = (await import('../moi_truong.mjs')).pythonMoiTruong(), coNumpy = !!PY && spawnSync(PY, ['-c', 'import numpy, scipy, PIL']).status === 0, coFf = spawnSync('ffmpeg', ['-version']).status === 0, can = { skip: coNumpy && coFf ? false : 'cần NTV_PYTHON có numpy, scipy, pillow và ffmpeg' };
 const mau = path.join(GOC, 'mau'); let srv, u;
 before(async () => { if (coNumpy && coFf) { const r = spawnSync(PY, [path.join(T, 'ci', 'tao_mau_cover.py'), 'ffmpeg', mau]); assert.equal(r.status, 0, String(r.stderr)); } srv = taoServer({ xemMoiTruong: async () => ({ muc: [], san: true }), xemGiong: async () => ({ co: true, ly_do: '' }) }); srv.hang.keTiep = () => {}; u = `http://127.0.0.1:${(await moCong(srv, 24000 + (process.pid % 20000))).cong}`; });
 after(async () => { await srv.cover.tat(); await srv.hang.tat(); srv.close(); srv.closeAllConnections?.(); rmSync(GOC, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }); });
@@ -119,7 +119,7 @@ test('nghe lời: hai người cao độ khác hẳn thì không gộp thành m�
   const ma = `import sys, numpy as np; sys.path.insert(0, ${JSON.stringify(path.dirname(T))}); import cover_ai as c
 hz = 16000; t = np.arange(hz)/hz; g = lambda f: sum(np.sin(2*np.pi*f*k*t)/k for k in range(1, 6)).astype(np.float32)*.2; im = np.zeros(int(.4*hz), np.float32)
 for a, b in ((210, 110), (150, 155)): print(len(c._noi_doan(np.concatenate([g(a), im, g(b), im]), [(0, g(a)), (int(1.4*hz), g(b))])))`;
-  const r = spawnSync(process.env.NTV_PYTHON, ['-c', ma], { encoding: 'utf8' }); assert.deepEqual(r.stdout.split('\n').slice(0, 2).map((x) => x.trim()), ['2', '1'], r.stderr);
+  const r = spawnSync(PY, ['-c', ma], { encoding: 'utf8' }); assert.deepEqual(r.stdout.split('\n').slice(0, 2).map((x) => x.trim()), ['2', '1'], r.stderr);
 });
 
 test('công cụ đang tải thì chờ, dừng giữa chừng được; lời kể hiện ra không kèm bảng dựng', async () => {

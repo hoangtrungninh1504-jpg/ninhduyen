@@ -56,6 +56,7 @@ Không cần tải thêm gì cho: chỗ cắt, cỡ và chuyển động máy, t
 
 Trang: `app/web/js/cover.js`, `app/web/css/cover.css`; ô tải trong Cài đặt: `app/web/js/cong_cu.js`. Mọi việc nặng xếp hàng, mỗi lúc một việc (`xep` trong `app/cover.mjs`). Bộ tải: `app/cover_tai.mjs`, `app/cover_bung.py`, cất ở `.moi_truong/cover/`.
 Bước nào đã có tệp thì lần Làm tiếp bỏ qua. Đổi đoạn cover thì phân tích và bản dựng cũ bị bỏ.
+Công cụ đang tải dở thì bước tách tiếng, nghe lời đứng chờ. Mổ lúc chưa có công cụ thì trang có nút Nghe lại (`ngheLai`), nghe xong Claude phân tích lại từ đầu.
 
 ## 4. Quy tắc không được phá
 - Tệp người dùng nạp chỉ ffmpeg được đọc, khóa ở `KHOA`: chỉ tệp trên máy, chỉ hộp đựng video. Mọi bước sau dùng `xem.mp4` do app ghi lại.
@@ -74,3 +75,5 @@ Số cú; giây cắt lệch tối đa 2 khung; cỡ cảnh (đo từ hình th�
 - Nhân vật hiện là thú trên xe và xe biết nói, nên cử chỉ người được đổi sang việc tương đương. Tệp động tác xuất ra để dành cho nhân vật có tay chân.
 - Tiếng động lẫn trong phần nhạc sau khi tách, không tách riêng được.
 - Bắt nhịp dùng cho nhạc có trống rõ; nhạc tự do thì báo không rõ.
+- Hai người nói sát nhau được tách nhờ cao độ giọng khác hẳn và có khoảng lặng chừng 0,4 giây. Sát hơn, hoặc hai giọng cao gần bằng nhau, thì có thể dính thành một câu; người dùng sửa trên trang.
+- Nhánh `claude/ntv-cover-tieng` có bộ nghe khác (`nguon/cover_tieng.py`, nhận thêm tiếng động). Chưa ghép vì cần tải thêm bộ mô hình riêng và chưa đo so với bộ đang dùng.
