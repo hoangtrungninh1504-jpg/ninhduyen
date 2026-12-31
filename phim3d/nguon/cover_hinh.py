@@ -567,7 +567,7 @@ def mau_cua_cu(T, k=5):
     dem = np.bincount(i, minlength=k); ds = []
     for j in np.argsort(-dem):
         if dem[j] >= .03*len(X) and all(np.abs(C[j]-c).max() > 16 for c in ds): ds.append(C[j])
-    M = X.max(1); ba = float(np.where(M > 8, (M-X.min(1))/np.maximum(M, 1), 0).mean()); g = X.mean(0); am = float((g[0]-g[2])/(g.mean()+20)); Y = X@np.array([.299, .587, .114])
+    M = X.max(1); ba = float(np.where(M > 8, (M-X.min(1))/np.maximum(M, 1), 0).mean()); g = X.mean(0); am = float((g[0]-g[2])/(g.mean()+20)); Y = X @ np.array([.299, .587, .114])
     tong = ('ấm' if am > .12 else 'lạnh' if am < -.12 else 'trung tính')+', '+('tối' if Y.mean() < 70 else 'sáng' if Y.mean() > 160 else 'vừa')+', '+('rực' if ba > .5 else 'nhạt' if ba < .2 else 'màu vừa')
     return ['#%02x%02x%02x' % tuple(int(round(v)) for v in c) for c in ds], dict(sang=round(float(Y.mean())/255, 3), tuong_phan=round(float(Y.std())/255, 3), dam=round(ba, 3), am=round(am, 3), tong=tong)
 
