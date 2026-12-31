@@ -13,7 +13,7 @@ import { canTrong } from './o_dia.mjs';
 import { giuThuc } from './giu_thuc.mjs';
 import { BoCongCu, PHAN } from './cover_tai.mjs';
 import { DAI_NHAT, DOC_DUOC, TIENG, VAO, chepBanDung, chiaDoan, chu, docBanDung, docCheDo, docPhanTich, giuEdit, gopLoi, layJson, loiKe, nhacPhanTich, nhacViet, raKichBan, so3, tongMau, vaoKhung, vaoKichBan } from './cover_viet.mjs';
-import { chamDiem, choTrang, loiSua } from './cover_diem.mjs';
+import { chamDiem, choTrang, docCham, loiSua } from './cover_diem.mjs';
 
 export const KHO_COVER = process.env.NTV_COVER || path.join(PHIM3D, 'cover');
 export const MA_CV = /^cv_[a-z0-9]{8}$/, NANG_NHAT = 2 * 1024 ** 3, DAI_VIDEO = 600;
@@ -332,8 +332,8 @@ export class Cover {
         const v = this.phimNay(p); if (!v || !['duyet', 'xong'].includes(v.trang_thai)) continue; const dau = this.dauPhim(v); if (p.da_cham === dau) continue;
         if (v.trang_thai === 'xong' && (this.viec || this.cho.length || this.hang.dang)) continue; // đo phim nặng máy: chờ rảnh
         const pc = this.hang.docPhanCanh(v.id); if (!pc) { p.da_cham = dau; p.diem = undefined; continue; } const canh = docChu(this.hang.d(v.id, 'canh.py')), bd = { ...p.bd, dai: v.dai }; let do_ = null;
-        if (v.trang_thai === 'xong') try { do_ = await this.xep(x.ma, 'do', (th) => this.doPhim(v, th)); } catch (e) { if (e.message === 'Đã dừng.') continue; console.error('Đo phim cover lỗi:', e.message); } // bị nhường chỗ thì lát nữa đo lại
-        if (!this.ds.has(x.ma)) continue; p.diem = { ...chamDiem({ bd, pc, do_, sl: p.sl, canh, edit: !!p.sl }), luc: Date.now(), id: v.id }; if (v.trang_thai === 'xong' && !do_) p.diem.chua_do = true; p.da_cham = dau;
+        if (v.trang_thai === 'xong') try { do_ = await this.xep(x.ma, 'do', (th) => this.doPhim(v, th, x, p)); } catch (e) { if (e.message === 'Đã dừng.') continue; console.error('Đo phim cover lỗi:', e.message); } // bị nhường chỗ thì lát nữa đo lại
+        if (!this.ds.has(x.ma)) continue; p.diem = { ...chamDiem({ bd, pc, do_, sl: p.sl, canh, edit: !!p.sl, them: do_?.them ?? null }), luc: Date.now(), id: v.id }; if (v.trang_thai === 'xong' && !do_) p.diem.chua_do = true; p.da_cham = dau;
         // Còn ở bảng phân cảnh thì sửa rẻ, chưa tốn công vẽ: nhờ Claude sửa ngay, tối đa hai lần, không khá hơn thì thôi. Người dùng đã tự nhờ sửa thì tôn trọng, không kéo về bản cũ.
         const nang = p.diem.muc.some((m) => ['so_cu', 'cat', 'loi', 'chu'].includes(m.ma) && m.lech.length) || p.diem.diem < 80, sua = loiSua(p.diem, bd), cuaApp = v.id === p.id && (v.yeu_cau === undefined || v.yeu_cau === p.yeu_cau_app);
         if (v.trang_thai === 'duyet' && cuaApp && !v.sua_hong && sua && nang && p.sua_lan < SUA_NHIEU && !(p.sua_lan && p.diem.diem <= (p.diem_truoc ?? 0))) { p.diem_truoc = p.diem.diem; p.sua_lan++; try { this.hang.sua(v.id, { yeu_cau: sua }); p.yeu_cau_app = v.yeu_cau; } catch (e) { console.error('Chưa nhờ sửa được:', e.message); } }
@@ -341,9 +341,18 @@ export class Cover {
       }
     } finally { this.dangXem = false; }
   }
-  async doPhim(v, th) {
+  async doPhim(v, th, x, p) {
     const sach = this.hang.d(v.id, 'phim_sach.mp4'), f = existsSync(sach) ? sach : this.hang.d(v.id, 'phim.mp4'), tam = path.join(this.goc, `do_${randomBytes(4).toString('hex')}`); mkdirSync(tam);
-    try { const w = path.join(tam, 't.wav'), r = await this.chayTt(timFfmpeg(), [...KHOA, '-y', '-loglevel', 'error', '-i', f, '-map', '0:a:0', '-ac', '2', '-ar', '44100', '-c:a', 'pcm_s16le', w], th); await this.py('cover_do.py', [timFfmpeg(), f, r.ma === 0 ? w : '-', path.join(tam, 'r.json')], th); return docJson(path.join(tam, 'r.json')); } finally { rmSync(tam, { recursive: true, force: true, maxRetries: 3, retryDelay: 100 }); }
+    try { const w = path.join(tam, 't.wav'), r = await this.chayTt(timFfmpeg(), [...KHOA, '-y', '-loglevel', 'error', '-i', f, '-map', '0:a:0', '-ac', '2', '-ar', '44100', '-c:a', 'pcm_s16le', w], th); await this.py('cover_do.py', [timFfmpeg(), f, r.ma === 0 ? w : '-', path.join(tam, 'r.json')], th); const k = docJson(path.join(tam, 'r.json')); if (k) k.them = await this.chamThem(x, p, f, tam, th); return k; } finally { rmSync(tam, { recursive: true, force: true, maxRetries: 3, retryDelay: 100 }); }
+  }
+  /** So hình với đúng đoạn mẫu đã cover: máy quay, màu, lỗi hoạt ảnh. Hỏng thì bảng điểm chỉ thiếu mấy mục đó. */
+  async chamThem(x, p, phim, tam, th) {
+    const cham = path.join(PHIM3D, 'nguon', 'cover_cham.py'), goc = this.d(x.ma, 'xem.mp4'), edit = !!p.sl; if (!existsSync(cham)) return null;
+    try {
+      const mau = path.join(tam, 'mau.mp4'), coMau = edit && existsSync(goc) && (await this.chayTt(timFfmpeg(), [...KHOA, '-y', '-loglevel', 'error', '-ss', String(p.doan.tu), '-i', goc, '-t', String(p.doan.den - p.doan.tu), '-an', '-c:v', 'libx264', '-preset', 'ultrafast', '-crf', '20', mau], th)).ma === 0;
+      const r = await this.chayTt(pythonMoiTruong(), [cham, phim, tam, ...(coMau ? ['--mau', mau] : []), '--khong_chu'], th, { hanGiay: 600 }); if (r.ma !== 0) { console.error('cover_cham.py:', r.duoi.slice(-3).join(' | ')); return null; }
+      return docCham(docJson(path.join(tam, 'bang_diem.json')), { edit: coMau });
+    } catch (e) { if (th.aborted) throw e; console.error('Chấm thêm trên hình lỗi:', e.message); return null; }
   }
   chamLai(ma) { const x = this.lay(ma), f = this.phimCua(x); if (!f) throw new SaiYeuCau('Chưa có phim để chấm.'); f.p.da_cham = null; this.luu(x); }
   /** Người dùng bấm sửa các chỗ lệch sau khi đã xem phim. */

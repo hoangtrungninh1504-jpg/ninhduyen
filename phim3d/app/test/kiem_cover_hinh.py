@@ -191,7 +191,54 @@ def chu_hien(d):
     for t0, t1, s, x, y, c in chu:
         g = [q for q in ds if abs(q['vi_tri']['y']+q['vi_tri']['cao']/2-y-c*.6) < .06]
         dung += any(abs(q['tu']*24-t0) <= 2 and abs(q['den']*24-t1) <= 2 for q in g)
-    print('   đúng giờ hiện và tắt:', dung, '/ 3', '| tất cả', len(ds)); assert dung == 3 and len(ds) == 3 if co else dung >= 2
+    print('   đúng giờ hiện và tắt:', dung, '/ 3', '| tất cả', len(ds)); gan = sum(any(abs(q['tu']*24-t0) <= 5 and abs(q['den']*24-t1) <= 5 for q in ds) for t0, t1, *_ in chu); assert (dung == 3 and len(ds) == 3) if co else gan >= 2      # không có bộ đọc chữ thì chỉ đo được áng chừng
+
+
+# ───────────────────────── bảng điểm ─────────────────────────
+def tieng_go(tep, giay, luc):
+    """Tệp wav có tiếng gõ ở các giây cho trước trên nền rì rào nhỏ."""
+    if os.path.exists(tep): return tep
+    x = np.random.default_rng(1).normal(0, .004, int(giay*24000))
+    for t in luc: i = int(t*24000); n = min(3600, len(x)-i); k = np.arange(n)/24000; x[i:i+n] += .7*np.exp(-k*30)*np.sin(2*np.pi*180*k)+.2*np.exp(-k*90)*np.random.default_rng(2).normal(0, 1, n)
+    with wave.open(tep, 'wb') as w: w.setparams((1, 2, 24000, 0, 'NONE', '')); w.writeframes((np.clip(x, -1, 1)*32000).astype('<i2').tobytes())
+    return tep
+
+
+@bai
+def bang_diem(d):
+    """Cover giống hệt cách dựng nhưng khác hình thì điểm cao; làm lệch từng thứ thì bảng điểm phải chỉ đúng giây, đúng thứ."""
+    goc = [(3, 1.5, 'yen', 'cat', 0), (7, 1.5, 'phai', 'cat', 0), (11, 2., 'tien', 'hoa', .5), (15, 1.5, 'lui', 'cat', 0), (19, 1.5, 'trai', 'cat', 0), (23, 2., 'yen', 'cat', 0)]
+    khac = [(c[0]+1, *c[1:]) for c in goc]; hong = list(khac); hong[1] = (8, 1.5, 'trai', 'cat', 0); hong[2] = (12, 2.25, 'tien', 'cat', 0); hong[3] = (16, 1.25, 'lui', 'cat', 0)
+    nhip = np.arange(.25, 9.9, .5); a, b = tieng_go(f'{d}/a.wav', 10, nhip), tieng_go(f'{d}/b.wav', 10, nhip+.2); chu = [(40, 80, 'Chào cả nhà', .3, .8, .09)]
+    for ten, cu, t, c in (('mau', goc, a, chu), ('giong', khac, a, chu), ('lech', hong, b, ())):
+        ghi(f'{d}/{ten}.mp4', phim_cu(cu, 24, chu=c)[0], tieng=t)
+    im = lambda **k: None; k1 = C.cham(f'{d}/giong.mp4', f'{d}/k1', mau=f'{d}/mau.mp4', bao_=im); k2 = C.cham(f'{d}/lech.mp4', f'{d}/k2', mau=f'{d}/mau.mp4', bao_=im); k3 = C.cham(f'{d}/mau.mp4', f'{d}/k3', mau=f'{d}/mau.mp4', bao_=im)
+    for k in (k3, k1, k2): print('  ', k['diem_giong'], {t: v['diem'] for t, v in k['muc'].items()}, k['diem_hoat_anh']); [print('     ', l['cau']) for l in k['lech']+k['loi_hoat_anh']]
+    assert k3['diem_giong'] > 99 and not k3['lech']; m = k1['muc']; assert m['nhip_cat']['diem'] == 100 and m['chuyen_canh']['diem'] == 100 and m['may_quay']['diem'] > 90 and m['nhip_tieng']['diem'] > 95 and m['chu']['diem'] > 90
+    co = lambda muc, t: any(l['muc'] == muc and abs(l['tu']-t) < .15 for l in k2['lech']); print('  ', [co(*x) for x in (('nhip_cat', 5), ('may_quay', 1.5), ('chuyen_canh', 3), ('chu', 1.67), ('nhip_tieng', 0))])
+    assert co('nhip_cat', 5) and co('may_quay', 1.5) and co('chuyen_canh', 3) and co('chu', 1.67) and abs(k2['muc']['nhip_tieng']['lech_giay']-.2) < .04; assert k2['diem_giong'] < k1['diem_giong']-15
+    assert not k1['loi_hoat_anh'], k1['loi_hoat_anh']
+
+
+@bai
+def loi_hoat_anh(d):
+    """Phim sạch không được báo lỗi; cấy từng lỗi vào thì phải tìm ra đúng loại, đúng giây."""
+    def sinh(loi):
+        cu = None
+        for f in range(24*12):
+            t = f/24; q = 0 if t < 6 else 1; x = .3+.35*(.5-.5*math.cos(t*1.3)); y = .62+.02*math.sin(t*8); X = .75
+            if loi and f >= 60 and f < 200: x -= .3 if f < 144 else 0      # nhảy chỗ ở khung 60
+            im = khung(4+q*5, x=.05*t if q == 0 else .02*t, nv=[(x, y, .5, (210, 70, 60)), (X+.02*math.sin(t*5), .6+.01*math.sin(t*7), .45, (60, 90, 210))]); a = np.asarray(im).copy()
+            if loi and f in range(170, 186, 2): a[40:150, 60:220] = np.clip(a[40:150, 60:220].astype(int)+60, 0, 255)      # nhấp nháy
+            if loi and (100 <= f < 118 or f in (220, 230)): a = cu      # đứng hình 18 khung; giật ở 220, 230
+            if loi and f == 260: a = np.asarray(khung(9, x=.02*t+.1, nv=[(x, y, .5, (210, 70, 60)), (X, .6, .45, (60, 90, 210))]))      # máy giật một khung
+            cu = a; yield a
+    ghi(f'{d}/sach.mp4', sinh(False)); ghi(f'{d}/loi.mp4', sinh(True)); im = lambda **k: None
+    k = C.cham(f'{d}/sach.mp4', f'{d}/s', bao_=im); print('   sạch:', k['diem_hoat_anh'], [l['cau'] for l in k['loi_hoat_anh']]); q = C.cham(f'{d}/loi.mp4', f'{d}/l', bao_=im)
+    print('   lỗi:', q['diem_hoat_anh']); [print('     ', l['loai'], l['nang'], l['cau']) for l in q['loi_hoat_anh']]
+    co = lambda loai, f: any(l['loai'] == loai and l['tu']-.1 <= f/24 <= l['den']+.1 for l in q['loi_hoat_anh']); assert not k['loi_hoat_anh']
+    for x in (('nhay_cho', 60), ('dung_hinh', 108), ('nhap_nhay', 176), ('giat', 220), ('giat', 230)): assert co(*x), x
+    assert len(q['loi_hoat_anh']) <= 8 and q['diem_hoat_anh'] < 70
 
 
 if __name__ == '__main__':
