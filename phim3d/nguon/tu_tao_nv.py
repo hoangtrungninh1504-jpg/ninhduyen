@@ -158,6 +158,7 @@ class Thu:
         s.hop = (-ngang, min(-3.0, s.mieng['yt']-.45), 1.25), (ngang, 3.5, hi)
         if g['hoa_van'] == 'dom': s._dom()
         # tay: vuốt mềm, móng guốc, ngón ếch, hoặc cánh; lông mày sậm hơn màu quanh mắt
+        s.tay_cho = (1.32, 1.45)      # mặt rộng, má phính: để tay xa hơn cho khỏi chìm vào má
         s.tay = 'canh' if s.mo else 'mang' if g['mat_kieu'] == 'loi' else 'mong' if g['sung'] in ('bo', 'huou', 'cuu', 'de', 'ky_lan') or g['mui'] == 'heo' else 'vuot'
         s.mau_vuot = (.93, .88, .74) if g['rang'] in ('nhon', 'nanh') else None
         nen = s.c3 if g['hoa_van'] in ('vanh_mat', 'mat_na') else s.c1; toi = sum(nen) < .30
@@ -241,7 +242,7 @@ class Thu:
         if k == 'lo':
             x = {'vuong': .24*M, 'det': .13, 'mo_nhon': .10*M, 'mo_vit': .13*M}.get(m, .11); o = (x, -1.42 if s.mo else -4.5, 4.5 if s.mo else zm+.04); q = cham(s.G, (x, s.yf+.42, 4), (0, 0, -1)) if s.mo else cham(s.G, (x, -4.5, zm+.04), (0, 1, 0))
             if q is not None:
-                rr = (.032, .06, .035) if s.mo else (.065, .08, .05); s.lo.append(lambda p: ell(p, q, rr)); toi = tuple(.18*c for c in (s.cm_mui if s.mo else s.c1)); s.vung.append((lambda p: ell(p, q, rr), toi, .012))
+                rr = (.032, .06, .035) if s.mo else (.065, .08, .05); s.lo.append(lambda p: ell(p, q, rr)); toi = tuple(.18*c for c in s.cm_mui); s.vung.append((lambda p: ell(p, q, rr), toi, .012))
 
     # ---- tai
     def _tai(s):

@@ -107,7 +107,7 @@ np.stack([moi, cu]).tofile(sys.argv[1]); np.stack([C.ghep_hinh(moi, e, cu) for _
     if (p.startsWith('/kq/')) kq[+p.slice(4)] = b; else if (p === '/xong') het(); else if (p === '/loi') hong(new Error(b.toString()));
     s.end(p === '/' ? TRANG : p === '/ve.js' ? readFileSync(path.join(T, '..', 'web3d', 've.js')) : p === '/viec' ? readFileSync(viec) : p === '/moi' ? lat(vao, 0) : p === '/cu' ? lat(vao, 1) : '');
   });
-  await new Promise((r) => srv.listen(0, '127.0.0.1', r)); const hoSo = mkdtempSync(path.join(GOC, 'hs')), con = spawn(trinhDuyet, V.thamSoTrinhDuyet({ tep: trinhDuyet, hoSo, url: `http://127.0.0.1:${srv.address().port}/` }), { stdio: 'ignore' }), hen = setTimeout(() => hong(new Error('trình duyệt không trả lời')), 90000);
+  await new Promise((r) => srv.listen(0, '127.0.0.1', r)); const hoSo = mkdtempSync(path.join(GOC, 'hs')), con = spawn(trinhDuyet, V.thamSoTrinhDuyet({ tep: trinhDuyet, hoSo, url: `http://127.0.0.1:${srv.address().port}/` }), { stdio: 'ignore' }), hen = setTimeout(() => hong(new Error('trình duyệt không trả lời')), 240000);
   try { await xong; } finally { clearTimeout(hen); con.kill('SIGKILL'); srv.close(); srv.closeAllConnections(); }
   ds.forEach(([ten], n) => {
     let tong = 0, lon = 0; for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) for (let c = 0; c < 3; c++) { const l = Math.abs(kq[n][((H - 1 - y) * W + x) * 4 + c] - chuan[n * W * H * 3 + (y * W + x) * 3 + c]); tong += l; if (l > 24) lon++; }

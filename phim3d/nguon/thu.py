@@ -317,11 +317,11 @@ def ve_sau(y): return buoc(-.10, 1.15, y)      # 0 ở đầu, 1 ở lưng: ph�
 
 def giu_than(o, root, s):
     """Đầu và thân chung một khối: cả khối quay theo khớp cổ, khoá hình kéo phần lưng về chỗ cũ, cổ vặn êm ở giữa."""
-    n = len(o.data.vertices); v = np.empty(n*3); o.data.vertices.foreach_get('co', v); v = v.reshape(-1, 3); w = ve_sau(v[:, 1]); vd = ve_duoi(v)
+    n = len(o.data.vertices); v = np.empty(n*3); o.data.vertices.foreach_get('co', v); v = v.reshape(-1, 3); that = v+A(o.location); w = ve_sau(that[:, 1]); vd = ve_duoi(that)      # lông mày đặt lệch gốc nên phải tính theo chỗ thật
     if w.max() < .02: return
     if not o.data.shape_keys: o.shape_key_add(name='Goc')
     for t, bt, p in quay_dau(s):
-        k = o.shape_key_add(name=t); k.data.foreach_set('co', (v-KHOA_DAU*w[:, None]*np.cross(TRUC_DAU[t][1], v-CO_DAU)).ravel()); k.slider_min = -2; k.slider_max = 2; lai_theo(k, 'value', None, f'({bt})*{1/KHOA_DAU:g}', root, a=p, b='ham')
+        k = o.shape_key_add(name=t); k.data.foreach_set('co', (v-KHOA_DAU*w[:, None]*np.cross(TRUC_DAU[t][1], that-CO_DAU)).ravel()); k.slider_min = -2; k.slider_max = 2; lai_theo(k, 'value', None, f'({bt})*{1/KHOA_DAU:g}', root, a=p, b='ham')
     if vd.max() > .15:
         k = o.shape_key_add(name='vay'); k.data.foreach_set('co', (v+vd[:, None]*(.34, 0, 0)).ravel()); k.slider_min = -2; k.slider_max = 2; lai_theo(k, 'value', None, VAY.replace('h', hat_vay(root)), root, a='duoi_vay')
 
@@ -351,9 +351,9 @@ def giu_long(o, root, s):
     lai_theo(o, duong(kv), None, VAY.replace('h', hat_vay(root)), root, a='duoi_vay')
     for t, bt, p in quay_dau(s): lai_theo(o, duong(k), TRUC_DAU[t][0], bt, root, a=p, b='ham')
 
-def mieng_long(o, s, mz, root):
+def mieng_long(o, s, mz, root, duoi):
     """Sợi lông quanh miệng đi theo môi: cùng độ dời với bieu_cam, tính ở chân sợi, ghi sẵn thành thuộc tính."""
-    h = o.data; X = np.empty(len(h.points)*3, 'f'); h.position_data.foreach_get('vector', X); X = X.reshape(-1, 4, 3)[:, 0].astype(float); D = lech_mieng(X, s, mz)
+    h = o.data; X = np.empty(len(h.points)*3, 'f'); h.position_data.foreach_get('vector', X); X = X.reshape(-1, 4, 3)[:, 0].astype(float); D = lech_mieng(X, s, mz, duoi)
     for t, d in D.items(): h.attributes.new('lech_'+t, 'FLOAT_VECTOR', 'POINT').data.foreach_set('vector', np.repeat(d, 4, 0).astype('f').ravel())
     g = bpy.data.node_groups.get('MiengLong')
     if not g:
@@ -369,7 +369,7 @@ def mieng_long(o, s, mz, root):
     for t in D:
         k = next(q.identifier for q in g.interface.items_tree if q.name == t)
         if not moi: m[k] = 0.
-        lai_theo(o, f'modifiers["MiengLong"].properties.inputs.{k}.value' if moi else f'modifiers["MiengLong"]["{k}"]', None, NET_MIENG[t][0], root, a=NET_MIENG[t][1])
+        lai_theo(o, f'modifiers["MiengLong"].properties.inputs.{k}.value' if moi else f'modifiers["MiengLong"]["{k}"]', None, NET_MIENG[t][0], root, **NET_MIENG[t][1])
 
 def them_tt(root, ds):
     for k in ds:
@@ -496,7 +496,7 @@ def dung_thu(ten, col, mat_do=1.):
     # biểu cảm: cười, buồn kéo khoé miệng, tròn miệng chụm lại
     s._khoe = tim_khoe(v1, s, mz)
     for o in (dau, hd):
-        vv = np.empty(len(o.data.vertices)*3); o.data.vertices.foreach_get('co', vv); vv = vv.reshape(-1, 3); bieu_cam(o, vv, s, mz, root)
+        vv = np.empty(len(o.data.vertices)*3); o.data.vertices.foreach_get('co', vv); vv = vv.reshape(-1, 3); bieu_cam(o, vv, s, mz, root, o is hd)
     # răng
     rieng_ = hasattr(s, 'xep_rang'); R = s.rang; ngoai = R.get('ngoai', 0)
     ng = vat_lieu('Rang', (.95, .94, .90), .25, phu_bong=.5) if rieng_ else vat_lieu('Nga', (.93, .89, .78), .28, phu_bong=.4); luoi_ = vat_lieu('Luoi', (.62, .10, .12), .32, go=.4, ti_le_go=30, phu_bong=.5)
@@ -525,7 +525,7 @@ def dung_thu(ten, col, mat_do=1.):
         else: rd.append((vv+p-A((0, 0, ho+.10)), g[1]))
     if rieng: rt, rd = s.xep_rang(vien, aa, dd)
     for o in [nhom(T(t_), q_, [ng], c, ch, vi_tri=vt) for t_, q_, ch, vt in (('rang_tren', rt, than, (0, 0, 0)), ('rang_duoi', rd, ham, -kh)) if q_]:
-        vv = np.empty(len(o.data.vertices)*3); o.data.vertices.foreach_get('co', vv); bieu_cam(o, vv.reshape(-1, 3), s, mz, root)
+        vv = np.empty(len(o.data.vertices)*3); o.data.vertices.foreach_get('co', vv); bieu_cam(o, vv.reshape(-1, 3), s, mz, root, o.parent is ham, True)
     y0, y1 = m['yt']+min(.42, .55*(bl-m['yt'])), bl-.1; z0 = m['z']-.13
     L = ong([(0, y1, float(mz(A([[0, y1, 0.]]))[0])-.2), (0, (y0+y1)/2, z0+m['cong']*.35), (0, y0, z0)], np.interp(np.arange(17), [0, 11, 16], [.15, .15, .05]), 16)
     vat_the(T('luoi'), mesh(T('luoi'), (L[0]-A((0, 0, L[0][:, 2].mean())))*(1.6*m.get('luoi', 1.), 1, .55)+A((0, 0, L[0][:, 2].mean()-.03)), L[1], [luoi_]), c, ham, vi_tri=-kh)
@@ -584,7 +584,7 @@ def dung_thu(ten, col, mat_do=1.):
             ghi_long((dau if tn == 'long_dau' else hd).data, v, t, dl)
             if not BO_LONG:
                 o = moc_long(T(tn), v, t, k, dl, int(n*mat_do), vl, c, cha); o.location = vt
-                mieng_long(o, s, mz, root)
+                mieng_long(o, s, mz, root, tn == 'long_ham')
                 if tn == 'long_dau': giu_long(o, root, s)
     # ria
     if kc == 'ho':
@@ -614,23 +614,26 @@ def may_mat(s, c, cha, than, root, sg, ten):
     for a in np.linspace(-.72, .80, 9):
         x, z = x0+r*1.28*sin(a), z0+r*(.30+1.08*cos(a)); k = np.linspace(-3.2, 0., 640); h = s.H(np.stack([0*k+x, k, 0*k+z], 1)); j = np.flatnonzero(h < 0)
         P.append((x, min(k[j[0]] if len(j) else y0, y0+r*.15)-r*(.05+day*.35), z))
-    P = A(P); P[:, 1] = np.convolve(np.pad(P[:, 1], 1, 'edge'), (.25, .5, .25), 'valid'); g = P[4].copy(); v, f = ong(P-g, r*day*np.interp(np.linspace(0, 1, 25), [0, .3, 1], [.75, 1, .30]), 8, chia=3); v = v*(1, 1, 1.)
+    P = A(P); P[:, 1] = np.convolve(np.pad(P[:, 1], 1, 'edge'), (.25, .5, .25), 'valid'); tam, xa = A((x0, y0, z0)), r*(1.06+day*.7)
+    for _ in range(8):      # nửa ngoài kéo về sát da, rồi đẩy ra khỏi mí mắt
+        h = np.maximum(s.H(P)-r*.04, 0)*(np.arange(9) > 2); P -= .6*h[:, None]*np.stack([(s.H(P+e)-s.H(P-e))/.02 for e in np.eye(3)*.01], 1); q = P-tam; l = np.linalg.norm(q, axis=1); P = tam+q*(np.maximum(l, xa)/l)[:, None]
+    g = P[4].copy(); v, f = ong(P-g, r*day*np.interp(np.linspace(0, 1, 25), [0, .3, 1], [.75, 1, .30]), 8, chia=3); v = v*(1, 1, 1.)
     if sg < 0: v, f = v*(-1, 1, 1), [q[::-1] for q in f]
     o = nhom(ten, [(v, f)], [vat_lieu('May_'+s.cm, mau_, .7)], c, than, vi_tri=(sg*g[0], g[1], g[2]))
-    lai_theo(o, 'location', 2, f'{g[2]:.4f}+a*{r*.24:.4f}', root, a='may'); lai_theo(o, 'location', 1, f'{g[1]:.4f}+min(a,0)*{r*.10:.4f}+max(a,0)*{r*.08:.4f}', root, a='may'); lai_theo(o, 'rotation_euler', 1, f'{sg}*(.04+a*.42)', root, a='may')
+    lai_theo(o, 'location', 2, f'{g[2]:.4f}+a*{r*.24:.4f}', root, a='may'); lai_theo(o, 'location', 1, f'{g[1]:.4f}+min(a,0)*{r*.45:.4f}+max(a,0)*{r*.08:.4f}', root, a='may'); lai_theo(o, 'rotation_euler', 1, f'{sg}*(.04+a*.42)', root, a='may')
 
 VAI = A((.70, .22, 2.30))      # khớp vai: tay quay quanh đây khi ngồi lên xe không có vè
 def dung_tay(s, c, root, da, mat_do=1.):
     """Hai chân trước gác lên vè xe bánh lớn. Kiểu: vuot, guoc (móng to của tê, voi), mong (móng guốc), mang (ếch), canh (chim)."""
     k = getattr(s, 'tay', None)
     if not k: return
-    T = lambda x: f'{s.cm}_{x}'; e = rong(T('tay'), c, root, vi_tri=(0, VAI[1], VAI[2])); goc = A((0, VAI[1], VAI[2])); to_ = getattr(s, 'tay_to', 1.); X = 1.15
+    T = lambda x: f'{s.cm}_{x}'; e = rong(T('tay'), c, root, vi_tri=(0, VAI[1], VAI[2])); goc = A((0, VAI[1], VAI[2])); to_ = getattr(s, 'tay_to', 1.); X, KH = getattr(s, 'tay_cho', (1.15, 1.20))      # chỗ đặt bàn tay, khuỷu tay
     ngon = [(X-.16, -1.42), (X, -1.47), (X+.16, -1.42)]
     def H(p0):
-        p = doi(p0); canh = [cap(p, VAI, (1.20, -.36, 2.26), .30*to_, .22*to_), cap(p, (1.20, -.36, 2.26), (X, -1.10, 2.10), .22*to_, .175*to_)]
+        p = doi(p0); canh = [cap(p, VAI, (KH, -.36, 2.26), .30*to_, .22*to_), cap(p, (KH, -.36, 2.26), (X, -1.10, 2.10), .22*to_, .175*to_)]
         if k == 'canh':
             q = (p-A((X, 0, 0)))*(1.7, 1, 1); return smin(.07, cap(q, (-.35, .15, 2.42), (.08, -.80, 2.20), .32, .23), *[cap(q, (.05, -.6+.12*i, 2.30-.10*i), (.10+.05*i, -1.56+.24*i, 2.19-.10*i), .17, .09) for i in range(3)])/1.35
-        if k == 'mang': return smin(.05, cap(p, VAI, (1.24, -.34, 2.22), .24, .15), cap(p, (1.24, -.34, 2.22), (X, -1.08, 2.04), .15, .12), *[smin(.03, cap(p, (X, -1.05, 2.02), (X+d, y, 1.99), .10, .055), ell(p, (X+d*1.06, y-.05, 2.0), (.10, .10, .075))) for d, y in ((-.24, -1.36), (0, -1.48), (.24, -1.36))])
+        if k == 'mang': return smin(.05, cap(p, VAI, (KH, -.34, 2.22), .24, .15), cap(p, (KH, -.34, 2.22), (X, -1.08, 2.04), .15, .12), *[smin(.03, cap(p, (X, -1.05, 2.02), (X+d, y, 1.99), .10, .055), ell(p, (X+d*1.06, y-.05, 2.0), (.10, .10, .075))) for d, y in ((-.24, -1.36), (0, -1.48), (.24, -1.36))])
         if k == 'mong': return smin(.03, smin(.12, *canh, ell(p, (X, -1.18, 2.08), (.19, .20, .15))), *[ell(p, (X+d, -1.36, 2.03), (.105, .19, .125)) for d in (-.095, .095)])
         return smin(.045, smin(.14, *canh, ell(p, (X, -1.20, 2.07), (.26*to_, .26, .15*to_))), *[ell(p, (x, y, 2.035), (.105, .135, .11)) for x, y in ngon])
     v, t = luoi(H, (-1.75, -1.75, 1.75), (1.75, .80, 2.80), .042); m = s.mau_tay(v) if hasattr(s, 'mau_tay') else s.mau(v); m = np.c_[m, np.ones(len(v))]
@@ -647,11 +650,11 @@ def dung_tay(s, c, root, da, mat_do=1.):
         if not BO_LONG: moc_long(T('long_tay'), v-goc, t, m, dl, int(22000*mat_do), vat_lieu('Long_'+s.cm, nham=.55, thuoc_tinh='Mau'), c, e)
 
 def dat_tay(thu, tren_ve):
-    """Trên xe bánh lớn: gác lên vè. Trên xe khác: chống xuống nóc, thu gọn hai bên."""
+    """Trên xe bánh lớn: gác lên vè. Trên xe khác: chống xuống nóc, đưa ra trước mõm."""
     for o in thu.children:
-        if o.name.split('.')[0].endswith('_tay'): o.rotation_euler, o.scale = ((0, 0, 0), (1, 1, 1)) if tren_ve else ((.16, 0, 0), (.74, .82, 1))
+        if o.name.split('.')[0].endswith('_tay'): o.rotation_euler, o.scale = ((0, 0, 0), (1, 1, 1)) if tren_ve else ((.26, 0, 0), (.84, 1.05, 1))
 
-NET_MIENG = {'cuoi': ('max(a,0)', 'cuoi'), 'buon': ('max(-a,0)', 'cuoi'), 'tron': ('a', 'tron')}      # khoá hình: (biểu thức, nút)
+NET_MIENG = {'cuoi': ('max(a,0)', dict(a='cuoi')), 'buon': ('max(-a,0)', dict(a='cuoi')), 'tron': ('a', dict(a='tron')), 'chu_o': ('min(a*b,.5)', dict(a='tron', b='ham'))}      # khoá hình: (biểu thức, nút)
 
 def tim_khoe(v, s, mz):
     """(y môi trước, y khoé, |x| khoé) đo trên da đã dựng."""
@@ -659,8 +662,8 @@ def tim_khoe(v, s, mz):
     if len(q) < 9: return m['yt'], m['ban_le'], min(W, .5)
     yc = float(np.quantile(q[:, 1], .985)); return float(q[:, 1].min()), yc, float(max(.2, np.median(abs(q[q[:, 1] > yc-.10][:, 0]))))
 
-def lech_mieng(v, s, mz):
-    """Độ dời của da, răng, lông cho từng nét miệng; cùng một phép nên không lệch nhau."""
+def lech_mieng(v, s, mz, duoi=False, rang=False):
+    """Độ dời của da, răng, lông cho từng nét miệng; cùng một phép nên không lệch nhau. duoi: nằm trên hàm dưới."""
     m = s.mieng; y = v[:, 1]; ax = abs(v[:, 0]); dau = np.sign(v[:, 0]); z = v[:, 2]-mz(v); O = np.zeros((len(v), 3))
     g = np.exp(-(z/.32)**2)*(y < m['ban_le']+.25); ben = buoc(.15, .62, ax)*buoc(m['ban_le']+.25, m['ban_le']-.25, y)
     cu = O.copy(); cu[:, 2] = g*(.13*ben-.02); cu[:, 0] = dau*g*ben*.06
@@ -670,13 +673,16 @@ def lech_mieng(v, s, mz):
     h = np.maximum(-len_*buoc(.05, .5, u)+.07*(1-u)**2-.30*u**1.5, -.47); rong = np.clip(1.25*abs(h), .30, .60); c = A(s.mat['c']); mat = np.sqrt((ax-c[0])**2+(y-c[1])**2+(v[:, 2]-c[2])**2)/s.mat['r']
     w = np.where(z > 0, np.exp(-(z/rong)**2), np.clip(1+z/.62, 0, 1))*buoc(yc+.45, yc+.02, y)      # phía cằm dồn dần, không đẩy cằm xuống vè
     w = w*buoc(1.12, 1.55, mat); bu = O.copy(); bu[:, 2] = h*w; bu[:, 0] = -dau*.03*w*u
-    return {'cuoi': cu, 'buon': bu, 'tron': tr}
+    # há miệng mà chu môi: hai bên khép lại đúng bằng khe hàm vừa mở, chỉ còn lỗ tròn phía trước; răng rút vào môi
+    q = O.copy(); u = np.clip(np.hypot(np.clip((y-y0)/max(yc-y0, .1), 0, 1), .8*np.clip(ax/xc, 0, 1)), 0, 1); q[:, 2] = .5*m.get('goc', .5)*np.clip(yc-y, 0, 3)*buoc(.22, .68, u)*np.exp(-(z/.32)**2)
+    if rang: q[:, 2] -= 1.6*np.maximum(m['ho']+(z if duoi else -z), 0)
+    return {'cuoi': cu, 'buon': bu, 'tron': tr, 'chu_o': q if duoi else -q}
 
-def bieu_cam(o, v, s, mz, root):
-    """Khoá hình 'cuoi', 'buon', 'tron' cho da, răng, ria."""
+def bieu_cam(o, v, s, mz, root, duoi=False, rang=False):
+    """Khoá hình của NET_MIENG cho da, răng, ria."""
     if not o.data.shape_keys: o.shape_key_add(name='Goc')
-    for t, d in lech_mieng(v, s, mz).items():
-        k = o.shape_key_add(name=t); k.data.foreach_set('co', (v+d).ravel()); lai_theo(k, 'value', None, NET_MIENG[t][0], root, a=NET_MIENG[t][1])
+    for t, d in lech_mieng(v, s, mz, duoi, rang).items():
+        k = o.shape_key_add(name=t); k.data.foreach_set('co', (v+d).ravel()); lai_theo(k, 'value', None, NET_MIENG[t][0], root, **NET_MIENG[t][1])
 
 def tien_rang(h, w, vuong=None):
     if vuong: return hop((0, 0, h/2), (w, w*.6, h), w*.22)

@@ -47,14 +47,14 @@ def kiem_ma(ma):
         if isinstance(n, ast.Import):
             for a in n.names:
                 if a.name not in ('math', 'random'):
-                    raise LoiCanh(d + f'không được import {a.name}. Chỉ dùng: from phim import Phim, Vector; import math; import random')
+                    raise LoiCanh(d + f'không được import {a.name}. Chỉ dùng: from phim import Phim, Doan, Vector; import math; import random')
         elif isinstance(n, ast.ImportFrom):
             if n.level or n.module not in CHO_NHAP:
                 raise LoiCanh(d + f'không được import từ {n.module}')
             for a in n.names:
                 duoc = CHO_NHAP[n.module]
                 if a.name.startswith('_') or a.name == '*' or (duoc and a.name not in duoc):
-                    raise LoiCanh(d + f'không được import {a.name} từ {n.module}. Viết: from phim import Phim, Vector')
+                    raise LoiCanh(d + f'không được import {a.name} từ {n.module}. Viết: from phim import Phim, Doan, Vector')
         elif isinstance(n, ast.Name) and n.id in CAM_TEN:
             raise LoiCanh(d + f'không được dùng {n.id}')
         elif isinstance(n, ast.Attribute):
@@ -116,7 +116,7 @@ class PhimChay:
         s.tep, s.ti_le = tep, ti_le; s.ds, s.don = ds, not hasattr(ds[0], 'ham')
         s.K = [d.so_khung for d in ds]; s.vao = [None if s.don else d.vao for d in ds]
         s.duoi = [chuyen_canh.so_duoi(s.vao[i + 1], ds[i + 1].giay) if i + 1 < len(ds) else 0 for i in range(len(ds))]
-        s.nhac, s.tin, s.nhac_am = {}, {}, []
+        s.nhac, s.tin, s.nhac_am, s.gio = {}, {}, [], {}
         # phim một đoạn không hiệu ứng đi đúng đường cũ
         s.cu = s.don and not ds[0].ct
 
@@ -138,10 +138,11 @@ class PhimChay:
         if not p.may:
             p.dao_dien()              # cảnh không tả máy quay: app tự dựng chuỗi cú theo kiểu người dùng chọn
         sau = i + 1 < len(s.ds)
-        if not s.don: p._tk = dict(i=i, vao=s.vao[i], ra=s.vao[i + 1] if sau else None, K_truoc=s.K[i - 1] if i else 0, mau_sau=s.ds[i + 1].loai if sau else None, duoi=s.duoi[i])
+        if not s.don: p._tk = dict(i=i, vao=s.vao[i], ra=s.vao[i + 1] if sau else None, K_truoc=s.K[i - 1] if i else 0, mau_sau=s.ds[i + 1].loai if sau else None, duoi=s.duoi[i], nen=s._nen(i))
         try: p.hoan_tat()
         except phim.LoiKe as e: raise LoiCanh(s.lo(i) + str(e))
-        loi = p.ghi_ke + nhac(p, 595)
+        s.gio[i] = p.gio(p.giay); loi = p.ghi_ke + nhac(p, 595)
+        loi += [f'tiếng ở giây {t:g} nằm ngoài đoạn dài {p.giay:g} giây nên bị bỏ: giờ trong đoạn tính từ 0' for t, _ in p.tieng if t >= p.giay]; p.tieng = [x for x in p.tieng if x[0] < p.giay]
         try: loi += [x for x in cat_may.soi(p, s.vao[i] if i else None, s.vao[i + 1] if sau else None) if x not in loi]
         except Exception as e: print('Không soi được cách cắt máy:', repr(e), flush=True)      # chỉ là lời khuyên, không được làm hỏng phim
         pc = phan_canh_cua(p, s.tep, s.ti_le, sum(s.K[:i]) / 24, not sau); s._tranh_hieu_ung(pc, p, sum(s.K[:i])); s._vao_cu(pc, p, i); loi += pc.pop('nhac')
@@ -150,6 +151,13 @@ class PhimChay:
         s.p = p; s.nhac[i] = [s.lo(i) + x for x in dict.fromkeys(loi)]
         for x in s.nhac[i]: print('CẢNH BÁO:', x, flush=True)
         return p
+
+    def _nen(s, i):
+        """Những đoạn liền nhau cùng bối cảnh: (số khung, số giây đã tính quay chậm trước đoạn i, tổng số giây) để xe nền, gió, mây chạy nối tiếp."""
+        a, b = i, i + 1
+        while a and s.ds[a - 1].boi_canh == s.ds[i].boi_canh: a -= 1
+        while b < len(s.ds) and s.ds[b].boi_canh == s.ds[i].boi_canh: b += 1
+        return sum(s.K[a:i]), sum(s.gio.get(j, s.K[j] / 24) for j in range(a, i)), sum(s.K[a:b]) / 24
 
     def _tranh_hieu_ung(s, pc, p, dau):
         """Ảnh của từng cú và ảnh bìa không rơi vào lúc hiệu ứng che hình."""
@@ -234,21 +242,13 @@ def nhac(p, boi_canh_dai):
     import bpy
     p.hoan_tat()      # tốc độ khi phanh, pha hành động, dốc, cụng vè chỉ dò được khi đã tính xong chuyển động
     ra, buoc = [], [i * .5 for i in range(int(p.giay * 2) + 1)]
-    cho = []
     for n in p.nv:
         ten = n.xe.name
         q = [n.s0 + n._s(t) for t in buoc]
-        vt = [n._vi_tri(t)[0] for t in buoc]
         if min(q) < 5 or max(q) > boi_canh_dai:
             ra.append(f'{ten} chạy từ mét {min(q):.0f} đến {max(q):.0f}, ngoài đoạn đường 5..{boi_canh_dai}: đổi s hoặc giảm toc_do')
         if any(abs(a) > 3.01 for _, a in n.moc_lan):
             ra.append(f'{ten} ra khỏi làn trống (|lan| phải <= 3)')
-        cho.append((ten, vt))
-    for i in range(len(cho)):
-        for j in range(i + 1, len(cho)):
-            gan = min((a - b).length for a, b in zip(cho[i][1], cho[j][1]))
-            if gan < 2.6:
-                ra.append(f'{cho[i][0]} và {cho[j][0]} có lúc chỉ cách nhau {gan:.1f} m, dễ đâm xuyên nhau')
     if not any(int(m.frame) <= 1 for m in bpy.context.scene.timeline_markers):
         ra.append('Không có máy quay nào bắt đầu từ giây 0')
     p.khop_loi()

@@ -76,7 +76,7 @@ class CuaNhanVat:
     """Các pha hành động. Gọi theo thứ tự nào cũng được, giây t là giây của phim. Thân, bánh, máy quay tự ăn khớp."""
     def _hd(s, loai, t, **k):
         t = _so(t, 'thời điểm')
-        if not 0 <= t < s.p.giay: _bao_loi(s.p, f'pha {loai} của {s.ten} đặt ở giây {t:g}, ngoài phim')
+        if not 0 <= t < s.p.giay: _bao_loi(s.p, f'pha {loai} của {s.ten} đặt ở giây {t:g}, ngoài đoạn dài {s.p.giay:g} giây')
         s.viec_hd.append(dict(loai=loai, t=t, **k)); return t
 
     def tang_toc(s, t, dai=1.6, them=8):
@@ -344,7 +344,7 @@ class CuaPhim:
         if lech is not None: lech = tuple(_so(v, 'lech') for v in lech)
         if mau is not None: mau = tuple(_so(v, 'mau', 0, 1) for v in mau)[:3]
         if len(s._viec_hu) >= 60: raise ValueError('quá nhiều hiệu ứng trong một cảnh (tối đa 60)')
-        if not 0 <= t < s.giay: _bao_loi(s, f"hiệu ứng '{ten}' đặt ở giây {t:g}, ngoài phim")
+        if not 0 <= t < s.giay: _bao_loi(s, f"hiệu ứng '{ten}' đặt ở giây {t:g}, ngoài đoạn dài {s.giay:g} giây")
         s._viec_hu.append(dict(t=t, ten=ten, tai=tai, to=to, dai=dai, lech=lech, mau=mau))
 
     def chu(s, t, loi, dai=None, kieu=None, cho=None, mau=None, to=1, tai=None):
@@ -369,7 +369,7 @@ class CuaPhim:
 
     def cham_lai(s, t, dai=.8, toc=.35):
         """Quay chậm từ giây t trong dai giây của phim: xe, khói, bụi chậm lại còn `toc` lần. Lời nói, nét mặt, máy quay không đổi."""
-        if not 0 <= _so(t, 'thời điểm') < s.giay: _bao_loi(s, f'cham_lai đặt ở giây {t:g}, ngoài phim')
+        if not 0 <= _so(t, 'thời điểm') < s.giay: _bao_loi(s, f'cham_lai đặt ở giây {t:g}, ngoài đoạn dài {s.giay:g} giây')
         s._cham.append((float(t), _so(dai, 'dai', .3, 6), _so(toc, 'toc', .1, 1))); s._cham.sort(); s._bg = None
 
     def mau_sac(s, t, ten, trong=.5):

@@ -48,7 +48,7 @@ def soi(p, vao=None, sang=None):
     for i, c in enumerate(ds):
         a, b = dau[i], dau[i+1]; t = a/FPS
         if b-a < int(NGAN*FPS) and len(ds) > 1: ra.append(f'cú máy từ giây {_g(a)} đến {_g(b)} chỉ {_g(b-a)} giây, quá ngắn để kịp nhìn: kéo dài ít nhất 1.5 giây hoặc bỏ')
-        if c['truot'] and p.ke is None and c['den'] is None and i+1 < len(ds): ra.append(f'cú máy từ giây {_g(a)} có lech2 nhưng thiếu den nên bị cắt khi máy còn đang trượt: ghi den={_g(b)}')
+        if c['truot'] and p.ke is None and (c['den'] is None or c['den'] > b/FPS+.05) and i+1 < len(ds): ra.append(f'cú máy từ giây {_g(a)} có lech2 nhưng thiếu den hoặc den muộn hơn chỗ cắt nên bị cắt khi máy còn đang trượt: ghi den={_g(b)}')
         # khung đầu của cú: phải thấy nhân vật ngay
         v = _nhin(p, c, t); n = _chinh(c, v)
         if n is None or not v[n]['trong']:
@@ -71,8 +71,10 @@ def soi(p, vao=None, sang=None):
         for n, a, b in noi:
             if a+.15 < c/FPS < b-.15: ra.append(f'{n.ten} đang nói dở (giây {a:.1f} đến {b:.1f}) thì bị cắt ở giây {_g(c)}: cắt sau khi nói xong' + (', hoặc cho đoạn dài thêm' if c == K else ''))
     noi_doan = [(t, ct) for t, ct in ((0., vao), (p.giay, sang)) if ct]
-    for t, ct in [x for x in p.ct if 0 < x[0] < p.giay]+noi_doan:
+    if not sau: ra += [f'{n.ten} chưa nói xong khi hết phim (giây {a:.1f} đến {b:.1f}): nói sớm hơn hoặc bớt chữ' for n, a, b in noi if a < p.giay < b-.15]
+    for t, ct in p.ct+noi_doan:
+        mep = t <= 8/FPS or t >= p.giay-8/FPS; dai = ct.trong if mep and (t, ct) not in noi_doan else ct.trong/2      # mở phim, kết phim: cả hiệu ứng nằm ở một phía
         if ct.k in ('den', 'trang', 'tron', 'sao', 'soc', 'son'):
             for n, a, b in noi:
-                if a < t+ct.trong/2 and b > t-ct.trong/2 and not a+.15 < t < b-.15: ra.append(f'hiệu ứng ở giây {t:g} che mất lúc {n.ten} đang nói (giây {a:.1f} đến {b:.1f}): để lời nói cách chỗ chuyển {ct.trong/2:.1f} giây')
+                if a < t+dai and b > t-dai and (mep or not a+.15 < t < b-.15): ra.append(f'hiệu ứng ở giây {t:g} che mất lúc {n.ten} đang nói (giây {a:.1f} đến {b:.1f}): để lời nói cách chỗ chuyển {dai:.1f} giây')
     return ra

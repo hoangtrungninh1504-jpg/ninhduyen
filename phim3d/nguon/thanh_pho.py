@@ -989,7 +989,7 @@ def dan_pho(mb, col, dat, xd):
         d = np.array([math.sin(h), -math.cos(h)])
         if n == 1: mot(p, z, ra + q.uniform(-.6, .6)); return
         for i in range(n):
-            e = (i - (n - 1) / 2) * (.95 if n == 2 else .8); lui = .28 if n == 3 and i == 1 else 0; huong = huong_mat(-d * np.sign(e)) if e else ra
+            e = (i - (n - 1) / 2) * (.95 if n == 2 else .8); lui = -.2 if n == 3 and i == 1 else 0; huong = huong_mat(-d * np.sign(e)) if e else ra
             r = math.remainder(ra - huong, 2 * pi); mot((p[0] + d[0] * e + lui * math.sin(ra + pi), p[1] + d[1] * e - lui * math.cos(ra + pi)), z, huong + r * .42)
     cot = np.array([o.location[:2] for o in col.all_objects if o.name.startswith(('PHO_CotDen', 'PHO_BonHoa', 'PHO_Cay', 'PHO_DenGT', 'PHO_Dua', 'PHO_Ghe')) and not o.name.startswith(('PHO_CayXa', 'PHO_CayLum'))])
     trong = lambda p, r: np.hypot(cot[:, 0] - p[0], cot[:, 1] - p[1]).min() > r
@@ -997,7 +997,7 @@ def dan_pho(mb, col, dat, xd):
         s = 7. if g > 0 else 13.
         while s < 594:
             if CAU0 - 8 < s < CAU1 + 8 or 78 < s < 102 or 163 < s < 176 or 284 < s < 352 or (g > 0 and 164 < s < 352): s += 4; continue
-            t = g * (8.35 if s < 405 else 9.2); p = P(s, t); h = duong(s)[1]; n = (1, 2, 1, 3, 2)[dem % 5]
+            t = g * (8.28 if s < 405 else 9.2); p = P(s, t); h = duong(s)[1]; n = (1, 2, 1, 3, 2)[dem % 5]
             if mb.lay(p.x, p.y) < 2. or min(mb.lay(*P(s + a, t)[:2]) for a in (-2, 2)) < 1.6 or not trong(p, 1.35 if n < 3 else 1.6): s += .8; continue
             nhom((p.x, p.y), CAO_VIA, h, n, h - g * pi / 2); s += q.uniform(13, 21)
     for i in range(9):       # dạo quanh đài phun
@@ -1010,7 +1010,7 @@ def dan_pho(mb, col, dat, xd):
         o = dat(me, (*p, 0.), huong_mat((p2 - p) / np.linalg.norm(p2 - p)), mau); ds.append(dict(ten=o.name, v=v, diem=[[round(float(a), 2) for a in w] for w in D]))
     xc = [m.copy() for m in xe]
     for m, k in zip(xc, (0, 1, 2)): m.name = f'XeChay{k}'; m['NTV_DONG'] = 'xe'
-    dl = np.array([P(s, 14.6)[:2] for s in np.arange(282, 177, -3.)])
+    dl = np.array([P(s, 14.6)[:2] for s in np.arange(264, 177, -3.)])
     for i, (u, m) in enumerate(((.2, 'vang'), (.52, 'bac_ha'), (.82, 'san_ho'))): xe_chay(xc[i], dl, u, MAU[m], 7.5)
     n = 0
     for l, khu, D in mb.duong_phu:      # nhánh phố phụ sát đường chính, đi bên phải tim đường
@@ -1018,7 +1018,7 @@ def dan_pho(mb, col, dat, xd):
         if n >= 3 or tim.min() > 30 or g.sum() < 9 or khu != 'A' or l != 'n': continue
         i = np.nonzero(g)[0]; i = max(np.split(i, np.nonzero(np.diff(i) > 1)[0] + 1), key=len)      # chỉ lấy một phía, không băng qua đường chính
         if len(i) < 6: continue
-        D = D[i]; D = D if n % 2 == 0 else D[::-1]; d = (D[-1] - D[0]) / np.linalg.norm(D[-1] - D[0]); D = D + np.array([d[1], -d[0]]) * 1.2; xe_chay(xc[(n + 1) % 3], D, (.3, .75, .5)[n], MAU[('troi', 'hong', 'la')[n]], 6.); n += 1
+        D = D[i]; D = D if n % 2 == 0 else D[::-1]; d = (D[-1] - D[0]) / np.linalg.norm(D[-1] - D[0]); D = D + np.array([d[1], -d[0]]) * .85; xe_chay(xc[(n + 1) % 3], D, (.3, .75, .5)[n], MAU[('troi', 'hong', 'la')[n]], 6.); n += 1
     bpy.context.scene.world['NTV_XE_CHAY'] = json.dumps(ds)
 
 
