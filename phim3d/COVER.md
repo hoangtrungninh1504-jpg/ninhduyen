@@ -65,9 +65,13 @@ Công cụ đang tải dở thì bước tách tiếng, nghe lời đứng chờ
 - Video của người khác: `chepBanDung` so tên phim, chuyện, lời từng câu, chữ trên hình với mọi lời của cả video, gồm bản máy nghe được chưa ai sửa (`loi_nghe.json`). Giống quá thì Claude viết lại, vẫn giống thì bỏ. Lúc làm phim kiểm lại lần nữa, vì người dùng có thể đổi câu trả lời video của ai. Không cho dùng tiếng gốc, nhạc gốc. So câu chỉ bắt được chép chữ, không bắt được chép ý.
 - Không có đường nào nhân bản giọng. Supertonic dùng 10 giọng có sẵn.
 
+## Sửa lời máy nghe
+Bộ nghe hay sai chữ tiếng Việt, nhất là khi có nhạc nền. App xử lý ba lớp: `_gon_chu` bỏ nhãn tiếng động và vòng lặp; `BIA` nhận câu bịa quen thuộc (xin đăng ký kênh, cảm ơn đã xem), nghe lại bằng bản tiếng kia, vẫn vậy thì bỏ; rồi Claude nhìn hình đúng lúc từng câu (`ghepAnhLoi`) và sửa theo phụ đề. Câu người dùng đã sửa thì Claude không đụng. Bản nghe được và bản Claude sửa đều giữ trong `loi_nghe.json` để so chống chép.
+Có mấy người nói và ai nói câu nào chỉ là đoán: trang cho đổi tên, thêm, gộp (`suaNguoi`).
+
 ## 5. Bảng điểm đo gì
 Chấm hai lần: trên bảng phân cảnh (trước khi vẽ, lệch thì tự nhờ Claude sửa, tối đa hai lần, và chỉ khi người dùng chưa tự nhờ sửa) và trên phim đã vẽ.
-Số cú; giây cắt lệch tối đa 2 khung; cỡ cảnh (đo từ hình thật của app, thước khá thô nên trung cảnh và cận cảnh không phân biệt chắc); hướng hình trôi; chữ trên hình; lời đúng câu, lệch tối đa 0,25 giây; câu nào cũng nghe được tiếng.
+Mười mục, mục nào không đo được thì bỏ khỏi điểm và ghi rõ. Số cú; giây cắt lệch tối đa 2 khung; cỡ cảnh (đo từ hình thật của app, thước khá thô nên trung cảnh và cận cảnh không phân biệt chắc); hướng hình trôi; chữ trên hình; lời đúng câu, lệch tối đa 0,25 giây; câu nào cũng nghe được tiếng. Phim đã vẽ thì thêm ba mục đo trên hình bằng `nguon/cover_cham.py`: máy quay, tông màu, lỗi hoạt ảnh. Bản dựng không có lời mà phim tự thêm câu nói thì bị trừ.
 Điểm nói phim giống **bản dựng đã duyệt**. Nó không chấm phim hay hay dở, cũng không chấm độ giống về hình.
 
 ## 6. Giới hạn

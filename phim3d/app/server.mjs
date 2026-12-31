@@ -5,7 +5,7 @@ import { pipeline } from 'node:stream';
 import { createHash } from 'node:crypto';
 import { createReadStream, existsSync, readFileSync, statSync } from 'node:fs';
 import path from 'node:path';
-import { APP, PHIM3D, caiDat, datKieuVe, kiemTra, mayNhanh, moCuaSoClaude } from './moi_truong.mjs';
+import { APP, PHIM3D, caiDat, datKieuVe, gioBuoc, kiemTra, mayNhanh, moCuaSoClaude } from './moi_truong.mjs';
 import { MAU } from './mau_san.mjs';
 import { AN, BOI_CANH, CHAT_LUONG, CHUYEN_CANH, DAI, HIEU_UNG, KIEU_QUAY, MODEL, NHIEU_BOI_CANH, NHIEU_NHAT, SaiYeuCau, THU, TI_LE, XE, amGoiTen } from './kho.mjs';
 import { layLogo, luuLogo, tepLogo, xoaLogo } from './hau_ky.mjs';
@@ -184,8 +184,8 @@ export function taoServer({ hang = new HangDoi(), xuong = new Xuong(), am = new 
       }
       if (url === '/api/cai-dat') {
         if (caiVao.chay) return json({ loi: 'Đang cài rồi' }, 409);
-        Object.assign(caiVao, { chay: true, loi: null, tien_do: { buoc: 'Bắt đầu', phan: null } });
-        cai((t) => { caiVao.tien_do = t; }, (t) => { srv.dangCai = t; }).catch((e) => { caiVao.loi = e.message; }).then(kiem).finally(() => { caiVao.chay = false; srv.dangCai = null; });
+        Object.assign(caiVao, { chay: true, loi: null, tien_do: gioBuoc({ buoc: 'Bắt đầu', phan: null }) });
+        cai((t) => { caiVao.tien_do = gioBuoc(t, caiVao.tien_do); }, (t) => { srv.dangCai = t; }).catch((e) => { caiVao.loi = e.message; }).then(kiem).finally(() => { caiVao.chay = false; srv.dangCai = null; });
         return json(null, 202);
       }
       if ((m = /^\/api\/viec\/([a-z0-9]{6,40})\/(huy|lam-lai|doi-ten|xoa|sua|ban-dep|ve|bia|hoan-thien)$/.exec(url))) {
@@ -245,7 +245,6 @@ export async function moCong(srv, tu = CONG) {
 /** Số cửa sổ của app đang mở sẵn ở tiến trình khác; null khi đó là bản cũ chưa biết đếm. */
 const hoiTuXa = (u) => fetch(`${u}/api/mo-app`, { signal: AbortSignal.timeout(2000) }).then((r) => r.json()).catch(() => null);
 const demTuXa = (u) => async () => (await hoiTuXa(u))?.cua_so ?? null;
-const dangTatTuXa = async (cong) => (await hoiTuXa(`http://127.0.0.1:${cong}`))?.dang_tat === true;
 /** Báo cho mo_app.mjs đang chờ ở cửa sổ đen. */
 const baoMo = (x) => new Promise((r) => { if (process.connected) process.send(x, () => { if (process.connected) process.disconnect(); r(); }); else r(); });
 
@@ -258,7 +257,11 @@ if (chayThang(import.meta.url)) {
     const thu = http.createServer(), tha = giuCho(thu, DAU); return { ...await moCong(thu, Number(process.env.NTV_CONG) || CONG), thu, tha };
   };
   let { cong, coSan, thu, tha } = await tim();
-  for (let i = 0; coSan && i < 60 && await dangTatTuXa(cong); i++) { await new Promise((r) => setTimeout(r, 250)); ({ cong, coSan, thu, tha } = await tim()); } // vừa bấm Tắt app rồi mở lại
+  // Vừa bấm Tắt app rồi mở lại: chờ app cũ tắt hẳn. Không trả lời nữa cũng có thể là vừa tắt xong giữa hai câu hỏi, nên dò lại vài lần.
+  for (let i = 0, im = 0; coSan && i < 60; i++) {
+    const m = await hoiTuXa(`http://127.0.0.1:${cong}`); if (m ? !m.dang_tat : ++im > 3) break;
+    await new Promise((r) => setTimeout(r, 250)); ({ cong, coSan, thu, tha } = await tim());
+  }
   const u = `http://127.0.0.1:${cong}`;
   if (coSan) { console.log(`App đang mở sẵn tại ${u}`);
     // Bấm đúp hai lần liền: cửa sổ của lần đầu đang lên (hoặc còn đọc kho phim, chưa trả lời), chờ nó thay vì mở thêm cái nữa.

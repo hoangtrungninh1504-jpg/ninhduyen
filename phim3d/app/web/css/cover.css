@@ -102,3 +102,4 @@
 .cv-ctm{display:grid;place-content:center;justify-items:center;gap:8px;padding:20px;text-align:center;background:var(--san);color:#fff}.cv-ctm .ic{width:48px;height:48px}.cv-ctm p{color:#dbe6ff;max-width:34ch}.cv-hai.mot{grid-template-columns:minmax(0,1fr)}
 .cv-tg.chi-hinh :is(.cv-nhan,.cv-trong){grid-template-rows:24px 60px}.cv-tg.chi-hinh :is(.h-loi,.h-nhac,.h-chu,.cv-nhan span:nth-child(n+3)){display:none}
 .cv-hang.h-hinh img,.cv-kb-anh img,.cv-mo-dai img,.cv-luoi .bia img{object-position:50% 28%}
+.cv-nguoi{margin-top:14px}.cv-nguoi ul{list-style:none;margin:10px 0;padding:0;display:grid;gap:8px}.cv-nguoi li{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}

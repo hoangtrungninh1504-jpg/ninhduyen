@@ -127,6 +127,18 @@ for a, b in ((210, 110), (150, 155)): print(len(c._noi_doan(np.concatenate([g(a)
   const r = spawnSync(PY, ['-c', ma], { encoding: 'utf8' }); assert.deepEqual(r.stdout.split('\n').slice(0, 2).map((x) => x.trim()), ['2', '1'], r.stderr);
 });
 
+test('chữ nghe được: bỏ nhãn tiếng động, vòng lặp giữ một lần, lặp thật thì giữ, câu bịa thì nhận ra', can, () => {
+  const ma = `import sys, json; sys.path.insert(0, ${JSON.stringify(path.dirname(T))}); import cover_ai as c
+v = json.loads(sys.stdin.read()); print(json.dumps([c._gon_chu(x) for x in v] + [bool(c.BIA.search(x)) for x in ('Hãy subscribe cho kênh Ghi', 'Thanks for watching!', 'Bạn xem kênh nào thế?')]))`, vong = 'Từ từ thôi cháu nhé, đường còn dài lắm';
+  const r = spawnSync(PY, ['-c', ma], { encoding: 'utf8', input: JSON.stringify([`${vong} ${vong} ${vong} Từ từ thôi ch`, 'Cứu với, cứu với!', '*music* Đi nào! [nhạc]', 'Ha ha ha ha ha!']), env: { ...process.env, PYTHONUTF8: '1' } });
+  assert.deepEqual(JSON.parse(r.stdout || 'null'), [vong, 'Cứu với, cứu với!', 'Đi nào!', 'Ha ha ha ha ha!', true, true, false], r.stderr);
+});
+
+test('Claude sửa lời theo phụ đề: chỉ nhận câu có thật, bỏ câu viết dài thêm', () => {
+  const loi = [{ tu: 0, den: 1, chu: 'Bác Quýt ơi' }, { tu: 1, den: 2, chu: 'Đi thôi' }], pt = V.docPhanTich({ tom_tat: 'Hổ đuổi theo sói qua phố.', cu: SL.cu.map((c) => ({ so: c.so, co: 'can', vai: [] })), sua_loi: [{ so: 1, chu: 'Bác Buýt ơi' }, { so: 2, chu: 'Một câu rất dài do Claude tự nghĩ ra thêm cho hay hơn' }, { so: 9, chu: 'x' }, null] }, { sl: SL, loi, kho: { nhan_vat: [{ ma: 'ho' }], boi_canh: [{ ma: 'rung' }] } });
+  assert.deepEqual(pt.sua_loi, [{ i: 0, chu: 'Bác Buýt ơi' }]);
+});
+
 test('công cụ đang tải thì chờ, dừng giữa chừng được; lời kể hiện ra không kèm bảng dựng', async () => {
   let xong; const cc = { co: false, coPhan() { return this.co; }, dang: { xong: new Promise((r) => { xong = r; }) } }, th = new AbortController(), v = {}, cho = Cover.prototype.choCongCu.call({ cc }, 'nghe', v, th.signal); assert.match(v.cho, /Đang chờ tải/); xong(); await cho; assert.equal(v.cho, null);
   cc.dang.xong = new Promise(() => {}); const c2 = Cover.prototype.choCongCu.call({ cc }, 'nghe', v, th.signal); th.abort(); await assert.rejects(c2, /Đã dừng/);
@@ -160,6 +172,8 @@ test('video của mình: giữ nguyên lời, dùng tiếng gốc; đổi thành
   await lenh(ma, 'loi', { loi: [{ ...LOI[1], nguoi: 'n2' }] }); x = await lenh(ma, 'viet', chon); assert.deepEqual(x.kich_ban_ct.cu.flatMap((c) => c.loi).map((l) => l.ai), ['gio'], 'bớt câu thì vai không bị lệch'); const b = GUI(x); b.tieu_de = 'Tên mới'; await lenh(ma, 'kich-ban', b); const r = await goi(`/api/cover/${ma}/ve`, {}); assert.equal(r.ma, 201, JSON.stringify(r.j)); const v = srv.hang.lay(r.j.id); assert.deepEqual([v.loi_thoai[0].tep, v.tieu_de], ['giong_1.wav', 'Tên mới']); assert.ok(existsSync(srv.hang.d(v.id, 'giong_1.wav')));
   await goi(`/api/cover/${ma}/viet`, { ...chon, chon: ['kich_ban', 'viet_them'], yeu_cau: 'CHAM' }); await new Promise((q) => setTimeout(q, 200)); x = await lenh(ma, 'cua-toi', { cua_toi: false }); assert.deepEqual([x.kich_ban, x.kich_ban_ct.cu, x.lua_chon.tieng_goc, x.co_giong], ['chua', undefined, false, false]); assert.equal((await goi(`/api/cover/${ma}/ve`, {})).ma, 400);
   const g = await fetch(`${u}/api/cover/${ma}/doan`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{"tu":2,"den":6}' }); assert.equal(g.status, 202); x = await yen(ma); assert.deepEqual([x.trang_thai, x.doan], ['xong', { tu: 2, den: 6 }]); assert.equal((await goi(`/api/cover/${ma}/doan`, { tu: 2, den: 3 })).ma, 400); x = await lenh(ma, 'viet', { chon: ['cach_edit'] }); assert.deepEqual(x.kich_ban_ct.cu.map((c) => c.goc), [2, 3, 4], 'số cú tính theo cả video'); assert.ok(Math.abs(x.kich_ban_ct.cu.reduce((a, c) => a + c.dai, 0) - 4) < .01);
+  x = await lenh(ma, 'nguoi', { viec: 'them', ten: 'Bé Na' }); assert.deepEqual(x.phan_tich.nguoi.map((n) => [n.ma, n.ten]).at(-1), ['n3', 'Bé Na']); await lenh(ma, 'loi', { loi: LOI.map((l) => ({ ...l, nguoi: 'n3' })) }); x = await lenh(ma, 'nguoi', { viec: 'ten', ma: 'n1', ten: 'Cọp' }); assert.equal(x.phan_tich.nguoi[0].ten, 'Cọp');
+  x = await lenh(ma, 'nguoi', { viec: 'gop', ma: 'n3', vao: 'n1' }); assert.equal(x.phan_tich.nguoi.length, 2); assert.ok(x.tieng.loi.every((l) => l.nguoi === 'n1')); for (const d of [{ viec: 'gop', ma: 'n1', vao: 'n1' }, { viec: 'ten', ma: 'n1', ten: ' ' }, { viec: 'ten', ma: '__proto__', ten: 'x' }, {}]) assert.equal((await goi(`/api/cover/${ma}/nguoi`, d)).ma, 400);
   await lenh(ma, 'xoa').catch(() => {}); assert.ok(!existsSync(kho(ma)));
 });
 

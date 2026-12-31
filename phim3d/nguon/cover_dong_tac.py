@@ -15,6 +15,8 @@ import numpy as np
 
 FPS, TOI_DA = 24, 7200
 GOC = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+# Python đóng gói kèm app trên Windows có tệp ._pth nên bỏ qua PYTHONPATH: tự thêm.
+sys.path[:0] = [p for p in os.environ.get('PYTHONPATH', '').split(os.pathsep) if p and p not in sys.path]
 KHO = 'https://storage.googleapis.com/mediapipe-models/'
 # tệp giữ nguyên tên gốc -> (địa chỉ, SHA-256, số byte). Gói .task là zip, app đọc thẳng mạng nằm bên trong.
 TAI = {
