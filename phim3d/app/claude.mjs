@@ -99,6 +99,7 @@ export function docSuKien(dong) {
     else if (f === 'xem_thu.png') buoc = 'Claude đang soi ảnh xem thử';
     else if (f === 'HUONG_DAN_CLAUDE.md' || f === 'DAO_DIEN.md') buoc = 'Claude đang đọc hướng dẫn làm phim';
     else if (f === 'canh.py') buoc = 'Claude đang đọc lại cảnh';
+    else if (/^(am_thanh\.py|tuy_chon_am\.json)$/.test(f)) buoc = 'Claude đang chọn âm thanh';
     else buoc = 'Claude đang xem kho nhân vật và bối cảnh';
   }
   return buoc ? { buoc } : null;

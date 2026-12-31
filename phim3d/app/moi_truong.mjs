@@ -22,6 +22,14 @@ const TEP_MAY_VE = path.join(MOI_TRUONG, 'may_ve.json');
 const TEP_CAI_DAT = path.join(MOI_TRUONG, 'cai_dat.json'), TEP_MAY_NHANH = path.join(MOI_TRUONG, 'may_nhanh.json');
 export const GOI = ['bpy==5.3.1', 'numpy', 'scipy', 'scikit-image', 'pillow'];
 
+// Giọng đọc tiếng Việt: bản đầy đủ có sẵn trong bo_chay/, bản nhẹ tải về .moi_truong/ khi bấm Cài đặt.
+const GIONG_TAI = path.join(MOI_TRUONG, 'giong'), HE_GIONG = WIN ? 'windows' : process.platform === 'linux' && process.arch === 'x64' ? 'linux' : null;
+/** Tệp bộ giọng phải có, dùng chung với giong_noi.py. */
+const GIONG_CAN = (() => { try { const c = JSON.parse(readFileSync(path.join(PHIM3D, 'nguon', 'giong_can.json'), 'utf8')); return [...c[WIN ? 'windows' : 'linux'], ...c.chung]; } catch (e) { console.error('Không đọc được danh sách tệp giọng đọc:', e.message); return null; } })();
+const duGiong = (d) => !!GIONG_CAN && GIONG_CAN.every((t) => { try { return statSync(path.join(d, t)).size > 0; } catch { return false; } });
+/** Thư mục giọng đọc dùng được; thiếu tệp nào cũng coi như chưa có, để nút Cài đặt tải lại. */
+export const thuMucGiong = () => [process.env.NTV_GIONG, path.join(BO_CHAY, 'giong'), GIONG_TAI].find((d) => d && duGiong(d)) ?? null;
+
 export const pythonMoiTruong = () => process.env.NTV_PYTHON || (existsSync(PY_KEM) ? PY_KEM : WIN ? path.join(MOI_TRUONG, 'Scripts', 'python.exe') : path.join(MOI_TRUONG, 'bin', 'python'));
 
 export function mayVe() {
@@ -82,6 +90,7 @@ export function themPath(env, ...thuMuc) {
 export function envDung() {
   const e = themPath(process.env, ...[FF_KEM, CONG_CU].filter((d) => existsSync(d)));
   for (const k of ['PYTHONPATH', 'PYTHONHOME', 'PYTHONSTARTUP']) delete e[k];
+  const g = thuMucGiong(); if (g) e.NTV_GIONG = g;
   return { ...e, PHIM_MAY_VE: mayVe() ?? 'CYCLES', PYTHONUTF8: '1', PYTHONIOENCODING: 'utf-8', PYTHONUNBUFFERED: '1', PYTHONHASHSEED: '0', PYTHONDONTWRITEBYTECODE: '1' };
 }
 
@@ -148,8 +157,10 @@ export async function kiemTra() {
     { ma: 'goi', ten: 'Bộ dựng hình Blender', tot: thieu.length === 0, tuCai: true, chu: thieu.length === 0 ? `Blender ${co.bpy} và các thư viện đã sẵn sàng.` : existsSync(py) ? `Còn thiếu: ${thieu.map((g) => g.split('==')[0]).join(', ')}. Bấm Cài đặt để tải thêm.` : 'Chưa cài. Bấm Cài đặt để tải, khoảng 250 đến 450 MB, chỉ một lần.' },
     { ma: 'ffmpeg', ten: 'Ghép video (ffmpeg)', tot: !!ff, tuCai: true, chu: ff ? 'Đã sẵn sàng.' : 'Chưa có. Bấm Cài đặt để app tải bản dùng riêng.' },
     { ma: 'may_ve', ten: 'Kiểu vẽ', tot: true, chu: chuVe },
+    thuMucGiong() ? { ma: 'giong', ten: 'Giọng đọc tiếng Việt', tot: true, chu: 'Đã sẵn sàng, đọc ngay trên máy này.' }
+      : { ma: 'giong', ten: 'Giọng đọc tiếng Việt', tot: false, tuCai: !!HE_GIONG, chu: HE_GIONG ? 'Chưa có, nhân vật chỉ mấp máy miệng. Bấm Cài đặt để tải, khoảng 85 MB. Không có vẫn làm phim được.' : 'Máy này chưa dùng được giọng đọc. Vẫn làm phim được, nhân vật chỉ mấp máy miệng.' },
   ];
-  return { muc, san: muc.every((m) => m.tot), may, kieu_ve: kieu, ve_nhanh: duocNhanh, card: duocNhanh ? nhanh.may : null, phan_mem: !!nhanh?.phan_mem, win: WIN };
+  return { muc, san: muc.every((m) => m.tot || m.ma === 'giong'), may, kieu_ve: kieu, ve_nhanh: duocNhanh, card: duocNhanh ? nhanh.may : null, phan_mem: !!nhanh?.phan_mem, win: WIN };
 }
 
 /** Cài mọi mục tự cài được. bao({buoc, phan, chu}) để hiện tiến độ; phan 0..1 hoặc null khi không đo được. */
@@ -207,6 +218,11 @@ export async function caiDat(bao, giuViec) {
   if (!mayVe() && (!nhanh || nhanh.loi || kieuVe() === 'ky')) {
     bao({ buoc: 'Thử Blender bằng card đồ họa', phan: null });
     await thuMayVe(goi);
+  }
+  if (!thuMucGiong() && HE_GIONG) {
+    bao({ buoc: 'Tải giọng đọc tiếng Việt', chu: 'Khoảng 85 MB.', phan: null });
+    const r = await goi(py, [path.join(APP, 'tai_giong.py'), HE_GIONG, GIONG_TAI], { env: envDung(), hanGiay: 1800 });
+    if (r.ma !== 0 || !thuMucGiong()) throw loi('Chưa tải được giọng đọc tiếng Việt. App vẫn làm phim được, nhân vật chỉ mấp máy miệng. Kiểm tra mạng rồi bấm Cài đặt lại.', r);
   }
   bao({ buoc: 'Xong', phan: 1 });
 }

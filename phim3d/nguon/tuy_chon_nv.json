@@ -45,7 +45,8 @@
     {"ma": "gam", "ten": "Kiểu xe", "nhom": "Xe bánh lớn", "kieu": "chon", "chon": [{"ma": "ho", "ten": "Cản vuốt, ống xả chùm, vè ngọn lửa"}, {"ma": "soi", "ten": "Cản có dàn đèn, vè kẻ dọc"}, {"ma": "te", "ten": "Lưỡi ủi, ống khói đứng, vè kẻ chéo"}, {"ma": "sau", "ten": "Tời kéo có móc, vè đinh nhọn"}], "mac_dinh": "ho"},
     {"ma": "mau_xe", "ten": "Màu xe", "nhom": "Xe bánh lớn", "kieu": "mau", "mac_dinh": "#2f6fd6"},
     {"ma": "mau_xe2", "ten": "Màu sọc trên xe", "nhom": "Xe bánh lớn", "kieu": "mau", "mac_dinh": "#ffd23f"},
-    {"ma": "mau_mam", "ten": "Màu mâm bánh", "nhom": "Xe bánh lớn", "kieu": "mau", "mac_dinh": "#ff8a1f"}
+    {"ma": "mau_mam", "ten": "Màu mâm bánh", "nhom": "Xe bánh lớn", "kieu": "mau", "mac_dinh": "#ff8a1f"},
+    {"ma": "giong", "ten": "Giọng nói", "nhom": "Giọng nói", "kieu": "chon", "chon": [{"ma": "tu_dong", "ten": "Để app chọn"}, {"ma": "nam", "ten": "Chàng trai"}, {"ma": "nu", "ten": "Cô gái"}, {"ma": "be", "ten": "Em bé"}, {"ma": "ong", "ten": "Ông già"}, {"ma": "ba", "ten": "Bà già"}, {"ma": "khong_lo", "ten": "Khổng lồ, rất trầm"}, {"ma": "ti_hon", "ten": "Tí hon, rất cao"}, {"ma": "ho", "ten": "Gầm gừ như Hổ Vằn Lửa"}, {"ma": "soi", "ten": "Ranh mãnh như Sói Khói"}, {"ma": "sau", "ten": "Thì thào như Sấu Đầm Lầy"}], "mac_dinh": "tu_dong", "ta": "Dùng khi phim bật Giọng đọc"}
    ],
    "mau_san": [
     {"ten": "Gấu nâu", "gia_tri": {"dang_mat": "tron", "rong_mat": 1.0, "ma_phinh": 0.4, "mat_kieu": "thuong", "mat_to": 1.0, "mat_xa": 0.2, "mau_mat": "#8a4b1f", "con_nguoi": "to", "net": "hien", "long_mi": false, "mom": "tron", "mom_dai": 0.3, "mom_to": 1.05, "mieng_rong": 0.4, "mui": "to", "mau_mui": "#2b1a16", "rang": "deu", "ria": false, "tai": "tron", "tai_to": 1.05, "mau_tai": "#c98a6b", "sung": "khong", "sung_to": 1.0, "mau_sung": "#efe0bd", "bom": "khong", "mau_mao": "#7a3f1d", "duoi": "cut", "long": 0.08, "mau_chinh": "#8a5530", "mau_phu": "#e3c199", "hoa_van": "tron", "mau_hoa_van": "#3a2417", "chop": false, "mu": "khong", "kinh": "khong", "khan": "khan", "mau_pk": "#e23b3b", "mau_pk2": "#ffd23f", "gam": "ho", "mau_xe": "#2f6fd6", "mau_xe2": "#ffd23f", "mau_mam": "#ff8a1f"}},
@@ -90,7 +91,8 @@
     {"ma": "noc", "ten": "Đồ trên nóc", "nhom": "Phụ kiện", "kieu": "chon", "chon": [{"ma": "khong", "ten": "Không có"}, {"ma": "hanh_ly", "ten": "Va li hành lý"}, {"ma": "van_luot", "ten": "Ván lướt sóng"}, {"ma": "qua", "ten": "Hộp quà"}, {"ma": "den", "ten": "Dàn đèn ưu tiên"}], "mac_dinh": "khong"},
     {"ma": "co", "ten": "Cờ bay phía sau", "nhom": "Phụ kiện", "kieu": "bat", "mac_dinh": false},
     {"ma": "mau_pk", "ten": "Màu phụ kiện", "nhom": "Phụ kiện", "kieu": "mau", "mac_dinh": "#e23b3b"},
-    {"ma": "mau_pk2", "ten": "Màu phụ kiện thứ hai", "nhom": "Phụ kiện", "kieu": "mau", "mac_dinh": "#ffd23f"}
+    {"ma": "mau_pk2", "ten": "Màu phụ kiện thứ hai", "nhom": "Phụ kiện", "kieu": "mau", "mac_dinh": "#ffd23f"},
+    {"ma": "giong", "ten": "Giọng nói", "nhom": "Giọng nói", "kieu": "chon", "chon": [{"ma": "tu_dong", "ten": "Để app chọn"}, {"ma": "nam", "ten": "Chàng trai"}, {"ma": "nu", "ten": "Cô gái"}, {"ma": "be", "ten": "Em bé"}, {"ma": "ong", "ten": "Ông già"}, {"ma": "ba", "ten": "Bà già"}, {"ma": "khong_lo", "ten": "Khổng lồ, rất trầm"}, {"ma": "ti_hon", "ten": "Tí hon, rất cao"}, {"ma": "ho", "ten": "Gầm gừ như Hổ Vằn Lửa"}, {"ma": "soi", "ten": "Ranh mãnh như Sói Khói"}, {"ma": "sau", "ten": "Thì thào như Sấu Đầm Lầy"}], "mac_dinh": "tu_dong", "ta": "Dùng khi phim bật Giọng đọc"}
    ],
    "mau_san": [
     {"ten": "Buýt đi biển", "gia_tri": {"kieu": "bac_buyt", "banh": "goc", "mau_than": "#23b7c9", "mau_phu": "#fffaf0", "mau_ke": "#ff8a3c", "mau_mieng": "#ffe9c4", "mau_moi": "#ff7a5c", "mau_mam": "#ff8a3c", "mau_mat": "#8a4b1f", "mat_to": 1.0, "net": "vui", "long_mi": false, "may": "thuong", "ria": "khong", "chu": "BIỂN XANH", "mu": "hoa", "tai": "khong", "noc": "van_luot", "co": false, "mau_pk": "#ffd23f", "mau_pk2": "#ff5c6c"}},

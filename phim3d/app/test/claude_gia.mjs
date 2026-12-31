@@ -8,6 +8,9 @@ if (ts[0] === 'auth') { console.log('{"loggedIn": true}'); process.exit(0); }
 let p = ''; for await (const c of process.stdin) p += c;
 if (p.includes('<mo_ta>')) {
   const mo = p.split('<mo_ta>')[1];
+  if (p.includes('NGƯỜI DÙNG TẢ ÂM THANH') && !/LOI|RAC/.test(mo)) {
+    ra({ type: 'result', subtype: 'success', is_error: false, result: mo.includes('GHEP') ? '{"loai":"tu_do","ten":"Đĩa bay","ngan":"moi_truong","gia_tri":{"dai":1.5,"lop":[{"kieu":"sin","f":440,"to":0.5,"la":{"a":{"b":{"c":{"d":1}}}}}]}}' : 'Đây: {"loai":"tieng_dong","ten":"Còi <b>tàu</b>","ngan":"tieng_dong","gia_tri":{"la_lam":1},"loi_nhan":"Chưa có tiếng hát."}' }); process.exit(0);
+  }
   ra({ type: 'result', subtype: 'success', is_error: mo.includes('LOI'), result: mo.includes('LOI') ? 'Not logged in · Please run /login' : mo.includes('RAC') ? 'xin chào' : 'Đây: {"loai":"thu","ten":"Gấu <b>Mật</b>","tinh":"ham ăn","gia_tri":{"la_lam":1},"loi_nhan":"Chưa có cánh."}' }); process.exit(0);
 }
 const viec = /Mã việc: (\S+)/.exec(p)[1], phien = ts.includes('--resume') ? ts[ts.indexOf('--resume') + 1] : '11111111-2222-4333-8444-555555555555';

@@ -1,4 +1,4 @@
-// Thử app thật trên máy CI: node app/test/ci/thu_may.mjs <bpy|khung|phim|nhanh|tu_tao|eevee|chep|mo> [thư mục]
+// Thử app thật trên máy CI: node app/test/ci/thu_may.mjs <bpy|khung|phim|nhanh|tu_tao|am_thanh|eevee|chep|mo> [thư mục]
 // Mọi đường dẫn tính theo chỗ đặt tệp này, nên chạy từ bản chép ở thư mục khác thì thử đúng bản chép đó.
 import { spawn, spawnSync, execFileSync } from 'node:child_process';
 import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs';
@@ -12,9 +12,11 @@ const [buoc, dich] = process.argv.slice(2);
 const TAM = mkdtempSync(path.join(tmpdir(), 'ntv thử '));
 process.env.NTV_DU_AN ??= path.join(TAM, 'du_an');
 process.env.NTV_TU_TAO ??= path.join(TAM, 'tu_tao');
+process.env.NTV_KHO_AM ??= path.join(TAM, 'kho_am');
 process.env.NTV_MOI_TRUONG ??= path.join(TAM, 'moi_truong');
 process.env.NTV_DO_PHAN_GIAI = '320x180x2';
 const DAI = .125, KHUNG = 3;
+if (buoc === 'am_thanh') process.env.NTV_CLAUDE = path.join(CI, 'claude_am.mjs');
 const { pythonMoiTruong, envDung, thuMayVe } = await import('../../moi_truong.mjs');
 
 const hong = (s) => { console.error(`\n===== HỎNG: ${buoc} =====\n${s}\nnode: ${process.execPath}\npython: ${pythonMoiTruong()}\nthư mục app: ${PHIM3D}`); if (process.env.GITHUB_ACTIONS) console.log(`::error title=NTV ${buoc}::${String(s).split('\n').join('%0A')}`); process.exit(1); };
@@ -101,10 +103,49 @@ const VIEC = {
     giu(h.d(v.id, 'bia.png'), 'tu_tao_phim.png'); giu(h.d(v.id, 'phim.mp4'), 'tu_tao_phim.mp4');
     await nhin(h.d(v.id, 'phim.mp4'), 320, 180, 24, 'phim'); console.log(`${v.khung} khung trong ${giay(t0)} giây, ${v.card}`);
   },
+  async am_thanh() {   // tạo âm, nhập mp3, đọc tiếng Việt, rồi làm phim có đủ thứ tiếng qua hàng đợi, vẽ bằng cả hai cách
+    const { thieuNhanh, timFfmpeg } = await import('../../moi_truong.mjs'), { hoi } = await import('../../tien_trinh.mjs'), { KhoAm, docWav, kiemGiong } = await import('../../am_thanh.mjs'), { HangDoi } = await import('../../viec.mjs');
+    const ff = async (...ts) => { const r = await hoi(timFfmpeg(), ['-y', '-nostdin', '-loglevel', 'error', ...ts], { hanGiay: 60 }); if (r.ma !== 0) hong(`ffmpeg: ${r.loi ?? r.duoi.join(' ')}`); };
+    const giay = (t) => ((Date.now() - t) / 1000).toFixed(1), HZ = 48000;
+    /** Trung bình hai kênh ở 48 kHz của phần tiếng trong tệp, kèm đỉnh cao nhất của từng kênh. */
+    const nghe = async (f) => { const tho = path.join(TAM, 'tho.f32'); await ff('-i', f, '-map', '0:a:0', '-ac', '2', '-ar', String(HZ), '-f', 'f32le', tho); const b = readFileSync(tho), n = b.length >> 3, x = new Float32Array(n); x.dinh = 0; for (let i = 0; i < n; i++) { const p = b.readFloatLE(i * 8), q = b.readFloatLE(i * 8 + 4); x[i] = (p + q) / 2; x.dinh = Math.max(x.dinh, Math.abs(p), Math.abs(q)); } return x; };
+    const to = (x, a = 0, b = x.length) => { let t = 0; for (let i = a; i < b; i++) t += x[i] ** 2; return Math.sqrt(t / Math.max(1, b - a)); };
+    /** Biên độ của một tần số trong từng đoạn 20 phần nghìn giây. */
+    const tanSo = (x, f) => { const n = HZ / 50, k = 2 * Math.cos(2 * Math.PI * f / HZ), ra = []; for (let i = 0; i + n <= x.length; i += n) { let a = 0, b = 0; for (let j = 0; j < n; j++) { const w = x[i + j] * (.5 - .5 * Math.cos(2 * Math.PI * j / n)), c = w + k * a - b; b = a; a = c; } ra.push(Math.sqrt(Math.max(0, a * a + b * b - k * a * b)) * 4 / n); } return ra; };
+    const kho = new KhoAm(); let t0 = Date.now();
+    // 1. Tạo âm từ công thức
+    const coi = await kho.luu({ loai: 'tieng_dong', gia_tri: { kieu: 'coi_tau' }, ten: 'Còi tàu của tớ' }).catch((e) => hong(`tạo âm: ${e.stack}`)), x = await nghe(kho.d(coi.ma, 'am.wav'));
+    if (coi.dai < .3 || to(x) < .02) hong(`âm tạo ra không có tiếng: ${coi.dai} giây, ${to(x)}`); console.log(`Tạo "${coi.ten}" ${coi.dai} giây, mất ${giay(t0)} giây`); giu(kho.d(coi.ma, 'am.wav'), 'am_tao.wav');
+    // 2. Nhập tệp mp3 từ ngoài: hai tiếng tít 3300 Hz
+    const mp3 = path.join(TAM, 'Kèn của bé.mp3'); await ff('-f', 'lavfi', '-i', 'sine=frequency=3300:duration=0.4:sample_rate=44100', '-c:a', 'libmp3lame', mp3);
+    const { createReadStream } = await import('node:fs'), ken = await kho.nhap(createReadStream(mp3), { ten: 'Kèn của bé.mp3' }).catch((e) => hong(`nhập mp3: ${e.stack}`)), w = docWav(kho.d(ken.ma, 'am.wav'));
+    if (ken.ten !== 'Kèn của bé' || w.hz !== HZ || w.kenh !== 2 || w.bit !== 16 || Math.abs(ken.dai - .4) > .1) hong(`nhập mp3 sai: ${JSON.stringify([ken, w])}`); console.log(`Nhập "${ken.ten}" ${ken.dai} giây`);
+    // 3. Đọc một câu tiếng Việt
+    const g = await kiemGiong(); if (!g.co) hong(`không có giọng đọc: ${g.ly_do}`);
+    const noi = path.join(TAM, 'câu nói.wav'); t0 = Date.now();
+    python('-c', 'import os, sys; os.environ["NTV_KHO_DEM"] = "tat"; sys.path.insert(0, sys.argv[1]); import giong_noi as g; print("Giọng ở", g._thu_muc(), "\\n", "Đọc", round(g.noi("Chào bé, hôm nay trời đẹp quá!", giong="nu", ra=sys.argv[2]), 2), "giây")', path.join(PHIM3D, 'nguon'), noi);
+    const y = await nghe(noi); if (y.length < HZ || y.length > 5 * HZ || to(y) < .02) hong(`câu đọc không ổn: ${(y.length / HZ).toFixed(2)} giây, ${to(y)}`); console.log(`Đọc câu tiếng Việt mất ${giay(t0)} giây`); giu(noi, 'giong_doc.wav');
+    // 4. Phim qua hàng đợi, đúng đường người dùng đi
+    const h = new HangDoi(), lam = async (kieu, cl) => {
+      process.env.NTV_KIEU_VE = kieu; process.env.NTV_DO_PHAN_GIAI = kieu === 'ky' ? '96x54x1' : cl ?? '320x180x2'; t0 = Date.now();
+      const v = h.tao({ prompt: 'Hổ và Lam Lam chào nhau trong rừng, có nhạc vui, giữa chừng có tiếng Kèn của bé rồi một tiếng chuông lạ.', boi_canh: 'rung', chat_luong: 'nhap', dai: 4, nhan_vat: [{ ten: 'ho' }, { ten: 'lam_lam' }], loi_thoai: [{ ai: 'ho', loi: 'Chào bé Lam Lam!' }, { ai: 'lam_lam', loi: 'Chào bác Hổ ạ!' }], am_thanh: { giong: true, tu_dong: true, chon: [] } });
+      while (!['xong', 'loi'].includes(v.trang_thai)) await new Promise((r) => setTimeout(r, 200));
+      if (v.trang_thai !== 'xong') hong(`${kieu}: ${v.loi}`); if ((v.may === 'NHANH') !== (kieu === 'nhanh')) hong(v.nhac_ve); if (v.nhac_am) hong(v.nhac_am);
+      const f = h.d(v.id, 'phim.mp4'), a = await nghe(f), dai = a.length / HZ, tho = path.join(TAM, 'tho.gray'); await ff('-i', f, '-map', '0:v:0', '-vf', 'scale=16:16', '-pix_fmt', 'gray', '-f', 'rawvideo', tho); const khung = statSync(tho).size / 256;
+      if (khung !== 96 || Math.abs(dai - 4) > .06) hong(`${kieu}: phim có ${khung} khung hình, tiếng dài ${dai.toFixed(3)} giây, cần 96 khung và 4 giây`);
+      // Hai tiếng làm mốc phải nổi lên đúng giây đặt trong cảnh.
+      for (const [ten, f0, luc] of [['Kèn của bé', 3300, 1.62], ['chuông lạ', 5200, 3.55]]) { const m = tanSo(a, f0), dinh = Math.max(...m), dau = m.findIndex((q) => q > dinh * .5) / 50, nen = [...m].sort((p, q) => p - q)[m.length >> 1]; console.log(`${kieu}: ${ten} vang lên ở giây ${dau.toFixed(2)}, cần ${luc}; to gấp ${(dinh / nen).toFixed(0)} lần lúc khác`); if (Math.abs(dau - luc) > .05 || dinh < nen * 8) hong(`${kieu}: ${ten} không đúng chỗ`); }
+      // Lúc nói phải to hơn hẳn lúc chỉ có nhạc và tiếng nền.
+      const l = (p, q) => 20 * Math.log10(to(a, p * HZ | 0, q * HZ | 0)), tong = [[.35, 1.1], [2.25, 3]].map(([p, q]) => l(p, q)), nen = l(1.42, 1.58); console.log(`${kieu}: lúc nói ${tong.map((q) => q.toFixed(1)).join(' và ')} dB, lúc chỉ có nhạc nền ${nen.toFixed(1)} dB`); if (Math.min(...tong) < nen + 3) hong(`${kieu}: lời nói không nổi trên nhạc`);
+      if (a.dinh > .99) hong(`${kieu}: tiếng bị vỡ`);
+      giu(f, `co_tieng_${kieu}.mp4`); console.log(`${kieu}: xong trong ${giay(t0)} giây, đỉnh ${a.dinh.toFixed(2)}, ${f}`); return v;
+    };
+    if (thieuNhanh()) hong(thieuNhanh()); await lam('nhanh', process.env.NTV_THU_CO); await lam('ky');
+  },
   async eevee() { console.log('Kiểu dựng app sẽ chọn trên máy này:', await thuMayVe()); },
   async chep() {   // chép như người dùng giải nén vào thư mục có dấu
     if (!dich) hong('thiếu thư mục đích');
-    await cp(PHIM3D, dich, { recursive: true, filter: (f) => !['du_an', 'tu_tao', '.moi_truong', '__pycache__'].includes(path.basename(f)) });
+    await cp(PHIM3D, dich, { recursive: true, filter: (f) => !['du_an', 'tu_tao', 'kho_am', '.moi_truong', '__pycache__'].includes(path.basename(f)) });
     console.log('Đã chép vào', dich, readdirSync(dich).join(' '));
   },
   async mo() {

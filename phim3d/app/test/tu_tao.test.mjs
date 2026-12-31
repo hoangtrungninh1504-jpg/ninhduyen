@@ -6,7 +6,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const T = path.dirname(fileURLToPath(import.meta.url)), GOC = mkdtempSync(path.join(tmpdir(), 'ntv tu tao '));
-Object.assign(process.env, { NTV_DU_AN: path.join(GOC, 'du_an'), NTV_TU_TAO: path.join(GOC, 'tu_tao'), NTV_MOI_TRUONG: path.join(GOC, 'mt'), NTV_CLAUDE: path.join(T, 'claude_gia.mjs'), NTV_PYTHON: path.join(GOC, 'chua_co'), NTV_KIEU_VE: 'ky' });
+Object.assign(process.env, { NTV_DU_AN: path.join(GOC, 'du_an'), NTV_TU_TAO: path.join(GOC, 'tu_tao'), NTV_KHO_AM: path.join(GOC, 'kho_am'), NTV_MOI_TRUONG: path.join(GOC, 'mt'), NTV_CLAUDE: path.join(T, 'claude_gia.mjs'), NTV_PYTHON: path.join(GOC, 'chua_co'), NTV_KIEU_VE: 'ky' });
 const { BANG, Xuong, canhThu, docCongThuc, docGoiY } = await import('../tu_tao.mjs'), { docYeuCau, loiNhac } = await import('../kho.mjs'), { HangDoi } = await import('../viec.mjs');
 after(() => rmSync(GOC, { recursive: true, force: true }));
 let ve = 0;

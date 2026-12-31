@@ -27,8 +27,8 @@ def tao():
 - Chỉ được import `Phim`, `Vector`, `CAM_XUC` từ `phim`, cùng `math` và `random`. App từ chối mọi import khác, `open`, `exec`, `eval`, `getattr` và thuộc tính bắt đầu bằng dấu gạch dưới.
 - Chỉ viết `canh.py`. Không sửa `nguon/` và `app/`. Không gọi `p.xuat()`, `p.anh()`, `p.hoan_tat()`: app làm việc đó.
 - Không dùng tên hàm, tên nhân vật hay tham số không có trong tài liệu này.
-- Mỗi cảnh một bối cảnh, 24 hình mỗi giây, không có tiếng động sẵn.
-- Mẫu chạy được nằm trong `app/mau/`: `ruot_duoi_rung.py`, `tro_chuyen_pho.py`, `cuoi_xe_noi.py`, `can_canh_noi.py`. Đọc mẫu gần ý người dùng nhất rồi sửa theo.
+- Mỗi cảnh một bối cảnh, 24 hình mỗi giây. Tiếng động, nhạc, giọng đọc: mục 10.
+- Mẫu chạy được nằm trong `app/mau/`: `ruot_duoi_rung.py`, `tro_chuyen_pho.py`, `cuoi_xe_noi.py`, `can_canh_noi.py`, `co_am_thanh.py` (có tiếng động, nhạc, âm tự tạo). Đọc mẫu gần ý người dùng nhất rồi sửa theo.
 
 ## 2. Phong cách
 
@@ -156,7 +156,9 @@ Bốn nút `nhun`, `nghieng`, `chui`, `lai` được máy tự tính khi xe ch�
 - Mỗi câu 3 đến 9 tiếng. Nói từ 1 câu, tối đa 2 câu trong một cú máy.
 - Không để hai người nói chồng nhau. Người sau bắt đầu sau `xong` 0,3 đến 0,6 giây: `b.noi(a.noi(.5, 'Đi không?')+.4, 'Đi luôn!')`.
 - Viết số và chữ viết tắt thành chữ: "ba mươi", không "30". Luôn viết đủ dấu tiếng Việt.
-- **`noi()` chỉ làm miệng cử động, phim không có tiếng.** Muốn có tiếng: `nv.noi_theo_tieng(t, 'ten_file.wav')` với file âm thanh người dùng đã đưa, nằm cạnh `canh.py` (app đặt tên `giong_1.wav`, `giong_2.wav`). Miệng khớp theo tiếng. Chỉ dùng file thật sự tồn tại, và không gọi cả `noi` lẫn `noi_theo_tieng` cho cùng một câu.
+- Giọng đọc BẬT (lời nhắc ghi rõ): `noi()` phát ra tiếng nói thật bằng giọng riêng của từng nhân vật, miệng khớp theo tiếng, giá trị trả về là giây nói xong thật. Luôn đặt câu sau, nét mặt, cắt máy theo giá trị đó. Đọc thật không vừa chỗ thì app tự đọc nhanh hơn và in `CẢNH BÁO`: bớt chữ hoặc lùi câu sau cho hết cảnh báo.
+- Giọng đọc TẮT: `noi()` chỉ làm miệng cử động.
+- File tiếng người dùng đã thu, nằm cạnh `canh.py`: `nv.noi_theo_tieng(t, 'giong_1.wav')`, miệng khớp theo tiếng. Chỉ dùng file có ghi trong lời nhắc, và không gọi cả `noi` lẫn `noi_theo_tieng` cho cùng một câu.
 
 ## 6. Máy quay
 
@@ -230,12 +232,13 @@ Nói thật trong một câu, làm ngay bản gần nhất. Không tự dựng m
 |---|---|
 | người, con vật khác | thú hoặc xe có tính cách gần nhất |
 | nhân vật của phim, game, đồ chơi | nhân vật gốc của ta, nói rõ (mục 2) |
-| biển, tuyết, vũ trụ, ban đêm, mưa | trảng nắng ở rừng (`s` khoảng 170) hoặc phố; nói bối cảnh này chưa có |
+| biển, tuyết, vũ trụ, ban đêm, mưa | trảng nắng ở rừng (`s` khoảng 170) hoặc phố; nói bối cảnh này chưa có hình. Người dùng xin tiếng mưa, tiếng sóng thì vẫn thêm được |
 | cháy nổ, đâm xe, bay, lật | suýt đâm: phanh gấp, nảy `nhun`, mặt `so` |
 | cầm đồ vật, đi bộ, bắt tay | kể bằng lời thoại và ánh mắt |
 | chạy ngược chiều, lùi, quay đầu, rẽ ở ngã tư | rượt cùng chiều, vượt, đứng yên; lời thoại nói chỗ rẽ |
-| chữ trên màn hình, nhạc nền | chưa có; người dùng ghép sau |
-| lồng tiếng | miệng đã khớp lời; cần file tiếng để dùng `noi_theo_tieng` |
+| chữ trên màn hình | chưa có; người dùng ghép sau |
+| lồng tiếng | bật Giọng đọc trong app, hoặc đưa file tiếng để dùng `noi_theo_tieng` |
+| bài hát, giọng người có thật, nhạc phim nổi tiếng | nhạc app tự soạn cùng không khí, giọng nhân vật của app, nói rõ một câu |
 | bạo lực, dọa trẻ em, xúc phạm | từ chối nhẹ nhàng, gợi ý bản vui |
 
 ## 9. Kiểm tra trước khi giao
@@ -254,6 +257,7 @@ Và đọc lại mã:
 - [ ] Cú máy đầu `tu=0`, các cú nối liền nhau, cú cuối `den` bằng `giay`
 - [ ] Không ai nói chồng; câu cuối xong trước khi hết phim 0,8 giây
 - [ ] Các xe giữ khoảng cách an toàn ở mọi mốc
+- [ ] Có đủ từng âm người dùng xin, đúng giây việc đó xảy ra, không thừa âm nào (mục 10)
 - [ ] Không có nhân vật, thương hiệu của người khác
 
 Hình sai thì sửa `lech` trước, `tieu_cu` sau. Sửa tối đa ba vòng rồi giao bản tốt nhất, nói thật chỗ chưa ưng.
@@ -261,3 +265,67 @@ Hình sai thì sửa `lech` trước, `tieu_cu` sau. Sửa tối đa ba vòng r�
 Khi người dùng xin sửa ("cho hổ cười to hơn", "chậm lại"), chỉ sửa đúng chỗ đó và giữ nguyên phần còn lại.
 
 Câu trả lời cuối cho người dùng: tối đa 4 câu kể nội dung phim, thời lượng, và điều app chưa làm được nếu có.
+
+## 10. Âm thanh
+
+Chia hai trường hợp:
+1. **Lời kể gọi tên một âm trong kho** (lời nhắc liệt kê tên và mã `am_...`): dùng đúng mã đó.
+2. **Lời kể xin một tiếng khác** ("kèm tiếng ô tô, bíp còi, tiếng nổ"): tự làm ngay, không hỏi lại. Có trong bảng dưới thì gọi tên; không có mới `tao_am`.
+
+### Lệnh
+- `p.am(ten, t, to=1, dai=None, toc=1, nv=None)`: một tiếng bắt đầu đúng giây `t`. `nv=ho`: tiếng phát ra từ Hổ, tự to nhỏ và lệch trái phải theo máy quay. `dai`: chỉ kêu ngần ấy giây. `toc` trên 1 là nhanh và cao hơn. `to`: khẽ .4, thường 1, rất to 1.4.
+- `p.nen(ten, tu=0, den=None, to=.35, nv=None, theo_toc=False)`: tiếng nền lặp liền mạch.
+- `p.nhac(ten, tu=0, den=None, to=.3)`: nhạc nền, tự nhỏ lại khi có người nói.
+- `p.tu_dong(dong_co=True, phanh=True, vut=True, nen=True)`: app tự làm tiếng theo hình: động cơ rú theo tốc độ, két khi phanh gấp, vụt khi xe lướt qua máy, nền rừng hoặc phố. Chỉ ghi thứ muốn bật hay tắt, thứ không ghi giữ như app đang đặt; `p.tu_dong(False)` tắt hết.
+- `p.tao_am(ten, cong_thuc)`: tạo âm mới, đặt trước dòng dùng nó. `ten` chỉ gồm chữ thường không dấu, số, gạch dưới.
+
+App tự cân to nhỏ, chống vỡ tiếng, nối êm khi cắt máy. Tiếng nổ, va chạm, sấm có sẵn đã tự nổi lên trên nhạc. Không cần chỉnh `to` chỉ vì có nhiều âm.
+
+### Tên có sẵn
+| Dùng cho | Tên |
+|---|---|
+| Còi | `coi_xe` `coi_tai` `coi_vui` `coi_cap_cuu` `coi_tau` `coi_tau_thuy` `chuong_xe_dap` |
+| Xe | `dong_co` `dong_co_to` `xe_may` `no_may` `tang_toc` `phanh_gap` `phanh_hoi` `vut_qua` `xi_nhan` |
+| Ngộ nghĩnh | `boing` `lo_xo` `pop` `nhay` `roi` `vut` `truot_len` `truot_xuong` `chong_mat` `coc_dau` |
+| Va chạm, nổ | `tieng_no` `bum_khoi` `va_cham` `loang_xoang` `kinh_vo` `sam` |
+| Trò chơi | `nhat_xu` `nang_cap` `phep_thuat` `dung` `sai` `trong_don` `ta_da` |
+| Đời thường | `nuoc_ban` `giot_nuoc` `buoc_chan` `go_cua` `chuong` `chuong_cua` `dien_thoai` `dong_ho` `cua_ket` |
+| Người, đám đông | `vo_tay` `reo_ho` `cuoi` `ngay` `hit_ha` |
+| Con vật | `ho_gam` `gau_gam` `meo_keu` `cho_sua` `bo_keu` `vit_keu` `ga_gay` `ech_keu` `chuot_chit` `voi_keu` `chim_hot` |
+| Lạ | `robot_noi` `dia_bay` `tia_nang_luong` `lua_chay` |
+| Nền, dùng `p.nen` | `rung_chim` `suoi` `mua` `mua_giong` `gio` `pho_xa` `dem_de` `bien` `le_hoi` `cho_dong` `nong_trai` `hang_dong` `trong_xe` `san_van_dong` |
+| Nhạc, dùng `p.nhac` | `nhac_vui` `nhac_ruot_duoi` `nhac_hoi_hop` `nhac_diu_dang` `nhac_buon` `nhac_chien_thang` `nhac_bi_an` `nhac_le_hoi` `nhac_hai_huoc` `nhac_phieu_luu` `nhac_hu_ngu` |
+
+### Đặt đúng giây
+| Người dùng xin | Viết |
+|---|---|
+| tiếng xe chạy, động cơ, xe rú ga | `p.tu_dong(dong_co=True)`; chỉ một xe thì `p.nen('dong_co', nv=ho)`, tiếng máy tự lên xuống theo `toc()` |
+| âm động cơ trong kho | `p.nen('am_...', nv=ho, theo_toc=True)` |
+| phanh két | `p.tu_dong(phanh=True)`, và xe phải giảm tốc thật nhanh: `ho.toc(3, 14); ho.toc(3.8, 0)` |
+| xe vụt qua | `p.tu_dong(vut=True)` và một cú `may_dung` cạnh đường |
+| bíp còi | `p.am('coi_xe', 2, nv=lam)`; nhân vật kia giật mình sau đó .2 giây |
+| nổ | `p.am('tieng_no', 3)`, cùng giây 3: mặt `so`, `nhun` nảy lên |
+| gầm, gừ | `p.am('ho_gam', 1, nv=ho)` cùng `ho.dat(1, ham=0); ho.dat(1.3, ham=.9); ho.dat(2.6, ham=0)` |
+
+### Tạo âm mới
+`{'loai': 'tu_do', 'gia_tri': {'dai': giây, 'vang': 0..1, 'lap': False, 'lop': [1 đến 12 lớp]}}`. Mỗi lớp chỉ ghi trường cần:
+- `song`: `sin` `tam_giac` `vuong` `rang_cua` (gắt dần), `on_trang` `on_hong` `on_nau` (xì tới ầm), `fm` (kim loại), `chuong` (gõ vang), `day` (dây gảy), `giong` (giọng thú, thêm `am_tiet`), `co_san` (lấy âm trong bảng, thêm `co_san='ten'`).
+- `bat_dau`, `dai` (giây), `tan_so` (Hz), `to` (0..1), `tat` (giây tắt dần: .05 cụt, .5 ngân), `vao`, `ra`.
+- `tan_so`, `to`, `loc_hz` nhận đường thay đổi `[[0, 300], [1, 900]]`, vị trí 0..1 trong lớp.
+- `loc` (`thap` `cao` `dai`) kèm `loc_hz`; `lap`, `cach` để lặp; `nhay_nhanh`, `nhay_sau` để rung.
+
+```python
+p.tao_am('may_bom', {'loai': 'tu_do', 'gia_tri': {'dai': 2, 'lop': [
+    {'song': 'rang_cua', 'tan_so': 70, 'nhay_nhanh': 9, 'nhay_sau': .8, 'loc': 'thap', 'loc_hz': 600},
+    {'song': 'on_nau', 'to': .4, 'nhay_nhanh': 9, 'nhay_sau': .9}]}})
+p.am('may_bom', 2.5)
+```
+Va đập = một lớp ồn rất ngắn cộng `chuong` hoặc `sin` trầm có `tat`. Gió, nước = lớp ồn có `loc_hz` là đường. Chỉ đổi cao thấp, nhanh chậm của âm có sẵn: `{'loai': 'tieng_dong', 'gia_tri': {'kieu': 'coi_xe', 'cao': -5, 'nhanh': .8}}`. Cần hơn thì đọc trường `huong_dan` của loại `tu_do` trong `nguon/tuy_chon_am.json`.
+
+### Không lạm dụng
+- Người dùng xin âm nào thì phải có âm đó. Không xin và Tiếng tự động đang tắt: không tự thêm gì.
+- Tiếng tự động đang bật: đừng đặt lại động cơ, phanh, vụt, nền. Tối đa thêm 1 bản nhạc và 2 đến 4 tiếng điểm cho cả phim 10 giây.
+- Mỗi tiếng phải có việc xảy ra trong hình, hoặc nhân vật phản ứng với nó. Mỗi lúc chỉ một tiếng nổi bật.
+- Không đặt tiếng to trùng lúc đang nói: đặt trước câu hoặc ngay sau câu.
+- Một bản nhạc, một tiếng nền cho cả phim. Kết vui thì `ta_da` hoặc `nhac_chien_thang`, không dùng cả hai.
+- Bạn không nghe được phim: báo người dùng đã đặt tiếng gì, ở lúc nào, để họ tự nghe.
