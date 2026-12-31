@@ -11,6 +11,7 @@ máy người dùng khỏi phải dựng lại từ đầu.
 Chỉ dùng thư viện chuẩn. Thoát 0 khi gói đạt, 1 khi có lỗi (không để lại gói hỏng).
 """
 import argparse
+import datetime
 import json
 import os
 import posixpath
@@ -37,6 +38,8 @@ BAT_BUOC = [
     "nguon/thanh_pho.py", "nguon/xe_song.py", "nguon/kho_dem.py", "nguon/phong.py",
     "nguon/tu_tao_nv.py", "nguon/tu_tao_bc.py", "nguon/tuy_chon_nv.json", "nguon/tuy_chon_bc.json",
     "anh/ho.png", "anh/te.png",
+    "app/ben_vung.mjs", "app/khoi_phuc.mjs", "app/nhat_ky.mjs", "app/ho_tro.mjs", "app/o_dia.mjs", "app/con_sot.mjs", "app/mot_app.mjs",
+    "app/giu_thuc.mjs", "app/giu_thuc.py", "app/canh_cha.py",
 ]
 BO_CHAY_BAT_BUOC = ["bo_chay/node/node.exe", "bo_chay/python/python.exe", "bo_chay/ffmpeg/ffmpeg.exe"]
 BO_THU_MUC = {"du_an", "tu_tao", "phim", "__pycache__", "node_modules", "cache", "tmp", "temp",
@@ -165,8 +168,21 @@ def chuan_hoa(rel, du_lieu):
     return du_lieu
 
 
-def ghi_goi(goc, dich, tep, bo_chay):
+def phien_ban(goc, ban=None):
+    """Nội dung phien_ban.json: bản, ngày đóng gói, commit của mã nguồn. Dấu + ở cuối là mã có sửa chưa commit."""
+    def git(*ts):
+        try:
+            kq = subprocess.run(["git", "-C", str(goc), *ts], capture_output=True, text=True, encoding="utf-8", errors="replace")
+            return kq.stdout.strip() if kq.returncode == 0 else ""
+        except OSError:
+            return ""
+    nay, ma = datetime.date.today(), git("rev-parse", "--short=7", "HEAD")[:7]
+    return {"ban": ban or nay.strftime("%Y.%m.%d"), "ngay": nay.isoformat(), "commit": ma + ("+" if ma and git("status", "--porcelain", "--", ".") else "")}
+
+
+def ghi_goi(goc, dich, tep, bo_chay, ban=None):
     with zipfile.ZipFile(dich, "w", zipfile.ZIP_DEFLATED, compresslevel=9) as z:
+        z.writestr(f"{TEN}/phien_ban.json", json.dumps(phien_ban(goc, ban), ensure_ascii=False))
         for rel in tep:
             p = goc / rel
             tt = zipfile.ZipInfo(f"{TEN}/{rel}", max(time.localtime(p.stat().st_mtime)[:6], (1980, 1, 1, 0, 0, 0)))
@@ -238,7 +254,7 @@ def kiem_goi(dich, bo_chay):
                 loi.append(f"Tên tệp không dùng được trên Windows: {rel}")
             if thuong.setdefault(rel.lower(), rel) != rel:
                 loi.append(f"Hai tệp trùng tên trên Windows: {thuong[rel.lower()]} và {rel}")
-        loi += [f"Gói thiếu tệp: {t}" for t in BAT_BUOC if t not in co]
+        loi += [f"Gói thiếu tệp: {t}" for t in [*BAT_BUOC, "phien_ban.json"] if t not in co]
         z.extractall(tam, [f"{TEN}/{rel}" for rel in co])
         for rel in sorted(co):
             tep = Path(tam) / TEN / rel
@@ -315,7 +331,7 @@ def kiem_goi(dich, bo_chay):
     return list(dict.fromkeys(loi)), dem
 
 
-def dong_goi(goc, ra, bo_chay=None, dung_san=None):
+def dong_goi(goc, ra, bo_chay=None, dung_san=None, ban=None):
     thieu = [t for t in BAT_BUOC if not (goc / t).is_file()]
     thieu += [f"{t} (tệp rỗng)" for t in BAT_BUOC if (goc / t).is_file() and not (goc / t).stat().st_size]
     if thieu:
@@ -328,7 +344,7 @@ def dong_goi(goc, ra, bo_chay=None, dung_san=None):
     try:
         if dung_san:
             chay |= dung_kho_dem(goc, tep, dung_san, Path(tam_kho.name))
-        ghi_goi(goc, tam, tep, chay)
+        ghi_goi(goc, tam, tep, chay, ban)
         loi, dem = kiem_goi(tam, chay)
         if loi:
             raise LoiDongGoi(loi)
@@ -349,11 +365,12 @@ def main():
     ts.add_argument("--ra", type=Path, help="tệp .zip tạo ra")
     ts.add_argument("--bo_chay", type=Path, help="thư mục bo_chay của Windows, để làm gói đầy đủ")
     ts.add_argument("--dung_san", type=Path, help="python có bpy, để dựng sẵn bối cảnh và nhân vật vào gói")
+    ts.add_argument("--ban", help="tên bản ghi vào phien_ban.json, mặc định là ngày đóng gói")
     a = ts.parse_args()
     goc = a.goc.resolve()
     ra = (a.ra or goc / (f"{TEN}-day-du.zip" if a.bo_chay else f"{TEN}.zip")).resolve()
     try:
-        bo, dem = dong_goi(goc, ra, a.bo_chay and a.bo_chay.resolve(), a.dung_san and a.dung_san.absolute())
+        bo, dem = dong_goi(goc, ra, a.bo_chay and a.bo_chay.resolve(), a.dung_san and a.dung_san.absolute(), a.ban)
     except LoiDongGoi as e:
         print(f"KHÔNG ĐÓNG GÓI ĐƯỢC, có {len(e.cac_loi)} lỗi:", file=sys.stderr)
         for d in e.cac_loi:

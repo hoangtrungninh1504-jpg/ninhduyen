@@ -7,6 +7,7 @@
 Dòng bắt đầu bằng @@NTV là JSON cho app đọc; các dòng khác là nhật ký của Blender.
 """
 import ast, json, math, os, sys, traceback
+import canh_cha
 
 APP = os.path.dirname(os.path.abspath(__file__))
 NGUON = os.path.join(os.path.dirname(APP), 'nguon')
@@ -147,6 +148,7 @@ def main(a):
 if __name__ == '__main__':
     for o in (sys.stdout, sys.stderr):
         o.reconfigure(encoding='utf-8', errors='replace')
+    canh_cha.theo()
     try:
         main(sys.argv[1:])
     except LoiCanh as e:

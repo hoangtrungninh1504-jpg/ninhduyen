@@ -1,0 +1,38 @@
+// Chỗ trống trên ổ đĩa: đo trước việc nặng, và dọn khung hình của phim đã hủy.
+import fs, { existsSync, readdirSync, rmSync, rmdirSync, statSync } from 'node:fs';
+import path from 'node:path';
+import { SaiYeuCau } from './kho.mjs';
+
+/** GB còn trống ở ổ chứa d; null khi máy không cho đo (Node cũ, ổ mạng lạ) và khi đó không chặn. */
+export function trongGB(d) {
+  if (process.env.NTV_THU_TRONG_GB) return Number(process.env.NTV_THU_TRONG_GB); // chỉ để thử
+  try {
+    let t = path.resolve(d); while (!existsSync(t) && path.dirname(t) !== t) t = path.dirname(t);
+    const s = fs.statfsSync(t); return s.blocks > 0 ? (s.bavail * s.bsize) / 2 ** 30 : null;
+  } catch { return null; }
+}
+
+/** Ném lỗi dễ hiểu khi một trong các thư mục nằm trên ổ còn dưới can GB. */
+export function canTrong(can, thuMuc, viec, sau) {
+  for (const d of [thuMuc].flat()) {
+    const co = trongGB(d); if (co === null || co >= can) continue;
+    const o = /^[a-z]:/i.exec(path.resolve(d))?.[0].toUpperCase();
+    throw Object.assign(new SaiYeuCau(`Ổ đĩa${o ? ` ${o}` : ''} chỉ còn ${(Math.floor(co * 10) / 10).toFixed(1).replace('.', ',')} GB trống, cần ít nhất ${can} GB để ${viec}. Dọn bớt chỗ (Thùng rác, thư mục Tải xuống, phim không cần nữa) rồi ${sau}.`), { hetDia: true });
+  }
+}
+
+/** Mở app thì bỏ khung PNG của phim người dùng đã hủy quá một ngày. Chỉ xóa đúng tệp khung app tạo ra; bấm Làm lại vẫn được, chỉ phải vẽ từ đầu. */
+export function donKhungHuy(hang, quaMs = 24 * 3600e3) {
+  let so = 0;
+  for (const v of hang.ds.values()) {
+    if (v.trang_thai !== 'huy') continue;
+    const kho = hang.d(v.id, 'phim');
+    try {
+      if (!existsSync(kho) || Date.now() - Math.max(statSync(kho).mtimeMs, statSync(hang.d(v.id, 'viec.json')).mtimeMs) < quaMs) continue;
+      rmSync(hang.d(v.id, 'khung.txt'), { force: true });
+      for (const f of readdirSync(kho)) if (/^f_\d{4}\.png$/.test(f)) { rmSync(path.join(kho, f), { force: true }); so++; }
+      if (!readdirSync(kho).length) rmdirSync(kho);
+    } catch (e) { console.error(`Chưa dọn được khung của phim ${v.id}:`, e.message); }
+  }
+  if (so) console.log(`Đã dọn ${so} khung hình của phim đã hủy.`);
+}

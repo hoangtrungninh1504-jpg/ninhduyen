@@ -75,13 +75,25 @@ Gõ một câu mô tả, app dựng thành video hoạt hình 3D trên máy củ
 
    Dựng quá lâu
        Làm video ngắn lại, dùng "Nháp", đóng bớt chương trình
-       nặng. Đừng để máy ngủ trong lúc dựng.
+       nặng. Windows: app tự giữ máy thức khi đang làm phim, nhưng
+       đừng gập máy hay bấm Sleep.
+
+   Báo ổ đĩa sắp đầy
+       App cần trống ít nhất 1 GB để làm phim, 3 GB để cài. Dọn bớt
+       rồi bấm Làm lại.
+
+   Có mục tên "Phim khôi phục" trong Thư viện
+       Tệp thông tin của phim đó bị hỏng (thường do mất điện), app đã
+       cứu lại video. Bấm "Đổi tên" để đặt lại tên.
 
    Trình duyệt không hiện app
        Đóng cửa sổ đen rồi bấm đúp NTVRenderVideoGame.bat lần nữa.
 
    Lỗi khác
-       Chụp màn hình app và cửa sổ đen, gửi cho người đưa app cho bạn.
+       Mở Cài đặt, bấm "Lưu tệp hỗ trợ" ở cuối trang, rồi gửi tệp đó
+       cho người đưa app cho bạn. Tệp không có lời kể, tên phim hay tên
+       của bạn, và app không tự gửi đi đâu. App không mở được thì chụp
+       cửa sổ đen gửi kèm.
 
 
 7. DÙNG TRÊN LINUX
