@@ -14,7 +14,7 @@ Góc theo tuong_tac.py. Dáng thân: x dương cúi ra trước, y dương nghi�
 """
 import math
 import numpy as np
-from tuong_tac import A_, BEN, BUONG, I3, Than, don, do_sau, goc_euler, mat_ngoai, muot, phan_goc, quat, ma_tran, quay, slerp, bung_truoc, nua_vai
+from tuong_tac import A_, BEN, I3, Than, don, do_sau, goc_euler, mat_ngoai, muot, phan_goc, quat, ma_tran, quay, slerp, bung_truoc, nua_vai
 
 GIOI_HAN = dict(may=(-1, 1), cuoi=(-1, 1), ham=(0, 1), tron=(0, 1), nham_mat=(0, 1), nhin_x=(-1, 1), nhin_z=(-1, 1), buon=(0, 1))
 
@@ -185,7 +185,7 @@ def _doc_moc(dt, th, N):
     m = sorted(dt['moc'], key=lambda q: q[0]); dai = float(dt['dai']); lap = bool(dt.get('lap')); nh = np.array([q[0] for q in m], float); cho_ = np.array(dt['cho'], float) if dt.get('cho') else None
     if lap and nh[-1] < dai-1e-6: m = [*m, (dai, m[0][1], m[0][2] if len(m[0]) > 2 else (0, 0, 0))]; nh = np.append(nh, dai)
     day = len(m) > 2 and np.diff(nh).max() < .2      # mốc dày từng khung thì nội suy thẳng, thưa thì vào ra êm
-    khop = {k for q in m for k in q[1] if k in th.P}; buong = {} if th.bon_chan else BUONG; Q = [{k: quay(*q[1].get(k, buong.get(k, (0, 0, 0)))) for k in khop} for q in m]; H = [A_(*(q[2] if len(q) > 2 else (0, 0, 0))) for q in m]
+    khop = {k for q in m for k in q[1] if k in th.P}; buong = {} if th.bon_chan else th.buong; Q = [{k: quay(*q[1].get(k, buong.get(k, (0, 0, 0)))) for k in khop} for q in m]; H = [A_(*(q[2] if len(q) > 2 else (0, 0, 0))) for q in m]
     def doc(b):
         vong = math.floor(b/dai) if lap else 0; x = b-vong*dai if lap else min(max(b, 0), dai); i = int(np.clip(np.searchsorted(nh, x, 'right')-1, 0, max(len(m)-2, 0))); j = min(i+1, len(m)-1); k = min(1., max(0., (x-nh[i])/max(nh[j]-nh[i], 1e-9))) if j > i else 0.; k = k if day else muot(k)
         c = None
@@ -203,7 +203,7 @@ def _tay_ban(dt, th, B, ds):
     for b in BEN:
         v = np.zeros(len(ds)); g = 1 if b == 'T' else -1
         for i, (dang, _, _) in enumerate(ds):
-            T_ = dang.get(f'vai_{b}', quay(*BUONG[f'vai_{b}'])); u = T_ @ don(th.lech[f'khuyu_{b}']); l = T_ @ dang.get(f'khuyu_{b}', quay(*BUONG[f'khuyu_{b}'])) @ don(th.lech[f'co_tay_{b}']); cao = max(0., (u[2]+.62)/.9)+.5*max(0., (l[2]+.05)/.9); v[i] = min(1., cao*1.3)
+            T_ = dang.get(f'vai_{b}', quay(*th.buong[f'vai_{b}'])); u = T_ @ don(th.lech[f'khuyu_{b}']); l = T_ @ dang.get(f'khuyu_{b}', quay(*th.buong[f'khuyu_{b}'])) @ don(th.lech[f'co_tay_{b}']); cao = max(0., (u[2]+.62)/.9)+.5*max(0., (l[2]+.05)/.9); v[i] = min(1., cao*1.3)
         x = B % dt['dai'] if dt.get('lap') else B
         for k, a, e in dt.get('cham', ()):
             if k in (f'co_tay_{b}', f'ban_tay_{b}'): v[(x >= a-.6) & (x <= e+.4)] = 1.
@@ -254,7 +254,7 @@ def chong(th, dt, cam, giay=None, fps=24, giu_nhip=False, ban=None, tu=0., tay=1
         if k[:-2] not in ('co_chan', 'mui_chan'): continue
         b = k[-1]; dau, ho, _ = doc(a+1e-6); th0 = th.the(dau, th.P['hong']+ho*th.dai_chan, dau.get('hong', I3)); p0 = th0[f'co_chan_{b}'][0]; m = np.clip(1-np.maximum(np.maximum(a-Bv, Bv-e), 0)/.12, 0, 1)
         for i in np.flatnonzero(m > khoa[b]): khoa[b][i] = m[i]; giu_cho[b][i] = p0
-    moc, truoc, P0 = [], {}, th.P['hong']; cho_moi = []; vt = None; san = {b: th.P[f'co_chan_{b}'] for b in BEN}; s_nut = mat(cx, T); loi_xa = 0.
+    moc, truoc, P0, khung_ = [], {}, th.P['hong'], []; cho_moi = []; vt = None; san = {b: th.P[f'co_chan_{b}'] for b in BEN}; s_nut = mat(cx, T); loi_xa = 0.
     for i in range(N+1):
         dang, hong, c = ds[i]; dang = dict(dang); the0 = th.the(dang, P0+hong*th.dai_chan, dang.get('hong', I3)); chan = {b: the0[f'co_chan_{b}'] for b in BEN}; bi, bu = bien[i], buoc[i]
         for b in BEN:
@@ -265,7 +265,7 @@ def chong(th, dt, cam, giay=None, fps=24, giu_nhip=False, ban=None, tu=0., tay=1
         for k, M in tb.items(): dang[k] = M @ phan_goc(M.T @ dang[k], bi)
         for k in K: dang[k] = dang.get(k, I3) @ quay(*K[k][i])
         for b in BEN:
-            g = 1 if b == 'T' else -1; r = 1-ban_[b][i]; a, f, u = tha[i]*r; v, e = f'vai_{b}', f'khuyu_{b}'; v0, e0 = (I3, I3) if th.bon_chan else (quay(*BUONG[v]), quay(*BUONG[e])); dang[v] = quay(-f, 0, 0) @ quay(0, -g*a, 0) @ dang.get(v, v0); dang[e] = dang.get(e, e0) @ quay(0, 0, -g*u)
+            g = 1 if b == 'T' else -1; r = 1-ban_[b][i]; a, f, u = tha[i]*r; v, e = f'vai_{b}', f'khuyu_{b}'; v0, e0 = (I3, I3) if th.bon_chan else (quay(*th.buong[v]), quay(*th.buong[e])); dang[v] = quay(-f, 0, 0) @ quay(0, -g*a, 0) @ dang.get(v, v0); dang[e] = dang.get(e, e0) @ quay(0, 0, -g*u)
             for k, x in th.ngon(b, float(np.clip(ngon[i]+con[i]*.18, 0, 1))).items():
                 if k in th.cha and not th.bon_chan: dang[k] = slerp(dang.get(k, quay(*x)), quay(*x), r)
         p = P0+(hong+H[i])*th.dai_chan; Rh = dang['hong']
@@ -307,14 +307,25 @@ def chong(th, dt, cam, giay=None, fps=24, giu_nhip=False, ban=None, tu=0., tay=1
                 for k, x in th.ngon(b, nam, xoe=.6 if nam == 0 else 0).items():
                     if k in th.cha: dang[k] = slerp(dang.get(k, I3), quay(*x), m)
             th.cap_nhat(the, dang, f'vai_{b}')
-        g_ = {}
-        for k in dang:
-            if k in th.P: e = goc_euler(dang[k], truoc.get(k)); truoc[k] = e; g_[k] = tuple(round(float(v), 3) for v in e)
-        moc.append((round(float(T[i]), 5), g_, tuple(round(float(v), 5) for v in (p-P0)/th.dai_chan)))
+        khung_.append((dang, p, Rh))
         if c is not None:      # đường đi ngắn lại đúng theo bước chân
             if vt is None: vt, c0 = c.copy(), c
             else: vt[:2] += (c[:2]-c0[:2])*bu; vt[2] = c[2]; c0 = c
             cho_moi.append((round(float(T[i]), 5), *(round(float(v), 5) for v in vt)))
+    # tay còn quệt thân mình thì dạt ra; phần dạt được làm êm theo thời gian để tay không giật
+    if not th.bon_chan:
+        for b in BEN:
+            v = f'vai_{b}'; Dq = np.tile([1., 0, 0, 0], (N+1, 1))
+            for i, (dang, p, Rh) in enumerate(khung_):
+                if ban_[b][i] < 1: d2 = dict(dang); the = th.the(d2, p, Rh); th.day_ra(the, d2, b, 1-ban_[b][i]); q = quat(d2[v] @ dang[v].T); Dq[i] = q if q[0] >= 0 else -q
+            if np.abs(Dq[:, 1:]).max() < 1e-6: continue
+            Dq = np.stack([_em(Dq[:, j], 5) for j in range(4)], 1)
+            for i, (dang, _, _) in enumerate(khung_): dang[v] = ma_tran(don(Dq[i])) @ dang[v]
+    for i, (dang, p, _) in enumerate(khung_):
+        g_ = {}
+        for k in dang:
+            if k in th.P: e = goc_euler(dang[k], truoc.get(k)); truoc[k] = e; g_[k] = tuple(round(float(v), 3) for v in e)
+        moc.append((round(float(T[i]), 5), g_, tuple(round(float(v), 5) for v in (p-P0)/th.dai_chan)))
     # bàn chân, bàn tay chạm: dời sang giờ mới
     cham = []; vong = int(B[-1]//dt['dai'])+1 if dt.get('lap') else 1; gio = lambda b: float(np.interp(b, B, T))
     for k, a, e in dt.get('cham', ()):
@@ -344,7 +355,7 @@ def tu_the(th, d, i):
 
 
 def kiem(th, d, muc=.02):
-    """Tay lún vào thân, bàn chân chìm đất, giật giữa hai khung."""
+    """hut: cử chỉ còn thiếu bao xa vì tay ngắn (tay dừng ở hết tầm, không tính là hỏng). Tay lún vào thân, bàn chân chìm đất, giật giữa hai khung."""
     sau, chim, giat, cu = 0., 0., 0., None; luc = ''
     for i in range(0, len(d['moc'])):
         T, dang = tu_the(th, d, i); vt = {k: T[k][0] for k in ('dau', 'co_tay_T', 'co_tay_P', 'hong')}
@@ -356,4 +367,4 @@ def kiem(th, d, muc=.02):
                 x = do_sau(th, T, D, ('hong', 'lung', 'nguc', 'dau'))
                 if x > sau: sau, luc = x, f'{k} giây {d["moc"][i][0]:.2f}'
             elif k[:-2] == 'co_chan': chim = max(chim, -float(D[:, 2].min()))
-    return dict(dat=sau < muc*th.cao and chim < .02*th.cao and giat < .05*th.cao and d['hut'] < .01*th.cao, lun=round(sau/th.cao, 4), luc=luc, chim=round(chim/th.cao, 4), giat=round(giat/th.cao, 4), hut=round(d['hut']/th.cao, 4))
+    return dict(dat=sau < muc*th.cao and chim < .02*th.cao and giat < .05*th.cao, lun=round(sau/th.cao, 4), luc=luc, chim=round(chim/th.cao, 4), giat=round(giat/th.cao, 4), hut=round(d['hut']/th.cao, 4))
