@@ -289,31 +289,68 @@ def soan_bai(loi='nang_sang', hat=0, nhip=None, ten=None, phach=4, dao=2):
 
 
 # ───────────────────────── hát ─────────────────────────
-def _goc_tieng(ds):
-    """Nhờ Piper đọc từng tiếng rời (giọng gốc 22050 Hz). Dấu nặng, dấu ngã làm cổ họng thắt lại, ngân không được, nên đọc bằng thanh gần giống rồi uốn cao độ sau."""
+def _de_ngan(w):
+    """Dấu nặng, ngã, hỏi làm cổ họng thắt lại, ngân không được: đọc bằng thanh gần giống rồi uốn cao độ sau."""
+    dau, van, cuoi, th = _tach_tieng(w); doi = {'nga': '\u0301', 'hoi': '\u0300', 'nang': '\u0300'}
+    if th not in doi or cuoi in ('c', 'ch', 'p', 't'): return w
+    return unicodedata.normalize('NFC', ''.join(doi[th] if c in _THANH else c for c in unicodedata.normalize('NFD', w)))
+
+
+def _net(x, hz):
+    """Nét âm sắc từng 5 ms: 14 hệ số kiểu cepstrum trên dải mel, bỏ cao độ, kèm độ biến đổi."""
+    from scipy.fft import dct
+    b, n = int(hz*.005), 512; k = np.lib.stride_tricks.sliding_window_view(np.pad(x, (n//2, n)), n)[::b][:max(1, len(x)//b)]; P = np.abs(np.fft.rfft(k*np.hanning(n), axis=1))**2; f = np.fft.rfftfreq(n, 1/hz); mel = lambda q: 1127*np.log1p(q/700); m = np.linspace(mel(80), mel(8000), 28); B = np.clip(np.minimum((mel(f)-m[:-2, None])/(m[1]-m[0]), (m[2:, None]-mel(f))/(m[1]-m[0])), 0, 1)
+    E = np.log(P@B.T+1e-6*P.mean()+1e-9); C = dct(E, norm='ortho', axis=1)[:, :14]; C[:, 0] *= .5; C[:, 1:] *= .9; d = np.zeros_like(C); d[2:-2] = (C[4:]-C[:-4])*.7; return np.concatenate([C-C.mean(0), d], 1)
+
+
+def _do_moc(cau, roi, hz):
+    """Chỗ bắt đầu và kết thúc (giây) của từng tiếng trong câu đọc liền, dò bằng cách co giãn cho khớp với các tiếng đọc rời xếp nối nhau."""
+    A_, moc = _net(np.concatenate(roi), hz), np.cumsum([0]+[len(q) for q in roi])/hz/.005; B = _net(cau, hz); D = np.sqrt(np.maximum(0, (A_*A_).sum(1)[:, None]+(B*B).sum(1)[None]-2*A_@B.T)); n, m = D.shape; C = np.full((n+1, m+1), np.inf); C[0, 0] = 0; H = np.zeros((n+1, m+1), 'i1'); phat = .25*np.median(D)
+    for i in range(1, n+1):      # tiếng đọc rời dài hơn nên cho phép nhảy qua khung của nó
+        d = D[i-1]; cheo, xuong = C[i-1, :-1]+d, C[i-1, 1:]+d*.6+phat*.3; g = np.where(cheo <= xuong, 0, 1); v = np.minimum(cheo, xuong); hang = C[i]; h = H[i]; ngang = np.inf
+        for j in range(m):
+            q = ngang+d[j]+phat
+            if q < v[j]: ngang = hang[j+1] = q; h[j+1] = 2
+            else: ngang = hang[j+1] = v[j]; h[j+1] = g[j]
+    i, j = n, m; ve = np.zeros(n+1)
+    while i > 0 and j > 0:
+        ve[i] = j; k = H[i, j]
+        if k == 0: i -= 1; j -= 1
+        elif k == 1: i -= 1
+        else: j -= 1
+    e = np.sqrt(np.convolve(cau*cau, np.ones(110)/110, 'same'))[::int(hz*.005)][:m]; ra = [0.]
+    for q in moc[1:-1]:      # dời tới chỗ tiếng nhỏ nhất gần đó: ranh giới giữa hai tiếng
+        c = int(ve[min(n, int(round(q)))]); lo, hi = max(int(ra[-1]/.005)+12, c-5), min(m-8, c+6); ra.append((lo+int(np.argmin(e[lo:hi])) if hi > lo else max(c, lo))*.005)
+    return list(zip(ra, ra[1:]+[m*.005]))
+
+
+def _goc_tieng(cau):
+    """Nhờ Piper đọc trọn từng câu cho tròn vành rõ chữ, rồi tách ra từng tiếng. cau: [[tiếng, ...], ...] -> [[(mảng 22050 Hz), ...], ...]."""
     import giong_noi as G
-    def de_ngan(w):
-        dau, van, cuoi, th = _tach_tieng(w); doi = {'nga': '\u0301', 'hoi': '\u0300', 'nang': '\u0300'}
-        if th not in doi or cuoi in ('c', 'ch', 'p', 't'): return w
-        d = unicodedata.normalize('NFD', w); return unicodedata.normalize('NFC', ''.join(doi[th] if c in _THANH else c for c in d))
-    khac = list(dict.fromkeys(w.lower() for w in ds)); ra = {}
-    with G._khoa: tho = G._goi_piper([de_ngan(w).capitalize()+'.' for w in khac])
-    for w, x in zip(khac, tho): ra[w] = G._cat_lang(np.asarray(x, float), G.HZ_GOC, .02, .04)
-    return ra
+    doc = [[_de_ngan(w.lower()) for w in c] for c in cau]; khac = list(dict.fromkeys(w for c in doc for w in c)); cum = list(dict.fromkeys(' '.join(c) for c in doc))
+    with G._khoa: tho = G._goi_piper([w.capitalize()+'.' for w in khac]+[c.capitalize()+'.' for c in cum])
+    roi = {w: G._cat_lang(np.asarray(x, float), G.HZ_GOC, .01, .01) for w, x in zip(khac, tho)}; lien = {c: G._cat_lang(np.asarray(x, float), G.HZ_GOC, .02, .04) for c, x in zip(cum, tho[len(khac):])}; tach = {}
+    for c in doc:
+        k = ' '.join(c)
+        if k in tach: continue
+        x = lien[k]; q = []
+        for a, b in _do_moc(x, [roi[w] for w in c], G.HZ_GOC) if len(c) > 1 else [(0., len(x)/G.HZ_GOC)]: y = x[int(max(0, a-.004)*G.HZ_GOC):int((b+.004)*G.HZ_GOC)].copy(); m = min(80, len(y)//4); y[:m] *= np.linspace(0, 1, m); y[len(y)-m:] *= np.linspace(1, 0, m); q.append(y)
+        tach[k] = q
+    return [tach[' '.join(c)] for c in doc]
 
 
-def _mo_tieng(x, co_hong):
+def _mo_tieng(x, co_hong, cuoi=''):
     """Phân tích một tiếng đã đọc: mốc từng chu kỳ, chỗ bắt đầu nguyên âm, quãng ngân được."""
     import giong_noi as G
     from fractions import Fraction
     from scipy.signal import resample_poly
     x = np.pad(x, (int(.01*G.HZ_GOC), int(.02*G.HZ_GOC))); f0, co = G._cao_do(x, G.HZ_GOC); ti = Fraction(G.HZ/G.HZ_GOC/co_hong).limit_denominator(320); y = resample_poly(x, ti.numerator, ti.denominator); r = float(ti)/(G.HZ/G.HZ_GOC); buoc = len(y)/len(f0); M, V = G._moc_chu_ky(y, G.HZ, f0/r, co, buoc); d = 1/G.HZ
-    if not V.any(): return dict(y=y, M=M, V=V, a=0., h0=len(y)*d*.3, h1=len(y)*d*.6, e=len(y)*d, r=r, dau=0.)
+    if not V.any(): return dict(y=y, M=M, V=V, a=0., h0=len(y)*d*.3, h1=len(y)*d*.6, e=len(y)*d, r=r, dau=0., mui=False)
     n5 = int(.005*G.HZ); e = np.sqrt(np.convolve(y*y, np.ones(4*n5)/(4*n5), 'same'))[::n5]; tv = M[V]*d; ds = np.split(tv, np.flatnonzero(np.diff(tv) > .035)+1); ds = max(ds, key=lambda q: np.interp(q, np.arange(len(e))*.005, e).sum()); a, b = ds[0], ds[-1]
     i0, i1 = int(a/.005), max(int(a/.005)+3, int(b/.005)); k = e[i0:i1]; dinh = np.percentile(k, 90); va = a+.005*int(np.argmax(k > .62*dinh)); vb = b-.005*int(np.argmax(k[::-1] > .30*dinh)); L = max(.04, vb-va)
     # quãng ngân: chỗ tiếng đều nhất trong phần đầu và giữa nguyên âm
     w = min(.10, L*.4); ung = np.linspace(va+min(.045, L*.18), max(va+.05*L, va+L*.62-w), 9); do = [np.std(np.log(e[int(u/.005):int((u+w)/.005)+2]+1e-5))-.55*np.log(np.mean(e[int(u/.005):int((u+w)/.005)+2])/dinh+1e-3)*.3 for u in ung]; h0 = float(ung[int(np.argmin(do))])
-    return dict(y=y, M=M, V=V, a=va, h0=h0, h1=h0+w, e=min(len(y)*d, b+.05), r=r, dau=max(0., va-max(0., M[0]*d)), to=dinh)
+    return dict(y=y, M=M, V=V, a=va, h0=h0, h1=h0+w, e=min(len(y)*d, b+.05), r=r, dau=max(0., va-max(0., M[0]*d)), to=dinh, mui=cuoi in ('m', 'n', 'ng', 'nh'))
 
 
 UON = {'sac': (-1.6, .13), 'nga': (-1.2, .15), 'hoi': (-1.0, .16), 'huyen': (.9, .13), 'nang': (1.1, .10), 'ngang': (-.35, .06)}      # đi vào nốt từ lệch mấy nửa cung, trong mấy giây
@@ -323,8 +360,8 @@ def _hat_tieng(p, dai, f_dich, g, rng):
     """Một tiếng hát: vào nguyên âm ở giây 0, dài `dai` giây. f_dich(t): cao độ muốn có (Hz). Trả về (mảng, số mẫu đứng trước giây 0)."""
     import giong_noi as G
     y, M, V, H = p['y'], p['M'], p['V'], G.HZ; toc = p['r']      # cổ họng to thì tiếng dài ra r lần, đọc nhanh lại cho đúng
-    dau = min(.16, p['dau']); vao = (p['h0']-p['a'])/toc; ra_ = min(.20, (p['e']-p['h1'])/toc); con = dai-vao-ra_
-    if con < .03: k = max(.3, (dai-.03)/(vao+ra_)); vao *= k; ra_ *= k; con = max(.03, dai-vao-ra_)
+    dau = min(.20, p['dau']); vao = (p['h0']-p['a'])/toc; ra_ = min(.32 if p['mui'] else .24, (p['e']-p['h1'])/toc*(1.15 if p['mui'] else 1.)); con = dai-vao-ra_      # phụ âm cuối m n ng nh giữ dài, nuốt mất là nghe ra chữ khác
+    if con < .03: k = max(.3, (dai-.03-.8*ra_)/vao) if ra_*.8+.03 < dai*.75 else max(.3, (dai-.03)/(vao+ra_)); k2 = min(1., max(.3, (dai-.03-vao*min(k, 1))/ra_)); vao *= min(k, 1); ra_ *= k2; con = max(.03, dai-vao-ra_)
     X = np.array([-dau, 0, vao, vao+con, vao+con+ra_]); Y = np.array([p['a']-p['dau'], p['a'], p['h0'], p['h1'], p['e']]); goc = int(.03*H); truoc = int(dau*H)+goc; out = np.zeros(truoc+int((dai+.06)*H)+goc); n = len(y)
     kh = np.diff(M); trai = np.concatenate([[kh[0]], kh]); phai = np.concatenate([kh, [kh[-1]]]); giua = (M[1:]+M[:-1])/2; t = -dau; tre = 0.
     while t < dai+.02 and t < X[-1]:
@@ -350,15 +387,15 @@ def _bac_giong(g):
 def tieng_hat(bai, giong='be', chu_am=None, rung=.22, to_am=0.):
     """Chỉ phần giọng hát, một kênh 48 kHz. Trả về (mảng, thông tin): thông tin có chu_am, cao [(từ, tới, Hz)] để đo lại, chu [(từ, tới, chữ)]."""
     import giong_noi as G
-    g = dict(G.chon_giong(giong)); chu_am = int(chu_am if chu_am is not None else _bac_giong(g)); o = 60/bai['nhip']; N = bai['not']; goc = _goc_tieng([q[3] for q in N]); mo = {w: _mo_tieng(x, g['co']) for w, x in goc.items()}; rng = np.random.default_rng(5)
+    g = dict(G.chon_giong(giong)); chu_am = int(chu_am if chu_am is not None else _bac_giong(g)); o = 60/bai['nhip']; N = bai['not']; cs = sorted({q[4] for q in N}); goc = [x for c in _goc_tieng([[q[3] for q in N if q[4] == i] for i in cs]) for x in c]; mo = [_mo_tieng(x, g['co'], _tach_tieng(q[3])[2]) for q, x in zip(N, goc)]; rng = np.random.default_rng(5)
     dai = int((bai['so_nhip']*o+.6)*G.HZ); ra = np.zeros(dai+G.HZ); cao, chu = [], []; hz = [440*2**((chu_am+q[2]+to_am-69)/12) for q in N]
     for i, (b, d, _, w, ci) in enumerate(N):
-        t0 = b*o; cuoi_van = _tach_tieng(w)[2] in ('c', 'ch', 'p', 't'); lien = i+1 < len(N) and abs(N[i+1][0]-b-d) < .01; dt = d*o*(1. if lien else .96); sau = mo[N[i+1][3].lower()]['dau'] if lien else 0.
-        dt = max(.09, min(dt, dt-min(.16, sau)*.75) if lien else dt); dt = max(.09, dt*(.72 if cuoi_van and dt > .3 else .95 if cuoi_van else 1)); lech, lau = UON[_tach_tieng(w)[3]]; lau = min(lau, dt*.3); f = hz[i]
+        t0 = b*o; cuoi_van = _tach_tieng(w)[2] in ('c', 'ch', 'p', 't'); lien = i+1 < len(N) and abs(N[i+1][0]-b-d) < .01; dt = d*o*(1. if lien else .96); sau = mo[i+1]['dau'] if lien else 0.
+        dt = max(.09, min(dt, dt-min(.20, sau)*.9) if lien else dt); dt = max(.09, dt*(.72 if cuoi_van and dt > .3 else .95 if cuoi_van else 1)); lech, lau = UON[_tach_tieng(w)[3]]; lau = min(lau, dt*.3); f = hz[i]
         def fd(t, f=f, lech=lech, lau=lau, dt=dt):
             u = min(1., max(0., t/lau)); s = lech*(1-u*u*(3-2*u)); v = rung*min(1., max(0., (t-.28)/.25))*math.sin(2*math.pi*5.4*(t-.28)) if dt > .5 else 0.
             return f*2**((s+v)/12)
-        x, tr = _hat_tieng(mo[w.lower()], dt, fd, g, rng); x = x*(1.12 if b % bai['phach'] == 0 else 1.); a = int(t0*G.HZ)-tr; s = max(0, -a); ra[a+s:a+len(x)] += x[s:len(ra)-a if a+len(x) > len(ra) else None][:len(ra)-a-s]; cao.append((float(t0), float(t0+dt), f, float(lau))); chu.append((round(float(t0), 4), round(float(t0+dt), 4), w))
+        x, tr = _hat_tieng(mo[i], dt, fd, g, rng); x = x*(1.12 if b % bai['phach'] == 0 else 1.); a = int(t0*G.HZ)-tr; s = max(0, -a); ra[a+s:a+len(x)] += x[s:len(ra)-a if a+len(x) > len(ra) else None][:len(ra)-a-s]; cao.append((float(t0), float(t0+dt), f, float(lau))); chu.append((round(float(t0), 4), round(float(t0+dt), 4), w))
     ra = G._ke(G._ke(ra[:dai], G.HZ, 220, g['tram'], True), G.HZ, 2800, g['sang'], False); return G._deu(ra, -17.), dict(chu_am=chu_am, cao=cao, chu=chu)
 
 

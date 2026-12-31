@@ -534,7 +534,7 @@ def so_do_xuong(X):
 class KenhNhay:
     """Bài nhảy dưới dạng một DongTac: có duong, mocs, lay(kênh, nhịp) như dong_tac.DongTac, nên đặt thẳng vào dong_tac.Lop. Bàn chân đã tính sẵn chỗ đặt, truot = False.
         X = nv.X; dt = nhay_theo_nhac('hip_hop', 'nhac.mp3', so_do_xuong(X)); lop = Lop(kenh(dt), t0, t1, bpm=dt['bpm'], pha=lambda t: nhip_tai(dt, t-t0))"""
-    kieu, truot, can, mem, mocs, nhom = 'muot', False, False, 0., {}, 'nhay'
+    kieu, truot, can, mem, mocs, nhom = 'muot', False, False, 0., {}, 'nhay'; mat = ()
     def __init__(s, ten, bpm, lap, nhip, b, K): s.ten, s.ta, s.bpm, s.lap, s.nhip, s.b, s.duong, s.kieu_moc = ten, ten, float(bpm), lap, float(nhip), b, K, []
     def lay(s, k, x, thay=None):
         x = np.asarray(x, float); x = np.mod(x, s.nhip) if s.lap else np.clip(x, 0, s.nhip); V = s.duong[k]; return np.stack([np.interp(x, s.b, V[:, i]) for i in range(V.shape[1])], 1)
