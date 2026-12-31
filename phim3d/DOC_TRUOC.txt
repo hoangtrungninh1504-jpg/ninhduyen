@@ -66,7 +66,8 @@ Gõ một câu mô tả, app dựng thành video hoạt hình 3D trên máy củ
    - Có người từ em bé tới ông bà, thú hai chân, bốn chân, chim, cá, robot,
      quái vật vui, đồ vật sống. Tả được tuổi, dáng, màu tóc, màu áo.
    - Có bài hát của mình thì thêm vào kho âm thanh rồi gọi tên bài.
-   - Các nhân vật này chưa có trong ô chọn Nhân vật, chỉ gọi bằng lời kể.
+   - Muốn chọn tận tay thì mở thẻ Nhân vật, tìm theo tên hoặc theo nhóm.
+     Muốn tạo riêng thì vào Kho tài nguyên, bấm "Tạo nhân vật".
 
    PHIM DÀI (trên 30 giây, không giới hạn độ dài)
 
