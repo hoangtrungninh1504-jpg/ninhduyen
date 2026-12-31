@@ -352,7 +352,15 @@ export class Cover {
   /* ── Bắt chuyển động ── */
   dongTac(ma) {
     const x = this.lay(ma); if (x.nguon !== 'video') throw new SaiYeuCau('Mục này không có video.'); if (!this.cc.coPhan('dong_tac')) throw new SaiYeuCau('Chưa tải phần Bắt chuyển động người.'); if (this.dangCo(ma, 'dong_tac')) return; const { tu, den } = this.layDoan(x), n = this.doc(x, 'so_lieu.json').nhip; x.loi_viec = undefined;
-    this.xep(ma, 'dong_tac', async (th, v) => { const tong = (den - tu) * 24, r = await this.py('cover_ai.py', [this.cc.goc, 'bat', timFfmpeg(), this.d(ma, 'xem.mp4'), this.d(ma, 'dong_tac'), tu, den, n?.tin >= .45 ? n.nhip : 0, n?.phach?.[0] ?? 0], th, (e) => { if (e.khung) v.phan = Math.min(1, e.khung / tong); }); x.dong_tac = r?.nguoi ?? []; }).catch((e) => { if (e.message !== 'Đã dừng.') x.loi_viec = this.noiLoi(e); }).then(() => this.luu(x));
+    this.xep(ma, 'dong_tac', async (th, v) => {
+      this.ghi(x, 'hinh.json', { cu: this.doc(x, 'so_lieu.json').cu.map((c) => ({ tu: c.tu, den: c.den })) }); // bộ bắt dáng đọc chỗ cắt ở đây để không nối người của hai cú
+      let loi = null; const env = { ...envDung(), PYTHONPATH: path.join(this.cc.goc, 'goi') }, r = await this.chayTt(pythonMoiTruong(), [path.join(PHIM3D, 'nguon', 'cover_dong_tac.py'), this.d(ma, 'xem.mp4'), this.d(ma), '--mo_hinh', path.join(this.cc.goc, 'mo_hinh'), '--tu', String(tu), '--den', String(den)], th, { env, dong: (s) => { if (s.startsWith('@@NTV ')) try { const e = JSON.parse(s.slice(6)); if (e.phan >= 0) v.phan = e.phan; if (e.loi) loi = e.loi; } catch { /* dòng lạ */ } } });
+      if (r.ma !== 0) { console.error('cover_dong_tac.py:', r.duoi.slice(-3).join(' | ')); throw loi ? new SaiYeuCau(String(loi).slice(0, 300)) : new Error('bắt chuyển động hỏng'); }
+      const nhip = n?.tin >= .45 ? n : null; x.dong_tac = readdirSync(this.d(ma, 'dong_tac')).filter((f) => /^\d{1,2}\.dongtac\.json$/.test(f)).sort((a, b) => parseInt(a, 10) - parseInt(b, 10)).flatMap((f) => {
+        const d = docJson(this.d(ma, 'dong_tac', f)); if (!Array.isArray(d?.khop) || !d.khop.length) return []; const dau = Number(d.bat_dau) || 0, bat = dau; // giây tính theo video gốc
+        if (nhip) { const T = 60 / nhip.nhip; Object.assign(d, { bpm: nhip.nhip, nhip_dau: +((((nhip.phach?.[0] ?? 0) - bat) % T + T) % T).toFixed(3) }); writeFileSync(this.d(ma, 'dong_tac', f), JSON.stringify(d)); }
+        const tin = d.khop.flatMap((k) => k.map((p) => p?.[3] ?? 0)); return [{ tep: f, tu: +bat.toFixed(2), den: +(bat + d.khop.length / 24).toFixed(2), tin: +(tin.reduce((a, c) => a + c, 0) / (tin.length || 1)).toFixed(2) }]; });
+    }).catch((e) => { if (e.message !== 'Đã dừng.') x.loi_viec = this.noiLoi(e); }).then(() => this.luu(x));
   }
 
   /* ── Công thức dùng lại: chỉ giữ cách dựng, không giữ lời hay hình của mẫu ── */
@@ -381,7 +389,7 @@ export class Cover {
     if ((m = /^cu\/(\d{2,3})\/([123])$/.exec(duoi))) return tep(d('anh', `cu_${hai(+m[1])}${['', '_a', '_c'][m[2] - 1]}.jpg`), 'image/jpeg'), true;
     if ((m = /^(nguoi|noi)\/([nb]\d)$/.exec(duoi))) { const pt = this.doc(x, 'phan_tich.json'), GAN = ['can', 'trung', 'dac_ta', 'toan', 'dai_canh'], c = (pt?.cu ?? []).filter((k) => (m[1] === 'noi' ? k.noi === m[2] : k.vai.includes(m[2]))).sort((a, b) => (m[1] === 'noi' ? GAN.indexOf(b.co) - GAN.indexOf(a.co) : a.vai.length - b.vai.length || GAN.indexOf(a.co) - GAN.indexOf(b.co)))[0]; return tep(c ? d('anh', `cu_${hai(c.goc)}.jpg`) : null, 'image/jpeg'), true; }
     if ((m = /^tieng\/(giong|nhac)$/.exec(duoi))) return tep(x.cua_toi === true ? d(`${m[1]}.wav`) : null, 'audio/wav'), true;
-    if ((m = /^dong-tac\/(nguoi_\d)\.dongtac\.json$/.exec(duoi))) return tep(d('dong_tac', `${m[1]}.dongtac.json`), 'application/json', { 'content-disposition': taiVe(`${x.ten.replace(/[\\/:*?"<>|]/g, ' ')} ${m[1].replace('_', ' ')}.dongtac.json`, `${m[1]}.dongtac.json`) }), true;
+    if ((m = /^dong-tac\/(\d{1,2})\.dongtac\.json$/.exec(duoi))) return tep(d('dong_tac', `${m[1]}.dongtac.json`), 'application/json', { 'content-disposition': taiVe(`${x.ten.replace(/[\\/:*?"<>|]/g, ' ')} người ${m[1]}.dongtac.json`, `nguoi_${m[1]}.dongtac.json`) }), true;
     return false;
   }
   /** POST dạng JSON. Trả { than, ma } hoặc null khi không phải việc của mình. */

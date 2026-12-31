@@ -28,9 +28,9 @@ test('quyền của Claude khi xem ảnh: chỉ đọc thư mục ảnh, không 
   assert.throws(() => thamSoXemAnh({ help: '--output-format --allowedTools --permission-mode' }), /đã cũ/);
 });
 
-test('bảng công cụ: đủ mã băm, đúng hai hệ máy, MediaPipe giữ bản không gửi thống kê', () => {
+test('bảng công cụ: đủ mã băm, đúng hai hệ máy, không quay lại gói mediapipe có gửi thống kê', () => {
   for (const [t, x] of Object.entries(TEP)) for (const r of x.windows ? [x.windows, x.linux] : [x]) { assert.match(r.ma, /^[0-9a-f]{64}$/, t); assert.ok(r.nang > 1e5 && /^https:\/\/\S+\.\w+$/.test(r.url), t); }
-  assert.match(TEP.mediapipe.windows.url, /mediapipe-0\.10\.32-py3-none-win_amd64\.whl$/); assert.match(TEP.mediapipe.linux.url, /mediapipe-0\.10\.32-/); for (const p of Object.values(PHAN)) assert.ok(p.tep.every((t) => TEP[t]));
+  assert.ok(!Object.values(TEP).some((x) => /\/mediapipe-\d/.test((x.windows ?? x).url))); assert.match(TEP.litert.windows.url, /cp313-win_amd64\.whl$/); for (const p of Object.values(PHAN)) assert.ok(p.tep.every((t) => TEP[t]));
 });
 
 test('tải công cụ: đứt mạng thì nối tiếp đúng chỗ, sai mã băm thì bỏ, tệp dở từ lần trước vẫn dùng được', async () => {

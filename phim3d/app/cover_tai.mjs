@@ -14,15 +14,16 @@ const PYPI = 'https://files.pythonhosted.org/packages/', SHERPA = 'https://githu
 const W = 'sherpa-onnx-whisper-turbo/', S = 'sherpa-onnx-supertonic-3-tts-int8-2026-05-11/';
 
 /** lay: tệp trong gói nén -> chỗ đặt; '*' là cả gói Python. Không có lay thì tệp tải về đặt thẳng vào dat.
- *  MediaPipe phải đúng 0.10.32: từ 0.10.35 nó gửi thống kê về Google mỗi lần chạy (xem COVER.md). */
+ *  Đừng thay LiteRT bằng gói mediapipe: từ 0.10.35 gói đó gửi thống kê về Google mỗi lần chạy (xem COVER.md). */
 export const TEP = {
   sherpa: { windows: { url: `${PYPI}2a/75/c07ceae87b318f2dd462fb43914a4311ec2b050897a3708b603a390b724e/sherpa_onnx-2.0.4-cp313-cp313-win_amd64.whl`, ma: 'b2ebde323122c5fc999fc12c86c928366345821b919055b6b46e5d172fea17c8', nang: 2837009 }, linux: { url: `${PYPI}6a/ca/f4ddeaa7ac802ff2097fa5535149ece68765334f6dc707d8e6373fe7a36e/sherpa_onnx-2.0.4-cp313-cp313-manylinux2014_x86_64.manylinux_2_17_x86_64.whl`, ma: '95bdde099e4dceb73d8579ee4a3840d0493522434345b80408f12cd1e2137079', nang: 5155286 }, lay: '*', co: 'goi/sherpa_onnx/__init__.py' },
   sherpa_loi: { windows: { url: `${PYPI}17/1c/c257f40d17c228c627961f7d65fbb2aa4397c7393cb6779b99eeb32f9947/sherpa_onnx_core-2.0.4-py3-none-win_amd64.whl`, ma: 'c4ae7a06bedc35b52f1278c2dbddd5d33758ae0573a11357bcf87577c8502574', nang: 18346926 }, linux: { url: `${PYPI}eb/49/72fc824414b42d3f0729f9b6ed7f43c1c506b085b0f927f6217ebcbe6c02/sherpa_onnx_core-2.0.4-py3-none-manylinux2014_x86_64.whl`, ma: '085a997fd0d12f1b0dcc98c72dfeed8127be31d88399fb28122c524cb4585698', nang: 11797675 }, lay: '*' },
-  mediapipe: { windows: { url: `${PYPI}fe/63/c9172142521fc334fa891be9ef6259a3790502041b395127d63755cb3f0b/mediapipe-0.10.32-py3-none-win_amd64.whl`, ma: '438d98977a4e1b0f88070ad16537a328912f847ce9debf236da047b0b483cbfd', nang: 10211344 }, linux: { url: `${PYPI}e3/98/00cd8b2dcb563f2298655633e6611a791b2c1a7df1dae064b2b96084f1bf/mediapipe-0.10.32-py3-none-manylinux_2_28_x86_64.whl`, ma: '4b0941fbbbce41862f13cb1850c4878c13dbc62cd5e81e74880051b7a20ce3b6', nang: 10331072 }, lay: '*', co: 'goi/mediapipe/__init__.py' },
+  litert: { windows: { url: `${PYPI}41/6e/7f6061a59175adb5473c66e68dfa67a50ec6e554a7b18f46a978fad0a43c/ai_edge_litert-2.5.1-cp313-cp313-win_amd64.whl`, ma: '647a829f5b201d4056ea8b975c587dbfbbc621dc060fb5f40668c81665dcab3c', nang: 19510474 }, linux: { url: `${PYPI}a0/b8/a3e0d6fd9e80f8ffdf3bfc879cac57c86b547cbd485f6023ef25e1923470/ai_edge_litert-2.5.1-cp313-cp313-manylinux_2_27_x86_64.whl`, ma: 'e342ed1246b72c7bf449c8618b2ac01ba8fd4469f0b68afe70f4fd81436b14b1', nang: 20432323 }, lay: '*', co: 'goi/ai_edge_litert/__init__.py' },
   vad: { url: `${SHERPA}asr-models/silero_vad.onnx`, ma: '9e2449e1087496d8d4caba907f23e0bd3f78d91fa552479bb9c23ac09cbb1fd6', nang: 643854, dat: 'mo_hinh/silero_vad.onnx' },
   whisper: { url: `${SHERPA}asr-models/sherpa-onnx-whisper-turbo.tar.bz2`, ma: 'b11acbbcd660b44a8e0df33724feb5aaa709cf65668f2823d59f656312544f22', nang: 563790207, lay: Object.fromEntries(['turbo-encoder.int8.onnx', 'turbo-decoder.int8.onnx', 'turbo-tokens.txt'].map((t) => [W + t, `mo_hinh/whisper/${t}`])) },
   uvr: { url: `${SHERPA}source-separation-models/UVR-MDX-NET-Inst_HQ_4.onnx`, ma: 'af6de857b80f3ea7c4fd7b0380e7138f5ecf91da3e5f140c463b5aa6d927636f', nang: 59074650, dat: 'mo_hinh/uvr_hq4.onnx' },
   supertonic: { url: `${SHERPA}tts-models/sherpa-onnx-supertonic-3-tts-int8-2026-05-11.tar.bz2`, ma: '82fa96f91c4ef8abaae3a14a3f4153facf88bed821d1f7331cec2700f432c427', nang: 128774318, lay: Object.fromEntries(['duration_predictor.int8.onnx', 'text_encoder.int8.onnx', 'vector_estimator.int8.onnx', 'vocoder.int8.onnx', 'tts.json', 'unicode_indexer.bin', 'voice.bin', 'LICENSE'].map((t) => [S + t, `mo_hinh/supertonic/${t}`])) },
+  nguoi: { url: `${MP}object_detector/efficientdet_lite2/float32/1/efficientdet_lite2.tflite`, ma: 'ad2abbf2b4e10585e15176fd7b5ef03c28dda959ae26fc142549fdd1814db91d', nang: 23096891, dat: 'mo_hinh/efficientdet_lite2.tflite' },
   than: { url: `${MP}pose_landmarker/pose_landmarker_heavy/float16/1/pose_landmarker_heavy.task`, ma: '64437af838a65d18e5ba7a0d39b465540069bc8aae8308de3e318aad31fcbc7b', nang: 30664242, dat: 'mo_hinh/pose_landmarker_heavy.task' },
   tay: { url: `${MP}hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task`, ma: 'fbc2a30080c3c557093b5ddfc334698132eb341044ccee322ccf8bcf3607cde1', nang: 7819105, dat: 'mo_hinh/hand_landmarker.task' },
   mat: { url: `${MP}face_landmarker/face_landmarker/float16/1/face_landmarker.task`, ma: '64184e229b263107bc2b804c6625db1341ff2bb731874b0bcc2fe6544e0bc9ff', nang: 3758596, dat: 'mo_hinh/face_landmarker.task' },
@@ -31,7 +32,7 @@ export const PHAN = {
   nghe: { ten: 'Nghe lời trong video', ta: 'Chép lời thành chữ có mốc giây, gần 100 thứ tiếng', tep: ['sherpa', 'sherpa_loi', 'vad', 'whisper'] },
   tach: { ten: 'Tách giọng khỏi nhạc', ta: 'Để nghe lời rõ hơn và dùng lại nhạc trong video của bạn', tep: ['sherpa', 'sherpa_loi', 'uvr'] },
   doc: { ten: 'Giọng đọc 31 thứ tiếng', ta: 'Nhân vật nói đúng thứ tiếng của video mẫu', tep: ['sherpa', 'sherpa_loi', 'supertonic'] },
-  dong_tac: { ten: 'Bắt chuyển động người', ta: 'Thân, tay, nét mặt của người trong video', tep: ['mediapipe', 'than', 'tay', 'mat'] },
+  dong_tac: { ten: 'Bắt chuyển động người', ta: 'Thân, tay, nét mặt của người trong video', tep: ['litert', 'nguoi', 'than', 'tay', 'mat'] },
 };
 const GHI_CONG = `BỘ CÔNG CỤ COVER VIDEO: GHI CÔNG VÀ GIẤY PHÉP
 
@@ -43,7 +44,7 @@ UVR-MDX-NET Inst HQ 4 của Ultimate Vocal Remover (Anjok07, aufr33 và cộng s
 Supertonic 3 của Supertone: mã MIT, mô hình OpenRAIL-M: https://huggingface.co/Supertone/supertonic-3
   Không được dùng để giả giọng người khác khi họ chưa đồng ý, để lừa dối hay làm hại ai.
   Khi đăng phim có giọng này phải nói rõ tiếng nói do máy tạo.
-MediaPipe 0.10.32 và các mô hình thân, tay, mặt của Google, Apache-2.0: https://github.com/google-ai-edge/mediapipe
+LiteRT 2.5.1 và các mô hình tìm người, thân, tay, mặt của Google, Apache-2.0: https://github.com/google-ai-edge/LiteRT, https://github.com/google-ai-edge/mediapipe
 `;
 
 const cua = (t, ds, he) => { const x = ds[t], r = x[he] ?? x; return r.url ? { ...x, ...r, ten: t } : null; };
