@@ -473,6 +473,8 @@ def hat(phim, x, t, tep=None, loi=None, bai=None, giong='be', to=1.):
         nh = k.get('nhip') if isinstance(k.get('nhip'), dict) else None; giu = list(x.cat); so = len(x.lenh); nhay(phim, 'mua_mem', x, max(0., t-.05), het, nhac=nh); x.cat = giu
         for l in x.lenh[so:]: l.to = .5
     if f: phim.tieng.append((max(0., t), f))
+    dau = next((float(q) for q, v in k['nut'].get('ham') or [] if v > .2), 0.)
+    if tep and dau > 1.5: canh_bao(f'bài hát dạo nhạc, tới giây {t+dau:.1f} mới có giọng: cú cận mặt đang hát nên đặt từ lúc đó')
     return round(het, 3), f
 
 

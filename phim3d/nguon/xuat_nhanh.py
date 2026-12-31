@@ -423,6 +423,11 @@ class Xuat:
         me.calc_loop_triangles(); tg = _lay(me.loop_triangles, 'loops', 3, 'i'); mi = _lay(me.loop_triangles, 'material_index', 1, 'i'); dv = _lay(me.loops, 'vertex_index', 1, 'i')
         if giu is not None: tg, mi = tg[giu], mi[giu]
         V = _lay(me.vertices, 'co', 3); N = _lay(me.corner_normals, 'vector', 3); A = {}; tt = set()
+        if 'khuon_mat' in me.name:      # da mặt người: pháp tuyến làm mịn tính theo khối, ở kẽ tai có tam giác bị ngược nên ra mảng xám
+            q = V[dv[tg]]; g = np.cross(q[:, 1] - q[:, 0], q[:, 2] - q[:, 0]); g /= np.maximum(np.linalg.norm(g, axis=1), 1e-12)[:, None]; i = ((N[tg] * g[:, None]).sum(2).min(1) < .3) & (abs(q[:, :, 0]).min(1) > .6 * abs(V[:, 0]).max())
+            if i.any() and not i.all():      # mượn hướng của da lành gần nhất
+                from scipy.spatial import cKDTree
+                x = np.unique(tg[i]); y = np.setdiff1d(tg[~i], x); y = y[~np.isin(dv[y], dv[x])]; d, k_ = cKDTree(V[dv[y]]).query(V[dv[x]], 12); w = 1 / (d + 1e-4); m_ = (N[y][k_] * w[:, :, None]).sum(1); N = N.copy(); N[x] = m_ / np.maximum(np.linalg.norm(m_, axis=1), 1e-9)[:, None]
         vl = [q for q in me.materials]; dung = sorted(set(np.clip(mi, 0, max(len(vl) - 1, 0)).tolist())); mi = np.clip(mi, 0, max(len(vl) - 1, 0)); uv = None
         for i in dung:
             if vl and vl[i] and vl[i].node_tree:
@@ -505,8 +510,8 @@ def _noi_suy(A, v, B):
 class CheTroi:
     """Nhân vật thành ô khối 5 cm, rồi dò 24 tia mỗi điểm: miệng, gầm, hốc bánh, sau mí mắt tối đi như ánh sáng thật."""
     O, XA = .05, 1.7
-    def __init__(s, V, T, dat=None):
-        o = s.O; a, b, c = V[T[:, 0]], V[T[:, 1]], V[T[:, 2]]; n = np.clip(np.ceil(np.sqrt(np.linalg.norm(np.cross(b - a, c - a), axis=1)) / o * 1.6), 1, 60).astype(int); P = [V]
+    def __init__(s, V, T, dat=None, o=None):      # o: cỡ ô. Người nhỏ hơn xe nên ô phải nhỏ theo, không thì cổ, tai bị tối loang lổ
+        s.O, s.XA = o or s.O, s.XA*(o or s.O)/s.O; o = s.O; s.ti = o/.05; a, b, c = V[T[:, 0]], V[T[:, 1]], V[T[:, 2]]; n = np.clip(np.ceil(np.sqrt(np.linalg.norm(np.cross(b - a, c - a), axis=1)) / o * 1.6), 1, 60).astype(int); P = [V]
         for k in np.unique(n):
             i = n == k; u, v = np.meshgrid(np.arange(k + 1) / k, np.arange(k + 1) / k); g = u + v <= 1.0001; u, v = u[g][None, :, None], v[g][None, :, None]
             P.append((a[i][:, None] + (b - a)[i][:, None] * u + (c - a)[i][:, None] * v).reshape(-1, 3))
@@ -519,14 +524,14 @@ class CheTroi:
         if len(i): b = s._tinh(P[i], -N[i]); a[i] = np.where(b > .3, b, a[i])
         return a
     def _tinh(s, P, N):
-        o = s.O; _, k = _gop(_khoa(np.floor(P / .09), np.round(N * 1.5))); n = int(k.max()) + 1; w = np.bincount(k, minlength=n); tb = lambda X: np.stack([np.bincount(k, X[:, i], n) for i in range(3)], 1) / w[:, None]
+        o = s.O; _, k = _gop(_khoa(np.floor(P / (.09*s.ti)), np.round(N * 1.5))); n = int(k.max()) + 1; w = np.bincount(k, minlength=n); tb = lambda X: np.stack([np.bincount(k, X[:, i], n) for i in range(3)], 1) / w[:, None]
         p, m = tb(P), tb(N); m /= np.maximum(np.linalg.norm(m, axis=1), 1e-9)[:, None]; W = np.maximum(m @ s.H.T, 0); W[W < .22] = 0; chua = W > 0; g = p + m * o * 2.3 - s.lo; tran = s.n - 1
         i, j = np.nonzero(chua); q = ((g[i] + s.H[j] * 0) / o).astype('f4'); v = (s.H[j] * 1.5).astype('f4'); B = np.array([s.n[1] * s.n[2], s.n[2], 1], 'i4'); G = s.G.ravel(); tran = np.asarray(tran, 'f4'); che = np.zeros(len(i), 'f4'); con = np.arange(len(i))
         for b in range(int(s.XA / o / 1.5)):
             trong = ((q >= 0) & (q <= tran)).all(1); q, v, con = q[trong], v[trong], con[trong]
             if not len(con): break
             h = G[q.astype('i4') @ B]; che[con[h]] = 1 - b * 1.5 * o / s.XA; k_ = ~h; q, v, con = q[k_] + v[k_], v[k_], con[k_]
-        return (1 - np.bincount(i, che * W[i, j], n) / np.maximum(W.sum(1), 1e-9))[k] if n < 8 else _noi_suy(np.c_[p, m * .12], 1 - np.bincount(i, che * W[i, j], n) / np.maximum(W.sum(1), 1e-9), np.c_[P, N * .12])
+        return (1 - np.bincount(i, che * W[i, j], n) / np.maximum(W.sum(1), 1e-9))[k] if n < 8 else _noi_suy(np.c_[p, m * .12*s.ti], 1 - np.bincount(i, che * W[i, j], n) / np.maximum(W.sum(1), 1e-9), np.c_[P, N * .12*s.ti])
 
 
 def thua(L, bk, ti=.04):
@@ -836,7 +841,7 @@ def xuat_canh(phim, thu_muc, rong, cao, bao=None):
                 for i, o in enumerate(dong):
                     if xe_cua.get(o.name) != q or any(m and m.name.startswith('MMKinh') for m in o.data.materials): continue      # mũ kính, nắp ly trong suốt không che sáng
                     me = o.data; me.calc_loop_triangles(); v = _lay(me.vertices, 'co', 3) @ Mt[f, i, :3, :3].T + Mt[f, i, :3, 3]; V.append(v); T.append(_lay(me.loop_triangles, 'vertices', 3, 'i') + n); n += len(v)
-                troi_cua[q] = f, CheTroi(np.concatenate(V), np.concatenate(T), nv_goc[q][f])
+                troi_cua[q] = f, CheTroi(np.concatenate(V), np.concatenate(T), nv_goc[q][f], min(.05, max(.014, .014*phim.nv[q]._cao)) if getattr(phim.nv[q], 'la_nguoi', False) else None)
             return troi_cua[q]
         nv_goc = [np.array([n._vi_tri((a - 1) / 24)[0].z for a, _ in HINH]) for n in phim.nv]
         def nuong(L, i, G):
