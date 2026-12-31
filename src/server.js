@@ -2,6 +2,8 @@ import http from 'node:http';
 import { readFile } from 'node:fs/promises';
 import { run } from './run.js';
 import { latestTiktok, runTiktok } from './run-tiktok.js';
+import { runYoutube, saveKey, youtubeState } from './run-youtube.js';
+import { REGIONS } from './sources/youtube.js';
 import { downloadVideo, openTiktokStore, parseHandle } from './sources/tiktok.js';
 import { isDue, localDay, readSchedule, writeSchedule } from './schedule.js';
 import { createReadStream } from 'node:fs';
@@ -55,6 +57,29 @@ export const server = http.createServer(async (req, res) => {
       signal.stop = true;
       job.stopping = job.running;
       return send(res, 202, 'text/plain', 'Đang dừng');
+    }
+    const yt = req.url.match(/^\/api\/youtube(?:\/(\d{17}))?$/);
+    if (req.method === 'GET' && yt) return send(res, 200, 'application/json', JSON.stringify(await youtubeState(yt[1])));
+    if (req.method === 'POST' && ['/api/youtube', '/api/youtube/key'].includes(req.url)) {
+      if (!req.headers['content-type']?.startsWith('application/json')) return send(res, 415, 'text/plain', 'Cần JSON');
+      let body = '';
+      for await (const c of req) if ((body += c).length > 10000) return send(res, 413, 'text/plain', 'Quá dài');
+      const d = JSON.parse(body);
+      if (req.url.endsWith('key')) {
+        const key = String(d.key ?? '').trim();
+        if (!/^[\w.-]{20,200}$/.test(key)) return send(res, 400, 'text/plain', 'Mã API không đúng định dạng');
+        try { await saveKey(key); } catch (e) { return send(res, 400, 'text/plain', e.message); }
+        return send(res, 200, 'text/plain', 'OK');
+      }
+      const keywords = [...new Set(String(d.keywords ?? '').split(/[,\n]/).map((s) => s.trim().slice(0, 100)).filter(Boolean))].slice(0, 10);
+      if (d.region !== 'ALL' && !REGIONS.includes(d.region)) return send(res, 400, 'text/plain', 'Quốc gia không hợp lệ');
+      if (job.running) return send(res, 409, 'text/plain', 'Đang có một lượt quét khác chạy');
+      Object.assign(job, { kind: 'youtube', running: true, logs: [], id: null, progress: null, error: null, stopping: false });
+      signal = { stop: false };
+      runYoutube({ keywords, region: d.region, days: Math.max(1, Math.min(365, Number(d.days) || 7)), pages: Math.max(1, Math.min(3, Number(d.pages) || 1)), signal, onProgress: (p) => { job.progress = p; }, log: (s) => job.logs.push(s) })
+        .then((r) => { job.id = r.id; }, (e) => { job.error = `Không quét được YouTube: ${e.message.split('\n')[0]}`; job.logs.push(job.error); })
+        .finally(() => { job.running = false; job.stopping = false; });
+      return send(res, 202, 'text/plain', 'OK');
     }
     if (req.method === 'GET' && req.url === '/api/tiktok') return send(res, 200, 'application/json', JSON.stringify(await latestTiktok()));
     const video = req.url.match(/^\/video\/(\d{5,25})$/);

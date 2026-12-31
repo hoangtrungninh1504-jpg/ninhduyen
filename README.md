@@ -47,6 +47,38 @@ Kênh đến từ ba nơi: anh tự nhập, kênh ghi trong quảng cáo Faceboo
 
 Quảng cáo TikTok ở Việt Nam không có thư viện công khai đầy đủ nên app chưa lấy. Muốn dùng lại video của người khác thì cần xin phép chủ video.
 
+## YouTube
+
+Mục YouTube tìm chủ đề mới nổi, kênh lớn và video nhiều view, trên toàn thế giới hoặc từng nước.
+
+- **Có từ khóa:** tìm video đăng trong khoảng ngày đã chọn theo từng từ khóa.
+- **Để trống từ khóa:** đọc bảng thịnh hành và video nhiều view nhất của 14 thể loại. Chọn toàn thế giới thì đọc bảng của hơn 100 nước.
+
+App dùng API chính thức của YouTube, cần một mã API miễn phí:
+
+1. Mở [YouTube Data API v3](https://console.cloud.google.com/apis/library/youtube.googleapis.com), đăng nhập Google, tạo project nếu được hỏi, bấm **Enable**.
+2. Vào [Credentials](https://console.cloud.google.com/apis/credentials), chọn **Create credentials**, **API key**.
+3. Dán mã vào mục YouTube trong app. Mã lưu ở `data/youtube-api.txt` trên máy, đừng gửi cho ai.
+
+Chạy bằng lệnh (để `""` là quét xu hướng, `ALL` là toàn thế giới, số cuối là số ngày):
+
+```bash
+npm run youtube -- "pickleball, cầu lông" VN 7
+```
+
+Cách đọc số liệu:
+
+- **Chủ đề mới nổi** là cụm từ trong tiêu đề, hashtag và tag mà ít nhất 2 kênh cùng dùng (3 kênh nếu có từ 150 video mới trở lên), xếp theo số kênh và tốc độ lên view. Nhãn **Mới** nghĩa là các lần quét trước cùng từ khóa, khu vực và khoảng ngày chưa thấy.
+- **View mỗi giờ** là lượt xem chia cho số giờ từ lúc đăng. Số xanh `+` là phần tăng thật giữa các lần quét, nên quét lại sau vài giờ hoặc mỗi ngày sẽ rõ hơn.
+- **So với đăng ký** là lượt xem chia số người đăng ký. Số cao ở kênh nhỏ là dấu hiệu nội dung đang bật lên.
+
+Giới hạn của YouTube:
+
+- Mặc định 100 lượt tìm mỗi ngày, tính lại vào 0 giờ giờ Thái Bình Dương (14 hoặc 15 giờ Việt Nam).
+- Từ tháng 7/2025, bảng thịnh hành chỉ gồm nhạc, phim và game. Các thể loại khác lấy bằng tìm kiếm.
+- Tìm theo nước trả về video xem được và hợp ngôn ngữ ở nước đó, có thể lẫn kênh nước ngoài. Dùng bộ lọc "Kênh mọi nước" để chỉ giữ kênh của một nước; nhiều kênh không ghi nước.
+- App xóa dữ liệu YouTube quá 30 ngày theo điều khoản API.
+
 ## Giới hạn
 
 - Nên nhập nhiều cách gọi của sản phẩm ("bát", "chén"). Quảng cáo chỉ nhắc sản phẩm trong hình hoặc video có thể bị sót.

@@ -7,6 +7,7 @@ import { tmpdir } from 'node:os';
 import { lockScan } from '../src/store.js';
 import { analyze } from '../src/analyze.js';
 import { downloadVideo, fromSearch, fromYtdlp, handlesFromAds, parseHandle, relevantVideos, scanTiktok } from '../src/sources/tiktok.js';
+import { REGIONS, explainError, findTopics, openYoutubeStore, scanYoutube, searchCost, youtubeApi } from '../src/sources/youtube.js';
 import { isDue } from '../src/schedule.js';
 import { demoPage } from '../src/app.js';
 import { renderReport } from '../src/report.js';
@@ -238,4 +239,64 @@ test('hết danh sách là đủ, dù Meta đếm cả bản trùng; không qué
   assert.equal(analyze({ keywords: kw, country: 'VN', meta: r }).coverage, 1);
   const c = (n) => `<script type="application/json">${JSON.stringify({ search_results_connection: { count: 9, page_info: { has_next_page: n } } })}</script>`;
   assert.equal(parseHtml(c(false)).next, false); assert.equal(parseHtml(c(true)).next, true);
+});
+
+const NOW = Date.parse('2026-12-20T00:00:00Z');
+const yv = (id, title, channelId, views, { hours = 10, tags = [] } = {}) => ({ id, snippet: { title, channelId, channelTitle: channelId, publishedAt: new Date(NOW - hours * 36e5).toISOString(), tags, categoryId: '24' }, statistics: { viewCount: String(views) }, contentDetails: { duration: 'PT1M5S' } });
+const ytApi = (videos, over = {}) => {
+  const calls = [];
+  const api = async (path, p) => {
+    calls.push([path, p]);
+    if (over[path]) { const r = over[path](p); if (r) return r; }
+    if (path === 'search') return { items: videos.map((v) => ({ id: { videoId: v.id } })) };
+    if (path === 'videos') return { items: p.chart ? videos : videos.filter((v) => p.id.split(',').includes(v.id)) };
+    return { items: p.id.split(',').map((id) => ({ id, snippet: { title: id, country: 'VN' }, statistics: { subscriberCount: '1000', viewCount: '5', videoCount: '1' } })) };
+  };
+  return Object.assign(api, { calls });
+};
+const ytStore = async () => openYoutubeStore(await mkdtemp(`${tmpdir()}/yt-`));
+
+test('YouTube: quét từ khóa theo nước, tính tốc độ và tỷ lệ với đăng ký', async () => {
+  const api = ytApi([yv('a', 'Pickleball cho người mới', 'c1', 5000)]), store = await ytStore();
+  const r = await scanYoutube({ api, store, keywords: ['pickleball'], region: 'VN', days: 7, now: NOW });
+  const s = api.calls.filter(([p]) => p === 'search').map(([, p]) => p);
+  assert.deepEqual(s.map((p) => p.order), ['viewCount', 'relevance']);
+  assert.equal(s[0].regionCode, 'VN'); assert.equal(s[0].relevanceLanguage, 'vi'); assert.equal(s[0].publishedAfter, '2026-12-13T00:00:00.000Z');
+  assert.equal(r.videos[0].speed, 500); assert.equal(r.videos[0].boost, 5); assert.equal(r.videos[0].seconds, 65); assert.equal(store.searches(), 2);
+});
+test('YouTube: quét xu hướng thế giới đọc bảng mọi nước, nước lỗi không làm hỏng cả lượt', async () => {
+  const api = ytApi([yv('a', 'x', 'c1', 10)], { videos: (p) => { if (p.chart && p.regionCode === 'LA') throw explainError(400, { error: { message: 'bad region' } }); } });
+  const r = await scanYoutube({ api, store: await ytStore(), now: NOW });
+  assert.equal(r.videos[0].regions.length, REGIONS.length - 1); assert.deepEqual(r.failed.map((f) => f.label), ['LA']);
+  assert.equal(api.calls.filter(([p]) => p === 'search').length, searchCost([], 1)); assert.ok(!('regionCode' in api.calls.find(([p]) => p === 'search')[1]));
+});
+test('YouTube: hết lượt tìm thì ngừng tìm nhưng giữ phần đã đọc; mã sai thì dừng hẳn', async () => {
+  const quota = explainError(403, { error: { errors: [{ reason: 'quotaExceeded' }] } }), key = explainError(400, { error: { message: 'API key not valid. Please pass a valid API key.', details: [{ reason: 'API_KEY_INVALID' }] } });
+  assert.equal(quota.kind, 'quota'); assert.equal(key.kind, 'key');
+  const api = ytApi([yv('a', 'x', 'c1', 10)], { search: () => { throw quota; } });
+  const r = await scanYoutube({ api, store: await ytStore(), region: 'VN', now: NOW });
+  assert.equal(r.read, 1); assert.match(r.stopped, /hết hạn mức/); assert.equal(api.calls.filter(([p]) => p === 'search').length, 1);
+  await assert.rejects(scanYoutube({ api: ytApi([], { videos: () => { throw key; } }), store: await ytStore(), region: 'VN', now: NOW }), /Mã API/);
+});
+test('YouTube: chủ đề cần nhiều kênh, gộp có dấu và không dấu, bỏ nhãn chung', () => {
+  const v = (id, c, title, tags = [], speed = 100) => ({ id, channelId: c, channel: c, title, tags, speed, views: 10 });
+  const { topics } = findTopics([v('1', 'a', 'Cơn sốt trà mãng cầu #shorts', ['tra mang cau']), v('2', 'b', 'Làm trà mãng cầu tại nhà', ['viral']), v('3', 'c', 'Riêng một kênh nói', [], 1e6), v('4', 'c', 'Riêng một kênh nói', [], 1e6)]);
+  assert.equal(topics.length, 1); assert.match(topics[0].phrase, /mãng cầu/); assert.equal(topics[0].channels, 2);
+  const jp = findTopics([v('1', 'a', '東京タワー 観光'), v('2', 'b', '東京タワー 夜景')]).topics.map((t) => t.phrase);
+  assert.ok(jp.some((p) => p.includes('東京')), jp.join());
+});
+test('YouTube: tăng trưởng và chủ đề mới so với lần trước, dữ liệu cũ bị xóa', async () => {
+  const store = await ytStore(), go = (videos, now) => scanYoutube({ api: ytApi(videos), store, keywords: ['x'], now });
+  const first = await go([yv('a', 'x robot hút bụi', 'c1', 100), yv('b', 'x robot hút bụi', 'c2', 100)], NOW);
+  assert.equal(first.videos[0].growth, null); assert.ok(first.topics.every((t) => t.fresh === null));
+  const next = await go([yv('a', 'x robot hút bụi', 'c1', 700), yv('b', 'x robot hút bụi', 'c2', 100), yv('d', 'x ghế gấp gọn', 'c3', 1), yv('e', 'x ghế gấp gọn', 'c4', 1)], NOW + 6 * 36e5);
+  assert.equal(next.videos[0].growth.gained, 600);
+  assert.deepEqual(next.topics.map((t) => [/robot/.test(t.phrase), t.fresh]).sort(), [[false, true], [true, false]]);
+  await store.prune(NOW + 40 * 864e5); assert.deepEqual(store.data.videos, {}); assert.deepEqual(store.data.topics, {});
+});
+test('YouTube: thử lại khi quá tốc độ, mã API không nằm trong địa chỉ', async () => {
+  let n = 0; const seen = [];
+  const f = async (url, o) => { seen.push([url, o.headers['x-goog-api-key']]); return n++ ? { ok: true, json: async () => ({ items: [] }) } : { ok: false, status: 429, json: async () => ({}) }; };
+  await youtubeApi('BIMAT', { fetch: f, wait: 1 })('videos', { id: 'a', q: undefined });
+  assert.equal(n, 2); assert.ok(!seen[0][0].includes('BIMAT') && !seen[0][0].includes('undefined')); assert.equal(seen[0][1], 'BIMAT');
 });

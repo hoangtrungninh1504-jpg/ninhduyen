@@ -18,6 +18,7 @@ export const ICONS = {
   moon: '<path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9"/>',
   play: '<path d="m6 3 14 9-14 9z"/>', stop: '<rect width="14" height="14" x="5" y="5" rx="2"/>',
   video: '<path d="m22 8-6 4 6 4z"/><rect width="14" height="12" x="2" y="6" rx="2"/>', eye: '<path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12"/><circle cx="12" cy="12" r="3"/>', heart: '<path d="M19 14c1.500-1.500 3-3.200 3-5.500A5.500 5.500 0 0 0 12 5a5.500 5.500 0 0 0-10 3.500c0 2.300 1.500 4 3 5.500l7 7z"/>',
+  globe: '<circle cx="12" cy="12" r="10"/><path d="M2 12h20M12 2a15 15 0 0 1 0 20 15 15 0 0 1 0-20"/>', trend: '<path d="m22 7-8.500 8.500-5-5L2 17"/><path d="M16 7h6v6"/>',
   gauge: '<path d="m12 14 4-4M3.300 19a10 10 0 1 1 17.400 0"/>', cover: '<path d="M22 12h-4l-3 9L9 3l-3 9H2"/>',
 };
 export const icon = (name) => `<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONS[name]}</svg>`;
