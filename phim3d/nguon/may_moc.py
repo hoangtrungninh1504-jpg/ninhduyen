@@ -281,7 +281,8 @@ def cat_theo(g, F, W=None):
 
 def mau_goc(g, f):
     """Màu theo góc tam giác: tính ở điểm nhích vào trong mặt, để hai bên đường cắt không lem sang nhau."""
-    p = g[0][A(g[1])]; c = p.mean(1, keepdims=True); return f((p+(c-p)*.04).reshape(-1, 3))
+    p = g[0][A(g[1])]; c = p.mean(1, keepdims=True); C = f((p+(c-p)*.04).reshape(-1, 3)); G = np.repeat(f(c[:, 0]), 3, 0)
+    return np.where(np.abs(C-G).max(1, keepdims=True) > .03, G, C)      # góc nào khác hẳn giữa mặt là nằm lỡ sang bên kia đường cắt: theo giữa mặt
 
 
 # ───────────────────────── gom mảnh ─────────────────────────
@@ -346,7 +347,7 @@ class Ban:
         def ban(p):
             q = p*(1, 1, 1); d = cap(q, (x, y+.16*f, a_*f), (x+dx, y-.50*f, a_*f*.92), a_*f, b*f); d = smin(.05*f, d, ell(p, (x, y+.05*f, .40*f), (.27*f, .34*f, .30*f))); return -smin(.045*f, -d, p[:, 2])      # cắt phẳng đế, mép bo
         N.them(ban, 'bchan', mau_giay, .05*f if kieu == 'giay' else .12*f)
-        if kieu == 'giay': N.them(lambda p: ell(p, (x, y, .62*f), (r2+.05*f, r2+.05*f, .08*f)), 'bchan', mau_giay, .03*f)
+        if kieu == 'giay': N.them(lambda p: ell(p, (x, y, .62*f), (r2+.11*f, r2+.11*f, .10*f)), 'bchan', mau_giay, .03*f)
         else:
             for u in (-.2, 0, .2): N.them(lambda p, u=u: -smin(.03*f, -ell(p, (x+dx+u*f*1.05, y-(.78-.35*abs(u))*f, .15*f), (.125*f, .15*f, .15*f)), p[:, 2]), 'bchan', mau_giay, .035*f)
         N.chuoi['bchan'] = chuoi(['co_chan_T', 'mui_chan_T'], [M], [(0, -1, 0)], [.14*f])
