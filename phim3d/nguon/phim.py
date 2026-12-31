@@ -663,6 +663,20 @@ class Phim(_AmThanh, mq.MayQuay, hieu_ung.CuaPhim):
         """Nhân vật có tay chân: người, thú, robot... ma: tên trong kho (xem DONG_TAC.md) hoặc công thức dict. quay: độ, 0 nhìn theo chiều đường, 180 quay lại."""
         import kho_nv; return kho_nv.them(self, ma, _so(s, 's'), _so(ngang, 'ngang'), _so(quay, 'quay'), _so(co, 'co'), ten)
 
+    def nhay(self, dieu, ds, t=0., den=None, nhac=None, lech=0.):
+        """Diễn viên (một hoặc danh sách) nhảy cùng điệu, đúng nhịp bài nhạc nhac. lech: mỗi người trễ mấy nhịp."""
+        import dien_vien; return dien_vien.nhay(self, dieu, ds, t, den, nhac, lech)
+
+    def doi_hinh(self, cac_ma, s, ngang=0., kieu='chu_v', cach=1.7, quay=0.):
+        """Xếp nhiều nhân vật thành đội hình quanh mét s. Trả về danh sách diễn viên."""
+        import nhay_mua; ds = []; g = math.radians(quay)
+        for ma, (x, y, h) in zip(cac_ma, nhay_mua.doi_hinh(len(cac_ma), kieu, _so(cach, 'cach'))): ds.append(self.dien_vien(ma, s=s-(y*math.cos(g)+x*math.sin(g))*1., ngang=ngang+x*math.cos(g)-y*math.sin(g), quay=quay+h))
+        return ds
+
+    def hat(self, nv, t, tep=None, loi=None, bai=None, giong='be'):
+        """Hát nhép theo tệp giọng hát, hoặc app tự hát lời bai. Trả về giây xong."""
+        import dien_vien; return dien_vien.hat(self, nv, t, tep, loi, bai, giong)[0]
+
     def tuong_tac(self, ten, t, a, b=None, **ts):
         """Động tác làm chung: bat_tay, dap_tay, om, khoac_vai, khieu_vu... a đứng tại chỗ, b tự đi tới. Trả về giây xong."""
         import dien_vien; return dien_vien.tuong_tac(self, ten, t, a, b, **ts)

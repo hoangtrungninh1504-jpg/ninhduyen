@@ -597,6 +597,7 @@ class CuaPhim:
             K = n._do(); lo, hi = K['lo'], K['hi']; c, d = math.cos(v['h']), math.sin(v['h']); return np.array([[v['P'].x+x*c-y*d, v['P'].y+x*d+y*c] for x, y in ((lo[0], lo[1]), (hi[0], lo[1]), (hi[0], hi[1]), (lo[0], hi[1]))])
         for i, a in enumerate(s.nv):
             for b in s.nv[i+1:]:
+                if getattr(a, 'la_nguoi', False) and getattr(b, 'la_nguoi', False): continue      # hai người được bắt tay, ôm nhau
                 for f in range(0, s.so_khung, 2):
                     A, B = goc(a, a.vet[f+1]), goc(b, b.vet[f+1]); lon = 9.
                     if abs(a.vet[f+1]['P'].z-b.vet[f+1]['P'].z) > 3: continue

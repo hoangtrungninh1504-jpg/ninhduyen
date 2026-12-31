@@ -3,7 +3,7 @@
     na = p.dien_vien('na', s=100, ngang=-2)
     na.di(0, s=104); na.lam(3, 'nhay_lac_hong', den=8, bpm=120); na.lam(8.2, {0: dict(tay_P=(.3, .3, .9)), ...}, nhip=2)
 """
-import math, json, zlib, random
+import math, json, os, zlib, random
 import numpy as np
 import bpy
 from mathutils import Vector
@@ -374,6 +374,47 @@ def ghi_khoa(o, duong, V, dau=0):
     for j in range(V.shape[1]):
         f = cb.fcurves.find(duong, index=j) or cb.fcurves.new(duong, index=j); f.keyframe_points.clear()
         x = V[:, j]; doi = np.flatnonzero(np.abs(np.diff(x)) > 1e-7); i = np.unique(np.r_[0, doi, doi+1, n-1]); f.keyframe_points.add(len(i)); f.keyframe_points.foreach_set('co', np.stack([i+dau, x[i]], 1).ravel()); f.keyframe_points.foreach_set('interpolation', np.ones(len(i), 'i')); f.update()
+
+
+# ───────────────────────── nhảy theo nhạc, đội hình, hát ─────────────────────────
+def _nhac_cua(phim, nhac):
+    """Tên âm trong phim (kho, tự tạo, có sẵn) hoặc đường dẫn tệp -> dữ liệu nhịp."""
+    import nhay_mua as N, am_thanh as AT
+    kho = phim.__dict__.setdefault('_nhip_kho', {})
+    if nhac not in kho:
+        if os.path.splitext(str(nhac))[1] and nhac not in phim._mon: nguon = _tim_tep(nhac)
+        elif nhac in phim._mon: nguon = _tim_tep(str(phim._mon[nhac].get('tep') or nhac+'.wav'))
+        else: ct = phim._tao.get(nhac) or AT.CO_SAN[phim._ten_am(nhac)]; nguon = (np.asarray(AT.tao({**ct, 'gia_tri': {**(ct.get('gia_tri') or {}), 'dai': phim.giay}} if ct.get('loai') == 'nhac' else ct, 48000), float), 48000)
+        kho[nhac] = N.bat_nhip(nguon)
+    return kho[nhac]
+
+
+def nhay(phim, dieu, ds, t=0., den=None, nhac=None, lech=0., cach=None):
+    """Một hoặc nhiều diễn viên cùng nhảy một điệu. nhac: bài nhạc đang mở từ giây t thì bước rơi đúng nhịp, chỗ cao trào nhảy mạnh. lech: mỗi người trễ bao nhiêu nhịp. Trả về giây xong."""
+    import nhay_mua as N
+    if dieu not in N.DIEU: raise _loi(dieu, list(N.DIEU), 'điệu nhảy')
+    ds = list(ds) if isinstance(ds, (list, tuple)) else [ds]; t = _so(t, 'thời điểm'); den = phim.giay+.5 if den is None else _so(den, 'den'); nh = _nhac_cua(phim, nhac) if nhac else None
+    if nh is not None and nh.get('tin', 1) < .25: phim._nhac_loi(f"không nghe rõ nhịp của '{nhac}' nên nhảy theo nhịp gần đúng")
+    for i, x in enumerate(ds):
+        if not x.ghep: x.lam(t, N.kenh(N.nhay(dieu, N.so_do_xuong(x.X))), den=den); continue
+        sd = N.so_do_tu(x.t.r['khop']); dt = N.nhay_theo_nhac(dieu, nh, so_do=sd) if nh and nh.get('bpm') else N.nhay(dieu, sd); kc = nv_ghep.kenh_tu_dt(x.X, dt); le = _so(lech, 'lech')*i
+        pha = (lambda T, dt=dt, le=le: np.maximum(N.nhip_tai(dt, np.asarray(T)-t)-le, 0)) if nh and nh.get('bpm') else None; x.lenh.append(Lop(kc, t, den, dt['bpm'], .4, .5, nhip0=-le, pha=pha)); x._kq = None
+        for nut, m in (dt.get('nut') or {}).items():
+            if nut not in ('ham', 'tron') and len(m) > 1: g = N.nhip_tai(dt, np.arange(0, den-t, .1)) if pha else np.arange(0, den-t, .1)*dt['bpm']/60; v = np.interp(np.mod(np.maximum(g-le, 0), dt['dai']), [q[0] for q in m], [q[1] for q in m]); x._them_nut(nut, [(t+.1*j, .6*float(u)) for j, u in enumerate(v)])
+    return den
+
+
+def hat(phim, x, t, tep=None, loi=None, bai=None, giong='be', to=1.):
+    """Hát: tep là tệp giọng hát hoặc bài hát (nhép theo tiếng), hoặc bai là lời tự soạn để app hát. Trả về (giây xong, tên tệp để nhảy theo)."""
+    import hat as H
+    t = _so(t, 'thời điểm')
+    if tep: f = _tim_tep(tep); k = H.nhep(f, loi=loi)
+    else:
+        f = os.path.join(os.getcwd(), f"hat_{x.ma}_{zlib.crc32(repr((bai, giong)).encode()):08x}.wav"); k = H.tu_hat(bai or loi or 'nang_sang', giong=giong, ra=f)
+    for nut, m in k['nut'].items():
+        if m: x._them_nut(nut, [(t+float(a), float(b)*(.85 if nut == 'ham' else 1)) for a, b in m])
+    het = t+max([m[-1][0] for m in k['nut'].values() if m], default=1.); phim.tieng.append((max(0., t), f)); x._kq = None
+    return round(het, 3), f
 
 
 # ───────────────────────── làm chung: bắt tay, ôm, khiêu vũ, cầm cốc, ngồi ghế... ─────────────────────────
