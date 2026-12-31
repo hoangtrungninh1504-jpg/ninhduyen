@@ -1,6 +1,10 @@
 """Mẫu 2: hai xe trò chuyện trên phố. Lam Lam hỏi đường, Bác Buýt chỉ giúp. 10 giây, 4 cú máy."""
 from phim import Phim
 
+# CÚ 1 | 0-2.8 | hai nhân vật | chạy phía trước | Lam Lam chạy cạnh Bác Buýt, hỏi đường tới chợ hoa
+# CÚ 2 | 2.8-6.4 | trung cảnh | ngang tầm mắt | Bác Buýt hiền hậu chỉ đường
+# CÚ 3 | 6.4-8.2 | cận mặt | tiến vào | Lam Lam vui mừng cảm ơn
+# CÚ 4 | 8.2-10 | toàn thân | lùi ra | Bác Buýt dặn đi cẩn thận
 
 def tao():
     p = Phim('pho', giay=10)
@@ -23,8 +27,8 @@ def tao():
     lam.chop(8.3)
     bac.noi(8.3, 'Đi cẩn thận!', toc=4)
 
-    p.may_theo(lam, lech=(1.9, -11, 2.2), nhin=(1.9, 0, 1.4), tieu_cu=32, tu=0, den=2.9)
-    p.may_theo(bac, lech=(-1.8, -9, 1.9), nhin=(0, -2.5, 1.5), tieu_cu=35, tu=2.9, den=6.4)
-    p.may_theo(lam, lech=(1.4, -5.8, 1.3), nhin=(0, -.8, 1.05), tieu_cu=35, tu=6.4, den=8.2)
-    p.may_theo(lam, lech=(1.9, -11, 2.2), lech2=(1.9, -13, 3), nhin=(1.9, 0, 1.4), tieu_cu=32, tu=8.2, den=10)
+    p.quay('hai_nguoi', [lam, bac], tu=0)             # ai, ở đâu
+    p.quay('ngang_mat', bac, tu=2.8, co='trung')      # người trả lời
+    p.quay('day_vao', lam, tu=6.4, co=('trung', 'can'))         # niềm vui: tiến vào
+    p.quay('keo_ra', bac, tu=8.2, co=('trung', 'toan'))         # lời dặn cuối, lùi ra kết
     return p

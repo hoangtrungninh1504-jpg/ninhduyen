@@ -1,6 +1,7 @@
 """Chạy tệp cảnh do Claude viết: kiểm tra cú pháp an toàn, dựng cảnh rồi xem thử một ảnh hoặc xuất phim.
 
-    python chay_canh.py xem  <canh.py> <giay xem> <giay phim>        -> xem_thu.png cạnh canh.py
+    python chay_canh.py xem  <canh.py> <giay xem> <giay phim> [rong cao] -> xem_thu.png cạnh canh.py
+    python chay_canh.py bang <canh.py> <rong> <cao> <giay phim>      -> phan_canh_tho.json, cu_01.png...: mỗi cú máy một ảnh
     python chay_canh.py xuat <canh.py> <rong> <cao> <mau> <giay phim> -> phim/f_0001.png..., phim.mp4
     python chay_canh.py nhanh <canh.py> <rong> <cao> <giay phim> <thu muc> -> canh.json, canh.bin, them.json cho máy vẽ nhanh
 
@@ -55,14 +56,24 @@ def kiem_ma(ma):
     return cay
 
 
-def nap(tep, giay, nhe=False):
+def kieu_quay(tep):
+    """Kiểu quay người dùng chọn trong app, ghi ở viec.json cạnh canh.py."""
+    try:
+        with open(os.path.join(os.path.dirname(os.path.abspath(tep)), 'viec.json'), encoding='utf-8') as f:
+            return json.load(f).get('kieu_quay')
+    except (OSError, ValueError, AttributeError):
+        return None
+
+
+def nap(tep, giay, nhe=False, ti_le=16 / 9):
     with open(tep, encoding='utf-8') as f:
         ma = f.read()
     kiem_ma(ma)
     sys.path.insert(0, NGUON)
     os.chdir(os.path.dirname(os.path.abspath(tep)))      # để 'giong_1.wav' trong cảnh trỏ đúng thư mục việc
     bao(buoc='dung')
-    import phim
+    import phan_canh, phim
+    phim.TI_LE = ti_le; phim.KIEU_QUAY = kieu_quay(tep); phan_canh.theo_doi(phim)
     if nhe:                       # máy vẽ nhanh tự mọc lông từ số liệu trên lưới da, khỏi sinh hàng trăm nghìn sợi
         import xuat_nhanh
         xuat_nhanh.che_do_nhe()
@@ -74,7 +85,7 @@ def nap(tep, giay, nhe=False):
     if not p.nv:
         raise LoiCanh('Cảnh chưa có nhân vật nào (p.them(...))')
     if not p.may:
-        raise LoiCanh('Cảnh chưa có máy quay nào (p.may_theo(...) hoặc p.may_dung(...))')
+        p.dao_dien()              # cảnh không tả máy quay: app tự dựng chuỗi cú theo kiểu người dùng chọn
     if abs(p.giay - giay) > 1e-6:
         raise LoiCanh(f'Phim phải dài đúng {giay:g} giây, cảnh đang đặt giay={p.giay:g}')
     return p
@@ -104,6 +115,22 @@ def nhac(p, boi_canh_dai):
     return ra
 
 
+def phan_canh_cua(p, tep, ti_le):
+    """Số liệu cho bảng phân cảnh, phụ đề, ảnh bìa. Hỏng thì phim vẫn ra, chỉ thiếu những thứ đó."""
+    import phan_canh
+    try:
+        with open(tep, encoding='utf-8') as f:
+            return phan_canh.so_lieu(p, f.read(), ti_le)
+    except Exception:
+        traceback.print_exc()
+        return dict(cu=[], loi=[], nhac=[], bia=p.giay / 2)
+
+
+def ghi_json(d, x):
+    with open(os.path.join(d, 'phan_canh_tho.json'), 'w', encoding='utf-8') as f:
+        json.dump(x, f, ensure_ascii=False)
+
+
 def main(a):
     viec, tep = a[0], os.path.abspath(a[1])
     d = os.path.dirname(tep)
@@ -115,20 +142,30 @@ def main(a):
         t, giay = float(a[2]), float(a[3])
         if not (math.isfinite(t) and 0 <= t <= giay):
             raise LoiCanh(f'Giây xem thử phải từ 0 đến {giay:g}')
-        p = nap(tep, giay)
-        for s in nhac(p, 595):
+        rong, cao = (int(a[4]), int(a[5])) if len(a) > 5 else (640, 360)
+        p = nap(tep, giay, ti_le=rong / cao)
+        for s in nhac(p, 595) + phan_canh_cua(p, tep, rong / cao)['nhac']:
             print('CẢNH BÁO:', s, flush=True)
-        p.anh(os.path.join(d, 'xem_thu.png'), t=min(t, giay - 1 / 24), rong=640, cao=360, mau=8)
+        p.anh(os.path.join(d, 'xem_thu.png'), t=min(t, giay - 1 / 24), rong=rong, cao=cao, mau=8)
+        bao(buoc='xong')
+    elif viec == 'bang':
+        rong, cao, giay = int(a[2]), int(a[3]), float(a[4])
+        p = nap(tep, giay, ti_le=rong / cao)
+        x = phan_canh_cua(p, tep, rong / cao)
+        for i, c in enumerate(x['cu']):
+            p.anh(os.path.join(d, f'cu_{i + 1:02d}.png'), t=c['anh'], rong=rong, cao=cao, mau=8)
+        ghi_json(d, x)
         bao(buoc='xong')
     elif viec == 'xuat':
         rong, cao, mau, giay = int(a[2]), int(a[3]), int(a[4]), float(a[5])
-        p = nap(tep, giay)
+        p = nap(tep, giay, ti_le=rong / cao)
+        ghi_json(d, phan_canh_cua(p, tep, rong / cao))
         bao(buoc='render', tong=int(p.giay * 24))
         p.xuat('phim', rong=rong, cao=cao, mau=mau, thu_muc=d)
         bao(buoc='xong')
     elif viec == 'nhanh':
         rong, cao, giay, ra = int(a[2]), int(a[3]), float(a[4]), os.path.abspath(a[5])
-        p = nap(tep, giay, nhe=True)
+        p = nap(tep, giay, nhe=True, ti_le=rong / cao)
         loi_nhac = nhac(p, 595)
         for s in loi_nhac:
             print('CẢNH BÁO:', s, flush=True)
@@ -137,8 +174,12 @@ def main(a):
         bao(buoc='xuat')
         os.makedirs(ra, exist_ok=True)
         xuat_nhanh.xuat_canh(p, ra, rong, cao, lambda k: bao(xuat=round(float(k), 3)))
+        pc = phan_canh_cua(p, tep, rong / cao)
+        for s in pc['nhac']:
+            print('CẢNH BÁO:', s, flush=True)
+        loi_nhac += pc.pop('nhac')
         with open(os.path.join(ra, 'them.json'), 'w', encoding='utf-8') as f:
-            json.dump({'tieng': [[t, os.path.abspath(w)] for t, w in p.tieng], 'nhac': loi_nhac, 'dai_bin': os.path.getsize(os.path.join(ra, 'canh.bin'))}, f, ensure_ascii=False)
+            json.dump({'tieng': [[t, os.path.abspath(w)] for t, w in p.tieng], 'nhac': loi_nhac, 'phan_canh': pc, 'dai_bin': os.path.getsize(os.path.join(ra, 'canh.bin'))}, f, ensure_ascii=False)
         bao(buoc='xong')
     else:
         raise LoiCanh('Lệnh không hợp lệ')

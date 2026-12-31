@@ -1,12 +1,14 @@
 // Máy chủ của app: chỉ nghe trên máy này, không gửi dữ liệu đi đâu.
 import http from 'node:http';
 import { spawn } from 'node:child_process';
+import { pipeline } from 'node:stream';
 import { createHash } from 'node:crypto';
 import { createReadStream, existsSync, readFileSync, statSync } from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { APP, PHIM3D, caiDat, datKieuVe, kiemTra, mayNhanh, moCuaSoClaude } from './moi_truong.mjs';
-import { BOI_CANH, CHAT_LUONG, DAI, MODEL, NHIEU_NHAT, SaiYeuCau, THU, XE } from './kho.mjs';
+import { layLogo, luuLogo, tepLogo, xoaLogo } from './hau_ky.mjs';
+import { BOI_CANH, CHAT_LUONG, DAI, KIEU_QUAY, MODEL, NHIEU_NHAT, SaiYeuCau, THU, TI_LE, XE } from './kho.mjs';
 import { HangDoi } from './viec.mjs';
 import { BANG, Xuong } from './tu_tao.mjs';
 
@@ -46,7 +48,7 @@ export function taoServer({ hang = new HangDoi(), xuong = new Xuong(), xemMoiTru
       }
       res.writeHead(ma, { ...AN_TOAN, 'cache-control': 'no-cache', 'content-type': kieu, 'content-length': b - a + 1, ...h });
       if (req.method === 'HEAD' || dai === 0) return res.end();
-      createReadStream(f, { start: a, end: b }).on('error', () => res.destroy()).pipe(res);
+      pipeline(createReadStream(f, { start: a, end: b }), res, () => {}); // trình duyệt ngắt giữa chừng thì đóng tệp ngay, để Windows còn thay được phim
     };
     try {
       if (!duocPhep(req.headers, srv.address()?.port)) return json({ loi: 'Từ chối' }, 403);
@@ -59,29 +61,36 @@ export function taoServer({ hang = new HangDoi(), xuong = new Xuong(), xemMoiTru
         if ((m = /^\/anh\/([a-z_]+)\.png$/.exec(url)) && (Object.hasOwn(THU, m[1]) || Object.hasOwn(XE, m[1]))) return tep(path.join(PHIM3D, 'anh', `${m[1]}.png`), 'image/png');
         if ((m = /^\/anh-rieng\/((?:nv|bc)_[a-z0-9]{6})\.png$/.exec(url))) return tep(xuong.d(m[1], 'anh.png'), 'image/png');
         if ((m = /^\/anh-thu\/([a-f0-9]{24})\.png$/.exec(url))) return tep(xuong.tepThu(m[1]), 'image/png');
+        if (url === '/logo-rieng.png') return tep(tepLogo(), 'image/png');
         if (url === '/api/song') return json({ app: 'ntv-render-video-game', dau: DAU });
         if (url === '/api/kho') {
           const co = (o) => Object.entries(o).map(([ma, x]) => ({ ma, ...x, anh: existsSync(path.join(PHIM3D, 'anh', `${ma}.png`)) }));
-          return json({ thu: co(THU), xe: co(XE), boi_canh: BOI_CANH, chat_luong: CHAT_LUONG, model: MODEL, dai: DAI, nhieu_nhat: NHIEU_NHAT, bang: BANG, rieng: xuong.danhSach() });
+          return json({ thu: co(THU), xe: co(XE), boi_canh: BOI_CANH, chat_luong: CHAT_LUONG, model: MODEL, ti_le: TI_LE, kieu_quay: Object.fromEntries(Object.entries(KIEU_QUAY).map(([m, k]) => [m, { ten: k.ten }])), logo: layLogo(), dai: DAI, nhieu_nhat: NHIEU_NHAT, bang: BANG, rieng: xuong.danhSach() });
         }
         if (url === '/api/trang-thai') { if (!mt) kiem(); return json({ viec: hang.danhSach(), moi_truong: mt, dang_kiem: !!mtDang, cai: caiVao }); }
-        if ((m = /^\/api\/viec\/([a-z0-9]{6,40})\/(kich-ban|phim|tai|bia)$/.exec(url))) {
+        if ((m = /^\/api\/viec\/([a-z0-9]{6,40})\/(kich-ban|phim|tai|bia|tai-bia|phan-canh|srt)$/.exec(url))) {
           const v = hang.lay(m[1]);
+          if (m[2] === 'phan-canh') return json(hang.phanCanh(v.id));
           if (m[2] === 'kich-ban') return json(hang.kichBan(v.id));
           if (m[2] === 'bia') return tep(hang.bia(v.id), 'image/png');
           if (v.trang_thai !== 'xong') return json({ loi: 'Phim chưa xong' }, 404);
           const ten = v.tieu_de.replace(/[\\/:*?"<>|\u0000-\u001f]/g, ' ').replace(/[. ]+$/, '').slice(0, 100) || 'phim';
-          return tep(hang.d(v.id, 'phim.mp4'), 'video/mp4', m[2] === 'tai' ? { 'content-disposition': `attachment; filename="phim.mp4"; filename*=UTF-8''${encodeURIComponent(ten).replace(/['()*]/g, (c) => `%${c.charCodeAt(0).toString(16).toUpperCase()}`)}.mp4` } : {});
+          const taiVe = (duoi) => ({ 'content-disposition': `attachment; filename="phim.${duoi}"; filename*=UTF-8''${encodeURIComponent(ten).replace(/['()*]/g, (c) => `%${c.charCodeAt(0).toString(16).toUpperCase()}`)}.${duoi}` });
+          if (m[2] === 'srt') return tep(hang.d(v.id, 'phim.srt'), 'application/x-subrip', taiVe('srt'));
+          if (m[2] === 'tai-bia') return tep(hang.bia(v.id), 'image/png', taiVe('png'));
+          return tep(hang.d(v.id, 'phim.mp4'), 'video/mp4', m[2] === 'tai' ? taiVe('mp4') : {});
         }
+        if ((m = /^\/api\/viec\/([a-z0-9]{6,40})\/cu\/(\d\d)$/.exec(url))) return tep(hang.d(hang.lay(m[1]).id, `cu_${m[2]}.png`), 'image/png');
         return json({ loi: 'Không tìm thấy' }, 404);
       }
       if (req.method !== 'POST') return json({ loi: 'Không hỗ trợ' }, 405);
       // Bắt buộc JSON: trang web khác không gửi được loại này nếu app không cho phép.
       if (!/^application\/json\b/.test(req.headers['content-type'] ?? '')) return json({ loi: 'Cần JSON' }, 415);
-      const max = url === '/api/viec' ? 40e6 : 20e3, khuc = []; let n = 0;
-      for await (const c of req) { if ((n += c.length) > max) { json({ loi: 'Tệp giọng nói quá lớn' }, 413); return void req.destroy(); } khuc.push(c); }
+      const max = url === '/api/viec' ? 40e6 : url === '/api/logo' ? 6e6 : 20e3, khuc = []; let n = 0;
+      for await (const c of req) { if ((n += c.length) > max) { json({ loi: url === '/api/logo' ? 'Ảnh logo quá lớn' : 'Tệp giọng nói quá lớn' }, 413); return void req.destroy(); } khuc.push(c); }
       let d; try { d = JSON.parse(Buffer.concat(khuc).toString('utf8') || '{}'); } catch { return json({ loi: 'JSON không hợp lệ' }, 400); }
       if (url === '/api/viec') return json({ id: hang.tao(d).id }, 201);
+      if (url === '/api/logo') { if (d.xoa === true) { xoaLogo(); return json(null); } return json(await luuLogo(d)); }
       if ((m = /^\/api\/tu-tao\/(xem|goi-y|luu)$/.exec(url))) {
         const a = new AbortController(); res.on('close', () => a.abort()); // đóng trang thì dừng luôn việc đang chạy
         if (m[1] === 'xem') return json(await xuong.xem(d, a.signal));
@@ -104,8 +113,11 @@ export function taoServer({ hang = new HangDoi(), xuong = new Xuong(), xemMoiTru
         cai((t) => { caiVao.tien_do = t; }, (t) => { srv.dangCai = t; }).catch((e) => { caiVao.loi = e.message; }).then(kiem).finally(() => { caiVao.chay = false; srv.dangCai = null; });
         return json(null, 202);
       }
-      if ((m = /^\/api\/viec\/([a-z0-9]{6,40})\/(huy|lam-lai|doi-ten|xoa|sua|ban-dep)$/.exec(url))) {
+      if ((m = /^\/api\/viec\/([a-z0-9]{6,40})\/(huy|lam-lai|doi-ten|xoa|sua|ban-dep|ve|bia|hoan-thien)$/.exec(url))) {
         const [, id, lam] = m;
+        if (lam === 've') hang.ve(id);
+        if (lam === 'bia') await hang.datBia(id, d.giay);
+        if (lam === 'hoan-thien') await hang.hoanThienLai(id, d);
         if (lam === 'huy') hang.huy(id);
         if (lam === 'lam-lai') hang.lamLai(id);
         if (lam === 'doi-ten') hang.doiTen(id, d.ten);

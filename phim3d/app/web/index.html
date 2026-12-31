@@ -59,6 +59,10 @@
             <label><input type="radio" name="boi_canh" value="rung"><span>Rừng</span></label>
             <label><input type="radio" name="boi_canh" value="pho"><span>Thành phố</span></label></div>
             <div class="bc-rieng" id="bc-rieng" hidden><label for="bc-chon" class="nho">Hoặc bối cảnh của bạn</label><select id="bc-chon"></select></div></fieldset>
+          <fieldset><legend>Khung hình</legend><div class="doan" id="ti-le">
+            <label title="YouTube, tivi"><input type="radio" name="ti_le" value="ngang" checked><span>Ngang</span></label>
+            <label title="TikTok, Shorts, Reels"><input type="radio" name="ti_le" value="doc"><span>Dọc</span></label>
+            <label title="Facebook, Instagram"><input type="radio" name="ti_le" value="vuong"><span>Vuông</span></label></div><p class="nho" id="nhac-tl"></p></fieldset>
           <fieldset><legend>Độ phân giải</legend><div class="doan">
             <label><input type="radio" name="chat_luong" value="nhap" checked><span>Nháp</span></label>
             <label><input type="radio" name="chat_luong" value="dep"><span>1080p</span></label>
@@ -67,10 +71,12 @@
           <fieldset><legend><label for="dai">Độ dài</label> <output id="dai-chu" for="dai">6 giây</output></legend>
             <input type="range" id="dai" min="2" max="30" value="6"></fieldset>
         </div>
+        <details class="hoan" id="hoan"><summary>Phụ đề, logo, kiểu quay <span class="nho" id="hoan-tom"></span></summary><div class="hoan-than" id="hoan-than"></div></details>
         <div class="chon-model"><label for="model">Model viết cảnh</label>
           <select id="model" aria-describedby="nhac-model"><option value="tu_dong">Tự động</option></select>
           <p class="nho" id="nhac-model"></p></div>
         <p class="nho" id="nhac-dai"></p>
+        <label class="tt-bat duyet"><input type="checkbox" id="duyet"><span>Cho tôi xem bảng phân cảnh trước khi vẽ <span class="nho">mỗi cú máy một ảnh, sửa được từng cú</span></span></label>
         <p class="loi" id="loi-form" role="alert" hidden></p>
         <button class="nut chinh to" id="gui" type="submit">Làm phim</button>
       </form>

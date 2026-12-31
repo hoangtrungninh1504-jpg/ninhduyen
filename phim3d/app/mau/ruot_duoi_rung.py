@@ -1,6 +1,12 @@
-"""Mẫu 1: rượt đuổi đường rừng. Đom Đóm chạy trốn Hổ, lách sang làn trống rồi bứt lên. 9 giây, 3 cú máy."""
+"""Mẫu 1: rượt đuổi đường rừng. Đom Đóm chạy trốn Hổ, lách sang làn trống rồi bứt lên. 9 giây, 6 cú máy."""
 from phim import Phim
 
+# CÚ 1 | 0-1.3 | toàn thân | sát mặt đường | Hổ gầm rú lao đi trên đường rừng
+# CÚ 2 | 1.3-2.9 | cận mặt | ngang tầm mắt | Hổ giận dữ đòi lại bánh
+# CÚ 3 | 2.9-4.9 | trung cảnh | máy cầm tay | Đom Đóm chạy trước, trêu Hổ
+# CÚ 4 | 4.9-6.3 | toàn thân | đuổi theo phía sau | Đom Đóm lách sang làn trống rồi bứt đi
+# CÚ 5 | 6.3-7.9 | cận mặt | phóng to thật nhanh | Hổ ngơ ngác nhìn theo
+# CÚ 6 | 7.9-9 | toàn cảnh | nâng lên cao | Hổ bị bỏ lại giữa rừng
 
 def tao():
     p = Phim('rung', giay=9)
@@ -25,7 +31,10 @@ def tao():
     ho.noi(6.8, 'Ơ, nhanh thế!')
     ho.chop(8.4)
 
-    p.may_theo(ho, lech=(4.2, -8.2, 2.1), nhin=(0, -.6, 1.9), tieu_cu=32, tu=0, den=3)
-    p.may_theo(bo, lech=(2.6, -5, 1.3), lech2=(3.4, -5.4, 1.5), nhin=(-.3, 0, 1.0), tieu_cu=32, tu=3, den=6)
-    p.may_theo(ho, lech=(-4.4, -8.0, 2.3), nhin=(0, -.6, 1.9), tieu_cu=32, tu=6, den=9)
+    p.quay('sat_banh', ho, tu=0)                      # vào phim là thấy tốc độ
+    p.quay('ngang_mat', ho, tu=1.3, co='can')         # mặt giận, câu quát
+    p.quay('cam_tay', bo, tu=2.9)                     # Đom Đóm trêu lại; Hổ cách 13 m nên không gộp chung khung
+    p.quay('bam_sau', bo, tu=4.9, manh=.8)            # lách làn, bứt lên
+    p.quay('zoom_nhanh', ho, tu=6.3)                  # Hổ ngơ ngác
+    p.quay('cau_len', ho, tu=7.9)                     # kết: Hổ bị bỏ lại
     return p

@@ -589,7 +589,7 @@ function anh(i) { veLen(i); return cv.toDataURL('image/png'); }
 
 // ───────────────────────── xuất: đọc điểm ảnh qua PBO, không chờ card ─────────────────────────
 const nghi = ms => new Promise(r => setTimeout(r, ms));
-async function xuat(viec, tu = 0, den = null) {
+async function xuat(viec, tu = 0, den = null, ds = null) {   // ds: chỉ vẽ những khung trong danh sách, cho bảng phân cảnh
   const H = { 'x-viec': viec }, gui = async (d, body, h = {}) => { const r = await fetch(d, { method: 'POST', body, headers: { ...H, ...h } }); if (!r.ok) throw new Loi(`Máy chủ từ chối ${d} (${r.status})`); await r.arrayBuffer(); };
   await nap('/', H); const s = S, co = s.w * s.h * 4, SO = 4; den = Math.min(den ?? s.N, s.N); const ro = [], cho = [], dangGui = new Set(); let hong = null; const t0 = performance.now(); let tDoc = 0, tCho = 0;
   for (let k = 0; k < SO; k++) { const b = gl.createBuffer(); gl.bindBuffer(gl.PIXEL_PACK_BUFFER, b); gl.bufferData(gl.PIXEL_PACK_BUFFER, co, gl.STREAM_READ); ro.push(b); } gl.bindBuffer(gl.PIXEL_PACK_BUFFER, null); const dem = new Uint8Array(co);
@@ -597,13 +597,13 @@ async function xuat(viec, tu = 0, den = null) {
     for (;;) { if (MAT_NGU || gl.isContextLost()) throw MAT_NGU || new Loi(LOI_MAT); const r = gl.clientWaitSync(f, 0, 0); if (r === gl.ALREADY_SIGNALED || r === gl.CONDITION_SATISFIED) break; if (r === gl.WAIT_FAILED) throw new Loi('Card đồ họa không trả kết quả'); if (performance.now() - a > 120000) throw new Loi('Card đồ họa không vẽ xong một khung sau 2 phút'); await nghi(1); }
     tCho += performance.now() - a; gl.deleteSync(f); while (dangGui.size >= 3) await Promise.race(dangGui); if (hong) throw hong;
     const c = performance.now(); gl.bindBuffer(gl.PIXEL_PACK_BUFFER, b); gl.getBufferSubData(gl.PIXEL_PACK_BUFFER, 0, dem); gl.bindBuffer(gl.PIXEL_PACK_BUFFER, null); if (gl.isContextLost()) throw MAT_NGU || new Loi(LOI_MAT); ro.push(b); const p = gui('/khung/' + i, dem, { 'x-lat': '1', 'content-type': 'application/octet-stream' }).catch(e => { hong ??= e; }).finally(() => dangGui.delete(p)); dangGui.add(p); tDoc += performance.now() - c; };
-  for (let i = tu; i < den; i++) { if (!ro.length) await lay(); ve(i); const b = ro.shift(); gl.bindFramebuffer(gl.FRAMEBUFFER, s.fRa); gl.bindBuffer(gl.PIXEL_PACK_BUFFER, b); gl.pixelStorei(gl.PACK_ALIGNMENT, 4); gl.readPixels(0, 0, s.w, s.h, gl.RGBA, gl.UNSIGNED_BYTE, 0); gl.bindBuffer(gl.PIXEL_PACK_BUFFER, null); cho.push({ b, i, f: gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0) }); gl.flush(); }
-  while (cho.length) await lay(); await Promise.all(dangGui); if (hong) throw hong; const n = Math.max(1, den - tu); Object.assign(tk, { tongMs: Math.round(performance.now() - t0), msMoiKhung: +((performance.now() - t0) / n).toFixed(1), choCard: +(tCho / n).toFixed(1), docMs: +(tDoc / n).toFixed(1) });
+  for (let j = 0, i; (i = ds ? ds[j] : tu + j) < den; j++) { if (!ro.length) await lay(); ve(i); const b = ro.shift(); gl.bindFramebuffer(gl.FRAMEBUFFER, s.fRa); gl.bindBuffer(gl.PIXEL_PACK_BUFFER, b); gl.pixelStorei(gl.PACK_ALIGNMENT, 4); gl.readPixels(0, 0, s.w, s.h, gl.RGBA, gl.UNSIGNED_BYTE, 0); gl.bindBuffer(gl.PIXEL_PACK_BUFFER, null); cho.push({ b, i, f: gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0) }); gl.flush(); }
+  while (cho.length) await lay(); await Promise.all(dangGui); if (hong) throw hong; const n = ds ? ds.length : Math.max(1, den - tu); Object.assign(tk, { tongMs: Math.round(performance.now() - t0), msMoiKhung: +((performance.now() - t0) / n).toFixed(1), choCard: +(tCho / n).toFixed(1), docMs: +(tDoc / n).toFixed(1) });
   await gui('/xong', JSON.stringify(thong_tin()), { 'content-type': 'application/json' });
 }
 window.NTV = { nap, ve: veLen, thong_tin, anh, xuat };
 const q = new URLSearchParams(location.search), viec = q.get('viec');
-if (viec) xuat(viec, +(q.get('tu') || 0), q.has('den') ? +q.get('den') : null).catch(e => {
+if (viec) xuat(viec, +(q.get('tu') || 0), q.has('den') ? +q.get('den') : null, q.get('ds')?.split(',').map(Number)).catch(e => {
   const loi = e instanceof Loi ? e.message : `Máy vẽ nhanh gặp lỗi: ${e?.message || e}`; document.getElementById('tin').textContent = loi; console.error(e);
   fetch('/loi', { method: 'POST', headers: { 'x-viec': viec, 'content-type': 'application/json' }, body: JSON.stringify({ loi, mat: !!(MAT_NGU || gl?.isContextLost()), mayVe: tk.mayVe || null }) }).catch(() => {});
 });

@@ -7,7 +7,8 @@
 ĐỊNH DẠNG (little endian, mọi khối thẳng hàng 4 byte; "off" = vị trí byte trong canh.bin; mét, Z lên, thuận tay phải).
 Mọi màu trong json và bin là tuyến tính; ảnh PNG là sRGB.
   {phien_ban, fps, khung:N, rong, cao}
-  may {vi_tri:off N*3, quat:off N*4 (xyzw, máy nhìn về -Z, trên là +Y như Blender và three), fov_doc:off N}
+  may {vi_tri:off N*3, quat:off N*4 (xyzw, máy nhìn về -Z, trên là +Y như Blender và three), fov_doc:off N,
+       net:off N (mét từ máy tới chỗ lấy nét, 0 = không có), mo:off N (khẩu độ f, càng nhỏ hậu cảnh càng mờ, 0 = nét đều), cat:[khung đầu của mỗi cú máy]}
   mat_troi {huong (tới mặt trời), mau, manh}     manh = W/m2 của Blender: màu ra = mau_vat/pi * mau*manh * cos
   troi {dinh, chan, manh, moc:[[z, [r,g,b]], ...], nen:{mau, manh}}
       moc: màu trời theo z của hướng nhìn (tăng dần, nội suy thẳng, đã nhân manh); nen: ánh sáng môi trường đều
@@ -697,13 +698,14 @@ def xuat_canh(phim, thu_muc, rong, cao, bao=None):
                     v = f.driver.variables
                     if len(v): goc[m] = v[0].targets[0].id
     rs = list({r.name: r for r in goc.values() if 'sang' in r}.values())
-    Mt = np.empty((K, len(dong), 4, 4)); Mm = np.empty((K, 4, 4)); fov = np.empty(K); Kv = {o.name: np.empty((K, len(k.key_blocks) - 1)) for o, k in khoa}; Sg = np.empty((K, len(rs))); Ld = np.empty((K, len(den), 4, 4)); Le = np.empty((K, len(den))); Hm = np.empty((K, len(phim.nv)))
+    Mt = np.empty((K, len(dong), 4, 4)); Mm = np.empty((K, 4, 4)); fov = np.empty(K); net, mo = np.zeros(K), np.zeros(K); Kv = {o.name: np.empty((K, len(k.key_blocks) - 1)) for o, k in khoa}; Sg = np.empty((K, len(rs))); Ld = np.empty((K, len(den), 4, 4)); Le = np.empty((K, len(den))); Hm = np.empty((K, len(phim.nv)))
     try:
         for c in lop: c.exclude = True
         for f in range(K):
             sc.frame_set(f + 1); dg = bpy.context.evaluated_depsgraph_get()
             Mt[f] = np.array([o.matrix_world for o in dong], float).reshape(-1, 4, 4)      # phim chỉ có cảnh, không nhân vật, cũng chạy
             may = next((c for a, c in reversed(cat) if a <= f + 1), None) or sc.camera; e = may.evaluated_get(dg); Mm[f] = e.matrix_world
+            if 'net' in may: net[f], mo[f] = e.data.dof.focus_distance, e.data.dof.aperture_fstop
             fov[f] = 2 * math.atan(1 / e.calc_matrix_camera(dg, x=rong, y=cao)[1][1])
             for o, k in khoa: Kv[o.name][f] = [q.value for q in k.evaluated_get(dg).key_blocks[1:]]
             Sg[f] = [r['sang'] for r in rs]; Hm[f] = [n.mat['ham'] for n in phim.nv]
@@ -713,12 +715,13 @@ def xuat_canh(phim, thu_muc, rong, cao, bao=None):
         for c in lop: c.exclude = False
         sc.frame_set(nho[0]); sc.camera = nho[1]
     Rm = Mm[:, :3, :3] / np.linalg.norm(Mm[:, :3, :3], axis=1, keepdims=True); fn = 2 * np.arctan(np.tan(fov / 2) * rong / cao)
-    b = np.unique(np.r_[np.arange(0, K, 3), K - 1]); mk = Mm[b, :3, 3], Rm[b], fov[b], fn[b]; nhip('chuyen_dong')
+    lia = np.arccos(np.clip((Rm[1:, :, 2] * Rm[:-1, :, 2]).sum(1), -1, 1)) > math.radians(4); vet_cat = [f - 1 for f, _ in cat if 0 <= f - 1 < K]
+    b = np.unique(np.r_[np.arange(0, K, 3), K - 1, np.flatnonzero(lia), np.flatnonzero(lia) + 1].astype(int)); mk = Mm[b, :3, 3], Rm[b], fov[b], fn[b]; nhip('chuyen_dong')
 
     tb = open(os.path.join(thu_muc, 'canh.bin'), 'wb')
     try:
         X = Xuat(thu_muc, Tep(tb)); X.may = Mm[::3, :3, 3]; g = X.tep; ghi_mt = lambda M: g.ghi(np.swapaxes(M, -1, -2))
-        J = dict(phien_ban=1, fps=24, khung=K, rong=int(rong), cao=int(cao), may=dict(vi_tri=g.ghi(Mm[:, :3, 3]), quat=g.ghi(_quat(Rm)), fov_doc=g.ghi(fov)))
+        J = dict(phien_ban=1, fps=24, khung=K, rong=int(rong), cao=int(cao), may=dict(vi_tri=g.ghi(Mm[:, :3, 3]), quat=g.ghi(_quat(Rm)), fov_doc=g.ghi(fov), net=g.ghi(net), mo=g.ghi(mo), cat=vet_cat))
         J['mat_troi'] = dict(huong=[round(float(x), 6) for x in nang], mau=[float(x) for x in mat_troi.data.color] if mat_troi else [1, 1, 1], manh=float(mat_troi.data.energy) if mat_troi else 3.); J['troi'] = _troi(sc); J['suong'] = json.loads(sc.world.get('NTV_SUONG', 'null')) if sc.world else None
 
         # 2. bối cảnh: chung mesh thì chung lưới, bỏ vật không bao giờ thấy

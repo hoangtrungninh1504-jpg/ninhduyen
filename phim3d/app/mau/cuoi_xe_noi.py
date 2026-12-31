@@ -1,6 +1,10 @@
-"""Mẫu 3: Sói ngồi trên xe cứu hỏa biết nói. Người cưỡi và xe đối đáp. 9 giây, 3 cú máy."""
+"""Mẫu 3: Sói ngồi trên xe cứu hỏa biết nói. Người cưỡi và xe đối đáp. 9 giây, 4 cú máy."""
 from phim import Phim
 
+# CÚ 1 | 0-2.8 | toàn cảnh | từ cao hạ xuống | Sói ngồi trên Lửa Nhỏ chạy giữa phố, giục nhanh lên
+# CÚ 2 | 2.8-5.6 | cận mặt | ngang tầm mắt | Lửa Nhỏ hứng chí bảo bám cho chắc
+# CÚ 3 | 5.6-6.9 | toàn thân | sát mặt đường | Lửa Nhỏ phóng vọt đi
+# CÚ 4 | 6.9-9 | cận mặt | phóng to thật nhanh | Sói hoảng hồn kêu từ từ thôi
 
 def tao():
     p = Phim('pho', giay=9)
@@ -20,10 +24,11 @@ def tao():
     doi.toc(5.5, 11); doi.toc(7, 17)
     doi.dat(5.8, nhin_z=0)
     doi.cam_xuc(5.8, 'so')
-    doi.noi(6.4, 'Ối, từ từ thôi!')
+    doi.noi(7, 'Ối, từ từ thôi!')
     doi.cam_xuc(6.2, 'cuoi', _xe=True)
 
-    p.may_theo(doi, lech=(4, -11, 2.8), nhin=(0, -1, 2.5), tieu_cu=32, tu=0, den=3)
-    p.may_theo(doi, lech=(-2.5, -9.6, 1.7), nhin=(0, -2.6, 1.9), tieu_cu=32, tu=3, den=5.8)
-    p.may_theo(doi, lech=(4.4, -11.5, 2.8), lech2=(3.6, -10.5, 3.2), nhin=(0, -1, 2.6), tieu_cu=32, tu=5.8, den=9)
+    p.quay('cau_xuong', doi, tu=0)                    # biết đang ở phố, rồi hạ xuống cả hai
+    p.quay('ngang_mat', doi, tu=2.8, co='can', _xe=True)      # mặt xe nói
+    p.quay('sat_banh', doi, tu=5.6)                   # bứt tốc
+    p.quay('zoom_nhanh', doi, tu=6.9)                 # Sói hoảng
     return p

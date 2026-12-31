@@ -1,6 +1,8 @@
 """Mẫu 4: cận cảnh một nhân vật nói. Sấu kể bí mật với khán giả. 8 giây, 2 cú máy."""
 from phim import Phim
 
+# CÚ 1 | 0-3.9 | toàn thân tới cận mặt | tiến vào | Sấu liếc quanh rồi thì thầm khoe có bí mật
+# CÚ 2 | 3.9-8 | cận mặt | tiến vào, nền giãn ra | Sấu tiết lộ kho kẹo khổng lồ dưới đầm
 
 def tao():
     p = Phim('rung', giay=8)
@@ -14,6 +16,6 @@ def tao():
     sau.noi(4.5, 'Dưới đầm có kho kẹo khổng lồ!', toc=4)     # xong khoảng 6,6
     sau.dat(6.9, nhin_z=0); sau.dat(7.1, nhin_z=.6); sau.chop(7.2)
 
-    p.may_theo(sau, lech=(3.2, -8.4, 2.6), lech2=(2.6, -7.4, 2.6), nhin=(0, -1, 2.4), tieu_cu=40, tu=0, den=4)
-    p.may_theo(sau, lech=(-2.2, -7.0, 2.5), lech2=(-1.8, -6.4, 2.5), nhin=(0, -1.2, 2.4), tieu_cu=40, tu=4, den=8)
+    p.quay('day_vao', sau, tu=0)                      # lại gần nghe chuyện kín
+    p.quay('chong_mat', sau, tu=3.9, goc=-14)         # khoảnh khắc chính: mặt giữ nguyên, nền giãn ra
     return p
