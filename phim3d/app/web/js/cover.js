@@ -212,9 +212,10 @@ function oLoi(goc, den, luc) {
   veDs(); return el('div', {}, o, nut('Thêm câu ở chỗ đang xem', them, { hinh: 'them', class: 'nut cv-cach' }));
 }
 /** Số người và ai là ai chỉ là máy đoán: cho đổi tên, thêm, gộp. Tách một người thì thêm người mới rồi chọn lại ở từng câu. */
+let moNguoi = false;
 function oNguoi() {
   const ds = ct.phan_tich?.nguoi ?? [], gui = (d, n) => lamXong(() => may.lam(ma, 'nguoi', d), n);
-  return el('details', { class: 'cv-tc cv-nguoi' }, el('summary', {}, `Người nói và vai (${ds.length})`), el('p', { class: 'mo nho' }, 'App chỉ đoán có mấy người. Một người bị tách làm hai thì gộp lại. Hai người bị nhập làm một thì thêm người mới, rồi chọn lại ở từng câu.'),
+  return el('details', { class: 'cv-tc cv-nguoi', open: moNguoi, ontoggle: (e) => { moNguoi = e.target.open; } }, el('summary', {}, `Người nói và vai (${ds.length})`), el('p', { class: 'mo nho' }, 'App chỉ đoán có mấy người. Một người bị tách làm hai thì gộp lại. Hai người bị nhập làm một thì thêm người mới, rồi chọn lại ở từng câu.'),
     el('ul', {}, ds.map((n) => el('li', {}, el('input', { class: 'o', type: 'text', maxlength: 40, value: n.ten, 'aria-label': `Tên của ${n.ten}`, onchange: (e) => { const t = e.target.value.trim(); if (!t) { e.target.value = n.ten; return bao('Tên không được để trống.', { xau: true }); } gui({ viec: 'ten', ma: n.ma, ten: t }); } }),
       ds.length > 1 && oChon([['', 'Gộp vào'], ...ds.filter((k) => k !== n).map((k) => [k.ma, k.ten])], '', (v) => v && hoi({ ten: `Gộp ${n.ten} vào ${ds.find((k) => k.ma === v).ten}?`, than: el('p', {}, 'Mọi câu của hai người thành của một người. Không tách lại tự động được.'), nut: 'Gộp', dong: 'Để nguyên', lam: async () => { await may.lam(ma, 'nguoi', { viec: 'gop', ma: n.ma, vao: v }); await hoiMay(); } }), { 'aria-label': `Gộp ${n.ten} vào người khác` })))),
     ds.length < 4 && nut('Thêm người nói', (e) => gui({ viec: 'them' }, e.currentTarget), { hinh: 'them', class: 'nut' }));
