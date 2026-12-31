@@ -423,11 +423,6 @@ class Xuat:
         me.calc_loop_triangles(); tg = _lay(me.loop_triangles, 'loops', 3, 'i'); mi = _lay(me.loop_triangles, 'material_index', 1, 'i'); dv = _lay(me.loops, 'vertex_index', 1, 'i')
         if giu is not None: tg, mi = tg[giu], mi[giu]
         V = _lay(me.vertices, 'co', 3); N = _lay(me.corner_normals, 'vector', 3); A = {}; tt = set()
-        if 'khuon_mat' in me.name:      # da mặt người: pháp tuyến làm mịn tính theo khối, ở kẽ tai có tam giác bị ngược nên ra mảng xám
-            q = V[dv[tg]]; g = np.cross(q[:, 1] - q[:, 0], q[:, 2] - q[:, 0]); g /= np.maximum(np.linalg.norm(g, axis=1), 1e-12)[:, None]; i = ((N[tg] * g[:, None]).sum(2).min(1) < .3) & (abs(q[:, :, 0]).min(1) > .6 * abs(V[:, 0]).max())
-            if i.any() and not i.all():      # mượn hướng của da lành gần nhất
-                from scipy.spatial import cKDTree
-                x = np.unique(tg[i]); y = np.setdiff1d(tg[~i], x); y = y[~np.isin(dv[y], dv[x])]; d, k_ = cKDTree(V[dv[y]]).query(V[dv[x]], 12); w = 1 / (d + 1e-4); m_ = (N[y][k_] * w[:, :, None]).sum(1); N = N.copy(); N[x] = m_ / np.maximum(np.linalg.norm(m_, axis=1), 1e-9)[:, None]
         vl = [q for q in me.materials]; dung = sorted(set(np.clip(mi, 0, max(len(vl) - 1, 0)).tolist())); mi = np.clip(mi, 0, max(len(vl) - 1, 0)); uv = None
         for i in dung:
             if vl and vl[i] and vl[i].node_tree:
