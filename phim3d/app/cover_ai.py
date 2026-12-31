@@ -128,17 +128,18 @@ BIA = re.compile(r'subscribe|đăng ký (cho )?kênh|la la school|ghiền mì g�
 
 def _bia(chu):
     """Cả câu chỉ là lời bịa quen thuộc. Câu dài có lẫn cụm đó thì là lời thật."""
-    m = BIA.search(chu); return bool(m) and (len(chu.split()) <= 8 or len(m.group(0)) > .6*len(chu))
+    m = BIA.search(chu); return bool(re.search(r'ghiền mì gõ|la la school|amara\.org|subscribe cho kênh|请不吝点赞', chu, re.I)) or bool(m) and (len(chu.split()) <= 8 or len(m.group(0)) > .6*len(chu))
 
 
 def _gon_chu(chu):
     """Bỏ nhãn tiếng động như *music*, [nhạc]; bộ nghe bị lặp vòng thì giữ một lần. Lặp thật như "Cứu với, cứu với!" thì để nguyên."""
     t = re.sub(r'\*[^*]*\*|\[[^\]]*\]|\([^)]*\)|[♪♫]', ' ', str(chu)).split(); k = lambda w: ''.join(c for c in w.lower() if c.isalnum()); n = 4
     khoi = lambda i, n: [k(w) for w in t[i:i+n]]
-    while n <= len(t)//3:
+    while n <= len(t)//2:
         i = 0
-        while i+3*n <= len(t):
-            if not khoi(i, n) == khoi(i+n, n) == khoi(i+2*n, n): i += 1; continue      # hát hay reo hai lần là lặp thật, từ ba lần mới là kẹt
+        while i+2*n < len(t):
+            du = [k(w) for w in t[i+2*n:]]; dut = 2 <= len(du) < n and du[:-1] == khoi(i, len(du)-1) and khoi(i, n)[len(du)-1].startswith(du[-1])      # hai lần rồi cụt giữa chừng ở cuối câu
+            if khoi(i, n) != khoi(i+n, n) or not (dut or khoi(i+n, n) == khoi(i+2*n, n)): i += 1; continue      # hát hay reo hai lần là lặp thật, từ ba lần mới là kẹt
             while len(t) >= i+2*n and khoi(i, n) == khoi(i+n, n): del t[i+n:i+2*n]
             duoi = t[i+n:]      # đuôi dở dang của vòng lặp, từ cuối hay bị đứt giữa chừng
             if duoi and len(duoi) < n and [k(w) for w in duoi[:-1]] == khoi(i, len(duoi)-1) and k(t[i+len(duoi)-1]).startswith(k(duoi[-1])): del t[i+n:]

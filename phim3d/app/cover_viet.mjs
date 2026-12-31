@@ -233,6 +233,7 @@ ${nhieu ? `\nPhim có ${doan.length} đoạn: ${doan.map((d, i) => `đoạn ${i 
 ${sl?.nhip && sl.nhip.tin >= .45 && !nhac ? `Nhạc: tự soạn bằng p.tao_am loại 'nhac' với nhip=${Math.round(sl.nhip.nhip)}, hoặc chọn nhạc có sẵn hợp không khí.` : ''}${nhac ? `Nhạc: dùng đúng p.nhac('${nhac}', tu=0, to=.9), không thêm nhạc khác.` : ''} ${bd.am ? `Tiếng: ${bd.am}` : ''}
 ${mauSac ? `Tông màu cả phim: p.mau_sac(0, '${mauSac}').` : ''}${them ? `\n${them}` : ''}`.replace(/\n{3,}/g, '\n\n').trim();
   if (r.length > (trongPhimDai ? 9000 : 5900) && !gon) return loiKe({ bd, doan, tenNv, sl, tieng, coWav, nhac, tenBc, mauSac, trongPhimDai, them, gon: true });
+  if (r.length > (trongPhimDai ? 9000 : 5900) && them) return loiKe({ bd, doan, tenNv, sl, tieng, coWav, nhac, tenBc, mauSac, trongPhimDai, gon: true }); // thà để Claude tự tả động tác còn hơn không làm được phim
   if (r.length > (trongPhimDai ? 9000 : 5900)) throw new SaiYeuCau('Bản dựng dài quá sức một phim. Chọn đoạn ngắn hơn, hoặc rút gọn phần kể của từng cú.');
   return r;
 }

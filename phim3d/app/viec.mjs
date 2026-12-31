@@ -186,7 +186,7 @@ export class HangDoi {
     return this.them({ prompt, boi_canh, boi_canh_them, chuyen_canh, dai, nhan_vat, loi_thoai, phien, model, model_that, rieng, hieu_ung: c.hieu_ung ?? 'tat', ti_le, kieu_quay, phu_de: phu_de ?? true, logo, duyet, ...(am_thanh ? { am_thanh: docAm(null, '', am_thanh) } : {}), ...(tai_nguyen ? { tai_nguyen: docTn(null, '', tai_nguyen) } : {}), chat_luong: c.chat_luong, nhap_net, tieu_de: c.tieu_de, sao: c.sao, nhom: nhomCua(c), ban: banMoi(this, c), goc: id, dau_goc: this.dauVanTay(this.d(id, 'canh.py')), ...(nhieu ? { chuong: { tong: c.chuong?.tong ?? 1, xong: 0 }, ...(doi.yeu_cau ? { sua_dai: { khoa: khoaSua() } } : {}) } : {}), ...doi }, (v) => {
       if (c.chuong) chepChuong(this, c, v); else if (thanhDai) ngansangDai(this, c, v);
       this.ghiAm(v, id); this.ghiTn(v, id);
-      for (const f of [...(nhieu ? [] : ['canh.py']), 'xem_thu.png', 'tu_tao.json', 'logo.png', ...loi_thoai.map((t) => t.tep).filter(Boolean)]) if (existsSync(this.d(id, f))) copyFileSync(this.d(id, f), this.d(v.id, f));
+      for (const f of [...(nhieu ? [] : ['canh.py']), 'xem_thu.png', 'tu_tao.json', 'logo.png', ...loi_thoai.map((t) => t.tep).filter(Boolean), ...readdirSync(this.d(id)).filter((f) => f.endsWith('.dongtac.json'))]) if (existsSync(this.d(id, f))) copyFileSync(this.d(id, f), this.d(v.id, f));
       if (doi.rieng) writeFileSync(this.d(v.id, 'tu_tao.json'), JSON.stringify(doi.rieng));
       this.ghiHieuUng(v);
     });

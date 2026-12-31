@@ -25,6 +25,7 @@ export const TN_MOI_LAN = 8, TN_MOI_PHIM = 12;
 const monCua = (m) => RIENG.get(m) ?? MAU.get(m);
 const rieng = (m, nhom, loai) => { const c = typeof m === 'string' ? monCua(m) : null; return c && c.nhom === nhom && (!loai || c.loai === loai) ? c : null; };
 const laThu = (m) => typeof m === 'string' && (Object.hasOwn(THU, m) || !!rieng(m, 'nhan_vat', 'thu')), laXe = (m) => typeof m === 'string' && (Object.hasOwn(XE, m) || !!rieng(m, 'nhan_vat', 'xe'));
+export const loaiDV = (m) => { const l = rieng(m, 'nhan_vat')?.loai; return laLoaiDV(l) ? l : null; };
 export const laDV = (m, v) => laLoaiDV((v?.rieng?.[m] ?? rieng(m, 'nhan_vat'))?.loai);
 /** Mã này là nhân vật dùng được trong phim v không, kể cả món tự tạo đã xóa khỏi kho mà phim còn giữ bản chép. loai: thu | xe. */
 export const laNhanVat = (m, v, loai) => (loai === 'thu' ? laThu(m) : laXe(m)) || (v.rieng?.[m]?.nhom === 'nhan_vat' && v.rieng[m].loai === loai);

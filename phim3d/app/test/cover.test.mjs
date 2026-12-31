@@ -141,9 +141,9 @@ v = json.loads(sys.stdin.read()); print(json.dumps([[[t, round(a, 2), round(b, 2
 
 test('chữ nghe được: bỏ nhãn tiếng động, vòng lặp giữ một lần, lặp thật thì giữ, câu bịa thì nhận ra', can, () => {
   const ma = `import sys, json; sys.path.insert(0, ${JSON.stringify(path.dirname(T))}); import cover_ai as c
-v = json.loads(sys.stdin.read()); print(json.dumps([c._gon_chu(x) for x in v] + [bool(c._bia(x)) for x in ('Hãy subscribe cho kênh Ghi', 'Thanks for watching!', 'Bạn xem kênh nào thế?', 'Cứu tớ với, cáo đuổi kìa! Cảm ơn các bạn đã xem tớ biểu diễn nhé')]))`, vong = 'Từ từ thôi cháu nhé, đường còn dài lắm';
-  const r = spawnSync(PY, ['-c', ma], { encoding: 'utf8', input: JSON.stringify([`${vong} ${vong} ${vong} Từ từ thôi ch`, 'Cứu với, cứu với!', '*music* Đi nào! [nhạc]', 'Ha ha ha ha ha!', 'Kìa con bướm vàng, kìa con bướm vàng, xòe đôi cánh', '谢谢大家谢谢大家谢谢大家谢谢大家']), env: { ...process.env, PYTHONUTF8: '1' } });
-  assert.deepEqual(JSON.parse(r.stdout || 'null'), [vong, 'Cứu với, cứu với!', 'Đi nào!', 'Ha ha ha ha ha!', 'Kìa con bướm vàng, kìa con bướm vàng, xòe đôi cánh', '谢谢大家', true, true, false, false], r.stderr);
+v = json.loads(sys.stdin.read()); print(json.dumps([c._gon_chu(x) for x in v] + [bool(c._bia(x)) for x in ('Hãy subscribe cho kênh Ghi', 'Thanks for watching!', 'Bạn xem kênh nào thế?', 'Cứu tớ với, cáo đuổi kìa! Cảm ơn các bạn đã xem tớ biểu diễn nhé', 'Hãy subscribe cho kênh Ghiền Mì Gõ Để không bỏ lỡ những video hấp dẫn')]))`, vong = 'Từ từ thôi cháu nhé, đường còn dài lắm';
+  const r = spawnSync(PY, ['-c', ma], { encoding: 'utf8', input: JSON.stringify([`${vong} ${vong} ${vong} Từ từ thôi ch`, 'Cứu với, cứu với!', '*music* Đi nào! [nhạc]', 'Ha ha ha ha ha!', 'Kìa con bướm vàng, kìa con bướm vàng, xòe đôi cánh', '谢谢大家谢谢大家谢谢大家谢谢大家', 'Thì tôi trả bác Hổ ơi Thì tôi trả bác Hổ ơi Thì tôi trả b']), env: { ...process.env, PYTHONUTF8: '1' } });
+  assert.deepEqual(JSON.parse(r.stdout || 'null'), [vong, 'Cứu với, cứu với!', 'Đi nào!', 'Ha ha ha ha ha!', 'Kìa con bướm vàng, kìa con bướm vàng, xòe đôi cánh', '谢谢大家', 'Thì tôi trả bác Hổ ơi', true, true, false, false, true], r.stderr);
 });
 
 test('Claude sửa lời theo phụ đề: chỉ nhận câu có thật, bỏ câu viết dài thêm', () => {
@@ -229,4 +229,14 @@ test('cover cả video dài: xem từng phần, viết từng phần, dừng r�
   for (const c of dy.chuong) { const d = srv.hang.d(maChuong(v.id, c.ma)); mkdirSync(d, { recursive: true }); writeFileSync(path.join(d, 'canh.py'), `# ${c.ma}`); writeFileSync(path.join(d, 'viec.json'), JSON.stringify({ canh_xong: true })); }
   v.trang_thai = 'xong'; const b = GUI(x); b.cu[0].ta = 'Hổ ngáp dài'; await lenh(ma, 'kich-ban', b); const r2 = await goi(`/api/cover/${ma}/ve`, {}); assert.equal(r2.ma, 201, JSON.stringify(r2.j)); const co = docDy(srv.hang, r2.j.id).chuong.map((c) => existsSync(srv.hang.d(maChuong(r2.j.id, c.ma), 'canh.py'))); assert.equal(co[0], false, 'chương có cú vừa sửa thì viết lại'); assert.ok(co.slice(1).every(Boolean), 'chương khác lấy lại cảnh cũ');
   await lenh(ma, 'xoa').catch(() => {});
+});
+
+test('động tác bắt từ mẫu: đoán đúng vai theo cú, cắt đúng khung, chỉ giao cho diễn viên có tay chân', async () => {
+  const D = await import('../cover_dien.mjs'), khop = (n) => Array.from({ length: n }, () => Array.from({ length: 33 }, () => [0, 0, 1, .9]));
+  const g = D.doanVai([{ tep: '1', cu: [{ tu: 0, den: 2 }, { tu: 4, den: 6 }] }, { tep: '2', cu: [{ tu: 2, den: 6 }] }], [{ tu: 0, den: 2, vai: ['n1'] }, { tu: 2, den: 4, vai: ['n2'] }, { tu: 4, den: 6, vai: ['n1', 'n2'] }]); assert.deepEqual([g.get('1'), g.get('2')], [{ vai: 'n1', chac: true }, { vai: 'n2', chac: true }]);
+  const hai = D.doanVai([{ tep: '1', cu: [{ tu: 0, den: 2 }] }, { tep: '2', cu: [{ tu: 0, den: 2 }] }], [{ tu: 0, den: 2, vai: ['n1', 'n2'] }]); assert.notEqual(hai.get('1').vai, hai.get('2').vai); assert.equal(hai.get('1').chac, false, 'không phân biệt được thì nói là chưa chắc');
+  const tep = { loai: 'ntv_dong_tac', phien_ban: 1, fps: 24, he_truc: 'app', bat_dau: 1, khop: khop(96), goc: Array.from({ length: 96 }, (_, i) => [i, 0, 0]) }; tep.khop[0] = Array(33).fill(null); const c = D.catTep(tep, 2, 3.5); assert.deepEqual([c.khop.length, c.goc[0][0], c.tre], [36, 24, 0]); assert.equal(D.catTep(tep, .5, 2).tre, 12); assert.equal(D.catTep(tep, 9, 10), null); assert.equal(D.catTep({ ...tep, khop: tep.khop.map(() => Array(33).fill(null)) }, 2, 3), null);
+  assert.ok(D.dienDuoc('be_na') && D.dienDuoc('rb_ti_tach') && !D.dienDuoc('ho') && !D.dienDuoc('cv_cho4'));
+  const p = D.dongTacPhan({ cu: [{ so: 1, tu: 0, den: 2, nv: ['be_na', 'ho'], goc: 1 }, { so: 2, tu: 2, den: 5, nv: ['be_na'], goc: 2 }, { so: 3, tu: 5, den: 6, nv: ['be_na'], goc: null }], doan: [{ tu: 0, den: 2 }, { tu: 2, den: 6 }], nguon: (q) => (q.goc ? 1 + q.tu : null), nguoi: [{ nv: 'be_na', doc: () => tep }, { nv: 'ho', doc: () => tep }] });
+  assert.equal(p.tep.size, 2); assert.match(p.them, /Cú 1: be_na \('be_na'\): \.lam\(0, 'dt_be_na_\w{8}\.dongtac\.json', den=2/); assert.match(p.them, /Cú 2: .*\.lam\(0, /, 'giờ tính theo Doan'); assert.ok(!/Cú 3|'ho'/.test(p.them));
 });

@@ -14,7 +14,7 @@ export function beCuDai(cu, nhieu = CANH_DAI - 2) {
 
 /** Chọn chỗ chia chương trong các chỗ cắt: mỗi chương tối đa 30 giây, chừng 24 giây là vừa; ưu tiên chỗ đổi nơi, tránh chỗ hòa mờ và chỗ đang có người nói.
  *  cu: [{tu, den, vao, noi, nv?}] liền nhau. loi: [{tu, den}]. Trả về [[đầu, cuối)] theo số thứ tự cú. */
-export function chiaChuong(cu, loi = [], { muon = 24, xe = (m) => !laDV(m) } = {}) {
+export function chiaChuong(cu, loi = [], { muon = 24, xe = (m) => !laDV(m), nhieuNoi = 3 } = {}) {
   const n = cu.length, re = new Array(n + 1).fill(Infinity), tu = new Array(n + 1).fill(-1), nang = (i) => { // giá của việc cắt chương ngay trước cú i
     if (!i) return 0; const t = cu[i].tu; return (cu[i].vao && cu[i].vao !== 'cat' ? 4 : 0) + (cu[i].noi !== cu[i - 1].noi ? -1 : 0) + (cu[i].be ? 6 : 0) + (loi.some((l) => l.tu < t - .04 && l.den > t + .04) ? 60 : 0); };
   const gia = Array.from({ length: n }, (_, i) => nang(i)); re[0] = 0;
@@ -23,7 +23,7 @@ export function chiaChuong(cu, loi = [], { muon = 24, xe = (m) => !laDV(m) } = {
     for (let a = b - 1; a >= 0; a--) {
       const L = cu[b - 1].den - cu[a].tu; if (L > CANH_DAI + .01 && a < b - 1) break;
       for (const m of cu[a].nv ?? []) nv.add(m); if (a < b - 1 && cu[a].noi !== cu[a + 1].noi) doi++;
-      const soXe = [...nv].filter(xe).length, soDv = nv.size - soXe; if (a < b - 1 && (b - a > CU_CHUONG || soXe > XE_NHIEU || soDv > DV_NHIEU || doi > 2)) break;
+      const soXe = [...nv].filter(xe).length, soDv = nv.size - soXe; if (a < b - 1 && (b - a > CU_CHUONG || soXe > XE_NHIEU || soDv > DV_NHIEU || doi > nhieuNoi - 1)) break;
       const c = re[a] + gia[a] + 4 + ((L - muon) / 9) ** 2 + (L < 6 ? 8 : 0); if (c < re[b]) { re[b] = c; tu[b] = a; }
     }
   }
@@ -64,5 +64,5 @@ export function chiaKhuc(cu, nhieu = 28, giay = 60) {
 /** Khúc để Claude viết: mỗi khúc là một chương của mẫu. Tự do cách cắt thì chia đều theo giây chẵn. */
 export function khucViet({ sl, pt, loi, co, dai }) {
   if (!co) { const n = Math.ceil(dai / 26), moc = Array.from({ length: n + 1 }, (_, i) => Math.round(dai * i / n)); return moc.slice(1).map((d, i) => ({ tu: moc[i], den: d, cu: sl.cu.flatMap((c, k) => (c.tu < d - .05 && c.den > moc[i] + .05 ? [k] : [])) })); }
-  const ds = chiaChuong(sl.cu.map((c, i) => ({ ...c, noi: pt.cu[i].noi, nv: [] })), loi); return ds.map(([a, b], i) => ({ tu: sl.cu[a].tu, den: i === ds.length - 1 ? dai : sl.cu[b].tu, cu: Array.from({ length: b - a }, (_, k) => a + k) }));
+  const ds = chiaChuong(sl.cu.map((c, i) => ({ ...c, noi: pt.cu[i].noi, nv: [] })), loi, { nhieuNoi: 99 }); return ds.map(([a, b], i) => ({ tu: sl.cu[a].tu, den: i === ds.length - 1 ? dai : sl.cu[b].tu, cu: Array.from({ length: b - a }, (_, k) => a + k) }));
 }
