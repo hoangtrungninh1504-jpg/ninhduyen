@@ -26,6 +26,8 @@ def kiem(ten, ct):
     m = nv['mat']; mat = next(o for o in m.children if 'khuon_mat' in o.name)
     for nut, x in (('ham', 1), ('cuoi', 1), ('tron', 1), ('nham_mat', 1), ('may', 1), ('buon', 1)):
         dung_(nut in m, ten, 'thiếu nút', nut); cu = m[nut]; m[nut] = 0.; m.update_tag(); bpy.context.view_layer.update(); a = [k.value for k in mat.evaluated_get(bpy.context.evaluated_depsgraph_get()).data.shape_keys.key_blocks]; m[nut] = float(x); m.update_tag(); bpy.context.view_layer.update(); b = [k.value for k in mat.evaluated_get(bpy.context.evaluated_depsgraph_get()).data.shape_keys.key_blocks]; dung_(np.abs(np.subtract(a, b)).max() > .5, ten, 'nút không chạy', nut); m[nut] = cu
+    # pháp tuyến cùng phía với mặt tam giác: ngược thì cận mặt có mảng xám (từng hỏng ở kẽ tai)
+    me = mat.data; Nm = np.array([x.vector for x in me.corner_normals]); Lm = np.array([x.loops[:] for x in me.loop_triangles]); Tm = np.array([x.vertices[:] for x in me.loop_triangles]); Vm = dinh(mat); f = np.cross(Vm[Tm[:, 1]]-Vm[Tm[:, 0]], Vm[Tm[:, 2]]-Vm[Tm[:, 0]]); dt = np.linalg.norm(f, axis=1); nguoc = (np.einsum('tcj,tj->tc', Nm[Lm], f).min(1) < 0); dung_(dt[nguoc].sum() < .004*dt.sum(), ten, 'pháp tuyến mặt bị ngược', int(nguoc.sum()), 'tam giác', round(float(dt[nguoc].sum()/dt.sum()), 4))
     # dáng khó: cạnh không giãn quá nhiều so với dáng gốc
     e = np.array([x.vertices[:] for o, _ in nv['da'] for x in o.data.edges]); L0 = np.linalg.norm(V[e[:, 0]]-V[e[:, 1]], axis=1); w = nv['da'][0][1]; te = None
     for d in ('xom', 'gio_tay', 'van', 'da_chan', 'chay', 'ngoi', 'cui', 'xoac'):
