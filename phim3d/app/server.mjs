@@ -239,6 +239,9 @@ export async function moCong(srv, tu = CONG) {
     if (loi.code !== 'EADDRINUSE' && loi.code !== 'EACCES') throw loi;
     if (await laAppNay(c)) return { cong: c, coSan: true };
   }
+  // Windows có thể giữ riêng cả một dải cổng (Hyper-V, Docker, WSL): để hệ điều hành chọn giúp một cổng trống.
+  const loi = await new Promise((r) => { srv.once('error', r); srv.listen(0, '127.0.0.1', () => { srv.off('error', r); r(null); }); });
+  if (!loi) return { cong: srv.address().port, coSan: false };
   throw new Error('Không còn cổng trống để mở app.');
 }
 

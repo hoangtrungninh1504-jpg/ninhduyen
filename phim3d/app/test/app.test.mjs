@@ -218,3 +218,9 @@ test('chay_canh.py từ chối cảnh dùng thứ ngoài bộ công cụ', async
     const r = await thu(ma); assert.equal(r.ma, 3, ma); assert.match(r.ra, re);
   }
 });
+
+test('cả dải cổng quen đều bị hệ điều hành giữ thì vẫn mở được ở cổng khác', async () => {
+  const s = http.createServer(), nghe = s.listen.bind(s); let bi = 0;
+  s.listen = (c, ...x) => { if (c === 0) return nghe(0, ...x); bi++; setImmediate(() => s.emit('error', Object.assign(new Error('x'), { code: 'EACCES' }))); return s; };
+  const r = await moCong(s, 47200); assert.equal(bi, 20); assert.equal(r.coSan, false); assert.equal(r.cong, s.address().port); s.close();
+});
