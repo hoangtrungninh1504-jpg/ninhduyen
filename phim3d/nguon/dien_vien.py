@@ -59,6 +59,7 @@ class DienVien(NhanVat):
         if not dt.lap: het = min(het, t+dai*(lan or 1)+ra) if den is None else het
         dt = _guong_dt(dt) if guong else dt
         if s.X.kieu == 'bon_chan' and 'dung' not in dt.duong and any(k.startswith('tay') for k in dt.duong): dt = _dung_len(dt)      # động tác có tay: con bốn chân đứng lên mà diễn
+        if s.cam_do and any(k.startswith('tay') for k in dt.duong) and any(l != 'mic' for _, _, l in s.cam_do): s.cat.append((t, het))      # cần tay để diễn: cất đồ kẻo che mặt
         s.lenh.append(Lop(dt, t, het, b, vao, ra, to, nhip_dau, chi)); s._kq = None; return round(het, 3)
 
     def _them_nut(s, ten, moc):
@@ -71,7 +72,7 @@ class DienVien(NhanVat):
         t = _so(t, 'thời điểm'); den = t+3 if den is None else _so(den, 'den'); muc = min(1., max(.1, _so(muc, 'muc')))
         if not s.ghep or s.X.kieu != 'hai_chan' or 'tay_T' not in s.X.chi: s.cam_xuc(t, ten); return den      # thân khác người thì chỉ diễn mặt và dáng
         if not hasattr(s, '_than_tt'): s._than_tt = _than(s)
-        d = C.dung_im(s._than_tt, C.DongCam(ten, muc), giay=den-t); k = nv_ghep.kenh_tu_dt(s.X, d); s.lenh.append(Lop(k, t, den, 60, trong, .5)); s._kq = None
+        d = C.dung_im(s._than_tt, C.DongCam(ten, muc), giay=den-t); k = nv_ghep.kenh_tu_dt(s.X, d); s.lenh.append(Lop(k, t, den, 60, trong, .5)); s.cat.append((t, den)); s._kq = None
         for nut, m in (d.get('nut') or {}).items():
             if nut in ('may', 'cuoi', 'ham', 'tron', 'nham_mat', 'nhin_x', 'nhin_z', 'buon'): s._them_nut(nut, [(t+q[0], q[1]) for q in m])
         return den
