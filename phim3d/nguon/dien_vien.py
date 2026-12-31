@@ -10,8 +10,8 @@ from mathutils import Vector
 from chung import vat_the, bo_suu_tap
 from phim import NhanVat, KHUNG_GIAY, _so, _moc, canh_bao, muot01
 from xuong import *
-from dong_tac import *
-from dong_tac import _loi
+from dong_tac_chay import *
+from dong_tac_chay import _loi
 import net_mat, tao_hinh, thu_vien_dt
 F_ = KHUNG_GIAY
 

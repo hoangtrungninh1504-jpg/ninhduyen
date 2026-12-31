@@ -3,7 +3,7 @@ import re
 
 
 def _kho():
-    import nguoi, con_vat, may_moc
+    import goc_nguoi as nguoi, goc_thu as con_vat, goc_may as may_moc
     d = {}
     for m, f in ((nguoi, nguoi.dung_nguoi), (con_vat, con_vat.dung_mau), (may_moc, may_moc.dung_mau)):
         for k, ct in m.MAU.items(): d[k] = (f, ct)

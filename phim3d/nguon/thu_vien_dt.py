@@ -1,5 +1,5 @@
 """Thư viện động tác có tên. Mỗi mục chỉ là dữ liệu tư thế theo nhịp; Claude viết động tác mới cũng bằng đúng cách này."""
-from dong_tac import DongTac, _loi
+from dong_tac_chay import DongTac, _loi
 KHO, _dem = {}, {}
 
 
