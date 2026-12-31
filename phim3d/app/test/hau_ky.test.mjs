@@ -31,7 +31,7 @@ const co = (f) => /, (\d+x\d+)[ ,]/.exec(spawnSync('ffmpeg', ['-hide_banner', '-
 const mau = (f, t, o) => [...spawnSync('ffmpeg', ['-loglevel', 'error', '-ss', String(t), '-i', f, '-frames:v', '1', '-vf', `crop=${o},scale=1:1:flags=area`, '-f', 'rawvideo', '-pix_fmt', 'rgb24', '-']).stdout];
 
 before(async () => { srv = taoServer({ xemMoiTruong: async () => ({ muc: [], san: true }) }); goc = `http://127.0.0.1:${(await moCong(srv, 21000 + (process.pid % 20000))).cong}`; });
-after(async () => { await srv.hang.tat(); srv.close(); srv.closeAllConnections?.(); rmSync(GOC, { recursive: true, force: true }); });
+after(async () => { await srv.hang.tat(); srv.close(); srv.closeAllConnections?.(); try { rmSync(GOC, { recursive: true, force: true, maxRetries: 20, retryDelay: 250 }); } catch { /* Windows còn giữ tệp tạm */ } });
 
 test('khung hình: cỡ đúng cho ngang, dọc, vuông ở mọi độ phân giải; phim cũ không ghi thì là ngang', () => {
   const c = (chat_luong, ti_le) => coHinh({ chat_luong, ti_le }).slice(0, 2).join('x');

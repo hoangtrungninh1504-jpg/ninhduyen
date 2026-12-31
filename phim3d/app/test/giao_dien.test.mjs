@@ -35,7 +35,7 @@ const toi = (id, ...tt) => cho(() => tt.includes(viec(id).trang_thai) && viec(id
 const voi = async (env, f) => { Object.assign(process.env, env); try { return await f(); } finally { for (const k of Object.keys(env)) delete process.env[k]; } };
 
 before(async () => { srv = taoServer({ xemMoiTruong: async () => ({ muc: [], san: true }), moThuMuc: async (d) => { mo.push(d); } }); goc = `http://127.0.0.1:${(await moCong(srv, 22000 + (process.pid % 20000))).cong}`; });
-after(async () => { await srv.hang.tat(); srv.close(); srv.closeAllConnections?.(); rmSync(GOC, { recursive: true, force: true }); });
+after(async () => { await srv.hang.tat(); srv.close(); srv.closeAllConnections?.(); try { rmSync(GOC, { recursive: true, force: true, maxRetries: 20, retryDelay: 250 }); } catch { /* Windows còn giữ tệp tạm */ } });
 
 test('tệp giao diện: đúng ba thư mục, tên phẳng, đúng loại; đường dẫn lạ không khớp', async () => {
   assert.deepEqual([tepWeb('/css/chung.css'), tepWeb('/js/api.js'), tepWeb('/hinh/nv-ho.webp'), tepWeb('/hinh/bc-rung.jpg')].map((x) => [path.basename(path.dirname(x[0])), path.basename(x[0]), x[1]]), [['css', 'chung.css', 'text/css; charset=utf-8'], ['js', 'api.js', 'text/javascript; charset=utf-8'], ['hinh', 'nv-ho.webp', 'image/webp'], ['hinh', 'bc-rung.jpg', 'image/jpeg']]);

@@ -9,7 +9,7 @@ import { fileURLToPath } from 'node:url';
 const T = path.dirname(fileURLToPath(import.meta.url)), GOC = mkdtempSync(path.join(tmpdir(), 'ntv hu ')), PY = process.env.NTV_PYTHON_THAT ?? process.env.NTV_PYTHON;
 Object.assign(process.env, { NTV_DU_AN: path.join(GOC, 'du_an'), NTV_CLAUDE: path.join(GOC, 'khong_co'), NTV_TU_TAO: path.join(GOC, 'tu_tao') });
 const { docYeuCau, loiNhac, HIEU_UNG } = await import('../kho.mjs'), { HangDoi } = await import('../viec.mjs'), { khoaCanh } = await import('../canh_nhanh.mjs'), { hoi } = await import('../tien_trinh.mjs');
-after(() => rmSync(GOC, { recursive: true, force: true }));
+after(() => { try { rmSync(GOC, { recursive: true, force: true, maxRetries: 20, retryDelay: 250 }); } catch { /* Windows còn giữ tệp tạm */ } });
 const doc = (...f) => readFileSync(path.join(T, '..', '..', ...f), 'utf8'), YC = { prompt: 'Hổ chạy', boi_canh: 'pho', chat_luong: 'nhap', dai: 6, nhan_vat: [{ ten: 'ho' }], loi_thoai: [] };
 
 test('mức hiệu ứng: mặc định vừa, sai thì từ chối, Claude được cho biết', () => {

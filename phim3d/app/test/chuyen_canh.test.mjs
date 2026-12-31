@@ -18,7 +18,7 @@ let py = null, coBpy = false;
 for (const p of PY) if (!p.endsWith('.mjs') && (await hoi(p, ['-c', 'import numpy'])).ma === 0) { py = p; coBpy = (await hoi(p, ['-c', 'import bpy'], { hanGiay: 60 })).ma === 0; break; }
 const trinhDuyet = V.dsTrinhDuyet({ env: { ...process.env, NTV_TRINH_DUYET: TRINH_DUYET ?? '' } })[0], coFf = (await hoi('ffmpeg', ['-version'])).ma === 0;
 const canPy = py ? {} : { skip: 'không có Python kèm numpy' };
-after(() => rmSync(GOC, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }));
+after(() => { try { rmSync(GOC, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }); } catch { /* Windows còn giữ tệp tạm */ } });
 /** Chạy một đoạn Python với chuyen_canh đã nhập sẵn, trả về JSON nó in ở dòng cuối. */
 async function python(ma, ts = []) {
   const f = path.join(GOC, `t${Math.random().toString(36).slice(2)}.py`);

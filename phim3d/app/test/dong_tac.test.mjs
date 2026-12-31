@@ -12,7 +12,7 @@ const chay = (...a) => new Promise((r) => execFile(PY, a, { maxBuffer: 1 << 26, 
 const can = (await chay('-c', 'import bpy, skimage, scipy')).ma === 0 ? {} : { skip: 'máy không có bpy' };
 
 test('da theo xương trùng Blender, chân không trượt, xương không giãn, xuất đủ cho máy vẽ nhanh', can, async () => {
-  const d = mkdtempSync(path.join(tmpdir(), 'ntv dong tac ')), r = await chay(path.join(T, 'kiem_dien_vien.py'), d); rmSync(d, { recursive: true, force: true });
+  const d = mkdtempSync(path.join(tmpdir(), 'ntv dong tac ')), r = await chay(path.join(T, 'kiem_dien_vien.py'), d); rmSync(d, { recursive: true, force: true, maxRetries: 20, retryDelay: 250 });
   assert.equal(r.ma, 0, r.loi.slice(-1500)); const k = JSON.parse(r.ra.trim().split('\n').at(-1));
   assert.ok(k.lech_blender < 1e-3, `lệch Blender ${k.lech_blender} m`); assert.equal(k.so_co_xuong, 6); assert.deepEqual([k.trong_so_sai, k.chi_so_vuot, k.ma_tran_hong], [0, 0, 0]);
   for (const [t, v] of Object.entries(k)) {
@@ -30,6 +30,6 @@ test('mọi tên nhân vật, động tác, cảm xúc, điệu nhảy trong DIE
 });
 
 for (const phan of ['mau', 'chung', 'tep']) test(`diễn viên ghép: ${{ mau: 'đủ loại thân đi và diễn', chung: 'nhảy theo nhạc, đội hình, làm chung', tep: 'tệp động tác 33 khớp, tệp hỏng báo rõ' }[phan]}`, can, async () => {
-  const d = mkdtempSync(path.join(tmpdir(), 'ntv ghep ')), r = await chay(path.join(T, 'kiem_ghep.py'), phan, d); rmSync(d, { recursive: true, force: true });
+  const d = mkdtempSync(path.join(tmpdir(), 'ntv ghep ')), r = await chay(path.join(T, 'kiem_ghep.py'), phan, d); rmSync(d, { recursive: true, force: true, maxRetries: 20, retryDelay: 250 });
   assert.equal(r.ma, 0, r.loi.slice(-1500)); assert.deepEqual(JSON.parse(r.ra.trim().split('\n').at(-1)).loi, []);
 });

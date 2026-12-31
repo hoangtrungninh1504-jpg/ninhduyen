@@ -16,7 +16,7 @@ const { KhoTaiNguyen, coPng, docChinh, docZip, nganAmThanh, nganLogo, npzLanh, t
 const { Xuong } = await import('../tu_tao.mjs'), { AN, TN, docYeuCau, loiNhac } = await import('../kho.mjs'), { HangDoi } = await import('../viec.mjs'), { khoaCanh } = await import('../canh_nhanh.mjs'), { taoServer, moCong } = await import('../server.mjs');
 const { timFfmpeg } = await import('../moi_truong.mjs');
 const FF = !spawnSync(timFfmpeg(), ['-version']).error; // máy không có ffmpeg thì bỏ các bài đọc ảnh
-after(() => rmSync(GOC, { recursive: true, force: true }));
+after(() => { try { rmSync(GOC, { recursive: true, force: true, maxRetries: 20, retryDelay: 250 }); } catch { /* Windows còn giữ tệp tạm */ } });
 
 /* ── đồ nghề ── */
 const crc = (b) => zlib.crc32(b);

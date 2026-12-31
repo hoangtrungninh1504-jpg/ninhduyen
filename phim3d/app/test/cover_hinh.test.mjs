@@ -10,7 +10,7 @@ import { pythonMoiTruong, envDung } from '../moi_truong.mjs';
 
 const TEP = path.join(path.dirname(fileURLToPath(import.meta.url)), 'kiem_cover_hinh.py'), PY = process.env.NTV_PYTHON || pythonMoiTruong(), env = { ...envDung(), PYTHONUTF8: '1' };
 const thieu = !PY ? 'chưa có python' : spawnSync(PY, ['-c', 'import numpy, scipy, PIL'], { env }).status !== 0 ? 'python thiếu numpy, scipy hoặc pillow' : spawnSync('ffmpeg', ['-version'], { env }).error ? 'máy không có ffmpeg' : false;
-const GOC = mkdtempSync(path.join(tmpdir(), 'ntv mổ hình ')); test.after(() => rmSync(GOC, { recursive: true, force: true }));
+const GOC = mkdtempSync(path.join(tmpdir(), 'ntv mổ hình ')); test.after(() => { try { rmSync(GOC, { recursive: true, force: true, maxRetries: 20, retryDelay: 250 }); } catch { /* Windows còn giữ tệp tạm */ } });
 
 test('mổ hình và chấm điểm trên video có đáp án', { skip: thieu, concurrency: 2 }, async (t) => {
   await Promise.all(['cat_thang', 'chuyen_canh', 'khong_cat', 'giong_nhau', 'tep_la', 'chu_hien', 'doc_nhanh', 'tep_hiem', 'bang_diem', 'loi_hoat_anh'].map((bai) => t.test(bai, { timeout: 600000 }, async () => {

@@ -31,7 +31,7 @@ const nhatKy = (id) => readFileSync(path.join(process.env.NTV_DU_AN, 'goi.jsonl'
 const wav = (kieu = 1, bit = 16) => { const b = Buffer.alloc(48); b.write('RIFF', 0); b.write('WAVEfmt ', 8); b.writeUInt32LE(16, 16); b.writeUInt16LE(kieu, 20); b.writeUInt16LE(1, 22); b.writeUInt16LE(bit, 34); b.write('data', 36); return b; };
 
 before(async () => { srv = taoServer({ xemMoiTruong: async () => ({ muc: [], san: true }), cai: async () => { throw new Error('thiếu mạng'); } }); cong = (await moCong(srv, 20000 + (process.pid % 20000))).cong; });
-after(async () => { await srv.hang.tat(); srv.close(); srv.closeAllConnections?.(); rmSync(GOC, { recursive: true, force: true }); });
+after(async () => { await srv.hang.tat(); srv.close(); srv.closeAllConnections?.(); try { rmSync(GOC, { recursive: true, force: true, maxRetries: 20, retryDelay: 250 }); } catch { /* Windows còn giữ tệp tạm */ } });
 
 test('sửa phim: góp ý chung thì cho dựng lại, chỉ một chỗ thì giữ phần còn lại; thoại quá dài thì nhắc cách xếp; quá mức thì báo chứ không cắt', async () => {
   const { docYeuCau: doc, loiNhac: nhac, giayNoi, coHinh } = await import('../kho.mjs'), yc = { prompt: 'x', boi_canh: 'rung', chat_luong: 'nhap', dai: 6, nhan_vat: [{ ten: 'ho' }], loi_thoai: [] }, y = (t) => ({ ...doc({ ...yc, ...t }).yc, id: 'abcdef1' });

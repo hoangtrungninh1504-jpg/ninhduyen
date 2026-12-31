@@ -9,7 +9,7 @@ const T = path.dirname(fileURLToPath(import.meta.url)), GOC = mkdtempSync(path.j
 Object.assign(process.env, { NTV_DU_AN: path.join(GOC, 'du_an'), NTV_TU_TAO: path.join(GOC, 'tu_tao'), NTV_KHO_AM: path.join(GOC, 'kho_am'), NTV_KHO_TN: path.join(GOC, 'kho_tn'), NTV_MOI_TRUONG: path.join(GOC, 'mt'), NTV_CLAUDE: path.join(T, 'claude_gia.mjs'), NTV_PYTHON: path.join(GOC, 'chua_co'), NTV_KIEU_VE: 'ky' });
 const { MAU: MON_MAU, mauTrongCanh } = await import('../mau_san.mjs');
 const { BANG, Xuong, canhThu, docCongThuc, docGoiY } = await import('../tu_tao.mjs'), { docYeuCau, loiNhac } = await import('../kho.mjs'), { HangDoi } = await import('../viec.mjs');
-after(() => rmSync(GOC, { recursive: true, force: true }));
+after(() => { try { rmSync(GOC, { recursive: true, force: true, maxRetries: 20, retryDelay: 250 }); } catch { /* Windows còn giữ tệp tạm */ } });
 let ve = 0;
 const moi = () => new Xuong({ ve: async (tam, anh) => { ve++; assert.ok(existsSync(path.join(tam, 'tu_tao.json'))); writeFileSync(anh, 'anh'); } });
 const YC = { prompt: 'Chạy trong rừng', boi_canh: 'rung', chat_luong: 'nhap', dai: 2, nhan_vat: [], loi_thoai: [] };
@@ -151,7 +151,7 @@ test('Windows giữ tệp thoáng qua: vẫn ra hình, vẫn lưu, dọn lỗi k
     const { ma } = await x.luu({ ...mau('#900001'), ten: 'Lì' }); assert.ok(existsSync(x.d(ma, 'anh.png'))); assert.ok(roi.size >= 3);
     fs.renameSync = (a, b) => { if (b.endsWith('cong_thuc.json')) throw giu('EIO'); return that.renameSync(a, b); }; syncBuiltinESMExports();
     writeFileSync(x.d(ma, 'anh.png'), 'cũ'); await assert.rejects(x.luu({ ...mau('#900002'), ma, ten: 'Lì' }), /EIO/); assert.equal(readFileSync(x.d(ma, 'anh.png'), 'utf8'), 'cũ', 'công thức chưa lưu thì ảnh giữ bản cũ'); assert.equal(x.lay(ma).gia_tri[MAU[0]], '#900001');
-  } finally { Object.assign(fs, that); syncBuiltinESMExports(); for (const f of readdirSync(x.anhThu)) if (f.startsWith('lam_')) rmSync(path.join(x.anhThu, f), { recursive: true, force: true }); }
+  } finally { Object.assign(fs, that); syncBuiltinESMExports(); for (const f of readdirSync(x.anhThu)) if (f.startsWith('lam_')) rmSync(path.join(x.anhThu, f), { recursive: true, force: true, maxRetries: 20, retryDelay: 250 }); }
 });
 
 test('hai cửa sổ cùng xem thử hai món: cửa sổ bị chen tự dựng lại sau, không báo "Đã dừng"', async () => {

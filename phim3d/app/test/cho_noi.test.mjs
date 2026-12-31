@@ -13,7 +13,7 @@ chmodSync(process.env.NTV_PYTHON, 0o755);
 const { HangDoi } = await import('../viec.mjs'), { ThuVien } = await import('../thu_vien.mjs'), { loiNhac } = await import('../kho.mjs'), { TroApp } = await import('../tro_app.mjs'), { hoi } = await import('../tien_trinh.mjs');
 const YC = { prompt: 'Hổ chạy trong rừng', boi_canh: 'rung', chat_luong: 'nhap', dai: 2, nhan_vat: [{ ten: 'ho' }], loi_thoai: [] };
 const h = new HangDoi(), D = process.env.NTV_DU_AN; let so = 0;
-after(async () => { await h.tat(); rmSync(GOC, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 }); });
+after(async () => { await h.tat(); try { rmSync(GOC, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 }); } catch { /* Windows còn giữ tệp tạm */ } });
 const cho = async (f, noi) => { for (let i = 0; i < 500; i++) { const x = await f(); if (x) return x; await new Promise((r) => setTimeout(r, 30)); } throw new Error(`Chờ quá lâu: ${noi}`); };
 const nghi = (id) => cho(() => !h.dang && !['cho', 'claude', 'render'].includes(h.ds.get(id).trang_thai) && h.ds.get(id), id);
 const them = (doi = {}, tep = {}) => { const id = `choNoi`.toLowerCase() + String(++so).padStart(3, '0'), v = { ...YC, id, tieu_de: id, nhom: id, ban: 1, hieu_ung: 'vua', trang_thai: 'xong', buoc: 'Xong', canh_xong: true, tao_luc: so, xep_luc: so, ...doi }; mkdirSync(h.d(id)); for (const [t, x] of Object.entries({ 'canh.py': '# cảnh\n', 'phim.mp4': 'x', 'viec.json': JSON.stringify(v), ...tep })) if (x !== null) writeFileSync(h.d(id, t), x); h.ds.set(id, v); return v; };

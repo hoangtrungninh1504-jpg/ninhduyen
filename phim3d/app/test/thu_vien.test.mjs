@@ -34,7 +34,7 @@ const ghi = (d, v) => { mkdirSync(path.join(d, v.id), { recursive: true }); writ
 const ff = async (...ts) => { const r = await hoi(timFfmpeg(), ['-y', '-nostdin', '-loglevel', 'error', ...ts], { hanGiay: 60 }); assert.equal(r.ma, 0, r.duoi.join('\n')); return r.ra; };
 
 before(async () => { srv = taoServer({ xemMoiTruong: async () => ({ muc: [], san: true }), moThuMuc: async (d) => { daMo.push(d); } }); cong = (await moCong(srv, 20000 + ((process.pid + 7000) % 20000))).cong; });
-after(async () => { await srv.hang.tat(); srv.close(); srv.closeAllConnections?.(); rmSync(GOC, { recursive: true, force: true, maxRetries: 5 }); });
+after(async () => { await srv.hang.tat(); srv.close(); srv.closeAllConnections?.(); try { rmSync(GOC, { recursive: true, force: true, maxRetries: 5 }); } catch { /* Windows còn giữ tệp tạm */ } });
 
 test('sửa và xuất: cùng một phim, tên không đổi, có số bản và tên tải về', async () => {
   const a = await tao(); await toi(a, 'xong'); await lam(a, 'doi-ten', { ten: 'Hổ: đua xe' }, 200);
