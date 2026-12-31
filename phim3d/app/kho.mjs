@@ -27,6 +27,15 @@ export const LOAI_AM = { nhac: 'Nhạc', tieng_dong: 'Tiếng động', moi_truo
 export const AM_SAN = {};
 export const AM_MOI_LAN = 12, AM_MOI_PHIM = 24;
 export const BOI_CANH = { rung: 'đường rừng', pho: 'thành phố', tu_chon: 'để Claude chọn' };
+/** Ô "Chuyển cảnh" trong Làm phim; nhac là câu đưa vào lời nhắc cho Claude. */
+export const CHUYEN_CANH = {
+  tu_chon: { ten: 'Claude chọn', nhac: 'bạn tự chọn theo mục 6b của hướng dẫn; trong một hành động liền mạch vẫn cắt thẳng' },
+  cat: { ten: 'Cắt thẳng', nhac: "chỉ cắt thẳng: không gọi p.chuyen, không ghi vao, trừ khi câu chuyện hoặc yêu cầu sửa nói rõ một kiểu khác" },
+  mo: { ten: 'Mờ dần', nhac: "êm và mờ dần: chỉ dùng 'hoa', 'den', 'trang' ở chỗ đổi nơi, qua thời gian, mở phim và kết phim; trong một hành động liền mạch vẫn cắt thẳng" },
+  vui: { ten: 'Vui nhộn', nhac: "vui nhộn kiểu hoạt hình: dùng 'son', 'sao', 'soc', 'tron', 'lia' ở chỗ đổi nơi, đổi nhịp, mở phim và kết phim; mỗi phim 1 đến 3 kiểu, trong một hành động liền mạch vẫn cắt thẳng" },
+};
+/** Số bối cảnh nhiều nhất trong một phim: mỗi nơi phải dựng riêng nên thêm một lần chờ. */
+export const NHIEU_BOI_CANH = 3;
 export const CHAT_LUONG = {
   nhap: { ten: 'Nháp nhanh', rong: 640, cao: 360, mau: 8 },
   // Bản xuất từ 1080p trở lên. Hình càng to càng ít mẫu mỗi điểm vì bộ khử nhiễu có nhiều điểm hơn để dựa vào.
@@ -78,6 +87,7 @@ export function chonModel(v, { loi } = {}) {
     [so >= 4 ? 2 : so === 3 ? 1 : 0, `${so} nhân vật`],
     [v.dai >= 12 ? 2 : 0, `dài ${v.dai} giây`],
     [thoai >= 5 ? 2 : thoai >= 3 ? 1 : 0, `${thoai} câu thoại`],
+    [v.boi_canh_them?.length ? 1 : 0, `${1 + (v.boi_canh_them?.length ?? 0)} bối cảnh`],
     [chu >= 600 ? 2 : chu >= 300 ? 1 : 0, 'lời kể nhiều chi tiết'],
   ];
   const tong = diem.reduce((s, [d]) => s + d, 0), co = diem.filter(([d]) => d).map(([, t]) => t).join(', ');
@@ -256,6 +266,12 @@ export function docYeuCau(d) {
   const prompt = chu(d?.prompt, 6000);
   if (!prompt) throw new SaiYeuCau('Hãy viết vài dòng kể cảnh phim bạn muốn.');
   if (typeof d.boi_canh !== 'string' || !(Object.hasOwn(BOI_CANH, d.boi_canh) || rieng(d.boi_canh, 'boi_canh'))) throw new SaiYeuCau('Bối cảnh không hợp lệ.');
+  const laBc = (m) => typeof m === 'string' && (m === 'rung' || m === 'pho' || !!rieng(m, 'boi_canh')), noi = Array.isArray(d.boi_canh_them) ? d.boi_canh_them : [];
+  if (!noi.every(laBc)) throw new SaiYeuCau('Bối cảnh không hợp lệ.');
+  if (noi.length && d.boi_canh === 'tu_chon') throw new SaiYeuCau('Chọn nơi mở phim trước rồi mới thêm nơi tiếp theo.');
+  if (noi.length >= NHIEU_BOI_CANH) throw new SaiYeuCau(`Mỗi phim tối đa ${NHIEU_BOI_CANH} bối cảnh.`);
+  const chuyen_canh = d.chuyen_canh || 'tu_chon';
+  if (typeof chuyen_canh !== 'string' || !Object.hasOwn(CHUYEN_CANH, chuyen_canh)) throw new SaiYeuCau('Kiểu chuyển cảnh không hợp lệ.');
   if (!Object.hasOwn(CHAT_LUONG, d.chat_luong)) throw new SaiYeuCau('Chất lượng không hợp lệ.');
   const hieu_ung = d.hieu_ung ?? 'vua'; if (typeof hieu_ung !== 'string' || !Object.hasOwn(HIEU_UNG, hieu_ung)) throw new SaiYeuCau('Mức hiệu ứng không hợp lệ.');
   const model = docModel(d.model), dai = Number(d.dai);
@@ -285,13 +301,13 @@ export function docYeuCau(d) {
   }).filter((r) => r.loi || r.tep);
   // Món tự tạo được chọn, cùng món được nhắc tên trong câu chuyện khi người dùng để Claude chọn.
   const r = {}, them = (c) => { r[c.ma] = c; };
-  for (const m of [...dung, d.boi_canh]) if (RIENG.has(m)) them(RIENG.get(m));
+  for (const m of [...dung, d.boi_canh, ...noi]) if (RIENG.has(m)) them(RIENG.get(m));
   for (const c of monNhacTen(prompt)) {
-    if (c.nhom === 'boi_canh' ? d.boi_canh === 'tu_chon' : !nhan_vat.length && Object.values(r).filter((x) => x.nhom === 'nhan_vat').length < NHIEU_NHAT) them(c);
+    if (c.nhom === 'boi_canh' ? d.boi_canh === 'tu_chon' || Object.values(r).filter((x) => x.nhom === 'boi_canh').length < NHIEU_BOI_CANH : !nhan_vat.length && Object.values(r).filter((x) => x.nhom === 'nhan_vat').length < NHIEU_NHAT) them(c);
   }
   const am_thanh = docAm(d.am_thanh, prompt);
   const tai_nguyen = docTn(d.tai_nguyen, prompt);
-  return { yc: { prompt, boi_canh: d.boi_canh, chat_luong: d.chat_luong, hieu_ung, ti_le, kieu_quay, phu_de: d.phu_de !== false, duyet: d.duyet === true, model, dai, nhan_vat, loi_thoai, ...(am_thanh ? { am_thanh } : {}), ...(tai_nguyen ? { tai_nguyen } : {}), ...(Object.keys(r).length ? { rieng: r } : {}) }, giong };
+  return { yc: { prompt, boi_canh: d.boi_canh, ...(noi.length ? { boi_canh_them: noi } : {}), chuyen_canh, chat_luong: d.chat_luong, hieu_ung, ti_le, kieu_quay, phu_de: d.phu_de !== false, duyet: d.duyet === true, model, dai, nhan_vat, loi_thoai, ...(am_thanh ? { am_thanh } : {}), ...(tai_nguyen ? { tai_nguyen } : {}), ...(Object.keys(r).length ? { rieng: r } : {}) }, giong };
 }
 
 export const tieuDe = (s) => { const c = chu(s, 400).replace(/\s+/g, ' '); return c.length > 70 ? `${c.slice(0, 70).replace(/\s\S*$/, '')}…` : c; };
@@ -345,13 +361,14 @@ Bảng phân cảnh: lập trước khi viết mã và ghi ở đầu tệp, m�
 export function loiNhac(v, { loi } = {}) {
   const nv = v.nhan_vat.map((n) => n.cuoi ? `- ${tenCua(n.cuoi, v)} ngồi trên ${tenCua(n.ten, v)}: p.them(('${n.cuoi}', '${n.ten}'), ...)` : `- ${tenCua(n.ten, v)}: p.them('${n.ten}', ...)`);
   const thoai = v.loi_thoai.map((t, i) => `${i + 1}. ${t.ai ? tenCua(t.ai, v) : 'Nhân vật phù hợp'}: ${t.loi ? `"${t.loi}"` : '(chỉ có tiếng)'}${t.tep ? ` [có giọng thu sẵn, dùng noi_theo_tieng(t, '${t.tep}')]` : ''}`);
-  const tep = `du_an/${v.id}/canh.py`, ds = Object.values(v.rieng ?? {}), bc = v.rieng?.[v.boi_canh], bcRieng = ds.filter((c) => c.nhom === 'boi_canh'), nvRieng = ds.filter((c) => c.nhom === 'nhan_vat');
+  const tep = `du_an/${v.id}/canh.py`, ds = Object.values(v.rieng ?? {}), bcRieng = ds.filter((c) => c.nhom === 'boi_canh'), nvRieng = ds.filter((c) => c.nhom === 'nhan_vat');
   // Món đang ẩn thì Claude không tự chọn. Phim để người dùng chọn đích danh thì vẫn dùng như thường.
   const an = [...AN].filter((m) => (THU[m] ?? XE[m]) && !v.nhan_vat.some((n) => n.ten === m || n.cuoi === m)), nen = ['rung', 'pho'].filter((m) => !AN.has(m));
   const mon = ds.map((c) => c.nhom === 'boi_canh' ? `- Bối cảnh "${c.ten}"${c.tinh ? `, ${c.tinh}` : ''}: Phim('${c.ma}', ...). Đường, làn, địa danh và góc máy y như '${c.loai}'.`
     : c.loai === 'thu' ? `- "${c.ten}"${c.tinh ? `, tính: ${c.tinh}` : ''}: mã '${c.ma}', dùng y như 'ho' (thú trên xe bánh lớn, cùng cỡ, cùng công thức máy quay).`
       : `- "${c.ten}"${c.tinh ? `, tính: ${c.tinh}` : ''}: mã '${c.ma}', xe biết nói, dùng y như '${c.gia_tri.kieu}' (cùng cỡ, cùng công thức máy quay).`);
-  return `Bạn viết một cảnh phim hoạt hình 3D cho app NTV Render Video Game. Đọc app/DAO_DIEN.md và app/HUONG_DAN_CLAUDE.md trước khi viết.
+  const tenBc = (m) => `'${m}' (${v.rieng?.[m]?.ten ?? BOI_CANH[m]})`;
+  return `Bạn viết một phim ngắn hoạt hình 3D cho app NTV Render Video Game. Đọc app/DAO_DIEN.md và app/HUONG_DAN_CLAUDE.md trước khi viết.
 
 THÔNG SỐ BẮT BUỘC
 Mã việc: ${v.id}
@@ -360,7 +377,8 @@ Xem thử một ảnh: node app/xem_thu.mjs ${v.id} <giây>
 Xem thử cả phim, mỗi cú ba ảnh ghép chung: node app/xem_thu.mjs ${v.id} dai
 Độ dài: đúng ${v.dai} giây
 ${nhacQuay(v)}
-Bối cảnh: ${v.boi_canh === 'tu_chon' ? `${nen.length === 1 ? `dùng '${nen[0]}' (${BOI_CANH[nen[0]]}), vì người dùng đã ẩn bối cảnh kia; chỉ dùng bối cảnh kia khi câu chuyện gọi đích danh` : "bạn tự chọn 'rung' hoặc 'pho' cho hợp câu chuyện"}${bcRieng.length ? `; nhưng nếu câu chuyện diễn ra ở ${bcRieng.map((c) => `"${c.ten}" thì bắt buộc dùng '${c.ma}'`).join(', ở ')}` : ''}` : `'${v.boi_canh}' (${bc ? bc.ten : BOI_CANH[v.boi_canh]})`}
+Bối cảnh: ${v.boi_canh === 'tu_chon' ? `${nen.length === 1 ? `dùng '${nen[0]}' (${BOI_CANH[nen[0]]}), vì người dùng đã ẩn bối cảnh kia; chỉ dùng bối cảnh kia khi câu chuyện gọi đích danh` : "bạn tự chọn 'rung' hoặc 'pho' cho hợp câu chuyện"}${bcRieng.length ? `; nhưng nếu câu chuyện diễn ra ở ${bcRieng.map((c) => `"${c.ten}" thì bắt buộc dùng '${c.ma}'`).join(', ở ')}` : ''}. Câu chuyện đi qua nhiều nơi thì làm nhiều đoạn (mục 6b), mỗi nơi một Doan` : v.boi_canh_them?.length ? `phim đi qua đúng các nơi sau theo thứ tự, mỗi nơi một Doan (mục 6b): ${[v.boi_canh, ...v.boi_canh_them].map(tenBc).join(', rồi ')}` : `${tenBc(v.boi_canh)}; chỉ thêm nơi khác khi câu chuyện nói rõ là sang nơi đó`}
+Chuyển cảnh: ${(CHUYEN_CANH[v.chuyen_canh] ?? CHUYEN_CANH.tu_chon).nhac}. Người dùng tả cách chuyển trong câu chuyện thì theo lời họ: "mờ dần", "chuyển cảnh mờ" là 'hoa'; "tối dần", "màn hình đen" là 'den'; "sang phố", "về rừng" là thêm một Doan ở nơi đó; "một lúc sau", "hôm sau", "cuối cùng cũng tới nơi" là một Doan mới, kể cả cùng bối cảnh; "lia máy" là 'lia'; "vòng tròn khép lại" là 'tron'
 Nhân vật: ${nv.length ? `đúng những nhân vật sau\n${nv.join('\n')}` : `bạn tự chọn từ kho, từ 1 đến ${Math.max(3, nvRieng.length)} nhân vật${nvRieng.length ? '. Món riêng bên dưới được câu chuyện gọi đích danh thì bắt buộc dùng đúng mã của nó, không thay bằng nhân vật có sẵn' : ''}`}${an.length ? `
 Nhân vật người dùng đã ẩn, không tự chọn, chỉ dùng khi câu chuyện gọi đích danh hoặc cảnh hiện tại đã có: ${an.map((m) => `'${m}' (${tenCua(m)})`).join(', ')}` : ''}
 Hiệu ứng: người dùng chọn mức "${(HIEU_UNG[v.hieu_ung] ?? HIEU_UNG.vua).ten}" (${(HIEU_UNG[v.hieu_ung] ?? HIEU_UNG.vua).ta})

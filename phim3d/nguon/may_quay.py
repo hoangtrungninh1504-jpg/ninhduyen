@@ -266,7 +266,7 @@ class Cu:
     # ── bộ khung thời gian
     def _moc(s):
         cat = sorted(m.frame-1 for m in bpy.context.scene.timeline_markers if m.camera); s.k0 = max(0, round(s.tu*FPS)); sau = [f for f in cat if f > s.k0]; het = min([s.p.so_khung, *sau])
-        s.k1 = max(s.k0+1, het); d = s.k1 if s.den is None else min(s.k1, max(s.k0+2, round(s.den*FPS))); s.F = np.arange(s.k0-LE, s.k1+LE+1); s.t = s.F/FPS; s.cuoi = s.k1 >= s.p.so_khung
+        s.k1 = max(s.k0+1, het); d = s.k1 if s.den is None else min(s.k1, max(s.k0+2, round(s.den*FPS))); le = max(LE, s.p._dau_duoi+2); s.F = np.arange(s.k0-LE, s.k1+le+1); s.t = s.F/FPS; s.cuoi = s.k1 >= s.p.so_khung
         if s.cuoi and d == s.k1 and s.kieu not in ('ne_xe', 'vut_qua', 'gan_xe', 'goc_nhin', 'qua_vai'): d -= round(min(.45*FPS, .25*(d-s.k0)))      # cú kết: tới nơi rồi giữ một nhịp, không hết phim giữa đà
         s.u = (s.F-s.k0)/max(d-s.k0, 1); s.trong = (s.F >= s.k0) & (s.F < s.k1); s.dai_giay = (d-s.k0)/FPS; s.d = d
 

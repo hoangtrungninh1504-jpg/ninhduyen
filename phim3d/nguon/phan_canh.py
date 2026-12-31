@@ -98,12 +98,13 @@ def _co(cao):
     return 'Toàn cảnh' if cao < .42 else 'Toàn thân' if cao < 1.0 else 'Trung cảnh' if cao < 1.55 else 'Cận cảnh'
 
 
-def so_lieu(p, ma='', ti_le=16/9):
+def so_lieu(p, ma='', ti_le=16/9, dau=0., cuoi=True):
+    """dau: đoạn này bắt đầu ở giây nào của phim; bảng viết và kết quả đều theo giờ cả phim. cuoi: đoạn cuối cùng."""
     p.hoan_tat(); sc = bpy.context.scene; giay = p.so_khung/24
     moc = {max(0., (m.frame-1)/24): m.camera for m in sorted(sc.timeline_markers, key=lambda m: m.frame) if m.camera and m.frame <= p.so_khung}
     ho = min(moc, default=0.)
     if ho > 0: moc[0.] = p.may[0]      # chưa tới cú đầu thì phim dùng máy đặt đầu tiên
-    t = sorted(moc); viet = bang_viet(ma); cu, loi, nhac = [], [], []
+    t = sorted(moc); viet = [dict(v, tu=v['tu']-dau, den=v['den']-dau) for v in bang_viet(ma) if -.3 < v['tu']-dau < giay-.3 or not dau and cuoi]; cu, loi, nhac = [], [], []
     if ho > 0: nhac.append((0, f'giây 0 đến {ho:.1f} chưa có cú máy, đặt tu=0 cho cú đầu'))
     lop = [c for c in bpy.context.view_layer.layer_collection.children if c.collection.name.startswith('BOI_CANH') and not c.exclude]
     nho = sc.frame_current, sc.camera; N = _Nhin(p, ti_le); diem = []
@@ -138,10 +139,13 @@ def so_lieu(p, ma='', ti_le=16/9):
     ds = sorted(loi, key=lambda q: q['tu'])
     for a, b in zip(ds, ds[1:]):
         if a['den']-b['tu'] > .35: nhac.append((1, f'giây {b["tu"]:.1f}: {b["ai"]} nói chồng lên câu của {a["ai"]} (câu trước xong ở giây {a["den"]:.1f}), dời câu sau'))
-    if ds and giay-.3 < max(q['den'] for q in ds) and giay >= 3: nhac.append((2, f'câu cuối xong ở giây {max(q["den"] for q in ds):.1f}, sát lúc hết phim: chừa ít nhất 0,8 giây'))
+    if cuoi and ds and giay-.3 < max(q['den'] for q in ds) and giay >= 3: nhac.append((2, f'câu cuối xong ở giây {max(q["den"] for q in ds):.1f}, sát lúc hết phim: chừa ít nhất 0,8 giây'))
     if giay >= 8:
         for c in cu:
             if c['den']-c['tu'] > 4.6: nhac.append((3, f'giây {c["tu"]:.1f} đến {c["den"]:.1f}: một cú máy dài {c["den"]-c["tu"]:.1f} giây, chia thành 2 cú khác cỡ cảnh'))
-    if ma and not viet: nhac.append((3, 'thiếu bảng phân cảnh: thêm các dòng "# CÚ 1 | 0-2.2 | cỡ cảnh | máy | kể gì" ở đầu tệp'))
+    if ma and not bang_viet(ma): nhac.append((3, 'thiếu bảng phân cảnh: thêm các dòng "# CÚ 1 | 0-2.2 | cỡ cảnh | máy | kể gì" ở đầu tệp'))
     elif viet and any(not any(abs(v['tu']-c['tu']) <= .3 for v in viet) for c in cu): nhac.append((3, 'bảng phân cảnh ở đầu tệp không khớp giây với các cú máy, sửa lại cho đúng'))
-    return dict(cu=cu, loi=loi, bia=max(diem)[1] if diem else round(giay/2, 3), nhac=[s for _, s in sorted(nhac, key=lambda x: x[0])[:8]])
+    for x in (*cu, *loi):
+        for k in ('tu', 'den', 'anh'):
+            if k in x: x[k] = round(x[k]+dau, 3)
+    return dict(cu=cu, loi=loi, bia=dau+(max(diem)[1] if diem else round(giay/2, 3)), nhac=[s for _, s in sorted(nhac, key=lambda x: x[0])[:8]])

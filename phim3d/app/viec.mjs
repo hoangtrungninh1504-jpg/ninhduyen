@@ -127,8 +127,8 @@ export class HangDoi {
     if (c.xoa_luc) throw new SaiYeuCau('Phim đang ở Thùng rác. Khôi phục rồi làm tiếp.');
     if (['cho', 'claude'].includes(c.trang_thai)) throw new SaiYeuCau('Chờ Claude viết xong cảnh này đã.');
     if (!existsSync(this.d(id, 'canh.py'))) throw new SaiYeuCau('Phim này chưa có cảnh để dùng lại.');
-    const { prompt, boi_canh, dai, nhan_vat, loi_thoai, phien, model, model_that, rieng, am_thanh, tai_nguyen, ti_le, kieu_quay, phu_de, logo, duyet } = c;
-    return this.them({ prompt, boi_canh, dai, nhan_vat, loi_thoai, phien, model, model_that, rieng, hieu_ung: c.hieu_ung ?? 'vua', ti_le, kieu_quay, phu_de: phu_de ?? true, logo, duyet, ...(am_thanh ? { am_thanh: docAm(null, '', am_thanh) } : {}), ...(tai_nguyen ? { tai_nguyen: docTn(null, '', tai_nguyen) } : {}), chat_luong: c.chat_luong, tieu_de: c.tieu_de, sao: c.sao, nhom: nhomCua(c), ban: banMoi(this, c), goc: id, dau_goc: this.dauVanTay(this.d(id, 'canh.py')), ...doi }, (v) => {
+    const { prompt, boi_canh, boi_canh_them, chuyen_canh, dai, nhan_vat, loi_thoai, phien, model, model_that, rieng, am_thanh, tai_nguyen, ti_le, kieu_quay, phu_de, logo, duyet } = c;
+    return this.them({ prompt, boi_canh, boi_canh_them, chuyen_canh, dai, nhan_vat, loi_thoai, phien, model, model_that, rieng, hieu_ung: c.hieu_ung ?? 'vua', ti_le, kieu_quay, phu_de: phu_de ?? true, logo, duyet, ...(am_thanh ? { am_thanh: docAm(null, '', am_thanh) } : {}), ...(tai_nguyen ? { tai_nguyen: docTn(null, '', tai_nguyen) } : {}), chat_luong: c.chat_luong, tieu_de: c.tieu_de, sao: c.sao, nhom: nhomCua(c), ban: banMoi(this, c), goc: id, dau_goc: this.dauVanTay(this.d(id, 'canh.py')), ...doi }, (v) => {
       this.ghiAm(v, id); this.ghiTn(v, id);
       for (const f of ['canh.py', 'xem_thu.png', 'tu_tao.json', 'logo.png', ...loi_thoai.map((t) => t.tep).filter(Boolean)]) if (existsSync(this.d(id, f))) copyFileSync(this.d(id, f), this.d(v.id, f));
       if (doi.rieng) writeFileSync(this.d(v.id, 'tu_tao.json'), JSON.stringify(doi.rieng));
@@ -363,7 +363,7 @@ export class HangDoi {
     const canh = this.d(v.id, 'canh.py'), tong = Math.round(v.dai * FPS), tam = this.d(v.id, 'phim.mp4'), t0 = Date.now();
     Object.assign(v, { trang_thai: 'render', buoc: 'Đang dựng nhân vật và bối cảnh', tong, khung: 0, may: 'NHANH', con_lai: undefined });
     this.luu(v);
-    let tDung = 0; const c = await chuanBiCanh({ canh, dai: v.dai, rong, cao, chayPy: (...ts) => this.chayCho(lan, ...ts), bao: (e) => { nhatKyAm(e.dong); if (lan.huy) return; if (e.buoc === 'xuat') v.buoc = 'Đang chuyển cảnh sang máy vẽ nhanh'; else if (e.xuat > 0) v.buoc = `Đang chuyển cảnh sang máy vẽ nhanh, ${Math.round(e.xuat * 100)}%`; } })
+    let tDung = 0; const c = await chuanBiCanh({ canh, dai: v.dai, rong, cao, chayPy: (...ts) => this.chayCho(lan, ...ts), bao: (e) => { nhatKyAm(e.dong); if (lan.huy) return; if (e.so_doan) v.buoc = `Đang dựng đoạn ${e.doan} trên ${e.so_doan}`; else if (e.buoc === 'xuat') v.buoc = 'Đang chuyển cảnh sang máy vẽ nhanh'; else if (e.xuat > 0) v.buoc = `Đang chuyển cảnh sang máy vẽ nhanh, ${Math.round(e.xuat * 100)}%`; } })
       .catch((e) => { if (!e.taiCanh) e.message = `Không chuyển được cảnh: ${e.message}`; throw e; });
     if (lan.huy || this.tatHan) throw new Error('Đã hủy');
     if (c.amQuen && !v.da_hoi_am) throw Object.assign(new Error(c.amQuen), { taiCanh: true, thieuAm: true });
@@ -540,7 +540,8 @@ export class HangDoi {
           let e; try { e = JSON.parse(d.slice(6)); } catch { return; }
           if (e.loi) { loi = e.loi; taiCanh = e.tai_canh === true; thieuAm = e.thieu_am === true; }
           if (e.buoc === 'xong') this.ghiAmDung(v, e.nhac_am, e.am_kho);
-          if (e.buoc === 'render' && !lan.huy) v.buoc = 'Đang vẽ từng khung hình';
+          if (e.so_doan && !lan.huy) v.buoc = `Đang vẽ từng khung hình, đoạn ${e.doan} trên ${e.so_doan}`;
+          else if (e.buoc === 'render' && !lan.huy) v.buoc = 'Đang vẽ từng khung hình';
         },
       });
       if (r.ma !== 0) throw Object.assign(new Error(loi && taiCanh ? loi : `Không dựng được phim: ${loi ?? r.loi ?? r.duoi.slice(-3).join(' ')}`), { taiCanh, thieuAm });

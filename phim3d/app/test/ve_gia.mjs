@@ -11,7 +11,14 @@ if (ma.includes('LOI')) { bao({ loi: 'Dòng 3 của canh.py: NameError: x', tai_
 if (viec === 'nhanh') {
   const ra = giay, dai = Number(process.argv[7]); appendFileSync(path.join(d, 'nhanh.log'), '1\n'); bao({ buoc: 'xuat' });
   mkdirSync(ra, { recursive: true }); writeFileSync(path.join(ra, 'canh.json'), JSON.stringify({ phien_ban: 1, fps: 24, khung: dai * 24, rong: 1, cao: 1, may: { vi_tri: 0, quat: 0, fov_doc: 0 }, dong: [] }));
-  writeFileSync(path.join(ra, 'canh.bin'), Buffer.alloc(16)); writeFileSync(path.join(ra, 'them.json'), JSON.stringify({ tieng: [], nhac: ['thử nhắc'] })); process.exit(0);
+  writeFileSync(path.join(ra, 'canh.bin'), Buffer.alloc(16));
+  if (ma.includes('DOAN')) { // phim hai đoạn: canh.json chỉ là đoạn đầu, phim.json mới đủ khung
+    const n = dai * 12, c = JSON.parse(readFileSync(path.join(ra, 'canh.json'), 'utf8')); bao({ buoc: 'dung', doan: 2, so_doan: 2 }); await ngu(80); mkdirSync(path.join(ra, 'doan_1'));
+    for (const g of ['', 'doan_1']) { writeFileSync(path.join(ra, g, 'canh.json'), JSON.stringify({ ...c, khung: n })); writeFileSync(path.join(ra, g, 'canh.bin'), Buffer.alloc(16)); }
+    writeFileSync(path.join(ra, 'phim.json'), JSON.stringify({ khung: 2 * n, doan: ['', 'doan_1'], hinh: [0, 1].flatMap((d) => Array.from({ length: n }, (_, f) => (d === 0 ? f >= n - 4 : f < 4) ? [d, f, { k: 'pha', v: [1], mau: [[0, 0, 0]] }] : [d, f])) }));
+    writeFileSync(path.join(ra, 'them.json'), JSON.stringify({ tieng: [], nhac: [], dai_bin: 16, doan: [['', 16], ['doan_1', 16]] })); process.exit(0);
+  }
+  writeFileSync(path.join(ra, 'them.json'), JSON.stringify({ tieng: [], nhac: ['thử nhắc'] })); process.exit(0);
 }
 bao({ buoc: 'render', tong: giay * 24 });
 mkdirSync(path.join(d, 'phim'), { recursive: true });

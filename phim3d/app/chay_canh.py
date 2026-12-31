@@ -4,6 +4,7 @@
     python chay_canh.py bang <canh.py> <rong> <cao> <giay phim>      -> phan_canh_tho.json, cu_01.png...: mỗi cú máy một ảnh
     python chay_canh.py xuat <canh.py> <rong> <cao> <mau> <giay phim> -> phim/f_0001.png..., phim.mp4
     python chay_canh.py nhanh <canh.py> <rong> <cao> <giay phim> <thu muc> -> canh.json, canh.bin, them.json cho máy vẽ nhanh, tieng_phim.wav cạnh canh.py nếu cảnh có âm thanh
+        (phim có chuyển cảnh thì thêm phim.json; đoạn thứ hai trở đi nằm trong doan_1, doan_2...)
 
 Dòng bắt đầu bằng @@NTV là JSON cho app đọc; các dòng khác là nhật ký của Blender.
 """
@@ -12,7 +13,7 @@ from concurrent.futures import ThreadPoolExecutor
 
 APP = os.path.dirname(os.path.abspath(__file__))
 NGUON = os.path.join(os.path.dirname(APP), 'nguon')
-CHO_NHAP = {'phim': {'Phim', 'Vector', 'CAM_XUC'}, 'math': None, 'random': None}
+CHO_NHAP = {'phim': {'Phim', 'Doan', 'Vector', 'CAM_XUC'}, 'math': None, 'random': None}
 CAM_TEN = {'open', 'exec', 'eval', 'compile', '__import__', 'getattr', 'setattr', 'delattr', 'globals', 'locals',
            'vars', 'input', 'breakpoint', '__builtins__', '__loader__', '__spec__', 'help', 'exit', 'quit'}
 APP_TU_GOI = {'xuat', 'anh', 'hoan_tat', 'khop_loi', 'ke_hoach_am', 'lam_tieng', 'nhac_am', 'am_kho', 'thieu_tieng'}
@@ -20,6 +21,12 @@ APP_TU_GOI = {'xuat', 'anh', 'hoan_tat', 'khop_loi', 'ke_hoach_am', 'lam_tieng',
 
 class LoiCanh(Exception):
     pass
+
+
+def dong_canh(e):
+    """Dòng cuối cùng nằm trong canh.py của một lỗi; None là lỗi máy hoặc bộ công cụ."""
+    d = [f.lineno for f in traceback.extract_tb(e.__traceback__) if os.path.basename(f.filename) == 'canh.py']
+    return d[-1] if d else None
 
 
 def bao(**k):
@@ -76,7 +83,7 @@ def nap(tep, giay, nhe=False, ti_le=16 / 9):
     os.chdir(os.path.dirname(os.path.abspath(tep)))      # để 'giong_1.wav' trong cảnh trỏ đúng thư mục việc
     bao(buoc='dung')
     import phan_canh, phim
-    phim.TI_LE = ti_le; phim.KIEU_QUAY = kieu_quay(tep); phan_canh.theo_doi(phim)
+    phim.TI_LE = phim.chuyen_canh.TI_LE = ti_le; phim.KIEU_QUAY = kieu_quay(tep); phan_canh.theo_doi(phim)
     if nhe:                       # máy vẽ nhanh tự mọc lông từ số liệu trên lưới da, khỏi sinh hàng trăm nghìn sợi
         import xuat_nhanh
         xuat_nhanh.che_do_nhe()
@@ -84,23 +91,129 @@ def nap(tep, giay, nhe=False, ti_le=16 / 9):
         do_vat.noi_xuat_nhanh()
     kg = {'__name__': 'canh', '__file__': tep}
     exec(compile(ma, tep, 'exec'), kg)
-    p = kg['tao']()
-    if not isinstance(p, phim.Phim):
-        raise LoiCanh('tao() phải trả về đối tượng Phim (thiếu "return p"?)')
-    if not p.nv:
-        raise LoiCanh('Cảnh chưa có nhân vật nào (p.them(...))')
-    if not p.may:
-        p.dao_dien()              # cảnh không tả máy quay: app tự dựng chuỗi cú theo kiểu người dùng chọn
-    if abs(p.giay - giay) > 1e-6:
-        raise LoiCanh(f'Phim phải dài đúng {giay:g} giây, cảnh đang đặt giay={p.giay:g}')
-    return p
+    kq = kg['tao']()
+    if isinstance(kq, phim.Phim):
+        if abs(kq.giay - giay) > 1e-6:
+            raise LoiCanh(f'Phim phải dài đúng {giay:g} giây, cảnh đang đặt giay={kq.giay:g}')
+        return PhimChay([kq], tep, ti_le)
+    if isinstance(kq, (list, tuple)) and kq and all(isinstance(d, phim.Doan) for d in kq):
+        tong = sum(d.giay for d in kq)
+        if abs(tong - giay) > 1e-6:
+            raise LoiCanh(f'Các đoạn cộng lại phải đúng {giay:g} giây, đang là {" + ".join(f"{d.giay:g}" for d in kq)} = {tong:g}')
+        if any(abs(d.giay * 24 - round(d.giay * 24)) > 1e-6 for d in kq):
+            raise LoiCanh('Độ dài mỗi đoạn phải tròn khung hình: dùng số chẵn nửa giây, ví dụ 3.5')
+        return PhimChay(list(kq), tep, ti_le)
+    raise LoiCanh('tao() phải trả về đối tượng Phim (thiếu "return p"?) hoặc danh sách Doan(...)')
 
 
-def am_quen(p):
-    """Âm người dùng tự tay chọn từ kho mà cảnh chưa gọi tới; None khi đủ."""
-    co = set(p.am_kho())
-    ds = [f'"{m.get("ten")}" (mã {k})' for k, m in p._mon.items() if m.get('chon') and k not in co]
-    return f'Cảnh chưa dùng âm người dùng tự tay chọn từ kho: {", ".join(ds)}. Đặt đủ các âm này vào chỗ hợp nhất, giữ nguyên phần còn lại' if ds else None
+class PhimChay:
+    """Phim một hay nhiều đoạn. Blender chỉ giữ được một đoạn nên đoạn nào cần tới mới dựng."""
+    def __init__(s, ds, tep, ti_le):
+        import chuyen_canh
+        s.tep, s.ti_le = tep, ti_le; s.ds, s.don = ds, not hasattr(ds[0], 'ham')
+        s.K = [d.so_khung for d in ds]; s.vao = [None if s.don else d.vao for d in ds]
+        s.duoi = [chuyen_canh.so_duoi(s.vao[i + 1], ds[i + 1].giay) if i + 1 < len(ds) else 0 for i in range(len(ds))]
+        s.nhac, s.tin, s.nhac_am = {}, {}, []
+        # phim một đoạn không hiệu ứng đi đúng đường cũ
+        s.cu = s.don and not ds[0].ct
+
+    def lo(s, i): return 'Đoạn %d: ' % (i + 1) if len(s.ds) > 1 else ''
+
+    def mo(s, i):
+        import phim, phan_canh, cat_may
+        d = s.ds[i]
+        if s.don: p = d
+        else:
+            if len(s.ds) > 1: bao(buoc='dung', doan=i + 1, so_doan=len(s.ds))
+            phan_canh.LOI.clear()
+            try: p = phim.Phim(d.boi_canh, giay=d.giay); d.ham(p)
+            except Exception as e:
+                if n := dong_canh(e): traceback.print_exc(); raise LoiCanh(f'{s.lo(i)}Dòng {n} của canh.py: {type(e).__name__}: {e}')
+                raise
+        if not p.nv:
+            raise LoiCanh(s.lo(i) + 'Cảnh chưa có nhân vật nào (p.them(...))')
+        if not p.may:
+            p.dao_dien()              # cảnh không tả máy quay: app tự dựng chuỗi cú theo kiểu người dùng chọn
+        sau = i + 1 < len(s.ds)
+        if not s.don: p._tk = dict(i=i, vao=s.vao[i], ra=s.vao[i + 1] if sau else None, K_truoc=s.K[i - 1] if i else 0, mau_sau=s.ds[i + 1].loai if sau else None, duoi=s.duoi[i])
+        try: p.hoan_tat()
+        except phim.LoiKe as e: raise LoiCanh(s.lo(i) + str(e))
+        loi = p.ghi_ke + nhac(p, 595)
+        try: loi += [x for x in cat_may.soi(p, s.vao[i] if i else None, s.vao[i + 1] if sau else None) if x not in loi]
+        except Exception as e: print('Không soi được cách cắt máy:', repr(e), flush=True)      # chỉ là lời khuyên, không được làm hỏng phim
+        pc = phan_canh_cua(p, s.tep, s.ti_le, sum(s.K[:i]) / 24, not sau); s._tranh_hieu_ung(pc, p, sum(s.K[:i])); loi += pc.pop('nhac')
+        kh = p.ke_hoach_am(ep=not s.don)
+        p.tin = s.tin[i] = dict(moi=p.co_am(), tieng=[[float(t), os.path.abspath(w)] for t, w in p.tieng], am=kh, nhac_am=list(p.nhac_am), am_kho=p.am_kho(), am_chon={k: m.get('ten') for k, m in p._mon.items() if m.get('chon')}, thieu_tieng=p.thieu_tieng, phan_canh=pc)
+        s.p = p; s.nhac[i] = [s.lo(i) + x for x in dict.fromkeys(loi)]
+        for x in s.nhac[i]: print('CẢNH BÁO:', x, flush=True)
+        return p
+
+    def _tranh_hieu_ung(s, pc, p, dau):
+        """Ảnh của từng cú và ảnh bìa không rơi vào lúc hiệu ứng che hình."""
+        if not p.ke: return
+        ro = [dau + f for f, x in enumerate(p.ke) if len(x) == 2]
+        if not ro: return
+        for c in pc['cu']:
+            trong = [f for f in ro if c['tu'] <= f / 24 < c['den']] or ro
+            c['anh'] = round(min(trong, key=lambda f: abs(f - c['anh'] * 24)) / 24, 3)
+        pc['bia'] = round(min(ro, key=lambda f: abs(f - pc['bia'] * 24)) / 24, 3)
+
+    def am_quen(s):
+        """Âm người dùng tự tay chọn từ kho mà cả phim chưa gọi tới; None khi đủ."""
+        tin = [s.tin[i] for i in range(len(s.ds))]; co = {k for t in tin for k in t['am_kho']}
+        ds = [f'"{ten}" (mã {k})' for k, ten in tin[0]['am_chon'].items() if k not in co]
+        return f'Cảnh chưa dùng âm người dùng tự tay chọn từ kho: {", ".join(ds)}. Đặt đủ các âm này vào chỗ hợp nhất, giữ nguyên phần còn lại' if ds else None
+
+    def phan_canh(s):
+        tin = [s.tin[i]['phan_canh'] for i in range(len(s.ds))]; giua = sum(s.K) / 48
+        return dict(cu=[c for t in tin for c in t['cu']], loi=[l for t in tin for l in t['loi']], bia=min((t['bia'] for t in tin), key=lambda b: abs(b - giua)))
+
+    def lam_tieng(s, d):
+        """Trộn tiếng cả phim một lần, để nhạc chạy liền qua chỗ chuyển đoạn. Trả về [(giây, tệp)]."""
+        import phim
+        tin, dau = [s.tin[i] for i in range(len(s.ds))], [sum(s.K[:i]) for i in range(len(s.ds))]
+        if s.don: kh = tin[0]['am']
+        else: kh = phim.gop_ke_hoach([(a, k, t['am']) for a, k, t in zip(dau, s.K, tin)]); kh = kh if any(t['moi'] for t in tin) else None
+        ra = [(t, w) for t, w in s.p.lam_tieng(d, kh)] if kh else [(x + a / 24, w) for a, t in zip(dau, tin) for x, w in t['tieng']]
+        s.nhac_am = list(dict.fromkeys([x for t in tin for x in t['nhac_am']] + s.p.nhac_am)); return ra
+
+    def am_kho(s): return sorted({k for i in range(len(s.ds)) for k in s.tin[i]['am_kho']} - s.p._am_hong)
+
+    @property
+    def thieu_tieng(s): return s.p.thieu_tieng or any(t['thieu_tieng'] for t in s.tin.values())
+
+    def xuong(s, kho, rong, cao, mau, mo=None):
+        import chuyen_canh
+        return chuyen_canh.Xuong(s.K, s.duoi, mo or s.mo, kho, rong, cao, mau)
+
+    def anh(s, tep, f, rong, cao, mau):
+        """Khung f của cả phim, bằng Blender."""
+        import tempfile
+        i = 0
+        while f >= s.K[i]: f -= s.K[i]; i += 1
+        if s.cu: return s.mo(0).anh(tep, t=f / 24, rong=rong, cao=cao, mau=mau)
+        with tempfile.TemporaryDirectory() as tam:
+            x = s.xuong(tam, rong, cao, mau)
+            if i and f < s.duoi[i - 1]: x.nguon(i - 1, s.K[i - 1] + f)      # hình cũ của chỗ hòa nằm ở đoạn trước: vẽ nó trước để khỏi dựng đi dựng lại
+            x.khung(i, f, x.doan(i).ke, tep)
+
+    def nhanh(s, d, ra, rong, cao):
+        import xuat_nhanh
+        n, hinh, them = len(s.ds), [], []
+        # trộn tiếng chỉ dùng số liệu nên chạy cùng lúc với việc chuyển đoạn cuối, xem thử ảnh không phải chờ thêm
+        with ThreadPoolExecutor(1) as tho:
+            for i in range(n):
+                p = s.mo(i); bao(buoc='xuat'); g = ra if i == 0 else os.path.join(ra, f'doan_{i}'); os.makedirs(g, exist_ok=True)
+                if i == n - 1: am = tho.submit(s.lam_tieng, d)
+                xuat_nhanh.xuat_canh(p, g, rong, cao, lambda k: bao(xuat=round((i + float(k)) / n, 3)))
+                hinh += p.ke or []; them.append(['' if i == 0 else f'doan_{i}', os.path.getsize(os.path.join(g, 'canh.bin'))])
+            tieng = [[t, os.path.abspath(w)] for t, w in am.result()]
+        if not s.cu:
+            with open(os.path.join(ra, 'phim.json'), 'w', encoding='utf-8') as f: json.dump(dict(khung=len(hinh), doan=[t for t, _ in them], hinh=hinh), f, separators=(',', ':'))
+        loi = list(dict.fromkeys([x for i in range(n) for x in s.nhac[i]] + s.nhac_am))
+        with open(os.path.join(ra, 'them.json'), 'w', encoding='utf-8') as f:
+            json.dump({'tieng': tieng, 'nhac': loi, 'phan_canh': s.phan_canh(), 'nhac_am': s.nhac_am, 'am_kho': s.am_kho(), 'am_quen': s.am_quen(), 'thieu_tieng': s.thieu_tieng, 'dai_bin': them[0][1], **({} if s.cu else {'doan': them})}, f, ensure_ascii=False)
+
 
 
 def nhac(p, boi_canh_dai):
@@ -126,18 +239,26 @@ def nhac(p, boi_canh_dai):
     if not any(int(m.frame) <= 1 for m in bpy.context.scene.timeline_markers):
         ra.append('Không có máy quay nào bắt đầu từ giây 0')
     p.khop_loi()
-    return ra + [s for s in [am_quen(p)] if s] + p.nhac_am + p.kho_tn.canh_bao() + p.nhac_hu
+    return ra + p.nhac_am + p.kho_tn.canh_bao() + p.nhac_hu
 
 
-def phan_canh_cua(p, tep, ti_le):
+def co_am_chon(d):
+    try:
+        with open(os.path.join(d, 'am_thanh.json'), encoding='utf-8') as f:
+            return any(m.get('chon') for m in json.load(f).get('mon', {}).values())
+    except (OSError, ValueError, AttributeError):
+        return False
+
+
+def phan_canh_cua(p, tep, ti_le, dau=0., cuoi=True):
     """Số liệu cho bảng phân cảnh, phụ đề, ảnh bìa. Hỏng thì phim vẫn ra, chỉ thiếu những thứ đó."""
     import phan_canh
     try:
         with open(tep, encoding='utf-8') as f:
-            return phan_canh.so_lieu(p, f.read(), ti_le)
+            return phan_canh.so_lieu(p, f.read(), ti_le, dau, cuoi)
     except Exception:
         traceback.print_exc()
-        return dict(cu=[], loi=[], nhac=[], bia=p.giay / 2)
+        return dict(cu=[], loi=[], nhac=[], bia=dau + p.giay / 2)
 
 
 def ghi_json(d, x):
@@ -158,52 +279,42 @@ def main(a):
             raise LoiCanh(f'Giây xem thử phải từ 0 đến {giay:g}')
         rong, cao = (int(a[4]), int(a[5])) if len(a) > 5 else (640, 360)
         p = nap(tep, giay, ti_le=rong / cao)
-        for s in nhac(p, 595) + phan_canh_cua(p, tep, rong / cao)['nhac']:
-            print('CẢNH BÁO:', s, flush=True)
-        p.anh(os.path.join(d, 'xem_thu.png'), t=min(t, giay - 1 / 24), rong=rong, cao=cao, mau=8)
+        p.anh(os.path.join(d, 'xem_thu.png'), min(round(t * 24), sum(p.K) - 1), rong, cao, 8)
         bao(buoc='xong')
     elif viec == 'bang':
         rong, cao, giay = int(a[2]), int(a[3]), float(a[4])
-        p = nap(tep, giay, ti_le=rong / cao)
-        x = phan_canh_cua(p, tep, rong / cao)
-        for i, c in enumerate(x['cu']):
-            p.anh(os.path.join(d, f'cu_{i + 1:02d}.png'), t=c['anh'], rong=rong, cao=cao, mau=8)
-        ghi_json(d, x)
+        p = nap(tep, giay, ti_le=rong / cao); n = 0
+        for i in range(len(p.ds)):
+            q, dau = p.mo(i), sum(p.K[:i])
+            for c in p.tin[i]['phan_canh']['cu']:
+                n += 1; q.anh(os.path.join(d, f'cu_{n:02d}.png'), t=c['anh'] - dau / 24, rong=rong, cao=cao, mau=8)
+        ghi_json(d, dict(p.phan_canh(), nhac=[]))
         bao(buoc='xong')
     elif viec == 'xuat':
         rong, cao, mau, giay = int(a[2]), int(a[3]), int(a[4]), float(a[5])
         p = nap(tep, giay, ti_le=rong / cao)
-        ghi_json(d, phan_canh_cua(p, tep, rong / cao))
-        if os.environ.get('NTV_DOI_AM') == '1' and am_quen(p):      # hỏi trước khi vẽ hàng giờ
-            bao(loi=am_quen(p), tai_canh=True, thieu_am=True)
+        if p.don: p.mo(0)
+        elif os.environ.get('NTV_DOI_AM') == '1' and co_am_chon(d):      # phim nhiều đoạn: dựng qua một lượt để biết có quên âm nào
+            for i in range(len(p.ds)): p.mo(i)
+        if os.environ.get('NTV_DOI_AM') == '1' and p.tin and p.am_quen():      # hỏi trước khi vẽ hàng giờ
+            bao(loi=p.am_quen(), tai_canh=True, thieu_am=True)
             sys.exit(3)
-        bao(buoc='render', tong=int(p.giay * 24))
-        p.xuat('phim', rong=rong, cao=cao, mau=mau, thu_muc=d)
+        bao(buoc='render', tong=sum(p.K))
+        if p.cu:
+            ghi_json(d, dict(p.phan_canh(), nhac=[]))
+            p.p.xuat('phim', rong=rong, cao=cao, mau=mau, thu_muc=d); p.nhac_am = p.p.nhac_am
+        else:
+            import phim
+            kho, mp4 = os.path.join(d, 'phim'), os.path.join(d, 'phim.mp4')
+            for i, t in enumerate(p.xuong(kho, rong, cao, mau, lambda i: p.p if p.don else p.mo(i)).xuat(phim.nguyen_ven)): p.tin[i] = t
+            if not hasattr(p, 'p'): p.mo(len(p.ds) - 1)      # làm tiếp phim đã vẽ đủ hình: cần một đoạn để trộn tiếng
+            ghi_json(d, dict(p.phan_canh(), nhac=[]))
+            phim.ghep(kho, mp4[:-4] + '_tam.mp4', p.lam_tieng(d), sum(p.K) / 24); os.replace(mp4[:-4] + '_tam.mp4', mp4)
         bao(buoc='xong', nhac_am=p.nhac_am, am_kho=p.am_kho())
     elif viec == 'nhanh':
         rong, cao, giay, ra = int(a[2]), int(a[3]), float(a[4]), os.path.abspath(a[5])
-        p = nap(tep, giay, nhe=True, ti_le=rong / cao)
-        loi_nhac = nhac(p, 595)
-        for s in loi_nhac:
-            print('CẢNH BÁO:', s, flush=True)
-        import xuat_nhanh
-        p.hoan_tat()
-        bao(buoc='xuat')
         os.makedirs(ra, exist_ok=True)
-        # trộn tiếng chỉ dùng số liệu nên chạy cùng lúc với việc chuyển cảnh, xem thử ảnh không phải chờ thêm
-        with ThreadPoolExecutor(1) as tho:
-            am = tho.submit(p.lam_tieng, d, p.ke_hoach_am())
-            xuat_nhanh.xuat_canh(p, ra, rong, cao, lambda k: bao(xuat=round(float(k), 3)))
-            tieng = [[t, os.path.abspath(w)] for t, w in am.result()]
-        for s in p.nhac_am:
-            if s not in loi_nhac:
-                loi_nhac.append(s)
-        pc = phan_canh_cua(p, tep, rong / cao)
-        for s in pc['nhac']:
-            print('CẢNH BÁO:', s, flush=True)
-        loi_nhac += pc.pop('nhac')
-        with open(os.path.join(ra, 'them.json'), 'w', encoding='utf-8') as f:
-            json.dump({'tieng': tieng, 'nhac': loi_nhac, 'phan_canh': pc, 'nhac_am': p.nhac_am, 'am_kho': p.am_kho(), 'am_quen': am_quen(p), 'thieu_tieng': p.thieu_tieng, 'dai_bin': os.path.getsize(os.path.join(ra, 'canh.bin'))}, f, ensure_ascii=False)
+        nap(tep, giay, nhe=True, ti_le=rong / cao).nhanh(d, ra, rong, cao)
         bao(buoc='xong')
     else:
         raise LoiCanh('Lệnh không hợp lệ')
@@ -220,6 +331,6 @@ if __name__ == '__main__':
         bao(loi=str(e), tai_canh=True); sys.exit(3)
     except Exception as e:
         # Lỗi có dòng nằm trong canh.py thì Claude sửa được; ngược lại là lỗi máy hoặc bộ công cụ.
-        dong = [f for f in traceback.extract_tb(e.__traceback__) if os.path.basename(f.filename) == 'canh.py']
+        dong = dong_canh(e)
         traceback.print_exc()
-        bao(loi=(f'Dòng {dong[-1].lineno} của canh.py: ' if dong else '') + f'{type(e).__name__}: {e}', tai_canh=bool(dong)); sys.exit(3)
+        bao(loi=(f'Dòng {dong} của canh.py: ' if dong else '') + f'{type(e).__name__}: {e}', tai_canh=bool(dong)); sys.exit(3)

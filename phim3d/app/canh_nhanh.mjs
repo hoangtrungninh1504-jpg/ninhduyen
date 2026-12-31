@@ -10,7 +10,8 @@ const KHO_PHIM = path.join(MOI_TRUONG, 'canh_nhanh'), GIU = 3;
 const du = (d) => {
   try {
     const doc = (f) => JSON.parse(readFileSync(path.join(d, f), 'utf8')), n = statSync(path.join(d, 'canh.bin')).size, t = doc('them.json');
-    return n > 0 && doc('canh.json').khung > 0 && Array.isArray(t.tieng) && (t.dai_bin === undefined || t.dai_bin === n);
+    return n > 0 && doc('canh.json').khung > 0 && Array.isArray(t.tieng) && (t.dai_bin === undefined || t.dai_bin === n)
+      && (!t.doan || (doc('phim.json').khung > 0 && t.doan.every(([g, b]) => statSync(path.join(d, g, 'canh.bin')).size === b && doc(path.join(g, 'canh.json')).khung > 0)));
   } catch { return false; }
 };
 
@@ -60,7 +61,7 @@ export async function chuanBiCanh({ canh, dai, rong, cao, bao, kho: KHO = KHO_PH
   const khoa = khoaCanh(canh, dai, cao, rong), chinh = path.join(KHO, khoa); let dich = chinh;
   const doc = (coSan) => { const n = new Date(); utimesSync(dich, n, n); don(path.basename(dich), KHO); const t = JSON.parse(readFileSync(path.join(dich, 'them.json'), 'utf8')); 
     // Tiếng nằm sẵn trong bản cất này. Cảnh cất từ bản app cũ chưa có thì lấy trong thư mục việc hiện tại.
-    const tieng = t.tieng.map(([g, f]) => { const ten = path.basename(f.replace(/\\/g, '/')); return [g, [path.join(dich, ten), path.join(path.dirname(canh), ten)].find((o) => existsSync(o)) ?? f]; });
+    const tieng = t.tieng.map(([g, f, ...q]) => { const ten = path.basename(f.replace(/\\/g, '/')); return [g, [path.join(dich, ten), path.join(path.dirname(canh), ten)].find((o) => existsSync(o)) ?? f, ...q]; });
     return { thuMuc: dich, tieng, nhac: t.nhac, nhacAm: t.nhac_am ?? [], amKho: t.am_kho, amQuen: t.am_quen ?? null, phanCanh: t.phan_canh ?? null, coSan }; };
   if (du(dich)) return doc(true);
   const tam = `${dich}.${randomBytes(4).toString('hex')}.dang`; mkdirSync(tam, { recursive: true });

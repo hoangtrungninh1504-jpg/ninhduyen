@@ -40,7 +40,7 @@ BAT_BUOC = [
     "app/web3d/ve.html", "app/web3d/ve.js", "app/web3d/hieu_ung.js", "nguon/hieu_ung.py", "nguon/xuat_nhanh.py",
     "nguon/chung.py", "nguon/thu.py", "nguon/phim.py", "nguon/duong_rung.py",
     "nguon/thanh_pho.py", "nguon/xe_song.py", "nguon/kho_dem.py", "nguon/phong.py",
-    "nguon/tu_tao_nv.py", "nguon/tu_tao_bc.py", "nguon/do_vat.py", "nguon/phan_canh.py", "nguon/may_quay.py", "app/web/phong/be-vietnam-pro-bold.ttf", "nguon/tuy_chon_nv.json", "nguon/tuy_chon_bc.json",
+    "nguon/tu_tao_nv.py", "nguon/tu_tao_bc.py", "nguon/do_vat.py", "nguon/phan_canh.py", "nguon/may_quay.py", "nguon/chuyen_canh.py", "nguon/cat_may.py", "nguon/bc_chung.py", "app/web/phong/be-vietnam-pro-bold.ttf", "nguon/tuy_chon_nv.json", "nguon/tuy_chon_bc.json",
     "nguon/am_thanh.py", "nguon/giong_noi.py", "nguon/giong_can.json", "nguon/tuy_chon_am.json",
     "anh/ho.png", "anh/te.png",
     "app/ben_vung.mjs", "app/khoi_phuc.mjs", "app/nhat_ky.mjs", "app/ho_tro.mjs", "app/o_dia.mjs", "app/con_sot.mjs", "app/mot_app.mjs",

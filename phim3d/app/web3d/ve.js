@@ -230,13 +230,46 @@ const FS_AO_MO = DAU + `out vec4 ra; uniform sampler2D uAO; void main(){ ivec2 i
 const FS_GHEP = DAU + `in vec2 vU; out vec4 ra; uniform sampler2D uMau,uAO; uniform float uCoAO;
 void main(){ vec4 c=texelFetch(uMau,ivec2(gl_FragCoord.xy),0); float a=mix(1.,texture(uAO,vU).r,uCoAO); ra=vec4(c.rgb*pow(max(1.-c.a*(1.-a),0.),1./2.2),1.); }`;
 
+// Hiệu ứng chuyển cảnh: cùng công thức với ghep_hinh() trong nguon/chuyen_canh.py, ở đó giải nghĩa từng số. Sửa một bên phải sửa bên kia.
+const FS_HIEU = DAU + `out vec4 ra; uniform sampler2D uMau,uAO; uniform int uKieu; uniform float uV[7]; uniform vec3 uM[3]; uniform vec2 uCo;   // uMau: hình mới, uAO: hình cũ
+const float SON[8]=float[8](.10,.02,.15,.06,.12,.0,.08,.17); const float SAO=.52;
+float bc(float r,float x){ float t=clamp((x+r)/(2.*r),0.,1.); return t*t*(3.-2.*t); }
+int guong(int i,int n){ i=((i%(2*n))+2*n)%(2*n); return i<n?i:2*n-1-i; }
+vec4 lop(vec2 f){ float asp=uCo.x/uCo.y,r=.5/uCo.y; vec2 P=vec2((f.x/uCo.x-.5)*asp,f.y/uCo.y-.5); vec3 t;
+  if(uKieu==4){ P-=vec2((uV[0]-.5)*asp,uV[1]-.5); float D=length(P);
+    if(uV[5]>.5){ float g=atan(P.x,P.y)+uV[6],k=1.2566370614; g=abs(fract(g/k+.5)-.5)*k; vec2 q=SAO*vec2(sin(k*.5),cos(k*.5)); D*=(sin(g)*(1.-q.y)+cos(g)*q.x)/q.x; }
+    for(int i=0;i<3;i++) t[i]=uV[2+i]>0.?bc(r,D-uV[2+i]):1.;
+    return vec4(1.-t.x,t.x*(1.-t.y),t.y*(1.-t.z),t.z); }
+  vec2 d=vec2(uV[0],uV[1]); float L=abs(d.x)*asp+abs(d.y),s=dot(P,d)/L+.5,q=-P.x*d.y+P.y*d.x; r/=L;
+  for(int i=0;i<3;i++){ float n=0.; if(uV[6]>.5){ float o=q*6.+float(i)*.37+20.,c=floor(o),e=2.*(o-c)-1.; n=SON[(int(c)+i*3)%8]+.06*sqrt(max(0.,1.-e*e)); } t[i]=bc(r,uV[2+i]+n-s); }
+  if(uV[5]>.5) return vec4((1.-t.x)*(1.-t.y)*(1.-t.z),t.x*(1.-t.y)*(1.-t.z),t.y*(1.-t.z),t.z);
+  t=1.-t; return vec4((1.-t.x)*(1.-t.y)*(1.-t.z),t.x*(1.-t.y)*(1.-t.z),t.y*(1.-t.z),t.z); }
+void main(){ ivec2 i=ivec2(gl_FragCoord.xy); vec3 M=texelFetch(uMau,i,0).rgb,c;
+  if(uKieu==0) c=mix(M,uM[0],uV[0]);
+  else if(uKieu==1) c=mix(texture(uAO,gl_FragCoord.xy/uCo).rgb,M,uV[0]);
+  else if(uKieu==2){ vec2 d=vec2(uV[1],uV[2]); float asp=uCo.x/uCo.y,L=abs(d.x)*asp+abs(d.y),r=.75/uCo.y/L,s=dot(vec2((gl_FragCoord.x/uCo.x-.5)*asp,gl_FragCoord.y/uCo.y-.5),d)/L+.5,a=bc(r,uV[0]-s),b=bc(r,uV[0]+uV[3]-s);
+    vec3 A=texture(uAO,gl_FragCoord.xy/uCo).rgb*(1.-.35*clamp(1.-(s-uV[0]-uV[3])/.07,0.,1.)); c=M*a+(uM[0]*b+A*(1.-b))*(1.-a); }
+  else if(uKieu==3){ c=vec3(0.); ivec2 n=ivec2(uCo); for(int j=0;j<96;j++){ float d=uV[0]+((float(j)+.5)/96.-.5)*uV[1]; vec2 p=floor(gl_FragCoord.xy-d*vec2(uV[2],uV[3])*uCo); c+=texelFetch(uMau,ivec2(guong(int(p.x),n.x),guong(int(p.y),n.y)),0).rgb; } c/=96.; }
+  else { vec4 w=vec4(0.); for(int j=0;j<4;j++) w+=.25*lop(vec2(i)+vec2(float(j&1),float(j>>1))*.5+.25); c=M*w.x+uM[0]*w.y+uM[1]*w.z+uM[2]*w.w; }
+  ra=vec4(c,1.); }`;
+const SO_HIEU = { pha: 0, hoa: 1, quet: 2, nhoe: 3, hinh: 4, dai: 5 };
+
 // ───────────────────────── tiện ích ─────────────────────────
 class Loi extends Error {}
 const LOI_MAT = 'Card đồ họa ngắt giữa chừng (mất ngữ cảnh WebGL). Hãy đóng bớt ứng dụng nặng rồi vẽ lại.';
 let gl, cv, S = null, MAT_NGU = null;       // S: cảnh đang nạp
 const tk = {};                              // thống kê
 const tron = Math.imul;
-function dungCT(vs, fs, defs = []) {        // biên dịch song song: chỉ kiểm lỗi ở kiemCT()
+const khoCT = new Map();                    // bộ tô giữ lại khi đổi cảnh: phim nhiều đoạn khỏi biên dịch lại
+/** Từ đây tới lần gọi sau, mọi thứ cấp trên card được ghi lại để khi nạp đoạn khác thì trả hết bộ nhớ. */
+const LOAI_GL = ['Texture', 'Buffer', 'Framebuffer', 'Renderbuffer', 'VertexArray']; let daCap = null, goc_ = null;
+function donCanh() {
+  if (!goc_) { goc_ = {}; for (const k of LOAI_GL) { const t = 'create' + k; goc_[k] = gl[t].bind(gl); gl[t] = () => { const o = goc_[k](); daCap?.push([k, o]); return o; }; } }
+  if (daCap) { gl.bindVertexArray(null); gl.bindFramebuffer(gl.FRAMEBUFFER, null); for (const [k, o] of daCap) if (o !== tex2D._long) gl['delete' + k](o); }
+  daCap = []; S = null; for (const c of khoCT.values()) { c.dem = -1; c.bong = null; }
+}
+function dungCT(vs, fs, defs = []) { const k = [vs, fs, ...defs].join('\u0001'); let c = khoCT.get(k); if (!c) khoCT.set(k, c = dichCT(vs, fs, defs)); return c; }
+function dichCT(vs, fs, defs = []) {        // biên dịch song song: chỉ kiểm lỗi ở kiemCT()
   const d = [`BONG_ ${BONG}.`, ...(NHE ? ['NHE'] : []), ...defs].map(x => `#define ${x}\n`).join(''), p = gl.createProgram(), sh = [];
   for (const [t, m] of [[gl.VERTEX_SHADER, vs], [gl.FRAGMENT_SHADER, fs]]) { const s = gl.createShader(t); gl.shaderSource(s, m.replace('//DEFS\n', d)); gl.compileShader(s); gl.attachShader(p, s); sh.push(s); }
   gl.linkProgram(p); return { p, sh, u: null, dem: -1 };
@@ -331,17 +364,18 @@ function dungKhoi(s) {
   const f = gl.createFramebuffer(), sau = tex2D(U.sau, gl.DEPTH_COMPONENT24, CO, CO, 0, 0, null); gl.bindFramebuffer(gl.FRAMEBUFFER, f); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.TEXTURE_2D, sau, 0); gl.drawBuffers([gl.NONE]);
   gl.viewport(0, 0, CO, CO); gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LEQUAL); gl.depthMask(true); gl.disable(gl.CULL_FACE); gl.disable(gl.BLEND); gl.clear(gl.DEPTH_BUFFER_BIT); const c = kiemCT(layCT(s, 'bong', [])); gl.useProgram(c.p); gl.uniformMatrix4fv(c.u.uVP, false, m); gl.uniform3fv(c.u.uMat, C);
   gl.bindBuffer(gl.ARRAY_BUFFER, s.bInst); gl.bufferData(gl.ARRAY_BUFFER, Uint32Array.from(cs), gl.STREAM_DRAW); for (const [l, o, n] of ds) { if (!l.soBong) continue; gl.bindVertexArray(l.vao); gl.vertexAttribIPointer(4, 1, gl.UNSIGNED_INT, 4, o * 4); gl.drawElementsInstanced(gl.TRIANGLES, l.soBong, gl.UNSIGNED_INT, l.c0 * 4, n); }
-  const k = kiemCT(dungCT(VS_PHU.replace('UZ', '0.'), FS_KHOI)), f2 = gl.createFramebuffer(); gl.bindFramebuffer(gl.FRAMEBUFFER, f2); gl.disable(gl.DEPTH_TEST); gl.viewport(0, 0, KV[0], KV[1]); gl.useProgram(k.p); gl.bindVertexArray(null); gl.activeTexture(gl.TEXTURE0 + U.sau); gl.bindTexture(gl.TEXTURE_2D, sau); gl.uniform3f(k.u.uO, D / KV[0], CO, .5);
+  const k = kiemCT(dichCT(VS_PHU.replace('UZ', '0.'), FS_KHOI)), f2 = gl.createFramebuffer(); gl.bindFramebuffer(gl.FRAMEBUFFER, f2); gl.disable(gl.DEPTH_TEST); gl.viewport(0, 0, KV[0], KV[1]); gl.useProgram(k.p); gl.bindVertexArray(null); gl.activeTexture(gl.TEXTURE0 + U.sau); gl.bindTexture(gl.TEXTURE_2D, sau); gl.uniform3f(k.u.uO, D / KV[0], CO, .5);
   for (let i = 0; i < KV[2]; i++) { gl.framebufferTextureLayer(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, t, 0, i); gl.uniform4f(k.u.uK, D, cao, T, z0 + (i + .5) / KV[2] * cz); gl.drawArrays(gl.TRIANGLES, 0, 3); }
   gl.bindTexture(gl.TEXTURE_2D, null); gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.deleteFramebuffer(f); gl.deleteFramebuffer(f2); gl.deleteTexture(sau); gl.deleteProgram(k.p); s.kv.g[3] = 1; tk.boNho += KV[0] * KV[1] * KV[2] * 4;
 }
 const loaiCT = v => v.loai && !['thuong', 'long'].includes(v.loai) ? v.loai : v.anh ? 'anh' : 'nen';
 
-async function nap(url = '/', header = {}) {
-  if (!gl) moGL();
+async function nap(url = '/', header = {}, co = null) {
+  if (!gl) moGL(); donCanh();
   tk.boNho = 0; const goc = new URL(url.endsWith('.json') ? '.' : url, new URL(url, location.href)), lay = async (t, k) => {
     const r = await fetch(new URL(t, goc), { headers: header, cache: 'no-store' }); if (!r.ok) throw new Loi(`Không tải được ${t} (${r.status})`); return r[k](); };
   const t0 = performance.now(), [J, B] = await Promise.all([lay('canh.json', 'json'), lay('canh.bin', 'arrayBuffer')]);
+  if (co) Object.assign(J, co);
   if (J.phien_ban !== 1) throw new Loi(`Cảnh dùng định dạng ${J.phien_ban}, máy vẽ này chỉ hiểu định dạng 1.`);
   const F = (o, n) => { if (o % 4 || o < 0 || o + n * 4 > B.byteLength) throw new Loi(`canh.bin hỏng: đoạn ${o}+${n * 4} vượt ${B.byteLength}`); return new Float32Array(B, o, n); };
   const I = (o, n) => (F(o, n), new Uint32Array(B, o, n));
@@ -427,10 +461,10 @@ async function nap(url = '/', header = {}) {
   s.tInst = tex2D(U.inst, gl.RGBA32F, 1024, hT + hD, gl.RGBA, gl.FLOAT, it); tk.boNho += it.byteLength; s.may = { P: F(J.may.vi_tri, s.N * 3), Q: F(J.may.quat, s.N * 4), f: F(J.may.fov_doc, s.N) };
 
   // chia cảnh quay: mỗi cảnh một ảnh môi trường, chụp ở chỗ nhân vật gần giữa khung nhất vào giữa cảnh
-  { const { P, Q } = s.may, huong = i => { const [x, y, z, w] = chuan([...Q.subarray(i * 4, i * 4 + 4)]); return [-2 * (x * z + y * w), -2 * (y * z - x * w), 2 * (x * x + y * y) - 1]; }; s.canhMT = new Int32Array(s.N); s.quay = []; let d0 = 0;
-    for (let i = 1; i <= s.N; i++) { if (i < s.N && Math.hypot(P[i * 3] - P[i * 3 - 3], P[i * 3 + 1] - P[i * 3 - 2], P[i * 3 + 2] - P[i * 3 - 1]) < 2.5 && cham(huong(i), huong(i - 1)) > .94) continue;
+  { const { P, Q } = s.may, huong = i => { const [x, y, z, w] = chuan([...Q.subarray(i * 4, i * 4 + 4)]); return [-2 * (x * z + y * w), -2 * (y * z - x * w), 2 * (x * x + y * y) - 1]; }; s.canhMT = new Int32Array(s.N); s.quay = []; let d0 = 0; const N0 = J.khung_that ?? s.N;
+    for (let i = 1; i <= N0; i++) { if (i < N0 && Math.hypot(P[i * 3] - P[i * 3 - 3], P[i * 3 + 1] - P[i * 3 - 2], P[i * 3 + 2] - P[i * 3 - 1]) < 2.5 && cham(huong(i), huong(i - 1)) > .94) continue;
       const g = (d0 + i - 1) >> 1, h = huong(g); let tot = 1e9, vt = null; for (const d of s.dong) { if (d.l.bk < .5 || d.an?.[g] > .5) continue; const c = s.cau(d.M, g * 16, d.l), v = [0, 1, 2].map(k => c[k] - P[g * 3 + k]), l = Math.hypot(...v), co = cham(v, h) / l; if (co < .5) continue; const q = l * (1 + 4 * (1 - co)); if (q < tot) { tot = q; vt = c.slice(0, 3); } }
-      s.canhMT.fill(s.quay.length, d0, i); s.quay.push(vt); d0 = i; } s.mtDang = -1; s.coMT = (q_('mt') ?? (NHE ? '0' : '1')) !== '0'; }
+      s.canhMT.fill(s.quay.length, d0, i); s.quay.push(vt); d0 = i; } for (let i = N0; i < s.N; i++) s.canhMT[i] = s.canhMT[J.theo[i - N0]]; s.mtDang = -1; s.coMT = (q_('mt') ?? (NHE ? '0' : '1')) !== '0'; }
 
   // trời, nắng
   J.mat_troi ??= { huong: [.5, -.5, .7], mau: [1, .95, .84], manh: 3.5 }; const n = s.nang = chuan(J.mat_troi.huong); s.nangMau = J.mat_troi.mau.map(c => c * J.mat_troi.manh); s.lx = chuan(cheo([0, 0, 1], Math.abs(n[2]) > .999 ? [1, 0, 0] : n)); s.ly = cheo(n, s.lx);
@@ -563,7 +597,7 @@ function ve(i) {
   const den = []; let soDen = 0; for (const d of s.den) { const e = d.manh[i], o = i * 16, M = d.M; if (e < 1e-3 || soDen >= 8) continue; const h = chuan([-M[o + 8], -M[o + 9], -M[o + 10]]), c = Math.cos(d.goc / 2); den.push(M[o + 12], M[o + 13], M[o + 14], c, ...h, c + (1 - c) * Math.max(.02, d.mem), ...d.mau.map(v => v * e / (4 * Math.PI)), 0); soDen++; }
   gl.bindFramebuffer(gl.FRAMEBUFFER, s.fMS); gl.viewport(0, 0, s.w, s.h); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT); const su = s.J.suong;
   const dat = c => { if (c === ctNay && c.dem === s.dem) return; gl.useProgram(c.p); ctNay = c; if (c.dem === s.dem) return; c.dem = s.dem; const u = c.u; gl.uniformMatrix4fv(u.uVP, false, VP); gl.uniform3fv(u.uMat, P); gl.uniform3fv(u.uNang, s.nang); gl.uniform3fv(u.uNangMau, s.nangMau);
-    gl.uniform4fv(u.uBv, Bv); gl.uniform2fv(u.uBz, Bz); gl.uniform3fv(u.uLx, s.lx); gl.uniform3fv(u.uLy, s.ly); gl.uniform4f(u.uSuong, ...(su ? su.mau.slice(0, 3) : [0, 0, 0]), su ? su.toi_da ?? 1 : 0); gl.uniform2f(u.uSuongXa, su?.gan || 0, su?.xa || 1); gl.uniform1f(u.uGiay, ((s.J.khung_dau || 0) + i) / (s.J.fps || 24)); gl.uniform1i(u.uSoDen, soDen); if (soDen) gl.uniform4fv(u.uDen, den); gl.uniform1i(u.uHT, s.hT); gl.uniform1f(u.uCoMT, coMT); gl.uniform1i(u.uSoXe, xe.length / 12); if (xe.length) gl.uniform4fv(u.uXe, xe); };
+    gl.uniform4fv(u.uBv, Bv); gl.uniform2fv(u.uBz, Bz); gl.uniform3fv(u.uLx, s.lx); gl.uniform3fv(u.uLy, s.ly); gl.uniform4f(u.uSuong, ...(su ? su.mau.slice(0, 3) : [0, 0, 0]), su ? su.toi_da ?? 1 : 0); gl.uniform2f(u.uSuongXa, su?.gan || 0, su?.xa || 1); gl.uniform1f(u.uGiay, ((s.J.khung_dau || 0) + (s.J.gio ? s.J.gio[i] : i)) / (s.J.fps || 24)); gl.uniform1i(u.uSoDen, soDen); if (soDen) gl.uniform4fv(u.uDen, den); gl.uniform1i(u.uHT, s.hT); gl.uniform1f(u.uCoMT, coMT); gl.uniform1i(u.uSoXe, xe.length / 12); if (xe.length) gl.uniform4fv(u.uXe, xe); };
   for (const lop of ['nen', 'khac']) for (const d of chinh) for (const g of d.l.doan) { if (g.loai === 'kinh' || (g.loai === 'nen') !== (lop === 'nen')) continue; dat(g.ct); if (g.anh && s.anh[g.anh]) { gl.activeTexture(gl.TEXTURE0 + U.anh); gl.bindTexture(gl.TEXTURE_2D, s.anh[g.anh]); } dungVao(d.l.vao); datBD(g.ct, d.ts); veDoan(d, g.dau, g.so); }
   // lông: các lớp vỏ, bớt lớp theo cỡ trên màn hình
   for (const f of s.long) { if (!f.d.hien) continue; const r = nhin(...f.d.cau); if (r < 0) continue; const px = f.d.cau[3] / Math.max(r, .5) * pxK, dl = f.l.daiLong * pxK / Math.max(r, .5), n = Math.round(Math.max(NHE ? 4 : 5, Math.min(NHE ? 5 : 32, dl / 2))), c = f.l.ctLong; if (px < 9 || !f.l.soLong) continue;
@@ -593,21 +627,66 @@ function anh(i) { veLen(i); return cv.toDataURL('image/png'); }
 
 // ───────────────────────── xuất: đọc điểm ảnh qua PBO, không chờ card ─────────────────────────
 const nghi = ms => new Promise(r => setTimeout(r, ms));
-async function xuat(viec, tu = 0, den = null, ds = null) {   // ds: chỉ vẽ những khung trong danh sách, cho bảng phân cảnh
+/** Phim có hiệu ứng hoặc nhiều đoạn (phim.json): hình cần cho khung i, nạp đoạn khi tới lượt. Trả về khung đệm chứa hình đã ghép. */
+class Ghep {
+  constructor(p, H) { Object.assign(this, { p, H, dang: -1, cat: new Map(), luc: performance.now() }); const { rong: w, cao: h } = p; if (!gl) moGL();
+    const max = gl.getParameter(gl.MAX_RENDERBUFFER_SIZE); if (Math.max(w, h) > max) throw new Loi(`Card đồ họa chỉ vẽ được tới ${max} điểm.`);
+    const buf = (W, H_, loc) => { const t = tex2D(U.ao, gl.RGBA8, W, H_, 0, 0, null, loc), f = gl.createFramebuffer(); gl.bindFramebuffer(gl.FRAMEBUFFER, f); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, t, 0); return { t, f, w: W, h: H_ }; };
+    this.ra = buf(w, h); this.buf = buf; this.vao = gl.createVertexArray(); }
+  /** Báo app là trang còn sống khi lâu chưa có khung gửi đi, không thì máy chậm bị coi là treo. */
+  async nhip() { if (performance.now() - this.luc > 2000) { await (await fetch('/nhip', { method: 'POST', headers: this.H })).arrayBuffer(); this.luc = performance.now(); } }
+  /** Hình của đoạn trước còn cần sau khi đã đổi đoạn: chép về bộ nhớ máy. Quá nhiều (4K) thì chép cỡ nhỏ hơn một chút. */
+  async doan(d, tu, den) {
+    if (this.dang === d) return; const p = this.p;
+    await nap(p.doan[d] ? `/${p.doan[d]}/` : '/', this.H, { rong: p.rong, cao: p.cao }); this.dang = d; await this.nhip(); this.cu = this.cu2 = null;      // đổi đoạn thì mọi bộ đệm cấp sau lần nạp trước đã được trả
+    const can = []; for (let i = tu; i < den; i++) { const a = p.hinh[i][2]?.a; if (a && a[0] === d && p.hinh[i][0] !== d) can.push(a[1]); }
+    if (!can.length) return;
+    const k = Math.min(1, Math.sqrt(6e8 / (can.length * p.rong * p.cao * 4))), w = Math.max(2, Math.round(p.rong * k)), h = Math.max(2, Math.round(p.cao * k)), b = this.buf(w, h), dem = [];
+    for (const f of can) { ve(f); gl.bindFramebuffer(gl.READ_FRAMEBUFFER, S.fRa); gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, b.f); gl.blitFramebuffer(0, 0, p.rong, p.cao, 0, 0, w, h, gl.COLOR_BUFFER_BIT, k < 1 ? gl.LINEAR : gl.NEAREST);
+      const o = new Uint8Array(w * h * 4); gl.bindFramebuffer(gl.FRAMEBUFFER, b.f); gl.pixelStorei(gl.PACK_ALIGNMENT, 4); gl.readPixels(0, 0, w, h, gl.RGBA, gl.UNSIGNED_BYTE, o); dem.push([f, { o, w, h }]); await this.nhip(); }
+    for (const [f, o] of dem) this.cat.set(`${d}/${f}`, o);
+  }
+  async khung(i, tu, den) {
+    const [d, f, e] = this.p.hinh[i], a = e?.a;
+    if (a && a[0] !== d && !this.cat.has(`${a[0]}/${a[1]}`)) await this.doan(a[0], tu, den);      // xem thử một khung giữa chỗ hòa hai đoạn
+    await this.doan(d, tu, den); if (!e) { ve(f); return S.fRa; }
+    let A = null; const { rong: w, cao: h } = this.p;
+    if (a && a[0] === d) { ve(a[1]); this.cu ??= this.buf(w, h, gl.LINEAR); A = this.cu.t; gl.bindFramebuffer(gl.READ_FRAMEBUFFER, S.fRa); gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, this.cu.f); gl.blitFramebuffer(0, 0, w, h, 0, 0, w, h, gl.COLOR_BUFFER_BIT, gl.NEAREST); }
+    else if (a) { const o = this.cat.get(`${a[0]}/${a[1]}`); this.cat.delete(`${a[0]}/${a[1]}`); if (!this.cu2) this.cu2 = gl.createTexture(); A = this.cu2; gl.activeTexture(gl.TEXTURE0 + U.ao); gl.bindTexture(gl.TEXTURE_2D, A); gl.pixelStorei(gl.UNPACK_ALIGNMENT, 4); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, o.w, o.h, 0, gl.RGBA, gl.UNSIGNED_BYTE, o.o);
+      for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, k, v); }
+    ve(f); veHieu(e, S.tRa, A, this.ra.f, w, h, S.vaoRong); return this.ra.f;
+  }
+}
+/** Tô một hiệu ứng từ ảnh mới M và ảnh cũ A vào khung đệm ra. */
+function veHieu(e, M, A, ra, w, h, vao) {
+  const c = kiemCT(dungCT(VS_PHU.replace('UZ', '0.'), FS_HIEU)), v = [...e.v]; while (v.length < 7) v.push(0);
+  gl.bindFramebuffer(gl.FRAMEBUFFER, ra); gl.viewport(0, 0, w, h); gl.disable(gl.DEPTH_TEST); gl.disable(gl.BLEND); gl.disable(gl.CULL_FACE); gl.colorMask(true, true, true, true); gl.useProgram(c.p); gl.bindVertexArray(vao);
+  gl.activeTexture(gl.TEXTURE0 + U.mau); gl.bindTexture(gl.TEXTURE_2D, M); gl.activeTexture(gl.TEXTURE0 + U.ao); gl.bindTexture(gl.TEXTURE_2D, A);
+  gl.uniform1i(c.u.uKieu, SO_HIEU[e.k]); gl.uniform1fv(c.u.uV, v); gl.uniform3fv(c.u.uM, e.mau.flat()); gl.uniform2f(c.u.uCo, w, h); gl.drawArrays(gl.TRIANGLES, 0, 3);
+  gl.activeTexture(gl.TEXTURE0 + U.mau); gl.bindTexture(gl.TEXTURE_2D, null); gl.activeTexture(gl.TEXTURE0 + U.ao); gl.bindTexture(gl.TEXTURE_2D, null); gl.bindVertexArray(null);
+}
+/** Để thử: tô hiệu ứng lên hai ảnh cho sẵn (Uint8Array RGBA, hàng đầu ở dưới), trả về ảnh cùng dạng. */
+function thuHieu(e, w, h, moi, cu) {
+  if (!gl) moGL(); const nap2 = (dv, o) => tex2D(dv, gl.RGBA8, w, h, gl.RGBA, gl.UNSIGNED_BYTE, o), M = nap2(U.mau, moi), A = cu ? nap2(U.ao, cu) : null, t = tex2D(U.ao, gl.RGBA8, w, h, 0, 0, null), f = gl.createFramebuffer(), v = gl.createVertexArray(), o = new Uint8Array(w * h * 4);
+  gl.bindFramebuffer(gl.FRAMEBUFFER, f); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, t, 0); veHieu(e, M, A, f, w, h, v); gl.readPixels(0, 0, w, h, gl.RGBA, gl.UNSIGNED_BYTE, o);
+  for (const x of [M, A, t]) gl.deleteTexture(x); gl.deleteFramebuffer(f); gl.deleteVertexArray(v); const l = gl.getError(); if (l) throw new Loi(`Lỗi WebGL ${l} khi tô hiệu ứng.`); return o;
+}
+async function xuat(viec, tu = 0, den = null, ds = null, coPhim = false) {   // ds: chỉ vẽ những khung trong danh sách, cho bảng phân cảnh
   const H = { 'x-viec': viec }, gui = async (d, body, h = {}) => { const r = await fetch(d, { method: 'POST', body, headers: { ...H, ...h } }); if (!r.ok) throw new Loi(`Máy chủ từ chối ${d} (${r.status})`); await r.arrayBuffer(); };
-  await nap('/', H); const s = S, co = s.w * s.h * 4, SO = 4; den = Math.min(den ?? s.N, s.N); const ro = [], cho = [], dangGui = new Set(); let hong = null; const t0 = performance.now(); let tDoc = 0, tCho = 0;
+  let G = null, s; if (coPhim) { const r = await fetch('/phim.json', { headers: H, cache: 'no-store' }); if (!r.ok) throw new Loi(`Không tải được phim.json (${r.status})`); const p = await r.json(); G = new Ghep(p, H); s = { w: p.rong, h: p.cao, N: p.hinh.length }; } else { await nap('/', H); s = S; }
+  const co = s.w * s.h * 4, SO = 4; den = Math.min(den ?? s.N, s.N); const ro = [], cho = [], dangGui = new Set(); let hong = null; const t0 = performance.now(); let tDoc = 0, tCho = 0;
   for (let k = 0; k < SO; k++) { const b = gl.createBuffer(); gl.bindBuffer(gl.PIXEL_PACK_BUFFER, b); gl.bufferData(gl.PIXEL_PACK_BUFFER, co, gl.STREAM_READ); ro.push(b); } gl.bindBuffer(gl.PIXEL_PACK_BUFFER, null); const dem = new Uint8Array(co);
   const lay = async () => { const { b, f, i } = cho.shift(); const a = performance.now();
     for (;;) { if (MAT_NGU || gl.isContextLost()) throw MAT_NGU || new Loi(LOI_MAT); const r = gl.clientWaitSync(f, 0, 0); if (r === gl.ALREADY_SIGNALED || r === gl.CONDITION_SATISFIED) break; if (r === gl.WAIT_FAILED) throw new Loi('Card đồ họa không trả kết quả'); if (performance.now() - a > 120000) throw new Loi('Card đồ họa không vẽ xong một khung sau 2 phút'); await nghi(1); }
     tCho += performance.now() - a; gl.deleteSync(f); while (dangGui.size >= 3) await Promise.race(dangGui); if (hong) throw hong;
     const c = performance.now(); gl.bindBuffer(gl.PIXEL_PACK_BUFFER, b); gl.getBufferSubData(gl.PIXEL_PACK_BUFFER, 0, dem); gl.bindBuffer(gl.PIXEL_PACK_BUFFER, null); if (gl.isContextLost()) throw MAT_NGU || new Loi(LOI_MAT); ro.push(b); const p = gui('/khung/' + i, dem, { 'x-lat': '1', 'content-type': 'application/octet-stream' }).catch(e => { hong ??= e; }).finally(() => dangGui.delete(p)); dangGui.add(p); tDoc += performance.now() - c; };
-  for (let j = 0, i; (i = ds ? ds[j] : tu + j) < den; j++) { if (!ro.length) await lay(); ve(i); const b = ro.shift(); gl.bindFramebuffer(gl.FRAMEBUFFER, s.fRa); gl.bindBuffer(gl.PIXEL_PACK_BUFFER, b); gl.pixelStorei(gl.PACK_ALIGNMENT, 4); gl.readPixels(0, 0, s.w, s.h, gl.RGBA, gl.UNSIGNED_BYTE, 0); gl.bindBuffer(gl.PIXEL_PACK_BUFFER, null); cho.push({ b, i, f: gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0) }); gl.flush(); }
+  for (let j = 0, i; (i = ds ? ds[j] : tu + j) < den; j++) { if (!ro.length) await lay(); let f = s.fRa; if (G) f = await G.khung(i, ds ? i : tu, ds ? i + 1 : den); else ve(i); const b = ro.shift(); gl.bindFramebuffer(gl.FRAMEBUFFER, f); gl.bindBuffer(gl.PIXEL_PACK_BUFFER, b); gl.pixelStorei(gl.PACK_ALIGNMENT, 4); gl.readPixels(0, 0, s.w, s.h, gl.RGBA, gl.UNSIGNED_BYTE, 0); gl.bindBuffer(gl.PIXEL_PACK_BUFFER, null); cho.push({ b, i, f: gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0) }); gl.flush(); }
   while (cho.length) await lay(); await Promise.all(dangGui); if (hong) throw hong; const n = ds ? ds.length : Math.max(1, den - tu); Object.assign(tk, { tongMs: Math.round(performance.now() - t0), msMoiKhung: +((performance.now() - t0) / n).toFixed(1), choCard: +(tCho / n).toFixed(1), docMs: +(tDoc / n).toFixed(1) });
   await gui('/xong', JSON.stringify(thong_tin()), { 'content-type': 'application/json' });
 }
-window.NTV = { nap, ve: veLen, thong_tin, anh, xuat };
+window.NTV = { nap, ve: veLen, thong_tin, anh, xuat, thuHieu };
 const q = new URLSearchParams(location.search), viec = q.get('viec');
-if (viec) xuat(viec, +(q.get('tu') || 0), q.has('den') ? +q.get('den') : null, q.get('ds')?.split(',').map(Number)).catch(e => {
+if (viec) xuat(viec, +(q.get('tu') || 0), q.has('den') ? +q.get('den') : null, q.get('ds')?.split(',').map(Number), q.get('phim') === '1').catch(e => {
   const loi = e instanceof Loi ? e.message : `Máy vẽ nhanh gặp lỗi: ${e?.message || e}`; document.getElementById('tin').textContent = loi; console.error(e);
   fetch('/loi', { method: 'POST', headers: { 'x-viec': viec, 'content-type': 'application/json' }, body: JSON.stringify({ loi, mat: !!(MAT_NGU || gl?.isContextLost()), mayVe: tk.mayVe || null }) }).catch(() => {});
 });

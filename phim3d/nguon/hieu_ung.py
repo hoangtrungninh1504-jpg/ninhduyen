@@ -562,7 +562,7 @@ class CuaPhim:
     def _rung_may(s, ds):
         phong = [(n, s.gio(w['t']), max(.65, w['dai'])) for n in s.nv for w in n.viec_hd if w['loai'] == 'tang_toc']; theo = {n: [(w.get('qua_doc'), w) for w in n.viec_hd if w['loai'] == 'nhay'] for n in s.nv}; moc = [(m.frame, m.camera.name) for m in bpy.context.scene.timeline_markers if m.camera]      # mỗi máy ghi tới lúc cắt sang máy sau
         for o in s.may:
-            tt = s._tt_may.get(o.name, {}); nv = tt.get('nv'); f0 = max(0, round(tt.get('tu', 0)*24))-1; f1 = min([b+1 for b, _ in moc if b > max([a for a, c in moc if c == o.name], default=0)]+[s.so_khung+1]); cu, tc = False, o.data.lens; pv = [p for p in phong if p[0] is nv and tt.get('theo')]; nhac = s._nhac_du(o, tt, f0, f1) if nv and tt.get('theo') else 0.
+            tt = s._tt_may.get(o.name, {}); nv = tt.get('nv'); f0 = max(0, round(tt.get('tu', 0)*24))-1; f1 = s._dau_duoi+min([b+1 for b, _ in moc if b > max([a for a, c in moc if c == o.name], default=0)]+[s.so_khung+1]); cu, tc = False, o.data.lens; pv = [p for p in phong if p[0] is nv and tt.get('theo')]; nhac = s._nhac_du(o, tt, f0, f1) if nv and tt.get('theo') else 0.
             for f in range(f0, f1):
                 tc = s._ong.get((o.name, f), tc); t = f/24; u = s.gio(t); d = Vector((0, 0, 0)); g = [0., 0., 0.]; lan = 0.
                 for a, m in ds:
@@ -603,7 +603,7 @@ class CuaPhim:
 # ───────────────────────── dựng số liệu ─────────────────────────
 class Dung:
     def __init__(d, p):
-        d.p, d.N, d.k = p, p.so_khung, p._k; d.hat = {VET: [], KHOI: [], BAY: []}; d.gio = np.array([p.gio(f/24) for f in range(d.N)]); d.o = {}      # ô hình -> chỉ số
+        d.p, d.N, d.k = p, p.so_khung+p._dau_duoi, p._k; d.hat = {VET: [], KHOI: [], BAY: []}; d.gio = np.array([p.gio(f/24) for f in range(d.N)]); d.o = {}      # ô hình -> chỉ số
         d.may = [p._may_o(f) for f in range(d.N)]
         den = next((o for o in bpy.context.scene.objects if o.type == 'LIGHT' and o.data.type == 'SUN'), None); m = np.array(den.data.color[:]) if den else np.ones(3); r = min(1., float(m @ [.3, .59, .11])*den.data.energy/2.9) if den else 1.
         toi = den and r < .8; d.anh_sang = ((.35+.65*m/m.max())*min(1., r*1.35) if toi else .8+.2*m/m.max()) if den else m      # khói, bụi theo màu nắng của cảnh; đêm trăng còn hơn nửa, ngả xanh
@@ -646,6 +646,8 @@ class Dung:
         for i, n in enumerate(p.nv[:8]):
             M = np.array([v['M'] for v in n.vet[1:d.N+1]]); neo[:, i, :3] = M[:, :3, 3]; neo[:, i, 3] = [v['h'] for v in n.vet[1:d.N+1]]; K = n._do()
             xe.append(dict(M=M, quay=np.array([v['lan'] for v in n.vet[1:d.N+1]]), hop=[[float(x) for x in K['lo']], [float(x) for x in K['hi']]], banh=K['banh'][:4]))
+        q = d.goc; nhom, neo, chu['chu_dau'] = nhom[q], neo[q], chu['chu_dau'][q]
+        for x in xe: x['M'], x['quay'] = x['M'][q], x['quay'][q]
         chu.update(hat=np.concatenate(H).astype('f4'), nhom=nhom, man=man, neo=neo, xe=xe, khoi=ve_cum_khoi(), muc=p.muc); return chu
 
     # ── tự động theo chuyển động của xe
@@ -825,8 +827,10 @@ class Dung:
             c = MAU_SAC['thuong']; q = np.array([1, 1, 1, 1, 1, 0.] if tat else [*c[:2], *c[2], c[3]], float)
             for a, ten, tr in mm: c = MAU_SAC[ten]; q = q+(np.array([*c[:2], *c[2], c[3]])-q)*(1. if a <= 0 else float(muot((t-a)/tr)))      # đặt từ giây 0 thì có ngay khung đầu
             return q
-        for f in range(d.N):
-            t = f/24; u = d.gio[f]; o, tt = d.may[f]; nv = tt.get('nv'); m = M[f]; m[:6] = tong(t); m[6] = min(1.2, .55*k); m[15] = min(1.2, .8*k); m[14] = 0 if tat else .34 if k < 1 else .5; m[19] = u; m[20] = t; m[21] = may.setdefault(o, len(may)); L = p._quay.get((o, f))
+        them = [(f-1, p.cu_hien()[c]['o'].name) for f, c in p.hinh_goc[p.so_khung:] if c is not None and f <= p.so_khung]      # hình thêm khi hai cú hòa vào nhau: cùng giây, máy kia
+        M = np.concatenate([M, np.zeros((len(them), SO_MAN), 'f4')]); d.goc = [*range(d.N), *(f for f, _ in them)]
+        for h, f in enumerate(d.goc):
+            t = f/24; u = d.gio[f]; o, tt = d.may[f] if h < d.N else (them[h-d.N][1], p._tt_may.get(them[h-d.N][1], {})); nv = tt.get('nv'); m = M[h]; m[:6] = tong(t); m[6] = min(1.2, .55*k); m[15] = min(1.2, .8*k); m[14] = 0 if tat else .34 if k < 1 else .5; m[19] = u; m[20] = t; m[21] = may.setdefault(o, len(may)); L = p._quay.get((o, f))
             dich = nv.vet[f+1]['P'] if nv is not None else tt.get('nhin')
             if L is not None and dich is not None: m[12] = max(1., np.linalg.norm(np.array(L[0])-np.array(dich))-(nv._do()['hi'][1]*.2 if nv is not None else 0))      # nét ở nhân vật, ở cả cú máy đứng
             if (o, f) in p._net: m[12] = max(1., p._net[o, f])
