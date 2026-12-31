@@ -350,13 +350,13 @@ def _don(sl, a, b):
 
 
 def _cung_canh(sl, a, b):
-    """Đem hình a dời đi theo chuyển động đo được có ra đúng hình b không (phần còn nhìn thấy chung)."""
+    """Đem hình a dời đi theo chuyển động đo được có ra đúng hình b không (phần còn nhìn thấy chung). None: hai hình không còn phần chung để so."""
     if sl.do[a+1:b+1, 0].min() < .85: return False
     z, t = _don(sl, a, b)
     from scipy.ndimage import map_coordinates
     A, B = sl.T[a].astype(np.float32), sl.T[b].astype(np.float32); h, w = A.shape[:2]; L = max(h, w)/2; y, x = np.mgrid[:h, :w]; q = ((x-(w-1)/2)/L+1j*(y-(h-1)/2)/L-t)/z; x, y = q.real*L+(w-1)/2, q.imag*L+(h-1)/2
     tr = (x > 0) & (x < w-1) & (y > 0) & (y < h-1)
-    if tr.mean() < .2: return False
+    if tr.mean() < .2: return None
     A = np.stack([map_coordinates(A[..., c], (y, x), order=1, mode='nearest') for c in range(3)], 2); return np.abs(A-B)[tr].mean() < .4*np.abs(sl.T[a].astype(np.float32)-B)[tr].mean()
 
 
@@ -451,7 +451,7 @@ def tim_cat(sl):
             lan = [q.get(a+i, 0) for i in range(-max(2, L//4), max(2, L//4)+1)]
             if d < max(lan): continue
             ngoai = np.median([_khac(T[max(0, a-L)], T[a]), _khac(T[min(n-1, a+L)], T[min(n-1, a+2*L)])]) if a >= L//2 and a+1.5*L < n else 0
-            if d > 1.1*ngoai+3: diem[a, L] = d/(4+ngoai)
+            if d > (.75 if L >= .45*fps else 1.1)*ngoai+3: diem[a, L] = d/(4+ngoai)
     # đẩy hình: một quãng ngắn cả hình cùng trượt nhanh, hai bên thì không
     nhanh = np.hypot(P[:, 0], P[:, 1]) > max(.03, .8/fps); i = 0
     while i < n:
@@ -517,9 +517,8 @@ def _xet_dan(sl, a, b):
         u = soi_kieu(sl, a2, b2)
         if u[:2] == (kieu, huong): a, b, G = a2, b2, chon(a2, b2); kieu, huong, s, sai, cat = u
     giua = (s > .08) & (s < .92)
-    if giua.sum() < 2 or sai > max(.3, .4*cat): return None
-    on = lambda a, b: .4*_dong_ngoai(sl, a, b, 2)/(_khac(T[a], T[b])+1e-6); o = on(a, b)      # máy rung, người cử động làm mọi kiểu đều sai thêm chừng này
-    if sai-o > .68*(cat-o)+.02: return None
+    on = lambda a, b: min(.13, .4*_dong_ngoai(sl, a, b, 2)/(_khac(T[a], T[b])+1e-6)); o = on(a, b)      # máy rung, người cử động làm mọi kiểu đều sai thêm chừng này
+    if giua.sum() < 2 or sai-o > max(.3, .4*cat) or sai-o > .68*(cat-o)+.02: return None
     lui = float(np.maximum(0, -np.diff(s)).sum())
     if lui > .25: return None
     # máy lia, tiến trong một cú cũng làm hình đổi dần: nếu dời khung a theo chuyển động đo được mà ra khung b thì không phải chuyển cảnh
@@ -528,17 +527,18 @@ def _xet_dan(sl, a, b):
     if kieu in ('day', 'de', 'keo'):
         day = abs(x)/2 if huong in ('trai', 'phai') else abs(y)/2*(max(sl.w, sl.h)/min(sl.w, sl.h) if sl.w > sl.h else 1)
         day /= max(.3, (s[-1]-s[0])*(b-a)/max(1, G[-1]-G[0]))      # đẩy thật thì đi đúng một khung hình
-        if kieu == 'day' and ok.min() > .93 and not .88 < day < 1.12: return None
+        vao = math.hypot(x, y)/(b-a); ra = max(math.hypot(*_nhip(sl, a, -4)[:2]), math.hypot(*_nhip(sl, b, 4)[:2]))      # và hai bên thì đứng, không phải máy đang lia đều
+        if kieu == 'day' and ok.min() > .93 and (not .8 < day < 1.25 or ra > .5*vao or sai > .55*cat or a < 4 or b+4 >= n): return None
         if (b-a)/fps > 1.6: return None
     if kieu != 'hoa':      # người chạy ngang qua cũng giống quét: quét thật thì gần như cả hình đổi, và hai bên hình đứng hơn hẳn
         ngoai = _dong_ngoai(sl, a, b, max(2, (b-a)//2))
         if (np.abs(T[a].astype(np.float32)-T[b]).mean(2) > 8).mean() < .55 or (kieu != 'day' and ngoai > .55*_khac(T[a], T[b])): return None
     if kieu in ('hoa', 'quet', 'tron') and sai > .42*cat:
-        if ok.min() > .9 and (dai > .35 or abs(ph) > .3): return None      # cả hình trôi đều, khớp tốt suốt: máy đang đi
+        if ok.min() > .9 and (dai > .35 or abs(ph) > .3) and _cung_canh(sl, a, b) is None: return None      # cả hình trôi đều, khớp tốt suốt: máy đang đi
     if kieu == 'hoa':
         # hòa thật thì nhịp đổi nhanh hơn hẳn hai bên, sau khi đã trừ máy đi
         k = max(3, (b-a)//2)
-        if sai > .22 or (sai-o > .45*(cat-o) and _khac(T[a], T[b])/(b-a) < 1.6*_dong_ngoai(sl, a, b, k)/k): return None
+        if sai-o > .19 or (sai-o > .55*(cat-o) and _khac(T[a], T[b])/(b-a) < 1.6*_dong_ngoai(sl, a, b, k)/k): return None
         if _tq(T[a], T[b]) > .7: return None
     i = np.interp(.5, np.maximum.accumulate(s)+np.arange(len(s))*1e-6, G); t0, t1 = (np.interp(v, np.maximum.accumulate(s)+np.arange(len(s))*1e-6, G) for v in (.12, .88)); dai = max(2., (t1-t0)/.76)
     a, b = int(max(0, round(i-dai/2))), int(min(n-1, round(i+dai/2)))
@@ -563,14 +563,15 @@ def may_cua_cu(sl, a, b):
     rung = float(np.sqrt((du[:, 0]**2+(du[:, 1]*sl.h/sl.w)**2).mean())); dao = np.diff(du[:, :2], axis=0); hay = float((np.sign(dao[1:])*np.sign(dao[:-1]) < 0).mean()) if len(dao) > 4 else 0
     dx, dy, z, x = duong[-1]; q = dict(dx=round(float(dx), 4), dy=round(float(dy), 4), zoom=round(math.exp(float(z)), 4), xoay=round(float(x), 2), rung=round(rung, 4), tin=round(float(np.clip((np.median(ok)-.5)*2, 0, 1)), 2))
     nang = {'lia': max(abs(dx)*sl.w, abs(dy)*sl.h)/L, 'phong': abs(z)*.5, 'xoay': abs(x)/57.3*.6}; k = max(nang, key=nang.get)
-    if nang[k] < max(.012, .006*T):
-        q['kieu'] = 'rung' if rung > .0035 and hay > .12 else 'dung_yen'
+    rung_that = rung > .0035 and hay > .12
+    if nang[k] < max(.012, .006*T, 4*rung if rung_that and k == 'lia' else 0):
+        q['kieu'] = 'rung' if rung_that else 'dung_yen'
     elif k == 'lia': q['kieu'] = 'lia'; q['huong'] = ('phai' if dx > 0 else 'trai') if abs(dx)*sl.w >= abs(dy)*sl.h else ('len' if dy > 0 else 'xuong')
     elif k == 'phong': q['kieu'] = 'tien' if z > 0 else 'lui'
     else: q['kieu'] = 'xoay'; q['huong'] = 'thuan' if x > 0 else 'nguoc'
     kem = [t for t, v in nang.items() if t != k and v > max(.02, .4*nang[k])]
     if kem and q['kieu'] not in ('dung_yen', 'rung'): q['kem'] = [{'phong': 'tien' if z > 0 else 'lui'}.get(t, t) for t in kem]
-    if rung > .0035 and hay > .12: q['may_rung'] = True
+    if rung_that: q['may_rung'] = True
     return q
 
 
