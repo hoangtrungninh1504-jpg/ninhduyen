@@ -7,7 +7,7 @@
 
 Động tác ra: bpm 60 nên nhịp là giây; mốc từng khung; có 'nut' cho mặt, 'cham' đã dời theo nhịp mới, 'cho' nếu động tác gốc có đường đi.
 muc 0..1: dưới khoảng .35 chỉ có nét mặt và dáng nhẹ, mạnh dần thì tay mới tham gia. Tay đang bận (giơ cao, cầm đồ, chạm) thì cảm xúc nhường,
-chỉ còn mặt, đầu, thân. Bàn chân giữ đúng chỗ của động tác gốc bằng IK; buồn, mệt thì bước ngắn lại và đường đi ngắn theo.
+chỉ còn mặt, đầu, thân. Động tác có 'di' (dong_tac.py) hoặc 'cho' đều được; kết quả luôn ghi 'cho' = [(giây, x, y, hướng)]. Bàn chân giữ đúng chỗ của động tác gốc bằng IK; buồn, mệt thì bước ngắn lại và đường đi ngắn theo.
 giu_nhip=True: không đổi nhanh chậm, dùng khi nhảy theo nhạc.
 
 Góc theo tuong_tac.py. Dáng thân: x dương cúi ra trước, y dương nghiêng sang trái, z dương quay sang trái. Tay thả: (dang ra, đưa trước, gập khuỷu) độ.
@@ -183,6 +183,7 @@ def mat(cx, T):
 def _doc_moc(dt, th, N):
     """Lấy mẫu động tác hợp đồng tại nhịp bất kỳ, có lặp: hàm b -> (dang, hong, chỗ đứng hoặc None)."""
     m = sorted(dt['moc'], key=lambda q: q[0]); dai = float(dt['dai']); lap = bool(dt.get('lap')); nh = np.array([q[0] for q in m], float); cho_ = np.array(dt['cho'], float) if dt.get('cho') else None
+    if cho_ is None and dt.get('di') is not None and np.abs(np.asarray(dt['di'], float)[:2]).max() > 1e-6: cho_ = np.array([(0, 0, 0, 0), (dai, dt['di'][0]*th.dai_chan, dt['di'][1]*th.dai_chan, 0)], float)      # vừa làm vừa đi: di = (x, y) bề dài chân mỗi vòng, tới trước là y âm
     if lap and nh[-1] < dai-1e-6: m = [*m, (dai, m[0][1], m[0][2] if len(m[0]) > 2 else (0, 0, 0))]; nh = np.append(nh, dai)
     day = len(m) > 2 and np.diff(nh).max() < .2      # mốc dày từng khung thì nội suy thẳng, thưa thì vào ra êm
     khop = {k for q in m for k in q[1] if k in th.P}; buong = {} if th.bon_chan else th.buong; Q = [{k: quay(*q[1].get(k, buong.get(k, (0, 0, 0)))) for k in khop} for q in m]; H = [A_(*(q[2] if len(q) > 2 else (0, 0, 0))) for q in m]
@@ -206,7 +207,7 @@ def _tay_ban(dt, th, B, ds):
             T_ = dang.get(f'vai_{b}', quay(*th.buong[f'vai_{b}'])); u = T_ @ don(th.lech[f'khuyu_{b}']); l = T_ @ dang.get(f'khuyu_{b}', quay(*th.buong[f'khuyu_{b}'])) @ don(th.lech[f'co_tay_{b}']); cao = max(0., (u[2]+.62)/.9)+.5*max(0., (l[2]+.05)/.9); v[i] = min(1., cao*1.3)
         x = B % dt['dai'] if dt.get('lap') else B
         for k, a, e in dt.get('cham', ()):
-            if k in (f'co_tay_{b}', f'ban_tay_{b}'): v[(x >= a-.6) & (x <= e+.4)] = 1.
+            if k in (f'co_tay_{b}', f'ban_tay_{b}', f'tay_{b}'): v[(x >= a-.6) & (x <= e+.4)] = 1.
         w = 9; p = np.pad(v, w, 'edge'); ra[b] = np.clip(_em(np.lib.stride_tricks.sliding_window_view(p, 2*w+1).max(1), w), 0, 1)
     return ra
 
@@ -251,7 +252,7 @@ def chong(th, dt, cam, giay=None, fps=24, giu_nhip=False, ban=None, tu=0., tay=1
     # bàn chân đang chạm: đứng đúng chỗ lúc đặt xuống, không chìm theo hông (động tác chưa nướng IK chỉ ghi khoảng chạm)
     khoa = {b: np.zeros(N+1) for b in BEN}; giu_cho = {b: [None]*(N+1) for b in BEN}; Bv = np.array([b % dt['dai'] if dt.get('lap') else b for b in B])
     for k, a, e in dt.get('cham', ()):
-        if k[:-2] not in ('co_chan', 'mui_chan'): continue
+        if k[:-2] not in ('co_chan', 'mui_chan', 'chan'): continue
         b = k[-1]; dau, ho, _ = doc(a+1e-6); th0 = th.the(dau, th.P['hong']+ho*th.dai_chan, dau.get('hong', I3)); p0 = th0[f'co_chan_{b}'][0]; m = np.clip(1-np.maximum(np.maximum(a-Bv, Bv-e), 0)/.12, 0, 1)
         for i in np.flatnonzero(m > khoa[b]): khoa[b][i] = m[i]; giu_cho[b][i] = p0
     moc, truoc, P0, khung_ = [], {}, th.P['hong'], []; cho_moi = []; vt = None; san = {b: th.P[f'co_chan_{b}'] for b in BEN}; s_nut = mat(cx, T); loi_xa = 0.
