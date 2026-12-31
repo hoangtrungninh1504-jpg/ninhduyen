@@ -94,12 +94,16 @@ def _noi_doan(x, doan, hz=16000, co_nen=False):
     return [(a*o, x[a*o:b*o]) for a, b in ra if b > a]
 
 
-def _che_cau(x, t0, het, chu, hz=16000):
-    """Một khúc có nhiều câu có thể là hai người nói sát nhau. Chẻ ở chỗ hết câu trong chữ; giờ chẻ là chỗ giọng lắng nhất gần nơi câu đó đáng lẽ hết."""
-    ds = []
-    for c in re.split(r'(?<=[.!?…])\s+|(?<=[。！？])', chu):
+def _che_cau(x, t0, het, chu, hz=16000, san=None, viet=False):
+    """Một khúc có nhiều câu có thể là hai người nói sát nhau. Chẻ ở chỗ hết câu trong chữ; giờ chẻ là chỗ giọng lắng nhất gần nơi câu đó đáng lẽ hết.
+    san: các câu đã chẻ sẵn, chỉ cần tìm giờ. viet: tiếng Việt hay bị chép thiếu dấu câu, chữ hoa giữa dòng cũng là chỗ có thể hết câu, nhưng phải có chỗ lắng rõ."""
+    ds, tu_hoa = [], False
+    if viet and san is None and not re.search(r'[.!?…]\s', chu):
+        w = chu.split(); i = next((i for i in range(2, len(w)-1) if w[i][:1].isupper() and w[i-1][:1].islower() and w[i+1][:1].islower() and len(w)-i >= 2), None)
+        if i: ds, tu_hoa = [' '.join(w[:i]), ' '.join(w[i:])], True
+    for c in san or ([] if tu_hoa else re.split(r'(?<=[.!?…])\s+|(?<=[。！？])', chu)):
         if not (c := c.strip()): continue
-        if ds and (sum(k.isalnum() for k in c) < 4 or sum(k.isalnum() for k in ds[-1]) < 4): ds[-1] += ' '+c      # tiếng đệm một chữ thì không đứng riêng
+        if san is None and ds and (sum(k.isalnum() for k in c) < 4 or sum(k.isalnum() for k in ds[-1]) < 4): ds[-1] += ' '+c      # tiếng đệm một chữ thì không đứng riêng
         else: ds.append(c)
     d = het-t0
     if len(ds) < 2 or d < .5*len(ds): return [(chu, t0, het)]
@@ -111,6 +115,7 @@ def _che_cau(x, t0, het, chu, hz=16000):
         rong = max(15, .22*n); a, b = int(max(dau+8, mong[i]-rong)), int(min(n-8*(len(ds)-1-i), mong[i]+rong))
         if b <= a: return [(chu, t0, het)]
         t = np.arange(a, b); m = int(t[np.argmin(E[a:b]+.6*np.abs(t-mong[i])/rong)]); p = q = m
+        if tu_hoa and E[m] > .3: return [(chu, t0, het)]
         while p > dau+8 and E[p-1] < E[m]+.12: p -= 1
         while q < n-8 and E[q+1] < E[m]+.12: q += 1
         ra.append((c, t0+dau*.02, t0+p*.02)); dau = q
@@ -177,7 +182,7 @@ def nghe(goc, vao, ra, tieng='', tep_goc=''):
         if g is not None and _bia(kq[i].text): kq[i] = nhan((d, s), chinh, True)
     co_nen = not tep_goc or os.path.abspath(tep_goc) == os.path.abspath(vao)
     def _che(m):
-        y = _che_cau(x, m[1], m[2], m[0])
+        y = _che_cau(x, m[1], m[2], m[0], viet=chinh == 'vi')
         if co_nen or len(y) < 2: return y      # còn nhạc thì cao độ không chắc: cứ chẻ, Claude nhìn hình rồi gán người
         h = [cao_do(x[int(a*16000):int(b*16000)]) for _, a, b in y]; return y if any(p and q and max(p, q) > 1.25*min(p, q) for p, q in zip(h, h[1:])) else [m]
     cau, bo = [], []
@@ -189,6 +194,16 @@ def nghe(goc, vao, ra, tieng='', tep_goc=''):
             if not chu or b0-a0 < .15 or not any(k.isalnum() for k in chu): continue
             cau.append(dict(tu=round(a0, 2), den=round(b0, 2), chu=chu[:400], tieng=r.lang or chinh, cao=cao_do(x[int(a0*16000):int(b0*16000)])))
     ghi_json(ra, {'tieng': chinh, 'cau': cau, 'bo': bo})
+
+
+def che(goc, vao, viec, ra):
+    """Claude đã chẻ chữ của một dòng thành nhiều câu: tìm giờ cho từng câu. viec: [{tu, den, ds: [chữ]}]."""
+    a, hz = doc_wav(vao); x = doi_hz(a.mean(1), hz, 16000).astype(np.float32); kq = []
+    with open(viec, encoding='utf-8') as f: ds = json.load(f)
+    for v in ds:
+        y = _che_cau(x, v['tu'], min(v['den'], len(x)/16000), '', san=v['ds'])
+        kq.append([dict(tu=round(p, 2), den=round(q, 2), cao=cao_do(x[int(p*16000):int(q*16000)])) for _, p, q in y] if len(y) == len(v['ds']) else None)
+    ghi_json(ra, kq)
 
 
 # ---------------------------------------------------------------- đọc lời
@@ -219,4 +234,4 @@ if __name__ == '__main__':
         try: s.reconfigure(encoding='utf-8')
         except Exception: pass
     goc, viec, *con = sys.argv[1:]; sys.path.insert(0, os.path.join(goc, 'goi'))
-    {'tach': tach, 'nghe': nghe, 'doc': doc}[viec](goc, *con)
+    {'tach': tach, 'nghe': nghe, 'che': che, 'doc': doc}[viec](goc, *con)
