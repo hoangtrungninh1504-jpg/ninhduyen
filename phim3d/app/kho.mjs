@@ -115,12 +115,18 @@ export function laWav16(b) {
   return false;
 }
 
+/** Tên dùng để dò trong lời kể: bỏ biểu tượng cảm xúc, vì tệp tên "Biển hội chợ 🎪.png" thì người ta vẫn kể là "Biển hội chợ". Tên chỉ có biểu tượng thì giữ nguyên. */
+const HINH_CHU = '\\p{Extended_Pictographic}\\p{Emoji_Modifier}\\p{Regional_Indicator}\\u200d\\ufe0f\\u20e3';
+const tenGoi = (ten) => { const n = ten.normalize('NFC'), g = n.replace(new RegExp(`[${HINH_CHU}]+`, 'gu'), ' ').replace(/\s+/g, ' ').trim(); return /[\p{L}\p{N}]/u.test(g) ? g : n; };
+/** Mẫu tìm một tên; giữa hai chữ có thể xen biểu tượng. */
+const mauTen = (ten) => ten.split(/\s+/).map((x) => x.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join(`[\\s${HINH_CHU}]+`);
+
 /** Món tự tạo được gọi tên trong lời kể. Tên một tiếng (Bông, Đêm) dễ trùng từ thường nên chỉ nhận khi viết hoa. */
 export function monNhacTen(s) {
   const ke = String(s).normalize('NFC');
   return [...RIENG.values()].filter((c) => {
-    const mau = c.ten.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), mot = !/\s/.test(c.ten);
-    return [...ke.matchAll(new RegExp(`(?<![\\p{L}\\p{N}])${mau}(?![\\p{L}\\p{N}])`, 'giu'))].some(([m]) => !mot || !/^\p{Ll}/u.test(m));
+    const ten = tenGoi(c.ten), mot = !/\s/.test(ten);
+    return [...ke.matchAll(new RegExp(`(?<![\\p{L}\\p{N}])${mauTen(ten)}(?![\\p{L}\\p{N}])`, 'giu'))].some(([m]) => !mot || !/^\p{Ll}/u.test(m));
   });
 }
 
@@ -231,9 +237,9 @@ const boDauDai = (s) => s.replace(/[^\u0000-\u007f]/g, (c) => { const x = c.norm
 export function tnNhacTen(s) {
   let ke = String(s).normalize('NFC');
   return [...TN.values()].sort((a, b) => b.ten.length - a.ten.length).filter((c) => {
-    const ten = c.ten.normalize('NFC'), khongDau = boDauDai(ten) === ten, mau = new RegExp(`(?<![\\p{L}\\p{N}_])${ten.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?![\\p{L}\\p{N}_])`, 'giu'), mot = !/\s/.test(ten); let co = false;
+    const ten = tenGoi(c.ten), khongDau = boDauDai(ten) === ten, mau = new RegExp(`(?<![\\p{L}\\p{N}_])${mauTen(ten)}(?![\\p{L}\\p{N}_])`, 'giu'), mot = !/\s/.test(ten); let co = false;
     for (const { 0: m, index: i } of [...(khongDau ? boDauDai(ke) : ke).matchAll(mau)]) {
-      const that = ke.slice(i, i + m.length), truoc = ke.slice(0, i), ngoac = /["“'‘]$/.test(truoc), hoa = !/^\p{Ll}/u.test(that), khacDau = that.toLowerCase() !== ten.toLowerCase();
+      const that = ke.slice(i, i + m.length), truoc = ke.slice(0, i), ngoac = /["“'‘]$/.test(truoc), hoa = !/^\p{Ll}/u.test(that), khacDau = tenGoi(that).toLowerCase() !== ten.toLowerCase();
       if (mot && !ngoac && !(hoa && !(khacDau && /(^|[.!?…:\n])\s*$/.test(truoc)))) continue;
       co = true; ke = truoc + '\u0000'.repeat(m.length) + ke.slice(i + m.length);
     }
