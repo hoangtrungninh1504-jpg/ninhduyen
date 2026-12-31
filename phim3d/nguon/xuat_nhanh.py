@@ -6,7 +6,7 @@
 
 ĐỊNH DẠNG (little endian, mọi khối thẳng hàng 4 byte; "off" = vị trí byte trong canh.bin; mét, Z lên, thuận tay phải).
 Mọi màu trong json và bin là tuyến tính; ảnh PNG là sRGB.
-  {phien_ban, fps, khung:N, rong, cao}      có hiệu ứng chuyển cảnh thì thêm khung_that (số khung thường, phần còn lại là hình
+  {phien_ban, fps, khung:N, rong, cao, khung_dau (số khung của các đoạn trước cùng bối cảnh, để gió chạy nối tiếp)}      có hiệu ứng chuyển cảnh thì thêm khung_that (số khung thường, phần còn lại là hình
       thêm), gio [giờ của từng hình, tính bằng khung], theo [khung thường cùng cú máy với từng hình thêm]; xem chuyen_canh.py
   may {vi_tri:off N*3, quat:off N*4 (xyzw, máy nhìn về -Z, trên là +Y như Blender và three), fov_doc:off N,
        net:off N (mét từ máy tới chỗ lấy nét, 0 = không có), mo:off N (khẩu độ f, càng nhỏ hậu cảnh càng mờ, 0 = nét đều), cat:[khung đầu của mỗi cú máy]}
@@ -29,9 +29,10 @@ Mọi màu trong json và bin là tuyến tính; ảnh PNG là sRGB.
       tham_so.tu_sang    phát sáng = tu_sang * màu gốc (thay cho phat_sang)
       tham_so.theo_sang  true: nhân phần phát sáng với dong.tham_so.sang của khung hiện tại
       loai 'mat' mắt, có lớp bóng; 'nuoc'; 'kinh' kính trong (mau = màu nhuộm phía sau, phản chiếu Fresnel 1.5); 'long' lông
-  vat [{luoi, ma_tran:off so*16 (theo cột), so, mau:off so*4 | vắng, kieu_mau:'tron'|'nhan', bong:false | vắng (không đổ bóng)}]
+  vat [{luoi, ma_tran:off so*16 (theo cột), so, mau:off so*4 | vắng, kieu_mau:'tron'|'nhan', bong:false | vắng (không đổ bóng), gio:{kieu, bien, z0, z1, vong, giay} | vắng (đung đưa, xem bc_chung.py)}]
       'tron': màu gốc = mix(mau_ban_sao.rgb, dinh.mau.rgb, dinh.mau.a);  'nhan': dinh.mau.rgb * mau_ban_sao.rgb
   dong [{luoi, ma_tran:off N*16 (theo cột), an:null, bien_dang:{ten: off N}, tham_so:{sang: off N}}]
+      nen: 'xe' | 'vat' | vắng: vật của bối cảnh tự chuyển động (xe trên phố phụ, cối xay, thuyền, mây), tô như vật tĩnh; mau:[r,g,b] như 'tron' ở trên
   long [{luoi, dai:off f32 mỗi đỉnh (m), huong:off f32x3 mỗi đỉnh (tiếp tuyến mặt da), theo: chỉ số trong dong, lop, vat_lieu}]
       điểm lông ở mức s (0 gốc..1 ngọn): p + dai*(nor*(.62*s - .22*s*s) + huong*(.25*s + .6*s*s))
   den [{ma_tran:off N*16 (chiếu về -Z), manh:off N (W), mau, goc (rad, cả góc), mem}]   đèn pha rọi, chỉ có khi bật
@@ -343,7 +344,7 @@ class Luoi:
 
 
 class Xuat:
-    def __init__(s, thu_muc, tep): s.may = None; s.tm, s.tep, s.vl, s.vl_so, s.kho_vl, s.luoi, s.kho = thu_muc, tep, [], {}, {}, [], {}
+    def __init__(s, thu_muc, tep): s.may = None; s.tm, s.tep, s.vl, s.vl_so, s.kho_vl, s.luoi, s.kho, s.khoa_dung = thu_muc, tep, [], {}, {}, [], {}, {}
 
     def them_vl(s, ten, mau=(1, 1, 1), nham=.5, kim=0., sang=(0, 0, 0), bong_phu=0., dinh=True, anh=None, loai='thuong', **ts):
         q = lambda x, b: round(round(float(x) / b) * b, 3)
@@ -451,6 +452,7 @@ class Xuat:
         if khoa:
             t3 = dv[tg]; vn = lambda X: s._phap(X, t3); n0 = vn(V)
             for kb in khoa[1:]:
+                if kb.name not in s.khoa_dung.get(k, (kb.name,)): continue
                 X = _lay(kb.data, 'co', 3); dp = X - V; dn = vn(X) - n0
                 L.K[kb.name] = (dp[L.goc], dn[L.goc])
         s.kho[me.as_pointer()] = L; return L
@@ -564,7 +566,10 @@ def thua_khoi(L, bk):
     if not len(t): return []
     i = np.unique(_khoa(np.sort(t, 1)), return_index=True)[1]; i.sort(); t, M, c, kt = t[i], M[i], c[i], kt[i]
     lech = np.maximum(_lech_khoi(Pv, kv, P, t, kt, nk), _lech_khoi(P, kn, Pv, T, k0, nk))
-    f = np.cross(P[t[:, 1]] - P[t[:, 0]], P[t[:, 2]] - P[t[:, 0]]); f /= np.maximum(np.linalg.norm(f, axis=1), 1e-12)[:, None]
+    f = np.cross(P[t[:, 1]] - P[t[:, 0]], P[t[:, 2]] - P[t[:, 0]])
+    # ván, cọc đặt chéo so với trục: các góc dồn vào nhau thành một nét mảnh, lệch ít mà mất hẳn mặt
+    dt = lambda c, k_: np.bincount(k_, np.linalg.norm(c, axis=1), nk); d0, d1 = dt(np.cross(L.P[L.T[:, 1]] - L.P[L.T[:, 0]], L.P[L.T[:, 2]] - L.P[L.T[:, 0]]), k0), dt(f, kt)
+    lech[(d1 < .6 * d0) & (d0 > .003 * d0.sum())] = np.inf; f /= np.maximum(np.linalg.norm(f, axis=1), 1e-12)[:, None]
     # khối tròn (nhiều hướng) giữ pháp tuyến mượt, khối hộp lấy pháp tuyến của mặt
     Nm = np.stack([np.bincount(q, L.N[:, i], n) for i in range(3)], 1); Nm /= np.maximum(np.linalg.norm(Nm, axis=1), 1e-9)[:, None]; hop = np.bincount(k, (np.abs(L.N).max(1) > .97), nk) / np.maximum(np.bincount(k, minlength=nk), 1) > .35
     N = np.where(hop[kt][:, None, None], f[:, None], Nm[t]); ra = []
@@ -665,6 +670,36 @@ def _troi(sc):
     return dict(dinh=f(c[-1]), chan=f(c[2]), manh=1., moc=[[round(float(a), 4), f(b)] for a, b in zip(z, c)], nen=nen)
 
 
+# ───────────────────────── bối cảnh tự chuyển động ─────────────────────────
+def duong_xe(xe, T, tong):
+    """Xe chạy theo NTV_XE_CHAY: [(chỗ, góc quanh z) từng giờ T]. Tốc độ chia theo tong (giây của cả phim ở bối cảnh này)
+    để xe đi suốt phim; đường ngắn thì xuất phát lùi về phía đầu đường, chậm nhất 2 m/giây, tới cuối thì hãm êm rồi nối đuôi nhau dừng.
+    xe: [(vị trí ban đầu, v, điểm)] của những xe đi chung một đường."""
+    D = np.array(xe[0][2], float); L = np.r_[0, np.cumsum(np.linalg.norm(np.diff(D, axis=0), axis=1))]; cho = lambda x: np.stack([np.interp(x, L, D[:, j]) for j in (0, 1)], -1); luoi_ = np.linspace(0, L[-1], 400); ra = [None] * len(xe)
+    V, n = min(v for _, v, _ in xe), len(xe); dau = [luoi_[np.linalg.norm(cho(luoi_) - np.array(p[:2]), axis=1).argmin()] for p, _, _ in xe]
+    for thu_tu, i in enumerate(np.argsort(dau)[::-1]):
+        het = L[-1] - 1 - 7 * thu_tu; x0 = min(dau[i], max(1 + 7 * (n - 1 - thu_tu), het - V * tong)); con = max(het - x0, 0); E = max(min(12., con / 2), 1e-3); q = min(V, max(2., con / tong)) * T; x = x0 + np.where(q < con - E, q, con - E * np.exp(-np.clip((q - con + E) / E, 0, 60))) * (con > 0)
+        h = cho(np.minimum(x + 1.5, L[-1])) - cho(np.maximum(x - 1.5, 0)); ra[i] = cho(x), np.arctan2(h[:, 0], -h[:, 1])
+    return ra
+
+
+def nen_tu_chay(nen, Mn, sc, gio, T, tong):
+    """{thứ tự vật nền: (ma trận từng khung, 'xe' | 'vat')} cho xe trên phố phụ, cối xay, thuyền, mây. gio: giờ của từng hình, T: giờ đã tính quay chậm, tong: xem duong_xe."""
+    ra, chung = {}, {}; ds = {d['ten']: d for d in json.loads(sc.world.get('NTV_XE_CHAY', '[]'))} if sc.world else {}
+    for i, o in enumerate(nen):
+        if o.name in ds: d = ds[o.name]; chung.setdefault(json.dumps(d['diem']), []).append((i, d)); continue
+        g = json.loads(o.data.get('NTV_GIO', 'null')) or {}; k = g.get('kieu')
+        if k not in ('quay', 'troi', 'nhap_nho') or np.linalg.det(Mn[i][:3, :3]) < 0: continue
+        M = np.repeat(Mn[i][None], len(gio), 0); ra[i] = M, 'vat'
+        if k == 'quay': a = g['bien'] * gio; c, s, X, Z = np.cos(a)[:, None], np.sin(a)[:, None], M[:, :3, 0].copy(), M[:, :3, 2].copy(); M[:, :3, 0], M[:, :3, 2] = X * c - Z * s, X * s + Z * c
+        elif k == 'troi': M[:, :2, 3] += gio[:, None] * g['bien'] * np.array([.92, .39])
+        else: M[:, 2, 3] += g['bien'] * np.sin(2 * math.pi * gio / g['giay'] + Mn[i][0, 3])
+    for q in chung.values():
+        for (i, _), (P, h) in zip(q, duong_xe([(Mn[i][:3, 3], d['v'], d['diem']) for i, d in q], T, tong)):
+            M = np.repeat(np.eye(4)[None], len(gio), 0); M[:, 0, 0] = M[:, 1, 1] = np.cos(h); M[:, 1, 0] = np.sin(h); M[:, 0, 1] = -M[:, 1, 0]; M[:, :3, :3] *= np.linalg.norm(Mn[i][:3, 0]); M[:, :2, 3] = P; M[:, 2, 3] = Mn[i][2, 3]; ra[i] = M, 'xe'
+    return ra
+
+
 # ───────────────────────── xuất ─────────────────────────
 def xuat_canh(phim, thu_muc, rong, cao, bao=None):
     """Ghi canh.json, canh.bin (và ảnh nhỏ) vào thu_muc. bao(phần 0..1) được gọi khi tiến triển. Trả về dict số đo."""
@@ -737,11 +772,14 @@ def xuat_canh(phim, thu_muc, rong, cao, bao=None):
         for (p, _), ds in nhom.items():
             if p not in cau: V = _lay(nen[ds[0]].data.vertices, 'co', 3); a, z = V.min(0), V.max(0); cau[p] = (a + z) / 2, np.linalg.norm(V - (a + z) / 2, axis=1).max(), (z - a)[:2].max()
             c, r, _r2 = cau[p]; M = Mn[ds]; T[ds] = M[:, :3, :3] @ c + M[:, :3, 3]; B[ds] = r * np.linalg.norm(M[:, :3, :3], axis=1).max(1)
+        truoc, gio_truoc, tong = (phim._tk or {}).get('nen', (0, 0., K0 / 24)); J['khung_dau'] = truoc; gio = np.array([(a - 1) / 24 for a, _ in HINH])      # đoạn trước cùng bối cảnh thì chạy nối tiếp
+        tu_chay = nen_tu_chay(nen, Mn, sc, gio + truoc / 24, gio_truoc + np.array([phim.gio(t) for t in gio]), tong)
+        for i, (M, _) in tu_chay.items(): c = M[:, :3, :3] @ cau[nen[i].data.as_pointer()][0] + M[:, :3, 3]; T[i] = (c.min(0) + c.max(0)) / 2; B[i] += np.linalg.norm(np.ptp(c, axis=0)) / 2      # cầu bao cả quãng đi
         do['vat_nen'] = len(nen); th = thay(T, B, mk, nang, cao, np.array([o.visible_shadow for o in nen], bool)) if nen else np.zeros(0, bool); do['vat_nen_giu'] = int(th.sum()); nhip('bo_khuat')
         if th.any() and any(q.node_tree and any(n.bl_idname == 'ShaderNodeObjectInfo' and n.outputs['Random'].is_linked for n in q.node_tree.nodes) for q in bpy.data.materials):
             ngau = {o.name: so_ngau(o.name) for o, k in zip(nen, th) if k}
         for q, ((p, bo), ds) in enumerate(nhom.items()):
-            ds = [i for i in ds if th[i]]
+            ds = [i for i in ds if th[i] and i not in tu_chay]
             if not ds: continue
             me = nen[ds[0]].data; M = Mn[ds]; rong_ = len(ds) == 1 and cau[p][2] * np.linalg.norm(M[0, :3, 0]) > 150 and len(me.polygons) > 1500; gi = tam_giac_thay(me, M[0], mk, nang, cao) if rong_ else None
             if rong_ and not gi.any(): continue
@@ -751,6 +789,8 @@ def xuat_canh(phim, thu_muc, rong, cao, bao=None):
                 for o in o_vuong(M[:, :2, 3], 60, 40.): vat.append(dict(luoi=X.ghi(gop_luoi([r_[i] for i in o], f'{me.name}_gop')), ma_tran=ghi_mt(np.eye(4)[None]), so=1, **({} if bo else {'bong': False})))
                 X.kho.pop(me.as_pointer(), None); continue
             L = X.mesh(me, M[0], gi); lat = np.linalg.det(M[:, :3, :3]) < 0; them = {} if bo else {'bong': False}
+            gio_ = json.loads(me.get('NTV_GIO', 'null')) or (dict(kieu='co', bien=.03, z0=.1, z1=1.7, vong=0., giay=3.1) if me.get('NTV_DONG') == 'nguoi' else None)      # người đứng đổi chân nhè nhẹ
+            if gio_ and gio_['bien']: them['gio'] = gio_
             if rong_:
                 vat += [dict(luoi=X.ghi(o, False), ma_tran=ghi_mt(np.eye(4)[None]), so=1, **them) for o in chia_o(lot_nen(L.doi(M[0])) if me.name.startswith('PHO_Dat') else L.doi(M[0]))]; continue
             tron = (L.C[:, 3] < .999).any(); mau = None
@@ -763,10 +803,12 @@ def xuat_canh(phim, thu_muc, rong, cao, bao=None):
                 g_ = lat == k
                 if not g_.any(): continue
                 G = np.diag([1., 1., -1., 1.]) if k else np.eye(4)
-                vat.append(dict(luoi=X.ghi(L.doi(G) if k else L, khoi=not L.K), ma_tran=ghi_mt(M[g_] @ G), so=int(g_.sum()), **({'mau': g.ghi(mau[g_])} if mau is not None else {}), **them))
+                vat.append(dict(luoi=X.ghi(L.doi(G) if k else L, khoi=not L.K), ma_tran=ghi_mt(M[g_] @ G), so=int(g_.sum()), **them, **({'mau': g.ghi(mau[g_])} if mau is not None else {}), **({'gio': {**them['gio'], **{q_: -them['gio'][q_] for q_ in ('z0', 'z1', 'vong')}}} if k and 'gio' in them else {})))
             bao(.5 + .3 * q / len(nhom))
         nhip('boi_canh')
 
+        for o in dong:      # khoá hình cả phim không đụng tới thì khỏi ghi
+            if o.name in Kv: X.khoa_dung.setdefault(o.data.as_pointer(), set()).update(b.name for q, b in enumerate(o.data.shape_keys.key_blocks[1:]) if np.abs(Kv[o.name][:, q]).max() > 1e-3)
         # 3. nhân vật: các mảnh gắn cứng với nhau gộp làm một để ít lượt vẽ
         cum, D, long = [], [], []
         def sang(o): return next((goc[m] for m in o.data.materials if m in goc), None)
@@ -818,12 +860,18 @@ def xuat_canh(phim, thu_muc, rong, cao, bao=None):
             if l_[1] is None: l_[1] = X.ghi(l_[0])
             L, j = l_
             bd = {}
-            if o.name in Kv: bd = {b.name: g.ghi(Kv[o.name][:, q]) for q, b in enumerate(o.data.shape_keys.key_blocks[1:])}
+            if o.name in Kv: bd = {b.name: g.ghi(Kv[o.name][:, q]) for q, b in enumerate(o.data.shape_keys.key_blocks[1:]) if b.name in L.K}
             D.append(dict(luoi=j, ma_tran=ghi_mt(M @ G), an=None, bien_dang=bd, tham_so={'sang': g.ghi(Sg[:, rs.index(r)] / .5)} if r in rs else {}))
             a = o.data.attributes.get('dai_long')
             if a is not None:
                 dai, h = _lay(a.data, 'value', 1)[L.goc], _lay(o.data.attributes['huong_long'].data, 'vector', 3)[L.goc]
                 long.append(dict(luoi=j, dai=g.ghi(dai), huong=g.ghi(h), theo=len(D) - 1, lop=16, vat_lieu=X.them_vl('Long', nham=.55, loai='long')))
+        j_nen = {}
+        for i, (M, loai) in tu_chay.items():
+            if not th[i]: continue
+            o = nen[i]; L = X.mesh(o.data, Mn[i]); p = o.data.as_pointer()
+            if p not in j_nen: j_nen[p] = X.ghi(L, khoi=True)
+            D.append(dict(luoi=j_nen[p], ma_tran=ghi_mt(M), an=None, bien_dang={}, tham_so={}, nen=loai, **({'mau': [round(float(x), 4) for x in o.color[:3]]} if (L.C[:, 3] < .999).any() else {}), **({} if o.visible_shadow else {'bong': False})))
         J['den'] = [dict(ma_tran=ghi_mt(Ld[:, i]), manh=g.ghi(Le[:, i]), mau=[round(float(x), 4) for x in o.data.color], goc=round(o.data.spot_size, 4), mem=round(o.data.spot_blend, 3)) for i, o in enumerate(den) if Le[:, i].max() > 1e-3]
         J.update(luoi=X.luoi, vat_lieu=X.vl, vat=vat, dong=D, long=long); nhip('nhan_vat'); hu = hieu_ung.xuat(phim, g); nhip('hieu_ung')
         if hu: J['hieu_ung'] = hu

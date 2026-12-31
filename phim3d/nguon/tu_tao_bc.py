@@ -462,12 +462,12 @@ class Cho:
 
 
 class ChoRung(Cho):
-    def __init__(s, moc=True):
-        s.moc = moc
+    def __init__(s, moc=True, ha=None):
+        s.moc, s.ha = moc, ha      # ha(x, y): đất đã bị hạ bao nhiêu khi có biển
         import duong_rung as D
         s.D = D; moc = [(a, 1 if u > 0 else -1, r) for a, u, r in D.MOC.values()] if s.moc else []; s.ds = [(float(q) + (1.2 if b > 0 else 0), b) for q in np.arange(4, 597, 4.6) for b in (-1, 1) if not (abs(q - D.S_CAU) < 15 or b < 0 and (D.S_DA[0] - 4 < q < D.S_DA[1] + 2 or 170 < q < 252)) and not any(b == h and abs(q - a) < r + 1.5 for a, h, r in moc)]
     def dat(s, q, u):
-        D = s.D; x, y = D.lech(q, u); z = max(float(D.do_cao(np.array([x]), np.array([y]))[0][0]), float(np.interp(q, D.S, D.TZ)) + float(np.interp(abs(u), [4.7, 5.6, 7., 8.6], [-.03, -.05, -.12, -.95]))); return float(x), float(y), z - .06, D.duong(q)[1]
+        D = s.D; x, y = D.lech(q, u); z = max(float(D.do_cao(np.array([x]), np.array([y]))[0][0]), float(np.interp(q, D.S, D.TZ)) + float(np.interp(abs(u), [4.7, 5.6, 7., 8.6], [-.03, -.05, -.12, -.95]))) + (s.ha(x, y) if s.ha and u < 0 else 0); return float(x), float(y), z - .06, D.duong(q)[1]
     def lech(s, r, R): return 8.3 + R + float(r.uniform(0, 1.6)) if R > .6 else 7.
     def ngang(s, ds): return [q for q in ds if abs(q - s.D.S_CAU) > 16 and not 505 < q < 572]
 
@@ -580,7 +580,9 @@ def _bien_rung(g, col, sc, D):
     xs, ys = np.unique(np.round(V[:, 0], 3)), np.unique(np.round(V[:, 1], 3)); X, Y = V[:, 0].reshape(len(ys), len(xs)), V[:, 1].reshape(len(ys), len(xs)); Z0 = V[:, 2].reshape(X.shape).copy(); j = np.argsort(D.TY)
     def vao(x, y): return np.interp(y, D.TY[j], D.TX[j]) - x      # xa đường về phía biển
     cua = lambda y: D.muot(-y, *(-float(D.duong(q)[0].y) for q in (440, 474))) * (1 - D.muot(-y, *(-float(D.duong(q)[0].y) for q in (556, 590))))
-    dl = vao(X, Y) + 7 * D.on(Y, 0 * Y + 40, 55, 12) - 22 * cua(Y); w = D.muot(dl, 10, 27); bai = np.interp(dl, [8, 27, 40, 50, 60, 85, 150], [BIEN + 5.5, BIEN + 3.4, BIEN + 1.5, BIEN + .3, BIEN - 1.1, BIEN - 3.5, BIEN - 6]); Z = Z0 * (1 - w) + bai * w
+    dl = vao(X, Y) + 7 * D.on(Y, 0 * Y + 40, 55, 12) - 22 * cua(Y); w = D.muot(dl, 10, 27)
+    if g('moc_duong'): w = w * D.muot(np.min([np.hypot(X - a, Y - b) - c for a, b, c in D.VUNG_MOC], 0), 0, 12)      # đất quanh nhà gỗ, tháp canh giữ nguyên
+    bai = np.interp(dl, [8, 27, 40, 50, 60, 85, 150], [BIEN + 5.5, BIEN + 3.4, BIEN + 1.5, BIEN + .3, BIEN - 1.1, BIEN - 3.5, BIEN - 6]); Z = Z0 * (1 - w) + bai * w
     V[:, 2] = Z.ravel(); me.vertices.foreach_set('co', V.astype('f').ravel()); sac = np.empty(n, 'f'); a = me.attributes['sac'].data; a.foreach_get('value', sac); sac = np.maximum(sac, ((Z < BIEN + 3.) & (dl > 12)).ravel()); a.foreach_set('value', sac.astype('f')); me.update()
     f0, f1, fd = (RG((ys, xs), q, bounds_error=False, fill_value=None) for q in (Z0, Z, dl)); bo = []
     for q in list(col.all_objects):
@@ -590,7 +592,7 @@ def _bien_rung(g, col, sc, D):
         if xa < 10: continue
         z = float(f1(p)[0]); q.location.z += z - float(f0(p)[0])
         if z < BIEN + (.9 if t.startswith('Lum') is False else 2.2) or t.startswith('Lum') and xa > 25 or t.startswith(('Co', 'Hoa')) and z < BIEN + 2.4 or t.startswith(('Thong', 'Tron')) and hash_(q.location) < .55: bo.append(q)
-    sc['bo'] += bo; nuoc = bpy.data.objects['Nuoc'].data; v = np.empty(len(nuoc.vertices) * 3, 'f'); nuoc.vertices.foreach_get('co', v); v = v.reshape(-1, 3); xa = fd(v[:, [1, 0]]); v[:, 2] = np.where(xa > 14, np.minimum(v[:, 2], f1(v[:, [1, 0]]) - .15), v[:, 2]); nuoc.vertices.foreach_set('co', v.ravel()); nuoc.update()
+    sc['ha'] = lambda x, y: float((f1((y, x)) - f0((y, x))).item()); sc['bo'] += bo; nuoc = bpy.data.objects['Nuoc'].data; v = np.empty(len(nuoc.vertices) * 3, 'f'); nuoc.vertices.foreach_get('co', v); v = v.reshape(-1, 3); xa = fd(v[:, [1, 0]]); v[:, 2] = np.where(xa > 14, np.minimum(v[:, 2], f1(v[:, [1, 0]]) + .12), v[:, 2]); nuoc.vertices.foreach_set('co', v.ravel()); nuoc.update()
     # mặt biển: xanh nhạt gần bờ, đậm dần ra khơi; dải bọt bám mép cát
     mau = g('mau_nuoc'); xa_ = tron(sang(mau, .72), hex_('#1f6fd0'), .35); k = K(); gx, gy = np.r_[-2600, -1800, -1200, -800, -520, -340, np.arange(-240, 1, 8.)], np.r_[-2600, -1500, -900, np.arange(-640, 641, 8.), 900, 1500, 2600]; GX, GY = np.meshgrid(gx, gy)
     sau = vao(GX, GY); GX = np.where(sau < 24, np.interp(GY, D.TY[j], D.TX[j]) - 24, GX); sau = vao(GX, GY); i = (np.arange(len(gy) - 1)[:, None] * len(gx) + np.arange(len(gx) - 1)).ravel(); F = np.stack([i, i + 1, i + 1 + len(gx), i + len(gx)], 1); k.them(np.c_[GX.ravel(), GY.ravel(), np.full(GX.size, BIEN)], np.tile((0., 0, 1), (GX.size, 1)), [F], mau, T.NUOC_)
@@ -613,7 +615,7 @@ def _bien_pho(g, col, sc):
     me = bpy.data.objects['PHO_Dat'].data; n = len(me.polygons); tam, no = np.empty(n * 3, 'f'), np.empty(n * 3, 'f'); me.polygons.foreach_get('center', tam); me.polygons.foreach_get('normal', no); tam, no = tam.reshape(-1, 3), no.reshape(-1, 3); u = U(tam[:, 0], tam[:, 1]); cx = np.minimum(tim_.query(tam[:, :2])[0] - 262, -u - 50)
     dat = (np.abs(tam[:, 2] + .06) < .02) & (no[:, 2] > .9) & (u < -20); ke = (cx > -6) & (tam[:, 2] > NUOC + .1) & (u < -50)
     import bmesh; b = bmesh.new(); b.from_mesh(me); b.faces.ensure_lookup_table(); bmesh.ops.delete(b, geom=[b.faces[i] for i in np.nonzero(dat | ke)[0]], context='FACES'); b.to_mesh(me); b.free(); me.update()
-    co, cat, mau = g('mau_co'), diu(tron(hex_('#f7deaa'), g('mau_via'), .3), .85), g('mau_nuoc'); k = K(); tay = -20 - U(X, Y) + 2
+    t = g('tuyet') / 100; co, cat, mau = tron(g('mau_co'), TUYET, .95 * t), tron(diu(tron(hex_('#f7deaa'), g('mau_via'), .3), .85), TUYET, .5 * t), g('mau_nuoc'); k = K(); tay = -20 - U(X, Y) + 2
     from scipy.interpolate import RegularGridInterpolator as RG
     fc = RG((y, x), c, bounds_error=False, fill_value=None)
     for F, m in ((np.minimum(np.minimum(-6 - c, bo_), tay), co), (np.minimum(np.minimum(np.minimum(33 - c, c + 6), bo_), tay), cat)):
@@ -626,7 +628,7 @@ def _bien_pho(g, col, sc):
     me = bpy.data.objects['PHO_Doi'].data; f, kh, tm = _manh_roi(me, 0); xoa = f[(U(tm[:, 0], tm[:, 1]) < -90)[kh]]; b = bmesh.new(); b.from_mesh(me); b.faces.ensure_lookup_table(); bmesh.ops.delete(b, geom=[b.faces[i] for i in xoa], context='FACES'); b.to_mesh(me); b.free(); me.update()
     r = np.random.default_rng(6); k = K(); la = g('mau_la1'); W = lambda u, v: T.GS + T.CX * u + T.CY * v
     for u, v, R in ((-470, 35, 42), (-640, -260, 60), (-560, 330, 50)): _dao(k, *W(u, v), NUOC, R, cat, la, r, 4)
-    C.vat_the('TT_Dao', _luoi(k, 'TT_Dao'), col); _tau(g, col, [tuple(W(u, v)) for u, v in ((-150, -14), (-330, 20), (-390, -70), (-420, 120), (-360, -220), (-420, -330), (-230, 16), (-520, -120))], NUOC + .1, r)
+    C.vat_the('TT_Dao', _luoi(k, 'TT_Dao', t), col); _tau(g, col, [tuple(W(u, v)) for u, v in ((-150, -14), (-330, 20), (-390, -70), (-420, 120), (-360, -220), (-420, -330), (-230, 16), (-520, -120))], NUOC + .1, r)
 
 
 # ───────────────────────── hai loại gốc ─────────────────────────
@@ -681,7 +683,7 @@ def _rung(g, col, sc):
     nhom = lambda ten: [o for o in col.all_objects if o.name.split('.')[0] in ten]; bo = sc['bo']; r = np.random.default_rng(5)
     for ten, k in ((TH + TR + BU + LU + ['TronVang'], g('mat_do_cay')), (CO, g('mat_do_co'))):
         if k < 100: ds = nhom(ten); bo += [o for o, u in zip(ds, r.uniform(size=len(ds))) if u * 100 >= k]
-    vat = _them_do(g, col, ChoRung(g('moc_duong')), sc)
+    vat = _them_do(g, col, ChoRung(g('moc_duong'), sc.get('ha')), sc)
     if vat:
         from scipy.spatial import cKDTree
         V = np.array(vat); cay_ = cKDTree(V[:, :2]); da = set(bo); ds = nhom(TH + TR + BU + CO + ['TronVang'] + [f'Da{i}' for i in range(4)]); q, j = cay_.query(np.array([o.location[:2] for o in ds])); le = {'Thong': 2.6, 'Tron': 3.2, 'TronV': 3.2, 'Bui': .9, 'Da': .5}
@@ -705,7 +707,8 @@ def _pho(g, col, sc):
     if not g.goc('mau_via', 'tuyet'):
         nen += [(M['via'], None, via_, None), (M['be_via'], None, tron(via_, TRANG, .55), None)]
         for n in _nut(bpy.data.materials['PHO_via'], 'ShaderNodeTexChecker'): n.inputs['Color1'].default_value, n.inputs['Color2'].default_value = (*via_, 1), (*sang(via_, .9), 1)
-    if not g.goc('mau_nuoc'): nen += [(M['nuoc'], None, g('mau_nuoc'), None), (M['bot'], None, tron(g('mau_nuoc'), TRANG, .75), None)]
+    VAN = tron(M['bot'], M['nuoc'], .38)      # vân của tia đài phun, xem thanh_pho.dai_phun
+    if not g.goc('mau_nuoc'): nen += [(M['nuoc'], None, g('mau_nuoc'), None), (M['bot'], None, bot := tron(g('mau_nuoc'), TRANG, .75), None), (VAN, None, tron(bot, g('mau_nuoc'), .38), None)]
     if not g.goc('mau_vach'): nen.append((M['vang'], None, g('mau_vach'), None))
     # nhà: màu thân nằm ở từng vật thể
     tong = g('tong_nha')
@@ -729,6 +732,8 @@ def _pho(g, col, sc):
             for a in range(9):
                 with k.tai((a % 3 - 1) * 8 + r.uniform(-1.5, 1.5), (a // 3 - 1) * 8 + r.uniform(-1.5, 1.5), 0, rz=r.uniform(0, 6)): k.ghep(mot((a + i) % 6, True))
             moi[f'CayLum{i}'] = _luoi(k, f'TT_CayLum{i}', t)
+        for m in moi.values():
+            if kieu not in ('xuong_rong', 'pha_le', 'nam'): bc_chung.gio(m, 'la', .06 if kieu == 'dua' else .04, 2.5 * ti, 9. * ti, giay=3.)
         _thay(moi); luoi = {m: n for m, n in luoi.items() if not laC(n)}
     cho = ChoPho(col)      # xét chỗ trước khi thưa cây
     if g('mat_do_cay') < 100: c = [o for o in ds if laC(ho(o)) or ho(o) == 'Dua']; sc['bo'] += ([o for o, u in zip(c, np.random.default_rng(5).uniform(size=len(c))) if u * 100 >= g('mat_do_cay')])
@@ -740,7 +745,7 @@ def _pho(g, col, sc):
         elif n.startswith('VanPhong'): cap, s = vp + la_ + hang + nen[:1] * (not g.goc('mau_co')), t
         else: cap, s = hang + ([] if g.goc('mau_co') else nen[:1]) + la_, t
         if n == 'Dat' and t: cap = [q for q in cap if q[0] != M['co']] + [(M['co'], None, tron(co, TUYET, .95 * t), None)]
-        if cap or s: _doi_dinh(me, cap, s, (nhua_, M['nhua'], M['nuoc'], M['bot']))
+        if cap or s: _doi_dinh(me, cap, s, (nhua_, M['nhua'], M['nuoc'], M['bot'], VAN))
     me = next((m for m, n in luoi.items() if n == 'Doi'), None)
     if me and not (g.goc('mau_la1', 'gio', 'troi_rieng', 'tuyet')):      # đồi xa: tách lại hai hệ số (cao thấp, xa gần) rồi trộn màu mới
         a = me.color_attributes['Mau'].data; X = np.empty(len(a) * 4, 'f'); a.foreach_get('color', X); X = X.reshape(-1, 4); p, q, z = (np.array(M[k]) for k in ('la1', 'la1s', 'troi')); u = np.linalg.lstsq(np.stack([q - p, z - p], 1), (X[:, :3] - p).T, rcond=None)[0]; x = np.clip(u[1], 0, .6)[:, None]; y = np.clip(u[0] / (1 - x[:, 0]), 0, 1)[:, None]

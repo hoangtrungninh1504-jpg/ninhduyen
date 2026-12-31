@@ -652,7 +652,7 @@ def _moc(col, luoi_z, than, go, do, trang, la, kinh, mai):
     for k in range(4): M = X(k * math.pi / 2, 'Z'); B.hop(M @ T(0, -1.75, 6.8), (3.5, .08, .85), GO, .85); B.hop(M @ T(0, -1.77, 7.3), (3.6, .16, .12), TR, .8)
     trong(B, (0, 0), 8.6, 8.8, 2.85, 2.8, GO, .5, 4, .5); trong(B, (0, 0), 8.8, 10.3, 2.75, .02, MA, .75, 4, .5); B.coc((0, 0, 10.1), (0, 0, 11.7), .045, 6, TR, .9)
     s, u, _ = MOC['ThapCanh']; o = dat('ThapCanh', B, s, u); B = Khoi(); n = 7; x = np.linspace(0, 1.25, n); w = .05 * np.sin(x * 5); V = np.r_[np.c_[x, w, .75 - .22 * x], np.c_[x, w, .22 * x]]; j = np.arange(n - 1); F = np.stack([j, j + n, j + n + 1, j + 1], 1); B.them(V, F, DO, .9)
-    me = B.mesh('Moc_Co', VL); me['NTV_GIO'] = '{"kieu":"co_bay","bien":0.12,"z0":0.0,"z1":1.25,"vong":0.0,"giay":1.1}'; C.vat_the('Moc_Co', me, col, vi_tri=o.matrix_basis @ Vector((0, 0, 10.9)), xoay=(0, 0, o.rotation_euler.z + .6))
+    me = B.mesh('Moc_Co', VL); bc_chung.gio(me, 'co_bay', .12, 0., 1.25, giay=1.1); C.vat_the('Moc_Co', me, col, vi_tri=o.matrix_basis @ Vector((0, 0, 10.9)), xoay=(0, 0, o.rotation_euler.z + .6))
 
 def _ve_duong(col, trang):
     """Mũi tên và chữ CHẬM sơn trên đường, trước cầu và trước khúc cua vách đá."""

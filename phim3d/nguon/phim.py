@@ -14,13 +14,14 @@
 import sys, os
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from chung import *
-import inspect, json, unicodedata, subprocess, shutil, zlib, hashlib, re, chung, kho_dem, do_vat as dv      # kho đồ vật, hình ảnh của người dùng
+import inspect, json, random, unicodedata, subprocess, shutil, zlib, hashlib, re, chung, kho_dem, do_vat as dv      # kho đồ vật, hình ảnh của người dùng
 import chuyen_canh, hieu_ung, may_quay as mq      # hàm may_quay của chung vẫn giữ tên cũ
 
 THU_TEN = ('ho', 'soi', 'te', 'sau')
 CAM_XUC = {   # may, cuoi, nham_mat
     'thuong': (-.15, .3, 0), 'cuoi': (.2, 1, .12), 'nham_hiem': (-1, .8, .08), 'gian': (-1, -.7, .0),
     'buon': (.55, -1, .3), 'ngac_nhien': (1, .1, 0), 'so': (.9, -.7, 0), 'ngu': (.2, .1, .85)}
+MIENG_PHU = {'ngac_nhien': dict(tron=1., ham=.4, cuoi=-.5)}      # nét mặt kèm miệng há một lát rồi khép, chỉ khi không đang nói; cuoi: cộng thêm cho thú, thu khoé miệng lại
 # khẩu hình theo nguyên âm: (há hàm, tròn môi)
 NGUYEN_AM = dict(a=(.75, 0), e=(.45, 0), i=(.22, 0), y=(.22, 0), o=(.50, .75), u=(.25, 1.))
 
@@ -141,7 +142,7 @@ class NhanVat(hieu_ung.CuaNhanVat):
         s.p, s.xe, s.thu, s.s0, s.lan, s.toc_do = phim, xe, thu, s0, lan, toc_do
         s.mat = thu or xe; s.xe_cam = False      # xe_cam: xe bánh lớn của thú, không có mặt
         s.moc_toc = [(0., toc_do)]; s.moc_lan = [(0., lan)]
-        s.nut = {}; s.nhay_mat = {}; s.loi = {}; s._bao = False; s._kt = None; s._bat_dau_hd()      # theo root: nút, nháy mắt, lời nói
+        s.nut = {}; s.mieng_phu = {}; s.nhay_mat, s.tu_chop = {}, {}; s.loi = {}; s._bao = False; s._kt = None; s._bat_dau_hd()      # theo root: nút, nháy mắt, lời nói
 
     def _k(s, o, tt, t, v):
         o[tt] = float(v); o.keyframe_insert(f'["{tt}"]', frame=1+t*KHUNG_GIAY)
@@ -179,6 +180,8 @@ class NhanVat(hieu_ung.CuaNhanVat):
         if ten not in CAM_XUC: raise ValueError(f"không có cảm xúc '{ten}', chọn một trong: {', '.join(CAM_XUC)}")
         o = s._mat(_xe); t = _so(t, 'thời điểm'); s.mat_doi.append((t, ten))
         for k, v in zip(('may', 'cuoi', 'nham_mat'), CAM_XUC[ten]): s._nut(o, k).them(t, v, trong)
+        s.mieng_phu.setdefault(o.name, []).append((t, ten, trong))
+        for k in MIENG_PHU.get(ten, ()): s._nut(o, k)
 
     def chop(s, t, _xe=False):
         """Chớp mắt một cái, chồng lên cảm xúc đang có."""
@@ -215,15 +218,26 @@ class NhanVat(hieu_ung.CuaNhanVat):
         s.p.tieng.append((max(0., t), tep)); s.p._loi.append(dict(nv=s, t=t, dai=dai, tep=tep))
         return t+dai
 
+    def _mieng_phu(s, o, k, t):
+        """Phần miệng của nét mặt lúc t: há ra, giữ khoảng một giây rồi khép, sớm hơn nếu đổi nét; nhường lời đang nói."""
+        ds, v = sorted(s.mieng_phu.get(o.name, ()), key=lambda x: x[0]), 0.
+        for i, (a, ten, trong) in enumerate(ds):
+            if ten not in MIENG_PHU or t < a: continue
+            het = min([a+trong+1., *(b for b, sau, _ in ds[i+1:] if sau not in MIENG_PHU)])
+            v = max(v, muot01((t-a)/max(trong, .001))*muot01((het+.45-t)/.45))
+        return v and v*MIENG_PHU['ngac_nhien'][k]*max(0., min([1., *(max((l[0]-t)/.12, (t-l[1])/.2) for l in s.loi.get(o.name, ()))]))
+
     def _gia_tri(s, o, k, d, t):
         v = d.tai(t)
         if k == 'nham_mat':
-            for a in s.nhay_mat.get(o.name, ()):
+            for a in (*s.nhay_mat.get(o.name, ()), *s.tu_chop.get(o.name, ())):
                 x = t-a
                 if 0 <= x <= .21: v = max(v, v+(1-v)*(x/.08 if x < .08 else (.21-x)/.13))
         if k in ('ham', 'tron'):       # đang nói thì miệng theo lời; hai câu chồng nhau thì câu bắt đầu sau thắng
             q = [l for l in s.loi.get(o.name, ()) if l[0] <= t < l[1]]
             if q: q = max(q, key=lambda l: l[0]); v = float(np.interp(t, *q[2 if k == 'ham' else 3]))
+            elif not d.viec: v = max(v, s._mieng_phu(o, k, t))      # người viết cảnh tự đặt miệng thì theo họ
+        if k == 'cuoi' and o is s.thu: v += s._mieng_phu(o, k, t)
         if k not in CHAY:
             u = o.id_properties_ui(k).as_dict(); v = min(u.get('max', 1), max(u.get('min', -1), v))
         return v
@@ -284,10 +298,55 @@ class NhanVat(hieu_ung.CuaNhanVat):
         P, h, _, _ = s._vi_tri(t); c, n = math.cos(h), math.sin(h)
         return [(P+Vector((v.x*c-v.y*n, v.x*n+v.y*c, v.z)), r) for v, r in s._mat_goc]
 
+    def _huong_toi(s, m, t):
+        """Góc từ trước mặt mình tới nhân vật m lúc t, dương là bên phải như nút nhin_x; None khi quá xa."""
+        P, h, _, _ = s._vi_tri(t); D = m._vi_tri(t)[0]-P; x, y = D.x*math.cos(h)+D.y*math.sin(h), D.x*math.sin(h)-D.y*math.cos(h)
+        return None if D.length > 30 else math.atan2(x, y)
+
+    def _tu_song(s, o, n):
+        """Cho khuôn mặt o tự sống ở n khung kể từ khung -1: chớp mắt, liếc, đầu gật theo lời nói và quán tính, đuôi vẫy khi vui.
+        Nút nào cảnh đã đặt thì để nguyên theo cảnh. Trả về [(nút, giá trị từng khung)]; chớp mắt ghi vào tu_chop."""
+        q = random.Random(zlib.crc32(o.name.encode())); pha = q.uniform(0, 6); T = np.arange(-1, n-1)/KHUNG_GIAY; het = T[-1]
+        viet = {k for (ten, k), (_, _, d) in s.nut.items() if ten == o.name and d.viec}
+        def em(x, k): w = np.hanning(2*k+3)[1:-1]; return np.convolve(np.pad(x, k, 'edge'), w/w.sum(), 'valid')
+        def da_dat(k): return np.array([s.nut[o.name, k][2].tai(t) for t in T]) if k in viet else np.full(n, float(o[k]))
+        nham = da_dat('nham_mat'); ngu = em((nham > .6).astype(float), 6)
+        # chớp mắt: vài giây một cái, đôi khi hai cái liền; tránh lúc cảnh đã cho chớp, lúc vừa đổi nét mặt
+        s._nut(o, 'nham_mat'); ds = s.tu_chop[o.name] = []; ban = [(a-.6, a+.8) for a in s.nhay_mat.get(o.name, ())]+[(a-.3, a+(1.3 if ten == 'ngac_nhien' else .4)) for a, ten in s.mat_doi]; t = q.uniform(.9, 2.6)
+        while t < het:
+            for a in (t, t+.3)[:1+(q.random() < .18)]:
+                if nham[min(n-1, int(a*KHUNG_GIAY)+1)] < .5 and not any(x < a < y for x, y in ban): ds.append(a)
+            t += q.uniform(2.2, 4.6)
+        # mắt: nhìn thẳng là chính, thỉnh thoảng liếc; có người khác nói thì nhìn về phía người đó
+        x, z = np.zeros(n), np.zeros(n); t = q.uniform(.4, 1.2)
+        while t < het:
+            dai = q.uniform(.6, 1.5); g = (T >= t) & (T < t+dai); x[g], z[g] = q.choice((-1, 1))*q.uniform(.25, .55), q.uniform(-.2, .3); t += dai+q.uniform(.8, 2.4)
+        noi, ham = np.zeros(n), np.zeros(n)
+        for a, b, H, _ in sorted(s.loi.get(o.name, ()), key=lambda l: l[0]): g = (T >= a) & (T < b); noi[g] = 1; ham[g] = np.interp(T[g], *H)
+        x[noi > 0] *= .4
+        for m in s.p.nv:
+            ben = 0      # người nói ở phía sau thì ngoái một bên và giữ bên đó, đường hơi cong cũng không đảo mắt qua lại
+            for a, b, *_ in sorted((l for ds_ in m.loi.values() for l in ds_), key=lambda l: l[0]) if m is not s else ():
+                for i in np.flatnonzero((T >= a+.12) & (T < b+.2) & (noi == 0)):
+                    k = s._huong_toi(m, T[i])
+                    if k is None: continue
+                    if not ben or abs(k) < 2: ben = 1 if k > 0 else -1
+                    x[i], z[i] = .85*ben*min(1., abs(k)), 0.
+        tu_nhin = not viet & {'nhin_x', 'nhin_z'}
+        if not tu_nhin: x = da_dat('nhin_x')
+        # đầu: hất nhẹ theo từng tiếng nói, chúi khi phanh, ngả khi vọt lên, xoay theo mắt chậm hơn mắt; ngủ thì gục xuống
+        S = np.array([s._s(max(0., t)) for t in T]); v = np.gradient(S)*KHUNG_GIAY; v[:3] = v[3]; gia = em(np.gradient(v)*KHUNG_GIAY, 3)
+        gat = np.clip(-.045*gia, -.45, .45)-.40*em(ham, 2)+.14*em(noi, 5)+.05*np.sin(T*1.7+pha)
+        ra = dict(dau_gat=gat*(1-.7*ngu)+ngu*(.35+.12*np.sin(T*1.5)), dau_xoay=(.42*em(x, 5)+.10*em(noi, 5)*np.sin(T*2.3+pha)+.05*np.sin(T*.9+2*pha))*(1-ngu),
+                  dau_nghieng=.07*np.sin(T*1.1+3*pha)+.12*em(noi, 6)*np.sin(T*1.6+pha), duoi_vay=.5*em((da_dat('cuoi') > .7).astype(float), 5)*np.sin(T*11))
+        if tu_nhin: ra |= dict(nhin_x=em(x, 1)*(1-ngu), nhin_z=em(z, 1)*(1-ngu))
+        return [(k, np.clip(w, -1, 1)) for k, w in ra.items() if k in o and k not in viet]
+
     def _chay(s, giay):
         x = s.xe; hat = zlib.crc32(x.name.encode()) % 97    # không dùng hash(): mỗi lần chạy một khác
         truoc = None; them = {k: d for o, k, d in s.nut.values() if o == x and k in CHAY}
         T = lambda k, t: them[k].tai(t) if k in them else 0.
+        tu = [(o, k, w) for o in ([s.mat] if s.xe_cam or not s.thu else [s.thu, x]) for k, w in s._tu_song(o, round(giay*24)+3)]
         for f in range(-1, round(giay*24)+2):
             t = f/24; P, h, doc, q = s._vi_tri(t); P2, h2, _, q2 = s._vi_tri(t+.15)
             if truoc is not None: h += 2*math.pi*round((truoc-h)/(2*math.pi))
@@ -306,6 +365,7 @@ class NhanVat(hieu_ung.CuaNhanVat):
             s._k(x, 'chui', t, r*.012*math.sin(q*1.7+hat*3)+max(-.09, min(.09, -(v3-v)*.05))+T('chui', t)+hd['chui'])
             for o, k, d in s.nut.values():
                 if k not in CHAY: s._k(o, k, t, s._gia_tri(o, k, d, t))
+            for o, k, w in tu: s._k(o, k, t, w[f+1])
 
 
 # ───────────────────────── ÂM THANH: lệnh cho cảnh, ghi lại thành kế hoạch rồi mới trộn ─────────────────────────
@@ -686,8 +746,8 @@ class Phim(_AmThanh, mq.MayQuay, hieu_ung.CuaPhim):
             if gan == K and ra is not None: raise LoiKe("chuyển sang đoạn sau thì ghi vao='...' trong Doan của đoạn sau, không gọi p.chuyen ở cuối đoạn này")
             d[gan] = ct
         s._dau_duoi = tk.get('duoi', 0); s._le = max([0, *(round(ct.trong*KHUNG_GIAY) for ct in d.values() if ct.k)]); s._cho_ct = cat, d
-        for a, b in zip(ds, [*ds[1:], None]):      # cú trượt không ghi den thì trượt êm tới đúng chỗ cắt, không bị cắt giữa đà
-            if a['truot'] and a['den'] is None and b: a['het'] = b['tu']
+        for a, b in zip(ds, [*ds[1:], None]):      # cú trượt không ghi den, hoặc ghi muộn hơn chỗ cắt, thì trượt êm tới đúng chỗ cắt, không bị cắt giữa đà
+            if a['truot'] and b and (a['den'] is None or a['den'] > b['tu']): a['het'] = b['tu']
 
     def _lap_ke(s):
         """Kế hoạch từng khung, sau khi đường máy đã có. Trả về ghi chú cho người viết cảnh."""
@@ -850,10 +910,11 @@ def gop_ke_hoach(ds):
     """[(khung bắt đầu, số khung, kế hoạch âm của đoạn)] -> một kế hoạch cho cả phim, để tiếng nối liền qua chỗ chuyển đoạn."""
     lop, tao, mon, ten, tong = [], {}, {}, {}, ds[-1][0]+ds[-1][1]
     co_nhac = [i for i, (_, _, kh) in enumerate(ds) if any(l['kieu'] == 'nhac' for l in kh['lop'])]
-    for i, (dau, _, kh) in enumerate(ds):
+    for i, (dau, so, kh) in enumerate(ds):
         doi = {k: k if k not in tao or tao[k] == ct else f'{k}__{i}' for k, ct in kh['tao'].items()}      # hai đoạn đặt trùng tên cho hai âm khác nhau
         tao.update({doi[k]: ct for k, ct in kh['tao'].items()}); mon.update(kh['mon']); ten.update(kh['ten'])
         for l in kh['lop']:
+            if l['t'] >= so/KHUNG_GIAY: continue      # lời đặt quá cuối đoạn: hình không có ai nói thì tiếng cũng không
             l = {**l, 't': l['t']+dau/KHUNG_GIAY}
             if l.get('den') is not None: l['den'] += dau/KHUNG_GIAY
             if l.get('ten') in doi: l['ten'] = doi[l['ten']]

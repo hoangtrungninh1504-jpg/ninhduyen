@@ -56,8 +56,8 @@ class Chuyen:
 
     def bang_mau(s, loai):
         if s.k in ('den', 'trang'): c = (s.mau or [[float(s.k == 'trang')]*3])[0]; return [c]*3
+        if s.k == 'quet': return [(s.mau or [[1., 1., 1.]])[0]]*3      # dải màu chỉ có một màu
         if s.mau: chinh = s.mau[-1]; nhat = lambda k: [round(v+(1-v)*k, 4) for v in chinh]; return {1: [nhat(.75), nhat(.4), chinh], 2: [s.mau[0], nhat(.4), chinh], 3: s.mau}[len(s.mau)]
-        if s.k == 'quet': return [[1., 1., 1.]]*3
         m = [mau_so(x) for x in BANG_MAU.get(loai, BANG_MAU['rung'])]
         return [m[0], *[mau_so(NEN_TRON.get(loai, NEN_TRON['rung']))]*2] if s.k == 'tron' else m
 

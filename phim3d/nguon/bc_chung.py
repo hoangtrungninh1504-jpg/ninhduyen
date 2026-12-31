@@ -1,11 +1,12 @@
 """Phần dùng chung của hai bối cảnh: lớp xa nhạt dần theo màu chân trời, chữ sơn phẳng, đánh dấu vật cho máy vẽ.
 
-Đánh dấu để máy vẽ cho chuyển động (chưa đọc thì cảnh vẫn đúng, chỉ đứng yên):
+Đánh dấu để máy vẽ nhanh cho chuyển động (đường Blender không đọc nên cảnh vẫn đúng, chỉ đứng yên):
     mesh['NTV_GIO'] = json {kieu, bien, z0, z1, vong, giay}
         kieu 'la' | 'co' | 'treo': lệch ngang = bien (m) * kẹp01((z - z0 - vong*x*x) / (z1 - z0)), x y z trong hệ của lưới
+        kieu 'co_bay': cờ cắm ở x = z0, bay phần phật: lệch theo y của lưới = bien * kẹp01((x - z0) / (z1 - z0))
         kieu 'troi': cả vật trôi ngang bien m/giây; 'quay': quay quanh trục y của lưới, bien rad/giây; 'nhap_nho': lên xuống bien mét
     mesh['NTV_DONG'] = 'nguoi' | 'xe' | 'phao'
-    world['NTV_XE_CHAY'] = json [{ten vật thể, v m/giây, diem [[x, y], ...]}]     world['NTV_DEN_PHO'] = json, xem tu_tao_bc._ghi_den
+    world['NTV_XE_CHAY'] = json [{ten vật thể, v m/giây, diem [[x, y], ...]}], hết đường thì xe dừng nối đuôi     world['NTV_DEN_PHO'] = json, xem tu_tao_bc._ghi_den
 """
 import bpy, json
 import numpy as np
