@@ -181,6 +181,7 @@ test('tệp hỗ trợ: đủ thông tin máy, không có lời kể, tên ngư�
   assert.equal(che('a Claude dừng giữa chừng: x\n    Hổ lạc mẹ\n    Ho di choi\n2026 b'), 'a Claude dừng giữa chừng: [đã ẩn]\n2026 b');
   for (const x of [`đang là 'Chao ban Bong nhe'`, `'${'Hổ Bông buồn '.repeat(20)}`, `can't find 'Hổ Bông'`, `'Nó bảo "đi" rồi \\'Bông ơi\\' thật buồn'`]) assert.doesNotMatch(anTrich(x), /Bông|Bong/, x); assert.equal(anTrich("KeyError: 'kieu' ở 'rung'"), "KeyError: 'kieu' ở 'rung'");
   for (const dang of ['NFC', 'NFD']) { const u = new URL('file:///D:/x'); u.pathname = `/D:/${'Phim của Lan, Minh & Bé'.normalize(dang)}/NTV/app/x`; assert.equal(che(u.href, { app: 'D:\\Phim của Lan, Minh & Bé\\NTV' }), 'file:<thư mục app>/app/x', dang); }
+  assert.equal(che('phim_lan lan_2 rung_lan', { ten: ['Lan'], rieng: ['rung'] }), 'phim_<tên> <tên>_2 rung_<tên>', 'tên người dính gạch dưới vẫn bị che');
   assert.equal(che('Lan Anh và Lan, lan_x', { ten: ['Lan Anh'], rieng: ['Lan', 'lan'] }), '<tên> và [đã ẩn], lan_x'); assert.equal(che('Thủy Trần đi chơi xa', { rieng: ['Thủy Trần đi chơi xa'] }), '[đã ẩn]');
   assert.doesNotMatch(che(`http://lan:matkhau@proxy:80 github_pat_${'a'.repeat(30)} AIza${'b'.repeat(35)} eyJ${'c'.repeat(20)}.eyJ${'d'.repeat(20)}.x nguyễn.lan@gmail.com`), /matkhau|a{9}|b{9}|c{9}|d{9}|nguy/);
   moNhatKy({ thuMuc: path.join(GOC, 'nk2') });

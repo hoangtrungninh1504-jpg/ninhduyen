@@ -34,8 +34,8 @@ export function cheRiengTu(s, { nha = '', app = '', ten = [], rieng = [] } = {})
   s = s.replace(/[a-z]:[\\/]+users[\\/]+[^\\/\r\n"'<>|:*?]+/gi, '<thư mục nhà>').replace(/\/(?:home|Users)\/[^/\s"':]+/g, '<thư mục nhà>');
   // Câu dài thay trước tên ngắn, kẻo thay một nửa rồi phần còn lại không khớp nữa.
   const cum = new Map([...rieng.map((x) => [x, AN]), ...ten.filter(Boolean).map((x) => [x, '<tên>'])].map(([x, thay]) => [String(x).normalize('NFC'), thay]));
-  const TU = /[\p{L}\p{N}_]+/gu, tu = new Set(s.toLowerCase().match(TU)); // lọc nhanh: có từ không xuất hiện thì khỏi tìm cả câu
-  for (const [x, thay] of [...cum].filter(([x]) => x.length >= 2).sort((a, b) => b[0].length - a[0].length)) if ((x.toLowerCase().match(TU) ?? []).every((w) => tu.has(w))) s = s.replace(new RegExp(`(?<![\\p{L}\\p{N}_])${thoat(x)}(?![\\p{L}\\p{N}_])`, thay === AN ? 'gu' : 'giu'), thay);
+  const TU = /[\p{L}\p{N}]+/gu, tu = new Set(s.toLowerCase().match(TU)); // lọc nhanh: có từ không xuất hiện thì khỏi tìm cả câu
+  for (const [x, thay] of [...cum].filter(([x]) => x.length >= 2).sort((a, b) => b[0].length - a[0].length)) if ((x.toLowerCase().match(TU) ?? []).every((w) => tu.has(w))) s = s.replace(new RegExp(thay === AN ? `(?<![\\p{L}\\p{N}_])${thoat(x)}(?![\\p{L}\\p{N}_])` : `(?<![\\p{L}\\p{N}])${thoat(x)}(?![\\p{L}\\p{N}])`, thay === AN ? 'gu' : 'giu'), thay);
   return s.replace(/:\/\/[^/\s@]+@/g, '://<mã>@').replace(/[\p{L}\p{N}_.%+-]+@[\w-]+(?:\.[\w-]+)+/gu, '<thư điện tử>').replace(/\bgithub_pat_\w+|\bAIza[\w-]{20,}|\beyJ[\w-]{10,}\.[\w.-]+/g, '<mã>').replace(/\b(?:sk|pk|gh[pousr]|xox[abprs])[-_][\w-]{8,}/g, '<mã>').replace(/(Bearer\s+)\S+/gi, '$1<mã>').replace(/\b[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}\b/gi, '<mã phiên>');
 }
 
