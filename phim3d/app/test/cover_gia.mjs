@@ -1,0 +1,90 @@
+// Máy chủ giả của phần Cover, chạy đúng hợp đồng API mà web/js/cover.js dùng. Video mẫu tự ghép bằng ffmpeg từ hình có sẵn của app.
+// Chạy tay: node app/test/cover_gia.mjs [cổng]. NTV_COVER_NHANH: nhân tốc độ. NTV_COVER_CC=chua: bộ công cụ chưa tải.
+import { execFile } from 'node:child_process';
+import { chmodSync, copyFileSync, createReadStream, existsSync, mkdirSync, mkdtempSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { promisify } from 'node:util';
+
+const T = path.dirname(fileURLToPath(import.meta.url)), HINH = path.join(T, '..', 'web', 'hinh'), MUOI_GB = 1e10;
+const ff = (...x) => promisify(execFile)('ffmpeg', ['-y', '-loglevel', 'error', ...x]);
+const CU = [ // giây, bối cảnh, nhân vật, cỡ, máy, chuyển
+  [2.4, 'mau_pho_keo', ['mau_tho'], 'toan', 'yen', 'cat'], [1.8, 'mau_pho_keo', ['mau_tho'], 'can', 'day_vao', 'cat'], [2.2, 'mau_pho_keo', ['mau_gau_truc'], 'trung', 'yen', 'cat'], [3, 'mau_pho_keo', ['mau_tho', 'mau_gau_truc'], 'toan', 'theo', 'cat'],
+  [1.4, 'mau_rung_nam', ['mau_gau_truc'], 'can', 'yen', 'quet'], [2.6, 'mau_rung_nam', ['mau_tho', 'mau_gau_truc'], 'trung', 'lia', 'cat'], [2, 'mau_rung_nam', ['mau_tho'], 'dac_ta', 'day_vao', 'cat'], [3.2, 'mau_rung_nam', ['mau_tho', 'mau_gau_truc'], 'toan', 'keo_ra', 'mo']];
+const LOI = [[.5, 2.1, 'Ơ, ai lấy mất cà rốt của tớ rồi?', 'n1', .94], [2.7, 4, 'Vừa để đây xong mà!', 'n1', .91], [4.6, 6.2, 'Không phải tớ đâu, tớ ăn tre cơ.', 'n2', .88], [6.7, 9, 'Chạy theo dấu chân đi!', 'n1', .52], [11.2, 13, 'Cái hang kia có tiếng nhai.', 'n2', .83], [16.3, 18.2, 'Thì ra là chuột con đói bụng.', 'n1', .9]];
+let t0 = 0; const HINH_JSON = { rong: 1280, cao: 720, fps: 24, dai: CU.reduce((a, c) => a + c[0], 0), cu: CU.map(([d, , nv, co_canh, kieu, chuyen], i) => { const tu = +t0.toFixed(2); t0 += d; return { tu, den: +t0.toFixed(2), anh: ['x.jpg'], co_canh, may: { kieu, dx: 0, dy: 0, zoom: 1, xoay: 0 }, chuyen, mau: i < 4 ? ['#f6b8d0', '#8ed3f0', '#fff1c9', '#6b4a86'] : ['#2f7a45', '#a5d36b', '#e8d9a0', '#5a3b22'], chu: i === 0 ? [{ tu: .2, den: 2.2, noi_dung: 'Vụ mất cà rốt', vi_tri: 'giua', kieu: 'tieu_de' }] : i === 7 ? [{ tu: 16.6, den: 18.4, noi_dung: 'Hết', vi_tri: 'duoi', kieu: 'chu' }] : [], so_nguoi: nv.length }; }) };
+const DAI = HINH_JSON.dai, TIENG = { ngon_ngu: 'vi', loi: LOI.map(([tu, den, chu, nguoi, tin]) => ({ tu, den, chu, nguoi, tin })), nhac: [{ tu: 0, den: DAI, bpm: 112, nhip: Array.from({ length: Math.floor(DAI / .536) }, (_, i) => +(i * .536).toFixed(3)) }], tieng_dong: [{ t: 9.4, loai: 'vut', to: .7 }], am_luong: Array.from({ length: Math.floor(DAI * 10) }, (_, i) => +(.25 + .2 * Math.abs(Math.sin(i * .58)) + (LOI.some(([a, b]) => i / 10 > a && i / 10 < b) ? .35 * Math.abs(Math.sin(i * 1.7)) + .15 : 0)).toFixed(3)), tep: { giong: 'giong.wav', nhac: 'nhac.wav' } };
+const PHAN_TICH = { tom_tat: 'Thỏ mất cà rốt, cùng Gấu Trúc lần theo dấu chân và gặp chuột con.', nguoi: [{ ma: 'n1', ten: 'Thỏ trắng', ta: 'nói nhiều, nhảy nhót', so_cu: 6, giay: 12, goi_y: 'ho', ly_do: 'vai chính nóng nảy, thích thể hiện' }, { ma: 'n2', ten: 'Gấu to', ta: 'chậm, hay ăn', so_cu: 5, giay: 11, goi_y: 'te', ly_do: 'chậm mà chắc, giống dáng gấu' }], noi: [{ ma: 'b1', ten: 'Phố bán hàng', ta: 'nhiều màu, ban ngày', so_cu: 4, goi_y: 'pho', ly_do: 'phố đông, sáng' }, { ma: 'b2', ten: 'Rừng rậm', ta: 'cây cao, nhiều nấm', so_cu: 4, goi_y: 'rung', ly_do: 'rừng cây cao' }] };
+const TA = ['Hổ đứng giữa phố, nhìn giỏ cà rốt trống không', 'Hổ trợn mắt, chỉ tay vào giỏ', 'Tê lắc đầu, miệng còn nhai cỏ', 'Hổ và Tê chạy theo dấu chân bột', 'Tê dừng lại, vểnh tai nghe', 'Cả hai rón rén tới cửa hang', 'Hổ thò đầu vào hang, mắt mở to', 'Chuột con ôm củ cà rốt, cả ba cùng cười'];
+const CO = { toan: 'Toàn cảnh', trung: 'Trung cảnh', can: 'Cận cảnh', dac_ta: 'Đặc tả' }, MAY = { yen: 'Máy đứng yên', day_vao: 'Đẩy vào', theo: 'Máy chạy theo', lia: 'Lia ngang', keo_ra: 'Kéo ra' }, VAO = { cat: 'Cắt thẳng', quet: 'Quét ngang', mo: 'Mờ dần' };
+const vietKb = (vai, noi) => ({ trang_thai: 'xong', tieu_de: 'Hổ và vụ mất cà rốt', cu: HINH_JSON.cu.map((c, i) => ({ so: i + 1, goc: i + 1, dai: CU[i][0], ta: TA[i], co: CO[c.co_canh], may: MAY[c.may.kieu], vao: VAO[c.chuyen], noi: noi[i < 4 ? 'b1' : 'b2'] ?? 'pho', loi: LOI.filter(([a]) => a >= c.tu && a < c.den).map(([, , chu, n]) => ({ ai: vai[n] ?? 'ho', chu })), chu: c.chu[0]?.noi_dung ?? '' })) });
+const CHAM = { trang_thai: 'xong', tong: 86, muc: [['nhip_cat', 'Nhịp cắt', 94, '7 trên 8 chỗ cắt trùng nhau, lệch dưới 0,1 giây'], ['goc_may', 'Độ gần xa', 90, ''], ['chuyen_may', 'Chuyển động máy', 78, 'Cú 6 lia ngược chiều'], ['dong_tac', 'Động tác nhân vật', 71, 'Tay ít chuyển động hơn bản gốc'], ['loi', 'Lời thoại', 97, ''], ['mau', 'Màu sắc', 83, '']].map(([ma, ten, diem, ta]) => ({ ma, ten, diem, ta })), lech: [[2.9, 3.8, 'Nhân vật nhỏ hơn gốc', 'Bản gốc quay sát mặt, phim mới còn thấy nửa người.', 2], [7.4, 9, 'Chạy chậm hơn', 'Bước chạy chậm hơn nhịp gốc khoảng một phần tư.', 2], [11.4, 13, 'Máy lia ngược chiều', 'Bản gốc lia từ trái sang phải, phim mới lia từ phải sang trái.', 3], [15.6, 16.6, 'Chuyển cảnh sớm hơn', 'Mờ dần bắt đầu sớm 0,3 giây.', 1]].map(([tu, den, ten, ta, nang]) => ({ tu, den, ten, ta, nang })) };
+const BUOC = [['doc', 'Đọc video', 2, 'Hình 1280 × 720, 24 hình mỗi giây'], ['cat', 'Tìm từng cú máy', 5, 'Tìm thấy 8 cú máy'], ['tieng', 'Tách giọng nói và nhạc', 4, 'Có giọng nói và nhạc nền'], ['loi', 'Nghe và chép lời', 5, 'Chép được 6 câu'], ['dong_tac', 'Bắt chuyển động nhân vật', 6, 'Theo được 2 nhân vật'], ['claude', 'Claude tìm vai và nơi', 4, '']];
+const PHAN = [['Nghe lời', 'Chép lời nói thành chữ', 78e7], ['Tách tiếng', 'Tách giọng khỏi nhạc', 32e7], ['Bắt chuyển động', 'Theo tay chân nhân vật', 41e7], ['Xem hình', 'Tìm cú máy, đọc chữ trên hình', 19e7]];
+
+/** Ghép video thử: mỗi cú một nền, có nhân vật đứng trên, thu phóng nhẹ, thêm nhạc tổng hợp. */
+async function taoVideo(ra, doi) {
+  const vao = [], loc = []; let n = 0;
+  CU.forEach(([d, bc, nv, co], i) => {
+    const a = n++; vao.push('-loop', '1', '-t', String(d), '-i', path.join(HINH, `bc-${doi ? (i < 4 ? 'pho' : 'rung') : bc}.jpg`)); loc.push(`[${a}]scale=1280:720:force_original_aspect_ratio=increase,crop=1280:720,setsar=1,fps=24[n${i}]`); let truoc = `n${i}`;
+    nv.forEach((m, k) => { const b = n++, cao = { toan: 380, trung: 520, can: 760, dac_ta: 980 }[co], x = nv.length > 1 ? (k ? 700 : 120) : 380; vao.push('-loop', '1', '-t', String(d), '-i', path.join(HINH, `nv-${doi ? (m === 'mau_tho' ? 'ho' : 'te') : m}.webp`)); loc.push(`[${b}]format=rgba,scale=-1:${cao}[v${b}]`, `[${truoc}][v${b}]overlay=x='${x}+${co === 'toan' ? 60 : 14}*t':y='${co === 'can' || co === 'dac_ta' ? 40 : 700 - cao}+12*sin(t*9+${k})':shortest=1[o${b}]`); truoc = `o${b}`; });
+    loc.push(`[${truoc}]format=yuv420p[c${i}]`);
+  });
+  await ff(...vao, '-f', 'lavfi', '-t', String(DAI), '-i', `aevalsrc=0.12*sin(2*PI*${doi ? 330 : 262}*t)*exp(-6*mod(t\\,0.536)):s=44100`, '-filter_complex', `${loc.join(';')};${CU.map((_, i) => `[c${i}]`).join('')}concat=n=${CU.length}:v=1:a=0[v]`, '-map', '[v]', '-map', `${n}:a`, '-c:v', 'libx264', '-preset', 'ultrafast', '-crf', '24', '-g', '12', '-c:a', 'aac', '-movflags', '+faststart', '-shortest', ra);
+}
+const anh = (vao, giay, ra, loc = 'scale=640:-2') => ff('-ss', String(giay), '-i', vao, '-frames:v', '1', '-vf', loc, '-update', '1', ra);
+
+/** Dựng app thật với phần Cover giả. Trả về { srv, goc, dong(), nhan: mọi lệnh đã nhận, video }. */
+export async function moGia({ cong = 24000 + (process.pid % 15000), nhanh = Number(process.env.NTV_COVER_NHANH) || 1, congCu = process.env.NTV_COVER_CC || 'xong', trong = false } = {}) {
+  const KHO = mkdtempSync(path.join(tmpdir(), 'ntv cover ')), k = (...x) => path.join(KHO, ...x), PY = k('py.mjs'); writeFileSync(PY, '#!/usr/bin/env node\nprocess.exit(1)\n'); chmodSync(PY, 0o755);
+  Object.assign(process.env, { NTV_DU_AN: k('du_an'), NTV_TU_TAO: k('tu_tao'), NTV_KHO_AM: k('am'), NTV_KHO_TN: k('tn'), NTV_MOI_TRUONG: k('mt'), NTV_CLAUDE: path.join(T, 'claude_gia.mjs'), NTV_PYTHON: PY });
+  await Promise.all([taoVideo(k('goc.mp4'), false), taoVideo(k('moi.mp4'), true)]); mkdirSync(k('cu'));
+  await Promise.all([...HINH_JSON.cu.map((c, i) => anh(k('goc.mp4'), (c.tu + c.den) / 2, k('cu', `${i + 1}.jpg`))), anh(k('goc.mp4'), .9, k('n1.jpg'), 'crop=430:430:350:290'), anh(k('goc.mp4'), 5.2, k('n2.jpg'), 'crop=520:520:380:180'), ff('-i', k('goc.mp4'), '-vn', k('tieng.wav'))]); copyFileSync(path.join(HINH, 'bc-mau_pho_keo.jpg'), k('b1.jpg')); copyFileSync(path.join(HINH, 'bc-mau_rung_nam.jpg'), k('b2.jpg'));
+  const PHIM = '20260101000000cover1', dP = k('du_an', PHIM); mkdirSync(dP, { recursive: true }); copyFileSync(k('moi.mp4'), path.join(dP, 'phim.mp4')); await anh(k('moi.mp4'), 1, path.join(dP, 'bia.png'));
+  writeFileSync(path.join(dP, 'viec.json'), JSON.stringify({ id: PHIM, tieu_de: 'Hổ và vụ mất cà rốt', prompt: 'Cover', trang_thai: 'xong', dai: DAI, chat_luong: 'nhap', nhan_vat: [{ ten: 'ho' }, { ten: 'te' }], loi_thoai: [], tao_luc: Date.now() - 6e6, xong_luc: Date.now() - 5e6, xep_luc: 1 }));
+  const { taoServer, moCong } = await import('../server.mjs'), srv = taoServer({ xemMoiTruong: async () => ({ muc: [], san: true }), xemGiong: async () => ({ co: true }) }), cu = srv.listeners('request')[0], nhan = [], hen = new Set();
+  let soMa = 1; const maMoi = (d) => `${d}${Date.now().toString(36)}${soMa++}`, V = new Map(), CT = new Map(), CC = { trang_thai: congCu, byte: PHAN.reduce((a, x) => a + x[2], 0), da_tai: congCu === 'xong' ? 17e8 : 0, toc_do: 0, loi: null };
+  const them = (ma, d = {}) => { const v = { ma, ten: 'Vụ mất cà rốt', dai: DAI, byte: statSync(k('goc.mp4')).size, tao_luc: Date.now(), cua_toi: null, trang_thai: 'hoi', buoc: null, loi: null, co_bia: true, phim: null, i: 0, p: 0, tieng: structuredClone(TIENG), lua_chon: {}, kb: { trang_thai: 'chua' }, cham: { trang_thai: 'chua' }, ...d }; V.set(ma, v); return v; };
+  const vai = { n1: 'ho', n2: 'te' }, noi = { b1: 'pho', b2: 'rung' }, xong = { cua_toi: true, trang_thai: 'xong', i: BUOC.length };
+  if (!trong) { them('mauxong1', { ...xong, tao_luc: Date.now() - 7e6, lua_chon: { chon: ['toan_bo', 'noi_dung', 'kich_ban', 'cach_edit'], vai, noi }, kb: vietKb(vai, noi), phim: PHIM, cham: structuredClone(CHAM) }); them('maumo1', { ...xong, ten: 'Quảng cáo kẹo dẻo mùa hè, bản 30 giây dựng lại cho kênh', cua_toi: false, tao_luc: Date.now() - 9e6 }); them('mauloi1', { ten: 'Clip cũ', trang_thai: 'loi', cua_toi: true, i: 3, loi: 'Không nghe được tiếng trong video này. Bấm Thử lại, hoặc nạp bản khác.', tao_luc: Date.now() - 2e8 }); CT.set('ctmau1', { ma: 'ctmau1', ten: 'Cách edit: Vụ mất cà rốt', so_cu: 8, dai: DAI, bpm: 112, tao_luc: Date.now() - 1e6, co_bia: true }); }
+  const nhip = setInterval(() => {
+    if (CC.trang_thai === 'dang') { CC.toc_do = 85e6 * nhanh; CC.da_tai = Math.min(CC.byte, CC.da_tai + CC.toc_do * .1); if (CC.da_tai >= CC.byte) CC.trang_thai = 'xong'; }
+    for (const v of V.values()) if (v.trang_thai === 'mo') { v.p += .1 * nhanh / BUOC[v.i][2]; if (v.p >= 1) { v.p = 0; if (++v.i >= BUOC.length) v.trang_thai = 'xong'; } }
+  }, 100);
+  const sau = (ms, f) => { const h = setTimeout(() => { hen.delete(h); f(); }, ms / nhanh); hen.add(h); };
+  const tom = (v) => ({ ma: v.ma, ten: v.ten, dai: v.dai, byte: v.byte, tao_luc: v.tao_luc, cua_toi: v.cua_toi, trang_thai: v.trang_thai, phan: Math.min(1, (v.i + v.p) / BUOC.length), buoc: BUOC[v.i]?.[1] ?? null, loi: v.loi, co_bia: v.co_bia, kich_ban: v.kb.trang_thai, phim: v.phim, diem: v.cham.tong ?? null });
+  const het = (v) => { const x = v.trang_thai === 'xong', nCu = x || v.i > 1 ? CU.length : v.i === 1 ? Math.floor(v.p * CU.length) : 0, nLoi = x || v.i > 3 ? 99 : v.i === 3 ? Math.floor(v.p * LOI.length) : 0;
+    return { ...tom(v), cac_buoc: BUOC.map(([ma, ten, , chu], i) => ({ ma, ten, trang_thai: i < v.i ? 'xong' : i > v.i ? 'cho' : { mo: 'dang', loi: 'loi' }[v.trang_thai] ?? 'cho', phan: i === v.i ? (ma === 'claude' ? null : v.p) : null, chu: i < v.i ? chu : '' })), hinh: nCu ? { ...HINH_JSON, cu: HINH_JSON.cu.slice(0, nCu) } : null, tieng: nLoi ? { ...v.tieng, loi: v.tieng.loi.slice(0, nLoi) } : null, phan_tich: x ? PHAN_TICH : null, lua_chon: v.lua_chon, kich_ban_ct: v.kb, cham: v.cham }; };
+  srv.removeAllListeners('request'); srv.on('request', async (req, res) => {
+    const url = req.url.split('?')[0]; if (!/^\/api\/cover(\/|$)/.test(url)) return cu(req, res);
+    const json = (x, m = 200) => { res.writeHead(m, { 'content-type': 'application/json' }); res.end(JSON.stringify(x ?? { ok: true })); }, sai = (loi, m = 400) => json({ loi }, m);
+    const tep = (f, kieu) => { if (!existsSync(f)) return sai('Không tìm thấy', 404); const n = statSync(f).size, m = /^bytes=(\d+)-(\d*)$/.exec(req.headers.range ?? ''), a = m ? +m[1] : 0, b = m?.[2] ? Math.min(+m[2], n - 1) : n - 1; res.writeHead(m ? 206 : 200, { 'content-type': kieu, 'accept-ranges': 'bytes', 'content-length': b - a + 1, ...(m ? { 'content-range': `bytes ${a}-${b}/${n}` } : {}) }); createReadStream(f, { start: a, end: b }).on('error', () => res.destroy()).pipe(res); };
+    let m; const lay = (x) => V.get(x);
+    if (req.method === 'GET') {
+      if (url === '/api/cover') { let con = CC.da_tai; return json({ cong_cu: { ...CC, phan: PHAN.map(([ten, ta, byte]) => { const da = Math.min(byte, con); con -= da; return { ten, ta, byte, da_tai: da, xong: da >= byte }; }) }, gioi_han: { byte: 2e9, giay: 600 }, video: [...V.values()].sort((a, b) => b.tao_luc - a.tao_luc).map(tom), cong_thuc: [...CT.values()] }); }
+      if (/^\/api\/cover\/cong-thuc\/[a-z0-9]+\/bia$/.test(url)) return tep(k('cu', '1.jpg'), 'image/jpeg');
+      if (!(m = /^\/api\/cover\/([a-z0-9]+)(?:\/(.+))?$/.exec(url)) || !lay(m[1])) return sai('Không tìm thấy video này.', 404);
+      if (!m[2]) return json(het(lay(m[1]))); if (m[2] === 'video') return tep(k('goc.mp4'), 'video/mp4'); if (m[2] === 'bia') return tep(k('cu', '1.jpg'), 'image/jpeg');
+      const c = /^(?:cu\/(\d+)\/1|(?:nguoi|noi)\/([nb][12])|tieng\/(giong|nhac))$/.exec(m[2]); if (!c) return sai('Không tìm thấy', 404); return c[3] ? tep(k('tieng.wav'), 'audio/wav') : tep(c[1] ? k('cu', `${+c[1]}.jpg`) : k(`${c[2]}.jpg`), 'image/jpeg');
+    }
+    const khuc = []; let n = 0; for await (const c of req) { n += c.length; if (n < MUOI_GB) khuc.push(c); } if (url === '/api/cover/nap') { const ten = decodeURIComponent(req.headers['x-ten-tep'] ?? ''); nhan.push([url, ten, n]); if (/hong/i.test(ten)) return sai('App không đọc được video này. Thử lưu lại thành MP4.'); return json({ ma: them(maMoi('v'), { ten: ten.replace(/\.[^.]+$/, '') }).ma }, 201); }
+    let d; try { d = JSON.parse(Buffer.concat(khuc).toString() || '{}'); } catch { return sai('JSON không hợp lệ'); } nhan.push([url, d]);
+    if ((m = /^\/api\/cover\/cong-cu\/(tai|dung)$/.exec(url))) { CC.trang_thai = m[1] === 'tai' ? 'dang' : 'dung'; return json(); }
+    if (url === '/api/cover/cong-thuc/luu') { if (!lay(d.ma) || !d.ten) return sai('Thiếu tên'); const ma = maMoi('c'); CT.set(ma, { ma, ten: d.ten, so_cu: CU.length, dai: DAI, bpm: 112, tao_luc: Date.now(), co_bia: true }); return json({ ma }, 201); }
+    if ((m = /^\/api\/cover\/cong-thuc\/([a-z0-9]+)\/(xoa|dung)$/.exec(url))) { const c = CT.get(m[1]); if (!c) return sai('Không tìm thấy công thức này.', 404); if (m[2] === 'xoa') { CT.delete(m[1]); return json(); } return json({ ma: them(maMoi('v'), { ...xong, ten: c.ten, lua_chon: { chon: ['cach_edit'] } }).ma }, 201); }
+    m = /^\/api\/cover\/([a-z0-9]+)\/([a-z-]+)$/.exec(url); const v = m && lay(m[1]); if (!v) return sai('Không tìm thấy video này.', 404);
+    switch (m[2]) {
+      case 'cua-toi': v.cua_toi = d.cua_toi === true; v.trang_thai = 'mo'; return json(null, 202);
+      case 'huy': v.trang_thai = 'huy'; return json(); case 'lam-lai': v.trang_thai = 'mo'; v.loi = null; return json(null, 202); case 'xoa': V.delete(v.ma); return json(); case 'doi-ten': v.ten = d.ten; return json();
+      case 'loi': v.tieng.loi = d.loi.map((l) => ({ tin: 1, ...l })); return json(); case 'kich-ban': Object.assign(v.kb, { tieu_de: d.tieu_de, cu: d.cu }); return json();
+      case 'viet': if (!d.chon?.length) return sai('Chưa chọn cover gì.'); v.lua_chon = d; v.kb = { trang_thai: 'dang' }; sau(3000, () => { v.kb = /HONG/.test(d.yeu_cau) ? { trang_thai: 'loi', loi: 'Tài khoản Claude đã dùng hết lượt cho lúc này. Chờ tới giờ có lượt lại rồi thử lại.' } : vietKb(d.vai, d.noi); }); return json(null, 202);
+      case 've': { const g = srv.hang.ds.get(PHIM), id = maMoi('p').padEnd(12, '0'), p = { ...g, id, nhom: undefined, trang_thai: 'render', khung: 0, tong: 446, tao_luc: Date.now(), xep_luc: Date.now(), xong_luc: undefined }; srv.hang.ds.set(id, p); mkdirSync(k('du_an', id)); copyFileSync(k('moi.mp4'), k('du_an', id, 'phim.mp4')); v.phim = id; v.cham = { trang_thai: 'chua' }; const chay = () => { p.khung += 60; if (p.khung < p.tong) return sau(500, chay); Object.assign(p, { trang_thai: 'xong', khung: p.tong, xong_luc: Date.now() }); srv.hang.banTv++; v.cham = { trang_thai: 'dang' }; sau(1500, () => { v.cham = structuredClone(CHAM); }); }; sau(500, chay); return json({ id }, 201); }
+      case 'cham': v.cham = { trang_thai: 'dang' }; sau(1500, () => { v.cham = structuredClone(CHAM); }); return json(null, 202);
+      default: return sai('Không tìm thấy', 404);
+    }
+  });
+  const { cong: c } = await moCong(srv, cong);
+  return { srv, goc: `http://127.0.0.1:${c}`, video: k('goc.mp4'), nhan, async dong() { clearInterval(nhip); for (const h of hen) clearTimeout(h); await srv.hang.tat(); srv.close(); srv.closeAllConnections(); rmSync(KHO, { recursive: true, force: true }); } };
+}
+if (process.argv[1] === fileURLToPath(import.meta.url)) { const g = await moGia({ cong: Number(process.argv[2]) || 4190 }); console.log(`Cover giả đang chạy tại ${g.goc}/#cover`); process.on('SIGINT', async () => { await g.dong(); process.exit(0); }); }
