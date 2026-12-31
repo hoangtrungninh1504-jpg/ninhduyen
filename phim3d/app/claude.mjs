@@ -74,7 +74,7 @@ export function docSuKien(dong) {
     const f = ten(c.input?.file_path);
     if (c.name === 'Write') buoc = 'Claude đang viết cảnh';
     else if (c.name === 'Edit') buoc = 'Claude đang chỉnh cảnh';
-    else if (c.name === 'Bash' || c.name === 'PowerShell') buoc = 'Đang dựng một ảnh xem thử';
+    else if (/xem_thu\.mjs/.test(c.input?.command ?? '')) buoc = 'Đang dựng một ảnh xem thử';
     else if (f === 'xem_thu.png') buoc = 'Claude đang soi ảnh xem thử';
     else if (f === 'HUONG_DAN_CLAUDE.md') buoc = 'Claude đang đọc hướng dẫn làm phim';
     else if (f === 'canh.py') buoc = 'Claude đang đọc lại cảnh';

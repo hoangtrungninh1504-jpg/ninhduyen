@@ -11,7 +11,7 @@ appendFileSync(path.join(process.env.NTV_DU_AN, 'goi.jsonl'), `${JSON.stringify(
 if (p.includes('MAT_PHIEN') && ts.includes('--resume')) { ra({ type: 'result', subtype: 'error_during_execution', is_error: true, errors: ['No conversation found with session ID: x'] }); process.exit(1); }
 ra({ type: 'system', subtype: 'init', session_id: phien });
 if (p.includes('CHUA_DANG_NHAP')) { ra({ type: 'result', subtype: 'success', is_error: true, result: 'Not logged in · Please run /login', session_id: phien }); process.exit(1); }
-if (p.includes('LAM_LAU')) { ra({ type: 'assistant', message: { content: [{ type: 'tool_use', name: 'Bash', input: {} }] } }); await new Promise((r) => setTimeout(r, 60000)); }
+if (p.includes('LAM_LAU')) { ra({ type: 'assistant', message: { content: [{ type: 'tool_use', name: 'Bash', input: { command: 'node app/xem_thu.mjs x 1' } }] } }); await new Promise((r) => setTimeout(r, 60000)); }
 ra({ type: 'assistant', message: { content: [{ type: 'tool_use', name: 'Write', input: { file_path: `du_an/${viec}/canh.py` } }] } });
 if (!p.includes('KHONG_VIET')) writeFileSync(path.join(process.env.NTV_DU_AN, viec, 'canh.py'), p.includes('<yeu_cau_sua>') ? '# bản sửa\n' : p.includes('CANH_LOI') && !p.includes('<loi>') ? '# LOI\n' : p.includes('CHAM') ? '# CHAM\n' : '# cảnh\n');
 ra({ type: 'result', subtype: 'success', is_error: false, result: 'Hổ chạy qua rừng.', session_id: phien });

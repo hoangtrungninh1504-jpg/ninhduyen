@@ -162,7 +162,7 @@ test('Windows: claude.cmd được đổi thành chương trình thật, không 
 
 test('đọc luồng stream-json, giải thích lỗi, thời gian còn lại', () => {
   const b = (name, input = {}) => docSuKien(JSON.stringify({ type: 'assistant', message: { content: [{ type: 'tool_use', name, input }] } })).buoc;
-  assert.match(b('Read', { file_path: 'C:\\a\\xem_thu.png' }), /soi ảnh/); assert.match(b('Write'), /viết cảnh/); assert.match(b('PowerShell'), /xem thử/);
+  assert.match(b('Read', { file_path: 'C:\\a\\xem_thu.png' }), /soi ảnh/); assert.match(b('Write'), /viết cảnh/); assert.match(b('PowerShell', { command: 'node app/xem_thu.mjs a 1' }), /xem thử/); assert.match(b('Bash', { command: 'ls' }), /xem kho/);
   assert.equal(docSuKien('không phải JSON'), null); assert.equal(docSuKien('null'), null); assert.equal(docSuKien('{"type":"assistant"}'), null);
   assert.match(giaiThichLoi("You've hit your session limit · resets 3pm"), /giới hạn/); assert.match(giaiThichLoi(''), /không rõ/);
   assert.equal(conLai([0], 10), null); assert.equal(conLai([0, 2000, 4000], 10), 20);

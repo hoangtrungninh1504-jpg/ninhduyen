@@ -110,7 +110,7 @@ Công thức đã thử, thú trên xe bánh lớn (cao khoảng 3 m):
 | Cú máy | Lệnh |
 |---|---|
 | Chân dung chạy, dùng nhiều nhất | `p.may_theo(ho, lech=(3.5, -7, 1.8), nhin=(0, -.3, 1.9), tieu_cu=32)` |
-| Cận mặt lúc nói | `p.may_theo(ho, lech=(1.6, -5.6, 2.5), nhin=(0, -1, 2.35), tieu_cu=38)` |
+| Cận mặt lúc nói | `p.may_theo(ho, lech=(1.7, -6.4, 2.5), nhin=(0, -1, 2.3), tieu_cu=38)` |
 | Đẩy máy vào mặt | thêm `lech2=(2, -5, 2.3)` vào cú chân dung |
 | Thấp sát đường, oai | `p.may_theo(ho, lech=(2.6, -6.5, .6), nhin=(0, 0, 2), tieu_cu=26)` |
 | Ngang hông, thấy tốc độ | `p.may_theo(ho, lech=(8.5, -1.5, 1.7), nhin=(0, -.5, 1.6), tieu_cu=32)` |
@@ -118,15 +118,17 @@ Công thức đã thử, thú trên xe bánh lớn (cao khoảng 3 m):
 | Hai xe nối đuôi | theo xe **trước**, `lech=(4.2, -9, 2.6), nhin=(0, 4, 1.6), tieu_cu=28` |
 | Hai xe song song (làn -1.8 và 1.8) | theo xe làn -1.8, `lech=(1.8, -11, 2.4), nhin=(1.8, 0, 1.7), tieu_cu=30` |
 
+Thú ngồi trong thùng `ben_ut` bị buồng lái che gần hết mặt khi nhìn từ trước. Tự chọn thì đừng ghép cặp này; người dùng yêu cầu thì đặt máy cao bên hông, `lech=(7, -4, 4.6), nhin=(0, .8, 2.4)`, và để Bến Út nói là chính.
+
 Điều chỉnh theo cỡ xe:
 
 | Nhân vật | Chân dung |
 |---|---|
-| `dom_dom` | `lech=(2, -4.6, 1.2), nhin=(0, -.2, .85)` |
+| `dom_dom` | `lech=(1.6, -3.8, 1.1), nhin=(0, -.2, .8)` |
 | `lam_lam`, `gio` | `lech=(2.8, -6.2, 1.5), nhin=(0, -.5, 1)` |
-| `bac_buyt`, `cuu_hoa`, `ben_ut` | `lech=(4, -9.5, 2.2), nhin=(0, -1.2, 1.6)` |
+| `bac_buyt`, `cuu_hoa`, `ben_ut` | `lech=(3.4, -8, 2.2), nhin=(0, -1.2, 1.6)` |
 | Thú ngồi trên xe nhỏ | `lech=(3, -7, 2), nhin=(0, -.2, 1.5)` |
-| Thú ngồi trên xe to | `lech=(5, -12, 3.2), nhin=(0, -.8, 2.5)` |
+| Thú ngồi trên xe to | `lech=(4.2, -10.5, 3.2), nhin=(0, -.8, 2.4)` |
 
 Ở `'rung'`, giữ máy trong khoảng |ngang| dưới 5,5 m so với tim đường; ở `'pho'`, dưới 9 m. Xa hơn là vào cây, vào nhà. Nhân vật ở làn -1.8 mà `lech` x = 8.5 thì máy ở ngang 6,7: cú ngang hông trong rừng nên lấy `lech` x = 6.5 và `tieu_cu=24`. Khúc cua gắt thì máy đặt trước xa dễ lệch, để `lech` y không quá -9.
 

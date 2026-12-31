@@ -170,7 +170,7 @@ export class HangDoi {
         dong: (d, tu) => {
           const e = tu === 'ra' && docSuKien(d);
           if (!e) return;
-          if (e.phien) moi = e.phien;
+          if (e.phien) v.phien = moi = e.phien; // giữ ngay, để hủy rồi làm lại vẫn tiếp tục cùng phiên
           if (e.buoc && !lan.huy) v.buoc = e.buoc;
           if (e.ketQua) kq = e.ketQua;
         },
