@@ -203,7 +203,7 @@ export class HangDoi {
     // Vẽ lại mà cảnh lỗi thì lần này Claude được sửa cảnh: giữ một bản cảnh gốc. Dừng dở thì vẫn chỉ vẽ lại.
     const suaCanh = v.ve_lai && v.trang_thai === 'loi'; if (suaCanh && existsSync(this.d(id, 'canh.py'))) copyFileSync(this.d(id, 'canh.py'), this.d(id, 'canh_goc.py'));
     const cu = { ...v }; Object.assign(v, { trang_thai: 'cho', buoc: 'Đang chờ tới lượt', xep_luc: Date.now(), loi: undefined, con_lai: undefined, ve_lai: suaCanh ? undefined : v.ve_lai });
-    try { this.luu(v); } catch (e) { for (const k of Object.keys(v)) if (!(k in cu)) delete v[k]; Object.assign(v, cu); throw e; } // ổ đầy: để bấm lại được
+    try { if (!v.hieu_ung) { v.hieu_ung = v.canh_xong ? 'tat' : 'vua'; this.ghiHieuUng(v); } this.luu(v); } catch (e) { for (const k of Object.keys(v)) if (!(k in cu)) delete v[k]; Object.assign(v, cu); throw e; } // ổ đầy: để bấm lại được. Phim cũ đã viết xong cảnh thì không tự thêm hiệu ứng
     this.keTiep(); return v;
   }
 

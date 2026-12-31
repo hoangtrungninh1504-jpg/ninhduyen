@@ -14,7 +14,7 @@ const SAU_Z = `uniform sampler2D uSau; uniform vec4 uCh; float zz(float d){ retu
 const FS_NHOE = (tap, xe) => DAU + SAU_Z + `in vec2 vU; out vec4 ra; uniform sampler2D uMau, uMo; uniform mat4 uCu; uniform vec3 uR, uT, uB; uniform vec4 uN;     // uN: độ nhòe, nhòe tỏa, lấy nét, mờ nền
 uniform int uSoXe; uniform mat4 uNguoc[${xe}], uTruoc[${xe}]; uniform vec3 uLo[${xe}], uHi[${xe}]; uniform vec4 uBanh[${xe * 4}]; uniform float uQuay[${xe}]; uniform vec3 uDich; uniform vec2 uCo;
 void main(){ ivec2 I=ivec2(gl_FragCoord.xy); vec3 g=texelFetch(uMau,I,0).rgb; float z=min(zz(texelFetch(uSau,I,0).r),6000.); vec2 v=vec2(0.); float ti=1.;
-  if(uN.x>0.){ vec2 p=vU*2.-1.; vec3 X=(uR*p.x*uCh.x+uT*p.y*uCh.y-uB)*z,Y=X+uDich;     // X: tính từ máy khung này; Y: từ máy khung trước
+  if(uN.x!=0.){ vec2 p=vU*2.-1.; vec3 X=(uR*p.x*uCh.x+uT*p.y*uCh.y-uB)*z,Y=X+uDich;     // X: tính từ máy khung này; Y: từ máy khung trước
     if(z<70.) for(int k=0;k<uSoXe;k++){ vec3 q=(uNguoc[k]*vec4(X,1.)).xyz; if(any(lessThan(q,uLo[k]))||any(greaterThan(q,uHi[k]))) continue;
       for(int j=0;j<4;j++){ vec4 b=uBanh[k*4+j]; vec2 d=vec2(q.y-b.y,q.z-b.z); if(abs(q.x-b.x)<b.w&&dot(d,d)<b.z*b.z*1.02){ float a=uQuay[k]/b.z,c=cos(a),s=sin(a); q.yz=vec2(b.y,b.z)+vec2(d.x*c-d.y*s,d.x*s+d.y*c); break; } }
       Y=(uTruoc[k]*vec4(q,1.)).xyz; ti=.45; break; }
@@ -39,8 +39,10 @@ void main(){ vec3 c=texelFetch(uMau,ivec2(gl_FragCoord.xy),0).rgb; vec2 p=(vU-.5
   if(uM[1].z>0.) c=1.-(1.-c)*(1.-min(textureLod(uChoi,vU,0.).rgb*uM[1].z,1.));
   if(uNang.z>0.){ vec2 s=uNang.xy*vec2(uTi,1.); float d=length(p-s),h=.36*exp(-d*2.1)+.30*exp(-d*7.); vec2 u=(p-s)/max(d,1e-3);
     float g=atan(u.y,u.x),t=.5+.5*sin(g*9.+1.3)*sin(g*5.-.7),x=0.; if(uNang.w>0.){ for(int i=0;i<10;i++){ vec2 q=vU+(uNang.xy+.5-vU)*(float(i)+.5)/10.; x+=step(.99995,textureLod(uSau,clamp(q,.001,.999),0.).r); } x=x/10.*uNang.w*exp(-d*1.5)*(.55+.45*t); }
-    c=1.-(1.-c)*(1.-uNangMau*clamp(h*uNang.z+x*.34,0.,.85));
-    for(int i=0;i<3;i++){ float k=float(i); vec2 o=-s*(.35+.42*k); float r=.035+.03*k; c+=uNangMau.bgr*vec3(.6,.9,1.)*.05*uNang.w*smoothstep(r,r*.82,length(p-o)); } }
+    vec2 m=uNang.xy+.5; float ho=0.; for(int i=0;i<16;i++){ float a=float(i)*2.39996; ho+=step(.99995,textureLod(uSau,clamp(m+vec2(cos(a)/uTi,sin(a))*.035*sqrt((float(i)+.5)/16.),.001,.999),0.).r)/16.; }
+    ho=mix(mix(.25,1.,ho),1.,smoothstep(.5,.62,max(abs(uNang.x),abs(uNang.y))));     // nhà, cây che mặt trời thì quầng nhạt đi; mặt trời ngoài khung thì không biết, để nguyên
+    c=1.-(1.-c)*(1.-uNangMau*clamp(h*ho*uNang.z+x*.34,0.,.85));
+    for(int i=0;i<3;i++){ float k=float(i); vec2 o=-s*(.35+.42*k); float r=.035+.03*k; c+=uNangMau.bgr*vec3(.6,.9,1.)*.05*ho*uNang.w*smoothstep(r,r*.82,length(p-o)); } }
   if(uM[1].w>0.){ vec2 q=p-uM[4].xy; float d=length(q),g=(atan(q.y,q.x)/6.2832+.5)*110.,n=floor(g),f=fract(g),b=bam(n+uKhung*17.); float r=mix(.50,.86,bam(n*1.7+uKhung*5.)); 
     c=mix(c,vec3(1.),uM[1].w*step(.62,b)*smoothstep(r,r+.30,d)*smoothstep(0.,.35,f)*smoothstep(1.,.65,f)*.62); }
   float l=dot(c,vec3(.3,.59,.11)); c=mix(vec3(l),c,uM[0].x); c=(c-.5)*uM[0].y+.5; c*=vec3(uM[0].zw,uM[1].x);
@@ -53,15 +55,15 @@ out vec2 vQ; out vec4 vM; out vec3 vM2; flat out ivec2 vK; out float vZ; flat ou
 float han(float x){ x=clamp(x,0.,1.)-1.; return 1.+2.7*x*x*x+1.7*x*x; }
 void main(){ gl_Position=vec4(2.,2.,2.,1.); int K=int(a5.y); float u=(K==4?uGioThat:uGio)-a0.w,k=u/a1.w; vK=ivec2(K,int(a5.z)); vQ=vec2(gl_VertexID&1,gl_VertexID>>1)*2.-1.; vM=vec4(0.); vM2=vec3(0.); vZ=0.; vX=vec4(k,a6.z,1.,a6.y); vG=vec2(1.,0.);
   if(u<0.||k>=1.) return; float c=a2.y,e=c>.01?(1.-exp(-c*u))/c:u; vec3 P=a0.xyz;
-  vec3 V=a1.xyz; float roi=c>.01?(u-e)/c:u*u*.5; vec3 D=V*e; D.z-=a2.x*roi; P+=D; vec3 W=V*(c>.01?exp(-c*u):1.); W.z-=a2.x*e;
+  vec3 V=a1.xyz; float roi=c>.01?(u-e)/c:u*u*.5; vec3 D=V*e; D.z-=a2.x*roi; if(K!=3&&K!=6) P+=D; vec3 W=V*(c>.01?exp(-c*u):1.); W.z-=a2.x*e;
   float s=mix(a2.z,a2.w,1.-(1.-k)*(1.-k)),mo=a3.w,g=a4.w+a5.x*u; int neo=int(a5.w); vec4 N=uNeo[neo]; if(neo>0){ float co=cos(N.w),si=sin(N.w); if(K==${4}) P+=N.xyz; else { P=N.xyz+vec3(P.x*co-P.y*si,P.x*si+P.y*co,P.z); W=vec3(W.x*co-W.y*si,W.x*si+W.y*co,W.z); } }
   bool nam=P.z<a6.x+s*.35&&K!=3&&K!=6; if(nam){ P.z=a6.x+(K==1?.02:s*.35); if(K==1) g=a4.w+a5.x*.6; }
-  if(K==7){ vec3 H=vec3(20.,20.,11.),O=uMat-uB*8.; O.z+=1.5; P=a0.xyz*H+V*u+vec3(sin(u*1.3+a6.y*40.),cos(u*1.1+a6.y*60.),0.)*.35; P=O+mod(P-O+H*.5,H)-H*.5; vec3 q=abs(P-O)/(H*.5); mo*=smoothstep(1.,.8,max(q.x,max(q.y,q.z)))*min(1.,u*3.)*min(1.,(a1.w-u)*3.); s=a2.w; if(P.z<a6.x) return; float g_=-dot(P-uMat,uB); mo*=smoothstep(2.2,4.5,g_); s=min(s,g_*uCh.y*.045); if(a6.z<0.) mo*=.12+.88*pow(.5+.5*sin(u*(1.4+2.2*a6.y)+a6.y*60.),1.6); }
+  if(K==7){ vec3 H=vec3(20.,20.,11.),O=uMat-uB*8.; O.z+=1.5; P=a0.xyz*H+V*u+vec3(sin(u*1.3+a6.y*40.),cos(u*1.1+a6.y*60.),0.)*.35; P=O+mod(P-O+H*.5,H)-H*.5; vec3 q=abs(P-O)/(H*.5); mo*=smoothstep(1.,.8,max(q.x,max(q.y,q.z)))*min(1.,u*3.)*min(1.,(a1.w-u)*3.); s=a2.w; if(P.z<a6.x) return; float g_=-dot(P-uMat,uB); mo*=smoothstep(2.2,4.5,g_); s=min(s,g_*min(uCh.y,uCh.x*.5625)*.045); if(a6.z<0.) mo*=.12+.88*pow(.5+.5*sin(u*(1.4+2.2*a6.y)+a6.y*60.),1.6); }
   vec3 L=P-uMat; float z=-dot(L,uB); if(z<.35&&K!=4) return; vec3 X=uR,Y=uT; vec2 q=vQ;
   if(K==0||K==5) mo*=smoothstep(.6,2.6,z);
   if(K==3||K==6){ X=vec3(V.xy,0.); if(K==3){ X=normalize(X)*length(V.xy)*.5; Y=normalize(vec3(-V.y,V.x,0.))*s; mo*=1.-smoothstep(.55,1.,k); } else { float r=mix(a2.z,a2.w,1.-(1.-k)*(1.-k)*(1.-k)); X=vec3(r,0.,0.); Y=vec3(0.,r,0.); mo*=1.-k; } s=1.; X.z=0.; }
   else if(K==2&&a6.z<.5&&K!=7){ vec3 h=W; h-=uB*dot(h,uB); float l=length(h); if(l>.3){ X=h/l*(1.+min(l*.045/max(s,.01),7.)); Y=normalize(cross(uB,h)); } mo*=1.-k*k; }
-  else if(K==4){ float vao=han(u/.22),ra_=smoothstep(0.,.18,(a1.w-u)); s=min(s,uCh.y*z*.19)*vao*ra_; float lac=g+.16*sin(u*7.)*exp(-u*1.6); X=uR*cos(lac)+uT*sin(lac); Y=uT*cos(lac)-uR*sin(lac); vec3 Q=vec3(dot(L,uR),dot(L,uT),z); if(z<1.) return; vec2 bi=vec2(uCh.x,uCh.y)*z-s*1.05; Q.xy=clamp(Q.xy,-bi,bi); L=uR*Q.x+uT*Q.y-uB*z; P=uMat+L; }
+  else if(K==4){ float vao=han(u/.22),ra_=smoothstep(0.,.18,(a1.w-u)); s=min(s,min(uCh.y,uCh.x*.5625)*z*.19)*vao*ra_; float lac=g+.16*sin(u*7.)*exp(-u*1.6); X=uR*cos(lac)+uT*sin(lac); Y=uT*cos(lac)-uR*sin(lac); vec3 Q=vec3(dot(L,uR),dot(L,uT),z); if(z<1.||abs(Q.x)>uCh.x*z+s||Q.y<-uCh.y*z-2.*s) return; vec2 bi=vec2(uCh.x,uCh.y)*z-s*1.05; Q.xy=clamp(Q.xy,-bi,bi); L=uR*Q.x+uT*Q.y-uB*z; P=uMat+L; }
   else { float co=cos(g),si=sin(g); X=uR*co+uT*si; Y=uT*co-uR*si; if(K==1||K==7){ float n=a5.x!=0.&&(vK.y==9||vK.y==10||vK.y==12)?cos(u*abs(a5.x)*1.7+a6.y*9.):1.; if(nam&&vK.y==12){ X=vec3(co,si,0.); Y=vec3(-si,co,0.); } else X*=abs(n)<.18?.18:n; vX.w=n; if(K==1) mo*=1.-smoothstep(.75,1.,k); } }
   vG=vec2(dot(X,uR),dot(X,uT)); vG=normalize(vG+1e-5);
   L+=(X*q.x+Y*q.y)*s; vM=vec4(a3.rgb,mo); vM2=a4.rgb; vX.z=s; vZ=-dot(L,uB); gl_Position=uVP*vec4(L,1.); }`;
@@ -71,9 +73,9 @@ void main(){ int K=vK.x; float s=zz(texelFetch(uSau,ivec2(gl_FragCoord.xy),0).r)
     if(K==3) a*=smoothstep(1.,.62,abs(q.y)); else { float r=length(q),k=vX.x; a*=smoothstep(1.,.93,r)*smoothstep(.62+.3*k,.86+.1*k,r); }
     ra=vec4(c*a,a); return; }
   if(K==4){ if(vX.y<.5) discard; } else { float m=K==0||K==5?vX.z*.45:K==2&&vX.z>.6?vX.z*.5:.03; a*=clamp(d/m+(K==0||K==5?0.:m>.04?.1:.5),0.,1.); if(a<.004) discard; }
-  if(K==0||K==5){ vec4 t=texture(uKhoi,vec3(q*.5+.5,float(vK.y))); vec2 n=t.rg*2.-1.; n=vec2(n.x*vG.x-n.y*vG.y,n.x*vG.y+n.y*vG.x); float k=vX.x;     // pháp tuyến quay theo cụm khói
+  if(K==0||K==5){ vec4 t=texture(uKhoi,vec3(q.x*.5+.5,.5-q.y*.5,float(vK.y))); vec2 n=t.rg*2.-1.; n=vec2(n.x*vG.x-n.y*vG.y,n.x*vG.y+n.y*vG.x); float k=vX.x;     // pháp tuyến quay theo cụm khói
     float an=t.a; float tan_=K==5?k*k:k; an*=smoothstep(tan_*.95-.12,tan_*.95+.10,t.b*.75+.30*(1.-tan_)+.02); if(an*a<.004) discard; 
-    float ndl=dot(vec3(n,sqrt(max(0.,1.-dot(n,n)))),normalize(vec3(uNangMh*.75,.62))),b=smoothstep(-.15,.55,ndl);
+    float ndl=dot(vec3(n,sqrt(max(0.,1.-dot(n,n)))),normalize(vec3(uNangMh*.75,.62))),b=smoothstep(-.05,.95,ndl);
     if(K==0){ c=mix(c,vM2,k)*mix(vec3(.70,.75,.90),vec3(1.05,1.04,1.),b); a*=an*(1.-smoothstep(.55,1.,k)); }
     else { float h=clamp(k*1.15+(1.-t.b)*.42-.05,0.,1.); bool to=vX.y>.5; vec3 loi=vec3(1.,.98,.80),nong=vM.rgb,lua=to?vec3(1.,.36,.06):vM2,tro=to?mix(vM2,vM2*1.9,b):vM2*.8;
       c=h<.28?loi:h<.5?mix(loi,nong,smoothstep(.28,.42,h)):mix(nong,lua,smoothstep(.5,.66,h)); if(to) c=mix(c,tro,smoothstep(.26,.52,k+(.5-t.b)*.25)); a*=an*(1.-smoothstep(.72,1.,k)); }
@@ -87,13 +89,13 @@ void main(){ int K=vK.x; float s=zz(texelFetch(uSau,ivec2(gl_FragCoord.xy),0).r)
 
 // ── chữ
 const VS_CHU = DAU + `layout(location=0) in vec4 a0; layout(location=1) in vec4 a1; layout(location=2) in vec4 a2; uniform vec2 uCo; uniform float uEm; out vec3 vE; flat out vec3 vA; flat out int vB;
-void main(){ vec2 q=vec2(gl_VertexID&1,gl_VertexID>>1); float U=min(uCo.y,uCo.x*.5625); vec2 k=a1.xy*U*uEm,d=(q-vec2(.5,.28))*k; float c=cos(a1.z),s=sin(a1.z); vec2 p=a0.xy*uCo*.5+a0.zw*U+vec2(d.x*c-d.y*s,d.x*s+d.y*c);
+void main(){ vec2 q=vec2(gl_VertexID&1,gl_VertexID>>1); float U=min(uCo.y,uCo.x*.5625); vec2 k=a1.xy*U*uEm,d=(q-vec2(.5,.25))*k; float c=cos(a1.z),s=sin(a1.z); vec2 p=a0.xy*uCo*.5+a0.zw*U+vec2(d.x*c-d.y*s,d.x*s+d.y*c);
   vE=vec3(q.x,1.-q.y,a2.x); vA=vec3(a1.w,1./min(k.x,k.y),a2.z); vB=int(a2.y); gl_Position=vec4(p/uCo*2.,0.,1.); }`;
 const FS_CHU = DAU + `in vec3 vE; flat in vec3 vA; flat in int vB; out vec4 ra; uniform sampler2DArray uSDF; uniform vec4 uKieu[96]; uniform float uTam, uEm; uniform int uLuot;
 float lay(float y){ return (texture(uSDF,vec3(vE.x,vE.y-y,vE.z)).r-.5)*2.*uTam; }
 void main(){ vec4 A=uKieu[vB*4],B=uKieu[vB*4+1],V=uKieu[vB*4+2],N=uKieu[vB*4+3]; float px=vA.y,t=lay(0.),v=V.w*1.15/uEm;
   if(uLuot==0){ float d=t; if(N.w>0.) for(int i=1;i<5;i++) d=max(d,lay(N.w/uEm*float(i)/4.)); float a=clamp((d+v)/px+.5,0.,1.)*vA.x,b=clamp((t+v)/px+.5,0.,1.); if(a<.003) discard; ra=vec4(mix(N.rgb,V.rgb,b)*a,a); return; }
-  float a=clamp((t+.012)/px+.5,0.,1.)*vA.x; if(a<.003) discard; float y=clamp((.72-vE.y)*uEm/.72,0.,1.); vec3 c=mix(B.rgb,A.rgb,y); c=mix(c,vec3(1.),.5*smoothstep(.016,.028,t)*smoothstep(.62,.70,y)*smoothstep(.98,.9,y)); ra=vec4(c*a,a); }`;
+  float a=clamp((t+.012)/px+.5,0.,1.)*vA.x; if(a<.003) discard; float y=clamp((.75-vE.y)*uEm/.72,0.,1.); vec3 c=mix(B.rgb,A.rgb,y); c=mix(c,vec3(1.),.5*smoothstep(.016,.028,t)*smoothstep(.62,.70,y)*smoothstep(.98,.9,y)); ra=vec4(c*a,a); }`;
 
 function nap({ gl, s, F, tk, tex2D, dungCT, kiemCT, VS, NHE, Loi }) {
   const H = s.J.hieu_ung, { w, h, N } = s, bt = (o, n) => { const f = F(o, Math.ceil(n / 4)); return new Uint8Array(f.buffer, f.byteOffset, n); }, SM = H.so_man;
@@ -136,7 +138,7 @@ function nap({ gl, s, F, tk, tex2D, dungCT, kiemCT, VS, NHE, Loi }) {
     const net = [m[14], m[18], m[12], m[13]], coMo = m[13] > .02;
     if (coMo) { gan(MAU, s.tRa); let u = phu(o.n1, ct.xa); gl.uniform4fv(u.uN, net); tam3(); gan(MAU, o.n1.t); u = phu(o.n2, ct.mo); const r = .012 * Math.min(1.4, m[13]); gl.uniform2f(u.uB, r * h / w, r); tam3(); gan(PHU, o.n2.t); }
     // khung liền kề cùng cảnh quay để biết vận tốc
-    const j = i > 0 && s.canhMT[i - 1] === s.canhMT[i] ? i - 1 : i + 1 < N && s.canhMT[i + 1] === s.canhMT[i] ? i + 1 : i, dau = j > i ? -1 : 1;
+    const cung = j => j >= 0 && j < N && s.canhMT[j] === s.canhMT[i] && o.man[j * SM + 21] === m[21], j = cung(i - 1) ? i - 1 : cung(i + 1) ? i + 1 : i, dau = j > i ? -1 : 1;
     { const u = phu(o.A, ct.nhoe); gan(MAU, s.tRa); gl.uniform4f(u.uN, j === i ? 0 : net[0] * dau, net[1], net[2], coMo ? net[3] : 0); gl.uniform2f(u.uCo, w, h); gl.uniform3fv(u.uR, R); gl.uniform3fv(u.uT, T); gl.uniform3fv(u.uB, B);
       if (j !== i && net[0] > 0) {
         const cu = mayQuay(s, j), PJ = cu.P; gl.uniformMatrix4fv(u.uCu, false, cu.VP); gl.uniform3f(u.uDich, P[0] - PJ[0], P[1] - PJ[1], P[2] - PJ[2]);
@@ -152,7 +154,9 @@ function nap({ gl, s, F, tk, tex2D, dungCT, kiemCT, VS, NHE, Loi }) {
         else { sl = xepHat(a, b, m[19], P, B, neo); if (!sl) continue; gl.bindBuffer(gl.ARRAY_BUFFER, o.xepB); gl.bufferSubData(gl.ARRAY_BUFFER, 0, o.xepSo, 0, sl * 28); for (let j = 0; j < 7; j++) gl.vertexAttribPointer(j, 4, gl.FLOAT, false, 112, j * 16); }
         gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, sl); lenh++; tam += sl * 2; soHat += sl; } }
     gl.disable(gl.BLEND); gl.bindVertexArray(s.vaoRong); tk.hat = Math.max(tk.hat || 0, soHat);
-    if (m[6] > 0) { gan(PHU, null); gan(MAU, o.A.t); let u = phu(o.c1, ct.choi); gl.uniform2f(u.uB, 1 / w, 1 / h); tam3(); gan(MAU, o.c1.t); u = phu(o.c2, ct.loc); gl.uniform2f(u.uB, 1 / o.c1.w, 0); tam3(); gan(MAU, o.c2.t); u = phu(o.c1, ct.loc); gl.uniform2f(u.uB, 0, 1 / o.c1.h); tam3(); gan(PHU, o.c1.t); }
+    if (m[6] > 0) { gan(PHU, null); gan(MAU, o.A.t); let u = phu(o.c1, ct.choi); gl.uniform2f(u.uB, 1 / w, 1 / h); tam3(); const kq = Math.min(h, w * .5625) / 1080;     // độ tỏa theo cỡ hình; hình to thì lọc thêm một lượt hẹp cho khỏi sọc
+      for (const q of kq > 1.2 ? [kq, kq * .4] : [kq]) { gan(MAU, o.c1.t); u = phu(o.c2, ct.loc); gl.uniform2f(u.uB, q / o.c1.w, 0); tam3(); gan(MAU, o.c2.t); u = phu(o.c1, ct.loc); gl.uniform2f(u.uB, 0, q / o.c1.h); tam3(); }
+      gan(PHU, o.c1.t); }
     gan(MAU, o.A.t);
     { const u = phu(s.fRa, ct.cuoi), L = s.nang, z = -(B[0] * L[0] + B[1] * L[1] + B[2] * L[2]), x = (R[0] * L[0] + R[1] * L[1] + R[2] * L[2]) / tx, y = (T[0] * L[0] + T[1] * L[1] + T[2] * L[2]) / ty; let nx = 0, ny = 0, d = 0, tia = 0;
       if (z > .05) { nx = x / z / 2; ny = y / z / 2; const xa = Math.max(Math.abs(nx), Math.abs(ny)) * 2; d = m[15] * Math.min(1, Math.max(0, (3.2 - xa) / 2)); tia = m[15] * Math.min(1, Math.max(0, (1.7 - xa) / .7)); }

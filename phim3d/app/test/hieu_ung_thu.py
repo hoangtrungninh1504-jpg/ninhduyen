@@ -52,14 +52,15 @@ assert H.xuat(p, None) is None and not n.nhay_mat and p._co_phu() is False
 
 # chữ: đủ ký tự tiếng Việt, không tràn khung
 os.chdir(tempfile.mkdtemp()); p = phim.Phim('phong', giay=3); n = p.them('gio', s=20)
-for i, c in enumerate(H.CHO_CHU): p.chu(.1+i*.4, 'ĐƯỜNG RỪNG KỲ THÚ!', kieu='ten', cho=c, dai=.4)
-p.chu(1, 'Ằ Ẵ Ặ Ỡ Ử Ỵ', kieu='no', tai=n); p.may_theo(n); p.hoan_tat(); h = p.lam_hu(); c = h['chu']
-em = np.maximum(c[:, 4], c[:, 5]); x, y = c[:, 0]*.8889+c[:, 2], c[:, 1]*.5+c[:, 3]; on = (c[:, 10] > .3) & (c[:, 7] > .5)      # lúc tan đi được phép phóng ra
-assert (abs(x[on])+em[on]*.3 < .89).all() and (y[on] > -.5).all() and (y[on]+em[on]*.7 < .52).all(), 'chữ tràn khung'
-assert len(h['sdf']) == len(H.HINH_TEN)+len(set('ĐƯỜNGRỪNGKỲTHÚ!ẰẴẶỠỬỴ'))
+for i, c in enumerate(H.CHO_CHU): p.chu(.1+i*.4, 'ĐƯỜNG RỪNG KỲ THÚ!', kieu='ten', cho=c, dai=.4)      # dài dưới 1 giây thì app tự kéo lên 1
+p.chu(1, 'Ằ Ẵ Ặ Ỡ Ử Ỵ', kieu='no', tai=n); p.chu(1, 'LẠ QUÁ Ỵ', kieu='no', cho='duoi'); p.may_theo(n, nhin=(0, -.3, .3), tieu_cu=60); p.hoan_tat(); h = p.lam_hu(); c = h['chu']
+em = np.maximum(c[:, 4], c[:, 5]); x, y = c[:, 0]*.8889+c[:, 2], c[:, 1]*.5+c[:, 3]; ten = c[:, 9] < len(H.CHO_CHU); on = (c[:, 10] > np.where(ten, .62, .3)) & (c[:, 10] < .85)      # lúc rơi vào, lúc tan đi được phép ở ngoài
+assert (abs(x[on])+em[on]*.3 < .89).all() and (y[on]-em[on]*.38 > -.505).all() and (y[on]+em[on]*1.29 < .505).all(), 'chữ tràn khung'      # đủ chỗ cho dấu nặng, khối nổi và Ẳ có viền
+assert c[:, 9].max() == len(H.CHO_CHU)+1
+assert len(h['sdf']) == len(H.HINH_TEN)+len(set('ĐƯỜNGRỪNGKỲTHÚ!ẰẴẶỠỬỴLẠQUÁ'))
 
 # lệnh sai báo bằng tiếng Việt
-for f, chu in ((lambda: p.hieu_ung(0, 'bum', tai=n), 'không có hiệu ứng'), (lambda: p.hieu_ung(0, 'no'), 'cần tai'), (lambda: p.chu(0, ''), 'trống'), (lambda: n.truot(0, 'len'), 'trai'), (lambda: n.bieu_tuong(0, 'x'), 'biểu tượng'), (lambda: p.mau_sac(0, 'x'), 'tông màu'), (lambda: n.cham_ve(n, 1), 'nhân vật khác'), (lambda: n.nhay('a'), 'phải là một số')):
+for f, chu in ((lambda: p.hieu_ung(0, 'bum', tai=n), 'không có hiệu ứng'), (lambda: p.hieu_ung(0, 'no'), 'cần tai'), (lambda: p.chu(0, ''), 'trống'), (lambda: n.truot(0, 'len'), 'trai'), (lambda: n.bieu_tuong(0, 'x'), 'biểu tượng'), (lambda: p.mau_sac(0, 'x'), 'tông màu'), (lambda: n.cham_ve(n, 1), 'nhân vật khác'), (lambda: n.nhay('a'), 'phải là một số'), (lambda: p.mo_nen(6, 2), 'giây kết thúc')):
     try: f()
     except ValueError as e: assert chu in str(e), e
     else: raise AssertionError(chu)
@@ -83,6 +84,22 @@ for f in (lambda p, a, b: (a.nhay(2), a.phanh(2.8, .5))[0], lambda p, a, b: (a.n
 p, a, _, dap = chay(lambda p, a, b: (a.tang_toc(.5), a.nhay(1))[1]); assert banh(a, p).min() > -.03, banh(a, p).min()
 p, a, b, _ = chay(lambda p, a, b: (a.nhay(1), b.nhay(2.2)), hai=True); z = max(banh(a, p).max(), banh(b, p).max()); assert z < 2.7, z; assert len([o for o in phim.bpy.data.objects if o.name.startswith('HU_Doc')]) == 1
 p, a, *_ = chay(lambda p, a, b: (a.phanh(4, .5), a.toc(2, 20))); assert abs(a._toc_goc(3.9)-20) < .01 and a._toc_goc(4.6) < .01      # phanh viết trước hay sau đều vậy
+
+# tốc độ lên dốc đúng cả khi nhảy ngay giây 0 hay trùng lúc quay chậm; mốc tốc độ viết cho sau cú phanh không kéo ngược lên trước
+for t, cham in ((0, None), (4, 3.9), (4, 4)): p, a, *_ = chay(lambda p, a, b: (cham and p.cham_lai(cham), a.nhay(t))); assert abs(a.doc[0].v-14) < .3, (t, cham, a.doc[0].v)
+p, a, *_ = chay(lambda p, a, b: (a.phanh(3), a.toc(5, 6))); assert abs(a._toc_goc(2.9)-14) < .01 and abs(a._s(5.9)-a._s(4.9)) > 4
+# đứng yên mà bứt tốc: không lùi, không vặn thân. Quay chậm thì sang làn cũng chậm, xe không bò ngang
+p, a, *_ = chay(lambda p, a, b: (a.toc(0, 0), a.tang_toc(1))); assert (np.diff([a._s(t) for t in np.linspace(0, 6, 200)]) > -1e-9).all() and np.ptp([v['h'] for v in a.vet]) < .01
+p, a, *_ = chay(lambda p, a, b: (a.doi_lan(2, -3, trong=.8), p.cham_lai(2, .8))); assert max(abs(a._lan(t+.01)-a._lan(t))/(a._s(t+.01)-a._s(t)) for t in np.arange(1.9, 4, .02)) < .7 and a._lan(4) == -3
+# khung đầu đã có tông màu đặt từ giây 0, có bụi sau xe; mỗi máy quay một số; hạt bay quanh máy có cỡ riêng, biểu tượng vẽ sau cùng
+p, a, b, _ = chay(lambda p, a, b: (p.mau_sac(0, 'buon'), p.may_theo(a), p.may_theo(a, tieu_cu=60, tu=2), a.bieu_tuong(1, 'tim'))); h = p.lam_hu(); m = h['man']; H_ = h['hat']; assert abs(m[0, 0]-.62) < .01 and m[40, 21] != m[60, 21] and ((H_[:, 3] < 0) & (H_[:, 21] == H.KHOI)).sum() > 10
+assert (H_[-3:, 21] == H.BIEU).all(); q = H_[int(h['nhom'][0, 4]):]; q = q[q[:, 21] != H.BIEU]; assert len(q) and (q[:, 11] < .8).all() and np.ptp(q[:, 11]) > .01
+
+# khung dọc: xe bay cao vẫn trong khung ở cú p.quay không phải cú đầu; tiêu cự lúc bứt tốc đổi êm
+phim.TI_LE = 9/16; p, a, b, _ = chay(lambda p, a, b: (a.tang_toc(.6), a.nhay(3, cao=2.4), p.quay('ngang_mat', a, co='can', tu=0), p.quay('bam_ngang', a, tu=2.6))); K = a._do(); cao = []; L = {}
+for f in range(p.so_khung):
+    o = p._may_o_k(f)[0]; M = a.vet[f+1]['M']; X = np.array([[x, y, K['hi'][2]] for x in (K['lo'][0], K['hi'][0]) for y in (K['lo'][1], K['hi'][1])]); cao.append(p._chieu(f, X @ M[:3, :3].T+M[:3, 3])[:, 1].max()/H._nua_cao()); L.setdefault(o, []).append(p._tc[o, f])
+assert len(L) == 2 and max(cao) < 1, max(cao); assert all(abs(np.diff(np.log(v))).max() < .04 for v in L.values()); phim.TI_LE = 16/9
 
 # mọi pha ở ngoài phim: chỉ nhắc, không sập
 for t in (-3, -.2, 7, 99):

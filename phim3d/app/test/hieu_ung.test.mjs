@@ -28,12 +28,17 @@ test('mức đi theo phim; bản đẹp của phim cũ không tự thêm hiệu 
   const f = h.d(v.id, 'canh.py'), a = khoaCanh(f, 6); writeFileSync(h.d(v.id, 'hieu_ung.json'), '{"muc":"nhe"}'); assert.notEqual(khoaCanh(f, 6), a);
 });
 
+test('làm tiếp phim cũ đã viết xong cảnh thì không tự thêm hiệu ứng', () => {
+  const h = new HangDoi(); h.keTiep = () => {}; const muc = (v) => JSON.parse(readFileSync(h.d(v.id, 'hieu_ung.json'), 'utf8')).muc;
+  for (const [canh_xong, m] of [[true, 'tat'], [false, 'vua']]) { const v = h.tao(YC); rmSync(h.d(v.id, 'hieu_ung.json')); Object.assign(v, { hieu_ung: undefined, canh_xong, trang_thai: 'loi' }); assert.equal(muc(h.lamLai(v.id)), m); }
+});
+
 test('tài liệu cho Claude khớp với mã', () => {
-  const hd = doc('app', 'HUONG_DAN_CLAUDE.md'), m = doc('nguon', 'hieu_ung.py'), muc10 = hd.slice(hd.indexOf('## 10.')), ham = new Set([...`${m}${doc('nguon', 'phim.py')}`.matchAll(/^ {4}def ([a-z]\w*)\(/gm)].map((x) => x[1]));
-  const goi = [...muc10.matchAll(/\b(?:p|nv|a)\.(\w+)\(/g)].map((x) => x[1]); assert.ok(goi.length > 15); for (const g of goi) assert.ok(ham.has(g), g);
+  const hd = doc('app', 'HUONG_DAN_CLAUDE.md'), m = doc('nguon', 'hieu_ung.py'), muc = hd.slice(hd.indexOf('## 11.')), ham = new Set([...`${m}${doc('nguon', 'phim.py')}`.matchAll(/^ {4}def ([a-z]\w*)\(/gm)].map((x) => x[1]));
+  const goi = [...muc.matchAll(/\b(?:p|nv|a)\.(\w+)\(/g)].map((x) => x[1]); assert.ok(goi.length > 15); for (const g of goi) assert.ok(ham.has(g), g);
   const cac = (ten) => [...new RegExp(`^${ten} = \\((.*)\\)$`, 'm').exec(m)[1].matchAll(/'(\w+)'/g)].map((x) => x[1]);
-  for (const t of [...cac('NO_TAI_CHO'), ...cac('QUANH_MAY'), ...cac('MAN_HINH')]) assert.match(muc10, new RegExp(`\\b${t}\\b`), t);
-  assert.ok(!/—/.test(muc10));
+  for (const t of [...cac('NO_TAI_CHO'), ...cac('QUANH_MAY'), ...cac('MAN_HINH')]) assert.match(muc, new RegExp(`\\b${t}\\b`), t);
+  assert.ok(!/—/.test(muc));
 });
 
 test('trang vẽ nạp hiệu ứng trước máy vẽ, gói tải có đủ tệp', () => {
@@ -44,6 +49,7 @@ test('trang vẽ nạp hiệu ứng trước máy vẽ, gói tải có đủ t�
 test('mẫu cảnh qua được bộ lọc an toàn; số liệu hiệu ứng tính bằng bpy', { timeout: 300000 }, async (t) => {
   if (!PY || /\.mjs$/.test(PY)) return t.skip('đặt NTV_PYTHON_THAT trỏ tới Python có bpy để chạy bài này');
   for (const f of readdirSync(path.join(T, '..', 'mau'))) if (f.endsWith('.py')) assert.equal((await hoi(PY, [path.join(T, '..', 'chay_canh.py'), 'kiem', path.join(T, '..', 'mau', f)])).ma, 0, f);
+  for (const m of ['g = (x for x in [1]); g.gi_frame.f_builtins', 'match random:\n        case object(_os=o): pass']) { const f = path.join(GOC, 'xau.py'); writeFileSync(f, `import random\ndef tao():\n    ${m}\n`); assert.notEqual((await hoi(PY, [path.join(T, '..', 'chay_canh.py'), 'kiem', f])).ma, 0, m); }
   const kho = process.env.NTV_KHO_DEM ?? path.join(GOC, 'kho'); mkdirSync(kho, { recursive: true });
   const r = await hoi(PY, [path.join(T, 'hieu_ung_thu.py')], { hanGiay: 280, env: { ...process.env, NTV_KHO_DEM: kho, PYTHONDONTWRITEBYTECODE: '1' } }); assert.equal(r.ma, 0, r.duoi.join('\n')); assert.match(r.ra, /TỐT/);
 });

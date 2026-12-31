@@ -171,7 +171,7 @@ class NhanVat(hieu_ung.CuaNhanVat):
     def doi_lan(s, t, lan, trong=None):
         """Đúng giây t ở làn lan (đi dần từ mốc trước); có trong: bắt đầu ở giây t, xong sau trong giây."""
         t, lan = _so(t, 'thời điểm'), s.p._lan(lan)
-        if trong: s.moc_lan += [(t, s._lan(t)), (t+trong, lan)]
+        if trong: s.moc_lan += [(t, s._lan(t)), (t+trong, lan)]; s.lan_cham.append((len(s.moc_lan)-1, t, trong))
         else: s.moc_lan.append((t, lan))
 
     def cam_xuc(s, t, ten, trong=.3, _xe=False):
@@ -244,9 +244,9 @@ class NhanVat(hieu_ung.CuaNhanVat):
         return q
 
     def _lan(s, t):
-        m = _moc(s.moc_lan); tr = m[0]
+        m = _moc(s.moc_lan); tr = m[0]; g = s.p.gio      # quay chậm thì sang làn cũng chậm theo
         for q in m:
-            if q[0] > t: return tr[1]+(q[1]-tr[1])*muot01((t-tr[0])/(q[0]-tr[0])) if q[0] > tr[0] else q[1]
+            if q[0] > t: return tr[1]+(q[1]-tr[1])*muot01((g(t)-g(tr[0]))/(g(q[0])-g(tr[0]))) if q[0] > tr[0] else q[1]
             tr = q
         return tr[1]
 
@@ -265,7 +265,7 @@ class NhanVat(hieu_ung.CuaNhanVat):
             if truoc is not None: h += 2*math.pi*round((truoc-h)/(2*math.pi))
             truoc = h; dh = math.remainder(h2-h, 2*math.pi); v = (q2-q)/.15
             ng = s._ghe_ngang(t+.15)-s._ghe_ngang(t) if s.viec_hd else 0.; di = Vector((P2.x-P.x-math.cos(h)*ng, P2.y-P.y-math.sin(h)*ng)); lech = 0
-            if di.length > .05: lech = max(-.35, min(.35, math.remainder(math.atan2(di.x, -di.y)-h, 2*math.pi)))
+            if di.length > .05 and q2 > q: lech = max(-.35, min(.35, math.remainder(math.atan2(di.x, -di.y)-h, 2*math.pi)))
             z = P.z; P, x.rotation_euler, co, hd, khong, lan = s._tu_the(t, P, (doc, 0, h+lech), v); x.location, x.scale = P, co
             s.vet.append(dict(P=P, h=x.rotation_euler.z, h0=h+lech, v=v, khong=khong, lan=q+lan, nhac=P.z-z, z0=z, M=np.array(x.matrix_basis)))
             for k in ('location', 'rotation_euler', *(['scale'] if s.viec_hd or s.doc else [])): x.keyframe_insert(k, frame=f+1)

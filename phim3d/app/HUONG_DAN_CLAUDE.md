@@ -255,7 +255,7 @@ Trừ dòng cuối, các góc này nhìn theo chiều chạy nên thấy **lưng
 - Mặt luôn quay về máy khi đang nói. Không quay từ sau lưng xe khi có lời thoại.
 - **Xe đi trước có thể chắn máy.** Máy ở `y=-8` nằm trước xe 8 m; nếu xe kia ở cách 10 đến 13 m cùng làn, đuôi nó có thể lọt vào ống kính. Giữ x của `lech` từ 4 trở lên, hoặc quay qua phía làn trống.
 
-**Phim từ 6 giây trở lên phải có pha hành động và hiệu ứng: đọc mục 10 trước khi viết.** Phim chỉ có xe chạy đều và nói chuyện trông rất đơn sơ.
+**Phim từ 6 giây trở lên phải có pha hành động và hiệu ứng: đọc mục 11 trước khi viết.** Phim chỉ có xe chạy đều và nói chuyện trông rất đơn sơ.
 
 ## 7. Từ ý tưởng mơ hồ tới kịch bản
 
@@ -320,7 +320,7 @@ Và đọc lại mã:
 - [ ] Các xe giữ khoảng cách an toàn ở mọi mốc
 - [ ] Có đủ từng âm người dùng xin, đúng giây việc đó xảy ra, không thừa âm nào (mục 10)
 - [ ] Không có nhân vật, thương hiệu của người khác
-- [ ] Đủ pha hành động, hiệu ứng theo mục 10, chữ không che mặt người đang nói
+- [ ] Đủ pha hành động, hiệu ứng theo mục 11, chữ không che mặt người đang nói
 
 Hình sai thì đổi `kieu`, `co`, `goc` của `p.quay`; với `may_theo` thì sửa `lech` trước, `tieu_cu` sau. Sửa tối đa ba vòng rồi giao bản tốt nhất, nói thật chỗ chưa ưng.
 
@@ -418,7 +418,7 @@ Giây `t` là giây của phim. Lấy đà, nhún, khói, vệt bánh, rung máy
 | `p.hieu_ung(t, ten, dai=None)` không có `tai` | bay khắp cảnh: `la canh_hoa tuyet bong_bong dom_sang phao_giay` |
 | `p.hieu_ung(t, 'loe_sang')`, `'rung_may'`, `'vach_toc'` | lóe trắng, rung máy, vạch tốc độ |
 | `p.chu(t, 'BÙM!', kieu=None, cho=None, mau=None, dai=None, to=1)` | chữ nảy. `kieu`: `no` bật tung, `vut` lướt ngang, `ten` tên phim, `phu` chữ nhỏ ở dưới. `cho`: `giua tren duoi trai phai tren_trai tren_phai` hoặc `(x, y)` từ -1 đến 1. `mau`: `cam do xanh la hong tim trang`. `tai=nv`: bám trên đầu |
-| `p.cham_lai(t, dai=.8, toc=.35)` | quay chậm khoảnh khắc đắt nhất. Xe, khói chậm lại; lời nói và máy quay thì không |
+| `p.cham_lai(t, dai=.8, toc=.35)` | quay chậm khoảnh khắc đắt nhất. Xe, khói, đổi làn chậm lại; lời nói và máy quay thì không |
 | `p.mau_sac(t, ten)` | đổi tông: `thuong ruc_ro am mat vui buon cang_thang mo_mong` |
 | `p.mo_nen(t, den, manh=1)` | mờ hậu cảnh ở cú máy theo nhân vật |
 
