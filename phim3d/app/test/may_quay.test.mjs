@@ -42,7 +42,7 @@ test('đổi kiểu quay thì dựng lại cảnh', () => {
   try {
     const f = path.join(d, 'x', 'canh.py'), k = (q) => { writeFileSync(path.join(d, 'x', 'viec.json'), JSON.stringify({ kieu_quay: q })); return khoaCanh(f, 4); };
     writeFileSync(f, '#'); assert.notEqual(k('dien_anh'), k('kich_tinh')); assert.equal(k('dien_anh'), k('dien_anh'));
-  } finally { rmSync(d, { recursive: true, force: true }); }
+  } finally { rmSync(d, { recursive: true, force: true, maxRetries: 20, retryDelay: 250 }); }
 });
 
 const py = process.env.NTV_PYTHON_BPY || pythonMoiTruong(), coBpy = spawnSync(py, ['-c', 'import bpy']).status === 0;

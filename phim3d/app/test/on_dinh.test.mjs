@@ -31,7 +31,7 @@ const goi = (duong, { than, dau = {} } = {}) => new Promise((ok, hong) => {
   q.on('error', hong); q.end(than === undefined ? undefined : JSON.stringify(than));
 });
 before(async () => { srv = taoServer({ xemMoiTruong: async () => ({ muc: [{ ma: 'claude', ten: 'Claude Code', tot: true, chu: 'Bản 2' }], san: true }), cai: async () => {} }); cong = (await moCong(srv, 21000 + (process.pid % 20000))).cong; });
-after(async () => { await srv.hang.tat(); srv.close(); srv.closeAllConnections?.(); rmSync(GOC, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 }); });
+after(async () => { await srv.hang.tat(); srv.close(); srv.closeAllConnections?.(); try { rmSync(GOC, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 }); } catch { /* Windows còn giữ tệp tạm */ } });
 const xongViec = (h, id) => cho(() => ['xong', 'loi'].includes(h.ds.get(id).trang_thai) && !h.dang && h.ds.get(id), `việc ${id}`);
 
 test('viec.json hỏng: lấy bản .cu, giữ tệp hỏng để xem lại', async () => {

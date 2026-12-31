@@ -32,7 +32,7 @@ const tao = async (d) => { const r = await goi('/api/viec', { ...YC, ...d }); as
 const soKhung = (f) => Number(spawnSync('ffmpeg', ['-hide_banner', '-loglevel', 'error', '-i', f, '-map', '0:v', '-f', 'framecrc', '-']).stdout.toString().split('\n').filter((l) => /^\d/.test(l)).length);
 const mo = async () => { srv = taoServer({ hang: new HangDoi(), xemMoiTruong: async () => ({ muc: [], san: true }) }); goc = `http://127.0.0.1:${(await moCong(srv, 24000 + (process.pid % 18000))).cong}`; };
 const dong = async () => { await srv.hang.tat(); srv.close(); srv.closeAllConnections?.(); };
-before(mo); after(async () => { await dong(); rmSync(GOC, { recursive: true, force: true }); });
+before(mo); after(async () => { await dong(); try { rmSync(GOC, { recursive: true, force: true, maxRetries: 20, retryDelay: 250 }); } catch { /* Windows còn giữ tệp tạm */ } });
 
 test('độ dài bất kỳ: phim ngắn giữ như cũ, dài hơn một cảnh thì chia chương', () => {
   const y = (dai, them) => docYeuCau({ ...YC, dai, ...them }).yc; for (const d of [2, 30, 31, 90, 600, 7200]) assert.equal(y(d).dai, d);

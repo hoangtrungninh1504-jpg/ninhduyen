@@ -26,7 +26,7 @@ const cho = async (f, noi) => { for (let i = 0; i < 300; i++) { const x = await 
 let srv, U;
 const goi = async (duong, than, them = {}) => { const r = await fetch(U + duong, than === undefined ? them : { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(than), ...them }); return { ma: r.status, j: await r.json().catch(() => null) }; };
 before(async () => { srv = taoServer({ xemMoiTruong: async () => ({ muc: [], san: true }) }); U = `http://127.0.0.1:${(await moCong(srv, 21000 + (process.pid % 20000))).cong}`; });
-after(async () => { await srv.hang.tat(); srv.close(); srv.closeAllConnections(); rmSync(GOC, { recursive: true, force: true }); });
+after(async () => { await srv.hang.tat(); srv.close(); srv.closeAllConnections(); try { rmSync(GOC, { recursive: true, force: true, maxRetries: 20, retryDelay: 250 }); } catch { /* Windows còn giữ tệp tạm */ } });
 
 /* ── Tệp .bat và chữ đi kèm ── */
 test('bat: đủ tệp chữ, có dấu, không gọi gì đáng ngờ, mọi nhãn đều có thật', () => {
@@ -212,7 +212,7 @@ test('bản này chỉ có bản dở mà bản cũ đã xong: lấy thêm bản
 });
 
 test('bản cũ đổi trong lúc chép, rút ổ đĩa, tệp kho hỏng, tệp chính rỗng ruột: không ra phim hỏng, báo đúng', async () => {
-  const d = banCu('cu6'); rmSync(process.env.NTV_DU_AN, { recursive: true }); rmSync(process.env.NTV_KHO_AM, { recursive: true, force: true }); const hang = new HangDoi(), xuong = new Xuong(), p2 = path.join(d, 'du_an', ID(2));
+  const d = banCu('cu6'); rmSync(process.env.NTV_DU_AN, { recursive: true }); rmSync(process.env.NTV_KHO_AM, { recursive: true, force: true, maxRetries: 20, retryDelay: 250 }); const hang = new HangDoi(), xuong = new Xuong(), p2 = path.join(d, 'du_an', ID(2));
   rmSync(path.join(p2, 'phim.mp4')); let lan = 0;
   const l = new LayBanCu({ hang, xuong, chep: async (a, b) => { if (!lan++) { writeFileSync(path.join(p2, 'phim.mp4'), 'mới xong'); const j = JSON.parse(readFileSync(path.join(p2, 'viec.json'))); writeFileSync(path.join(p2, 'viec.json'), JSON.stringify({ ...j, trang_thai: 'xong' })); } if (a.endsWith('gió.wav')) throw new Error('hỏng'); await fsp.copyFile(a, b); } });
   let tt = await lay(l, d); assert.equal(hang.ds.get(ID(2)).trang_thai, 'xong'); assert.equal(readFileSync(path.join(process.env.NTV_DU_AN, ID(2), 'phim.mp4'), 'utf8'), 'mới xong'); assert.deepEqual([tt.xong.phim, tt.xong.tep_kho, tt.xong.hong], [3, 1, 1], 'tệp kho hỏng không chặn tệp khác');
