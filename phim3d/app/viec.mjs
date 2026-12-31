@@ -87,7 +87,11 @@ export class HangDoi {
     return this.noiTiep(id, { yeu_cau, tieu_de: tieuDe(`${this.lay(id).tieu_de.replace(/ \(sửa.*$/, '')} (sửa: ${yeu_cau})`), ...(Object.hasOwn(CHAT_LUONG, d?.chat_luong) ? { chat_luong: d.chat_luong } : {}) });
   }
 
-  banDep(id) { const v = this.lay(id); return this.noiTiep(id, { chat_luong: 'dep', canh_xong: true, ghi_chu: v.ghi_chu, tieu_de: tieuDe(`${v.tieu_de} (bản đẹp)`) }); }
+  banDep(id, d) {
+    const v = this.lay(id), cl = d?.chat_luong ?? 'dep';
+    if (!Object.hasOwn(CHAT_LUONG, cl) || cl === 'nhap') throw new SaiYeuCau('Độ phân giải không hợp lệ.');
+    return this.noiTiep(id, { chat_luong: cl, canh_xong: true, ghi_chu: v.ghi_chu, tieu_de: tieuDe(`${v.tieu_de.replace(/ \((?:bản đẹp|1080p|2K|4K)\)$/, '')} (${CHAT_LUONG[cl].ten})`) });
+  }
 
   lamLai(id) {
     const v = this.lay(id);

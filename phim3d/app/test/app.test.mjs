@@ -5,6 +5,7 @@ import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSyn
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { CHAT_LUONG } from '../kho.mjs';
 
 const T = path.dirname(fileURLToPath(import.meta.url)), GOC = mkdtempSync(path.join(tmpdir(), 'ntv phim ')); // có dấu cách như đường dẫn Windows
 Object.assign(process.env, { NTV_DU_AN: path.join(GOC, 'du_an'), NTV_CLAUDE: path.join(T, 'claude_gia.mjs'), NTV_PYTHON: path.join(T, 've_gia.mjs'), PHIM_MAY_VE: 'CYCLES' });
@@ -63,7 +64,10 @@ test('sửa cảnh: bản mới, cùng phiên Claude, giữ phim cũ; phiên m�
 test('xuất bản đẹp dùng lại cảnh, không gọi Claude', async () => {
   const id = await tao(); await toi(id, 'xong');
   const r = await goi(`/api/viec/${id}/ban-dep`, { than: {} }), v = await toi(r.j.id, 'xong');
-  assert.equal(v.chat_luong, 'dep'); assert.equal(nhatKy(r.j.id).length, 0);
+  assert.equal(v.chat_luong, 'dep');
+  assert.equal((await goi(`/api/viec/${id}/ban-dep`, { than: { chat_luong: 'nhap' } })).ma ?? 400, 400);
+  const k4 = await goi(`/api/viec/${id}/ban-dep`, { than: { chat_luong: '4k' } }); assert.equal((await toi(k4.j.id, 'xong')).chat_luong, '4k');
+  for (const c of Object.values(CHAT_LUONG).filter((c) => c.ten !== 'Nháp nhanh')) assert.ok(c.cao >= 1080 && c.rong * 9 === c.cao * 16); assert.equal(nhatKy(r.j.id).length, 0);
 });
 
 test('mỗi lần một việc; hủy việc đang chờ và đang chạy, rồi làm lại', async () => {

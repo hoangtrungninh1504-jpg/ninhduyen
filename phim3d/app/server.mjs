@@ -5,7 +5,7 @@ import { createHash } from 'node:crypto';
 import { createReadStream, existsSync, readFileSync, statSync } from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { APP, PHIM3D, caiDat, kiemTra } from './moi_truong.mjs';
+import { APP, PHIM3D, caiDat, kiemTra, mayVe, moCuaSoClaude, pythonMoiTruong, thuMayVe } from './moi_truong.mjs';
 import { BOI_CANH, CHAT_LUONG, DAI, NHIEU_NHAT, SaiYeuCau, THU, XE } from './kho.mjs';
 import { HangDoi } from './viec.mjs';
 
@@ -26,7 +26,7 @@ export function duocPhep(h, cong) {
   return !['cross-site', 'same-site'].includes(h['sec-fetch-site']);
 }
 
-export function taoServer({ hang = new HangDoi(), xemMoiTruong = kiemTra, cai = caiDat } = {}) {
+export function taoServer({ hang = new HangDoi(), xemMoiTruong = kiemTra, cai = caiDat, moClaude = moCuaSoClaude } = {}) {
   const caiVao = { chay: false, tien_do: null, loi: null };
   let mt = null, mtDang = null;
   const kiem = () => (mtDang ??= xemMoiTruong().then((r) => (mt = r), (e) => { console.error('Kiểm tra máy lỗi:', e); mt = { muc: [], san: false, loi: 'Không kiểm tra được máy. Đóng app rồi mở lại.' }; }).finally(() => { mtDang = null; }));
@@ -80,6 +80,10 @@ export function taoServer({ hang = new HangDoi(), xemMoiTruong = kiemTra, cai = 
       let d; try { d = JSON.parse(Buffer.concat(khuc).toString('utf8') || '{}'); } catch { return json({ loi: 'JSON không hợp lệ' }, 400); }
       if (url === '/api/viec') return json({ id: hang.tao(d).id }, 201);
       if (url === '/api/kiem-tra') { kiem(); return json(null, 202); }
+      if ((m = /^\/api\/claude\/(cai|dang-nhap)$/.exec(url))) {
+        try { await moClaude(m[1]); } catch (e) { return json({ loi: e.message }, 409); }
+        return json(null, 202);
+      }
       if (url === '/api/cai-dat') {
         if (caiVao.chay) return json({ loi: 'Đang cài rồi' }, 409);
         Object.assign(caiVao, { chay: true, loi: null, tien_do: { buoc: 'Bắt đầu', phan: null } });
@@ -93,7 +97,7 @@ export function taoServer({ hang = new HangDoi(), xemMoiTruong = kiemTra, cai = 
         if (lam === 'doi-ten') hang.doiTen(id, d.ten);
         if (lam === 'xoa') hang.xoa(id);
         if (lam === 'sua') return json({ id: hang.sua(id, d).id }, 201);
-        if (lam === 'ban-dep') return json({ id: hang.banDep(id).id }, 201);
+        if (lam === 'ban-dep') return json({ id: hang.banDep(id, d).id }, 201);
         return json(null);
       }
       return json({ loi: 'Không tìm thấy' }, 404);
@@ -102,7 +106,7 @@ export function taoServer({ hang = new HangDoi(), xemMoiTruong = kiemTra, cai = 
       if (!res.headersSent) json({ loi: e instanceof SaiYeuCau ? e.message : 'App gặp lỗi khi xử lý. Xem cửa sổ đen để biết chi tiết.' }, e.ma ?? (e instanceof SaiYeuCau ? 400 : 500));
     }
   });
-  srv.hang = hang;
+  srv.hang = hang; srv.kiemLai = kiem;
   return srv;
 }
 
@@ -124,7 +128,7 @@ export async function moCong(srv, tu = CONG) {
 
 function moTrinhDuyet(u) {
   if (process.env.NTV_KHONG_MO) return;
-  const [l, ...t] = process.platform === 'win32' ? ['rundll32.exe', 'url.dll,FileProtocolHandler', u] : process.platform === 'darwin' ? ['open', u] : ['xdg-open', u];
+  const [l, ...t] = process.platform === 'win32' ? ['rundll32.exe', 'url.dll,FileProtocolHandler', u] : ['xdg-open', u];
   spawn(l, t, { stdio: 'ignore', detached: true }).on('error', () => {}).unref();
 }
 
@@ -136,7 +140,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
   if (coSan) { console.log(`App đang mở sẵn tại ${u}`); moTrinhDuyet(u); process.exit(0); }
   await new Promise((r) => thu.close(r));
   const srv = taoServer();
-  srv.listen(cong, '127.0.0.1', () => { console.log(`\nNTV Render Video Game đang chạy tại ${u}\nGiữ cửa sổ này mở. Muốn tắt app thì đóng cửa sổ này.`); moTrinhDuyet(u); srv.hang.keTiep(); });
+  srv.listen(cong, '127.0.0.1', () => { console.log(`\nNTV Render Video Game đang chạy tại ${u}\nGiữ cửa sổ này mở. Muốn tắt app thì đóng cửa sổ này.`); moTrinhDuyet(u); if (existsSync(pythonMoiTruong()) && !mayVe()) thuMayVe().catch((e) => console.error('Thử card đồ họa lỗi:', e.message)).then(() => srv.kiemLai()).finally(() => srv.hang.keTiep()); else srv.hang.keTiep(); });
   let dangTat = false;
   for (const s of ['SIGINT', 'SIGTERM', 'SIGHUP', 'SIGBREAK']) process.on(s, async () => { if (dangTat) return; dangTat = true; srv.dangCai?.huy(); await srv.hang.tat(); process.exit(0); });
 }

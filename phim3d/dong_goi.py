@@ -1,0 +1,333 @@
+#!/usr/bin/env python3
+"""Đóng gói app thành NTVRenderVideoGame.zip rồi mở lại để kiểm tra.
+
+    python dong_goi.py [--ra <tệp .zip>]                    gói nhẹ, app tự tải phần còn thiếu
+    python dong_goi.py --bo_chay <thư mục> [--ra <tệp .zip>]  gói đầy đủ cho Windows, kèm Node, Python,
+                                                            Blender, ffmpeg do gop_bo_chay.py tạo ra
+
+Chỉ dùng thư viện chuẩn. Thoát 0 khi gói đạt, 1 khi có lỗi (không để lại gói hỏng).
+"""
+import argparse
+import os
+import posixpath
+import re
+import shutil
+import subprocess
+import sys
+import tempfile
+import time
+import zipfile
+from pathlib import Path
+
+TEN = "NTVRenderVideoGame"
+BAT = TEN + ".bat"
+THU_MUC = ["app", "nguon", "anh"]
+BAT_BUOC = [
+    BAT, "DOC_TRUOC.txt",
+    "app/server.mjs", "app/viec.mjs", "app/claude.mjs", "app/kho.mjs", "app/moi_truong.mjs",
+    "app/tien_trinh.mjs", "app/xem_thu.mjs", "app/chay_canh.py", "app/thu_eevee.py",
+    "app/HUONG_DAN_CLAUDE.md", "app/chay.sh",
+    "app/web/index.html", "app/web/app.js", "app/web/app.css", "app/web/logo.png",
+    "nguon/chung.py", "nguon/thu.py", "nguon/phim.py", "nguon/duong_rung.py",
+    "nguon/thanh_pho.py", "nguon/xe_song.py",
+    "anh/ho.png", "anh/te.png",
+]
+BO_CHAY_BAT_BUOC = ["bo_chay/node/node.exe", "bo_chay/python/python.exe", "bo_chay/ffmpeg/ffmpeg.exe"]
+BO_THU_MUC = {"du_an", "phim", "__pycache__", "node_modules", "cache", "tmp", "temp",
+              "tam", "test", "tests", "test-results", "coverage", "venv"}
+BO_DUOI = {".blend", ".pyc", ".pyo", ".log", ".tmp", ".bak", ".zip", ".mp4", ".part"}
+DUOI_CHU = {".py", ".mjs", ".cjs", ".js", ".json", ".html", ".css", ".txt", ".md", ".bat",
+            ".cmd", ".ps1", ".sh", ".svg", ".toml", ".yml", ".yaml", ".csv", ".vbs"}
+
+DUONG_DAN = re.compile(
+    rb"(?<![\w.%}])/(?:home|Users)/[A-Za-z0-9][\w.-]*/|(?<![\w.%}])/root/[\w.]|/tmp/claude"
+    rb"|(?<![A-Za-z])[A-Za-z]:(?:\\\\?|/)Users(?:\\\\?|/)[A-Za-z0-9]")
+THU_DIEN_TU = re.compile(rb"[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)*\.([A-Za-z]{2,24})\b")
+DUOI_KHONG_PHAI_THU = {b"png", b"jpg", b"jpeg", b"svg", b"webp", b"gif", b"js", b"mjs", b"css"}
+MA_BI_MAT = re.compile(
+    rb"sk-ant-[\w-]{8,}|\bsk-[A-Za-z0-9_-]{20,}|\bgh[pousr]_[A-Za-z0-9]{20,}|github_pat_\w{20,}"
+    rb"|\bAKIA[0-9A-Z]{16}\b|\bAIza[\w-]{35}|\bxox[abprs]-[\w-]{10,}|\bhf_[A-Za-z0-9]{30,}"
+    rb"|-----BEGIN [A-Z ]*PRIVATE KEY-----|\beyJ[\w-]{15,}\.eyJ[\w-]{15,}\.")
+NHAP_JS = re.compile(r"""(?:\bfrom\s*|\bimport\s*\(?\s*)["'](\.{1,2}/[^"'?#]+)["']""")
+NHAP_GOI = re.compile(r"""^[ \t]*(?:import\s*|(?:import|export)\b[\w\s{},*$]*?\bfrom\s*)["']([^"'./#][^"']*)["']""", re.M)
+TEP_WEB = re.compile(r"""\b(?:src|href)\s*=\s*["']([^"'?#]+)|\burl\(\s*["']?([^"')?#]+)""", re.I)
+# Thư mục ảnh thử trong mã nguồn: bản đóng gói dùng ./thu/ thay cho đường dẫn máy dựng.
+THU_MUC_THU = re.compile(rb"""(["'])/tmp/claude-[^"'\s]*?/([\w-]+)/?\1""")
+TEN_CAM = re.compile(r'[<>:"|?*\\\x00-\x1f]|[. ]$|^(?:con|prn|aux|nul|com\d|lpt\d)(?:\.|$)', re.I)
+
+
+class LoiDongGoi(Exception):
+    def __init__(self, cac_loi):
+        super().__init__("\n".join(cac_loi))
+        self.cac_loi = cac_loi
+
+
+def bi_bo(ten, la_thu_muc):
+    if ten.startswith(".") or ten.endswith("~") or ten in ("Thumbs.db", "desktop.ini"):
+        return True
+    if la_thu_muc:
+        return ten.lower() in BO_THU_MUC
+    return bool(re.search(r"\.blend\d*$", ten, re.I)) or Path(ten).suffix.lower() in BO_DUOI
+
+
+def gom_tep(goc):
+    """Trả về (các đường dẫn tương đối sẽ đóng gói, các mục bị bỏ)."""
+    lay, bo = [BAT, "DOC_TRUOC.txt"], []
+    for tm in THU_MUC:
+        for cha, con, tep in os.walk(goc / tm):
+            for t in sorted(con):
+                if bi_bo(t, True):
+                    bo.append((Path(cha) / t).relative_to(goc).as_posix() + "/")
+                elif (Path(cha) / t).is_symlink():
+                    raise LoiDongGoi([f"Không đóng gói liên kết: {Path(cha) / t}"])
+            con[:] = sorted(t for t in con if not bi_bo(t, True))
+            for t in sorted(tep):
+                p = Path(cha) / t
+                rel = p.relative_to(goc).as_posix()
+                if bi_bo(t, False):
+                    bo.append(rel)
+                elif p.is_symlink():
+                    raise LoiDongGoi([f"Không đóng gói liên kết: {rel}"])
+                else:
+                    lay.append(rel)
+    return lay, bo
+
+
+def gom_bo_chay(bo_chay):
+    """Các tệp của bộ chạy: {đường dẫn trong gói: tệp thật}. Giữ nguyên hết, chỉ bỏ bộ nhớ đệm Python."""
+    lay = {}
+    for cha, con, tep in os.walk(bo_chay):
+        con[:] = sorted(t for t in con if t != "__pycache__")
+        for t in sorted(tep):
+            p = Path(cha) / t
+            rel = "bo_chay/" + p.relative_to(bo_chay).as_posix()
+            if p.is_symlink():
+                raise LoiDongGoi([f"Không đóng gói liên kết: {rel}"])
+            lay[rel] = p
+    thieu = [t for t in BO_CHAY_BAT_BUOC if t not in lay or not lay[t].stat().st_size]
+    if thieu:
+        raise LoiDongGoi([f"Bộ chạy thiếu tệp: {t}" for t in thieu])
+    return lay
+
+
+def bo_chu_png(d):
+    """Bỏ phần chữ trong ảnh PNG: Blender ghi vào đó đường dẫn tệp trên máy dựng."""
+    if not d.startswith(b"\x89PNG\r\n\x1a\n"):
+        return d
+    ra, i = [d[:8]], 8
+    while i + 12 <= len(d):
+        het = i + 12 + int.from_bytes(d[i:i + 4], "big")
+        if d[i + 4:i + 8] not in (b"tEXt", b"zTXt", b"iTXt", b"eXIf"):
+            ra.append(d[i:het])
+        i = het
+    return b"".join(ra)
+
+
+def chuan_hoa(rel, du_lieu):
+    """Đưa xuống dòng về đúng hệ điều hành: .bat và tài liệu là CRLF, .sh là LF."""
+    duoi = Path(rel).suffix.lower()
+    if duoi in (".bat", ".cmd") or rel == "DOC_TRUOC.txt":
+        du_lieu = du_lieu.removeprefix(b"\xef\xbb\xbf")
+        du_lieu = du_lieu.replace(b"\r\n", b"\n").replace(b"\n", b"\r\n")
+        if rel == "DOC_TRUOC.txt":
+            du_lieu = b"\xef\xbb\xbf" + du_lieu  # Notepad đời cũ cần BOM để hiện đúng dấu
+    elif duoi == ".sh":
+        du_lieu = du_lieu.replace(b"\r\n", b"\n")
+    elif duoi == ".py":
+        du_lieu = THU_MUC_THU.sub(rb"\1./thu/\2/\1", du_lieu)
+    elif duoi == ".png":
+        du_lieu = bo_chu_png(du_lieu)
+    return du_lieu
+
+
+def ghi_goi(goc, dich, tep, bo_chay):
+    with zipfile.ZipFile(dich, "w", zipfile.ZIP_DEFLATED, compresslevel=9) as z:
+        for rel in tep:
+            p = goc / rel
+            tt = zipfile.ZipInfo(f"{TEN}/{rel}", max(time.localtime(p.stat().st_mtime)[:6], (1980, 1, 1, 0, 0, 0)))
+            tt.create_system = 3  # để quyền chạy của .sh được giữ lại
+            tt.external_attr = (0o100755 if rel.endswith(".sh") else 0o100644) << 16
+            tt.compress_type = zipfile.ZIP_DEFLATED
+            z.writestr(tt, chuan_hoa(rel, p.read_bytes()))
+        for rel, p in bo_chay.items():  # hơn 1 GB nên chỉ nén nhẹ cho nhanh
+            z.write(p, f"{TEN}/{rel}", zipfile.ZIP_DEFLATED, 9)
+
+
+def kiem_js(node, tep):
+    kq = subprocess.run([node, "--check", str(tep)], capture_output=True, text=True,
+                        encoding="utf-8", errors="replace")
+    if kq.returncode and tep.suffix == ".js":  # .js của trang web có thể là module
+        ban_sao = tep.with_name(tep.name + ".kiem.mjs")
+        shutil.copyfile(tep, ban_sao)
+        kq2 = subprocess.run([node, "--check", str(ban_sao)], capture_output=True, text=True,
+                             encoding="utf-8", errors="replace")
+        ban_sao.unlink()
+        if kq2.returncode == 0:
+            return None
+    if kq.returncode == 0:
+        return None
+    dong = [d for d in kq.stderr.splitlines() if d.strip()]
+    return next((d for d in dong if "Error" in d), dong[0] if dong else "không rõ lỗi")
+
+
+def kiem_goi(dich, bo_chay):
+    """Mở lại gói và kiểm từng tệp. Trả về (danh sách lỗi, số liệu)."""
+    goi_ngoai = {}
+    loi, dem = [], {"tep": 0, "bo_chay": 0, "py": 0, "js": 0}
+    node = shutil.which("node")
+    with zipfile.ZipFile(dich) as z, tempfile.TemporaryDirectory(prefix="ntv_goi_") as tam:
+        hong = z.testzip()
+        if hong:
+            return [f"Gói bị hỏng tại {hong}"], dem
+        co, co_chay = set(), set()
+        for tt in z.infolist():
+            if not tt.filename.startswith(TEN + "/") or ".." in tt.filename.split("/"):
+                loi.append(f"Tệp nằm ngoài thư mục {TEN}: {tt.filename}")
+                continue
+            rel = tt.filename[len(TEN) + 1:]
+            if rel.startswith("bo_chay/"):
+                co_chay.add(rel)  # phần mềm của bên khác, chỉ kiểm đủ tệp và tên
+                continue
+            co.add(rel)
+            if any(bi_bo(m, True) for m in rel.split("/")[:-1]) or bi_bo(rel.split("/")[-1], False):
+                loi.append(f"Tệp không được có trong gói: {rel}")
+            if rel.endswith(".sh") and not (tt.external_attr >> 16) & 0o111:
+                loi.append(f"Thiếu quyền chạy: {rel}")
+        dem["tep"], dem["bo_chay"] = len(co), len(co_chay)
+        loi += [f"Gói thiếu tệp: {t}" for t in bo_chay if t not in co_chay]
+        # Windows không phân biệt hoa thường và cấm một số tên.
+        thuong = {}
+        for rel in sorted(co | co_chay):
+            if any(TEN_CAM.search(m) for m in rel.split("/")):
+                loi.append(f"Tên tệp không dùng được trên Windows: {rel}")
+            if thuong.setdefault(rel.lower(), rel) != rel:
+                loi.append(f"Hai tệp trùng tên trên Windows: {thuong[rel.lower()]} và {rel}")
+        loi += [f"Gói thiếu tệp: {t}" for t in BAT_BUOC if t not in co]
+        z.extractall(tam, [f"{TEN}/{rel}" for rel in co])
+        for rel in sorted(co):
+            tep = Path(tam) / TEN / rel
+            d, duoi = tep.read_bytes(), tep.suffix.lower()
+
+            def bao(ten_loi, vi_tri):
+                dong = f" dòng {d.count(bytes([10]), 0, vi_tri) + 1}" if duoi in DUOI_CHU else ""
+                loi.append(f"{ten_loi}: {rel}{dong}")
+
+            # Không in nội dung khớp ra màn hình, vì nó có thể là bí mật.
+            for m in DUONG_DAN.finditer(d):
+                bao("Có đường dẫn riêng của máy", m.start())
+            if duoi in DUOI_CHU:
+                for m in MA_BI_MAT.finditer(d):
+                    bao("Có mã bí mật", m.start())
+                # Giấy phép phông phải giữ nguyên văn, kể cả thư của tác giả.
+                if tep.name != "OFL.txt":
+                    for m in THU_DIEN_TU.finditer(d):
+                        if m.group(1).lower() not in DUOI_KHONG_PHAI_THU:
+                            bao("Có địa chỉ thư điện tử", m.start())
+            if duoi in (".bat", ".cmd"):
+                if re.search(rb"(?<!\r)\n", d):
+                    loi.append(f"Xuống dòng chưa phải CRLF: {rel}")
+                # Mọi tệp mà .bat gọi tới phải có thật trong gói.
+                for m in re.finditer(rb"(?:app|nguon)[\\/][\w.\\/-]+\.(?:mjs|js|py|ps1|bat|cmd)\b", d):
+                    t = re.sub(r"[\\/]+", "/", m.group().decode())
+                    if t not in co:
+                        loi.append(f"{rel} gọi tới tệp không có: {t}")
+            if duoi == ".py":
+                dem["py"] += 1
+                try:
+                    compile(d, rel, "exec")
+                except (SyntaxError, ValueError) as e:
+                    loi.append(f"Lỗi cú pháp Python: {rel} dòng {getattr(e, 'lineno', '?')}: {e}")
+            if duoi in (".html", ".css"):
+                for m in TEP_WEB.finditer(d.decode("utf-8", "replace")):
+                    t = (m.group(1) or m.group(2)).strip()
+                    # Chỉ kiểm tệp tĩnh; đường dẫn không có đuôi là địa chỉ của máy chủ.
+                    if (re.match(r"[a-z][a-z0-9+.-]*:|//", t, re.I) or "${" in t
+                            or not re.search(r"\.(?:js|mjs|css|png|svg|ico|jpe?g|webp|woff2?)$", t, re.I)):
+                        continue
+                    if t.startswith("/"):
+                        ung = ["app/web" + t, t[1:], "app" + t]
+                    else:
+                        ung = [posixpath.join(posixpath.dirname(rel), t)]
+                    if not any(posixpath.normpath(u) in co for u in ung):
+                        loi.append(f"{rel} dùng tệp không có: {t}")
+            if duoi in (".mjs", ".js"):
+                if node:
+                    dem["js"] += 1
+                    e = kiem_js(node, tep)
+                    if e:
+                        loi.append(f"Lỗi cú pháp JavaScript: {rel}: {e}")
+                for m in NHAP_JS.finditer(d.decode("utf-8", "replace")):
+                    t = posixpath.normpath(posixpath.join(posixpath.dirname(rel), m.group(1)))
+                    if t not in co:
+                        loi.append(f"{rel} nhập tệp không có: {t}")
+                for m in NHAP_GOI.finditer(d.decode("utf-8", "replace")):
+                    if node and not m.group(1).startswith("node:"):
+                        goi_ngoai.setdefault(m.group(1), rel)
+    if goi_ngoai:  # gói không kèm node_modules, nên chỉ được nhập mô-đun có sẵn của Node
+        kq = subprocess.run([node, "-p", "require('module').builtinModules.join()"],
+                            capture_output=True, text=True, encoding="utf-8")
+        san = set(kq.stdout.strip().split(","))
+        loi += [f"{rel} cần gói npm không có trong app: {t}"
+                for t, rel in goi_ngoai.items() if t not in san]
+    dem["node"] = bool(node)
+    return list(dict.fromkeys(loi)), dem
+
+
+def dong_goi(goc, ra, bo_chay=None):
+    thieu = [t for t in BAT_BUOC if not (goc / t).is_file()]
+    thieu += [f"{t} (tệp rỗng)" for t in BAT_BUOC if (goc / t).is_file() and not (goc / t).stat().st_size]
+    if thieu:
+        raise LoiDongGoi([f"Thiếu tệp bắt buộc: {t}" for t in thieu])
+    tep, bo = gom_tep(goc)
+    chay = gom_bo_chay(bo_chay) if bo_chay else {}
+    ra.parent.mkdir(parents=True, exist_ok=True)
+    tam = ra.with_name(ra.name + ".part")
+    try:
+        ghi_goi(goc, tam, tep, chay)
+        loi, dem = kiem_goi(tam, chay)
+        if loi:
+            raise LoiDongGoi(loi)
+        os.replace(tam, ra)
+    finally:
+        tam.unlink(missing_ok=True)
+    return bo, dem
+
+
+def main():
+    for luong in (sys.stdout, sys.stderr):
+        luong.reconfigure(encoding="utf-8", errors="replace")
+    ts = argparse.ArgumentParser(description="Đóng gói NTV Render Video Game")
+    ts.add_argument("--goc", type=Path, default=Path(__file__).resolve().parent)
+    ts.add_argument("--ra", type=Path, help="tệp .zip tạo ra")
+    ts.add_argument("--bo_chay", type=Path, help="thư mục bo_chay của Windows, để làm gói đầy đủ")
+    a = ts.parse_args()
+    goc = a.goc.resolve()
+    ra = (a.ra or goc / (f"{TEN}-day-du.zip" if a.bo_chay else f"{TEN}.zip")).resolve()
+    try:
+        bo, dem = dong_goi(goc, ra, a.bo_chay and a.bo_chay.resolve())
+    except LoiDongGoi as e:
+        print(f"KHÔNG ĐÓNG GÓI ĐƯỢC, có {len(e.cac_loi)} lỗi:", file=sys.stderr)
+        for d in e.cac_loi:
+            print("  - " + d, file=sys.stderr)
+        if ra.is_file():
+            print(f"Lưu ý: {ra} là gói cũ từ lần trước.", file=sys.stderr)
+        return 1
+    except OSError as e:
+        print(f"KHÔNG ĐÓNG GÓI ĐƯỢC, lỗi đọc hoặc ghi tệp: {e}\n"
+              "Nếu gói cũ đang mở, hãy đóng nó rồi chạy lại.", file=sys.stderr)
+        return 1
+    except KeyboardInterrupt:
+        print("Đã dừng, chưa tạo gói mới.", file=sys.stderr)
+        return 1
+    for d in bo:
+        print("Bỏ qua: " + d)
+    if not dem["node"]:
+        print("CẢNH BÁO: máy này không có Node nên chưa kiểm cú pháp JavaScript.")
+    print(f"Đạt: {dem['tep']} tệp, đã kiểm {dem['py']} tệp Python và {dem['js']} tệp JavaScript.")
+    print(f"Bộ chạy kèm theo: {dem['bo_chay']} tệp." if a.bo_chay else "Gói nhẹ, không kèm bộ chạy.")
+    print(f"Gói: {ra} ({ra.stat().st_size / 1e6:.1f} MB)")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

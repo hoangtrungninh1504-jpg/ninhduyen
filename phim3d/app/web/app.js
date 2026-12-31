@@ -107,9 +107,10 @@ async function sangWav(tep) {
 /* ── Gửi yêu cầu ── */
 const thoiGian = (s) => (s < 60 ? `${Math.max(1, Math.round(s))} giây` : s < 3600 ? `${Math.round(s / 60)} phút` : `${Math.floor(s / 3600)} giờ ${Math.round((s % 3600) / 60)} phút`);
 const veDai = () => {
-  const d = +$('#dai').value, cl = $('[name=chat_luong]:checked').value, x = TT.viec.find((v) => v.chat_luong === cl && v.giay_khung);
+  const d = +$('#dai').value, cl = $('[name=chat_luong]:checked').value, nang = (m) => KHO.chat_luong[m].rong * KHO.chat_luong[m].cao * KHO.chat_luong[m].mau,
+    x = TT.viec.find((v) => v.chat_luong === cl && v.giay_khung), y = x ?? TT.viec.find((v) => v.giay_khung && KHO?.chat_luong[v.chat_luong]);
   $('#dai-chu').textContent = `${d} giây`;
-  $('#nhac-dai').textContent = `${d * 24} khung hình. ${x ? `Theo phim gần nhất trên máy này, dựng mất khoảng ${thoiGian(d * 24 * x.giay_khung)}.` : 'Nên làm bản nháp trước, ưng rồi hãy xuất bản đẹp.'}`;
+  $('#nhac-dai').textContent = `${d * 24} khung hình. ${x ? `Theo phim gần nhất trên máy này, dựng mất khoảng ${thoiGian(d * 24 * x.giay_khung)}.` : y ? `Ước chừng tối đa ${thoiGian(d * 24 * y.giay_khung * Math.max(1, nang(cl) / nang(y.chat_luong)))} trên máy này.` : ''} ${cl === 'nhap' ? 'Bản nháp hình nhỏ để duyệt, ưng rồi xuất 1080p, 2K hoặc 4K từ Thư viện.' : 'Nên làm bản nháp trước, ưng rồi mới xuất độ phân giải này.'}`;
 };
 $('#dai').oninput = veDai; for (const r of $$('[name=chat_luong]')) r.onchange = veDai;
 $('#prompt').onkeydown = (e) => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) $('#form').requestSubmit(); };
@@ -138,7 +139,7 @@ const sua = (v) => {
   const t = el('textarea', { rows: 4, maxlength: 4000, 'aria-labelledby': 'hop-ten', placeholder: 'Ví dụ: cho Hổ gầm to hơn, máy quay lại gần mặt lúc cuối.' });
   hop('Muốn sửa điều gì?', [t, el('p', { class: 'nho' }, 'Claude sửa tiếp từ cảnh này. Phim cũ vẫn được giữ.')], 'Sửa cảnh', async () => { await goi(`/api/viec/${v.id}/sua`, { yeu_cau: t.value }); $('#hop-xem').close(); location.hash = 'tao'; });
 };
-const banDep = (v) => lam(async () => { await goi(`/api/viec/${v.id}/ban-dep`, {}); $('#hop-xem').close(); location.hash = 'tao'; bao('Đang xuất bản đẹp, bản nháp vẫn được giữ.'); });
+const banDep = (v, cl) => lam(async () => { await goi(`/api/viec/${v.id}/ban-dep`, { chat_luong: cl }); $('#hop-xem').close(); location.hash = 'tao'; bao(`Đang xuất bản ${KHO.chat_luong[cl].ten}, bản cũ vẫn được giữ.`); });
 
 /* ── Xem phim, xem kịch bản ── */
 $('#hop-xem').addEventListener('close', () => $('#xem').replaceChildren());
@@ -149,7 +150,7 @@ async function xemKichBan(v) {
   if (!$('#hop-xem').open) $('#hop-xem').showModal();
 }
 const dauHop = (t) => el('div', { class: 'dau-hop' }, el('h2', { id: 'xem-ten' }, t), el('button', { type: 'button', class: 'nut tron', 'aria-label': 'Đóng', onclick: () => $('#hop-xem').close() }, ic('x')));
-const nutPhim = (v) => [el('a', { class: 'nut', href: `/api/viec/${v.id}/tai`, download: '' }, ic('luu'), 'Tải về'), nut('Sửa cảnh này', () => sua(v)), v.chat_luong !== 'dep' && nut('Xuất bản đẹp', () => banDep(v)), nut('Kịch bản', () => xemKichBan(v)), nut('Đổi tên', () => doiTen(v)), nut('Xóa', () => xoa(v), 'xoa')];
+const nutPhim = (v) => [el('a', { class: 'nut', href: `/api/viec/${v.id}/tai`, download: '' }, ic('luu'), 'Tải về'), nut('Sửa cảnh này', () => sua(v)), ...Object.entries(KHO.chat_luong).filter(([, c]) => c.cao >= 1080 && c.cao > (KHO.chat_luong[v.chat_luong]?.cao ?? 0)).map(([m, c]) => nut(`Xuất ${c.ten}`, () => banDep(v, m))), nut('Kịch bản', () => xemKichBan(v)), nut('Đổi tên', () => doiTen(v)), nut('Xóa', () => xoa(v), 'xoa')];
 function xemPhim(v) {
   $('#xem').replaceChildren(dauHop(v.tieu_de), el('video', { src: `/api/viec/${v.id}/phim`, controls: true, autoplay: true, playsinline: true, poster: `/api/viec/${v.id}/bia` }), v.ghi_chu ? el('p', { class: 'doan-chu' }, v.ghi_chu) : '', el('div', { class: 'nut-ds' }, nutPhim(v)));
   $('#hop-xem').showModal();
@@ -196,6 +197,7 @@ function veCai() {
   const t = c.tien_do;
   $('#cai-tien-do').replaceChildren(...(c.chay && t ? [el('p', { class: 'buoc' }, t.phan ? `${t.buoc}: ${Math.round(t.phan * 100)}%` : t.buoc), thanh(t.phan ?? null, t.buoc), t.chu ? el('p', { class: 'nho' }, t.chu) : ''] : c.loi ? [el('p', { class: 'loi doan-chu' }, c.loi)] : []));
   $('#muc').replaceChildren(...(m?.muc ?? []).map((x) => el('li', {}, el('span', { class: `dau-muc${x.tot ? ' tot' : ''}` }, ic(x.tot ? 'dung' : 'than')), el('div', { class: 'than' }, el('b', {}, x.ten, el('span', { class: 'an' }, x.tot ? ', đã xong' : ', cần làm')), el('p', { class: 'mo' }, x.chu),
+    x.nut && nut(x.nut.chu, () => lam(async () => { await goi(`/api/claude/${x.nut.viec}`, {}); bao('Làm theo cửa sổ vừa mở, xong thì bấm Kiểm tra lại.'); })),
     x.cachLam && [el('p', {}, x.cachLam.buoc), x.cachLam.lenh && el('div', { class: 'lenh' }, el('code', { tabindex: 0 }, x.cachLam.lenh), nut('Chép', async () => { try { await navigator.clipboard.writeText(x.cachLam.lenh); bao('Đã chép lệnh.'); } catch { bao('Không chép được, hãy bôi đen lệnh rồi chép.'); } })), x.cachLam.link && el('a', { href: x.cachLam.link, target: '_blank', rel: 'noreferrer' }, 'Mở trang tải')]))));
 }
 function ve() {

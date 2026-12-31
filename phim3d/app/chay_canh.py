@@ -112,9 +112,7 @@ def main(a):
         if not (math.isfinite(t) and 0 <= t <= giay):
             raise LoiCanh(f'Giây xem thử phải từ 0 đến {giay:g}')
         p = nap(tep, giay)
-        with open(tep, encoding='utf-8') as f:
-            pho = "Phim('pho'" in f.read().replace('"', "'")
-        for s in nhac(p, 220 if pho else 595):
+        for s in nhac(p, 595):
             print('CẢNH BÁO:', s, flush=True)
         p.anh(os.path.join(d, 'xem_thu.png'), t=min(t, giay - 1 / 24), rong=640, cao=360, mau=8)
         bao(buoc='xong')

@@ -1,5 +1,6 @@
 // Kiểm tra và cài những thứ app cần: Node, Claude Code, Python 3.13, bpy cùng thư viện, ffmpeg, kiểu dựng hình.
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { spawn } from 'node:child_process';
 import { homedir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -11,11 +12,15 @@ export const PHIM3D = path.dirname(APP);
 export const DU_AN = process.env.NTV_DU_AN || path.join(PHIM3D, 'du_an');
 export const MOI_TRUONG = process.env.NTV_MOI_TRUONG || path.join(PHIM3D, '.moi_truong');
 const WIN = process.platform === 'win32';
+// Bản đóng gói có sẵn Python, bpy, ffmpeg trong bo_chay/ nên người dùng không phải cài gì.
+const BO_CHAY = process.env.NTV_BO_CHAY || path.join(PHIM3D, 'bo_chay');
+const PY_KEM = path.join(BO_CHAY, 'python', ...(WIN ? ['python.exe'] : ['bin', 'python3']));
+const FF_KEM = path.join(BO_CHAY, 'ffmpeg');
 const CONG_CU = path.join(MOI_TRUONG, 'cong_cu');
 const TEP_MAY_VE = path.join(MOI_TRUONG, 'may_ve.json');
 export const GOI = ['bpy==5.3.1', 'numpy', 'scipy', 'scikit-image', 'pillow'];
 
-export const pythonMoiTruong = () => process.env.NTV_PYTHON || (WIN ? path.join(MOI_TRUONG, 'Scripts', 'python.exe') : path.join(MOI_TRUONG, 'bin', 'python'));
+export const pythonMoiTruong = () => process.env.NTV_PYTHON || (existsSync(PY_KEM) ? PY_KEM : WIN ? path.join(MOI_TRUONG, 'Scripts', 'python.exe') : path.join(MOI_TRUONG, 'bin', 'python'));
 
 export function mayVe() {
   if (['EEVEE', 'CYCLES'].includes(process.env.PHIM_MAY_VE)) return process.env.PHIM_MAY_VE;
@@ -34,7 +39,7 @@ export function themPath(env, ...thuMuc) {
 /** Môi trường cho Python dựng hình. PYTHONHASHSEED cố định: phim.py dùng hash(tên) cho nhịp xóc của xe,
  *  để ngẫu nhiên thì render tiếp sau khi gián đoạn sẽ bị giật ở chỗ nối. */
 export function envDung() {
-  const e = themPath(process.env, ...(existsSync(CONG_CU) ? [CONG_CU] : []));
+  const e = themPath(process.env, ...[FF_KEM, CONG_CU].filter((d) => existsSync(d)));
   for (const k of ['PYTHONPATH', 'PYTHONHOME', 'PYTHONSTARTUP']) delete e[k];
   return { ...e, PHIM_MAY_VE: mayVe() ?? 'CYCLES', PYTHONUTF8: '1', PYTHONIOENCODING: 'utf-8', PYTHONUNBUFFERED: '1', PYTHONHASHSEED: '0', PYTHONDONTWRITEBYTECODE: '1' };
 }
@@ -50,7 +55,7 @@ async function timPython() {
   const nha = homedir(), la = process.env.LOCALAPPDATA, pf = process.env.ProgramFiles;
   const ung = WIN
     ? [['py', '-3.13'], ...[la && path.join(la, 'Programs', 'Python', 'Python313', 'python.exe'), pf && path.join(pf, 'Python313', 'python.exe')].filter((f) => f && existsSync(f)).map((f) => [f]), ['python3.13'], ['python']]
-    : [['python3.13'], ['/opt/homebrew/bin/python3.13'], ['/usr/local/bin/python3.13'], ['/Library/Frameworks/Python.framework/Versions/3.13/bin/python3.13'], [path.join(nha, '.local', 'bin', 'python3.13')], ['python3']];
+    : [['python3.13'], ['/usr/local/bin/python3.13'], [path.join(nha, '.local', 'bin', 'python3.13')], ['python3']];
   for (const [lenh, ...truoc] of ung) {
     const r = await hoi(lenh, [...truoc, '-c', 'import sys;print("PY",*sys.version_info[:3])']);
     const m = r.ma === 0 && r.ra.match(/PY (\d+) (\d+) (\d+)/);
@@ -64,7 +69,7 @@ const KIEM_GOI = 'import importlib.metadata as m\nfor g in ("bpy","numpy","scipy
 async function kiemClaude() {
   const c = timClaude();
   const caiDat = { ten: 'Claude Code', ma: 'claude' };
-  if (!c) return { ...caiDat, tot: false, chu: 'Chưa thấy Claude Code trên máy này.', cachLam: WIN
+  if (!c) return { ...caiDat, tot: false, nut: { viec: 'cai', chu: 'Cài Claude Code' }, chu: 'Chưa thấy Claude Code trên máy này.', cachLam: WIN
     ? { buoc: 'Mở PowerShell (bấm phím Windows, gõ PowerShell, Enter), dán lệnh dưới rồi Enter. Cài xong gõ claude để đăng nhập, sau đó bấm Kiểm tra lại.', lenh: 'irm https://claude.ai/install.ps1 | iex' }
     : { buoc: 'Mở Terminal, dán lệnh dưới rồi Enter. Cài xong gõ claude để đăng nhập, sau đó bấm Kiểm tra lại.', lenh: 'curl -fsSL https://claude.ai/install.sh | bash' } };
   const v = await hoi(c.lenh, [...c.truoc, '--version'], { env: envClaude() });
@@ -73,7 +78,7 @@ async function kiemClaude() {
   const s = await hoi(c.lenh, [...c.truoc, 'auth', 'status'], { env: envClaude() });
   let vao = null;
   try { vao = JSON.parse(s.ra.slice(s.ra.indexOf('{'), s.ra.lastIndexOf('}') + 1)).loggedIn; } catch { /* bản cũ không có lệnh này */ }
-  if (vao === false) return { ...caiDat, tot: false, chu: `Đã cài bản ${ban} nhưng chưa đăng nhập.`, cachLam: { buoc: 'Mở cửa sổ lệnh, chạy lệnh dưới, đăng nhập trên trang web vừa mở, rồi quay lại bấm Kiểm tra lại.', lenh: 'claude auth login' } };
+  if (vao === false) return { ...caiDat, tot: false, nut: { viec: 'dang-nhap', chu: 'Đăng nhập Claude' }, chu: `Đã cài bản ${ban} nhưng chưa đăng nhập.`, cachLam: { buoc: 'Mở cửa sổ lệnh, chạy lệnh dưới, đăng nhập trên trang web vừa mở, rồi quay lại bấm Kiểm tra lại.', lenh: 'claude auth login' } };
   return { ...caiDat, tot: true, chu: vao ? `Bản ${ban}, đã đăng nhập.` : `Bản ${ban}. Bản này không cho kiểm tra đăng nhập; nếu chưa đăng nhập app sẽ báo khi làm phim.` };
 }
 
@@ -94,7 +99,7 @@ export async function kiemTra() {
     { ma: 'node', ten: 'Node.js', tot: Number(node.split('.')[0]) >= 18, chu: `Bản ${node}.` },
     claude,
     python ? { ma: 'python', ten: 'Python 3.13', tot: true, chu: python.ban === '3.13' ? 'Đã có trong bộ dựng hình.' : `Bản ${python.ban}.` }
-      : { ma: 'python', ten: 'Python 3.13', tot: false, tuCai: WIN, chu: 'Chưa có đúng bản 3.13. Bộ dựng hình chỉ chạy với bản này.', cachLam: { buoc: WIN ? 'Bấm Cài đặt để app tự cài bằng winget. Không được thì tải bản 3.13 tại python.org.' : 'Cài Python 3.13 từ python.org hoặc bằng lệnh dưới, rồi bấm Kiểm tra lại.', lenh: WIN ? 'winget install -e --id Python.Python.3.13' : process.platform === 'darwin' ? 'brew install python@3.13' : 'sudo apt install python3.13 python3.13-venv', link: 'https://www.python.org/downloads/' } },
+      : { ma: 'python', ten: 'Python 3.13', tot: false, tuCai: WIN, chu: 'Chưa có đúng bản 3.13. Bộ dựng hình chỉ chạy với bản này.', cachLam: { buoc: WIN ? 'Bấm Cài đặt để app tự cài bằng winget. Không được thì tải bản 3.13 tại python.org.' : 'Cài Python 3.13 từ python.org hoặc bằng lệnh dưới, rồi bấm Kiểm tra lại.', lenh: WIN ? 'winget install -e --id Python.Python.3.13' : 'sudo apt install python3.13 python3.13-venv', link: 'https://www.python.org/downloads/' } },
     { ma: 'goi', ten: 'Bộ dựng hình Blender', tot: thieu.length === 0, tuCai: true, chu: thieu.length === 0 ? `Blender ${co.bpy} và các thư viện đã sẵn sàng.` : existsSync(py) ? `Còn thiếu: ${thieu.map((g) => g.split('==')[0]).join(', ')}. Bấm Cài đặt để tải thêm.` : 'Chưa cài. Bấm Cài đặt để tải, khoảng 250 đến 450 MB, chỉ một lần.' },
     { ma: 'ffmpeg', ten: 'Ghép video (ffmpeg)', tot: !!ff, tuCai: true, chu: ff ? 'Đã sẵn sàng.' : 'Chưa có. Bấm Cài đặt để app tải bản dùng riêng.' },
     { ma: 'may_ve', ten: 'Kiểu dựng hình', tot: !!may, tuCai: true, chu: may === 'EEVEE' ? 'Đang dùng EEVEE: dựng bằng card đồ họa, nhanh.' : may === 'CYCLES' ? 'Đang dùng CYCLES: dựng bằng bộ xử lý (CPU), chậm hơn EEVEE nhưng máy nào cũng chạy.' : 'Chưa thử card đồ họa. Bấm Cài đặt để app thử một lần.' },
@@ -110,6 +115,7 @@ export async function caiDat(bao, giuViec) {
   };
   const loi = (chu, kq) => new Error(chu + (kq?.duoi?.length ? `\nChi tiết: ${kq.duoi.slice(-4).join(' | ')}` : kq?.loi ? `\nChi tiết: ${kq.loi}` : ''));
   const py = pythonMoiTruong();
+  mkdirSync(MOI_TRUONG, { recursive: true });
   bao({ buoc: 'Tìm Python 3.13', phan: null });
   if (!existsSync(py) || (await hoi(py, ['-c', 'import sys;sys.exit(sys.version_info[:2]!=(3,13))'])).ma !== 0) {
     let p = await timPython();
@@ -137,8 +143,10 @@ export async function caiDat(bao, giuViec) {
     });
     if (r.ma !== 0) throw loi('Tải thư viện không thành công. Kiểm tra mạng và dung lượng đĩa (cần khoảng 3 GB) rồi bấm Cài đặt lại.', r);
   };
-  bao({ buoc: 'Cài bộ dựng hình Blender', chu: 'Bước này lâu nhất, khoảng 250 đến 450 MB.', phan: null });
-  await pip('Cài bộ dựng hình Blender', GOI);
+  const duGoi = (await hoi(py, ['-c', KIEM_GOI], { env: envDung(), hanGiay: 60 })).ra, thieu = GOI.some((g) => { const [t, b] = g.split('=='); return !new RegExp(`^GOI ${t} ${b ?? '\\d'}`, 'm').test(duGoi); });
+  if (thieu) bao({ buoc: 'Cài bộ dựng hình Blender', chu: 'Bước này lâu nhất, khoảng 250 đến 450 MB.', phan: null });
+  if (thieu) await pip('Cài bộ dựng hình Blender', GOI);
+  bao({ buoc: 'Mở thử bộ dựng hình', phan: null });
   const thu = await goi(py, ['-c', 'import bpy;print("BPY_DUOC")'], { env: envDung(), hanGiay: 180 });
   if (thu.ma !== 0) throw loi(WIN ? 'Đã tải Blender nhưng không mở được. Thường do thiếu Microsoft Visual C++ Redistributable: tải tại https://aka.ms/vs/17/release/vc_redist.x64.exe, cài xong bấm Cài đặt lại.' : 'Đã tải Blender nhưng không mở được.', thu);
   if (!(await coFfmpeg())) {
@@ -162,7 +170,26 @@ export async function thuMayVe(goi = (l, t, c) => chay(l, t, c).xong) {
   let duoc = false;
   const r = await goi(pythonMoiTruong(), [path.join(APP, 'thu_eevee.py'), anh], { env: { ...envDung(), PHIM_MAY_VE: 'EEVEE' }, hanGiay: 240, dong: (d) => { if (d.trim() === 'EEVEE_DUOC') duoc = true; } });
   rmSync(anh, { force: true });
+  mkdirSync(MOI_TRUONG, { recursive: true });
   const may = duoc && r.ma === 0 ? 'EEVEE' : 'CYCLES';
   writeFileSync(TEP_MAY_VE, JSON.stringify({ may, luc: new Date().toISOString() }));
   return may;
+}
+
+/** Mở một cửa sổ lệnh thật để người dùng thấy và tự làm: cài bằng bộ cài chính thức, hoặc đăng nhập trong trình duyệt. */
+export function moCuaSoClaude(viec) {
+  let lenh;
+  if (viec === 'cai') lenh = WIN ? ['powershell.exe', '-NoProfile', '-ExecutionPolicy', 'Bypass', '-NoExit', '-Command', 'irm https://claude.ai/install.ps1 | iex'] : ['bash', '-c', 'curl -fsSL https://claude.ai/install.sh | bash; echo; read -p "Xong. Nhấn Enter để đóng."'];
+  else {
+    const c = timClaude();
+    if (!c) throw new Error('Chưa cài Claude Code.');
+    lenh = [c.lenh, ...c.truoc, 'auth', 'login'];
+  }
+  // detached trên Windows cho tiến trình một cửa sổ lệnh riêng.
+  const [l, ...ts] = WIN ? lenh : ['x-terminal-emulator', '-e', ...lenh];
+  return new Promise((xong, hong) => {
+    const con = spawn(l, ts, { cwd: homedir(), env: envClaude(), detached: true, stdio: 'ignore', windowsHide: false });
+    con.once('error', () => hong(new Error('Không mở được cửa sổ lệnh. Hãy làm theo lệnh ghi bên dưới.')));
+    con.once('spawn', () => { con.unref(); xong(); });
+  });
 }

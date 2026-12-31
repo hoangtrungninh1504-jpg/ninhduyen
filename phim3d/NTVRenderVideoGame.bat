@@ -4,6 +4,7 @@ cd /d "%~dp0"
 title NTV Render Video Game
 
 rem Khong can quyen quan tri. App chi chay tren may nay.
+if exist "%~dp0bo_chay\node\node.exe" goto kem
 where node >nul 2>nul
 if not errorlevel 1 goto conode
 if exist "%ProgramFiles%\nodejs\node.exe" goto duongdan
@@ -11,6 +12,10 @@ echo Chua co Node.js, dang cai bang winget...
 winget install -e --id OpenJS.NodeJS.LTS --accept-source-agreements --accept-package-agreements
 if exist "%ProgramFiles%\nodejs\node.exe" goto duongdan
 goto nonode
+
+:kem
+set "PATH=%~dp0bo_chay\node;%PATH%"
+goto conode
 
 :duongdan
 set "PATH=%ProgramFiles%\nodejs;%PATH%"
