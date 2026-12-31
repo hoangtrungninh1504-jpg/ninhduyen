@@ -23,3 +23,13 @@ test('da theo xương trùng Blender, chân không trượt, xương không giã
     if (t.startsWith('xuyen_')) assert.ok(v < .02, `${t} ${v}`);
   }
 });
+
+test('mọi tên nhân vật, động tác, cảm xúc, điệu nhảy trong DIEN_VIEN.md đều có thật', can, async () => {
+  const r = await chay(path.join(T, 'kiem_tai_lieu_dv.py')); assert.equal(r.ma, 0, r.loi.slice(-1500));
+  const k = JSON.parse(r.ra.trim().split('\n').at(-1)); assert.deepEqual(k.loi, []); assert.ok(k.so['nhân vật mã'] + k.so['nhân vật tên'] > 100); assert.ok(k.so['động tác'] >= 30);
+});
+
+for (const phan of ['mau', 'chung', 'tep']) test(`diễn viên ghép: ${{ mau: 'đủ loại thân đi và diễn', chung: 'nhảy theo nhạc, đội hình, làm chung', tep: 'tệp động tác 33 khớp, tệp hỏng báo rõ' }[phan]}`, can, async () => {
+  const d = mkdtempSync(path.join(tmpdir(), 'ntv ghep ')), r = await chay(path.join(T, 'kiem_ghep.py'), phan, d); rmSync(d, { recursive: true, force: true });
+  assert.equal(r.ma, 0, r.loi.slice(-1500)); assert.deepEqual(JSON.parse(r.ra.trim().split('\n').at(-1)).loi, []);
+});

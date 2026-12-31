@@ -31,6 +31,10 @@ def tim(ma):
         if k in (_khoa(a), _khoa(ten)): return a, m, ct, ten
 
 
+def _cam(t, ct):
+    v = {**ct, **(ct.get('gia_tri') or {})} if isinstance(ct, dict) else {}; t.cam = {b: v.get(k) for b, k in (('T', 'cam_trai'), ('P', 'cam_phai'))}; return t      # đang cầm gì
+
+
 def dung(ma, col):
     """-> (thân đã nặn, tên, mã gốc)."""
     d = _kho()
@@ -43,13 +47,13 @@ def dung(ma, col):
         if goc: m = goc[1]; g0 = m.MAU[goc[0]]; ct = {**g0, **co} if m is nguoi else {**g0, **{k: v for k, v in co.items() if k != 'gia_tri'}, 'gia_tri': {**(g0.get('gia_tri') or {}), **(co.get('gia_tri') or {})}}
         else: m = nguoi if loai in (None, 'nguoi') else con_vat if loai in _loai('tuy_chon_con_vat.json') else may_moc if loai in _loai('tuy_chon_may_moc.json') else None; ct = co
         if m is None: raise ValueError(f"không có loại nhân vật '{loai}'; có: nguoi, {', '.join(_loai('tuy_chon_con_vat.json') + _loai('tuy_chon_may_moc.json'))}")
-        ten = str(ct.get('ten') or 'Nhân vật mới')[:40]; k = _khoa(ct.get('ma') or ten) or 'nv_moi'; ct = {**ct, 'ma': k}; return nv_ghep.Ghep(kho_dem.nhan_vat(m.__name__, ct, col), k), ten, k
+        ten = str(ct.get('ten') or 'Nhân vật mới')[:40]; k = _khoa(ct.get('ma') or ten) or 'nv_moi'; ct = {**ct, 'ma': k}; return _cam(nv_ghep.Ghep(kho_dem.nhan_vat(m.__name__, ct, col), k), ct), ten, k
     g = tim(ma)
     if not g:
         import difflib; co = {_khoa(x): x for a, (_, _, t) in _ghep().items() for x in (a, t)}; co.update({k: k for k in d}); q = difflib.get_close_matches(_khoa(ma), co, 4, .45)
         raise ValueError(f"không có nhân vật '{ma}'" + (f", gần giống: {', '.join(co[x] for x in q)}" if q else ''))
     a, m, ct, ten = g; import nv_ghep
-    import kho_dem; return nv_ghep.Ghep(kho_dem.nhan_vat(m.__name__, ct, col), _khoa(a)), ten, _khoa(a)
+    import kho_dem; return _cam(nv_ghep.Ghep(kho_dem.nhan_vat(m.__name__, ct, col), _khoa(a)), ct), ten, _khoa(a)
 
 
 def them(phim, ma, s, ngang, quay, co, ten):

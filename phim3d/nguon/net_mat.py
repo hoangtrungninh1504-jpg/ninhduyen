@@ -41,6 +41,13 @@ NET = {
 CU = {'cuoi': 'cuoi'}
 
 
+def _cam_xuc_than(k):
+    import cam_xuc_than as C
+    if k not in C.CAM_XUC: return None
+    c = C.CAM_XUC[k]; n = c['nut']; g = lambda t: float(n.get(t, 0)); q = dict(cuoi=max(g('cuoi'), 0), buon=max(g('buon'), max(-g('cuoi'), 0)), may=g('may'), mi=g('nham_mat'), cau=-.7*g('buon')+max(-g('may'), 0)*.8); f = _hai(q); f.update(mo=g('ham'), tron=g('tron'), nhin_x=g('nhin_x'), nhin_z=g('nhin_z'))
+    t = c['than']; than = A(t.get('hong', (0, 0, 0)), float)+A(t.get('lung', (0, 0, 0)), float)+A(t.get('nguc', (0, 0, 0)), float); return f, dict(lung=than, dau=A(t.get('dau', (0, 0, 0)), float))
+
+
 def mat_cua(ten):
     """Tên cảm xúc, hoặc dict trộn {'vui': .6, 'ngac_nhien': .5}, hoặc kênh riêng {'may_T': 1} -> (mặt, dáng)."""
     import difflib
@@ -55,5 +62,8 @@ def mat_cua(ten):
             for a, b in NET[k][1].items(): d[a] = d.get(a, 0)+A(b, float)*v
         elif all(q in KENH_MAT for q in _hai({k: 0})):
             for a, b in _hai({k: v}).items(): m[a] += b
+        elif (cx := _cam_xuc_than(k)):      # tên cảm xúc của bộ diễn cả người
+            for a, b in cx[0].items(): m[a] += b*v
+            for a, b in cx[1].items(): d[a] = d.get(a, 0)+A(b, float)*v
         else: g = difflib.get_close_matches(str(k), [*NET, *KENH_MAT], 4, .4); raise ValueError(f"không có nét mặt '{k}'" + (f", gần giống: {', '.join(g)}" if g else f"; có: {', '.join(NET)}"))
     return {k: float(np.clip(v, -1, 1.15)) for k, v in m.items()}, d

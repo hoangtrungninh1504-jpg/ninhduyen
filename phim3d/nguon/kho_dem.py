@@ -203,7 +203,7 @@ def _ten_trung(truoc):
             if x.name not in cu and re.search(r'\.\d{3,}$', x.name) and x.name.rsplit('.', 1)[0] in cu: return x.name
 
 
-def lay(mon, mo_dun, col, dung_moi, the_gioi=False, them=''):
+def lay(mon, mo_dun, col, dung_moi, the_gioi=False, them='', ten_rieng=('objects', 'collections', 'meshes', 'materials')):
     """dung_moi() -> (thông tin ghi được bằng json, [vật thể trả về]). Trả về đúng hai thứ đó, từ kho hoặc dựng mới.
     them: chuỗi quyết định thêm hình dáng món (công thức của món tự tạo), nằm trong khoá cùng mã nguồn."""
     if tat(): return dung_moi()
@@ -217,7 +217,7 @@ def lay(mon, mo_dun, col, dung_moi, the_gioi=False, them=''):
         _bao(f'không nạp được {mon}, dựng lại bằng mã ({type(e).__name__}: {e})')
         try: f and os.remove(f)      # để bản dựng lại được cất thay, không thì lần nào cũng chậm
         except OSError: pass
-    tru, vat_tru = set(col.children), set(col.objects); truoc = {k: {x.name for x in getattr(bpy.data, k)} for k in ('objects', 'collections', 'meshes', 'materials')}
+    tru, vat_tru = set(col.children), set(col.objects); truoc = {k: {x.name for x in getattr(bpy.data, k)} for k in ten_rieng}
     tin, goc = dung_moi(); tam = None
     try:
         if _khoa(mo_dun) != goc_khoa: raise RuntimeError('mã nguồn vừa đổi')
@@ -281,7 +281,7 @@ def nhan_vat(mo_dun, ct, col, them=''):
                 for x in np.unique(u[u > 0]): q.add(np.nonzero(u == x)[0].tolist(), float(x), 'REPLACE')
         return tin, g
     chu = json.dumps(ct, ensure_ascii=False, sort_keys=True, default=str)+them+str(T.BO_LONG); ma = re.sub(r'\W+', '_', str(ct if isinstance(ct, str) else ct.get('ma') or ct.get('ten') or 'nv').encode('ascii', 'ignore').decode())[:24]
-    tin, g = lay(f'nv_{mo_dun}_{ma}', mo_dun, col, dung, them=chu)
+    tin, g = lay(f'nv_{mo_dun}_{ma}', mo_dun, col, dung, them=chu, ten_rieng=('objects', 'collections'))      # lưới, chất liệu tên chung ('dom', 'MM_CauMat'...) có đuôi .001 cũng không sao, không chỗ nào gọi theo tên
     if giu: return giu[0]
     nd, kc, im = tin.pop('_ghep')[0]; da = []
     for o in g[:nd]:
