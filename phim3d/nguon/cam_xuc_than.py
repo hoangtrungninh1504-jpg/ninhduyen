@@ -185,7 +185,7 @@ def _doc_moc(dt, th, N):
     m = sorted(dt['moc'], key=lambda q: q[0]); dai = float(dt['dai']); lap = bool(dt.get('lap')); nh = np.array([q[0] for q in m], float); cho_ = np.array(dt['cho'], float) if dt.get('cho') else None
     if lap and nh[-1] < dai-1e-6: m = [*m, (dai, m[0][1], m[0][2] if len(m[0]) > 2 else (0, 0, 0))]; nh = np.append(nh, dai)
     day = len(m) > 2 and np.diff(nh).max() < .2      # mốc dày từng khung thì nội suy thẳng, thưa thì vào ra êm
-    khop = {k for q in m for k in q[1] if k in th.P}; Q = [{k: quay(*q[1].get(k, BUONG.get(k, (0, 0, 0)))) for k in khop} for q in m]; H = [A_(*(q[2] if len(q) > 2 else (0, 0, 0))) for q in m]
+    khop = {k for q in m for k in q[1] if k in th.P}; buong = {} if th.bon_chan else BUONG; Q = [{k: quay(*q[1].get(k, buong.get(k, (0, 0, 0)))) for k in khop} for q in m]; H = [A_(*(q[2] if len(q) > 2 else (0, 0, 0))) for q in m]
     def doc(b):
         vong = math.floor(b/dai) if lap else 0; x = b-vong*dai if lap else min(max(b, 0), dai); i = int(np.clip(np.searchsorted(nh, x, 'right')-1, 0, max(len(m)-2, 0))); j = min(i+1, len(m)-1); k = min(1., max(0., (x-nh[i])/max(nh[j]-nh[i], 1e-9))) if j > i else 0.; k = k if day else muot(k)
         c = None
@@ -199,6 +199,7 @@ def _doc_moc(dt, th, N):
 def _tay_ban(dt, th, B, ds):
     """Tay đang bận tới đâu (0 rảnh .. 1 bận) từng khung: tay giơ xa khỏi dáng buông, hoặc đang chạm vật."""
     ra = {}
+    if th.bon_chan: return {b: np.zeros(len(ds)) for b in BEN}
     for b in BEN:
         v = np.zeros(len(ds)); g = 1 if b == 'T' else -1
         for i, (dang, _, _) in enumerate(ds):
@@ -234,8 +235,10 @@ def chong(th, dt, cam, giay=None, fps=24, giu_nhip=False, ban=None, tu=0., tay=1
             x = m*a*_song(kieu, hz, pha, T)
             if khop[:5] == 'hong_': H[:, 'xyz'.index(khop[5])] += x
             else: K[khop][:, truc] += x
+        if th.bon_chan: continue
         if c['tay'] and (c['tay'] not in chu or w.max() > cx[chu[c['tay']]].max()): chu[c['tay']] = q
         if c['tay']: cc[c['tay']] = cc.get(c['tay'], 0)+w
+    if th.bon_chan: tha *= 0; H *= .5; K['hong'] *= .25; K['lung'] *= .3; K['nguc'] *= .3; K['co'] += K['dau']*.4; K['dau'] *= .7      # bốn chân: diễn bằng đầu, cổ, hông; thân chỉ nhấp nhẹ
     con = np.clip(1-wt, 0, 1); tho_n += con*15; tho_s += con; pha = np.cumsum(tho_n)/60/fps*2*math.pi; tho = np.sin(pha)*tho_s
     K['nguc'][:, 0] -= 1.2*tho; K['lung'][:, 0] += .5*tho; K['dau'][:, 0] += .6*tho; K['co'] += .35*K['dau']; K['dau'] *= .65; H[:, 2] += .0025*tho
     cc = {k: _em(w, 6) for k, w in cc.items()}; tong_cc = {b: sum((w for k, w in cc.items() if b in CU_CHI[k] or 'ca' in CU_CHI[k]), np.zeros(N+1)) for b in BEN}; muc_cc = {b: _em(np.clip((v-.22)/.48, 0, 1), 6) for b, v in tong_cc.items()}      # đổi từ cử chỉ này sang cử chỉ kia thì tay không buông xuống giữa chừng
@@ -262,9 +265,9 @@ def chong(th, dt, cam, giay=None, fps=24, giu_nhip=False, ban=None, tu=0., tay=1
         for k, M in tb.items(): dang[k] = M @ phan_goc(M.T @ dang[k], bi)
         for k in K: dang[k] = dang.get(k, I3) @ quay(*K[k][i])
         for b in BEN:
-            g = 1 if b == 'T' else -1; r = 1-ban_[b][i]; a, f, u = tha[i]*r; v, e = f'vai_{b}', f'khuyu_{b}'; dang[v] = quay(-f, 0, 0) @ quay(0, -g*a, 0) @ dang.get(v, quay(*BUONG[v])); dang[e] = dang.get(e, quay(*BUONG[e])) @ quay(0, 0, -g*u)
+            g = 1 if b == 'T' else -1; r = 1-ban_[b][i]; a, f, u = tha[i]*r; v, e = f'vai_{b}', f'khuyu_{b}'; v0, e0 = (I3, I3) if th.bon_chan else (quay(*BUONG[v]), quay(*BUONG[e])); dang[v] = quay(-f, 0, 0) @ quay(0, -g*a, 0) @ dang.get(v, v0); dang[e] = dang.get(e, e0) @ quay(0, 0, -g*u)
             for k, x in th.ngon(b, float(np.clip(ngon[i]+con[i]*.18, 0, 1))).items():
-                if k in th.cha: dang[k] = slerp(dang.get(k, quay(*x)), quay(*x), r)
+                if k in th.cha and not th.bon_chan: dang[k] = slerp(dang.get(k, quay(*x)), quay(*x), r)
         p = P0+(hong+H[i])*th.dai_chan; Rh = dang['hong']
         # chân: giữ chỗ bàn chân gốc, bước ngắn dài theo cảm xúc; hông tự hạ nếu chân không tới
         dich = {b: (A_(chan[b][0][0], san[b][1]+(chan[b][0][1]-san[b][1])*bu, chan[b][0][2]), chan[b][1]) for b in BEN}; ha = 0.
@@ -272,6 +275,9 @@ def chong(th, dt, cam, giay=None, fps=24, giu_nhip=False, ban=None, tu=0., tay=1
         p = p-A_(0, 0, max(0, ha)); the = th.the(dang, p, Rh)
         for b in BEN:
             goi = the0[f'goi_{b}'][0]-(the0[f'hang_{b}'][0]+chan[b][0])/2; moi, qua = th.ik(the, dang, 'chan', b, *dich[b], don(goi, (0, -1, 0))*min(1, np.linalg.norm(goi)*20/th.dai_chan)+dich[b][1] @ A_(0, -.5, 0), 0.); dang.update(moi); th.cap_nhat(the, dang, f'hang_{b}')
+        if th.bon_chan:      # chân trước cũng giữ chỗ
+            for b in BEN:
+                C_, E_, S_ = (the0[f'{k}_{b}'][0] for k in ('co_tay', 'khuyu', 'vai')); y0 = th.P[f'co_tay_{b}'][1]; moi, qua = th.ik(the, dang, 'tay', b, A_(C_[0], y0+(C_[1]-y0)*bu, C_[2]), the0[f'co_tay_{b}'][1], don(E_-(S_+C_)/2, (0, 1, 0))+A_(0, .02, 0), 0.); dang.update(moi); th.cap_nhat(the, dang, f'vai_{b}')
         # cử chỉ tay: gộp các đích đang có rồi mới giải IK, để đổi cử chỉ thì bàn tay đi một đường liền
         for b in BEN:
             g = 1 if b == 'T' else -1; gom = []
@@ -346,7 +352,7 @@ def kiem(th, d, muc=.02):
         else: cu = (vt, None)
         if i % 3: continue
         for k, D in mat_ngoai(th, T):
-            if k[:-2] in ('khuyu', 'co_tay'):
+            if k[:-2] in ('khuyu', 'co_tay') and not th.bon_chan:
                 x = do_sau(th, T, D, ('hong', 'lung', 'nguc', 'dau'))
                 if x > sau: sau, luc = x, f'{k} giây {d["moc"][i][0]:.2f}'
             elif k[:-2] == 'co_chan': chim = max(chim, -float(D[:, 2].min()))
