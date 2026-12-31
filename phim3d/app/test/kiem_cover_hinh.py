@@ -1,0 +1,205 @@
+"""Tự dựng video có đáp án rồi đo máy mổ hình và bảng điểm bằng số.
+
+    python kiem_cover_hinh.py <thư mục tạm> [tên bài ...]      -> in từng bài, thoát mã 1 nếu có bài hỏng
+
+Hình lấy từ ảnh có sẵn của app, máy quay và nhân vật do chương trình tự cho chạy nên biết chính xác khung nào cắt, máy đi bao nhiêu.
+"""
+import glob, json, math, os, subprocess, sys, wave
+import numpy as np
+from PIL import Image, ImageDraw, ImageFont
+
+GOC = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))); sys.path.insert(0, os.path.join(GOC, 'nguon'))
+import cover_hinh as H
+import cover_cham as C
+W, HH = 640, 360
+PHONG = os.path.join(GOC, 'app/web/phong/be-vietnam-pro-bold.ttf')
+_anh = {}
+
+
+def nen(i, w=W, h=HH):
+    """Ảnh nền thứ i, đủ to để máy lia và phóng mà không lộ mép."""
+    ds = sorted(glob.glob(os.path.join(GOC, 'app/web/hinh/bc-*.jpg')))
+    if (i, w, h) not in _anh:
+        im = Image.open(ds[i % len(ds)]).convert('RGB'); k = max(2.4*w/im.width, 2.4*h/im.height); im = im.resize((round(im.width*k), round(im.height*k)), Image.BICUBIC)
+        a = np.asarray(im, np.float32); g = np.random.default_rng(i); n = Image.fromarray((g.random((im.height//24, im.width//24))*255).astype(np.uint8)).resize(im.size, Image.BICUBIC)
+        _anh[i, w, h] = Image.fromarray(np.clip(a+(np.asarray(n, np.float32)[..., None]-128)*.22, 0, 255).astype(np.uint8))      # thêm vân để ảnh phóng to không bị trơn
+    return _anh[i, w, h]
+
+
+def khung(i, x=0., y=0., z=1., r=0., w=W, h=HH, nv=None):
+    """Khung nhìn: tâm lệch x, y (bề ngang, cao hình; phải và lên là dương), phóng z, xoay r độ (hình xoay thuận kim đồng hồ). nv: [(x, y, cỡ, màu)] nhân vật tròn."""
+    im = nen(i, w, h); c, s = math.cos(math.radians(r))/z, math.sin(math.radians(r))/z; cx, cy = im.width/2+x*w, im.height/2-y*h
+    o = im.transform((w, h), Image.AFFINE, (c, s, cx-c*w/2-s*h/2, -s, c, cy+s*w/2-c*h/2), Image.BICUBIC)
+    for X, Y, k, mau in nv or (): ve_nv(o, X*w, Y*h, k*h, mau)
+    return o
+
+
+def ve_nv(im, x, y, k, mau):
+    d = ImageDraw.Draw(im); e = lambda a, b, r, m, r2=None: d.ellipse((x+a*k-r*k, y+b*k-(r2 or r)*k, x+a*k+r*k, y+b*k+(r2 or r)*k), fill=m)
+    e(0, .28, .2, mau, .26); e(0, -.12, .2, (250, 214, 180)); e(-.08, -.15, .035, (20, 20, 30)); e(.08, -.15, .035, (20, 20, 30)); e(0, -.26, .19, (90, 50, 30), .09)
+
+
+def ghi(tep, khungs, fps=24, tieng=None, them=(), w=W, h=HH):
+    if os.path.exists(tep): return      # chạy lại trong cùng thư mục thì dùng phim đã dựng
+    c = subprocess.Popen([H.tim_ffmpeg(), '-y', '-v', 'error', '-f', 'rawvideo', '-pix_fmt', 'rgb24', '-s', f'{w}x{h}', '-framerate', str(fps), '-i', 'pipe:0', *(['-i', tieng, '-c:a', 'aac'] if tieng else []), '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '20', '-pix_fmt', 'yuv420p', *them, tep], stdin=subprocess.PIPE)
+    n = 0
+    for k in khungs: c.stdin.write(np.asarray(k, np.uint8).tobytes()); n += 1
+    c.stdin.close(); assert c.wait() == 0; return n
+
+
+def ff(*a): subprocess.run([H.tim_ffmpeg(), '-y', '-v', 'error', *a], check=True, stdin=subprocess.DEVNULL)
+
+
+# ───────────────────────── phim nhiều cú với đủ kiểu chuyển ─────────────────────────
+MAY = {'yen': lambda t, T: {}, 'phai': lambda t, T: dict(x=-.3+.6*t/T), 'trai': lambda t, T: dict(x=.2-.4*t/T), 'len': lambda t, T: dict(y=-.2+.4*t/T), 'tien': lambda t, T: dict(z=1.05*1.4**(t/T)), 'lui': lambda t, T: dict(z=1.6*1.4**(-t/T)),
+       'xoay': lambda t, T: dict(z=1.2, r=-6+12*t/T), 'rung': lambda t, T: dict(x=.012*math.sin(t*31)+.008*math.sin(t*47+1), y=.014*math.sin(t*37+2)+.007*math.sin(t*53)), 'nhanh': lambda t, T: dict(x=-.55+1.1*t/T)}
+DAP_MAY = {'yen': ('dung_yen', 0, 0, 1, 0), 'phai': ('lia', .6, 0, 1, 0), 'trai': ('lia', -.4, 0, 1, 0), 'len': ('lia', 0, .4, 1, 0), 'tien': ('tien', 0, 0, 1.4, 0), 'lui': ('lui', 0, 0, 1/1.4, 0), 'xoay': ('xoay', 0, 0, 1, 12), 'rung': ('rung', 0, 0, 1, 0), 'nhanh': ('lia', 1.1, 0, 1, 0)}
+
+
+def tron(A, B, k, s, huong):
+    """Trộn hình A sang B theo kiểu k, phần s."""
+    a, b = np.asarray(A, np.float32), np.asarray(B, np.float32); h, w = a.shape[:2]; y, x = np.mgrid[:h, :w]
+    if k == 'hoa': return a+(b-a)*s
+    if k in ('den', 'trang'): m = 0. if k == 'den' else 255.; return a+(m-a)*min(1, 2*s) if s < .5 else m+(b-m)*(2*s-1)
+    if k == 'quet': q = {'phai': x/w, 'trai': 1-x/w, 'xuong': y/h, 'len': 1-y/h}[huong]; return np.where((q < s)[..., None], b, a)
+    if k == 'tron': q = np.hypot(x-w/2, y-h/2)/math.hypot(w/2, h/2); return np.where((q < s)[..., None], b, a)
+    if k == 'day': n = int(round(s*w)); return np.concatenate([a, b], 1)[:, n:n+w] if huong == 'trai' else np.concatenate([b, a], 1)[:, w-n:2*w-n]
+    if k == 'lia':      # trượt nhòe rồi cắt ở giữa rồi trượt nhòe tiếp
+        u = 2*s if s < .5 else 2-2*s; v = .5*u**2.2; q = a if s < .5 else b; n = int(v*w)*(1 if s < .5 else -1); l = max(1, int(.3*u*w)); q = np.roll(q, -n, 1); cs = np.cumsum(np.concatenate([q[:, -l:], q], 1), 1); return (cs[:, l:]-cs[:, :-l])/l
+
+
+def phim_cu(cus, fps, nhieu=0., w=W, h=HH, chu=()):
+    """cus: [(ảnh, giây, máy, chuyển vào, giây chuyển, hướng)]. Trả về khung và đáp án (khung bắt đầu mỗi cú là giữa chỗ chuyển)."""
+    dau, t = [], 0
+    for c in cus: dau.append(t); t += round(c[1]*fps)
+    tong = t; dap = [dict(khung=dau[i], kieu=c[3], huong=c[5] if len(c) > 5 else '', may=c[2]) for i, c in enumerate(cus)]; g = np.random.default_rng(5)
+    def cua(i, f):
+        a, giay, may, *_ = cus[i]; T = giay; tt = (f-dau[i])/fps; nv = [(.35+.12*math.sin(tt*1.7+i), .62+.02*math.sin(tt*9), .5, (200, 60+20*i % 150, 70)), (.7+.05*math.cos(tt*2+i), .66, .42, (60, 90, 200))]
+        return khung(a, **MAY[may](min(max(tt, -.8), T+.8), T), w=w, h=h, nv=nv)
+    def sinh():
+        for f in range(tong):
+            i = max(j for j in range(len(cus)) if dau[j] <= f); im = None
+            for j in (i, i+1):      # đang trong lúc chuyển vào cú j?
+                if j < 1 or j >= len(cus) or cus[j][3] == 'cat': continue
+                n = round(cus[j][4]*fps); s = (f-dau[j]+n/2)/n
+                if 0 < s < 1: im = tron(cua(j-1, f), cua(j, f), cus[j][3], s, cus[j][5] if len(cus[j]) > 5 else ''); break
+            im = np.asarray(im if im is not None else cua(i, f), np.float32)
+            if nhieu: im = im+g.normal(0, nhieu, im.shape)
+            im = Image.fromarray(np.clip(im, 0, 255).astype(np.uint8))
+            for t0, t1, s, x, y, co in chu:
+                if t0 <= f < t1: ImageDraw.Draw(im).text((x*w, y*h), s, font=ImageFont.truetype(PHONG, round(co*h)), fill='white', stroke_width=max(1, round(co*h/12)), stroke_fill='black')
+            yield im
+    return sinh(), dap, tong
+
+
+def so_cat(hinh, dap, lech=2):
+    """So chỗ cắt đo được với đáp án: đúng, sót, thừa, lệch lớn nhất."""
+    a = [c['khung_tu'] for c in hinh['cu']][1:]; con = list(a); sot, xa, kieu = [], 0, []
+    for d in dap[1:]:
+        if not con: sot.append(d); continue
+        j = min(con, key=lambda x: abs(x-d['khung'])); cho = lech if d['kieu'] in ('cat', 'lia') else max(lech, 4)
+        if abs(j-d['khung']) > cho: sot.append(d); continue
+        con.remove(j); xa = max(xa, abs(j-d['khung'])); c = hinh['cu'][a.index(j)+1]; mong = 'lia' if d['kieu'] == 'day' else d['kieu']
+        if c['chuyen'] != mong or (d['huong'] and c.get('chuyen_ct', {}).get('huong') != d['huong']): kieu.append((d['khung'], d['kieu'], d['huong'], c['chuyen'], c.get('chuyen_ct', {}).get('huong')))
+    return dict(sot=[(d['khung'], d['kieu']) for d in sot], thua=con, xa=xa, sai_kieu=kieu)
+
+
+BAI = {}
+def bai(f): BAI[f.__name__] = f; return f
+
+
+def mo(tep, d, **k): return H.mo_hinh_video(tep, os.path.join(d, 'ra_'+os.path.basename(tep).split('.')[0]), bao_=lambda **k: None, **k)
+
+
+@bai
+def cat_thang(d):
+    """Cắt thẳng xen đủ kiểu máy quay, có nhiễu hạt."""
+    ds = ['yen', 'phai', 'tien', 'rung', 'len', 'lui', 'xoay', 'trai', 'nhanh', 'yen']; k, dap, n = phim_cu([(i*3+1, 1.2+.31*(i % 4), m, 'cat', 0) for i, m in enumerate(ds)], 24, 4)
+    ghi(f'{d}/cat.mp4', k); h = mo(f'{d}/cat.mp4', d, chu=False); r = so_cat(h, dap, 0); print('  ', r); assert not r['sot'] and not r['thua'] and r['xa'] == 0 and not r['sai_kieu']
+    assert h['so_khung'] == n
+    for c, a in zip(h['cu'], dap):
+        g, m = DAP_MAY[a['may']], c['may']; T = (c['den']-c['tu']); tl = 1-1/(T*24); print('  ', a['may'], m)
+        assert m['kieu'] == g[0], (a['may'], m); assert abs(m['dx']-g[1]*tl) < .03+.08*abs(g[1]) and abs(m['dy']-g[2]*tl) < .03+.08*abs(g[2]) and abs(math.log(m['zoom'])-math.log(g[3])*tl) < .04 and abs(m['xoay']-g[4]*tl) < 1.2, (a['may'], m)
+
+
+@bai
+def chuyen_canh(d):
+    """Hòa mờ, tối dần, trắng, quét bốn hướng, vòng tròn, đẩy, lia nhanh."""
+    ds = [('yen', 'cat', 0, ''), ('phai', 'hoa', .6, ''), ('yen', 'den', .8, ''), ('tien', 'quet', .6, 'phai'), ('yen', 'quet', .5, 'trai'), ('trai', 'hoa', 1.2, ''), ('yen', 'quet', .6, 'len'), ('rung', 'trang', .6, ''), ('yen', 'tron', .8, ''), ('yen', 'day', .5, 'trai'), ('phai', 'lia', .5, ''), ('yen', 'quet', .6, 'xuong'), ('yen', 'day', .6, 'phai'), ('yen', 'hoa', .4, '')]
+    sai = 0
+    for hat, fps in ((0, 24), (11, 30)):
+        k, dap, n = phim_cu([(i*3+hat, 2., *m) for i, m in enumerate(ds)], fps, 2); ghi(f'{d}/chuyen{hat}.mp4', k, fps); h = mo(f'{d}/chuyen{hat}.mp4', d, chu=False, anh=False); r = so_cat(h, dap); print('  ', r)
+        assert not r['sot'] and not r['thua']; sai += len(r['sai_kieu'])
+    assert sai <= 2, sai
+
+
+@bai
+def khong_cat(d):
+    """Chớp sáng, khung lỗi, máy rung mạnh, máy lia nhanh rồi dừng, nhân vật to chạy ngang: không được báo là cắt."""
+    def sinh():
+        for f in range(24*10):
+            t = f/24
+            if t < 2: im = khung(2, **MAY['rung'](t*1.5, 2))
+            elif t < 4: im = khung(2, x=.02*math.sin(t*40), y=.02*math.sin(t*33))
+            elif t < 6: u = min(1, max(0, (t-4.5)/.6)); im = khung(2, x=.5*u*u*(3-2*u))
+            elif t < 8: im = khung(2, x=.5, nv=[(-.5+2*(t-6)/1.4, .5, 1.3, (220, 60, 40))])
+            else: im = khung(2, x=.5, z=1+.5*(t-8)/2)
+            a = np.asarray(im, np.float32)
+            if f in (30, 31): a = a*.25+255*.75
+            if f == 60: a = a*.05+250
+            if f in (110+40, 113+40): a = a*.4+255*.6
+            yield np.clip(a, 0, 255).astype(np.uint8)
+    ghi(f'{d}/khong.mp4', sinh()); h = mo(f'{d}/khong.mp4', d, chu=False, anh=False); print('  ', [(c['khung_tu'], c['chuyen']) for c in h['cu']], h['cu'][0].get('chop')); assert len(h['cu']) == 1 and len(h['cu'][0].get('chop', [])) >= 3
+
+
+@bai
+def giong_nhau(d):
+    """Hai cú cùng chỗ, chỉ khác cỡ hình: vẫn phải thấy chỗ cắt."""
+    def sinh():
+        for f in range(120): t = f/24; yield khung(5, z=1.1 if f < 50 else 1.45 if f < 90 else 1.2, x=0 if f < 90 else .15, nv=[(.5, .6, .5 if f < 50 else .66, (200, 60, 70))])
+    ghi(f'{d}/giong.mp4', sinh()); h = mo(f'{d}/giong.mp4', d, chu=False, anh=False); a = [c['khung_tu'] for c in h['cu']]; print('  ', a); assert a == [0, 50, 90]
+
+
+@bai
+def tep_la(d):
+    """Quay dọc bằng thẻ xoay, tốc độ khung thay đổi, HDR, không tiếng, bị cắt cụt, không phải video, nhiều khung mỗi giây."""
+    ds = [(1, 1.5, 'yen', 'cat', 0), (4, 1.5, 'phai', 'cat', 0), (9, 1.5, 'tien', 'cat', 0), (12, 1.5, 'yen', 'cat', 0)]
+    k, dap, n = phim_cu(ds, 30); ghi(f'{d}/goc.mp4', k, 30, them=('-g', '15')); g = f'{d}/goc.mp4'
+    ff('-display_rotation', '90', '-i', g, '-c', 'copy', f'{d}/xoay.mp4'); h = mo(f'{d}/xoay.mp4', d); print('   xoay', h['rong'], h['cao'], [c['khung_tu'] for c in h['cu']]); assert (h['rong'], h['cao']) == (360, 640) and [c['khung_tu'] for c in h['cu']] == [0, 45, 90, 135]; assert Image.open(f'{d}/ra_xoay/cu/01.jpg').size[0] < Image.open(f'{d}/ra_xoay/cu/01.jpg').size[1]
+    ff('-i', g, '-vf', "select='not(between(mod(n,10),3,5)*lt(n,90))'", '-fps_mode', 'vfr', f'{d}/vfr.mp4'); h = mo(f'{d}/vfr.mp4', d, chu=False); print('   vfr', h['fps'], h.get('toc_do_thay_doi'), [c['tu'] for c in h['cu']]); assert h.get('toc_do_thay_doi') and all(abs(c['tu']-t) < .07 for c, t in zip(h['cu'], (0, 1.5, 3, 4.5))) and len(h['cu']) == 4
+    ff('-i', g, '-vf', 'format=yuv420p10le,setparams=color_primaries=bt2020:color_trc=smpte2084:colorspace=bt2020nc', '-c:v', 'libx265', '-x265-params', 'log-level=error', '-tag:v', 'hvc1', f'{d}/hdr.mp4'); h = mo(f'{d}/hdr.mp4', d, chu=False); print('   hdr', h.get('hdr'), [c['khung_tu'] for c in h['cu']], h['ghi_chu']); assert h.get('hdr') and len(h['cu']) == 4
+    b = open(g, 'rb').read(); open(f'{d}/cut.mp4', 'wb').write(b[:len(b)//2]); open(f'{d}/chu.mp4', 'w').write('#EXTM3U\n#EXTINF:1,\nfile:///etc/passwd\n'*30); open(f'{d}/rong.mp4', 'wb').close()
+    ff('-f', 'lavfi', '-i', 'sine=d=2', f'{d}/tieng.m4a')
+    for t in ('cut.mp4', 'chu.mp4', 'rong.mp4', 'tieng.m4a', 'khong_co.mp4'):
+        try: mo(f'{d}/{t}', d); assert False, t
+        except H.LoiVideo as e: print('  ', t, '->', e)
+    ff('-i', g, '-c', 'copy', f'{d}/ts.ts'); x = bytearray(open(f'{d}/ts.ts', 'rb').read()); r = np.random.default_rng(3)
+    for i in r.integers(len(x)//4, len(x)*3//4, 25): x[i:i+40] = bytes(r.integers(0, 255, 40, np.uint8))
+    open(f'{d}/hong.ts', 'wb').write(x); h = mo(f'{d}/hong.ts', d, chu=False); print('   hỏng giữa', h['dai'], [c['tu'] for c in h['cu']], h['ghi_chu']); assert h['dai'] > 4
+    ff('-i', g, '-c', 'copy', f'{d}/cat.mkv'); b = open(f'{d}/cat.mkv', 'rb').read(); open(f'{d}/cut.mkv', 'wb').write(b[:len(b)*6//10]); h = mo(f'{d}/cut.mkv', d, chu=False); print('   mkv cụt', h['dai'], h['ghi_chu']); assert h['dai'] > 1.5
+    ff('-i', g, '-vf', 'minterpolate=fps=120:mi_mode=dup', f'{d}/nhanh.mp4'); h = mo(f'{d}/nhanh.mp4', d, chu=False); print('   120 hình', h['fps'], [c['tu'] for c in h['cu']]); assert h['fps'] <= 60.1 and len(h['cu']) == 4 and all(abs(c['tu']-t) < .04 for c, t in zip(h['cu'], (0, 1.5, 3, 4.5)))
+
+
+@bai
+def chu_hien(d):
+    """Chữ hiện, tắt đúng lúc, đúng chỗ."""
+    chu = [(20, 60, 'Chào mừng bạn đến với phố Tết', .12, .82, .07), (60, 100, 'Đừng quên đăng ký kênh nhé!', .14, .82, .07), (48, 130, 'SIÊU HOT', .3, .1, .14)]
+    k, dap, n = phim_cu([(3, 2., 'phai', 'cat', 0), (8, 2., 'yen', 'cat', 0), (14, 2., 'tien', 'cat', 0)], 24, 0, chu=chu); ghi(f'{d}/chu_h.mp4', k); h = mo(f'{d}/chu_h.mp4', d)
+    ds = {(q['tu'], q['noi_dung']): q for c in h['cu'] for q in c['chu']}.values(); co = H.DocChu().o is not None; print('   bộ đọc chữ:', co)
+    for q in ds: print('  ', q)
+    dung = 0
+    for t0, t1, s, x, y, c in chu:
+        g = [q for q in ds if abs(q['vi_tri']['y']+q['vi_tri']['cao']/2-y-c*.6) < .06]
+        dung += any(abs(q['tu']*24-t0) <= 2 and abs(q['den']*24-t1) <= 2 for q in g)
+    print('   đúng giờ hiện và tắt:', dung, '/ 3', '| tất cả', len(ds)); assert dung == 3 and len(ds) == 3 if co else dung >= 2
+
+
+if __name__ == '__main__':
+    import time, traceback
+    for s in (sys.stdout, sys.stderr): s.reconfigure(encoding='utf-8', errors='replace')
+    d = os.path.abspath(sys.argv[1]); os.makedirs(d, exist_ok=True); hong = []
+    for t in sys.argv[2:] or BAI:
+        t0 = time.time(); print('BÀI', t, '-', BAI[t].__doc__.strip(), flush=True)
+        try: BAI[t](d); print(f'  ĐẠT {t} ({time.time()-t0:.1f} giây)', flush=True)
+        except Exception as e: hong.append(t); traceback.print_exc(); print('  HỎNG', t, flush=True)
+    print('HỎNG: '+', '.join(hong) if hong else 'TẤT CẢ ĐẠT'); sys.exit(bool(hong))
