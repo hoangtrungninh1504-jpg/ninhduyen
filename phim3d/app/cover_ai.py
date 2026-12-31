@@ -94,6 +94,29 @@ def _noi_doan(x, doan, hz=16000, co_nen=False):
     return [(a*o, x[a*o:b*o]) for a, b in ra if b > a]
 
 
+def _che_cau(x, t0, het, chu, hz=16000):
+    """Một khúc có nhiều câu có thể là hai người nói sát nhau. Chẻ ở chỗ hết câu trong chữ; giờ chẻ là chỗ giọng lắng nhất gần nơi câu đó đáng lẽ hết."""
+    ds = []
+    for c in re.split(r'(?<=[.!?…])\s+|(?<=[。！？])', chu):
+        if not (c := c.strip()): continue
+        if ds and (sum(k.isalnum() for k in c) < 4 or sum(k.isalnum() for k in ds[-1]) < 4): ds[-1] += ' '+c      # tiếng đệm một chữ thì không đứng riêng
+        else: ds.append(c)
+    d = het-t0
+    if len(ds) < 2 or d < .5*len(ds): return [(chu, t0, het)]
+    o = hz//50; k = x[int(t0*hz):int(het*hz)]; n = len(k)//o
+    if n < 12: return [(chu, t0, het)]
+    F = np.abs(np.fft.rfft(k[:n*o].reshape(n, o)*np.hanning(o), axis=1)); f = np.fft.rfftfreq(o, 1/hz); E = np.sqrt((F[:, (f > 250) & (f < 3600)]**2).sum(1)); E = np.convolve(np.pad(E, 2, 'edge'), np.ones(5)/5, 'valid'); E /= np.percentile(E, 75)+1e-9
+    dai = np.array([len([w for w in c.split()]) if ' ' in c else max(1, len(c)/2) for c in ds], float); mong = np.cumsum(dai)[:-1]/dai.sum()*n; ra, dau = [], 0
+    for i, c in enumerate(ds[:-1]):
+        rong = max(15, .22*n); a, b = int(max(dau+8, mong[i]-rong)), int(min(n-8*(len(ds)-1-i), mong[i]+rong))
+        if b <= a: return [(chu, t0, het)]
+        t = np.arange(a, b); m = int(t[np.argmin(E[a:b]+.6*np.abs(t-mong[i])/rong)]); p = q = m
+        while p > dau+8 and E[p-1] < E[m]+.12: p -= 1
+        while q < n-8 and E[q+1] < E[m]+.12: q += 1
+        ra.append((c, t0+dau*.02, t0+p*.02)); dau = q
+    return ra+[(ds[-1], t0+dau*.02, het)]
+
+
 # Câu bộ nghe hay bịa ra khi gặp nhạc hay chỗ lặng, học từ phụ đề trên mạng.
 BIA = re.compile(r'subscribe|đăng ký (cho )?kênh|la la school|ghiền mì gõ|cảm ơn (các bạn|quý vị|mọi người) đã (theo dõi|xem|lắng nghe)|hẹn gặp lại (các bạn|quý vị)|thanks? (you )?for watching|amara\.org|ご視聴ありがとう|チャンネル登録|시청해 ?주셔서|请不吝点赞|字幕', re.I)
 
@@ -152,11 +175,16 @@ def nghe(goc, vao, ra, tieng='', tep_goc=''):
         if not tieng and kq[i].lang != chinh and len(s) < 16000*2.5: kq[i] = nhan((d, s), chinh)
     for i, (d, s) in enumerate(doan):      # câu bịa: nghe thử bản kia, vẫn vậy thì bỏ ở dưới
         if g is not None and _bia(kq[i].text): kq[i] = nhan((d, s), chinh, True)
+    co_nen = not tep_goc or os.path.abspath(tep_goc) == os.path.abspath(vao)
+    def _che(m):
+        y = _che_cau(x, m[1], m[2], m[0])
+        if co_nen or len(y) < 2: return y      # còn nhạc thì cao độ không chắc: cứ chẻ, Claude nhìn hình rồi gán người
+        h = [cao_do(x[int(a*16000):int(b*16000)]) for _, a, b in y]; return y if any(p and q and max(p, q) > 1.25*min(p, q) for p, q in zip(h, h[1:])) else [m]
     cau, bo = [], []
     for (d, s), r in zip(doan, kq):
         t0, het = d/16000, (d+len(s))/16000; khuc = list(zip(r.segment_texts, r.segment_timestamps, r.segment_durations)) if len(s) > 16000*6 and len(r.segment_texts) > 1 else [(r.text, 0, len(s)/16000)]
-        for chu, tu, dai in khuc:
-            chu = _gon_chu(chu); a0, b0 = t0+max(0., float(tu)-.1), min(het, t0+float(tu)+float(dai))
+        khuc = [m for chu, tu, dai in khuc for m in [(_gon_chu(chu), t0+max(0., float(tu)-.1), min(het, t0+float(tu)+float(dai)))]]
+        for chu, a0, b0 in [y for m in khuc for y in _che(m)]:
             if _bia(chu): bo.append(chu[:400]); continue
             if not chu or b0-a0 < .15 or not any(k.isalnum() for k in chu): continue
             cau.append(dict(tu=round(a0, 2), den=round(b0, 2), chu=chu[:400], tieng=r.lang or chinh, cao=cao_do(x[int(a0*16000):int(b0*16000)])))

@@ -5,10 +5,13 @@
     python chay_canh.py xuat <canh.py> <rong> <cao> <mau> <giay phim> -> phim/f_0001.png..., phim.mp4
     python chay_canh.py nhanh <canh.py> <rong> <cao> <giay phim> <thu muc> -> canh.json, canh.bin, them.json cho máy vẽ nhanh, tieng_phim.wav cạnh canh.py nếu cảnh có âm thanh
         (phim có chuyển cảnh thì thêm phim.json; đoạn thứ hai trở đi nằm trong doan_1, doan_2...)
+    python chay_canh.py tieng <viec.json> <ra.m4a> -> tiếng của cả phim nhiều chương (nguon/tieng_dai.py)
+
+Cảnh là một chương của phim dài thì cạnh canh.py có chuong.json: app tự đóng mở hình ở ranh giới chương, tiếng để dành trộn sau cho cả phim.
 
 Dòng bắt đầu bằng @@NTV là JSON cho app đọc; các dòng khác là nhật ký của Blender.
 """
-import ast, json, math, os, random, sys, traceback
+import ast, json, math, os, random, shutil, sys, traceback
 from concurrent.futures import ThreadPoolExecutor
 
 APP = os.path.dirname(os.path.abspath(__file__))
@@ -78,6 +81,13 @@ def kieu_quay(tep):
         return None
 
 
+def doc_chuong(tep):
+    """chuong.json cạnh canh.py: { vao, ra }, mỗi cái None (nối thẳng) hoặc { kieu, loai }; None khi cảnh là phim trọn vẹn."""
+    try:
+        with open(os.path.join(os.path.dirname(os.path.abspath(tep)), 'chuong.json'), encoding='utf-8') as f: return json.load(f)
+    except (OSError, ValueError): return None
+
+
 def nap(tep, giay, nhe=False, ti_le=16 / 9):
     with open(tep, encoding='utf-8') as f:
         ma = f.read()
@@ -117,8 +127,22 @@ class PhimChay:
         s.K = [d.so_khung for d in ds]; s.vao = [None if s.don else d.vao for d in ds]
         s.duoi = [chuyen_canh.so_duoi(s.vao[i + 1], ds[i + 1].giay) if i + 1 < len(ds) else 0 for i in range(len(ds))]
         s.nhac, s.tin, s.nhac_am, s.gio = {}, {}, [], {}
+        s.chuong = doc_chuong(tep)
+        if s.chuong and s.don: s._ranh_gioi(ds[0], True, True)
+        if s.chuong and not s.don and not s.chuong['dau']: s.vao[0] = None      # mở chương theo dàn ý, đặt ở mo()
         # phim một đoạn không hiệu ứng đi đúng đường cũ
         s.cu = s.don and not ds[0].ct
+
+    def _ranh_gioi(s, p, dau, cuoi):
+        """Hai đầu của chương: dàn ý quyết định đóng mở hình thế nào, để chương trước và chương sau khớp nhau. Đầu phim và cuối phim thì theo cảnh."""
+        import chuyen_canh as cc
+        def dat(t, x):
+            p.ct = [c for c in p.ct if abs(c[0] - t) > 8 / 24]
+            if not x: return
+            m = cc.BANG_MAU.get(x.get('loai'), cc.BANG_MAU['rung']); mau = None if x['kieu'] in ('den', 'trang') else (m[0], *[cc.NEN_TRON.get(x.get('loai'), cc.NEN_TRON['rung'])] * 2) if x['kieu'] == 'tron' else m
+            p.chuyen(t, x['kieu'], mau=mau)
+        if dau and not s.chuong['dau']: dat(0, s.chuong['vao'])
+        if cuoi and not s.chuong['cuoi']: dat(p.giay, s.chuong['ra'])
 
     def lo(s, i): return 'Đoạn %d: ' % (i + 1) if len(s.ds) > 1 else ''
 
@@ -129,7 +153,7 @@ class PhimChay:
         else:
             if len(s.ds) > 1: bao(buoc='dung', doan=i + 1, so_doan=len(s.ds))
             phan_canh.LOI.clear()
-            try: p = phim.Phim(d.boi_canh, giay=d.giay); random.seed(HAT + 2 + i); d.ham(p)
+            try: p = phim.Phim(d.boi_canh, giay=d.giay); random.seed(HAT + 2 + i); d.ham(p); s.chuong and s._ranh_gioi(p, i == 0, i == len(s.ds) - 1)
             except Exception as e:
                 if n := dong_canh(e): traceback.print_exc(); raise LoiCanh(f'{s.lo(i)}Dòng {n} của canh.py: {type(e).__name__}: {e}')
                 raise
@@ -146,8 +170,8 @@ class PhimChay:
         try: loi += [x for x in cat_may.soi(p, s.vao[i] if i else None, s.vao[i + 1] if sau else None) if x not in loi]
         except Exception as e: print('Không soi được cách cắt máy:', repr(e), flush=True)      # chỉ là lời khuyên, không được làm hỏng phim
         pc = phan_canh_cua(p, s.tep, s.ti_le, sum(s.K[:i]) / 24, not sau); s._tranh_hieu_ung(pc, p, sum(s.K[:i])); s._vao_cu(pc, p, i); loi += pc.pop('nhac')
-        kh = p.ke_hoach_am(ep=not s.don)
-        p.tin = s.tin[i] = dict(moi=p.co_am(), tieng=[[float(t), os.path.abspath(w)] for t, w in p.tieng], am=kh, nhac_am=list(p.nhac_am), am_kho=p.am_kho(), am_chon={k: m.get('ten') for k, m in p._mon.items() if m.get('chon')}, thieu_tieng=p.thieu_tieng, phan_canh=pc, hu=p._k > 0 or bool(p._viec_hu))
+        kh = p.ke_hoach_am(ep=not s.don or bool(s.chuong))
+        p.tin = s.tin[i] = dict(moi=p.co_am(), tieng=[[float(t), os.path.abspath(w)] for t, w in p.tieng], am=kh, nhac_am=list(p.nhac_am), am_kho=p.am_kho(), am_chon={k: m.get('ten') for k, m in p._mon.items() if m.get('chon')}, thieu_tieng=p.thieu_tieng, phan_canh=pc, cuoi=[dict(ten=str(n.ten), s=round(float(n.s0 + n._s(p.giay)), 1), lan=round(float(n._lan(p.giay)), 1), toc=round(float(n._s(p.giay) - n._s(p.giay - .25)) * 4, 1)) for n in p.nv] if s.chuong else None, hu=p._k > 0 or bool(p._viec_hu))
         s.p = p; s.nhac[i] = [s.lo(i) + x for x in dict.fromkeys(loi)]
         for x in s.nhac[i]: print('CẢNH BÁO:', x, flush=True)
         return p
@@ -190,13 +214,25 @@ class PhimChay:
         return dict(cu=[c for t in tin for c in t['cu']], loi=[l for t in tin for l in t['loi']], bia=min((t['bia'] for t in tin), key=lambda b: abs(b - giua)))
 
     def lam_tieng(s, d):
-        """Trộn tiếng cả phim một lần, để nhạc chạy liền qua chỗ chuyển đoạn. Trả về [(giây, tệp)]."""
+        """Trộn tiếng cả phim một lần, để nhạc chạy liền qua chỗ chuyển đoạn. Trả về [(giây, tệp)]. Một chương thì chỉ cất kế hoạch âm."""
         import phim
+        if s.chuong:
+            s.ghi_ke_hoach(d); return []
         tin, dau = [s.tin[i] for i in range(len(s.ds))], [sum(s.K[:i]) for i in range(len(s.ds))]
         if s.don: kh = tin[0]['am']
         else: kh = phim.gop_ke_hoach([(a, k, t['am']) for a, k, t in zip(dau, s.K, tin)]); kh = kh if any(t['moi'] for t in tin) else None
         ra = [(t, w) for t, w in s.p.lam_tieng(d, kh)] if kh else [(x + a / 24, w) for a, t in zip(dau, tin) for x, w in t['tieng']]
         s.nhac_am = list(dict.fromkeys([x for t in tin for x in t['nhac_am']] + s.p.nhac_am)); return ra
+
+    def ghi_ke_hoach(s, d):
+        """ke_hoach.json: số liệu âm và chỗ đứng của từng nhân vật lúc hết chương. Đường dẫn tệp ghi theo thư mục chương để chép đi đâu cũng dùng được."""
+        import phim
+        tin = [s.tin[i] for i in range(len(s.ds))]; kh = phim.gop_ke_hoach([(sum(s.K[:i]), s.K[i], t['am']) for i, t in enumerate(tin)])
+        for l in kh['lop']:
+            if 'tep' in l and os.path.isabs(l['tep']) and os.path.commonpath([d, l['tep']]) == d: l['tep'] = os.path.relpath(l['tep'], d).replace(os.sep, '/')
+        kh['cuoi'] = tin[-1]['cuoi']; tam = os.path.join(d, 'ke_hoach.json.tam')
+        with open(tam, 'w', encoding='utf-8') as f: json.dump(kh, f, ensure_ascii=False)
+        os.replace(tam, os.path.join(d, 'ke_hoach.json'))
 
     def am_kho(s): return sorted({k for i in range(len(s.ds)) for k in s.tin[i]['am_kho']} - s.p._am_hong)
 
@@ -229,6 +265,7 @@ class PhimChay:
                 xuat_nhanh.xuat_canh(p, g, rong, cao, lambda k: bao(xuat=round((i + float(k)) / n, 3)))
                 hinh += p.ke or []; them.append(['' if i == 0 else f'doan_{i}', os.path.getsize(os.path.join(g, 'canh.bin'))])
             tieng = [[t, os.path.abspath(w)] for t, w in am.result()]
+        if s.chuong: shutil.copyfile(os.path.join(d, 'ke_hoach.json'), os.path.join(ra, 'ke_hoach.json'))
         if not s.cu:
             with open(os.path.join(ra, 'phim.json'), 'w', encoding='utf-8') as f: json.dump(dict(khung=len(hinh), doan=[t for t, _ in them], hinh=hinh), f, separators=(',', ':'))
         loi = list(dict.fromkeys([x for i in range(n) for x in s.nhac[i]] + s.nhac_am))
@@ -322,6 +359,7 @@ def main(a):
             ghi_json(d, dict(p.phan_canh(), nhac=[]))
         bao(buoc='render', tong=sum(p.K))
         if p.cu:
+            if p.chuong: p.lam_tieng(d); p.p._da_tron, p.p.tieng = True, []
             p.p.xuat('phim', rong=rong, cao=cao, mau=mau, thu_muc=d); p.nhac_am = p.p.nhac_am
         else:
             import phim
@@ -339,6 +377,10 @@ def main(a):
             ghi_json(d, dict(p.phan_canh(), nhac=[]))
             phim.ghep(kho, mp4[:-4] + '_tam.mp4', p.lam_tieng(d), sum(p.K) / 24); os.replace(mp4[:-4] + '_tam.mp4', mp4)
         bao(buoc='xong', nhac_am=p.nhac_am, am_kho=p.am_kho(), mat_hieu_ung=any(t.get('hu') for t in p.tin.values()))
+    elif viec == 'tieng':
+        sys.path.insert(0, NGUON); import tieng_dai
+        with open(tep, encoding='utf-8') as f: v = json.load(f)
+        bao(buoc='xong', **tieng_dai.tron(v['chuong'], v['goc'], a[2], lambda k: bao(tieng=round(k, 3))))
     elif viec == 'nhanh':
         rong, cao, giay, ra = int(a[2]), int(a[3]), float(a[4]), os.path.abspath(a[5])
         os.makedirs(ra, exist_ok=True)

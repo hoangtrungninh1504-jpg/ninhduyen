@@ -4,6 +4,7 @@ import { homedir } from 'node:os';
 import path from 'node:path';
 import { hoi } from './tien_trinh.mjs';
 import { SaiYeuCau } from './kho.mjs';
+import { duongViec } from './ma_viec.mjs';
 
 const docDuoc = (f) => { try { return readFileSync(f, 'utf8'); } catch { return ''; } };
 
@@ -63,7 +64,7 @@ export function thamSoClaude(viec, { phien, help, model }) {
     ...(co('--restricted') ? ['--restricted'] : []),
     ...(co('--strict-mcp-config') ? ['--strict-mcp-config'] : []),
     ...(co('--tools') ? ['--tools', [...DOC, 'Write', 'Edit', 'Bash', 'PowerShell'].join(',')] : []),
-    '--allowedTools', 'Read(./**)', `Edit(./du_an/${viec}/canh.py)`, `Bash(${xem})`, `PowerShell(${xem})`,
+    '--allowedTools', 'Read(./**)', `Edit(./du_an/${duongViec(viec)}/canh.py)`, `Bash(${xem})`, `PowerShell(${xem})`,
     ...(chon ? ['--model', chon] : []),
     ...(phien ? ['--resume', phien] : []),
   ];
@@ -105,7 +106,7 @@ export function docSuKien(dong) {
     if (c.name === 'Write') buoc = 'Claude đang viết cảnh';
     else if (c.name === 'Edit') buoc = 'Claude đang chỉnh cảnh';
     else if (/(^|[;&|]\s*)(timeout\s+\d+\s+)?node\s+\S*app[\\/]xem_thu\.mjs\s+[a-z0-9]{1,40}\s/.test(c.input?.command ?? '')) buoc = /\sdai\s*$/.test(c.input.command) ? 'Đang dựng ảnh xem thử của mọi cú máy' : 'Đang dựng một ảnh xem thử';
-    else if (f === 'xem_thu.png' || f === 'xem_dai.png') buoc = 'Claude đang soi ảnh xem thử';
+    else if (f === 'xem_thu.png' || f === 'xem_dai.png' || f === 'cuoi.jpg') buoc = 'Claude đang soi ảnh xem thử';
     else if (['HUONG_DAN_CLAUDE.md', 'DAO_DIEN.md', 'TRA_CUU.md', 'DIEN_VIEN.md'].includes(f)) buoc = 'Claude đang đọc hướng dẫn làm phim';
     else if (f === 'canh.py') buoc = 'Claude đang đọc lại cảnh';
     else if (/^(am_thanh\.py|tuy_chon_am\.json)$/.test(f)) buoc = 'Claude đang chọn âm thanh';

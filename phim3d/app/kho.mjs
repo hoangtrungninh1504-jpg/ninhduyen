@@ -1,6 +1,7 @@
 // Kho nhân vật gốc và cách kiểm tra yêu cầu người dùng gửi lên.
 import { MAU, nhacMau } from './mau_san.mjs';
 
+import { duongViec } from './ma_viec.mjs';
 export const THU = {
   ho: { ten: 'Hổ Vằn Lửa', tinh: 'Gầm gừ, thích thể hiện' },
   soi: { ten: 'Sói Khói', tinh: 'Ranh mãnh, hay cười nham hiểm' },
@@ -24,6 +25,8 @@ export const TN_MOI_LAN = 8, TN_MOI_PHIM = 12;
 const monCua = (m) => RIENG.get(m) ?? MAU.get(m);
 const rieng = (m, nhom, loai) => { const c = typeof m === 'string' ? monCua(m) : null; return c && c.nhom === nhom && (!loai || c.loai === loai) ? c : null; };
 const laThu = (m) => typeof m === 'string' && (Object.hasOwn(THU, m) || !!rieng(m, 'nhan_vat', 'thu')), laXe = (m) => typeof m === 'string' && (Object.hasOwn(XE, m) || !!rieng(m, 'nhan_vat', 'xe'));
+/** Mã này là nhân vật dùng được trong phim v không, kể cả món tự tạo đã xóa khỏi kho mà phim còn giữ bản chép. loai: thu | xe. */
+export const laNhanVat = (m, v, loai) => (loai === 'thu' ? laThu(m) : laXe(m)) || (v.rieng?.[m]?.nhom === 'nhan_vat' && v.rieng[m].loai === loai);
 /** Âm trong kho, mã -> { ma, ten, loai, dai }. Kho âm (am_thanh.mjs) giữ bảng này luôn mới. */
 export const AM = new Map();
 export const LOAI_AM = { nhac: 'Nhạc', tieng_dong: 'Tiếng động', moi_truong: 'Môi trường', giong: 'Giọng ghi âm' };
@@ -50,7 +53,7 @@ export const CHAT_LUONG = {
 /** Khung hình. Cỡ trong CHAT_LUONG là của khung ngang; khung dọc xoay lại, khung vuông lấy cạnh ngắn (nháp lấy 480 cho đủ rõ). */
 export const TI_LE = { ngang: { ten: 'Ngang 16:9', ta: 'YouTube, tivi' }, doc: { ten: 'Dọc 9:16', ta: 'TikTok, Shorts, Reels' }, vuong: { ten: 'Vuông 1:1', ta: 'Facebook, Instagram' } };
 export function coHinh(v) {
-  const { rong, cao, mau } = CHAT_LUONG[v.chat_luong];
+  const { rong, cao, mau } = v.nhap_net && v.chat_luong === 'nhap' ? { ...CHAT_LUONG.nhap, rong: 1280, cao: 720 } : CHAT_LUONG[v.chat_luong]; // nhap_net: máy có card vẽ nhanh thì bản nháp nét gấp đôi
   return v.ti_le === 'doc' ? [cao, rong, mau] : v.ti_le === 'vuong' ? [Math.max(cao, 480), Math.max(cao, 480), mau] : [rong, cao, mau];
 }
 /** Kiểu quay người dùng chọn; nhac là gợi ý cho Claude. */
@@ -98,8 +101,14 @@ export function chonModel(v, { loi } = {}) {
   if (tong >= 2) return { model: BAC[1], vi: co };
   return { model: BAC[0], vi: co || 'cảnh ngắn' };
 }
-export const DAI = { min: 2, max: 30 };
+/** Một cảnh vẽ liền tối đa ngần này giây; phim dài hơn thì chia chương (phim_dai.mjs). max chỉ để chặn gõ nhầm. */
+export const CANH_DAI = 30, DAI = { min: 2, max: 86400, canh: CANH_DAI };
+export const laDai = (giay) => giay > CANH_DAI;
 export const NHIEU_NHAT = 4;
+/** Phim dài đi qua nhiều chương nên được nhiều diễn viên, nhiều nơi, nhiều câu thoại và lời kể dài hơn. */
+export const gioiHan = (giay) => (laDai(giay) ? { nhan_vat: 12, boi_canh: 12, thoai: 100, ke: 40000 } : { nhan_vat: NHIEU_NHAT, boi_canh: NHIEU_BOI_CANH, thoai: 12, ke: 6000 });
+const saiDai = () => new SaiYeuCau('Độ dài phim phải là số giây chẵn, từ 2 giây đến 24 giờ.');
+export const docDai = (n) => { const x = Number(n); if (!Number.isInteger(x) || x < DAI.min || x > DAI.max) throw saiDai(); return x; };
 /** Phim giữ bản chép công thức (v.rieng), nên vẫn đọc được tên sau khi món gốc bị xóa. */
 export const tenCua = (m, v) => (v?.rieng?.[m] ?? THU[m] ?? XE[m] ?? monCua(m)).ten;
 
@@ -273,24 +282,25 @@ export function docTn(d, ke, cu) {
 }
 
 export function docYeuCau(d) {
-  const prompt = chu(d?.prompt, 6000);
+  const dai = docDai(d?.dai), gh = gioiHan(dai), ke = chu(d.prompt, Infinity), prompt = catChu(ke, gh.ke), ngan = `Phim từ ${CANH_DAI} giây trở xuống`, them_ = 'Rút bớt, hoặc đặt phim dài hơn.';
   if (!prompt) throw new SaiYeuCau('Hãy viết vài dòng kể cảnh phim bạn muốn.');
+  if (ke.length > gh.ke) throw new SaiYeuCau(`${laDai(dai) ? 'Mỗi phim' : ngan} chỉ nhận lời kể tới ${gh.ke} chữ cái, đang có ${ke.length}. ${laDai(dai) ? 'Rút bớt lời kể.' : them_}`);
+  if (d.loi_thoai?.length > gh.thoai) throw new SaiYeuCau(`${laDai(dai) ? 'Mỗi phim' : ngan} chỉ nhận ${gh.thoai} câu thoại, đang có ${d.loi_thoai.length}. ${laDai(dai) ? 'Bỏ bớt câu.' : them_}`);
   if (typeof d.boi_canh !== 'string' || !(Object.hasOwn(BOI_CANH, d.boi_canh) || rieng(d.boi_canh, 'boi_canh'))) throw new SaiYeuCau('Bối cảnh không hợp lệ.');
   const laBc = (m) => typeof m === 'string' && (m === 'rung' || m === 'pho' || !!rieng(m, 'boi_canh')), noi = Array.isArray(d.boi_canh_them) ? d.boi_canh_them : [];
   if (!noi.every(laBc)) throw new SaiYeuCau('Bối cảnh không hợp lệ.');
   if (noi.length && d.boi_canh === 'tu_chon') throw new SaiYeuCau('Chọn nơi mở phim trước rồi mới thêm nơi tiếp theo.');
-  if (noi.length >= NHIEU_BOI_CANH) throw new SaiYeuCau(`Mỗi phim tối đa ${NHIEU_BOI_CANH} bối cảnh.`);
+  if (noi.length >= gh.boi_canh) throw new SaiYeuCau(`Phim ${laDai(dai) ? 'này' : `từ ${CANH_DAI} giây trở xuống`} tối đa ${gh.boi_canh} bối cảnh.`);
   const chuyen_canh = d.chuyen_canh || 'tu_chon';
   if (typeof chuyen_canh !== 'string' || !Object.hasOwn(CHUYEN_CANH, chuyen_canh)) throw new SaiYeuCau('Kiểu chuyển cảnh không hợp lệ.');
   if (!Object.hasOwn(CHAT_LUONG, d.chat_luong)) throw new SaiYeuCau('Chất lượng không hợp lệ.');
   const hieu_ung = d.hieu_ung ?? 'vua'; if (typeof hieu_ung !== 'string' || !Object.hasOwn(HIEU_UNG, hieu_ung)) throw new SaiYeuCau('Mức hiệu ứng không hợp lệ.');
-  const model = docModel(d.model), dai = Number(d.dai);
-  if (!Number.isInteger(dai) || dai < DAI.min || dai > DAI.max) throw new SaiYeuCau(`Độ dài phải từ ${DAI.min} đến ${DAI.max} giây.`);
+  const model = docModel(d.model);
   const ti_le = d.ti_le ?? 'ngang', kieu_quay = d.kieu_quay ?? 'tu_dong';
   if (typeof ti_le !== 'string' || !Object.hasOwn(TI_LE, ti_le)) throw new SaiYeuCau('Khung hình không hợp lệ.');
   if (typeof kieu_quay !== 'string' || !Object.hasOwn(KIEU_QUAY, kieu_quay)) throw new SaiYeuCau('Kiểu quay không hợp lệ.');
   const nv = Array.isArray(d.nhan_vat) ? d.nhan_vat : [], dung = new Set();
-  if (nv.length > NHIEU_NHAT) throw new SaiYeuCau(`Mỗi cảnh tối đa ${NHIEU_NHAT} nhân vật để máy dựng nổi.`);
+  if (nv.length > gh.nhan_vat) throw new SaiYeuCau(laDai(dai) ? `Mỗi phim tối đa ${gh.nhan_vat} nhân vật.` : `Mỗi cảnh tối đa ${gh.nhan_vat} nhân vật để máy dựng nổi.`);
   const nhan_vat = nv.map((n) => {
     const ten = n?.ten, cuoi = n?.cuoi || null;
     if (!laThu(ten) && !laXe(ten)) throw new SaiYeuCau('Nhân vật không có trong kho.');
@@ -298,7 +308,7 @@ export function docYeuCau(d) {
     for (const m of [ten, cuoi]) if (m) { if (dung.has(m)) throw new SaiYeuCau(`${tenCua(m)} đang được chọn hai lần.`); dung.add(m); }
     return cuoi ? { ten, cuoi } : { ten };
   });
-  const thoai = Array.isArray(d.loi_thoai) ? d.loi_thoai.slice(0, 12) : [], giong = [];
+  const thoai = Array.isArray(d.loi_thoai) ? d.loi_thoai : [], giong = [];
   const loi_thoai = thoai.map((t) => {
     const ai = t?.ai || null, r = { ai, loi: chu(t?.loi, 400) };
     if (ai && !dung.has(ai)) throw new SaiYeuCau('Lời thoại của nhân vật chưa được chọn.');
@@ -313,7 +323,7 @@ export function docYeuCau(d) {
   const r = {}, them = (c) => { r[c.ma] = c; };
   for (const m of [...dung, d.boi_canh, ...noi]) if (monCua(m)) them(monCua(m));
   for (const c of monNhacTen(prompt)) {
-    if (c.nhom === 'boi_canh' ? d.boi_canh === 'tu_chon' || Object.values(r).filter((x) => x.nhom === 'boi_canh').length < NHIEU_BOI_CANH : !nhan_vat.length && Object.values(r).filter((x) => x.nhom === 'nhan_vat').length < NHIEU_NHAT) them(c);
+    if (c.nhom === 'boi_canh' ? d.boi_canh === 'tu_chon' || Object.values(r).filter((x) => x.nhom === 'boi_canh').length < gh.boi_canh : !nhan_vat.length && Object.values(r).filter((x) => x.nhom === 'nhan_vat').length < gh.nhan_vat) them(c);
   }
   const am_thanh = docAm(d.am_thanh, prompt);
   const tai_nguyen = docTn(d.tai_nguyen, prompt);
@@ -367,11 +377,15 @@ Bảng phân cảnh: lập trước khi viết mã và ghi ở đầu tệp, m�
 # CÚ 1 | 0-2.2 | toàn cảnh | bay vòng quanh | Hổ gầm, lao tới đuổi Đom Đóm`;
 }
 
+/** Số giây cần để nói hết một câu, theo đúng cách tính của noi() trong nguon/phim.py. */
+export const giayNoi = (s) => { const t = String(s ?? '').split(/\s+/).filter(Boolean); return t.length ? t.filter((x) => /[\p{L}\p{N}]/u.test(x)).length / 4.6 + t.filter((x) => /[,.!?…:;]$/.test(x)).length * .28 + .1 : 0; };
+
 /** Lời nhắc gửi Claude qua stdin. */
 export function loiNhac(v, { loi } = {}) {
   const nv = v.nhan_vat.map((n) => n.cuoi ? `- ${tenCua(n.cuoi, v)} ngồi trên ${tenCua(n.ten, v)}: p.them(('${n.cuoi}', '${n.ten}'), ...)` : `- ${tenCua(n.ten, v)}: p.them('${n.ten}', ...)`);
   const thoai = v.loi_thoai.map((t, i) => `${i + 1}. ${t.ai ? tenCua(t.ai, v) : 'Nhân vật phù hợp'}: ${t.loi ? `"${t.loi}"` : '(chỉ có tiếng)'}${t.tep ? ` [có giọng thu sẵn, dùng noi_theo_tieng(t, '${t.tep}')]` : ''}`);
-  const tep = `du_an/${v.id}/canh.py`, ds = Object.values(v.rieng ?? {}), bcRieng = ds.filter((c) => c.nhom === 'boi_canh'), nvRieng = ds.filter((c) => c.nhom === 'nhan_vat');
+  const canNoi = v.loi_thoai.reduce((n, t) => n + (t.tep ? 0 : giayNoi(t.loi)), 0), doanSua = v.den || /^Chỉ sửa cú máy số/.test(v.yeu_cau ?? '');
+  const tep = `du_an/${duongViec(v.id)}/canh.py`, ds = Object.values(v.rieng ?? {}), bcRieng = ds.filter((c) => c.nhom === 'boi_canh'), nvRieng = ds.filter((c) => c.nhom === 'nhan_vat');
   // Món đang ẩn thì Claude không tự chọn. Phim để người dùng chọn đích danh thì vẫn dùng như thường.
   const laBc = (m) => ['rung', 'pho'].includes(m) || MAU.get(m)?.nhom === 'boi_canh', an = [...AN].filter((m) => !laBc(m) && !v.nhan_vat.some((n) => n.ten === m || n.cuoi === m)), anBc = [...AN].filter((m) => laBc(m) && m !== v.boi_canh && !v.boi_canh_them?.includes(m)), sua = !!v.yeu_cau;
   const nen = [...['rung', 'pho'].filter((m) => !AN.has(m)).map((m) => `'${m}' (${BOI_CANH[m]})`), ...([...MAU.values()].some((c) => c.nhom === 'boi_canh' && !AN.has(c.ma)) ? ['một bối cảnh mẫu bên dưới'] : [])];
@@ -394,16 +408,19 @@ Chuyển cảnh: ${(CHUYEN_CANH[v.chuyen_canh] ?? CHUYEN_CANH.tu_chon).nhac}. Ng
 Nhân vật: ${nv.length ? `đúng những nhân vật sau\n${nv.join('\n')}` : `bạn tự chọn từ kho, từ 1 đến ${Math.max(3, nvRieng.length)} nhân vật${nvRieng.length ? '. Món riêng bên dưới được câu chuyện gọi đích danh thì bắt buộc dùng đúng mã của nó, không thay bằng nhân vật có sẵn' : ''}. Câu chuyện có người, con vật đứng trên chân mình, robot, đồ vật biết đi, hay cần đi bộ, nhảy múa, hát, ôm, bắt tay, cầm đồ thì đọc app/DIEN_VIEN.md rồi dùng p.dien_vien; nhóm nhảy được tới 8 diễn viên`}${an.length ? `
 Nhân vật người dùng đã ẩn, không tự chọn, chỉ dùng khi câu chuyện gọi đích danh hoặc cảnh hiện tại đã có: ${an.map((m) => `'${m}' (${tenCua(m)})`).join(', ')}` : ''}
 Hiệu ứng: người dùng chọn mức "${(HIEU_UNG[v.hieu_ung] ?? HIEU_UNG.vua).ten}" (${(HIEU_UNG[v.hieu_ung] ?? HIEU_UNG.vua).ta})
-Lời thoại: ${thoai.length ? `giữ nguyên từng chữ\n${thoai.join('\n')}` : 'người dùng không nhập riêng, theo câu chuyện bên dưới'}${mon.length ? `
+Lời thoại: ${thoai.length ? `giữ nguyên từng chữ\n${thoai.join('\n')}${canNoi > v.dai - .5 ? `\nLời thoại này cần khoảng ${Math.ceil(canNoi)} giây mà cảnh chỉ dài ${v.dai} giây. Làm lần lượt tới khi vừa: câu đầu nói ngay trong nửa giây đầu, các câu nối sát nhau; tăng toc của noi() tới 5.5; vẫn thừa thì bỏ trọn câu ít cần nhất cho câu chuyện, không cắt giữa câu, rồi nói rõ trong câu trả lời đã bỏ câu nào và cần bao nhiêu giây để đủ` : ''}` : 'người dùng không nhập riêng, theo câu chuyện bên dưới'}${mon.length ? `
 Món người dùng tự tạo hoặc đã chọn, hợp lệ dù không có trong tài liệu. Món chưa được nêu ở mục Bối cảnh, Nhân vật thì chỉ dùng khi cảnh hiện tại đã có nó hoặc người dùng thật sự nói tới nó, không phải trùng một từ thường:\n${mon.join('\n')}` : ''}
 ${nhacMau({ boi_canh: sua || v.boi_canh === 'tu_chon', nhan_vat: sua || !nv.length, an: AN })}${nhacAm(v)}
-${nhacTn(v)}
+${nhacTn(v)}${v.phan_dai ?? ''}
 CÂU CHUYỆN NGƯỜI DÙNG VIẾT
 <cau_chuyen>
 ${v.prompt}
 </cau_chuyen>
 ${v.yeu_cau ? `
-ĐÂY LÀ LẦN SỬA. ${tep} đã có sẵn cảnh hiện tại. Đọc lại tệp đó (đường dẫn này thay cho mọi đường dẫn cũ). Góp ý về một chỗ (một câu nói, một lúc, một cú máy) thì chỉ sửa chỗ đó, giữ nguyên phần còn lại. Góp ý cho cả phim (nhạt quá, chậm quá, chưa hay, làm lại) thì phân cảnh lại theo app/DAO_DIEN.md, giữ nhân vật, bối cảnh, lời thoại và cốt chuyện. Nhân vật và bối cảnh đang có trong tệp là đúng, giữ nguyên dù khác mục Bối cảnh, Nhân vật ở trên. Yêu cầu sửa được ưu tiên hơn mục Bối cảnh và Nhân vật ở trên: nó bảo thêm, bớt hay đổi thì làm theo, kể cả với món riêng:
+ĐÂY LÀ LẦN SỬA. ${tep} đã có sẵn cảnh hiện tại. Đọc lại tệp đó (đường dẫn này thay cho mọi đường dẫn cũ). ${doanSua ? 'Sửa đúng chỗ được chỉ và giữ nguyên phần còn lại.' : `Trước hết xem yêu cầu thuộc loại nào:
+- Nói một chỗ cụ thể (một cú, một câu, một nhân vật, một tiếng, một lúc): sửa đúng chỗ đó, giữ nguyên phần còn lại.
+- Góp ý chung (nhạt quá, chậm quá, chưa buồn cười, làm hay hơn, kịch tính hơn): đừng chỉ chỉnh vài con số. Phân cảnh lại như một đạo diễn: đổi nhịp cắt, cỡ cảnh, góc máy, diễn xuất, pha hành động, hiệu ứng và tiếng cho đúng ý góp ý; chỉ giữ nhân vật, bối cảnh, lời thoại người dùng viết, cốt chuyện và độ dài.`}
+Nhân vật và bối cảnh đang có trong tệp là đúng, giữ nguyên dù khác mục Bối cảnh, Nhân vật ở trên. Yêu cầu sửa được ưu tiên hơn mục Bối cảnh và Nhân vật ở trên: nó bảo thêm, bớt hay đổi thì làm theo, kể cả với món riêng:
 <yeu_cau_sua>
 ${v.yeu_cau}
 </yeu_cau_sua>

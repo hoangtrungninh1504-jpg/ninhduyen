@@ -7,11 +7,12 @@ import path from 'node:path';
 import { hoi } from './tien_trinh.mjs';
 import { timFfmpeg } from './moi_truong.mjs';
 import { laHetDia } from './ve_nhanh.mjs';
-import { CHAT_LUONG, DAI, SaiYeuCau, coHinh, docTen, tieuDe } from './kho.mjs';
+import { CHAT_LUONG, SaiYeuCau, docDai, coHinh, docTen, tieuDe } from './kho.mjs';
 import { doiTen } from './tien_trinh.mjs';
 import { chac } from './ben_vung.mjs';
 import { docMp4, mp4Cut } from './khoi_phuc.mjs';
 import { lechKet } from './hau_ky.mjs';
+import { banDangCan } from './phim_dai.mjs';
 
 const FPS = 24, NGAY = 86400e3, GHEP_NHIEU_NHAT = 40, MO_DAN = .5;
 export const GIU_NGAY = 30;
@@ -75,10 +76,9 @@ export function tenTai(v) {
 /** Đọc tu, den (giây trong phim đang có) và dai (độ dài mới của cả phim). Để trống là sửa cả phim, giữ độ dài. */
 export function docDoan(d, v) {
   const co = (x) => x !== undefined && x !== null && x !== '', ra = {};
-  const so = (x, ten) => { const n = typeof x === 'number' || (typeof x === 'string' && /^\d+([.,]\d+)?$/.test(x.trim())) ? Number(String(x).replace(',', '.')) : NaN; if (!Number.isFinite(n) || n < 0) throw new SaiYeuCau(`Ô ${ten} phải là một số giây.`); return Math.round(n * 100) / 100; };
+  const so = (x, ten) => { if (typeof x === 'string' && /^\s*\d+(:[0-5]?\d){1,2}([.,]\d+)?\s*$/.test(x)) return Math.round(x.trim().replace(',', '.').split(':').reduce((t, k) => t * 60 + Number(k), 0) * 100) / 100; const n = typeof x === 'number' || (typeof x === 'string' && /^\d+([.,]\d+)?$/.test(x.trim())) ? Number(String(x).replace(',', '.')) : NaN; if (!Number.isFinite(n) || n < 0) throw new SaiYeuCau(`Ô ${ten} phải là số giây, hoặc phút:giây như 1:25.`); return Math.round(n * 100) / 100; };
   if (co(d?.dai)) {
-    const n = so(d.dai, 'Độ dài');
-    if (!Number.isInteger(n) || n < DAI.min || n > DAI.max) throw new SaiYeuCau(`Độ dài phải là số giây chẵn, từ ${DAI.min} đến ${DAI.max}.`);
+    const n = docDai(so(d.dai, 'Độ dài'));
     if (n !== v.dai) Object.assign(ra, { dai: n, dai_cu: v.dai });
   }
   if (co(d?.tu) || co(d?.den)) {
@@ -184,6 +184,7 @@ export class ThuVien {
   xoaHan(d) {
     const ds = this.docIds(d);
     if (ds.some((v) => !v.xoa_luc)) throw new SaiYeuCau('Chỉ xóa hẳn được phim đang ở Thùng rác.');
+    for (const v of ds) { const x = banDangCan(this.hang, v, ds); if (x) throw new SaiYeuCau(`“${v.tieu_de}” còn những chương đã vẽ mà bản ${x.ban ?? 1} đang làm dở sẽ dùng lại. Làm xong bản đó, hoặc xóa luôn bản đó, rồi hãy xóa hẳn bản này.`); }
     let hong = 0; for (const v of ds) try { this.xoaTep(v.id); } catch (e) { hong++; console.error(`Chưa xóa được phim ${v.id}:`, e.message); }
     if (hong) throw new SaiYeuCau(`Còn ${hong} phim chưa xóa được vì tệp đang mở ở chương trình khác. Đóng chương trình đó rồi thử lại.`);
     return ds.map((v) => v.id);
@@ -205,7 +206,7 @@ export class ThuVien {
         if (v.xoa_luc > nay || v.xoa_luc < v.tao_luc) this.ghi(v, { xoa_luc: nay, sap_don: undefined });
         else if (nay - v.xoa_luc <= GIU_NGAY * NGAY || v.sap_don > nay) { if (v.sap_don) this.ghi(v, { sap_don: undefined }); }
         else if (!v.sap_don) this.ghi(v, { sap_don: nay });
-        else if (nay - v.sap_don >= NGAY) { this.xoaTep(v.id); n++; }
+        else if (nay - v.sap_don >= NGAY && !banDangCan(this.hang, v)) { this.xoaTep(v.id); n++; }
       } catch (e) { console.error('Chưa dọn được Thùng rác:', e.message); }
     }
     return n;
@@ -218,7 +219,7 @@ export class ThuVien {
     const v = this.dungDuoc(id);
     if (v.trang_thai !== 'xong') throw new SaiYeuCau('Phim này chưa làm xong.');
     if (coPhim(this.hang, id)) throw new SaiYeuCau('Phim vẫn còn tệp, không cần vẽ lại.');
-    if (!v.ghep && !existsSync(this.hang.d(id, 'canh.py'))) throw new SaiYeuCau('Tệp cảnh của phim cũng đã mất nên không vẽ lại được. Hãy làm phim mới từ lời kể cũ.');
+    if (!v.ghep && !this.hang.coCanh(id)) throw new SaiYeuCau('Tệp cảnh của phim cũng đã mất nên không vẽ lại được. Hãy làm phim mới từ lời kể cũ.');
     mkdirSync(this.hang.d(id), { recursive: true });
     // Bỏ tệp cụt trước, kẻo hàng đợi thấy còn tệp mà tưởng đã vẽ xong. Bản chưa chữ còn lành thì chỉ phải ghép lại, không vẽ lại.
     for (const t of ['phim.mp4', 'phim_sach.mp4']) if (!lanh(this.hang.d(id, t))) rmSync(this.hang.d(id, t), { force: true });
@@ -236,7 +237,7 @@ export class ThuVien {
     const ds = d.ids.map((id) => this.dungDuoc(id));
     for (const v of ds) if (v.trang_thai !== 'xong' || !coPhim(this.hang, v.id)) throw new SaiYeuCau(`Phim “${v.tieu_de}” chưa có tệp video để ghép.`);
     const cl = ds.map((v) => v.chat_luong).sort((a, b) => CHAT_LUONG[b].cao - CHAT_LUONG[a].cao)[0], ghep = ds.map((v) => ({ id: v.id, ten: v.tieu_de, dai: daiThat(this.hang, v) }));
-    return this.hang.them({ prompt: `Ghép ${ds.length} phim: ${ds.map((v) => v.tieu_de).join(', ')}`.slice(0, 6000), tieu_de: docTen(d.ten || tieuDe(`Tập phim: ${ds[0].tieu_de}`)), boi_canh: 'tu_chon', nhan_vat: [], loi_thoai: [], chat_luong: cl, ti_le: khungChung(ds), dai: congDai(ghep), chuyen: d.chuyen, ghep }, () => {});
+    return this.hang.them({ prompt: `Ghép ${ds.length} phim: ${ds.map((v) => v.tieu_de).join(', ')}`.slice(0, 6000), tieu_de: docTen(d.ten || tieuDe(`Tập phim: ${ds[0].tieu_de}`)), boi_canh: 'tu_chon', nhan_vat: [], loi_thoai: [], chat_luong: cl, nhap_net: ds.some((v) => v.nhap_net) || undefined, ti_le: khungChung(ds), dai: congDai(ghep), chuyen: d.chuyen, ghep }, () => {});
   }
 
   /** Lấy khung hình đang xem làm ảnh bìa. */
@@ -256,8 +257,8 @@ export class ThuVien {
   async dungLuong(v) {
     const khoa = [v.trang_thai, v.xong_luc, v.bia_luc].join('|'), cu = this.nho.get(v.id);
     if (cu?.khoa === khoa) return cu.byte;
-    const dem = async (d) => { let n = 0; for (const x of await readdir(d, { withFileTypes: true }).catch(() => [])) { const f = path.join(d, x.name); n += x.isDirectory() ? await dem(f) : x.isFile() ? (await stat(f).catch(() => ({ size: 0 }))).size : 0; } return n; };
-    const byte = await dem(this.hang.d(v.id));
+    const dem = async (d) => { let n = 0; for (const x of await readdir(d, { withFileTypes: true }).catch(() => [])) { const f = path.join(d, x.name); n += x.isDirectory() ? await dem(f) : x.isFile() ? await stat(f).then((s) => s.size / (s.nlink || 1), () => 0) : 0; } return n; };
+    const byte = Math.round(await dem(this.hang.d(v.id))); // chương dùng chung với bản khác thì chia đều cho các bản
     if (this.hang.dang?.v !== v) this.nho.set(v.id, { khoa, byte });
     return byte;
   }

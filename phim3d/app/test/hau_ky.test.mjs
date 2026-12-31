@@ -147,3 +147,10 @@ test('trình duyệt ngắt giữa chừng thì tệp phim được đóng', { s
   for (let i = 0; i < 4; i++) { const a = new AbortController(), r = await fetch(`${goc}/api/viec/${id}/phim`, { signal: a.signal }); await r.body.getReader().read(); a.abort(); }
   for (let i = 0; i < 40 && mo(); i++) await new Promise((r) => setTimeout(r, 50)); assert.equal(mo(), 0);
 });
+
+test('ghép phụ đề: ổ đầy thì báo đúng và dừng, lỗi khác không lẫn số đo tiến độ; dọn thư mục sót từ lần app bị tắt ngang', async () => {
+  const tam = mkdtempSync(path.join(GOC, 'hk ')), g = { goc: { vao: ['-i', 'x'], tieng: null }, ra: path.join(tam, 'ra.mp4'), tam, rong: 64, cao: 36, dai: 1, phuDe: [{ tu: 0, den: 1, dong: ['a'] }], ffmpeg: 'ffmpeg' }, so = ['frame=12', 'bitrate= 90.1kbits/s', 'speed= 215x', 'progress=end'];
+  mkdirSync(path.join(tam, 'hk_aB3_z9')); writeFileSync(path.join(tam, 'hk_aB3_z9', 'phong.ttf'), 'x'); mkdirSync(path.join(tam, 'hk_giu_lai')); let n = 0;
+  await assert.rejects(H.hoanThien({ ...g, chayFf: async () => { n++; return { ma: 1, duoi: ['[out#0/mp4] Error writing trailer: No space left on device', ...so] }; } }), (e) => e.hetDia === true && /Ổ đĩa đã đầy/.test(e.message)); assert.equal(n, 1, 'không thử bỏ bớt chữ, logo');
+  assert.deepEqual(readdirSync(tam), ['hk_giu_lai']); await assert.rejects(H.hoanThien({ ...g, chayFf: async () => ({ ma: 1, duoi: ['Invalid filter', ...so] }) }), /^Error: Invalid filter$/);
+});

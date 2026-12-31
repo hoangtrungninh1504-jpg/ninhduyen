@@ -226,7 +226,22 @@ Hình sai: đổi `kieu`, `co` trước, rồi `goc`. Ba vòng chưa ưng thì g
 
 **Lần sửa.** Góp ý một chỗ thì chỉ sửa chỗ đó. Góp ý cả phim ("nhạt", "chậm", "chưa hay") thì phân cảnh lại từ đầu, giữ nhân vật, bối cảnh, lời thoại, cốt chuyện.
 
-## 11. Chưa làm được
+## 11. Chương của phim dài
+
+Phim dài hơn 30 giây được chia chương, mỗi chương một canh.py. Lời nhắc có mục PHIM DÀI thì cảnh đang viết là một chương:
+
+- Đọc kỹ dàn ý, chương trước kết ở đâu, chương này phải kết ở đâu, chương sau mở thế nào. Có ảnh cuoi.jpg của chương trước thì mở xem.
+- Giờ trong cảnh tính từ 0 của chương. Đường cũng tính lại từ đầu: mọi xe nằm trong mét 5 đến 595 suốt chương.
+- Nối thẳng (cắt) và cùng nơi: cú đầu khác hẳn cỡ hoặc góc so với cú cuối chương trước; nhân vật giữ làn, chiều chạy, tốc độ, nét mặt, vật đang cầm.
+- Không gọi p.chuyen ở giây 0 và ở giây cuối chương: app tự đóng mở hình theo dàn ý và bỏ qua lệnh đặt ở hai chỗ đó. Chương đầu được mở phim bằng hiệu ứng, chương cuối được kết phim bằng hiệu ứng.
+- Không gọi p.nhac khi lời nhắc nói app đã đặt nhạc. Nhạc và tiếng nền cùng tên ở hai chương liền nhau tự chạy tiếp không đứt; tiếng động ở cuối chương vang tối đa 5 giây sang chương sau. Lời nói phải xong trước khi hết chương.
+- Không chào hỏi, giới thiệu lại nhân vật, không kết chuyện ở chương giữa.
+- Mã xem thử của chương có đuôi c0001, c0002...: chép đúng mã ghi ở dòng Mã việc.
+- Chương trước nối bằng hiệu ứng thì cuoi.jpg là hình lúc hiệu ứng chưa che, khoảng 1 giây trước khi hết chương.
+- Nối thẳng mà cùng một xe thì tiếng máy tự chạy liền qua ranh giới; giữ đúng tốc độ như lúc hết chương trước để tiếng máy không đổi giọng đột ngột.
+- Dàn ý có dòng "Sau đó đã sửa" thì phim đang có đã khác phần tả ở trước: tin dòng đó và canh.py.
+
+## 12. Chưa làm được
 Nói thật trong một câu và làm ngay bản gần nhất. Không tự dựng mô hình.
 
 | Xin | Làm thay |
