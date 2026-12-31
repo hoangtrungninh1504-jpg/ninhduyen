@@ -13,7 +13,7 @@ import { laHetDia } from './ve_nhanh.mjs';
 import { BANG, Xuong } from './tu_tao.mjs';
 import { KhoAm, NANG_NHAT, docCongThucAm, docWav, kiemGiong } from './am_thanh.mjs';
 import { ThuVien, tenTai } from './thu_vien.mjs';
-import { TINH_THEM, TroApp, congDaDung, deHieu } from './tro_app.mjs';
+import { TroApp, congDaDung, deHieu } from './tro_app.mjs';
 import { canhVang, dongCuaSo, moCuaSo } from './cua_so.mjs';
 import { chayThang } from './mo_app.mjs';
 import { dungConSot } from './con_sot.mjs';
@@ -26,8 +26,12 @@ import { KhoTaiNguyen, nganAmThanh, NANG_NHAT as NANG_NHAT_TN } from './kho_tai_
 const CONG = 4173, SO_CONG = 20;
 const DAU = createHash('sha256').update(PHIM3D).digest('hex').slice(0, 16); // nhận ra chính app này đang mở sẵn
 const WEB = path.join(APP, 'web');
-const TINH = { '/': ['index.html', 'text/html'], '/app.css': ['app.css', 'text/css'], '/app.js': ['app.js', 'text/javascript'], '/thu_vien.js': ['thu_vien.js', 'text/javascript'], '/thu_vien.css': ['thu_vien.css', 'text/css'], '/logo.png': ['logo.png', 'image/png'], '/favicon.ico': ['logo.png', 'image/png'] };
-Object.assign(TINH, TINH_THEM);
+const TINH = { '/': ['index.html', 'text/html'], '/logo.png': ['logo.png', 'image/png'], '/favicon.ico': ['logo.png', 'image/png'] };
+/** Tệp của giao diện: chỉ tên phẳng trong ba thư mục, không bao giờ ghép đường dẫn người gửi. */
+export function tepWeb(url) {
+  const m = /^\/(css|js|hinh)\/([a-z0-9_-]+\.(css|js|webp|jpg))$/.exec(url);
+  return m && [path.join(WEB, m[1], m[2]), { css: 'text/css; charset=utf-8', js: 'text/javascript; charset=utf-8', webp: 'image/webp', jpg: 'image/jpeg' }[m[3]]];
+}
 const AN_TOAN = {
   'x-content-type-options': 'nosniff', 'referrer-policy': 'no-referrer', 'x-frame-options': 'DENY', 'cross-origin-resource-policy': 'same-origin',
   'content-security-policy': "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; media-src 'self' blob:; connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'",
@@ -76,9 +80,11 @@ export function taoServer({ hang = new HangDoi(), xuong = new Xuong(), am = new 
       // Đường dẫn chỉ khớp theo mẫu chữ và số, không bao giờ ghép nguyên đường dẫn của người gửi vào ổ đĩa.
       if (xem) {
         if (Object.hasOwn(TINH, url)) return tep(path.join(WEB, TINH[url][0]), TINH[url][1].startsWith('text') ? `${TINH[url][1]}; charset=utf-8` : TINH[url][1]);
+        if ((m = tepWeb(url))) return tep(...m);
         if ((m = /^\/phong\/([a-z0-9-]+)\.woff2$/.exec(url))) return tep(path.join(WEB, 'phong', `${m[1]}.woff2`), 'font/woff2');
         if ((m = /^\/anh\/([a-z_]+|(?:rung|pho)_1)\.png$/.exec(url)) && (Object.hasOwn(THU, m[1]) || Object.hasOwn(XE, m[1]) || m[1].endsWith('_1'))) return tep(path.join(PHIM3D, 'anh', `${m[1]}.png`), 'image/png');
         if ((m = /^\/anh-rieng\/((?:nv|bc)_[a-z0-9]{6})\.png$/.exec(url))) return tep(xuong.d(m[1], 'anh.png'), 'image/png');
+        if ((m = /^\/anh-rieng\/(nv_[a-z0-9]{6})\.trong\.png$/.exec(url))) return tep(xuong.d(m[1], 'anh_trong.png'), 'image/png');
         if ((m = /^\/anh-thu\/([a-f0-9]{24})\.png$/.exec(url))) return tep(xuong.tepThu(m[1]), 'image/png');
         if ((m = /^\/am\/(am_[a-z0-9]{6})\.wav$/.exec(url))) return tep(am.d(am.lay(m[1]).ma, 'am.wav'), 'audio/wav');
         if ((m = /^\/am-thu\/([a-f0-9]{24})\.wav$/.exec(url))) return tep(am.tepThu(m[1]), 'audio/wav');
@@ -91,7 +97,7 @@ export function taoServer({ hang = new HangDoi(), xuong = new Xuong(), am = new 
         if (url === '/api/song') return json({ app: 'ntv-render-video-game', dau: DAU });
         if (url === '/api/kho') {
           const co = (o) => Object.entries(o).map(([ma, x]) => ({ ma, ...x, an: AN.has(ma), anh: existsSync(path.join(PHIM3D, 'anh', `${ma}.png`)) }));
-          return json({ thu: co(THU), xe: co(XE), boi_canh: BOI_CANH, chat_luong: CHAT_LUONG, hieu_ung: HIEU_UNG, model: MODEL, ti_le: TI_LE, kieu_quay: Object.fromEntries(Object.entries(KIEU_QUAY).map(([m, k]) => [m, { ten: k.ten }])), logo: layLogo(), dai: DAI, nhieu_nhat: NHIEU_NHAT, bang: BANG, rieng: xuong.danhSach(), am: am.tomTat(), an: [...AN], phien_ban: docPhienBan() });
+          return json({ thu: co(THU), xe: co(XE), boi_canh: BOI_CANH, chat_luong: CHAT_LUONG, hieu_ung: HIEU_UNG, model: MODEL, ti_le: TI_LE, kieu_quay: Object.fromEntries(Object.entries(KIEU_QUAY).map(([m, k]) => [m, { ten: k.ten }])), logo: layLogo(), dai: DAI, nhieu_nhat: NHIEU_NHAT, bang: BANG, rieng: xuong.danhSach(), am: am.tomTat(), an: [...AN], mo_thu_muc: true, phien_ban: docPhienBan() });
         }
         if (url === '/api/thu-vien') return json({ ...await thuVien.tongQuan(), phien_ban: hang.phienThuVien(), viec: hang.danhSach((v) => v.trang_thai === 'xong') });
         if (url === '/api/ho-tro') { const t = tepHoTro({ hang, xuong, moiTruong: mt, cai: caiVao }); return gui(200, 'text/plain', t.than, { 'content-disposition': `attachment; filename="${t.ten}"` }); }
@@ -107,6 +113,7 @@ export function taoServer({ hang = new HangDoi(), xuong = new Xuong(), am = new 
           if (m[2] === 'tai-bia') return tep(hang.bia(v.id), 'image/png', kem('png'));
           return tep(hang.d(v.id, 'phim.mp4'), 'video/mp4', m[2] === 'tai' ? kem('mp4') : {});
         }
+        if ((m = /^\/api\/viec\/([a-z0-9]{6,40})\/khung-nay$/.exec(url))) { const a = hang.anhNay; return a?.id !== hang.lay(m[1]).id ? json({ loi: 'Không tìm thấy' }, 404) : a.tep ? tep(a.tep, 'image/png') : gui(200, 'image/png', a.than); }
         if ((m = /^\/api\/viec\/([a-z0-9]{6,40})\/cu\/(\d\d)$/.exec(url))) return tep(hang.d(hang.lay(m[1]).id, `cu_${m[2]}.png`), 'image/png');
         return json({ loi: 'Không tìm thấy' }, 404);
       }

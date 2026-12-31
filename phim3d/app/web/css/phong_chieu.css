@@ -1,0 +1,24 @@
+/* Phòng chiếu: xem phim, so hai bản, hộp sửa phim */
+#chieu{width:100vw;height:100dvh;max-width:none;max-height:none;background:#050d2b;color:#fff}#chieu[open]{animation:mo .35s}@keyframes mo{from{opacity:0}}
+.chieu{display:grid;grid-template-columns:minmax(0,1fr) 316px;height:100%}
+.chieu-trai{display:flex;flex-direction:column;justify-content:center;padding:18px 28px;min-width:0;gap:12px}.chieu-man{position:relative;overflow:hidden;aspect-ratio:16/9;width:min(100%,(100dvh - 130px)*16/9);margin:0 auto;--v:34px;background:#000}.chieu-man img,.chieu-man video{width:100%;height:100%;object-fit:cover}
+.chieu-dk{display:flex;align-items:center;gap:16px;width:min(100%,(100dvh - 130px)*16/9);margin:0 auto}.chieu-dk input::-webkit-slider-runnable-track{background:linear-gradient(90deg,#fff calc(var(--p)*1%),#34487f 0)}.chieu-dk input::-webkit-slider-thumb{background:#fff;border-color:#050d2b;outline-color:#fff}.chieu-dk time{white-space:nowrap;font-size:15px}
+.chieu-phai{background:#0b1a4a;padding:16px 22px 22px;display:flex;flex-direction:column;gap:10px;overflow:auto}.chieu-phai h2,.chieu-phai .ch-ke,.chieu-phai .ch-nhac{overflow-wrap:anywhere}.chieu-phai h2{font-size:23px;font-weight:800;line-height:1.25}.chieu-phai .tron{color:#fff}.chieu-phai .tron:hover{background:#1b3076}.chieu-phai p{color:#c5d3f7;font-size:15px}
+.chieu-phai .nut:not(.chinh){background:#1b3076;color:#fff}.chieu-phai .nut:not(.chinh):hover{background:#274296}.chieu-phai .nut.chinh{background:#fff;color:#123ea7}.chieu-phai .nut{justify-content:flex-start}.chieu-phai .nut:focus-visible{outline-color:#8fb0ff}#chieu :focus-visible{outline-color:#a6c0ff}
+.ban{display:grid;grid-template-columns:minmax(0,1fr);gap:2px;margin:4px 0}.ban label{display:flex;gap:10px;align-items:center;min-height:40px;cursor:pointer;font-size:15px}.ban span{margin-left:auto;color:#c5d3f7;font-size:14px}
+.chieu-man video{object-fit:contain;cursor:pointer}.chieu-man.hep{aspect-ratio:auto;height:calc(100dvh - 150px)}.chieu-dk .phat{border:0}.chieu-phai{scrollbar-width:thin}
+.chieu-phai .ch-ke{display:-webkit-box;-webkit-line-clamp:5;-webkit-box-orient:vertical;overflow:hidden;flex:none}.chieu-phai .ch-nhac{border-left:4px solid #8fb0ff;padding-left:10px;font-size:14px}.ch-loi{text-align:center;color:#ffc9c3}
+.ban i{font-style:normal;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.ban span{flex:none}.chieu-phai .nut{flex:none}
+.ch-them .nut{width:100%;margin-bottom:8px;min-height:42px;font-weight:500}.ch-them summary::before{border-color:#fff}
+#hop{max-height:calc(100dvh - 32px);overflow:auto}#hop .giong-ds{max-height:180px;overflow:auto}.kb h3{font-size:15px;margin:12px 0 2px}
+.kb p{max-height:150px;overflow:auto}
+.ch-dau{display:flex;justify-content:flex-end;margin:0 -10px -8px}.chieu-phai .ch-so{font-size:14px;margin-top:auto;padding-top:8px}.ch-dang{color:#fff;font-size:15px;min-height:32px;display:flex;align-items:center}
+.ch-mat{height:100%;display:grid;place-content:center;justify-items:center;gap:14px;padding:24px;text-align:center;color:#c5d3f7}
+.chieu-khung{display:flex;align-items:center;gap:2px}.chieu-khung .tron{color:#fff}.chieu-khung .tron:hover{background:#1b3076}.chieu-khung .o,.so-hai .o{--nhan:#fff}.chieu-khung .o{width:142px;min-height:40px;padding:6px 34px 6px 12px;background-color:#1b3076;border-color:#5b77c9;color:#fff;font-size:15px}
+#chieu video:fullscreen{object-fit:contain;background:#000}
+/* so hai bản */
+.so-sanh{display:grid;grid-template-rows:auto 1fr auto;height:100%;padding:14px 28px 20px;gap:12px}.so-dau{display:flex;align-items:center;gap:10px}.so-dau h2{margin-right:auto;font-size:23px;font-weight:800}.so-dau .tron{color:#fff}.so-dau .tron:hover{background:#1b3076}.so-dau .nut:not(.chinh),.so-dau .nut:not(.chinh):hover{background:#1b3076;color:#fff}
+.so-hai{display:grid;grid-template-columns:1fr 1fr;gap:16px;align-content:center;min-height:0}.so-hai>div{min-width:0;display:grid;gap:8px;align-content:start}.so-hai video{width:100%;max-height:calc(100dvh - 270px);object-fit:contain;background:#000;cursor:pointer}.so-hai p{color:#c5d3f7;font-size:14px;overflow-wrap:anywhere}.so-hai .o{background-color:#1b3076;color:#fff;border-color:#5b77c9}.so-sanh .chieu-dk{width:100%}
+.goi-ds{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}.goi-ds button{border:0;background:var(--chim);color:var(--nhan);font-size:14px;font-weight:500;min-height:36px;padding:0 12px}.goi-ds button:hover{background:var(--chim2)}
+@media(max-width:960px){.chieu{display:block;overflow:auto}.chieu-man{height:auto}.chieu-man.hep{height:min(62dvh,560px)}}
+@media(max-width:760px){.so-sanh{padding:12px 14px;overflow:auto}.so-hai{gap:8px}.so-dau h2{font-size:19px}.chieu-dk{flex-wrap:wrap;gap:8px 12px}.chieu-dk input{flex:1;min-width:0;width:auto}.chieu-khung{width:100%}.chieu-khung .o{margin:0 auto}}

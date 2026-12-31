@@ -209,9 +209,9 @@ ${than}
 ${ket} }`;
 }
 const VS_PHU = DAU + 'out vec2 vU; void main(){ vec2 p=vec2(gl_VertexID==1?3.:-1.,gl_VertexID==2?3.:-1.); vU=p*.5+.5; gl_Position=vec4(p,UZ,1.); }';
-const FS_TROI = DAU + `in vec2 vU; out vec4 ra; uniform sampler2D uLUT; uniform vec3 uR,uT,uS;
+const FS_TROI = DAU + `in vec2 vU; out vec4 ra; uniform sampler2D uLUT; uniform vec3 uR,uT,uS; uniform vec4 uPhang;
 vec3 maHoa(vec3 c){ c=clamp(c,0.,1.); return mix(c*12.92,1.055*pow(c,vec3(1./2.4))-.055,step(.0031308,c)); }
-void main(){ vec2 p=vU*2.-1.; float z=normalize(uR*p.x+uT*p.y-uS).z; vec3 c=texture(uLUT,vec2((z*.5+.5)*${((LUT_W - 1) / LUT_W).toFixed(6)}+${(.5 / LUT_W).toFixed(6)},${((9 + .5) / LUT_H).toFixed(4)})).rgb;
+void main(){ if(uPhang.a>0.){ ra=vec4(uPhang.rgb,0.); return; } vec2 p=vU*2.-1.; float z=normalize(uR*p.x+uT*p.y-uS).z; vec3 c=texture(uLUT,vec2((z*.5+.5)*${((LUT_W - 1) / LUT_W).toFixed(6)}+${(.5 / LUT_W).toFixed(6)},${((9 + .5) / LUT_H).toFixed(4)})).rgb;
   float n=fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715)))); ra=vec4(maHoa(c)+(n-.5)/255.,0.); }`;
 // Tối khe (AO) nửa độ phân giải, bán kính theo mét
 const FS_AO = DAU + `in vec2 vU; out vec4 ra; uniform sampler2D uSau; uniform vec4 uCh; uniform vec2 uCo;   // uCh: tan ngang, tan dọc, A, B
@@ -570,7 +570,7 @@ function ve(i) {
     dat(c); dungVao(f.l.vaoLong); gl.vertexAttribI4ui(4, f.d.i, 0, 0, 0); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, f.l.ibLong); datBD(c, f.d.l === f.l ? f.d.ts : null); gl.uniform1f(c.u.uSoLop, n); gl.colorMask(true, true, true, false); if (s.msaa) gl.enable(gl.SAMPLE_ALPHA_TO_COVERAGE);
     gl.drawElementsInstanced(gl.TRIANGLES, f.l.soLong, gl.UNSIGNED_INT, 0, n); lenh++; tg += f.l.soLong / 3 * n; gl.disable(gl.SAMPLE_ALPHA_TO_COVERAGE); gl.colorMask(true, true, true, true); }
   // trời ở sau cùng, chỉ tô chỗ trống
-  { const c = s.ctTroi; gl.useProgram(c.p); ctNay = null; gl.uniform3fv(c.u.uR, R.map(v => v * tx)); gl.uniform3fv(c.u.uT, T.map(v => v * ty)); gl.uniform3fv(c.u.uS, B); dungVao(s.vaoRong); gl.depthMask(false); gl.drawArrays(gl.TRIANGLES, 0, 3); lenh++; }
+  { const c = s.ctTroi; gl.useProgram(c.p); ctNay = null; gl.uniform3fv(c.u.uR, R.map(v => v * tx)); gl.uniform3fv(c.u.uT, T.map(v => v * ty)); gl.uniform3fv(c.u.uS, B); gl.uniform4fv(c.u.uPhang, s.phang ?? [0, 0, 0, 0]); dungVao(s.vaoRong); gl.depthMask(false); gl.drawArrays(gl.TRIANGLES, 0, 3); lenh++; }
   gl.enable(gl.BLEND); gl.blendFuncSeparate(gl.ONE, gl.ONE_MINUS_SRC_ALPHA, gl.ZERO, gl.ONE);
   for (let k = chinh.length - 1; k >= 0; k--) { const d = chinh[k]; for (const g of d.l.doan) if (g.loai === 'kinh') { dat(g.ct); dungVao(d.l.vao); gl.bindBuffer(gl.ARRAY_BUFFER, s.bInst); datBD(g.ct, d.ts); veDoan(d, g.dau, g.so); } }
   gl.disable(gl.BLEND); gl.depthMask(true); gl.disable(gl.DEPTH_TEST); dungVao(s.vaoRong);
@@ -591,6 +591,17 @@ function boHieuUng(s, e) { s.hu = null; tk.matHieuUng = String(e?.message || e).
 function thong_tin() { return { ...tk, boNhoMB: Math.round(tk.boNho / 1048576), cpuMoiKhung: tk.soVe ? +(tk.cpuVe / tk.soVe).toFixed(2) : null, tamGiacTB: tk.soVe ? Math.round(tk.tongTG / tk.soVe) : null, tamGiacBongTB: tk.soVe ? Math.round(tk.tongTGBong / tk.soVe) : null, rong: S?.w, cao: S?.h, msaa: S?.msaa, ao: S?.coAO }; }
 function anh(i) { veLen(i); return cv.toDataURL('image/png'); }
 
+/** Ảnh PNG chỉ có nhân vật: vẽ lại khung i trên nền đen rồi nền trắng, hai ảnh lệch nhau bao nhiêu là chỗ đó trong bấy nhiêu. Cắt sát, cạnh dài tối đa canh. */
+async function tachNen(i, canh = 512) {
+  const s = S, { w, h, vat, dong, hu } = s, la = b => b.l.m.ten !== 'San', lay = muc => { s.phang = [muc, muc, muc, 1]; ve(i); const a = new Uint8Array(w * h * 4); gl.bindFramebuffer(gl.FRAMEBUFFER, s.fRa); gl.readPixels(0, 0, w, h, gl.RGBA, gl.UNSIGNED_BYTE, a); return a; };
+  let den, trang; try { s.vat = vat.filter(la); s.dong = dong.filter(la); s.hu = null; den = lay(0); trang = lay(1); } finally { Object.assign(s, { vat, dong, hu, phang: null }); }
+  const ra = new ImageData(w, h), d = ra.data; let x0 = w, x1 = -1, y0 = h, y1 = -1;
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const p = ((h - 1 - y) * w + x) * 4, o = (y * w + x) * 4, a = Math.max(0, Math.min(255, 255 - Math.round((trang[p] + trang[p + 1] + trang[p + 2] - den[p] - den[p + 1] - den[p + 2]) / 3))); if (a < 8) continue;
+    for (let k = 0; k < 3; k++) d[o + k] = Math.min(255, den[p + k] * 255 / a); d[o + 3] = a; if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
+  if (x1 < 0) return null; const r = x1 - x0 + 1, c = y1 - y0 + 1, k = Math.min(1, canh / Math.max(r, c)), vai = (rong, cao) => Object.assign(document.createElement('canvas'), { width: rong, height: cao }), to = vai(r, c), nho = vai(Math.round(r * k), Math.round(c * k));
+  to.getContext('2d').putImageData(ra, -x0, -y0); const g = nho.getContext('2d'); g.imageSmoothingQuality = 'high'; g.drawImage(to, 0, 0, nho.width, nho.height); return new Promise(x => nho.toBlob(x, 'image/png'));
+}
+
 // ───────────────────────── xuất: đọc điểm ảnh qua PBO, không chờ card ─────────────────────────
 const nghi = ms => new Promise(r => setTimeout(r, ms));
 async function xuat(viec, tu = 0, den = null, ds = null) {   // ds: chỉ vẽ những khung trong danh sách, cho bảng phân cảnh
@@ -601,7 +612,8 @@ async function xuat(viec, tu = 0, den = null, ds = null) {   // ds: chỉ vẽ n
     for (;;) { if (MAT_NGU || gl.isContextLost()) throw MAT_NGU || new Loi(LOI_MAT); const r = gl.clientWaitSync(f, 0, 0); if (r === gl.ALREADY_SIGNALED || r === gl.CONDITION_SATISFIED) break; if (r === gl.WAIT_FAILED) throw new Loi('Card đồ họa không trả kết quả'); if (performance.now() - a > 120000) throw new Loi('Card đồ họa không vẽ xong một khung sau 2 phút'); await nghi(1); }
     tCho += performance.now() - a; gl.deleteSync(f); while (dangGui.size >= 3) await Promise.race(dangGui); if (hong) throw hong;
     const c = performance.now(); gl.bindBuffer(gl.PIXEL_PACK_BUFFER, b); gl.getBufferSubData(gl.PIXEL_PACK_BUFFER, 0, dem); gl.bindBuffer(gl.PIXEL_PACK_BUFFER, null); if (gl.isContextLost()) throw MAT_NGU || new Loi(LOI_MAT); ro.push(b); const p = gui('/khung/' + i, dem, { 'x-lat': '1', 'content-type': 'application/octet-stream' }).catch(e => { hong ??= e; }).finally(() => dangGui.delete(p)); dangGui.add(p); tDoc += performance.now() - c; };
-  for (let j = 0, i; (i = ds ? ds[j] : tu + j) < den; j++) { if (!ro.length) await lay(); ve(i); const b = ro.shift(); gl.bindFramebuffer(gl.FRAMEBUFFER, s.fRa); gl.bindBuffer(gl.PIXEL_PACK_BUFFER, b); gl.pixelStorei(gl.PACK_ALIGNMENT, 4); gl.readPixels(0, 0, s.w, s.h, gl.RGBA, gl.UNSIGNED_BYTE, 0); gl.bindBuffer(gl.PIXEL_PACK_BUFFER, null); cho.push({ b, i, f: gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0) }); gl.flush(); }
+  for (let j = 0, i; (i = ds ? ds[j] : tu + j) < den; j++) { if (!ro.length) await lay(); ve(i); const b = ro.shift(); gl.bindFramebuffer(gl.FRAMEBUFFER, s.fRa); gl.bindBuffer(gl.PIXEL_PACK_BUFFER, b); gl.pixelStorei(gl.PACK_ALIGNMENT, 4); gl.readPixels(0, 0, s.w, s.h, gl.RGBA, gl.UNSIGNED_BYTE, 0); gl.bindBuffer(gl.PIXEL_PACK_BUFFER, null); cho.push({ b, i, f: gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0) }); gl.flush();
+    if (q_('trong')) try { const a = await tachNen(i); if (a) await gui('/trong', a); } catch (e) { console.warn('Không tách được nền:', e); } }
   while (cho.length) await lay(); await Promise.all(dangGui); if (hong) throw hong; const n = ds ? ds.length : Math.max(1, den - tu); Object.assign(tk, { tongMs: Math.round(performance.now() - t0), msMoiKhung: +((performance.now() - t0) / n).toFixed(1), choCard: +(tCho / n).toFixed(1), docMs: +(tDoc / n).toFixed(1) });
   await gui('/xong', JSON.stringify(thong_tin()), { 'content-type': 'application/json' });
 }

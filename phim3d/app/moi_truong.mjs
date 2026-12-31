@@ -147,7 +147,7 @@ export async function kiemTra() {
   const python = thieu.length === 0 ? { ban: '3.13' } : await timPython();
   const node = process.versions.node, may = mayVe(), kieu = kieuVe(), thieuGi = thieuNhanh(), nhanh = thieuGi ? null : await mayNhanh();
   const duocNhanh = !!nhanh && !nhanh.loi, cu = may === 'EEVEE' ? 'Blender EEVEE trên card đồ họa' : may === 'CYCLES' ? 'Blender Cycles trên bộ xử lý (CPU)' : 'Blender';
-  const chuVe = kieu === 'ky' ? `Đang dùng Tả kỹ: ${cu}. Rất chậm, phim 15 giây có thể mất hàng chục phút tới vài giờ.`
+  const chuVe = kieu === 'ky' ? `Đang vẽ chi tiết: ${cu}. Rất chậm, phim 15 giây có thể mất hàng chục phút tới vài giờ.`
     : duocNhanh ? `Đang dùng máy vẽ nhanh qua ${nhanh.trinh_duyet}. ${nhanh.phan_mem ? 'Trình duyệt chưa dùng được card đồ họa nên đang vẽ bằng bộ xử lý, sẽ chậm hơn nhiều. Cập nhật trình điều khiển card rồi bấm Kiểm tra lại.' : `Card đồ họa: ${nhanh.may}.`}`
       : `Máy vẽ nhanh chưa chạy được: ${nhanh?.loi ?? `${thieuGi}.`} App sẽ dùng ${cu}, chậm hơn nhiều.`;
   const muc = [

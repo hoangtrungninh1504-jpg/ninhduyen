@@ -10,7 +10,6 @@ import { DemCuaSo } from './cua_so.mjs';
 import { LayBanCu, chonThuMuc, timBanCu } from './ban_cu.mjs';
 import { goLoiTat, taoLoiTat, xemLoiTat } from './loi_tat.mjs';
 
-export const TINH_THEM = { '/mo_app.js': ['mo_app.js', 'text/javascript'], '/mo_app.css': ['mo_app.css', 'text/css'] };
 const TEP = path.join(MOI_TRUONG, 'mo_app.json');
 const MO_LAI = 'Bấm F5 để tải lại trang rồi làm lại. Vẫn vậy thì tắt app và mở lại.';
 
@@ -26,9 +25,9 @@ const CAU = {
   'Phim chưa xong': 'Phim này chưa làm xong. Chờ thanh tiến độ chạy hết rồi mở lại.',
   'Đang cài rồi': 'App đang cài rồi. Chờ thanh tiến độ trong Cài đặt chạy hết.',
   'Tệp giọng nói quá lớn': 'Các tệp giọng nói cộng lại quá lớn. Bớt câu thoại có giọng, hoặc dùng tệp ngắn hơn.',
-  'Model không hợp lệ.': 'App không có model này. Chọn Tự động ở ô Model viết cảnh rồi bấm lại.',
+  'Model không hợp lệ.': 'App không có model này. Chọn Tự động ở ô Claude nào viết cảnh rồi bấm lại.',
   'Bối cảnh không hợp lệ.': 'Bối cảnh này không còn trong kho. Chọn lại ở mục Bối cảnh rồi bấm lại.',
-  'Chất lượng không hợp lệ.': 'Chọn lại ở mục Độ phân giải rồi bấm lại.',
+  'Chất lượng không hợp lệ.': 'Chọn lại ở mục Độ nét rồi bấm lại.',
   'Độ phân giải không hợp lệ.': 'Chỉ xuất được 1080p, 2K hoặc 4K. Chọn một trong ba rồi bấm lại.',
   'Loại không hợp lệ.': `Loại này không còn trong app. ${MO_LAI}`,
   'App gặp lỗi khi xử lý. Xem cửa sổ đen để biết chi tiết.': 'App gặp lỗi khi xử lý. Bấm lại một lần nữa. Vẫn lỗi thì tắt app, mở lại rồi thử tiếp.',

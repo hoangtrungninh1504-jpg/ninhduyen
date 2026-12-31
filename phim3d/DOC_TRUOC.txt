@@ -11,9 +11,10 @@ Gõ một câu mô tả, app dựng thành video hoạt hình 3D trên máy củ
      đóng, app mở ra trong cửa sổ riêng (dùng Edge hoặc Chrome có sẵn).
    - Nếu hiện bảng xanh "Windows protected your PC" và bạn nhận app từ
      đúng người gửi: bấm More info, rồi Run anyway.
-   - Muốn lần sau mở nhanh: trong app bấm "Tạo lối tắt để mở app nhanh".
+   - Muốn lần sau mở nhanh: trong app bấm "Tạo lối tắt mở app".
    - Tắt app: đóng cửa sổ app, khoảng một phút sau app tự tắt hẳn. Đang
-     làm phim thì app làm xong mới tắt. Muốn tắt ngay thì bấm "Tắt app".
+     làm phim thì app làm xong mới tắt. Muốn tắt ngay thì bấm nút nguồn
+     ở góc trên bên phải.
 
 
 2. LẦN ĐẦU: LÀM THEO KHUNG BA BƯỚC TRONG APP (cần có mạng)
@@ -21,12 +22,13 @@ Gõ một câu mô tả, app dựng thành video hoạt hình 3D trên máy củ
    Bạn không phải tự tải hay cài gì bên ngoài, chỉ bấm nút trong khung
    hướng dẫn hiện ra khi mở app. Các nút đó cũng có trong mục "Cài đặt":
 
-   - Bấm "Cài Claude Code", chờ cửa sổ vừa mở chạy xong rồi đóng lại.
-   - Bấm "Kiểm tra lại", rồi bấm "Đăng nhập Claude" và đăng nhập tài
-     khoản Claude trên trang web hiện ra. Xong bấm "Kiểm tra lại".
-   - Nếu còn mục nào chưa xong, bấm "Cài đặt" và chờ. Bản đầy đủ chỉ
-     thử card đồ họa. Bản nhẹ (không có thư mục bo_chay) còn phải tải
-     bộ dựng hình, khá lâu.
+   - Bấm "Cài Claude Code", làm theo cửa sổ vừa mở.
+   - Bấm "Đăng nhập Claude" và đăng nhập tài khoản Claude trên trang web
+     hiện ra. Làm xong ở cửa sổ đó thì app tự nhận ra sau vài giây.
+   - Còn bước "Tải bộ dựng hình" thì bấm "Cài phần còn thiếu" và chờ.
+     Bản đầy đủ chỉ thử card đồ họa. Bản nhẹ (không có thư mục bo_chay)
+     còn phải tải bộ dựng hình, khá lâu.
+   - Đủ rồi thì bấm "Làm phim thử" để có ngay một phim 4 giây.
 
 
 3. LÀM VIDEO ĐẦU TIÊN
@@ -37,35 +39,39 @@ Gõ một câu mô tả, app dựng thành video hoạt hình 3D trên máy củ
        đuổi theo phía sau, cả hai cười vui.
 
    - Để "Nháp" cho lần đầu, chọn độ dài ngắn, khoảng 6 giây.
-   - Chưa ưng thì bấm "Sửa phim" và viết điều cần đổi.
-   - Ưng rồi mới bấm "Xuất 1080p" (hoặc 2K, 4K), vì
-     bản đẹp lâu hơn nhiều.
+   - Năm thẻ dưới ô kể chuyện để chọn thêm: nhân vật, bối cảnh, lời thoại
+     và âm thanh, khung hình và độ dài, phong cách. Bỏ trống thì Claude
+     chọn giúp.
    - "Khung hình": Ngang cho YouTube, Dọc cho TikTok, Shorts, Reels,
      Vuông cho Facebook.
-   - Mục "Phụ đề, logo, kiểu quay": phụ đề lấy từ lời thoại, có sẵn cả
-     tệp .srt để tải lên YouTube. Logo chọn một lần, phim sau tự dùng.
-     Phim làm xong vẫn bật tắt được hai thứ này mà không phải vẽ lại.
-   - Đánh dấu "Cho tôi xem bảng phân cảnh trước khi vẽ" để coi mỗi cú máy
-     một ảnh, sửa riêng cú chưa ưng, rồi mới vẽ cả phim.
-   - Ảnh bìa: mở phim, dừng ở chỗ đẹp, bấm "Lấy khung này làm ảnh bìa".
-   - Ô "Hiệu ứng": Nhẹ, Vừa hoặc Rực rỡ, để phim nhiều hay ít khói
-     bụi, lửa, chữ nảy. Vừa là hợp phần lớn phim.
-   - Chưa ưng thì bấm "Sửa cảnh này" và viết điều cần đổi.
-   - Ưng rồi mới bấm "Xuất 1080p" (hoặc 2K, 4K), vì bản đẹp lâu hơn nhiều.
+   - Phụ đề nằm ở thẻ lời thoại, có sẵn cả tệp .srt để tải lên YouTube.
+     Logo và hiệu ứng (Nhẹ, Vừa, Rực rỡ) nằm ở thẻ phong cách. Logo chọn
+     một lần, phim sau tự dùng.
+   - Bật "Duyệt phân cảnh trước" để coi mỗi cú máy một ảnh, sửa riêng cú
+     chưa ưng, rồi mới vẽ cả phim.
+   - Chưa ưng thì mở phim, bấm "Sửa phim" và viết điều cần đổi. Sửa được
+     riêng một đoạn, từ giây nào tới giây nào, và đổi độ dài phim. Bản cũ
+     vẫn còn; có hai bản trở lên thì bấm "So hai bản" để xem cạnh nhau.
+   - Ưng rồi mới bấm "Xuất nét hơn" (1080p, 2K, 4K), vì bản đẹp lâu hơn
+     nhiều.
+   - Mở phim, bấm "Việc khác" để bật tắt phụ đề và logo, lấy ảnh bìa ở
+     chỗ đang dừng, tải phụ đề, đổi tên. Không phải vẽ lại phim.
 
 
 4. KHO TÀI NGUYÊN: THÊM, TẠO, XÓA
 
-   - Mở mục "Kho tài nguyên". Bấm "Thêm từ máy" hoặc kéo tệp vào để
-     thêm đồ vật 3D (GLB, OBJ, FBX, STL...) và hình ảnh (PNG, JPG...).
-   - Đồ vật bị nằm, sai cỡ hay sai màu: bấm vào món rồi bấm
-     "Chỉnh cỡ, xoay, màu". Xoay cho mặt đẹp hướng theo mũi tên.
+   - Mở mục "Kho tài nguyên", chọn ngăn bên trái. Bấm nút thêm ở góc
+     trên hoặc kéo tệp vào để thêm đồ vật 3D (GLB, OBJ, FBX, STL...),
+     hình ảnh (PNG, JPG...), âm thanh.
+   - Đồ vật bị nằm, sai cỡ hay sai màu: bấm vào món rồi chỉnh
+     ngay trong hộp vừa mở, xong bấm "Lưu".
    - Nên đặt tên có dấu (Xe nước mía) để khi kể chuyện app nhận ra món.
-   - Khi làm phim, bấm "Chọn từ kho" để đưa món vào phim.
+   - Bấm vào món rồi bấm "Đưa vào phim", hoặc chọn trong các thẻ ở trang
+     Làm phim.
    - Xóa nhầm thì bấm "Hoàn tác", hoặc lấy lại trong "Thùng rác" trong
      30 ngày. Món có sẵn của app chỉ bị ẩn, lúc nào cũng hiện lại được.
-   - "Xuất ra tệp" gói các món đã chọn thành một tệp .ntv để gửi sang
-     máy khác; máy kia bấm "Thêm từ máy" là có.
+   - "Chia sẻ" (hoặc "Chọn nhiều" rồi "Xuất tệp chia sẻ") gói các món
+     thành một tệp .ntv để gửi sang máy khác; máy kia kéo tệp đó vào Kho.
    - Muốn tự tạo nhân vật, bối cảnh: bấm "Tạo nhân vật" hoặc
      "Tạo bối cảnh", chọn một mẫu có sẵn rồi chỉnh màu, tai, cây cối...
      theo ý bạn. Hoặc gõ vài chữ tả rồi bấm "Để Claude tạo" (cần đã
@@ -80,11 +86,12 @@ Gõ một câu mô tả, app dựng thành video hoạt hình 3D trên máy củ
 
    - Muốn tiếng gì thì viết luôn vào lời kể, ví dụ "kèm tiếng bíp còi,
      tiếng nổ, nhạc vui". Claude tự tạo và đặt đúng lúc.
-   - Có sẵn tệp nhạc hay tiếng động: mở mục "Âm thanh", kéo tệp vào kho
-     (MP3, WAV, M4A, OGG, FLAC, WMA), rồi gọi đúng tên tệp đó trong lời kể.
-   - Muốn làm riêng một tiếng: mục "Âm thanh", phần "Tạo âm thanh".
-   - Bật "Giọng đọc" thì nhân vật nói thành tiếng Việt. Bản nhẹ cần bấm
-     "Cài đặt" một lần để tải giọng, khoảng 85 MB.
+   - Có sẵn tệp nhạc hay tiếng động: mở Kho tài nguyên, ngăn
+     "Âm thanh", kéo tệp vào (MP3, WAV, M4A, OGG, FLAC, WMA), rồi gọi
+     đúng tên tệp đó trong lời kể.
+   - Muốn làm riêng một tiếng: cũng ngăn đó, bấm "Tạo âm".
+   - Bật "Nhân vật nói thành tiếng" thì nhân vật nói tiếng Việt. Bản nhẹ
+     cần bấm "Cài phần còn thiếu" một lần để tải giọng, khoảng 85 MB.
    - Chỉ dùng nhạc và tiếng mà bạn được phép dùng.
 
 
@@ -97,7 +104,7 @@ Gõ một câu mô tả, app dựng thành video hoạt hình 3D trên máy củ
    - Phim đã xóa nằm trong Thùng rác ở cuối Thư viện 30 ngày, lấy lại
      được. Quá hạn thì app tự dọn.
    - Muốn nối nhiều phim thành một tập: bấm "Chọn nhiều", chọn phim rồi
-     bấm "Ghép thành tập".
+     bấm "Ghép thành một phim".
 
    Khi thay bằng bản app mới:
    - Tắt bản cũ, mở bản mới, vào "Cài đặt", mục "Lấy phim từ bản cũ".

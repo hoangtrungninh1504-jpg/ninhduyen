@@ -10,6 +10,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { chay, doiTen, heThong, hoi } from './tien_trinh.mjs';
 import { chac } from './ben_vung.mjs';
+import { pngNho } from './anh_nho.mjs';
 
 const WIN = process.platform === 'win32', FPS = 24;
 export const WEB3D = process.env.NTV_WEB3D || path.join(path.dirname(fileURLToPath(import.meta.url)), 'web3d');
@@ -269,9 +270,9 @@ export function tepTrong(goc, duong) {
   try { const g = realpathSync(goc), f = realpathSync(path.join(g, r)); return f.startsWith(g + path.sep) && statSync(f).isFile() ? f : null; } catch { return null; }
 }
 
-async function veMotLuot({ canhJson, thuMucCanh, tepRa, rong, cao, tong, tieng, ffmpeg, baoKhung, baoMay, tinHieu, trinhDuyet, maHoa, hanMoMs, hanKhungMs, anh, dau, ds }) {
+async function veMotLuot({ canhJson, thuMucCanh, tepRa, rong, cao, tong, tieng, ffmpeg, baoKhung, baoMay, tinHieu, trinhDuyet, maHoa, hanMoMs, hanKhungMs, anh, dau, ds, baoAnh, raTrong }) {
   const co = rong * cao * 4, cho = new Map(), tam = ds ? tepRa : tepRa.replace(/(\.\w+)$/, '_tam$1');
-  let tiep = 0, dangGhi = false, soDo = {}, ff = null, lat = null, henKhung = null, p = null, xongHinh, lucDau = 0;
+  let tiep = 0, dangGhi = false, soDo = {}, ff = null, lat = null, henKhung = null, p = null, xongHinh, lucDau = 0, lucAnh = 0, dangNen = false;
   const duHinh = new Promise((r) => { xongHinh = r; });
   const dongHo = () => { clearTimeout(henKhung); henKhung = setTimeout(() => p?.baoHong(new LoiVeNhanh(`Trang vẽ đứng ở khung ${tiep}/${tong} quá ${Math.round(hanKhungMs / 1000)} giây.`, { doiMay: tiep === 0, thuLai: tiep > 0 })), hanKhungMs); };
   const loiFf = (r) => laHetDia(r.duoi) ? new LoiVeNhanh('Ổ đĩa đã đầy nên không ghi được phim. Dọn bớt chỗ trống rồi bấm Làm lại.', { hetDia: true }) : new LoiVeNhanh(`Ghép video dừng giữa chừng: ${r.duoi.trim().slice(-300) || `mã ${r.ma}`}`, { maHoa: true });
@@ -287,10 +288,12 @@ async function veMotLuot({ canhJson, thuMucCanh, tepRa, rong, cao, tong, tieng, 
           ff.xong.then((r) => { if (tiep < tong || r.ma !== 0) p?.baoHong(loiFf(r)); });
         }
         if (l !== lat) throw new LoiVeNhanh('Trang vẽ đổi chiều hình giữa phim.');
-        let n = 0;
-        for await (const b of req) { n += b.length; if (!(await ff.ghi(b))) throw loiFf(await ff.xong); }
+        // Cứ 1,5 giây giữ lại một khung cho màn Đang vẽ; ảnh trước chưa nén xong thì bỏ lượt này.
+        const giu = baoAnh && !dangNen && Date.now() >= lucAnh ? [] : null; let n = 0;
+        for await (const b of req) { n += b.length; giu?.push(b); if (!(await ff.ghi(b))) throw loiFf(await ff.xong); }
         if (n !== co) throw new LoiVeNhanh(`Khung ${tiep} bị cắt ngang.`);
         tiep++; gui(204); dongHo(); baoKhung?.(tiep, tong);
+        if (giu) { dangNen = true; lucAnh = Date.now() + 1500; pngNho(giu, rong, cao, l).then(baoAnh).catch(() => {}).finally(() => { dangNen = false; }); }
       }
       if (tiep === tong) { clearTimeout(henKhung); ff.het(); xongHinh(); }
     } catch (e) { p?.baoHong(e instanceof LoiVeNhanh ? e : new LoiVeNhanh(`Mất khung ${tiep}: ${e.message}`, { thuLai: true })); } finally { dangGhi = false; }
@@ -298,7 +301,7 @@ async function veMotLuot({ canhJson, thuMucCanh, tepRa, rong, cao, tong, tieng, 
   try {
     dongHo();
     p = await moPhien({
-      trinhDuyet, tinHieu, hanMoMs, themUrl: (ds ? `&ds=${ds.join(',')}` : anh ? `&tu=${dau}&den=${dau + 1}` : '') + themVe(), trang: () => readFileSync(path.join(WEB3D, 've.html'), 'utf8'),
+      trinhDuyet, tinHieu, hanMoMs, themUrl: (ds ? `&ds=${ds.join(',')}` : anh ? `&tu=${dau}&den=${dau + 1}` : '') + (raTrong ? '&trong=1' : '') + themVe(), trang: () => readFileSync(path.join(WEB3D, 've.html'), 'utf8'),
       tep: (d) => {
         if (d === '/canh.json') return { than: canhJson, kieu: 'application/json' };
         const f = d === '/canh.bin' ? path.join(thuMucCanh, 'canh.bin') : tepTrong(WEB3D, d) ?? tepTrong(thuMucCanh, d);
@@ -310,6 +313,10 @@ async function veMotLuot({ canhJson, thuMucCanh, tepRa, rong, cao, tong, tieng, 
           const i = ds ? ds.indexOf(+m[1]) : +m[1] - dau, dai = Number(req.headers['content-length']);
           if (i < 0 || i >= tong || i < tiep || cho.has(i) || dai !== co) { req.resume(); gui(409); throw new LoiVeNhanh(dai !== co ? `Khung ${i} dài ${dai} byte, cần ${co} (${rong}x${cao}).` : `Khung ${i} không đúng thứ tự.`); }
           cho.set(i, { req, gui, l: req.headers['x-lat'] === '1' }); await rot(); return;
+        }
+        if (duong === '/trong' && raTrong) { // ảnh nhân vật đã tách nền, tới trước khung cuối
+          const k = []; let n = 0; for await (const b of req) if ((n += b.length) < 8e6) k.push(b);
+          const b = Buffer.concat(k); if (n < 8e6 && b.toString('latin1', 1, 4) === 'PNG') writeFileSync(raTrong, b); gui(204); return;
         }
         if (duong === '/xong') { let s = ''; for await (const c of req) if (s.length < 20000) s += c; try { soDo = JSON.parse(s); } catch { /* không bắt buộc */ } gui(204); if (tiep < tong && !cho.size && !dangGhi) throw new LoiVeNhanh(`Trang vẽ dừng sớm ở khung ${tiep}/${tong}.`); return; }
         return false;
@@ -332,8 +339,9 @@ async function veMotLuot({ canhJson, thuMucCanh, tepRa, rong, cao, tong, tieng, 
 }
 
 /** Vẽ cảnh đã xuất trong thuMucCanh thành tepRa. tieng = [[giây bắt đầu, tệp], ...].
+ *  baoAnh(png): cứ 1,5 giây một ảnh nhỏ của khung đang vẽ. raTrong: tệp ghi thêm ảnh khung anhTai chỉ có nhân vật, nền trong suốt, cắt sát.
  *  anhTai: chỉ vẽ một khung (số thứ tự từ 0) ra ảnh PNG; hoặc danh sách khung tăng dần, khi đó tepRa có mẫu số như cu_%02d.png. */
-export async function veNhanh({ thuMucCanh, tepRa, rong, cao, tong, tieng = [], ffmpeg = 'ffmpeg', baoKhung, baoMay, tinHieu, anhTai, trinhDuyet, hanMoMs = 45000, hanKhungMs = 180000 }) {
+export async function veNhanh({ thuMucCanh, tepRa, rong, cao, tong, tieng = [], ffmpeg = 'ffmpeg', baoKhung, baoMay, tinHieu, anhTai, baoAnh, raTrong, trinhDuyet, hanMoMs = 45000, hanKhungMs = 180000 }) {
   const ds = trinhDuyet ? [trinhDuyet] : dsTrinhDuyet().slice(0, 2);
   if (!ds.length) throw new LoiVeNhanh('Không thấy Microsoft Edge, Chrome hay trình duyệt cùng loại trên máy.');
   if (rong % 2 || cao % 2) throw new LoiVeNhanh('Cỡ hình phải là số chẵn.');
@@ -341,7 +349,7 @@ export async function veNhanh({ thuMucCanh, tepRa, rong, cao, tong, tieng = [], 
   const anh = anhTai !== undefined;
   const dsAnh = Array.isArray(anhTai) ? [...new Set(anhTai.map((k) => Math.max(0, Math.min(c.khung - 1, k))))].sort((a, b) => a - b) : null;
   if (dsAnh) tong = dsAnh.length; else if (anh) tong = 1; else if (c.khung !== tong) throw new LoiVeNhanh(`Cảnh có ${c.khung} khung, phim cần ${tong}.`);
-  const canhJson = JSON.stringify({ ...c, rong, cao }), chung = { canhJson, thuMucCanh, tepRa, rong, cao, tong, tieng, ffmpeg, baoKhung, baoMay, tinHieu, hanMoMs, hanKhungMs, anh, ds: dsAnh, dau: anh && !dsAnh ? Math.max(0, Math.min(c.khung - 1, anhTai)) : 0 };
+  const canhJson = JSON.stringify({ ...c, rong, cao }), chung = { canhJson, thuMucCanh, tepRa, rong, cao, tong, tieng, ffmpeg, baoKhung, baoMay, tinHieu, hanMoMs, hanKhungMs, anh, baoAnh, raTrong, ds: dsAnh, dau: anh && !dsAnh ? Math.max(0, Math.min(c.khung - 1, anhTai)) : 0 };
   let maHoa = anh ? null : await chonMaHoa({ ffmpeg, rong, cao, tinHieu }), loi, daLai = -1;
   for (let i = 0; i < ds.length;) {
     try { return await veMotLuot({ ...chung, trinhDuyet: ds[i], maHoa }); } catch (e) {

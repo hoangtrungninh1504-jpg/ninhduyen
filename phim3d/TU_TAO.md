@@ -41,7 +41,7 @@ Trang `#kho` gom mọi thứ dùng được trong phim: nhân vật, bối cản
 - Món có sẵn chỉ bị ẩn (`kho_tn/an.json`), tệp của app không bị đụng tới; Claude không tự chọn món đang ẩn. Luôn còn ít nhất một nhân vật và một bối cảnh có sẵn.
 
 ## Trong phim
-Phim chép món đã dùng vào `du_an/<phim>/` (`dv_xxxxxx.npz`, `ha_xxxxxx.png`) kèm `tai_nguyen.json`, nên xóa hay sửa trong kho không làm hỏng phim cũ. Muốn phim cũ dùng bản vừa chỉnh trong kho thì bấm Sửa cảnh này rồi chọn Lấy bản mới. Ảnh có nền trong suốt lên phim được cắt theo hình, không có khung. Cảnh gọi `p.do_vat(...)`, `p.tam_anh(...)`: xem `app/HUONG_DAN_CLAUDE.md` mục 3.
+Phim chép món đã dùng vào `du_an/<phim>/` (`dv_xxxxxx.npz`, `ha_xxxxxx.png`) kèm `tai_nguyen.json`, nên xóa hay sửa trong kho không làm hỏng phim cũ. Muốn phim cũ dùng bản vừa chỉnh trong kho thì bấm Sửa phim, mở Tùy chọn thêm rồi chọn lại món đó. Ảnh có nền trong suốt lên phim được cắt theo hình, không có khung. Cảnh gọi `p.do_vat(...)`, `p.tam_anh(...)`: xem `app/HUONG_DAN_CLAUDE.md` mục 3.
 
 ## Tệp chia sẻ `.ntv`
 8 byte `NTVKHO1\n`, 4 byte độ dài, mục lục JSON, rồi nội dung các tệp nối nhau, không nén, không có đường dẫn. Khi nhập: kiểm mã băm, vẽ lại ảnh, kiểm lưới và đo lại cỡ; món hỏng bị bỏ qua.
@@ -49,5 +49,5 @@ Phim chép món đã dùng vào `du_an/<phim>/` (`dv_xxxxxx.npz`, `ha_xxxxxx.png
 ## Cắm thêm một loại (âm thanh, logo)
 - Ngăn có thể thêm `trung(thẻ)` để nhận ra món y hệt khi nhập gói; không có thì app so tệp chính (`tep[0]`).
 - Máy chủ: `kho.cam(ngăn)`; có sẵn `nganAmThanh(am, {docCongThucAm, docWav})`, `nganLogo({tepLogo, tepCai})`.
-- Trang: `camMuc(ma, {ten, ic, mon, tao, the, nut, lam})` trong `app/web/app.js`.
+- Trang: thêm một dòng vào `NGAN` trong `app/web/js/trang_thai.js`, rồi cách vẽ món trong `veThan` và hộp xem trong `xemMon` ở `app/web/js/kho.js`.
 - Loại mới có tệp riêng cho phim thì thêm vào `khoaCanh` (canh_nhanh.mjs) và `ghiTn`, `noiTiep` (viec.mjs).

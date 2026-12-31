@@ -78,10 +78,12 @@ export class Xuong {
   d(ma, ...ten) { return path.join(this.goc, ma, ...ten); }
   dangKy() { RIENG.clear(); for (const c of this.ds.values()) RIENG.set(c.ma, c); }
   lay(ma) { const c = this.ds.get(ma); if (!c) throw Object.assign(new SaiYeuCau('Không tìm thấy món này.'), { ma: 404 }); return c; }
-  danhSach() { return [...this.ds.values()].sort((a, b) => b.luc - a.luc).map((c) => ({ ...c, anh: existsSync(this.d(c.ma, 'anh.png')) })); }
+  danhSach() { return [...this.ds.values()].sort((a, b) => b.luc - a.luc).map((c) => ({ ...c, anh: existsSync(this.d(c.ma, 'anh.png')), anh_trong: existsSync(this.d(c.ma, 'anh_trong.png')) })); }
 
   /** Đổi giọng nói không đổi hình nên không phải dựng lại ảnh. */
   khoa(ct) { return createHash('sha256').update(JSON.stringify([dauMa(), canhThu(ct), ct.nhom, ct.loai, { ...ct.gia_tri, giong: undefined }])).digest('hex').slice(0, 24); }
+  /** Ảnh nhân vật đã tách nền, đi cặp với ảnh xem thử. Chỉ máy vẽ nhanh làm được. */
+  tepTrong(khoa) { return path.join(this.anhThu, `${khoa}.trong.png`); }
   tepThu(khoa) { return /^[a-f0-9]{24}$/.test(khoa) ? path.join(this.anhThu, `${khoa}.png`) : null; }
 
   /** Mỗi lúc một gợi ý: bấm lại thì việc cũ dừng, việc mới thay chỗ. */
@@ -121,19 +123,20 @@ export class Xuong {
       writeFileSync(path.join(tam, 'canh.py'), canhThu(ct));
       const ma = ct.nhom === 'boi_canh' ? 'bc_xem000' : 'nv_xem000';
       writeFileSync(path.join(tam, 'tu_tao.json'), JSON.stringify({ [ma]: { ...ct, ma } }));
-      await this.ve(tam, path.join(tam, 'xem_thu.png'), th);
+      await this.ve(tam, path.join(tam, 'xem_thu.png'), th, ct.nhom === 'nhan_vat' ? path.join(tam, 'trong.png') : undefined);
       if (th.aborted) throw DA_DUNG();
+      if (existsSync(path.join(tam, 'trong.png'))) await doiTen(path.join(tam, 'trong.png'), this.tepTrong(khoa));
       await doiTen(path.join(tam, 'xem_thu.png'), this.tepThu(khoa)); this.donAnh();
     } finally { try { rmSync(tam, { recursive: true, force: true, maxRetries: 3, retryDelay: 100 }); } catch (e) { console.error('Chưa dọn được thư mục tạm, lần mở sau dọn:', e.message); } }
   }
 
-  async veAnh(tam, anh, th) {
+  async veAnh(tam, anh, th, raTrong) {
     if (!existsSync(pythonMoiTruong())) throw new SaiYeuCau('Bộ dựng hình chưa được cài. Mở mục Cài đặt rồi bấm Cài đặt.');
     const canh = path.join(tam, 'canh.py'), chayPy = (l, t, c) => chay(l, t, { ...c, tinHieu: th }).xong;
     if (coNhanh()) {
       try {
         const c = await chuanBiCanh({ canh, dai: 2, rong: 640, cao: 360, chayPy, kho: path.join(this.anhThu, 'canh') });
-        return void await veNhanh({ thuMucCanh: c.thuMuc, tepRa: anh, rong: 1280, cao: 720, anhTai: 24, ffmpeg: timFfmpeg(), tinHieu: th });
+        return void await veNhanh({ thuMucCanh: c.thuMuc, tepRa: anh, rong: 1280, cao: 720, anhTai: 24, raTrong, ffmpeg: timFfmpeg(), tinHieu: th });
       } catch (e) { if (th.aborted) throw e; if (e.taiCanh) throw loiDung(e.message, true); console.error('Máy vẽ nhanh lỗi khi xem thử:', e.message); }
     }
     const [kq, dong] = docBao();
@@ -148,8 +151,8 @@ export class Xuong {
   /** Dọn không được thì thôi, không được làm hỏng việc vừa xong. */
   donAnh() {
     try {
-      const ds = readdirSync(this.anhThu).filter((f) => f.endsWith('.png')).map((f) => path.join(this.anhThu, f)).map((f) => [f, statSync(f).mtimeMs]).sort((a, b) => b[1] - a[1]);
-      for (const [f] of ds.slice(60)) rmSync(f, { force: true });
+      const ds = readdirSync(this.anhThu).filter((f) => /^[a-f0-9]{24}\.png$/.test(f)).map((f) => path.join(this.anhThu, f)).map((f) => [f, statSync(f).mtimeMs]).sort((a, b) => b[1] - a[1]);
+      for (const [f] of ds.slice(60)) for (const x of [f, f.replace(/png$/, 'trong.png')]) rmSync(x, { force: true });
     } catch { /* tệp đang bị giữ: lần sau dọn */ }
     this.donTam();
   }
@@ -183,7 +186,9 @@ export class Xuong {
   async ghi(ct, maCu, khoa) {
     let ma = maCu; while (!ma) { const m = NHOM[ct.nhom][0] + randomBytes(3).toString('hex'); if (!this.ds.has(m) && !existsSync(this.d(m))) ma = m; }
     const c = { ...ct, ma, luc: Date.now() }, f = this.d(ma, 'cong_thuc.json'), anh = this.d(ma, 'anh.png'); mkdirSync(this.d(ma), { recursive: true });
-    copyFileSync(this.tepThu(khoa), `${anh}.tam`); await ghiBen(f, JSON.stringify(c, null, 1));
+    copyFileSync(this.tepThu(khoa), `${anh}.tam`);
+    const trong = this.d(ma, 'anh_trong.png'); if (existsSync(this.tepTrong(khoa))) copyFileSync(this.tepTrong(khoa), trong); else rmSync(trong, { force: true });
+    await ghiBen(f, JSON.stringify(c, null, 1));
     this.ds.set(ma, c); this.dangKy();
     try { await doiTen(`${anh}.tam`, anh); } catch (e) { console.error('Chưa thay được ảnh của món vừa lưu:', e.message); }
     return { ma };
