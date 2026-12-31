@@ -48,6 +48,7 @@ def mesh(ten, dinh, mat, vat_lieu=(), chi_so=None, mau=None, muot=True):
 def vat_lieu(ten, mau=(.8, .8, .8), nham=.5, kim_loai=0., phat_sang=0., mau_sang=None,
              thuoc_tinh=None, lem=0., go=0., ti_le_go=8., phu_bong=0.):
     """Principled có sẵn: lem = biến thiên màu/độ nhám kiểu bụi, go = bump, thuoc_tinh = tên color attribute."""
+    lem, go = lem*.12, 0.     # phong cách game: màu sạch, không bump, gần như không vết bẩn
     if ten in bpy.data.materials:
         return bpy.data.materials[ten]
     m = bpy.data.materials.new(ten)
@@ -120,18 +121,17 @@ def mat_troi(cao=35, huong=40, manh=4., mau=(1, .93, .82), goc_mem=1., col=None)
 def render(tep, rong=960, cao=540, mau=24, tu=None, den=None):
     """Ảnh tĩnh nếu tu=None; chuỗi PNG nếu có tu/den (tep là tiền tố)."""
     s = bpy.context.scene
-    s.render.engine = 'CYCLES'
+    s.render.engine = 'BLENDER_EEVEE' if os.environ.get('PHIM_MAY_VE') == 'EEVEE' else 'CYCLES'
+    s.eevee.taa_render_samples = mau
     s.cycles.device = 'CPU'
     s.cycles.samples = mau
     s.cycles.use_adaptive_sampling = True
     s.cycles.use_denoising = True
-    s.cycles.max_bounces = 5
+    s.cycles.max_bounces = 3
     s.cycles.sample_clamp_indirect = 4
     s.render.use_persistent_data = True
     s.render.resolution_x, s.render.resolution_y, s.render.resolution_percentage = rong, cao, 100
-    s.view_settings.view_transform = 'AgX'
-    try: s.view_settings.look = 'AgX - Medium High Contrast'
-    except TypeError: pass
+    s.view_settings.view_transform = 'Standard'      # màu tươi kiểu game, không ngả phim
     s.render.image_settings.file_format = 'PNG'
     s.render.filepath = os.path.abspath(tep)
     if tu is None:

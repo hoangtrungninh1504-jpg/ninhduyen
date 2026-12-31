@@ -64,7 +64,7 @@ def luoi(f, lo, hi, h, lan_muot=4):
     return v, t
 
 # ---------- khai báo nhân vật ----------
-CAM, DEN, KEM = (.95, .27, .025), (.018, .014, .013), (.93, .78, .56)
+CAM, DEN, KEM = (1., .30, .015), (.022, .015, .02), (1., .84, .58)
 
 def tron_mau(n, c): return np.tile(A(c, float), (n, 1))
 def pha(a, b, t): return a*(1-t[:, None])+A(b)*t[:, None]
@@ -72,7 +72,7 @@ def pha(a, b, t): return a*(1-t[:, None])+A(b)*t[:, None]
 class Ho:
     ten, cm = 'Hổ Vằn Lửa', 'ho'
     mieng = dict(yt=-1.95, z=2.0, cong=.30, ban_le=-.62, tam=(0, -.9), ho=.05)
-    mat = dict(c=(.45, -1.30, 2.62), r=.27, iris=(1., .62, .03), dong_tu=2.6, nghieng=.36)
+    mat = dict(c=(.44, -1.30, 2.66), r=.33, iris=(1., .62, .03), dong_tu=2.6, nghieng=.36)
     long, long_mau = .085, None
     rang = dict(n=17, cao=.13, nanh=.30)
     son, son2, mam = (.03, .028, .03), (.95, .25, .02), (.9, .3, .03)
@@ -106,12 +106,12 @@ class Ho:
         tai = ell(q, (.74, -.56, 3.25), (.21, .15, .24), ry=.35)
         c = pha(c, (.55, .28, .2), buoc(.03, -.03, tai))
         return pha(c, DEN, buoc(3.42, 3.50, p[:, 2])*(p[:, 1] > 1.5))
-    def dai(s, p): return np.where((p[:, 1] < -1.45) & (p[:, 2] < 2.5), .035, .085)+.10*buoc(.70, 1.0, abs(p[:, 0]))*(p[:, 1] < -.3)*(p[:, 2] < 2.5)
+    def dai(s, p): return np.where((p[:, 1] < -1.45) & (p[:, 2] < 2.5), .022, .042)+.05*buoc(.70, 1.0, abs(p[:, 0]))*(p[:, 1] < -.3)*(p[:, 2] < 2.5)
 
 class Soi:
     ten, cm = 'Sói Khói', 'soi'
     mieng = dict(yt=-2.35, z=2.05, cong=.17, ban_le=-.72, tam=(0, -1.0), ho=.05)
-    mat = dict(c=(.44, -1.22, 2.70), r=.235, iris=(.35, 1., .55), dong_tu=1., nghieng=.46)
+    mat = dict(c=(.44, -1.20, 2.74), r=.31, iris=(.35, 1., .55), dong_tu=1., nghieng=.46)
     long = .12
     rang = dict(n=17, cao=.12, nanh=.27)
     son, son2, mam = (.30, .035, .30), (.55, .55, .58), (.45, .9, .35)
@@ -131,18 +131,18 @@ class Soi:
             cap(p, (0, 1.8, 2.5), (0, 2.75, 2.95), .2, .30), cap(p, (0, 2.75, 2.95), (0, 3.2, 3.3), .30, .03))
     def mau(s, p):
         q = doi(p); w = nhieu(p, 2.5, 5)
-        c = tron_mau(len(p), (.075, .072, .085)); c = pha(c, (.20, .19, .21), buoc(-.2, .7, w))
+        c = tron_mau(len(p), (.13, .12, .20)); c = pha(c, (.17, .16, .25), buoc(-.2, .7, w))
         sang = np.minimum(ell(q, (0, -1.7, 2.0), (.6, .95, .30)), ell(q, (.85, -.75, 2.0), (.35, .5, .5)))
         c = pha(c, (.78, .76, .72), buoc(.08, -.08, sang+.06*w))
         c = pha(c, (.78, .76, .72), buoc(.04, -.03, ell(q, (.45, -1.2, 3.12), (.26, .3, .10))))
         c = pha(c, (.32, .16, .17), buoc(.03, -.03, cap(q, (.56, -.64, 3.08), (.71, -.40, 3.66), .19, .03)))
         return pha(c, (.8, .78, .74), buoc(2.75, 3.0, p[:, 1]))
-    def dai(s, p): return np.where(p[:, 1] < -1.4, .04, .11)+.08*(p[:, 1] > -.4)
+    def dai(s, p): return np.where(p[:, 1] < -1.4, .025, .055)+.05*(p[:, 1] > -.4)
 
 class Te:
     ten, cm = 'Tê Đá Tảng', 'te'
     mieng = dict(yt=-2.15, z=1.92, cong=.20, ban_le=-.72, tam=(0, -.95), ho=.055)
-    mat = dict(c=(.60, -1.18, 2.70), r=.215, iris=(1., .28, .05), dong_tu=1., nghieng=.42)
+    mat = dict(c=(.57, -1.18, 2.72), r=.29, iris=(1., .28, .05), dong_tu=1., nghieng=.42)
     long = 0
     rang = dict(n=9, cao=.17, nanh=.17, vuong=1)
     son, son2, mam = (.95, .62, .03), (.03, .03, .03), (.12, .12, .13)
@@ -162,15 +162,14 @@ class Te:
         for y in (-.02, .75, 1.45): d = np.maximum(d, .035-np.sqrt((p[:, 1]-y-.12*np.sin(2*p[:, 2]))**2+(d+.0)**2))
         return d
     def mau(s, p):
-        w = nhieu(p, 2.2, 8); c = tron_mau(len(p), (.23, .21, .25))
-        c = pha(c, (.40, .36, .37), buoc(-.3, .8, w)); c = pha(c, (.12, .10, .13), buoc(2.1, 1.75, p[:, 2])*.7)
+        c = tron_mau(len(p), (.36, .31, .50)); c = pha(c, (.62, .56, .72), buoc(2.05, 1.85, p[:, 2]))
         return pha(c, (.50, .33, .32), buoc(.05, -.02, ell(doi(p), (.82, -.36, 3.32), (.12, .12, .26), ry=.45)))
     def dai(s, p): return np.zeros(len(p))
 
 class Sau:
     ten, cm = 'Sấu Đầm Lầy', 'sau'
     mieng = dict(yt=-2.95, z=2.10, cong=.085, ban_le=-.60, tam=(0, -1.25), ho=.045)
-    mat = dict(c=(.42, -1.05, 2.98), r=.235, iris=(1., .85, .05), dong_tu=4.5, nghieng=.30)
+    mat = dict(c=(.42, -1.05, 3.00), r=.28, iris=(1., .85, .05), dong_tu=4.5, nghieng=.30)
     long = 0
     rang = dict(n=27, cao=.10, nanh=.19, ngoai=.03)
     son, son2, mam = (.42, .13, .035), (.12, .11, .10), (.75, .55, .12)
@@ -188,9 +187,9 @@ class Sau:
             cap(p, (0, 1.9, 2.35), (0, 2.9, 2.75), .34, .16), cap(p, (0, 2.9, 2.75), (0, 3.3, 3.25), .16, .04))
         return np.maximum(d, -ell(p, (.13, -2.72, 2.50), (.055, .07, .07)))
     def mau(s, p):
-        w = nhieu(p, 2.4, 2); c = tron_mau(len(p), (.10, .27, .055))
-        c = pha(c, (.045, .13, .035), buoc(.1, .6, nhieu(p, 4., 9))); c = pha(c, (.25, .40, .08), buoc(.3, .9, w)*.6)
-        return pha(c, (.72, .66, .34), buoc(2.08, 1.95, p[:, 2]))
+        w = nhieu(p, 2.4, 2); c = tron_mau(len(p), (.11, .47, .05))
+        c = pha(c, (.05, .30, .035), buoc(.35, .5, nhieu(p, 3., 9)))
+        return pha(c, (.95, .85, .36), buoc(2.08, 1.95, p[:, 2]))
     def dai(s, p): return np.zeros(len(p))
 
 THU = {k.cm: k for k in (Ho, Soi, Te, Sau)}
@@ -320,13 +319,6 @@ def vl_da(s):
     """Da mặt: màu theo đỉnh, da trơn thì thêm vảy / nếp nhăn."""
     ten = 'Da_'+s.cm
     m = vat_lieu(ten, nham=.75 if s.long else .5, thuoc_tinh='Mau', go=0 if s.cm in ('sau',) else .5, ti_le_go=9)
-    if s.cm == 'sau':
-        n, l = m.node_tree.nodes, m.node_tree.links; b = n['Principled BSDF']
-        tc = n.new('ShaderNodeTexCoord'); vo = n.new('ShaderNodeTexVoronoi'); vo.inputs['Scale'].default_value = 9
-        l.new(tc.outputs['Object'], vo.inputs['Vector']); bp = n.new('ShaderNodeBump'); bp.invert = True
-        bp.inputs['Strength'].default_value = .8; bp.inputs['Distance'].default_value = .05
-        l.new(vo.outputs['Distance'], bp.inputs['Height']); l.new(bp.outputs[0], b.inputs['Normal'])
-        b.inputs['Coat Weight'].default_value = .35
     return m
 
 # ---------- lông ----------
@@ -339,7 +331,7 @@ def moc_long(ten, v, t, mau, chieu_dai, n, vl, col, cha, hat=1):
     P = a[i]+u[:, :1]*(b-a)[i]+u[:, 1:]*(c-a)[i]; Nn = N[i]
     K = (mau[t[:, 0]]+mau[t[:, 1]]+mau[t[:, 2]])[i]/3
     L = L[i]*r.uniform(.65, 1.2, n)
-    chai = np.stack([.25*np.sign(P[:, 0]), np.ones(n), np.full(n, -.45)], 1)+.35*r.normal(size=(n, 3))
+    chai = np.stack([.25*np.sign(P[:, 0]), np.ones(n), np.full(n, -.45)], 1)+.14*r.normal(size=(n, 3))
     # búi lông: nghiêng theo nhiễu tần số thấp
     chai[:, 0] += .5*nhieu(P, 6, hat+4); chai[:, 2] += .5*nhieu(P, 6, hat+9)
     T = chai-Nn*np.einsum('ij,ij->i', chai, Nn)[:, None]; T /= np.maximum(np.linalg.norm(T, axis=1), .2)[:, None]
@@ -349,7 +341,7 @@ def moc_long(ten, v, t, mau, chieu_dai, n, vl, col, cha, hat=1):
     h.position_data.foreach_set('vector', X.astype('f').ravel())
     ra = h.attributes.new('radius', 'FLOAT', 'POINT'); ra.data.foreach_set('value', np.tile(A([.0042, .0036, .0025, .0006], 'f'), n))
     cc = h.attributes.new('Mau', 'FLOAT_COLOR', 'CURVE')
-    K = np.clip(K[:, :3]*r.uniform(.72, 1.28, (n, 1)), 0, 1); cc.data.foreach_set('color', np.c_[K, np.ones(n)].astype('f').ravel())
+    K = np.clip(K[:, :3]*r.uniform(.93, 1.10, (n, 1)), 0, 1); cc.data.foreach_set('color', np.c_[K, np.ones(n)].astype('f').ravel())
     h.materials.append(vl)
     return vat_the(ten, h, col, cha)
 
@@ -433,13 +425,13 @@ def dung_thu(ten, col, mat_do=1.):
     cg = tien(cau, 64, 'y')
     k_mi = r*1.055
     mi = tien([(k_mi*sin(x), k_mi*cos(x)) for x in np.linspace(0, pi/2, 17)]+[(r*1.005*sin(x), r*1.005*cos(x)) for x in np.linspace(pi/2, .2, 12)], 48, 'z')
-    mc = s.mau(A([[e['c'][0], e['c'][1]-.1, e['c'][2]+r+.10]]))[0]; vmi = vat_lieu('Mi_'+ten, tuple(mc*.6), .6, go=.3, ti_le_go=20)
+    mc = s.mau(A([[e['c'][0], e['c'][1]-.1, e['c'][2]+r+.10]]))[0]; vmi = vat_lieu('Mi_'+ten, tuple(np.clip(mc, 0, 1) if ten != 'ho' else CAM), .6, go=.3, ti_le_go=20)
     for sg, tn in ((-1, 'P'), (1, 'T')):
         o = rong(T('hoc_mat_'+tn), c, than, vi_tri=(sg*e['c'][0], e['c'][1], e['c'][2]), xoay=(0, 0, sg*.16))
         nc = vat_the(T('mat_'+tn), mesh(T('mat_'+tn), *cg, [vm]), c, o)
         lai_theo(nc, 'rotation_euler', 2, f'{-sg*.16}+a*0.45', root, a='nhin_x'); lai_theo(nc, 'rotation_euler', 0, '-a*0.35', root, a='nhin_z')
-        g = rong(T('goc_mi_'+tn), c, o); lai_theo(g, 'rotation_euler', 1, f'{-sg*e["nghieng"]*.85}+a*{sg*.42}', root, a='may')
-        lm = vat_the(T('mi_tren_'+tn), mesh(T('mi_tren_'+tn), *mi, [vmi]), c, g); lai_theo(lm, 'rotation_euler', 0, '-0.42-b*0.30+a*(0.77+b*0.30)', root, a='nham_mat', b='may')
+        g = rong(T('goc_mi_'+tn), c, o); lai_theo(g, 'rotation_euler', 1, f'{-sg*e["nghieng"]*1.0}+a*{sg*.5}', root, a='may')
+        lm = vat_the(T('mi_tren_'+tn), mesh(T('mi_tren_'+tn), *mi, [vmi]), c, g); lai_theo(lm, 'rotation_euler', 0, '-0.52-b*0.26+a*(0.87+b*0.26)', root, a='nham_mat', b='may')
         ld = vat_the(T('mi_duoi_'+tn), lm.data, c, o); ld.scale = (.995, .995, -.995); lai_theo(ld, 'rotation_euler', 0, '0.72-a*0.37', root, a='nham_mat')
     if s.mui:
         q, rr, cl = s.mui
@@ -639,9 +631,9 @@ def dung_xe_thu(ten, col, mat_do=1.):
 
 def phong_chup():
     s = bpy.context.scene; c = bo_suu_tap('PHONG')
-    vat_the('san', mesh('san', [(-60, -60, 0), (60, -60, 0), (60, 60, 0), (-60, 60, 0)], [(0, 1, 2, 3)], [vat_lieu('San', (.33, .32, .31), .7, go=.1)]), c)
+    vat_the('san', mesh('san', [(-60, -60, 0), (60, -60, 0), (60, 60, 0), (-60, 60, 0)], [(0, 1, 2, 3)], [vat_lieu('San', (.45, .62, .30), .7, go=.1)]), c)
     w = bpy.data.worlds.new('W'); s.world = w; w.use_nodes = True; w.node_tree.nodes['Background'].inputs[0].default_value = (.52, .66, .85, 1); w.node_tree.nodes['Background'].inputs[1].default_value = .75
-    mat_troi(42, 38, 3.8, goc_mem=2, col=c)
+    mat_troi(48, 38, 3.4, goc_mem=1.5, col=c)
 
 if __name__ == '__main__':
     ten, ra = sys.argv[1:3]; goc = sys.argv[3] if len(sys.argv) > 3 else '34'
