@@ -5,7 +5,7 @@ Chạy bằng CPU, nên máy có card NVIDIA, AMD, Intel hay không card đều 
 Chỉ lấy dáng: không nhận danh tính, không ghi hình hay mốc khuôn mặt ra tệp. Người trong cùng video được phân biệt bằng chỗ đứng và màu quần áo; màu đó chỉ nằm trong bộ nhớ lúc chạy.
 
 ```
-python cover_dong_tac.py --tai [thư mục]     tải mô hình (89 MB tải, 66 MB giữ lại), đối chiếu SHA-256
+python cover_dong_tac.py --tai [thư mục]     tải mô hình (75 MB tải, 69 MB giữ lại), đối chiếu SHA-256
 python cover_dong_tac.py --kiem [thư mục]    in {"buoc":"kiem","thieu":[...]}; mã thoát 1 nếu còn thiếu
 python cover_dong_tac.py <video> <cover/mã> [--chat nhanh|chuan|ky] [--nguoi 4] [--goc_nhin 58] [--tu giây] [--den giây] [--khong_tay] [--khong_mat] [--mo_hinh thư mục]
 ```
