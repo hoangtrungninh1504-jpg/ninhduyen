@@ -139,7 +139,8 @@ test('gói nén có tệp phụ lạ vẫn thêm được mô hình', async () =
   const k = khoMoi(), z = (ds) => nhap(k, 'Thùng.zip', zip(ds));
   assert.equal((await z([['a', Buffer.from('x')], ['a/thung.glb', GLB()]])).mon.length, 1); assert.equal((await z([['thung.glb', GLB()], [`${'ả'.repeat(130)}.txt`, Buffer.from('x')], [`${'ả'.repeat(130)}.png`, Buffer.from('x')]])).mon.length, 1);
   assert.equal((await z([['a.png', Buffer.from('x')], ['a.png/thung.glb', GLB()]])).mon.length, 1);
-  await assert.rejects(z([[`${'ả'.repeat(130)}.glb`, GLB()]]), (e) => e.constructor.name === 'SaiYeuCau' && /quá dài/.test(e.message));
+  // Linux đếm tên theo byte (tối đa 255), Windows đếm theo chữ nên tên này vẫn hợp lệ ở đó.
+  if (process.platform !== 'win32') await assert.rejects(z([[`${'ả'.repeat(130)}.glb`, GLB()]]), (e) => e.constructor.name === 'SaiYeuCau' && /quá dài/.test(e.message));
 });
 
 test('thêm lại đúng món đã có thì báo, bấm Vẫn thêm mới thêm', { skip: !FF }, async () => {
