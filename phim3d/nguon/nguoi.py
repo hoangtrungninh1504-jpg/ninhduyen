@@ -211,7 +211,7 @@ def dau_goc(m, F, q0, tai=True):
     if na: d = smin(.016, d, cap(q, (.012, -.090, F.ze+.040), (.056, -.074, F.ze+.040), .0075, .006))
     if tai:
         T = m.ct['tai_to']; c = A((.098*(.5+.5*w)+.002, .016, F.ze-.012)); e = q-c; e = np.stack([e[:, 0]*cos(.42)-e[:, 1]*sin(.42), e[:, 0]*sin(.42)+e[:, 1]*cos(.42), e[:, 2]], 1)
-        te = np.maximum(smin(.008, ell(e, (.006, .008, .005), (.0095*T, .0195*T, .0265*T)), ell(e, (.003, .001, -.017*T), (.0075*T, .0105*T, .0125*T))), -ell(e, (.0150*T, .004, .006), (.0085*T, .0115*T, .0165*T))); d = smin(.006, d, te)
+        te = np.maximum(smin(.008, ell(e, (.006, .008, .005), (.0095*T, .0195*T, .0265*T)), ell(e, (.003, .001, -.017*T), (.0075*T, .0105*T, .0125*T))), -ell(e, (.0150*T, .004, .006), (.0085*T, .0115*T, .0165*T))); d = smin(.013, d, te, ell(q, (c[0]-.013, .010, c[2]), (.012, .017*T, .021*T)))      # lấp kẽ giữa tai và má
     return d
 
 def dau(m, F, p):
@@ -244,7 +244,7 @@ def dung_mat(m, F, mau, che_toc=None):
     def net(q, k):
         """Độ dời của da mặt cho từng nét, là hàm trơn của chỗ đứng."""
         x, y, z = q.T; ax, sg = abs(x), np.sign(x); v = z-zl(x); d = np.zeros_like(q); tr = buoc(.015, -.045, y)
-        if k == 'ham': w = buoc(.035, -.050, y)*buoc(.011, -.023, v)*buoc(-.165, -.120, z); d[:, 2] = -J*w; d[:, 1] = .30*J*w
+        if k == 'ham': w = buoc(.035, -.050, y)*buoc(.011, -.023, v)*buoc(-.165, -.120, z)*(1-buoc(-.118, -.148, z)*buoc(-.078, -.048, y)); d[:, 2] = -J*w; d[:, 1] = .30*J*w
         elif k in ('cuoi', 'buon', 'tron'):
             g = np.exp(-(v/.030)**2)*tr
             if k == 'cuoi': e = buoc(.15*W, 1.05*W, ax)*buoc(W+.050, W+.004, ax); d[:, 2] = g*(.0125*e-.0015); d[:, 0] = sg*g*.0095*buoc(0, W, ax)*buoc(W+.050, W+.004, ax); c = np.exp(-((ax-.048)/.024)**2-((z+.040)/.020)**2)*tr; d[:, 2] += .0045*c; d[:, 1] -= .0035*c
@@ -257,12 +257,12 @@ def dung_mat(m, F, mau, che_toc=None):
         for k, a in ds.items(): q1 = q1+a*(phu(k) if phu else net(q, k))
         if any(ds.get(k) for k in ('cuoi', 'buon', 'tron')):
             g = (q[:, 1] < -.03) & (abs(q1-q).max(1) > 1e-5)
-            if g.any(): q1[g, 1] += np.clip(mt(q1[g, 0], q[g, 2]*.0+q1[g, 2]+ds.get('ham', 0)*0)-mt(q[g, 0], q[g, 2]), -.02, .02)*(1 if not ds.get('ham') else 0)
+            if g.any() and not ds.get('ham'): q1[g, 1] += np.clip(mt(q1[g, 0], q1[g, 2])-mt(q[g, 0], q[g, 2]), -.02, .02)*buoc(-.040, -.075, q[g, 1])      # bên má mặt da gần song song hướng nhìn: tắt dần, khỏi gãy nếp
         return q1
     nm = lambda c: {k: c[k] for k in ('ham', 'cuoi', 'buon', 'tron') if c.get(k)}
 
     # da đầu: lưới mịn phía trước, thưa phía sau; khoét chỗ mắt và miệng
-    lo, hi = A((-.140, -.155, -.24)), A((.140, .155, .160)); h = .0076; Y = np.r_[np.arange(lo[1], -.045, h), np.arange(-.045, hi[1]+.012, .0135)]; X = np.r_[np.arange(0, .066, .0074), np.arange(.0735, .145, .0074)]; X = np.r_[-X[:0:-1], X]; Z = np.r_[np.arange(lo[2], -.070, .0105), np.arange(-.068, .030, .0074), np.arange(.038, hi[2]+.012, .0115)]
+    lo, hi = A((-.140, -.155, -.24)), A((.140, .155, .160)); h = .0076; Y = np.r_[np.arange(lo[1], -.045, h), np.arange(-.045, .046, .0088), np.arange(.053, hi[1]+.012, .0135)]; X = np.r_[np.arange(0, .066, .0074), np.arange(.0735, .145, .0074)]; X = np.r_[-X[:0:-1], X]; Z = np.r_[np.arange(lo[2], -.070, .0105), np.arange(-.068, .030, .0074), np.arange(.038, hi[2]+.012, .0115)]
     ft = lambda q: dau(m, F, q*m.hs+m.tam)/m.hs
     v, t = khoi(ft, lo, hi, h, 2, (X, Y, Z)); zc = (m.zd-.002*m.u-m.tam[2])/m.hs; v, t, a = che(v, t, v[:, 2]-zc-.30*(v[:, 1]+m.tam[1]/m.hs)); t = t[~a]
     oc = lambda q, s: np.where(q[:, 1] < -.02, np.hypot((s*q[:, 0]-F.xe)/np.where(s*q[:, 0] > F.xe, F.r*1.50, F.r*1.06), (q[:, 2]-F.ze)/np.where(q[:, 2] > F.ze, F.r*1.42, F.r*1.38))-.94, 9)
@@ -393,6 +393,7 @@ def tao_mat(m, F, mau, cot, T, che_toc=None):
             q = M.v[i]; G = np.stack([ft(q+x)-ft(q-x) for x in np.eye(3)*e], 1); G /= np.maximum(np.linalg.norm(G, axis=1), 1e-9)[:, None]
             if k == 1 and len(d.v) > 400: w = np.ones(len(q))
             else: v0 = 8 if len(d.v) != 44*11 else 11; w = np.repeat(np.linspace(0, 1, v0)**2 if v0 == 8 else np.r_[np.zeros(7), .25, .6, .9, 1], len(d.v)//v0)
+            w = w*buoc(.25, .75, (N[i]*G).sum(1))      # chỗ khe hẹp trường và lưới nhìn hai hướng khác nhau: tin lưới
             N[i] = N[i]*(1-w[:, None])+G*w[:, None]; N[i] /= np.linalg.norm(N[i], axis=1)[:, None]
     vls = [vl_dinh(), vl(mau['mi'], .5), vl(mau['may'], .8), vl((.93, .92, .88), .25, bong=.5), vl((.72, .16, .17), .4, bong=.3), vl_dinh('NG_toc', .55)]
     o = hinh(T('khuon_mat'), Mieng(that(M.v), M.t, M.m, M.c), vls, cot, N=N); o.parent = g; o.shape_key_add(name='Goc'); goc = M.v
@@ -1193,7 +1194,7 @@ def dung(ct, cot):
     mau = dict(da=da, toc=toc, hong=lai_mau(dam(da, .95), (.85, .13, .10), .55), bong_mat=lai_mau(dam(da, .62), (.35, .10, .08), .25), moi=moi, mi=(.018, .012, .012), may=dam(toc, .75))
     b = Bo(m); mu, xm = dung_mu(m, F, c, T); f_toc, toc_ = dung_toc(m, F, mau, c, T, b, xm); g, cung, mt = tao_mat(m, F, mau, c, T, f_toc); cung += mu+toc_+dung_kinh(m, F, c, T)
     lo, hi = A((-m.xt-.03, -.30*m.u, 0)), A((m.xt+.03, .24*m.u, m.cam+.05*m.u)); v, t = khoi(lambda p: than(m, p), lo, hi, 0, 3, truc_thua(m, lo, hi, .0190*max(m.u, .62)))
-    for cc in (lambda v: np.where(abs(v[:, 0]) < .074*m.u, v[:, 2]-m.zd-.30*v[:, 1], -1), lambda v: abs(v[:, 0])-m.xt, lambda v: .062*m.u-v[:, 2]): v, t, a = che(v, t, cc(v)); t = t[a]
+    for cc in (lambda v: np.where(abs(v[:, 0]) < .064*m.u, v[:, 2]-m.zd-.30*v[:, 1], -1), lambda v: abs(v[:, 0])-m.xt, lambda v: .062*m.u-v[:, 2]): v, t, a = che(v, t, cc(v)); t = t[a]
     v, t = gon(v, t); da_ = Mieng(v, t, 0, da); b2 = Bo(m); vung, f_ao, f_quan = dung_do(b2, ct, da); da_ = an(da_, vung, .017*m.u); tat = giay_f(m, ct['giay'])[1]
     if ct['giay'] in ('the_thao', 'cao_co', 'da', 'bot') and ct['mau_tat']: v, t, a = che(da_.v, da_.t, da_.v[:, 2]-tat-.045*m.u); da_ = Mieng(v, t, a.astype(int), da)
     b.them(da_, [vl_dinh(), vl(tt(ct['mau_tat'] or '#ffffff'), .8)]); gang = tt(ct['mau_gang']) if ct.get('mau_gang') else None; dung_tay_chan(b, da, lai_mau(da, (1, .72, .68), .28), gang); dung_giay(b, ct, da)
