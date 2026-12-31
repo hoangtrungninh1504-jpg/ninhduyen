@@ -52,7 +52,11 @@ void main(){
 #ifdef BD
   bienDang(p,n);
 #endif
-  vL=aP; vC=vec4(mix(aC.rgb/12.92,pow((aC.rgb+.055)/1.055,vec3(2.4)),step(.04045,aC.rgb)),aC.a);
+  vL=aP;
+#if defined(XUONG) && defined(LONG)
+  vL*=2.2;      // nhân vật có xương cao chừng một mét rưỡi, sợi lông phải mảnh hơn thú trên xe cao ba mét
+#endif
+  vC=vec4(mix(aC.rgb/12.92,pow((aC.rgb+.055)/1.055,vec3(2.4)),step(.04045,aC.rgb)),aC.a);
   ivec2 o=ivec2(int(aI&255u)*4,int(aI>>8u)); vTinh=o.y<uHT?1.:0.;
   vec4 a=texelFetch(uInst,o,0),b=texelFetch(uInst,o+ivec2(1,0),0),c=texelFetch(uInst,o+ivec2(2,0),0); vT=texelFetch(uInst,o+ivec2(3,0),0);
   vec3 c0=vec3(a.x,b.x,c.x),c1=vec3(a.y,b.y,c.y),c2=vec3(a.z,b.z,c.z);

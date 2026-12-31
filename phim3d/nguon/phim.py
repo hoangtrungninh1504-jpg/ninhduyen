@@ -663,6 +663,10 @@ class Phim(_AmThanh, mq.MayQuay, hieu_ung.CuaPhim):
         """Nhân vật có tay chân: người, thú, robot... ma: tên trong kho (xem DONG_TAC.md) hoặc công thức dict. quay: độ, 0 nhìn theo chiều đường, 180 quay lại."""
         import kho_nv; return kho_nv.them(self, ma, _so(s, 's'), _so(ngang, 'ngang'), _so(quay, 'quay'), _so(co, 'co'), ten)
 
+    def tuong_tac(self, ten, t, a, b=None, **ts):
+        """Động tác làm chung: bat_tay, dap_tay, om, khoac_vai, khieu_vu... a đứng tại chỗ, b tự đi tới. Trả về giây xong."""
+        import dien_vien; return dien_vien.tuong_tac(self, ten, t, a, b, **ts)
+
     def do_vat(self, ma, s, ngang, cao=0., co=1., xoay=0., theo=None):
         """Đặt đồ vật trong kho người dùng, mã dv_... Trả về toạ độ giữa vật, dùng làm nhin cho máy quay.
         Bên đường: s mét dọc đường, ngang mét lệch tim đường (cùng chiều với lan), cao mét trên mặt đất, xoay độ (0: mặt trước quay theo chiều chạy).

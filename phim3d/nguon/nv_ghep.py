@@ -203,3 +203,12 @@ def kenh_tu_dt(X, dt, he_so=None):
 def _lech_goc(u, m, be, dau, K, ten):
     """Góc xoay khớp giữa quanh trục gốc-ngọn, so với hướng gập mặc định be."""
     u = chuan(u); vg = lambda q: chuan(q-u*(q*u).sum(1, keepdims=True)); l = np.linalg.norm(m-u*(m*u).sum(1, keepdims=True), axis=1); a, b = vg(be), vg(m); g = np.unwrap(np.arctan2((np.cross(a, b)*u).sum(1), (a*b).sum(1)))*dau; g = np.where(l > 1e-3*np.linalg.norm(m, axis=1).max(), g, np.nan); i = np.arange(len(g)); ok = ~np.isnan(g); g = np.interp(i, i[ok], g[ok]) if ok.any() else g*0+0; g = np.nan_to_num(g); return np.degrees(g-2*math.pi*np.round(np.median(g)/(2*math.pi)))[:, None]
+
+
+def them_dich(X, dt, k):
+    """Ghi thêm chỗ cổ tay (trong hệ nhân vật) để bàn tay tới đúng điểm chạm, không lệch vì thân chia góc khác đi."""
+    b, G, H = day_moc(dt); n = len(b); I = np.broadcast_to(np.eye(3), (n, 3, 3)); R = Dang(X, n)
+    for i, t in enumerate(X.ten):
+        if X.cha[i] < 0: R.G[:, i] = G.get(t, I); R.P[:, i] = X.D[i]+H*X.L
+        else: R.dat(i, R.G[:, X.cha[i]]@G.get(t, I))
+    k.dich = {c.ten: R.P[:, c.ban].copy() for c in X.chi.values() if c.loai == 'tay'}

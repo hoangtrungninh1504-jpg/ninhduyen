@@ -185,10 +185,11 @@ DANG_DI = {      # sải (theo chiều dài chân ở tốc độ chuẩn), ph�
 
 class DuongDi:
     """Đường đi của gốc nhân vật theo khung và chỗ đặt từng bàn chân. pos (T,3), h (T,), kieu (T,) tên dáng đi."""
-    def __init__(s, X, t, pos, h, kieu, to=1.): s.X, s.t, s.pos, s.h, s.kieu, s.to = X, t, pos, h, kieu, to; s.dt = t[1]-t[0] if len(t) > 1 else 1/24; s._pha()
+    def __init__(s, X, t, pos, h, kieu, to=1., rieng=()): s.rieng = list(rieng); s.X, s.t, s.pos, s.h, s.kieu, s.to = X, t, pos, h, kieu, to; s.dt = t[1]-t[0] if len(t) > 1 else 1/24; s._pha()
 
     def _pha(s):
         X, L = s.X, s.X.L*s.to; v = np.gradient(s.pos[:, :2], s.dt, axis=0) if len(s.t) > 1 else np.zeros((1, 2)); v = np.linalg.norm(v, axis=1); w = abs(np.gradient(np.unwrap(s.h), s.dt)) if len(s.t) > 1 else v*0; s.v = v
+        for a, b in s.rieng: v[a:b+1] = 0; w[a:b+1] = 0      # đoạn đi theo động tác riêng: bước chân do động tác đó lo
         g = lambda k: A([DANG_DI[q][k] for q in s.kieu]); chuan_ = g('chuan')*math.sqrt(L/.8)*1.0; ti = np.clip(v/np.maximum(chuan_*L/.8, 1e-3), .02, 4); sai = g('sai')*(.74 if X.kieu == 'bon_chan' else 1.)*L*np.clip(ti, .15, 2.4)**.45; f = np.maximum(v/sai, np.minimum(w/math.radians(95), 1.6)); f = np.where(v+w*.2 < .02, 0, f); ch = g('cham'); ph = np.zeros(len(v)); nho = 99
         for i in range(1, len(v)):      # cất bước: một chân nhấc lên ngay, vài bước đầu ngắn và nhanh hơn
             nho = nho+1 if f[i] > 0 else 0; ph[i] = ph[i-1]+(f[i]+f[i-1])/2*s.dt*(1.45 if nho < .45/s.dt and i > 2 else 1)
@@ -226,7 +227,7 @@ class DuongDi:
         """{tên chân: (chỗ ngoài đời, hướng rad, nhấc gót độ, chạm, cao)}. Chân chạm đất đứng yên tuyệt đối."""
         X = s.X; T = len(s.t); L = X.L*s.to; ds = [c for c in X.chi.values() if c.loai == 'chan']; lech = lech_chan(X, s.kieu); ra = {}
         for so, c in enumerate(ds):
-            san = A((X.D[c.ban][0], X.D[c.ban][1], 0.))*s.to; quang = s._buoc_gon(s.chan(lech[c.ten]), san, so); cho = lambda f: s.pos[min(max(int(f), 0), T-1)]+nhan(quanh(LEN, s.h[min(max(int(f), 0), T-1)]), san); P = np.empty((T, 3)); H = np.empty(T); G = np.zeros(T); cham = np.ones(T); cao = np.zeros(T)
+            san = A((X.D[c.ban][0], X.D[c.ban][1], 0.))*s.to; quang = s._buoc_gon(s.chan(lech[c.ten]), san, so); quang = s._chen(quang); cho = lambda f: s.pos[min(max(int(f), 0), T-1)]+nhan(quanh(LEN, s.h[min(max(int(f), 0), T-1)]), san); P = np.empty((T, 3)); H = np.empty(T); G = np.zeros(T); cham = np.ones(T); cao = np.zeros(T)
             moc = [0, *[(b+a2)//2 if b < a2 else b for (_, b), (a2, _) in zip(quang, quang[1:])], *([T-1] if quang else [])]      # chỗ đặt chân: ngay dưới người ở giữa quãng chạm đất
             dat, hd = [cho(0)], [s.h[0]]
             for m in moc[1:]: dat.append(cho(m)); hd.append(s.h[m])
@@ -236,8 +237,12 @@ class DuongDi:
                 nhanh = min(1, n/(.8*L)); toi = np.sign(((dat[k+1]-dat[k])[:2]@A((math.sin(hd[k]), -math.cos(hd[k])))) or 1); g = np.interp(u, [0, .25, .62, .9, 1], [26, 42, 6, -14, -9]); g = g if toi > 0 else np.interp(u, [0, .3, .8, 1], [-4, 8, 20, 12]); G[f] = g*nhanh; t0 = max(i0, a-max(2, int(.13/s.dt))); fr = np.arange(t0, a); G[fr] = 26*nhanh*(toi > 0)*muot((fr-t0+1)/max(a-t0+1, 1)); t1 = min(T-1, b_+max(2, int(.08/s.dt))); fs = np.arange(b_, t1+1); i0 = b_+1
                 if len(fs) and b_ < T-1: G[fs] = G[b_]*(1-muot((fs-b_)/max(t1-b_, 1)))
             if i0 < T: P[i0:] = dat[-1] if len(dat) == len(quang)+1 else dat[len(quang)]; H[i0:] = hd[len(quang)]
+            for a, b in s.rieng: P[a:b+1] = s.pos[a:b+1]+nhan(quanh(LEN, s.h[a:b+1]), san); H[a:b+1] = s.h[a:b+1]; G[a:b+1] = 0; cham[a:b+1] = 1; cao[a:b+1] = 0
             ra[c.ten] = (P, H, G, cham, cao)
         return ra
+
+    def _chen(s, quang):
+        quang = [q for q in quang if not any(q[0] < b and q[1] > a for a, b in s.rieng)]; return sorted(quang+[(max(a-1, 0), b) for a, b in s.rieng])
 
     def than(s):
         """Hông, thân, tay đung đưa theo bước: (kênh cộng thêm, độ mạnh)."""
