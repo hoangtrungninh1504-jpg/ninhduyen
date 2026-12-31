@@ -48,9 +48,9 @@ def tao_dang(r, dang, nut, col, R0, t0, ten):
     dau.update_tag(); bpy.context.view_layer.update(); dg = bpy.context.evaluated_depsgraph_get(); lo = 9.
     M4 = lambda R, t: Matrix([[*R[i], t[i]] for i in range(3)]+[[0, 0, 0, 1]])
     def chep(o, co=None):
-        me = bpy.data.meshes.new_from_object(o.evaluated_get(dg)) if o.data.shape_keys else o.data if co is None else o.data.copy()
+        khoa = bool(o.data.shape_keys); me = bpy.data.meshes.new_from_object(o.evaluated_get(dg)) if khoa else o.data if co is None else o.data.copy()
         if co is not None: me.vertices.foreach_set('co', co.astype('f').ravel()); me.update()
-        return me
+        me['rieng'] = khoa; return me
     ds = []
     for o, W in r['da']:
         v = np.empty(len(o.data.vertices)*3); o.data.vertices.foreach_get('co', v); v = v.reshape(-1, 3); p = 0; Rv = 0
@@ -62,7 +62,7 @@ def tao_dang(r, dang, nut, col, R0, t0, ten):
     for o in dau.children_recursive:
         if o.type == 'MESH': ds.append((chep(o), *J['dau'], o.evaluated_get(dg).matrix_world.copy()))
     for me, R, t, M in ds:
-        o = chung.vat_the(ten, me, col, goc); o.matrix_world = M4(R0, A(t0)-A((0, 0, lo)))@M4(R, t)@(M or Matrix.Identity(4))
+        o = chung.vat_the(ten, me, col, goc); me.get('rieng') and mm.rieng(o); o.matrix_parent_inverse = M4(R0, A(t0)-A((0, 0, lo)))@M4(R, t)@(M or Matrix.Identity(4))      # ma trận mí mắt có xô lệch, chỉ chỗ này giữ được đủ
     return goc
 
 class Nv:
