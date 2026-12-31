@@ -150,6 +150,7 @@ export function lenhHoanThien({ vao, tieng, ra, rong, cao, dai, phuDe, logo, tep
 }
 function oLogo(rong, cao) { const ngan = Math.min(rong, cao), doc = rong < cao; return { rong: ngan * .24, cao: ngan * .115, x: Math.round(rong * (doc ? .045 : .03)), y: Math.round(cao * (doc ? .07 : .045)) }; }
 
+const hetDia = () => Object.assign(new Error('Ổ đĩa đã đầy nên không ghép được phim. Dọn bớt chỗ trống rồi bấm Làm lại.'), { hetDia: true });
 /** Ghép phụ đề và logo vào goc, ghi ra. goc: tên tệp, hoặc { vao, tieng } của phim dài. chayFf(lệnh, tham số, tùy chọn) để người gọi giữ được tiến trình mà hủy. Trả về { nhac, boLogo } khi phải bỏ bớt. */
 export async function hoanThien({ goc, ra, tam, rong, cao, dai, phuDe = [], logo, anhLogo, ffmpeg, chayFf, tinHieu, hanGiay = 1200 }) {
   for (const f of readdirSync(tam)) if (/^hk_\w{6}$/.test(f)) rmSync(path.join(tam, f), { recursive: true, force: true }); // app bị tắt ngang lần trước
@@ -162,13 +163,13 @@ export async function hoanThien({ goc, ra, tam, rong, cao, dai, phuDe = [], logo
       const r = await chayFf(ffmpeg, lenhHoanThien({ vao: nhieu ? goc.vao : goc, tieng: nhieu ? goc.tieng : null, ra, rong, cao, dai, phuDe: phuDe.length > 0, logo, tepLogo: anhLogo, coTieng, maHoa, ...them }), { cwd: d, hanGiay });
       if (r.ma === 0 && existsSync(ra) && statSync(ra).size > 0) return null;
       const ds = (r.duoi ?? []).filter((x) => !/^\w+=\s*\S*$/.test(x)); // bỏ các dòng số đo của -progress
-      if (laHetDia(ds.join(' '))) throw Object.assign(new Error('Ổ đĩa đã đầy nên không ghép được phim. Dọn bớt chỗ trống rồi bấm Làm lại.'), { hetDia: true });
+      if (laHetDia(ds.join(' '))) throw hetDia();
       return ds.slice(-2).join(' ') || r.loi || `mã ${r.ma}`;
     };
     const lan = [[{}, null], ...(maHoa[1] !== 'libx264' ? [[{ maHoa: ['-c:v', 'libx264', '-preset', 'veryfast', '-crf', '19', '-pix_fmt', 'yuv420p'] }, null]] : []), ...(phuDe.length && logo ? [[{ logo: null }, 'Ảnh logo không đọc được nên phim chưa có logo.']] : []), ...(phuDe.length ? [[{ phuDe: false }, 'Bộ ghép video trên máy không in được chữ nên phim chưa có phụ đề. Tệp phụ đề .srt vẫn tải được.']] : [])];
     let loi; for (const [them, nhac] of lan) { if (them.phuDe === false && !logo) break; loi = await lam(them); if (!loi) return { nhac, boLogo: them.logo === null }; console.error('Ghép phụ đề, logo lỗi:', loi); }
     throw new Error(loi);
-  } finally { rmSync(d, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 }); }
+  } catch (e) { throw e.code === 'ENOSPC' ? hetDia() : e; } finally { rmSync(d, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 }); }
 }
 
 /** Một khung của phim ra ảnh PNG, cạnh dài tối đa rongToiDa điểm. */
