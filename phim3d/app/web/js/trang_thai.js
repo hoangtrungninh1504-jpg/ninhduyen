@@ -41,6 +41,7 @@ export const tiLe = (v) => ({ doc: 9 / 16, vuong: 1 })[v?.ti_le] ?? 16 / 9;
 export function giaiDoan(v) {
   if (v.trang_thai === 'claude') return 'viet';
   if (v.trang_thai !== 'render') return v.trang_thai;
+  if (v.chuong) return /ghép|trộn/i.test(v.buoc ?? '') ? 'ghep' : /vẽ từng khung|đang cất/i.test(v.buoc ?? '') ? 've' : 'dung';
   if (v.ghep || /ghép|trộn/i.test(v.buoc ?? '') || (v.tong && v.khung >= v.tong)) return 'ghep';
   return v.khung > 0 ? 've' : 'dung';
 }
@@ -121,12 +122,28 @@ export function thoiHoi() { thoi = true; clearTimeout(hen); }
 /** Gửi lệnh xong thì hỏi lại ngay để trang không đứng yên. Đang có lượt hỏi dở thì chờ nó, để chắc chắn thấy dữ liệu sau lệnh. */
 export async function lenh(f) { const r = await f(); while (dangHoi) await new Promise((x) => setTimeout(x, 20)); await capNhat(); return r; }
 
+/** Số giây cần để nói hết các câu thoại, cùng cách tính với giayNoi trong kho.mjs của máy chủ. */
+export const giayThoai = (ds) => ds.reduce((n, { loi, wav, cu }) => { const t = wav || cu ? [] : loi.split(/\s+/).filter(Boolean); return n + (t.length ? t.filter((x) => /[\p{L}\p{N}]/u.test(x)).length / 4.6 + t.filter((x) => /[,.!?…:;]$/.test(x)).length * .28 + .1 : 0); }, 0);
+
+/** Phim dài hơn một cảnh thì chia chương. */
+export const laDai = (dai) => dai > (KHO?.dai.canh ?? 30);
+export const gioiHan = (dai) => KHO.gioi_han[laDai(dai) ? 'dai' : 'ngan'];
+const soChuong = (dai) => (laDai(dai) ? Math.max(Math.ceil(dai / KHO.dai.canh), Math.round(dai / 22)) : 1);
+/** Megabyte cho mỗi phút phim khi máy chưa có phim nào cùng độ nét để đo. */
+const NANG_PHUT = { nhap: 25, dep: 130, '2k': 220, '4k': 400 };
+/** Ước cả phim trước khi bấm: { giay (null khi máy chưa vẽ phim nào), viet, byte, chuong }. Phim dài giữ thêm một bản của từng chương để sau này sửa chương nào vẽ lại chương đó. */
+export function uocPhim(x) {
+  const n = soChuong(x.dai), ve = uocVe(x), viet = uocViet() ?? 240, do_ = TT.viec.filter((v) => v.trang_thai === 'xong' && !v.ghep && v.chat_luong === x.chat_luong && v.dai >= 5 && TV.dung_luong[v.id] > 1e5).slice(0, 6).map((v) => TV.dung_luong[v.id] / v.dai / (v.chuong ? 2 : 1));
+  const moi = do_.length ? do_.reduce((a, b) => a + b, 0) / do_.length : (NANG_PHUT[x.chat_luong] ?? 130) * 1e6 / 60;
+  return { chuong: n, viet: Math.round(viet * (n > 1 ? n + .5 : 1) / 60) * 60, giay: ve === null ? null : ve + viet * n + (n > 1 ? viet / 2 + x.dai * .15 : 0), byte: moi * x.dai * (n > 1 ? 2.1 : 1) };
+}
+
 /** Ước thời gian vẽ theo phim cùng kiểu máy vẽ đã làm trên máy này. */
 export function uocVe({ dai, chat_luong, ti_le }) {
   if (!KHO) return null;
   const mt = TT.moi_truong, nhanh = mt ? mt.kieu_ve !== 'ky' && mt.ve_nhanh !== false : true, C = KHO.chat_luong, cung = TT.viec.filter((v) => v.giay_khung && (v.may === 'NHANH') === nhanh && C[v.chat_luong]);
-  const nang = (m) => C[m].rong * C[m].cao * (nhanh ? 1 : C[m].mau), x = cung.find((v) => v.chat_luong === chat_luong) ?? cung[0]; if (!x || !C[chat_luong]) return null;
-  return (x.giay_dung ?? 0) + dai * 24 * x.giay_khung * (x.chat_luong === chat_luong ? 1 : Math.max(1, nang(chat_luong) / nang(x.chat_luong))) * (ti_le === 'vuong' ? .7 : 1);
+  const nang = (m, net) => C[m].rong * C[m].cao * (nhanh ? 1 : C[m].mau) * (m === 'nhap' && net ? 4 : 1), x = cung.find((v) => v.chat_luong === chat_luong) ?? cung[0]; if (!x || !C[chat_luong]) return null;
+  return (x.giay_dung ?? 0) * soChuong(dai) + dai * 24 * x.giay_khung * (x.chat_luong === chat_luong && !!x.nhap_net === !!TT.nhap_net ? 1 : Math.max(1, nang(chat_luong, TT.nhap_net) / nang(x.chat_luong, x.nhap_net))) * (ti_le === 'vuong' ? .7 : 1);
 }
 export const uocViet = () => { const ds = TT.viec.filter((v) => v.giay_viet > 5).slice(0, 5); return ds.length ? ds.reduce((a, v) => a + v.giay_viet, 0) / ds.length : null; };
 
@@ -140,5 +157,9 @@ function gioLai(s) {
 /** Mã lỗi của máy chủ thành { mã, câu ngắn, chi tiết }. Mã lạ, phim lỗi từ bản cũ chưa có mã: hiện nguyên câu máy chủ. */
 export function docLoi(v) {
   const CAU = { dung: 'Claude dừng giữa chừng. Chờ một chút rồi bấm Làm lại.', dang_nhap: 'Claude chưa đăng nhập, hoặc lần đăng nhập trước đã hết hạn.', chua_cai: 'Máy còn thiếu một phần nên chưa làm phim được.', het_luot: `Tài khoản Claude đã dùng hết lượt cho lúc này. ${gioLai(`${v.loi} ${v.loi_ky_thuat ?? ''}`)}`, model: 'Tài khoản chưa dùng được loại Claude đã chọn. Để app tự chọn là được.', mang: 'Chưa nối được tới Claude. Xem lại mạng, chờ vài phút rồi bấm Làm lại.', het_dia: 'Ổ đĩa đã đầy. Dọn bớt chỗ trống rồi bấm Làm lại.', canh: 'Claude viết cảnh này chưa chạy được, dù đã tự sửa một lần. Bấm Làm lại để viết lại, hoặc kể ngắn hơn.' };
-  return { ma: v.ma_loi, cau: CAU[v.ma_loi] ?? v.loi, chiTiet: v.loi_ky_thuat ?? '' };
+  if (v.chuong?.tong) { // phim dài: nói rõ chương nào, và phần đã xong không mất
+    const giu = v.chuong.xong ? ` ${v.chuong.xong} trên ${v.chuong.tong} chương đã xong vẫn còn nguyên.` : '';
+    CAU.canh = v.chuong.nay ? `Chương ${v.chuong.nay} (${v.chuong.ten}) chưa chạy được, dù Claude đã tự sửa một lần.${giu} Bấm Làm tiếp để viết lại riêng chương này.` : v.loi; for (const k of ['het_luot', 'mang', 'dung', 'het_dia']) CAU[k] += giu;
+  }
+  const cau = CAU[v.ma_loi] ?? v.loi; return { ma: v.ma_loi, cau: v.chuong && v.co_canh ? cau?.replaceAll('Làm lại', 'Làm tiếp') : cau, chiTiet: v.loi_ky_thuat ?? '' };
 }

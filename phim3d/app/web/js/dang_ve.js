@@ -1,6 +1,6 @@
 // Trang Đang vẽ phim: một phim từ lúc chờ tới lượt cho tới khi xong, lỗi hoặc dừng. Cập nhật tại chỗ, chỉ dựng lại khi đổi giai đoạn.
 import { api } from './api.js';
-import { $, $$, bao, docTo, el, giay, hoi, icPhat, itDong, keGon, khoiTrong, lam, lau, nut, nutHinh, svg } from './chung.js';
+import { $, $$, bao, daiPhim, docTo, el, giay, hoi, icPhat, itDong, keGon, khoiTrong, lam, lau, nut, nutHinh, svg } from './chung.js';
 import { TT, dangLam, daXem, docLoi, giaiDoan, layBC, layNV, layViec, lenh, capNhat as hoiMay, tenNet, tenPhim, tiLe, uocViet } from './trang_thai.js';
 import { S, dienForm, tuPhim } from './lam_phim.js';
 import { moChieu, xemKichBan } from './phong_chieu.js';
@@ -8,7 +8,7 @@ import { boVaoRac } from './thu_vien.js';
 import { lamBuoc } from './cai_dat.js';
 
 export const TEN = 'Đang vẽ phim';
-let goc = null, idNay = '', khoa = '', bang = null, khoaBang = '', cuNay = -1, xeO = 0, xeChay = 0, henKhung = null, hGiay = null, mocDoc = null;   // mocDoc: [mã phim, mốc 25, 50, 75% đã đọc to]
+let goc = null, idNay = '', khoa = '', bang = null, khoaBang = '', dsChuong = null, cuNay = -1, chuongTruoc = -2, xeO = 0, xeChay = 0, henKhung = null, hGiay = null, mocDoc = null;   // mocDoc: [mã phim, mốc 25, 50, 75% đã đọc to]
 const HINH_CU = new Map();   // mã phim -> Map(số cú -> canvas chụp từ khung đang vẽ)
 
 export function dung(k, id) { goc = k; idNay = id; khoa = ''; bang = null; khoaBang = ''; cuNay = -1; xeO = 0; capNhat(); if (id && !layViec(id)) hoiMay(); clearInterval(hGiay); hGiay = setInterval(() => { if (!TT.mat) capChu(viec()); }, 1000); }
@@ -28,10 +28,18 @@ export function capNhat(loai) {
 
 /* ── Bảng cú máy: có sẵn khi phim qua bước duyệt, hoặc khi máy chủ ghi xong danh sách cú trước lúc vẽ ── */
 async function taiBang(v, gd) {
+  if (v.chuong) return taiChuong(v);
   const co = v.co_phan_canh || v.co_cu, kb = co ? `${v.id}|${v.cu_luc ?? 0}|${v.co_phan_canh ? 1 : 0}|${gd === 'xong'}` : '';
   if (!co || kb === khoaBang) return; khoaBang = kb;
   try { const b = await api.phanCanh(v.id); if (khoaBang !== kb || !goc) return; if (!b.cu?.length) return; bang = { ...b, coHinh: !!v.co_phan_canh }; khoa = ''; capNhat(); } catch { /* phim không có bảng: dải hiện bốn chặng */ }
 }
+
+/* Phim dài: dải dưới là các chương thay cho các cú máy, có hình của chương nào đã vẽ. */
+async function taiChuong(v) {
+  const kb = `${v.id}|${v.chuong.luc ?? 0}|${v.chuong.xong}`; if (!v.chuong.tong || kb === khoaBang) return; khoaBang = kb;
+  try { const b = await api.danY(v.id); if (khoaBang !== kb || !goc) return; dsChuong = { id: v.id, ds: b.chuong }; khoa = ''; capNhat(); } catch { /* chưa có dàn ý */ }
+}
+const chuongCua = (v) => (v.chuong && dsChuong?.id === v.id ? dsChuong.ds : null);
 
 const CHU = { cho: 'Đang chờ tới lượt', viet: 'Claude đang viết cảnh', dung: 'Đang dựng cảnh', ve: 'Đang vẽ phim', ghep: 'Đang ghép tiếng', duyet: 'Chờ bạn xem phân cảnh', xong: 'Phim xong rồi', loi: 'Chưa làm được phim', huy: 'Đã dừng vẽ', gian_doan: 'Phim đang dở' };
 const CHANG = [['Claude viết cảnh', 'viet'], ['Dựng cảnh', 'dung'], ['Vẽ từng hình', 've'], ['Ghép tiếng', 'ghep']];
@@ -62,9 +70,9 @@ const changCua = (v, gd) => ({ viet: 0, dung: 1, ve: 2, ghep: 3, xong: 4, duyet:
 
 function dungKhung(v, gd, doiPhim) {
   const f = document.activeElement, dung_ = !doiPhim && goc.contains(f) && f.closest('.loi-ke-ben,.kh') ? f.dataset.k ?? f.tagName : '';
-  cuNay = -1; clearTimeout(henKhung); henKhung = null;
+  cuNay = -1; chuongTruoc = -2; clearTimeout(henKhung); henKhung = null;
   const dang = ['cho', 'viet', 'dung', 've', 'ghep'].includes(gd), l = gd === 'loi' ? docLoi(v) : null, chu = el('div', { class: 'loi-ke-ben' });
-  const coCanh = gd !== 'loi' && v.co_canh ? 'Làm tiếp' : 'Làm lại';
+  const coCanh = (gd !== 'loi' || v.chuong) && v.co_canh ? 'Làm tiếp' : 'Làm lại';
   const giu = v.ghep ? 'Các phim gốc vẫn còn nguyên. Lúc khác bấm Làm lại là ghép lại, không tốn lượt Claude.' : v.co_canh ? 'Lời kể và phần đã làm vẫn được giữ. Lúc khác bấm Làm tiếp là chạy tiếp.' : 'Lời kể vẫn được giữ. Lúc khác bấm Làm lại, Claude viết lại từ đầu.';
   const chay = (f, chuBao) => (e) => lam(async () => { await lenh(f); if (chuBao) bao(chuBao); }, e.currentTarget);
   const lamLai = nut(coCanh, chay(() => api.lamLai(v.id)), { kieu: ['dang_nhap', 'chua_cai', 'model'].includes(l?.ma) ? 'can-mang' : 'chinh can-mang' });
@@ -85,6 +93,7 @@ function dungKhung(v, gd, doiPhim) {
   const kh = el(gd === 'xong' ? 'button' : 'div', { class: 'kh lon', id: 've-hinh', style: { '--q': '0%' }, ...(gd === 'xong' ? { type: 'button', 'aria-label': 'Xem phim', onclick: () => moChieu(v.id) } : { role: 'img', 'aria-label': 'Khung hình của phim' }) }, lop(), phac && el('div', { class: 'phac' }, lop()), phac && el('div', { class: 'net-ve', hidden: true }), gd === 'xong' && el('span', { class: 'phat vat' }, icPhat()));
   const dai = el('ol', { class: 'dai-cu', id: 've-dai' });
   if (v.ghep) dai.append(...v.ghep.map((g, i) => el('li', { class: 'ocu', style: { '--g': g.dai } }, el('div', { class: 'kh' }, layViec(g.id)?.co_bia ? lopAnh(api.uBia(layViec(g.id)), v) : lopPhac(v)), el('div', { class: 'nhan' }, el('span', {}, `${i + 1}. ${g.ten}`)))));
+  else if (chuongCua(v)) dai.append(...chuongCua(v).map((c, i) => el('li', { class: `ocu${c.xong ? '' : ' cho'}`, style: { '--g': c.dai / 6 }, title: c.viec }, el('div', { class: 'kh' }, c.co_cu ? lopAnh(api.uCu({ id: c.id }, 0, v.chuong.luc), v) : lopPhac(v, i, dsChuong.ds.length)), el('div', { class: 'nhan' }, el('span', {}, `${i + 1}. ${c.ten}`), el('span', {}, giay(c.dai))))));
   else if (bang) dai.append(...bang.cu.map((c, i) => el('li', { class: 'ocu cho', style: { '--g': Math.max(.5, c.den - c.tu) } }, el('div', { class: 'kh' }, lopCu(v, i)), el('div', { class: 'nhan' }, el('span', {}, i + 1), el('span', {}, giay(c.den - c.tu))))));
   else dai.append(...CHANG.map(([t], i) => el('li', { class: 'ocu cho', style: { '--g': 1 } }, el('div', { class: 'kh' }, lopChang(v, i)), el('div', { class: 'nhan' }, el('span', {}, `${i + 1}. ${t}`)))));
   goc.replaceChildren(el('div', { class: `ve${tiLe(v) < 1 ? ' dung-doc' : ''}`, style: { '--r': tiLe(v) } }, svg('svg', { class: 'bang', viewBox: '0 0 800 640', preserveAspectRatio: 'xMidYMid slice', 'aria-hidden': 'true' }, svg('path', { d: 'M-20 120H200L520 440L1100 -140' })), el('div', { class: 'giua' }, chu, kh),
@@ -106,14 +115,18 @@ function capPhu(v, gd) {
 function capChu(v) {
   const o = $('#ve-so'); if (!o || !v) return; const gd = giaiDoan(v), da = v.bat_dau ? Math.max(0, (Date.now() - v.bat_dau) / 1000) : 0, d = [];
   capPhu(v, gd);
+  if (v.chuong && ['viet', 'dung', 've', 'ghep'].includes(gd)) {
+    const c = v.chuong; d.push((v.buoc ?? '').replace(/đang chuyển cảnh sang máy vẽ nhanh/i, 'Đang chuẩn bị nhân vật và bối cảnh'), c.ten && c.nay ? `“${c.ten}”` : '', c.tong ? `Đã xong ${c.xong} trên ${c.tong} chương${v.con_lai ? `, còn khoảng ${lau(v.con_lai > 600 ? Math.round(v.con_lai / 300) * 300 : v.con_lai)}` : ''}` : `Đã làm ${lau(da)}`);
+  } else {
   if (gd === 'cho') { const truoc = Math.max(0, (v.cho_thu ?? 1) - 1) + (TT.viec.some((x) => ['claude', 'render'].includes(x.trang_thai)) ? 1 : 0); d.push(truoc ? `Còn ${truoc} phim phía trước` : 'Sắp tới lượt', 'Tới lượt thì app tự làm, bạn không cần chờ ở đây.'); }
   if (gd === 'viet') { const u = uocViet(); d.push(v.buoc && !/^Đang gọi/.test(v.buoc) ? v.buoc : 'Đang gửi lời kể cho Claude', `Đã làm ${lau(da)}${u && u > da ? `, thường mất ${lau(u > 90 ? Math.round(u / 60) * 60 : u)}` : ''}`); }
   if (gd === 'dung') d.push((v.buoc ?? '').replace(/^Đang chuyển cảnh sang máy vẽ nhanh/, 'Đang chuẩn bị nhân vật và bối cảnh') || 'Đang chuẩn bị nhân vật và bối cảnh', `Đã làm ${lau(da)}`);
   if (gd === 've') { const i = cuTai(v)[0]; d.push(v.con_lai ? `Còn khoảng ${lau(v.con_lai)}` : 'Đang ước thời gian', bang ? `Đang vẽ cú ${i + 1} trên ${bang.cu.length}` : `Đã vẽ ${Math.floor(v.khung / v.tong * 100)}% phim`); }
   if (gd === 'ghep') d.push(...(v.ghep ? [v.buoc, v.con_lai ? `Còn khoảng ${lau(v.con_lai)}` : ''] : ['Đang ghép giọng, nhạc và tiếng động vào phim', 'Còn vài giây nữa']));
+  }
   if (gd === 'duyet') d.push(v.sua_hong ? v.buoc : `${bang ? `${bang.cu.length} cảnh quay ngắn (cú máy). ` : ''}Xem qua từng cú, ưng thì bấm Vẽ cả phim.`);
-  if (gd === 'xong') d.push(`${giay(v.dai)}, ${tenNet(v)}. Đã cất vào Thư viện.`, v.giay_lam ? `Làm trong ${lau(v.giay_lam)}.` : '');
-  if (gd === 'huy') d.push(v.ghep ? 'Các phim gốc vẫn còn nguyên. Bấm Làm lại để ghép lại.' : v.co_canh ? 'Lời kể và phần đã làm vẫn còn. Bấm Làm tiếp là chạy tiếp.' : 'Lời kể vẫn còn. Bấm Làm lại, Claude viết lại từ đầu.'); if (gd === 'gian_doan') d.push(v.ghep ? 'App đã tắt khi đang ghép. Bấm Làm lại để ghép lại.' : v.co_canh ? 'App đã tắt khi đang làm. Bấm Làm tiếp để chạy tiếp từ chỗ dở.' : 'App đã tắt khi Claude chưa viết xong. Bấm Làm lại để viết lại.');
+  if (gd === 'xong') d.push(`${daiPhim(v.dai)}, ${tenNet(v)}. Đã cất vào Thư viện.`, v.giay_lam ? `Làm trong ${lau(v.giay_lam)}.` : '');
+  if (gd === 'huy') d.push(v.chuong?.xong ? `${v.chuong.xong} trên ${v.chuong.tong} chương đã xong vẫn còn. Bấm Làm tiếp là chạy tiếp.` : v.ghep ? 'Các phim gốc vẫn còn nguyên. Bấm Làm lại để ghép lại.' : v.co_canh ? 'Lời kể và phần đã làm vẫn còn. Bấm Làm tiếp là chạy tiếp.' : 'Lời kể vẫn còn. Bấm Làm lại, Claude viết lại từ đầu.'); if (gd === 'gian_doan') d.push(v.ghep ? 'App đã tắt khi đang ghép. Bấm Làm lại để ghép lại.' : v.co_canh ? 'App đã tắt khi đang làm. Bấm Làm tiếp để chạy tiếp từ chỗ dở.' : 'App đã tắt khi Claude chưa viết xong. Bấm Làm lại để viết lại.');
   if (TT.mat) { d.length = 0; d.push('Mất kết nối, chưa biết phim đang tới đâu.'); }
   const c = d.filter(Boolean); if (o.dataset.c === c.join('\n')) return; o.dataset.c = c.join('\n'); o.classList.toggle('con-lai', gd === 've' && !TT.mat); o.replaceChildren(...c.flatMap((x, i) => (i ? [el('br'), x] : [el('b', {}, x)])));
 }
@@ -136,10 +149,12 @@ function capTienDo(v, gd) {
     const dai = $('#ve-dai'), o = $$('.ocu', dai)[i]; if (o) dai.scrollTo({ left: o.offsetLeft - (dai.clientWidth - o.offsetWidth) / 2, behavior: itDong() || cuNay < 0 ? 'auto' : 'smooth' }); if (cuNay >= 0) thayODai(v, cuNay);
   }
   cuNay = i; kh.style.setProperty('--q', `${(tq * 100).toFixed(1)}%`); const n = $('.net-ve', kh); if (n) n.hidden = gd !== 've';
-  if (!v.ghep) $$('#ve-dai .ocu').forEach((o, k) => { const c = bang ? (gd === 've' ? k : xongVe || gd === 'duyet' ? -1 : 99) : k, m = bang ? i : chang; const cho = bang ? gd !== 've' ? c === 99 : k > i : dangChay ? k > m : k >= m, nay = bang ? ['dung', 've'].includes(gd) && k === i : dangChay && k === m; if (nay) o.setAttribute('aria-current', 'step'); else o.removeAttribute('aria-current'); o.className = `ocu${cho ? ' cho' : ''}${nay ? ' nay' : ''}`; });
+  const nayCh = v.chuong && dangChay ? (v.chuong.nay ?? 0) - 1 : -1;
+  if (chuongCua(v)) { if (nayCh !== chuongTruoc) { chuongTruoc = nayCh; const o = $$('#ve-dai .ocu')[nayCh]; if (o) $('#ve-dai').scrollTo({ left: o.offsetLeft - ($('#ve-dai').clientWidth - o.offsetWidth) / 2, behavior: 'auto' }); } $$('#ve-dai .ocu').forEach((o, k) => { o.classList.toggle('nay', k === nayCh); if (k === nayCh) o.setAttribute('aria-current', 'step'); else o.removeAttribute('aria-current'); }); }
+  else if (!v.ghep) $$('#ve-dai .ocu').forEach((o, k) => { const c = bang ? (gd === 've' ? k : xongVe || gd === 'duyet' ? -1 : 99) : k, m = bang ? i : chang; const cho = bang ? gd !== 've' ? c === 99 : k > i : dangChay ? k > m : k >= m, nay = bang ? ['dung', 've'].includes(gd) && k === i : dangChay && k === m; if (nay) o.setAttribute('aria-current', 'step'); else o.removeAttribute('aria-current'); o.className = `ocu${cho ? ' cho' : ''}${nay ? ' nay' : ''}`; });
   const da = v.bat_dau ? (Date.now() - v.bat_dau) / 1000 : 0, u = uocViet() ?? 120;
   // Một thang cho cả lượt làm nên xe không chạy lùi: viết và dựng nằm ở 5% đầu, còn lại theo số khung đã vẽ. Lỗi, dừng, chờ duyệt thì xe đứng ở chỗ đã tới.
-  const t = v.ghep && gd !== 'xong' ? phan : xongVe ? 1 : gd === 'viet' ? .04 * (1 - Math.exp(-da / u)) : chang === 2 ? .05 + .95 * phan : chang === 1 ? .05 : 0;
+  const t = (v.ghep || v.chuong) && gd !== 'xong' ? phan : xongVe ? 1 : gd === 'viet' ? .04 * (1 - Math.exp(-da / u)) : chang === 2 ? .05 + .95 * phan : chang === 1 ? .05 : 0;
   chayXe(t); $('#ve-lo').setAttribute('aria-valuenow', Math.round(t * 100)); const pt = Math.round(t * 100); $('#ve-lo').setAttribute('aria-valuetext', `${CHU[gd]}, ${pt}%${gd === 've' && v.con_lai ? `, còn khoảng ${lau(v.con_lai)}` : ''}`);
   if (gd === 've') { const moc = [.75, .5, .25].find((m) => phan >= m) ?? 0; if (mocDoc?.[0] === v.id && moc > mocDoc[1]) docTo(`Đã vẽ ${moc * 100}%${v.con_lai ? `, còn khoảng ${lau(v.con_lai)}` : ''}`); if (mocDoc?.[0] !== v.id || moc !== mocDoc[1]) mocDoc = [v.id, moc]; }
   if (gd === 've' && v.co_khung_nay && !henKhung) layKhung(v);

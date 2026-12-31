@@ -127,6 +127,13 @@ test('chép đoạn đầu của âm dài đúng độ dài, đúng dữ liệu'
   assert.throws(() => chepAm(path.join(GOC, 'khong_co'), b), /bị hỏng/);
 });
 
+test('phim dài giữ đủ bản nhạc; kéo dài phim cũ thì lấy lại bản đủ trong kho; sửa tại chỗ không làm hỏng tệp', async () => {
+  const k = moi(); mkdirSync(k.goc, { recursive: true }); const m = await k.voiTam((tam) => { writeFileSync(path.join(tam, 'am.wav'), wav(150, 8000, 1)); return k.catVao(tam, { ten: 'Bài dài', loai: 'nhac' }); }), h = new HangDoi({ thuMuc: path.join(GOC, 'phim_dai_am') }); h.keTiep = () => {};
+  const tao = (dai) => h.tao({ ...YC, dai, am_thanh: { giong: false, tu_dong: false, chon: [m.ma] } }), dai = (v) => docWav(h.d(v.id, `${m.ma}.wav`)).dai, a = tao(20), b = tao(300); assert.deepEqual([dai(a), dai(b)], [90, 150]);
+  writeFileSync(h.d(a.id, 'canh.py'), '#'); a.trang_thai = 'xong'; const c = h.sua(a.id, { yeu_cau: 'dài ra', dai: 140 }); assert.deepEqual([dai(c), c.am_thanh.mon[m.ma].dai], [140, 140]);
+  c.trang_thai = 'duyet'; h.ghiAm(c, c.id); c.dai = 20; h.ghiAm(c, c.id); assert.equal(dai(c), 140);
+});
+
 test('bảng tạo âm đúng khuôn; công thức xấu bị đưa về an toàn', { skip: !coBang && 'chưa có tuy_chon_am.json' }, () => {
   for (const [loai, l] of Object.entries(BANG_AM.loai)) {
     assert.ok(l.ten, loai); if (loai === 'tu_do') continue; assert.ok(l.truong.length && l.mau_san.length, loai);

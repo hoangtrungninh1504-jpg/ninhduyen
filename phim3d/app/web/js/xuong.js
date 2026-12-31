@@ -5,10 +5,13 @@ import { KHO, taiKho } from './trang_thai.js';
 import { S as FORM, dienForm, duaVao } from './lam_phim.js';
 
 const CFG = {
-  nhan_vat: { ten: 'Tạo nhân vật', bang: () => KHO.bang.nhan_vat, tenO: 'Tên nhân vật', viDu: 'Ví dụ: chú voi con xanh dương, đội mũ rơm, hay ngại', hieu: 'nguoi', goi: (l, d, th) => api.tuTao(l, d, th), xem: (r) => api.uAnhThu(r.khoa) },
+  nhan_vat: { ten: 'Tạo nhân vật', bang: () => KHO.bang.nhan_vat, tenO: 'Tên nhân vật', viDu: 'Ví dụ: chú gấu con xanh dương, đội nón lá, hay ngại', hieu: 'nguoi', goi: (l, d, th) => api.tuTao(l, d, th), xem: (r) => api.uAnhThu(r.khoa) },
   boi_canh: { ten: 'Tạo bối cảnh', bang: () => KHO.bang.boi_canh, tenO: 'Tên bối cảnh', viDu: 'Ví dụ: phố nhỏ lúc hoàng hôn, có dừa, dây cờ và quán kem', hieu: 'nui', goi: (l, d, th) => api.tuTao(l, d, th), xem: (r) => api.uAnhThu(r.khoa) },
   am: { ten: 'Tạo âm thanh', bang: () => KHO.am.bang, tenO: 'Tên âm', viDu: 'Ví dụ: tiếng còi tàu xa xa, vang trong núi', hieu: 'loa', goi: (l, d, th) => api.amThanh(l, d, th), xem: (r) => api.uAmThu(r.khoa) },
 };
+/** Chữ thay cho số trên thanh kéo; món đếm được (thang: "dem") thì giữ số. */
+const THANG = { luong: ['Không', 'Ít', 'Vừa', 'Nhiều', 'Rất nhiều'], co: ['Nhỏ nhất', 'Nhỏ', 'Vừa', 'To', 'To nhất'] };
+const chuThang = (t, v) => { const ds = THANG[t.thang]; if (!ds) return so(v, 2); const k = Math.round(((v - t.min) / (t.max - t.min)) * (ds.length - 1)); return !k && +v > 0 && t.thang === 'luong' ? 'Rất ít' : ds[k]; };
 /** x: { nhom, loai?, ma?, ten?, tinh?, gia_tri?, hinhCu?, xong? }. xong(món) gọi sau khi lưu; không có thì báo kèm nút Đưa vào phim. */
 export function moXuong(x) {
   const C = CFG[x.nhom], B = C.bang(), laAm = x.nhom === 'am'; 
@@ -40,11 +43,11 @@ export function moXuong(x) {
     bao(`${t} đã vào kho`, mon && !M.ma ? { nut: 'Đưa vào phim', lam: () => { if (!duaVao(mon, muc)) return; dienForm({ ...FORM }, { hoiTruoc: false }); setTimeout(() => bao(`Đã đưa ${t} vào phim`)); } } : {});
   }); }, { kieu: 'chinh can-mang' });
   const oT = (t) => {
-    const v = M.gia_tri[t.ma], dat = (y) => { M.gia_tri[t.ma] = y; daTa = true; doi(); }, chu = el('output', {}, t.kieu === 'so' ? so(v, 2) : '');
+    const v = M.gia_tri[t.ma], dat = (y) => { M.gia_tri[t.ma] = y; daTa = true; doi(); }, chu = el('output', {}, t.kieu === 'so' ? chuThang(t, v) : '');
     if (t.kieu === 'bat') return congTac(t.ten, t.ta, v, dat);
     if (t.kieu === 'chon') return truong(t.ten, oChon(t.chon.map((c) => [c.ma, c.ten]), v, dat));
     if (t.kieu === 'mau') return el('label', { class: 'truong xg-mau' }, el('input', { type: 'color', value: v, oninput: (e) => dat(e.target.value) }), el('span', {}, t.ten));
-    if (t.kieu === 'so') return el('label', { class: 'truong' }, el('span', { class: 'pc-dong' }, t.ten, chu), keo(el('input', { type: 'range', min: t.min, max: t.max, step: t.buoc ?? 'any', value: v, oninput: (e) => { keo(e.target); chu.textContent = so(e.target.value, 2); dat(+e.target.value); } })), t.ta && el('small', { class: 'mo nho' }, t.ta));
+    if (t.kieu === 'so') return el('label', { class: 'truong' }, el('span', { class: 'pc-dong' }, t.ten, chu), keo(el('input', { type: 'range', min: t.min, max: t.max, step: t.buoc ?? 'any', value: v, 'aria-valuetext': chuThang(t, v), oninput: (e) => { keo(e.target); chu.textContent = chuThang(t, e.target.value); e.target.setAttribute('aria-valuetext', chu.textContent); dat(+e.target.value); } })), t.ta && !(t.thang && /^(Phần trăm|0 là)/.test(t.ta)) && el('small', { class: 'mo nho' }, t.ta));
     return truong(t.ten, el('input', { class: 'o', type: 'text', maxlength: t.dai ?? 20, value: v, oninput: (e) => dat(e.target.value) }));
   };
   function veBang() {

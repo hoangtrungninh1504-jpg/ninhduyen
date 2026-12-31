@@ -26,3 +26,5 @@ select.o:disabled{opacity:.55}
 .pc-doi select{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer;font-size:16px}.pc-doi:hover .pc-ten{color:var(--nhan)}.pc-doi:focus-within{outline:3px solid var(--nhan);outline-offset:4px}
 .chu-hep{display:none}.pc-giai{margin-top:-4px}
 @media(min-width:961px){.pc-trang{padding-bottom:12px}.pc-trang .cuon{margin-top:10px}}
+
+.pc-chuong{max-width:560px;margin-bottom:12px}
