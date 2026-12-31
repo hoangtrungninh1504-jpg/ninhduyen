@@ -16,9 +16,10 @@ const c = await goi('/canh.json').then((r) => r.json(), () => null);
 if (c?.khung) {
   await (await goi('/canh.bin')).arrayBuffer();
   const khung = (i) => { const b = Buffer.alloc(c.rong * c.cao * 4, 255); for (let y = 0; y < c.cao; y++) for (let x = 0; x < c.rong; x++) { const o = (y * c.rong + x) * 4, duoi = y < c.cao / 2; b[o] = Math.round(((i) * 255) / 48); b[o + 1] = duoi ? 0 : 200; b[o + 2] = duoi ? 200 : 0; } return b; };
+  const ds = url.searchParams.get('ds')?.split(',').map(Number); if (ds) for (const k of ds) await goi(`/khung/${k}`, khung(k), { 'x-lat': '1' }); // bảng phân cảnh: chỉ vài khung
   // Gửi lệch thứ tự từng cặp như ba khung gửi cùng lúc.
   const tu = +(url.searchParams.get('tu') ?? 0), den = +(url.searchParams.get('den') ?? c.khung);
-  for (let i = tu; i < den; i += 2) {
+  for (let i = ds ? den : tu; i < den; i += 2) {
     if (kieu === 'loi_trang' && i >= 4) { await json('/loi', { loi: 'TypeError: hỏng' }); break; }
     if (kieu === 'ngan' && i >= 4) { await goi(`/khung/${i}`, Buffer.alloc(100), { 'x-lat': '1' }); break; }
     if (kieu === 'dung_som' && i >= 4) { await json('/xong', {}); break; }

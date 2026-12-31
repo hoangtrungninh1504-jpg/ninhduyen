@@ -38,7 +38,16 @@ Gõ một câu mô tả, app dựng thành video hoạt hình 3D trên máy củ
 
    - Để "Nháp" cho lần đầu, chọn độ dài ngắn, khoảng 6 giây.
    - Chưa ưng thì bấm "Sửa phim" và viết điều cần đổi.
-   - Ưng rồi mới bấm "Xuất 1080p" (hoặc 2K, 4K), vì bản đẹp lâu hơn nhiều.
+   - Ưng rồi mới bấm "Xuất 1080p" (hoặc 2K, 4K), vì
+     bản đẹp lâu hơn nhiều.
+   - "Khung hình": Ngang cho YouTube, Dọc cho TikTok, Shorts, Reels,
+     Vuông cho Facebook.
+   - Mục "Phụ đề, logo, kiểu quay": phụ đề lấy từ lời thoại, có sẵn cả
+     tệp .srt để tải lên YouTube. Logo chọn một lần, phim sau tự dùng.
+     Phim làm xong vẫn bật tắt được hai thứ này mà không phải vẽ lại.
+   - Đánh dấu "Cho tôi xem bảng phân cảnh trước khi vẽ" để coi mỗi cú máy
+     một ảnh, sửa riêng cú chưa ưng, rồi mới vẽ cả phim.
+   - Ảnh bìa: mở phim, dừng ở chỗ đẹp, bấm "Lấy khung này làm ảnh bìa".
 
 
 4. KHO TÀI NGUYÊN: THÊM, TẠO, XÓA

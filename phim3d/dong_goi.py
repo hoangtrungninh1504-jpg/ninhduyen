@@ -30,7 +30,7 @@ THU_MUC = ["app", "nguon", "anh"]
 BAT_BUOC = [
     BAT, "DOC_TRUOC.txt",
     "app/server.mjs", "app/viec.mjs", "app/claude.mjs", "app/kho.mjs", "app/moi_truong.mjs",
-    "app/tien_trinh.mjs", "app/xem_thu.mjs", "app/ve_nhanh.mjs", "app/canh_nhanh.mjs", "app/tu_tao.mjs", "app/kho_tai_nguyen.mjs", "app/am_thanh.mjs", "app/chay_canh.py", "app/thu_eevee.py", "app/tai_giong.py",
+    "app/tien_trinh.mjs", "app/xem_thu.mjs", "app/ve_nhanh.mjs", "app/canh_nhanh.mjs", "app/tu_tao.mjs", "app/kho_tai_nguyen.mjs", "app/am_thanh.mjs", "app/hau_ky.mjs", "app/chay_canh.py", "app/thu_eevee.py", "app/tai_giong.py",
     "app/HUONG_DAN_CLAUDE.md", "app/DAO_DIEN.md", "app/chay.sh",
     "app/thu_vien.mjs", "app/web/thu_vien.js", "app/web/thu_vien.css",
     "app/web/index.html", "app/web/app.js", "app/web/app.css", "app/web/logo.png",
@@ -40,7 +40,7 @@ BAT_BUOC = [
     "app/web3d/ve.html", "app/web3d/ve.js", "nguon/xuat_nhanh.py",
     "nguon/chung.py", "nguon/thu.py", "nguon/phim.py", "nguon/duong_rung.py",
     "nguon/thanh_pho.py", "nguon/xe_song.py", "nguon/kho_dem.py", "nguon/phong.py",
-    "nguon/tu_tao_nv.py", "nguon/tu_tao_bc.py", "nguon/do_vat.py", "nguon/tuy_chon_nv.json", "nguon/tuy_chon_bc.json",
+    "nguon/tu_tao_nv.py", "nguon/tu_tao_bc.py", "nguon/do_vat.py", "nguon/phan_canh.py", "nguon/may_quay.py", "app/web/phong/be-vietnam-pro-bold.ttf", "nguon/tuy_chon_nv.json", "nguon/tuy_chon_bc.json",
     "nguon/am_thanh.py", "nguon/giong_noi.py", "nguon/giong_can.json", "nguon/tuy_chon_am.json",
     "anh/ho.png", "anh/te.png",
     "app/ben_vung.mjs", "app/khoi_phuc.mjs", "app/nhat_ky.mjs", "app/ho_tro.mjs", "app/o_dia.mjs", "app/con_sot.mjs", "app/mot_app.mjs",

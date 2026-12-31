@@ -14,6 +14,7 @@ import sys, os
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from chung import *
 import json, unicodedata, subprocess, shutil, zlib, hashlib, re, chung, kho_dem, do_vat as dv      # kho đồ vật, hình ảnh của người dùng
+import may_quay as mq      # hàm may_quay của chung vẫn giữ tên cũ
 
 THU_TEN = ('ho', 'soi', 'te', 'sau')
 CAM_XUC = {   # may, cuoi, nham_mat
@@ -24,6 +25,7 @@ NGUYEN_AM = dict(a=(.75, 0), e=(.45, 0), i=(.22, 0), y=(.22, 0), o=(.50, .75), u
 
 
 KHUNG_GIAY = 24
+TI_LE = 16/9             # rộng chia cao của khung phim (dọc 9/16, vuông 1): chay_canh.py đặt trước khi chạy tao()
 THU_MUC_CANH = None      # ve.py đặt: thư mục chứa canh.py, để tìm file tiếng theo đường dẫn tương đối
 CHAY = ('quang_duong', 'lai', 'nhun', 'nghieng', 'chui')   # nút do máy tự tính khi xe chạy
 
@@ -499,11 +501,11 @@ class _AmThanh:
         return s.tieng
 
 
-class Phim(_AmThanh):
+class Phim(_AmThanh, mq.MayQuay):
     def __init__(s, boi_canh, giay=4):
         s.giay = _so(giay, 'giay')
         if not .1 <= s.giay <= 300: raise ValueError('giay phải từ 0.1 đến 300')
-        canh_moi(); s._xong = False; s.nv = []; s.may = []; s.tieng = []; s._bat_dau_am(boi_canh)
+        canh_moi(); s._xong = False; s.nv = []; s.may = []; s.tieng = []; s._bat_dau_am(boi_canh); s._bat_dau_may()
         c = bo_suu_tap('BOI_CANH'); s.rieng = _mon_rieng(); bc = s.rieng.get(boi_canh) if isinstance(boi_canh, str) else None
         if bc and bc.get('nhom') == 'boi_canh': b = None
         elif boi_canh == 'phong': import phong as b      # nền trơn để chụp ảnh nhân vật
@@ -604,7 +606,8 @@ class Phim(_AmThanh):
         """Ghi mọi chuyển động thành keyframe. Gọi sau khi đã đặt xong diễn xuất."""
         if s._xong: return
         s._xong = True; s.khop_loi()
-        if not s.may: s.may_theo(s.nv[0]) if s.nv else s.may_dung(s.ven_duong(10, 2, 2), s.ven_duong(40, 0, 1))
+        if not s.may: s.dao_dien() if s.nv else s.may_dung(s.ven_duong(10, 2, 2), s.ven_duong(40, 0, 1))
+        s._may_xong()
         for n in s.nv: n._chay(s.giay)
         s.kho_tn.don_cho()
         sc = bpy.context.scene; sc.frame_start, sc.frame_end = 1, s.so_khung

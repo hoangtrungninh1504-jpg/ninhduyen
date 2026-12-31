@@ -62,7 +62,7 @@ export function suyBan(hang) {
 /** "Hổ đua xe - ban 2 - 1080p.mp4". Bỏ ký tự Windows không cho đặt tên tệp. */
 export function tenTai(v) {
   const ten = v.tieu_de.replace(/[\\/:*?"<>|\u0000-\u001f]/g, ' ').replace(/[. ]+$/, '').trim() || 'phim';
-  return `${[...ten.toWellFormed()].slice(0, 100).join('').trim()} - ban ${v.ban ?? 1} - ${v.chat_luong === 'nhap' ? 'nhap' : CHAT_LUONG[v.chat_luong]?.ten ?? 'phim'}.mp4`;
+  return `${[...ten.toWellFormed()].slice(0, 100).join('').trim()} - ban ${v.ban ?? 1} - ${v.chat_luong === 'nhap' ? 'nhap' : CHAT_LUONG[v.chat_luong]?.ten ?? 'phim'}${{ doc: ' doc', vuong: ' vuong' }[v.ti_le] ?? ''}.mp4`;
 }
 
 /* ── Sửa một đoạn ── */

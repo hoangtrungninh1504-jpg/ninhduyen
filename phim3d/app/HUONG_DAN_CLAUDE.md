@@ -3,10 +3,10 @@
 Bạn viết **một tệp** `du_an/<mã việc>/canh.py` có hàm `tao()` trả về một `Phim`. App tự render. Người xem không rành kỹ thuật: họ cần một cảnh vui, rõ, đẹp ngay từ khung đầu.
 
 ## 0. Quy trình
-1. Đọc tệp này. Đủ để viết cảnh; chỉ mở `nguon/phim.py` khi thật sự cần.
-2. Viết `du_an/<mã việc>/canh.py`.
-3. Chạy đúng lệnh `node app/xem_thu.mjs <mã việc> <giây>`, chọn giây có khoảnh khắc quan trọng nhất. Lệnh thường mất dưới nửa phút (máy phải dùng Blender thì vài phút), không ghép thêm lệnh khác.
-4. Đọc các dòng `CẢNH BÁO`, dùng Read mở `du_an/<mã việc>/xem_thu.png`, soi theo mục 9. Chỉ sửa và xem lại khi có lỗi thật, tối đa 3 lần.
+1. Đọc `app/DAO_DIEN.md` (cách nghĩ của đạo diễn) rồi tệp này. Đủ để viết cảnh; chỉ mở `nguon/phim.py` khi thật sự cần.
+2. Lập bảng phân cảnh, rồi viết `du_an/<mã việc>/canh.py` với bảng đó ở đầu tệp. Mỗi cú máy một dòng chú thích, đúng khuôn `# CÚ số | giây đầu-giây cuối | cỡ cảnh | máy làm gì | kể gì`. App đọc các dòng này để cho người dùng xem, nên cột cuối viết như kể chuyện, không dùng từ chuyên môn. Giây phải khớp `tu`, `den` của cú máy.
+3. Chạy đúng lệnh `node app/xem_thu.mjs <mã việc> dai`: mỗi hàng một cú máy, ba ảnh lúc vào, lúc giữa, lúc ra. Muốn soi kỹ một khoảnh khắc thì `node app/xem_thu.mjs <mã việc> <giây>` ra một ảnh lớn. Lệnh thường mất dưới nửa phút, không ghép thêm lệnh khác. Máy báo không xem được nhiều cú thì dùng lệnh theo giây.
+4. Đọc các dòng `CẢNH BÁO`, dùng Read mở `du_an/<mã việc>/xem_dai.png` (hoặc `xem_thu.png`), soi theo mục 9. Chỉ sửa và xem lại khi có lỗi thật, tối đa 3 lần.
 5. Trả lời người dùng tối đa 4 câu tiếng Việt, không nhắc đến mã.
 
 ## 1. Khung bắt buộc
@@ -14,12 +14,15 @@ Bạn viết **một tệp** `du_an/<mã việc>/canh.py` có hàm `tao()` trả
 ```python
 from phim import Phim
 
+# CÚ 1 | 0-3 | toàn cảnh | từ cao hạ xuống | Hổ chạy trong rừng
+# CÚ 2 | 3-8 | cận mặt | tiến vào | Hổ cười chào cả nhà
 def tao():
     p = Phim('rung', giay=8)                         # 'rung' hoặc 'pho'
     ho = p.them('ho', s=50, lan=-1.6, toc_do=12)
     ho.cam_xuc(0, 'cuoi')
-    ho.noi(.6, 'Chào cả nhà!')
-    p.may_theo(ho, lech=(4.2, -8.2, 2.1), nhin=(0, -.6, 1.9), tieu_cu=32)
+    ho.noi(3.4, 'Chào cả nhà!')
+    p.quay('cau_xuong', ho, tu=0)                    # từ trên cao hạ xuống
+    p.quay('day_vao', ho, tu=3, co='can')            # tiến vào mặt
     return p
 ```
 
@@ -28,7 +31,7 @@ def tao():
 - Chỉ viết `canh.py`. Không sửa `nguon/` và `app/`. Không gọi `p.xuat()`, `p.anh()`, `p.hoan_tat()`: app làm việc đó.
 - Không dùng tên hàm, tên nhân vật hay tham số không có trong tài liệu này.
 - Mỗi cảnh một bối cảnh, 24 hình mỗi giây. Tiếng động, nhạc, giọng đọc: mục 10.
-- Mẫu chạy được nằm trong `app/mau/`: `ruot_duoi_rung.py`, `tro_chuyen_pho.py`, `cuoi_xe_noi.py`, `can_canh_noi.py`, `co_am_thanh.py` (có tiếng động, nhạc, âm tự tạo). Đọc mẫu gần ý người dùng nhất rồi sửa theo.
+- Mẫu chạy được nằm trong `app/mau/`: `ruot_duoi_rung.py`, `tro_chuyen_pho.py`, `cuoi_xe_noi.py`, `can_canh_noi.py`, `nhieu_goc_may.py` (hành động, tám kiểu máy khác nhau), `co_am_thanh.py` (có tiếng động, nhạc, âm tự tạo). Đọc mẫu gần ý người dùng nhất rồi sửa theo.
 
 ## 2. Phong cách
 
@@ -179,7 +182,38 @@ Bốn nút `nhun`, `nghieng`, `chui`, `lai` được máy tự tính khi xe ch�
 
 ## 6. Máy quay
 
-- `p.may_theo(nv, lech=(x, y, z), nhin=(x, y, z), tieu_cu=32, tu=0, den=None, lech2=None, rung=.012)`: máy chạy cùng nhân vật. Tọa độ tính theo xe: **y âm là phía trước mặt**, x dương là bên trái xe, z là chiều cao. `lech2` là vị trí lúc kết thúc, để máy trượt dần.
+Chọn cú theo **điều muốn kể**, app tự tính khoảng cách, ống kính, bố cục, độ trễ, tránh nhà cây và không che mặt. Không cần tính tọa độ.
+
+```python
+p.quay('day_vao', ho, tu=0)                       # bỏ den: quay tới cú sau
+p.quay('hai_nguoi', [te, ho], tu=2.2)             # hai nhân vật cùng khung
+p.quay('ngang_mat', te, co='can', tu=4)           # cỡ cảnh: 'dai_canh' 'toan' 'trung' 'can' 'dac_ta'
+p.rung_may(6.3, manh=1)                           # rung mạnh rồi tắt dần: phanh gấp, suýt đâm
+```
+
+| Muốn kể | Kiểu | Ghi chú |
+|---|---|---|
+| đang ở đâu | `bay` (lượn từ trên cao ra trước mặt), `cau_xuong`, `cau_len`, `tren_cao` | cú mở, cú thở; cần từ 2 giây. `tren_cao` thêm `toi=` để giữ trọn hai xe; đặt ở cuối phim thì máy bay lên |
+| tốc độ, đuổi nhau | `sat_banh`, `bam_ngang`, `bam_sau`, `vut_qua`, `vuot_dau`, `ne_xe` (xe lao vào máy, máy né), `gan_xe` | 1,3 đến 2 giây; `ne_xe`, `vuot_dau` cần từ 1,8 giây, ngắn hơn thì máy bị quất. Xe đổi làn: `hai_nguoi`, `vuot_dau`, `bam_sau` cho thấy vạch đường. Sau `vut_qua` là cú thấy mặt, đừng dùng `bam_sau` |
+| người nói | `day_vao` (tiến vào mặt), `ngang_mat`, `cam_tay`, `gan_xe`, `nghieng` | luôn thấy mặt |
+| ra oai, giới thiệu | `vong_quanh`, `nghieng` | `vong_quanh` cần 2,5 giây mới đủ vòng |
+| giật mình, chợt nhận ra | `zoom_nhanh` (phóng to đột ngột), `chong_mat` (mặt giữ nguyên, nền giãn ra) | cả phim nhiều nhất 1 đến 2 lần. `zoom_nhanh` tự phóng ngay sau lúc mặt `ngac_nhien`, `so`, `rung_may` hoặc phanh trong cú: cắt sang trước lúc đó 0,1 đến 0,2 giây; muốn giờ khác thì `giay_phong=7.8` |
+| hai nhân vật | `hai_nguoi`, `qua_vai` (vai `nv`, mặt `toi`), `lia_nhanh` (từ `nv` quất sang `toi`), `doi_net` | thêm `toi=`; `hai_nguoi` cần từ 1,5 giây, hai xe cách nhau dưới 15 m thì mới đọc được cả hai mặt; `qua_vai` cần `toi` ở **phía sau**, chạy ngang nhau thì app tự đổi sang cú thấy mặt `toi` |
+| nhân vật đang nhìn gì | `goc_nhin` | thêm `toi=` là nhìn về người đó; chạy ngang nhau thì thành cú chính diện mặt `toi` |
+| kết | `keo_ra`, `cau_len`, `day_vao`, `tren_cao` | cần từ 2 giây; app tự giữ yên khoảng 0,4 giây cuối |
+
+Tham số thêm khi cần: `co=('toan', 'can')` là cỡ đầu và cỡ cuối; `ben='trai'` hoặc `'phai'` của xe; `manh` từ .3 (nhẹ) tới 1.5; `goc` (0 trước mặt, 90 ngang hông, 180 sau lưng); `cao` (độ nâng thêm); `tieu_cu`; `rung='cam_tay'`; `nghieng=6`; `_xe=True` để lấy mặt xe của thú cưỡi xe.
+
+- Từ người dùng hay nói: "lia" là `lia_nhanh` hoặc `vut_qua`, "bay vòng" là `vong_quanh`, "flycam" là `bay`, "phóng to" là `zoom_nhanh`, "đi theo" là `bam_sau` hoặc `bam_ngang`.
+- Cả phim đứng một phía của xe để hướng chạy không bị đảo: đừng đặt `ben` nếu không có lý do. Muốn sang phía kia thì xen `vong_quanh`, `ne_xe`, `tren_cao` hoặc `bam_sau`.
+- Hai cú liền nhau quay cùng một người thì khác cỡ cảnh, hoặc khác `goc` ít nhất 30 (bạn không đặt `co`, `goc` thì app tự tránh). Cú mở phim nên quay nhân vật ở **phía sau** trong đoàn để thấy luôn người chạy trước.
+- Nghĩ không ra chuỗi cú thì để dòng cuối `p.dao_dien('tu_dong')`: app tự cắt theo lời thoại, phanh, đổi làn, cảm xúc **đã đặt trước đó** và trả về các giây cắt máy. Bỏ trống thì theo kiểu quay người dùng chọn. Kiểu khác: `'kich_tinh'`, `'dien_anh'`, `'hai_nhanh'`, `'tro_chuyen'`. Tự chọn cú khoảnh khắc chính rồi giao phần còn lại cũng được: `p.quay('ne_xe', ho, tu=0, den=2); p.dao_dien(tu=2)`.
+- `CẢNH BÁO` của máy quay ghi giây và cách sửa: thường chỉ cần đổi `kieu`, `ben` hoặc `goc`.
+
+### Đặt máy bằng tọa độ
+Chỉ dùng khi người dùng tả góc mà bảng trên không có. Trộn được với `p.quay`.
+
+- `p.may_theo(nv, lech=(x, y, z), nhin=(x, y, z), tieu_cu=32, tu=0, den=None, lech2=None, rung=.012)`: máy gắn cứng theo nhân vật. Tọa độ tính theo xe: **y âm là phía trước mặt**, x dương là bên trái xe, z là chiều cao. `lech2` là vị trí lúc kết thúc, để máy trượt dần.
 - `p.may_dung(vi_tri, nhin, tieu_cu=35, tu=0, den=None)`: máy đứng yên. `nhin` là tọa độ, hoặc một nhân vật thì máy lia theo.
 - Mỗi lệnh là một cú máy, tự cắt tại `tu`. Cú đầu phải có `tu=0`; `den` của cú trước bằng `tu` của cú sau.
 
@@ -212,7 +246,8 @@ Máy đứng yên, đã chọn chỗ thoáng. Viết `p.may_dung(p.ven_duong(...
 Trừ dòng cuối, các góc này nhìn theo chiều chạy nên thấy **lưng xe**: chỉ dùng làm cú cho thấy nơi chốn, không dùng khi đang nói. Máy nằm trong lòng đường (lệch dưới 3 m) thì xe phải ở phía trước máy suốt cú, nếu không sẽ chạy xuyên qua máy. Mỗi cú như vậy 1,5 đến 2 giây.
 
 ### Quy tắc khung hình
-- Bề rộng thấy được ở khoảng cách d là `36 / tieu_cu x d`, bề cao là `20 / tieu_cu x d`. Xe cao 4 m nên chiếm 60 đến 75% chiều cao: ở tiêu cự 32 cần d khoảng 9 đến 10 m.
+- Khung ngang 16:9: bề rộng thấy được ở khoảng cách d là `36 / tieu_cu x d`, bề cao là `20 / tieu_cu x d`. Khung dọc 9:16 thì ngược lại: rộng `20 / tieu_cu x d`, cao `36 / tieu_cu x d`; mỗi cú một nhân vật chính ở giữa, hai người thì trước sau. Khung vuông: cả hai đều `36 / tieu_cu x d`. Lời nhắc ghi phim dùng khung nào.
+- Đáy khung là chỗ của phụ đề: để trống khoảng một phần sáu, khung dọc một phần năm. Xe cao 4 m nên chiếm 60 đến 75% chiều cao: ở tiêu cự 32 cần d khoảng 9 đến 10 m.
 - Xe thú rộng và dài: đặt máy gần hơn 6 m tính từ tâm xe là cắt mất bánh hoặc chui vào đầu xe. Mũi xe buýt nằm ở `y=-3.5`, mõm Sấu ở `y=-3.4`.
 - Máy cao ngang mắt nhân vật: xe thú 2 đến 2,6 m, xe nhỏ 0,9 đến 1,4 m. Máy thấp làm nhân vật oai, máy cao làm nhân vật nhỏ bé. Không để z dưới 0,4.
 - `lech` x trong khoảng -6 đến 6 cộng `lan` để máy không đâm vào cây, nhà.
@@ -228,10 +263,10 @@ Người dùng thường chỉ nói "làm phim hổ đuổi nhau vui vui". Khôn
 
 | Nhịp | Nội dung | Máy |
 |---|---|---|
-| Mở | thấy ai, ở đâu, chuyện gì | toàn thân |
-| Đẩy | nhân vật kia phản ứng, đáp lời | mặt người đó |
-| Bất ngờ | đổi làn, bứt tốc, giật mình | máy vụt qua hoặc trượt |
-| Kết | mặt cười, câu chốt, giữ 0,8 giây sau câu cuối | cận mặt |
+| Mở | thấy ai, ở đâu, chuyện gì | `bay`, `cau_xuong`, `sat_banh` |
+| Đẩy | nhân vật kia phản ứng, đáp lời | `day_vao`, `ngang_mat`, `qua_vai` |
+| Bất ngờ | đổi làn, bứt tốc, giật mình | `ne_xe`, `zoom_nhanh`, `vut_qua` |
+| Kết | mặt cười, câu chốt, giữ 0,8 giây sau câu cuối | `day_vao`, `keo_ra` |
 
 3. Mỗi nhịp có một thay đổi cảm xúc. Cảm xúc đổi **trước** lời nói 0,2 đến 0,4 giây.
 4. Cắt cảnh khi câu nói đã xong hoặc ngay trước phản ứng, không cắt giữa tiếng. Cú máy ngắn nhất 1,5 giây.
@@ -254,14 +289,17 @@ Nói thật trong một câu, làm ngay bản gần nhất. Không tự dựng m
 | cầm đồ vật, đi bộ, bắt tay | kể bằng lời thoại và ánh mắt; đồ vật có mã trong lời nhắc thì chở trên xe được |
 | đồ vật tự lăn, bay, biến hình | đồ vật chỉ đứng yên hoặc đi theo xe |
 | chạy ngược chiều, lùi, quay đầu, rẽ ở ngã tư | rượt cùng chiều, vượt, đứng yên; lời thoại nói chỗ rẽ |
-| chữ trên màn hình | chưa có; người dùng ghép sau |
+| phụ đề, logo, màn mở đầu, màn kết | app tự ghép theo lựa chọn của người dùng trên màn hình; phụ đề lấy đúng chữ trong `noi()` |
+| chữ khác trên màn hình | chưa có; người dùng ghép sau |
 | lồng tiếng | bật Giọng đọc trong app, hoặc đưa file tiếng để dùng `noi_theo_tieng` |
 | bài hát, giọng người có thật, nhạc phim nổi tiếng | nhạc app tự soạn cùng không khí, giọng nhân vật của app, nói rõ một câu |
 | bạo lực, dọa trẻ em, xúc phạm | từ chối nhẹ nhàng, gợi ý bản vui |
 
 ## 9. Kiểm tra trước khi giao
 
-`node app/xem_thu.mjs <mã việc> <giây>` tạo `du_an/<mã việc>/xem_thu.png`. Chọn lúc đang nói, ở giữa một cú máy, rồi mở ảnh ra nhìn:
+`node app/xem_thu.mjs <mã việc> dai` tạo `xem_dai.png` với mọi cú máy. Mở ảnh ra nhìn từng hàng:
+- [ ] Hai hàng liền nhau khác hẳn cỡ cảnh hoặc góc, không có hàng nào ba ảnh giống hệt nhau quá 3 giây
+- [ ] Nhìn riêng dải ảnh vẫn hiểu câu chuyện
 - [ ] Thấy trọn mặt, không cụt tai, không cụt bánh ở cú toàn thân
 - [ ] Không có xe khác, cây, cột chắn trước nhân vật
 - [ ] Xe không chồng lên nhau, không ra ngoài lề
@@ -269,7 +307,7 @@ Nói thật trong một câu, làm ngay bản gần nhất. Không tự dựng m
 - [ ] Mắt nhìn đúng hướng, biểu cảm khớp lời
 - [ ] Nhân vật chiếm từ một phần ba khung hình trở lên
 - [ ] Món người dùng chọn (đồ vật, hình ảnh) thấy rõ, đứng trên mặt đất, không chắn mặt nhân vật
-- [ ] Không có dòng `CẢNH BÁO` (hết đường, ra ngoài làn, đâm vào đồ vật)
+- [ ] Không có dòng `CẢNH BÁO` (hết đường, ra ngoài làn, đâm vào đồ vật, người nói không trong hình, nói chồng, cú máy quá dài)
 
 Và đọc lại mã:
 - [ ] `giay` đúng bằng độ dài được giao, `tao()` có `return p`, đúng nhân vật, đúng bối cảnh, đúng từng chữ lời thoại
@@ -279,7 +317,7 @@ Và đọc lại mã:
 - [ ] Có đủ từng âm người dùng xin, đúng giây việc đó xảy ra, không thừa âm nào (mục 10)
 - [ ] Không có nhân vật, thương hiệu của người khác
 
-Hình sai thì sửa `lech` trước, `tieu_cu` sau. Sửa tối đa ba vòng rồi giao bản tốt nhất, nói thật chỗ chưa ưng.
+Hình sai thì đổi `kieu`, `co`, `goc` của `p.quay`; với `may_theo` thì sửa `lech` trước, `tieu_cu` sau. Sửa tối đa ba vòng rồi giao bản tốt nhất, nói thật chỗ chưa ưng.
 
 Khi người dùng xin sửa ("cho hổ cười to hơn", "chậm lại"), chỉ sửa đúng chỗ đó và giữ nguyên phần còn lại.
 

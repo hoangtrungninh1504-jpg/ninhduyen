@@ -27,8 +27,10 @@ export function tepMaDung() {
 }
 
 /** Đổi khi cảnh, giọng nói, âm thanh, đồ vật, hình ảnh, độ dài hoặc bộ dựng hình đổi. tieng_phim.wav là thứ dựng ra nên không tính. */
-export function khoaCanh(canh, dai, cao = 1080) {
-  const h = createHash('sha256').update(`1|${dai}|${cao}|`), d = path.dirname(canh);
+export function khoaCanh(canh, dai, cao = 1080, rong = Math.round((cao * 16) / 9)) {
+  const h = createHash('sha256').update(`2|${dai}|${rong}x${cao}|`), d = path.dirname(canh);
+  // Cảnh không tả máy quay thì app tự dựng theo kiểu quay của phim, nên kiểu quay cũng quyết định hình.
+  try { h.update(`${JSON.parse(readFileSync(path.join(d, 'viec.json'), 'utf8')).kieu_quay ?? ''}|`); } catch { /* cảnh nằm ngoài thư mục phim */ }
   for (const f of [canh, ...readdirSync(d).filter((f) => /^(giong_\d+\.wav|tu_tao\.json|am_thanh\.json|am_[a-z0-9]{6}\.wav|tai_nguyen\.json|dv_[a-z0-9]{6}\.npz|ha_[a-z0-9]{6}\.png)$/.test(f)).sort().map((f) => path.join(d, f)), ...tepMaDung()]) h.update(`${path.basename(f)}\0`).update(readFileSync(f));
   if (existsSync(path.join(d, 'am_thanh.json'))) h.update(dauGiong());
   return h.digest('hex').slice(0, 24);
@@ -53,13 +55,13 @@ export function docBao(khi) {
 
 /** Trả về { thuMuc, tieng, nhac, nhacAm, amKho (mã âm trong kho có trong phim), amQuen, coSan }. chayPy(lệnh, tham số, tùy chọn) để người gọi giữ được tiến trình mà hủy. */
 export async function chuanBiCanh({ canh, dai, rong, cao, bao, kho: KHO = KHO_PHIM, chayPy = (...t) => chay(...t).xong }) {
-  // Bộ chuyển cảnh bỏ vật nhỏ hơn một điểm ảnh, nên mọi cỡ tới 1080p dùng chung một bản chuyển cho 1080p.
-  if (cao < 1080) { rong = Math.round((rong * 1080) / cao); cao = 1080; }
-  const khoa = khoaCanh(canh, dai, cao), chinh = path.join(KHO, khoa); let dich = chinh;
+  // Bộ chuyển cảnh bỏ vật nhỏ hơn một điểm ảnh, nên mọi cỡ tới 1080p cùng tỉ lệ khung dùng chung một bản chuyển cho 1080p.
+  const ngan = Math.min(rong, cao); if (ngan < 1080) { rong = Math.round((rong * 1080) / ngan); cao = Math.round((cao * 1080) / ngan); }
+  const khoa = khoaCanh(canh, dai, cao, rong), chinh = path.join(KHO, khoa); let dich = chinh;
   const doc = (coSan) => { const n = new Date(); utimesSync(dich, n, n); don(path.basename(dich), KHO); const t = JSON.parse(readFileSync(path.join(dich, 'them.json'), 'utf8')); 
     // Tiếng nằm sẵn trong bản cất này. Cảnh cất từ bản app cũ chưa có thì lấy trong thư mục việc hiện tại.
     const tieng = t.tieng.map(([g, f]) => { const ten = path.basename(f.replace(/\\/g, '/')); return [g, [path.join(dich, ten), path.join(path.dirname(canh), ten)].find((o) => existsSync(o)) ?? f]; });
-    return { thuMuc: dich, tieng, nhac: t.nhac, nhacAm: t.nhac_am ?? [], amKho: t.am_kho, amQuen: t.am_quen ?? null, coSan }; };
+    return { thuMuc: dich, tieng, nhac: t.nhac, nhacAm: t.nhac_am ?? [], amKho: t.am_kho, amQuen: t.am_quen ?? null, phanCanh: t.phan_canh ?? null, coSan }; };
   if (du(dich)) return doc(true);
   const tam = `${dich}.${randomBytes(4).toString('hex')}.dang`; mkdirSync(tam, { recursive: true });
   try {

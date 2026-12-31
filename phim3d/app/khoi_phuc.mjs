@@ -47,8 +47,9 @@ export function docPhim(d, id) {
     if (!phim || !MA_APP.test(id)) { if (k.hong) console.error(`Phim ${id}: không đọc được viec.json và không có phim.mp4 nên bỏ qua.`); return null; }
     v = dungLai(d, id, phim); moi = true; console.error(`Phim ${id}: mất viec.json, đã dựng lại mục từ phim.mp4.`);
   } else if (k.cu) console.error(`Phim ${id}: viec.json hỏng, đã lấy bản viec.json.cu.`);
+  // Vẽ xong mà chưa ghép phụ đề, logo (ve_xong mà thiếu hau_xong) thì để người dùng bấm Làm tiếp, chỉ ghép nốt.
   // phim.mp4 chỉ hiện ra khi đã ghép xong. Tắt máy ngay sau đó, hoặc phải lấy bản .cu, thì trạng thái còn ghi là đang vẽ.
-  if (v.trang_thai === 'render' && phim && v.bat_dau && phim.mtimeMs >= v.bat_dau) { Object.assign(v, { trang_thai: 'xong', buoc: 'Xong', xong_luc: Math.round(phim.mtimeMs), con_lai: undefined }); moi = true; }
+  if (v.trang_thai === 'render' && (!v.ve_xong || v.hau_xong) && phim && v.bat_dau && phim.mtimeMs >= v.bat_dau) { Object.assign(v, { trang_thai: 'xong', buoc: 'Xong', xong_luc: Math.round(phim.mtimeMs), con_lai: undefined }); moi = true; }
   if (moi && !k.giu) thayHong(f, v, k.hong);
   // Đang dùng bản dự phòng vì tệp chính bị giữ: ai tự ghi lại lúc mở app phải chừa phim này ra, kẻo đè mất tệp còn lành.
   if (k.giu) Object.defineProperty(v, 'dangBiGiu', { value: true });

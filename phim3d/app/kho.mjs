@@ -34,6 +34,20 @@ export const CHAT_LUONG = {
   '2k': { ten: '2K', rong: 2560, cao: 1440, mau: 24 },
   '4k': { ten: '4K', rong: 3840, cao: 2160, mau: 16 },
 };
+/** Khung hình. Cỡ trong CHAT_LUONG là của khung ngang; khung dọc xoay lại, khung vuông lấy cạnh ngắn (nháp lấy 480 cho đủ rõ). */
+export const TI_LE = { ngang: { ten: 'Ngang 16:9', ta: 'YouTube, tivi' }, doc: { ten: 'Dọc 9:16', ta: 'TikTok, Shorts, Reels' }, vuong: { ten: 'Vuông 1:1', ta: 'Facebook, Instagram' } };
+export function coHinh(v) {
+  const { rong, cao, mau } = CHAT_LUONG[v.chat_luong];
+  return v.ti_le === 'doc' ? [cao, rong, mau] : v.ti_le === 'vuong' ? [Math.max(cao, 480), Math.max(cao, 480), mau] : [rong, cao, mau];
+}
+/** Kiểu quay người dùng chọn; nhac là gợi ý cho Claude. */
+export const KIEU_QUAY = {
+  tu_dong: { ten: 'Tự động', nhac: '' },
+  kich_tinh: { ten: 'Rượt đuổi kịch tính', nhac: 'cú ngắn 1 đến 2 giây, máy thấp sát đường, bám ngang và vụt qua, càng gần cao trào cắt càng nhanh. Hợp nhất: sat_banh, bam_ngang, ne_xe, vuot_dau, vut_qua, gan_xe' },
+  dien_anh: { ten: 'Điện ảnh êm', nhac: 'cú 2,5 đến 4 giây, máy trượt chậm, đẩy vào hoặc vòng quanh nhẹ, không rung. Hợp nhất: bay, cau_xuong, day_vao, vong_quanh, qua_vai, keo_ra, cau_len' },
+  hai_nhanh: { ten: 'Hài nhanh', nhac: 'cú 1 đến 2,5 giây, phóng nhanh vào mặt đúng lúc bất ngờ, xen cú phản ứng ngắn, giữ yên một nhịp trước câu chốt. Hợp nhất: zoom_nhanh, lia_nhanh, nghieng, ngang_mat, chong_mat' },
+  tro_chuyen: { ten: 'Trò chuyện', nhac: 'mở bằng cú hai nhân vật, rồi mặt người nói xen mặt người nghe, máy gần như đứng yên khi đang nói. Hợp nhất: hai_nguoi, qua_vai, ngang_mat, day_vao, doi_net' },
+};
 /** Model viết cảnh, khóa là mã model truyền cho --model. Có bản mới thì thêm một dòng ở đây; mac_dinh thì không truyền --model. */
 export const MODEL = {
   tu_dong: { ten: 'Tự động', nhom: '', ta: 'Cảnh ngắn dùng Sonnet 5.6; phim từ 12 giây, nhiều nhân vật hoặc nhiều chi tiết dùng Opus 5.6.' },
@@ -67,7 +81,7 @@ export function chonModel(v, { loi } = {}) {
 export const DAI = { min: 2, max: 30 };
 export const NHIEU_NHAT = 4;
 /** Phim giữ bản chép công thức (v.rieng), nên vẫn đọc được tên sau khi món gốc bị xóa. */
-const tenCua = (m, v) => (v?.rieng?.[m] ?? THU[m] ?? XE[m] ?? RIENG.get(m)).ten;
+export const tenCua = (m, v) => (v?.rieng?.[m] ?? THU[m] ?? XE[m] ?? RIENG.get(m)).ten;
 
 export class SaiYeuCau extends Error {}
 /** Cắt chữ mà không chẻ đôi biểu tượng cảm xúc nằm đúng chỗ cắt. */
@@ -239,6 +253,9 @@ export function docYeuCau(d) {
   if (!Object.hasOwn(CHAT_LUONG, d.chat_luong)) throw new SaiYeuCau('Chất lượng không hợp lệ.');
   const model = docModel(d.model), dai = Number(d.dai);
   if (!Number.isInteger(dai) || dai < DAI.min || dai > DAI.max) throw new SaiYeuCau(`Độ dài phải từ ${DAI.min} đến ${DAI.max} giây.`);
+  const ti_le = d.ti_le ?? 'ngang', kieu_quay = d.kieu_quay ?? 'tu_dong';
+  if (typeof ti_le !== 'string' || !Object.hasOwn(TI_LE, ti_le)) throw new SaiYeuCau('Khung hình không hợp lệ.');
+  if (typeof kieu_quay !== 'string' || !Object.hasOwn(KIEU_QUAY, kieu_quay)) throw new SaiYeuCau('Kiểu quay không hợp lệ.');
   const nv = Array.isArray(d.nhan_vat) ? d.nhan_vat : [], dung = new Set();
   if (nv.length > NHIEU_NHAT) throw new SaiYeuCau(`Mỗi cảnh tối đa ${NHIEU_NHAT} nhân vật để máy dựng nổi.`);
   const nhan_vat = nv.map((n) => {
@@ -267,10 +284,12 @@ export function docYeuCau(d) {
   }
   const am_thanh = docAm(d.am_thanh, prompt);
   const tai_nguyen = docTn(d.tai_nguyen, prompt);
-  return { yc: { prompt, boi_canh: d.boi_canh, chat_luong: d.chat_luong, model, dai, nhan_vat, loi_thoai, ...(am_thanh ? { am_thanh } : {}), ...(tai_nguyen ? { tai_nguyen } : {}), ...(Object.keys(r).length ? { rieng: r } : {}) }, giong };
+  return { yc: { prompt, boi_canh: d.boi_canh, chat_luong: d.chat_luong, ti_le, kieu_quay, phu_de: d.phu_de !== false, duyet: d.duyet === true, model, dai, nhan_vat, loi_thoai, ...(am_thanh ? { am_thanh } : {}), ...(tai_nguyen ? { tai_nguyen } : {}), ...(Object.keys(r).length ? { rieng: r } : {}) }, giong };
 }
 
 export const tieuDe = (s) => { const c = chu(s, 400).replace(/\s+/g, ' '); return c.length > 70 ? `${c.slice(0, 70).replace(/\s\S*$/, '')}…` : c; };
+/** Tên bản xuất khác: cắt phần tên gốc trước để đuôi phân biệt (1080p, dọc) luôn còn đủ. */
+export const tenCoDuoi = (ten, duoi) => { const g = ten.replace(/[\s…]+$/u, ''), cho = Math.max(20, 69 - duoi.length); return `${g.length > cho ? `${g.slice(0, cho).replace(/\s\S*$/, '')}…` : g} ${duoi}`; };
 export const docTen = (s) => { const t = chu(s, 120).replace(/\s+/g, ' '); if (!t) throw new SaiYeuCau('Tên không được để trống.'); return t; };
 export const docSua = (s) => { const t = chu(s, 4000); if (!t) throw new SaiYeuCau('Hãy viết điều bạn muốn sửa.'); return t; };
 
@@ -305,6 +324,16 @@ ${vat.length ? `Đặt đồ vật: p.do_vat('${vat[0].ma}', s, ngang, cao=0, co
 `;
 }
 
+/** Khung hình, nhịp cắt, kiểu quay và bảng phân cảnh: phần đạo diễn của lời nhắc. */
+function nhacQuay(v) {
+  const cu = v.dai < 5 ? '1 đến 2' : `${Math.max(2, Math.round(v.dai / 3))} đến ${Math.max(3, Math.round(v.dai / 1.9))}`, k = KIEU_QUAY[v.kieu_quay]?.nhac;
+  return `Khung hình: ${v.ti_le === 'doc' ? 'DỌC 9:16 cho điện thoại. Bề rộng thấy được ở khoảng cách d chỉ là 20/tieu_cu x d, bề cao là 36/tieu_cu x d. Mỗi cú một nhân vật chính ở giữa khung, hai nhân vật thì xếp trước sau chứ không dàn ngang; mặt nằm ở nửa trên, chừa trống một phần năm dưới cùng' : v.ti_le === 'vuong' ? 'VUÔNG 1:1. Bề rộng và bề cao thấy được ở khoảng cách d đều là 36/tieu_cu x d, nên tăng tieu_cu khoảng 1,4 lần so với công thức trong tài liệu để nhân vật không bị nhỏ. Chừa trống một phần tám dưới cùng' : 'ngang 16:9'}${v.phu_de ? '. App tự in phụ đề từ lời nói, không cần viết chữ' : ''}
+Nhịp dựng: ${cu} cú máy cho ${v.dai} giây${v.dai < 5 ? '' : ', dài ngắn khác nhau, ít nhất 3 cỡ cảnh và 3 cách máy chuyển động, hai cú liền nhau phải khác cỡ hoặc khác góc rõ rệt'}. 1,5 giây đầu phải có chuyển động hoặc biểu cảm mạnh. Đặt máy bằng p.quay(kiểu, nhân vật, tu=...) ở mục 6 của tài liệu; may_theo chỉ dùng khi người dùng tả một góc mà p.quay không có. Người dùng tả rõ số cú hay góc máy thì theo người dùng${k ? `
+Kiểu quay người dùng chọn, ${KIEU_QUAY[v.kieu_quay].ten}: ${k}. Đoạn nào không chắc thì để p.dao_dien('${v.kieu_quay}', tu=...) tự dựng` : ''}
+Bảng phân cảnh: lập trước khi viết mã và ghi ở đầu tệp, mỗi cú một dòng đúng khuôn này. App đọc các dòng này để cho người dùng xem, nên cột cuối viết tiếng Việt dễ hiểu, không từ chuyên môn:
+# CÚ 1 | 0-2.2 | toàn cảnh | bay vòng quanh | Hổ gầm, lao tới đuổi Đom Đóm`;
+}
+
 /** Lời nhắc gửi Claude qua stdin. */
 export function loiNhac(v, { loi } = {}) {
   const nv = v.nhan_vat.map((n) => n.cuoi ? `- ${tenCua(n.cuoi, v)} ngồi trên ${tenCua(n.ten, v)}: p.them(('${n.cuoi}', '${n.ten}'), ...)` : `- ${tenCua(n.ten, v)}: p.them('${n.ten}', ...)`);
@@ -321,7 +350,9 @@ THÔNG SỐ BẮT BUỘC
 Mã việc: ${v.id}
 Tệp duy nhất được viết: ${tep}
 Xem thử một ảnh: node app/xem_thu.mjs ${v.id} <giây>
+Xem thử cả phim, mỗi cú ba ảnh ghép chung: node app/xem_thu.mjs ${v.id} dai
 Độ dài: đúng ${v.dai} giây
+${nhacQuay(v)}
 Bối cảnh: ${v.boi_canh === 'tu_chon' ? `${nen.length === 1 ? `dùng '${nen[0]}' (${BOI_CANH[nen[0]]}), vì người dùng đã ẩn bối cảnh kia; chỉ dùng bối cảnh kia khi câu chuyện gọi đích danh` : "bạn tự chọn 'rung' hoặc 'pho' cho hợp câu chuyện"}${bcRieng.length ? `; nhưng nếu câu chuyện diễn ra ở ${bcRieng.map((c) => `"${c.ten}" thì bắt buộc dùng '${c.ma}'`).join(', ở ')}` : ''}` : `'${v.boi_canh}' (${bc ? bc.ten : BOI_CANH[v.boi_canh]})`}
 Nhân vật: ${nv.length ? `đúng những nhân vật sau\n${nv.join('\n')}` : `bạn tự chọn từ kho, từ 1 đến ${Math.max(3, nvRieng.length)} nhân vật${nvRieng.length ? '. Món riêng bên dưới được câu chuyện gọi đích danh thì bắt buộc dùng đúng mã của nó, không thay bằng nhân vật có sẵn' : ''}`}${an.length ? `
 Nhân vật người dùng đã ẩn, không tự chọn, chỉ dùng khi câu chuyện gọi đích danh hoặc cảnh hiện tại đã có: ${an.map((m) => `'${m}' (${tenCua(m)})`).join(', ')}` : ''}
