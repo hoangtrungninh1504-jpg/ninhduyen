@@ -33,6 +33,8 @@ Mọi màu trong json và bin là tuyến tính; ảnh PNG là sRGB.
       'tron': màu gốc = mix(mau_ban_sao.rgb, dinh.mau.rgb, dinh.mau.a);  'nhan': dinh.mau.rgb * mau_ban_sao.rgb
   dong [{luoi, ma_tran:off N*16 (theo cột), an:null, bien_dang:{ten: off N}, tham_so:{sang: off N}}]
       nen: 'xe' | 'vat' | vắng: vật của bối cảnh tự chuyển động (xe trên phố phụ, cối xay, thuyền, mây), tô như vật tĩnh; mau:[r,g,b] như 'tron' ở trên
+      xuong: {so: số xương, ma_tran: off N*so*12 (3 hàng 4 cột mỗi xương, trong hệ của vật)} | vắng: da biến dạng theo xương, xem da_xuong.py;
+      lưới của nó có xuong:{chi_so: off n*4 uint8, trong: off n*4 uint8 chia 255}, ban_kinh đã tính cả lúc cử động
   long [{luoi, dai:off f32 mỗi đỉnh (m), huong:off f32x3 mỗi đỉnh (tiếp tuyến mặt da), theo: chỉ số trong dong, lop, vat_lieu}]
       điểm lông ở mức s (0 gốc..1 ngọn): p + dai*(nor*(.62*s - .22*s*s) + huong*(.25*s + .6*s*s))
   den [{ma_tran:off N*16 (chiếu về -Z), manh:off N (W), mau, goc (rad, cả góc), mem}]   đèn pha rọi, chỉ có khi bật
@@ -45,7 +47,7 @@ import numpy as np
 import bpy
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-import hieu_ung
+import da_xuong, hieu_ung
 F32 = '<f4'
 
 
@@ -331,8 +333,8 @@ def _lay(tap, ten, k, kieu='f'):
 
 class Luoi:
     """Lưới đã xử lý: P, N, C (rgba), U (uv hoặc None), T (tam giác), M (vật liệu mỗi tam giác), goc (đỉnh gốc) và K (biến dạng)."""
-    __slots__ = 'ten P N C U T M goc K cau'.split()
-    def __init__(s, ten, P, N, C, U, T, M, goc=None, K=None): s.ten, s.P, s.N, s.C, s.U, s.T, s.M, s.goc, s.K, s.cau = ten, P, N, C, U, T, M, goc, K or {}, None
+    __slots__ = 'ten P N C U T M goc K cau X'.split()
+    def __init__(s, ten, P, N, C, U, T, M, goc=None, K=None): s.ten, s.P, s.N, s.C, s.U, s.T, s.M, s.goc, s.K, s.cau, s.X = ten, P, N, C, U, T, M, goc, K or {}, None, None
     def bao(s):
         a, b = s.P.min(0), s.P.max(0); t = (a + b) / 2; r = np.linalg.norm(s.P - t, axis=1).max()
         return t, float(r + max([np.linalg.norm(k[0], axis=1).max() for k in s.K.values()] or [0]))
@@ -469,11 +471,13 @@ class Xuat:
         d = dict(ten=L.ten, dinh=dict(pos=g.ghi(L.P), nor=g.ghi(L.N), mau=g.ghi(L.C), uv=g.ghi(L.U) if L.U is not None else None, n=len(L.P)), chi_so=dict(off=g.ghi(T, '<u4'), n=int(T.size)),
                  nhom=[dict(bat_dau=int(b_) * 3, so=int(n_) * 3, vat_lieu=int(m_)) for m_, b_, n_ in zip(m, b, n)], bien_dang=[dict(ten=k, pos=g.ghi(p), nor=g.ghi(q)) for k, (p, q) in L.K.items()],
                  tam=[round(float(x), 4) for x in t], ban_kinh=round(bk, 4))
+        if L.X: d['xuong'] = dict(chi_so=g.ghi(L.X[0], 'u1'), trong=g.ghi(L.X[1], 'u1')); d['ban_kinh'] = round(L.X[2], 4)
         j = len(s.luoi); s.luoi.append(d)
         if xa and len(T) > (150 if khoi else 1500) and L.U is None:       # các bậc thưa dần: mỗi bậc phải bớt hẳn tam giác so với bậc trước mới đáng giữ
             tr, n0 = d, len(T)
             for X, o in thua_khoi(L, bk) if khoi else (thua(L, bk, ti) for ti in (.015, .025, .04, .1)):
                 if not 12 < len(X.T) < .55 * n0: continue
+                if L.X: X.X = da_xuong.gan_nhat(L, X)
                 tr['luoi_xa'] = s.ghi(X, False); tr['xa_tu'] = round(533 * o, 1); tr, n0 = s.luoi[tr['luoi_xa']], len(X.T)
         return j
 
@@ -730,6 +734,7 @@ def xuat_canh(phim, thu_muc, rong, cao, bao=None):
     lop = [] if may_dong or trong_nen else [c for c in vl.layer_collection.children if c.collection != phim.cot and not c.exclude and not any(o in nv or o.type == 'CAMERA' for o in c.collection.all_objects)]
     cat = sorted(((m.frame, m.camera) for m in sc.timeline_markers if m.camera), key=lambda x: x[0]); goc = {}      # máy nào ở khung nào
     khoa = [(o, o.data.shape_keys) for o in dong if o.data.shape_keys]
+    da = da_xuong.Do(dong, K)
     for o in dong:
         for m in o.data.materials:
             if m and m.node_tree and m.node_tree.animation_data:
@@ -746,6 +751,7 @@ def xuat_canh(phim, thu_muc, rong, cao, bao=None):
             may = phim.may_luc(*HINH[f]) if HINH[f][1] is not None else next((c for a, c in reversed(cat) if a <= f + 1), None) or sc.camera; e = may.evaluated_get(dg); Mm[f] = e.matrix_world
             if 'net' in may: net[f], mo[f] = e.data.dof.focus_distance, e.data.dof.aperture_fstop
             fov[f] = 2 * math.atan(1 / e.calc_matrix_camera(dg, x=rong, y=cao)[1][1])
+            da.khung(f)
             for o, k in khoa: Kv[o.name][f] = [q.value for q in k.evaluated_get(dg).key_blocks[1:]]
             Sg[f] = [r['sang'] for r in rs]; Hm[f] = [n.mat['ham'] for n in phim.nv]
             for i, o in enumerate(den): e = o.evaluated_get(dg); Ld[f, i] = e.matrix_world; Le[f, i] = e.data.energy
@@ -836,12 +842,13 @@ def xuat_canh(phim, thu_muc, rong, cao, bao=None):
         def nuong(L, i, G):
             o = dong[i]; q = xe_cua.get(o.name)
             if q is None or not len(L.T) or any(s_['tham_so'].get('sang_dinh') for s_ in (X.vl[int(m)] for m in np.unique(L.M))): return
-            L.C = L.C.copy(); L.cau = True; quay = o.data.users >= 4 or 'banh' in o.name.lower()      # bánh lăn: chỉ tính phần nó tự che
-            def xong(a): L.C[:, 3] = np.clip(.08 + 1.12 * _lang(a, L.T, 2), .08, 1)      # bề mặt gần nhau còn hắt sáng cho nhau
+            L.C = L.C.copy(); L.cau = True; it_nhat = _lay(o.data.attributes['sang_min'].data, 'value', 1) if o.data.attributes.get('sang_min') else None; quay = o.data.users >= 4 or 'banh' in o.name.lower()      # bánh lăn: chỉ tính phần nó tự che
+            def xong(a): L.C[:, 3] = np.maximum(np.clip(.08 + 1.12 * _lang(a, L.T, 2), .08, 1), it_nhat[L.goc] if it_nhat is not None and L.goc is not None else 0)      # bề mặt gần nhau còn hắt sáng cho nhau
             if quay: viec.append(luong.submit(lambda: xong(CheTroi(L.P, L.T).tinh(L.P, L.N))))
             else: f, c = che_cua(q); M = Mt[f, i] @ G; n = L.N @ np.linalg.inv(M[:3, :3]); viec.append(luong.submit(lambda: xong(c.tinh(L.P @ M[:3, :3].T + M[:3, 3], n / np.maximum(np.linalg.norm(n, axis=1), 1e-9)[:, None]))))
         da_ghi, viec, cho_ghi = {}, [], []; luong = ThreadPoolExecutor(min(8, os.cpu_count() or 4))      # numpy nhả khoá khi tính nên nhiều luồng chạy song song thật; bpy chỉ đọc ở luồng chính
         def luoi_cua(o):
+            if o.name in da.vat: return da.luoi(o, X.mesh(o.data, np.eye(4)))
             if not o.modifiers: return X.mesh(o.data, np.eye(4))
             e = o.evaluated_get(bpy.context.evaluated_depsgraph_get()); m = bpy.data.meshes.new_from_object(e); L = X.mesh(m, np.eye(4)); X.kho.pop(m.as_pointer(), None); bpy.data.meshes.remove(m); return L
         for ds, _, r in cum:
@@ -861,7 +868,7 @@ def xuat_canh(phim, thu_muc, rong, cao, bao=None):
             L, j = l_
             bd = {}
             if o.name in Kv: bd = {b.name: g.ghi(Kv[o.name][:, q]) for q, b in enumerate(o.data.shape_keys.key_blocks[1:]) if b.name in L.K}
-            D.append(dict(luoi=j, ma_tran=ghi_mt(M @ G), an=None, bien_dang=bd, tham_so={'sang': g.ghi(Sg[:, rs.index(r)] / .5)} if r in rs else {}))
+            D.append(dict(luoi=j, ma_tran=ghi_mt(M @ G), an=None, bien_dang=bd, tham_so={'sang': g.ghi(Sg[:, rs.index(r)] / .5)} if r in rs else {}, **da.ghi(o, g)))
             a = o.data.attributes.get('dai_long')
             if a is not None:
                 dai, h = _lay(a.data, 'value', 1)[L.goc], _lay(o.data.attributes['huong_long'].data, 'vector', 3)[L.goc]
