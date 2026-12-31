@@ -1,0 +1,93 @@
+// Gọi Claude Code đã cài trên máy: tìm chương trình, dựng tham số, đọc luồng stream-json.
+import { existsSync, readFileSync } from 'node:fs';
+import { homedir } from 'node:os';
+import path from 'node:path';
+
+const docDuoc = (f) => { try { return readFileSync(f, 'utf8'); } catch { return ''; } };
+
+/** npm trên Windows cài claude.cmd. Chạy .cmd phải qua cmd.exe, nơi ký tự lạ bị hiểu thành lệnh,
+ *  nên app đọc tệp .cmd để lấy chương trình thật bên trong rồi chạy thẳng chương trình đó. */
+export function giaiCmd(tepCmd, noiDung, node = process.execPath, co = existsSync) {
+  const P = path.win32, goc = P.dirname(tepCmd), ung = [];
+  for (const m of noiDung.matchAll(/%(?:~dp0|dp0%)\\?([^"%\r\n]+?\.(?:exe|c?js|mjs))(?=["\s]|$)/gi)) {
+    if (!/(^|\\)node\.exe$/i.test(m[1])) ung.push(P.join(goc, m[1]));
+  }
+  const goi = P.join(goc, 'node_modules', '@anthropic-ai', 'claude-code');
+  ung.push(P.join(goi, 'bin', 'claude.exe'), P.join(goi, 'cli.js'));
+  const that = ung.find((f) => co(f));
+  if (!that) return null;
+  return /\.exe$/i.test(that) ? { lenh: that, truoc: [] } : { lenh: node, truoc: [that] };
+}
+
+/** Trả về { lenh, truoc } để spawn không cần shell, hoặc null nếu chưa cài. */
+export function timClaude({ env = process.env, nen = process.platform, co = existsSync, doc = docDuoc, nha = homedir(), node = process.execPath } = {}) {
+  if (env.NTV_CLAUDE) return /\.m?js$/.test(env.NTV_CLAUDE) ? { lenh: node, truoc: [env.NTV_CLAUDE] } : { lenh: env.NTV_CLAUDE, truoc: [] };
+  const win = nen === 'win32', P = win ? path.win32 : path.posix;
+  const bienPath = env.PATH ?? env.Path ?? '';
+  const thuMuc = bienPath.split(P.delimiter).map((d) => d.replace(/^"|"$/g, '')).filter((d) => d && P.isAbsolute(d));
+  thuMuc.push(P.join(nha, '.local', 'bin'), P.join(nha, '.claude', 'local'));
+  if (win) { if (env.APPDATA) thuMuc.push(P.join(env.APPDATA, 'npm')); } else thuMuc.push('/opt/homebrew/bin', '/usr/local/bin');
+  for (const d of thuMuc) {
+    if (!win) { const f = P.join(d, 'claude'); if (co(f)) return { lenh: f, truoc: [] }; continue; }
+    const exe = P.join(d, 'claude.exe'), cmd = P.join(d, 'claude.cmd');
+    if (co(exe)) return { lenh: exe, truoc: [] };
+    if (co(cmd)) { const r = giaiCmd(cmd, doc(cmd), node, co); if (r) return r; }
+  }
+  return null;
+}
+
+const DOC = ['Read', 'Glob', 'Grep'];
+
+/** help = kết quả `claude --help`: chỉ dùng cờ mà bản đang cài có. */
+export function thamSoClaude(viec, { phien, help }) {
+  if (!/^[a-z0-9]{6,40}$/.test(viec)) throw new Error('Mã việc không hợp lệ');
+  if (phien && !/^[0-9a-f-]{36}$/i.test(phien)) phien = null;
+  const co = (c) => new RegExp(`(^|\\s)${c}(?![\\w-])`, 'm').test(help);
+  for (const c of ['--output-format', '--allowedTools', '--permission-mode']) if (!co(c)) throw new Error(`Bản Claude Code trên máy đã cũ (thiếu ${c}). Mở cửa sổ lệnh, gõ: claude update`);
+  const xem = `node app/xem_thu.mjs ${viec} *`;
+  return [
+    '-p', '--output-format', 'stream-json', '--verbose',
+    // dontAsk: việc nào không có trong danh sách cho phép thì tự từ chối, không treo chờ hỏi.
+    '--permission-mode', /dontAsk/.test(help) ? 'dontAsk' : 'default',
+    ...(co('--restricted') ? ['--restricted'] : []),
+    ...(co('--strict-mcp-config') ? ['--strict-mcp-config'] : []),
+    ...(co('--tools') ? ['--tools', [...DOC, 'Write', 'Edit', 'Bash', 'PowerShell'].join(',')] : []),
+    '--allowedTools', 'Read(./**)', `Edit(./du_an/${viec}/canh.py)`, `Bash(${xem})`, `PowerShell(${xem})`,
+    ...(phien ? ['--resume', phien] : []),
+  ];
+}
+
+const ten = (p) => String(p ?? '').split(/[\\/]/).pop();
+
+/** Đổi một sự kiện stream-json thành { phien, buoc, ketQua } dễ hiểu; bỏ qua thứ không cần. */
+export function docSuKien(dong) {
+  let e;
+  try { e = JSON.parse(dong); } catch { return null; }
+  if (!e || typeof e !== 'object') return null;
+  if (e.type === 'system' && e.subtype === 'init') return { phien: e.session_id, buoc: 'Claude đã nhận yêu cầu' };
+  if (e.type === 'result') return { phien: e.session_id, ketQua: { loi: !!e.is_error || e.subtype !== 'success', chu: String(e.result ?? e.errors?.join?.('; ') ?? e.subtype ?? '') } };
+  if (e.type !== 'assistant' || e.parent_tool_use_id) return null;
+  let buoc = null;
+  for (const c of Array.isArray(e.message?.content) ? e.message.content : []) {
+    if (c.type === 'thinking') buoc = 'Claude đang suy nghĩ về cảnh';
+    if (c.type !== 'tool_use') continue;
+    const f = ten(c.input?.file_path);
+    if (c.name === 'Write') buoc = 'Claude đang viết cảnh';
+    else if (c.name === 'Edit') buoc = 'Claude đang chỉnh cảnh';
+    else if (c.name === 'Bash' || c.name === 'PowerShell') buoc = 'Đang dựng một ảnh xem thử';
+    else if (f === 'xem_thu.png') buoc = 'Claude đang soi ảnh xem thử';
+    else if (f === 'HUONG_DAN_CLAUDE.md') buoc = 'Claude đang đọc hướng dẫn làm phim';
+    else if (f === 'canh.py') buoc = 'Claude đang đọc lại cảnh';
+    else buoc = 'Claude đang xem kho nhân vật và bối cảnh';
+  }
+  return buoc ? { buoc } : null;
+}
+
+/** Lời giải thích dễ hiểu cho lỗi hay gặp khi gọi Claude. */
+export function giaiThichLoi(chu) {
+  if (/not logged in|\/login|authenticat|invalid api key|401|oauth/i.test(chu)) return 'Claude Code chưa đăng nhập hoặc phiên đăng nhập đã hết hạn. Mở cửa sổ lệnh, gõ "claude auth login", đăng nhập xong bấm Làm lại.';
+  if (/usage limit|limit reached|rate.?limit|hit your .*limit|429|quota/i.test(chu)) return `Tài khoản Claude đã chạm giới hạn sử dụng. Chờ tới lúc được dùng lại rồi bấm Làm lại. (${chu.slice(0, 160)})`;
+  if (/overloaded|529|50[023]/i.test(chu)) return 'Máy chủ Claude đang quá tải. Chờ vài phút rồi bấm Làm lại.';
+  if (/ENOTFOUND|ECONN|network|fetch failed|connection/i.test(chu)) return 'Không kết nối được tới Claude. Kiểm tra mạng rồi bấm Làm lại.';
+  return `Claude dừng giữa chừng: ${chu.slice(0, 300) || 'không rõ lý do'}`;
+}

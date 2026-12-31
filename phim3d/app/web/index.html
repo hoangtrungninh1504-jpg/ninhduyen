@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>NTV Render Video Game</title>
+<link rel="icon" type="image/png" href="/logo.png">
+<link rel="stylesheet" href="/app.css">
+<script src="/app.js" defer></script>
+</head>
+<body>
+<a class="nhay" href="#noi-dung">Tới nội dung chính</a>
+<header class="dau">
+  <a class="hieu" href="#tao"><img src="/logo.png" alt="" width="40" height="40"><span><b>NTV</b> Render Video Game</span></a>
+  <nav aria-label="Các màn hình">
+    <a href="#tao" data-trang="tao">Làm phim</a>
+    <a href="#thu-vien" data-trang="thu-vien">Thư viện <span class="so" id="so-phim" hidden></span></a>
+    <a href="#cai-dat" data-trang="cai-dat">Cài đặt <span class="cham" id="cham-cai" hidden><span class="an">còn mục cần làm</span></span></a>
+  </nav>
+  <button class="nut tron" id="doi-nen" type="button" aria-pressed="false" aria-label="Nền tối"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9"/></svg></button>
+</header>
+
+<main id="noi-dung" tabindex="-1">
+  <p class="bao-mat" id="mat-ket-noi" role="alert" hidden>App đã dừng. Mở lại tệp NTVRenderVideoGame rồi quay lại trang này.</p>
+
+  <section id="trang-tao" aria-labelledby="t-tao">
+    <a class="nhac-cai" id="nhac-cai" href="#cai-dat" hidden></a>
+    <div class="hai-cot">
+      <form id="form" novalidate>
+        <h1 id="t-tao">Kể cảnh phim của bạn</h1>
+        <label class="an" for="prompt">Cảnh phim</label>
+        <textarea id="prompt" rows="5" maxlength="6000" required placeholder="Ví dụ: Hổ Vằn Lửa đòi vượt Bác Buýt trên đường rừng, bị bác nhắc khéo nên ngượng ngùng chạy theo sau."></textarea>
+
+        <fieldset class="kho">
+          <legend>Nhân vật</legend>
+          <p class="nho" id="nhac-nv">Bấm để thêm vào phim. Không chọn thì Claude tự chọn.</p>
+          <h3>Thú trên xe bánh lớn</h3>
+          <div class="the-ds" id="kho-thu"></div>
+          <h3>Xe biết nói</h3>
+          <div class="the-ds" id="kho-xe"></div>
+          <ul class="doi" id="doi" aria-label="Nhân vật đã chọn" hidden></ul>
+        </fieldset>
+
+        <fieldset>
+          <legend>Lời thoại <span class="nho">không bắt buộc</span></legend>
+          <div id="thoai"></div>
+          <button class="nut" id="them-thoai" type="button"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>Thêm câu thoại</button>
+          <p class="nho" id="nhac-tieng" hidden>Nhân vật sẽ mấp máy miệng theo chữ. Muốn phim có tiếng, hãy thêm tệp giọng nói.</p>
+        </fieldset>
+
+        <div class="ba">
+          <fieldset><legend>Bối cảnh</legend><div class="doan" id="boi-canh">
+            <label><input type="radio" name="boi_canh" value="tu_chon" checked><span>Claude chọn</span></label>
+            <label><input type="radio" name="boi_canh" value="rung"><span>Rừng</span></label>
+            <label><input type="radio" name="boi_canh" value="pho"><span>Thành phố</span></label></div></fieldset>
+          <fieldset><legend>Chất lượng</legend><div class="doan">
+            <label><input type="radio" name="chat_luong" value="nhap" checked><span>Nháp nhanh</span></label>
+            <label><input type="radio" name="chat_luong" value="dep"><span>Đẹp</span></label></div></fieldset>
+          <fieldset><legend><label for="dai">Độ dài</label> <output id="dai-chu" for="dai">6 giây</output></legend>
+            <input type="range" id="dai" min="2" max="30" value="6"></fieldset>
+        </div>
+        <p class="nho" id="nhac-dai"></p>
+        <p class="loi" id="loi-form" role="alert" hidden></p>
+        <button class="nut chinh to" id="gui" type="submit">Làm phim</button>
+      </form>
+
+      <aside aria-labelledby="t-hang">
+        <h2 id="t-hang">Đang làm</h2>
+        <div id="hang"></div>
+        <p class="an" id="doc-tien-do" role="status"></p>
+      </aside>
+    </div>
+  </section>
+
+  <section id="trang-thu-vien" aria-labelledby="t-tv" hidden>
+    <h1 id="t-tv">Thư viện</h1>
+    <div id="thu-vien"></div>
+  </section>
+
+  <section id="trang-cai-dat" class="hep" aria-labelledby="t-cd" hidden>
+    <h1 id="t-cd">Cài đặt</h1>
+    <p id="tong-cai" class="mo"></p>
+    <div class="cai-nut"><button class="nut chinh" id="cai" type="button">Cài đặt</button><button class="nut" id="kiem" type="button">Kiểm tra lại</button></div>
+    <div id="cai-tien-do" aria-live="polite"></div>
+    <ul class="muc" id="muc"></ul>
+  </section>
+</main>
+
+<dialog id="hop-xem" class="rong" aria-labelledby="xem-ten"><div id="xem"></div></dialog>
+<dialog id="hop" aria-labelledby="hop-ten"><form method="dialog" id="hop-form"></form></dialog>
+<div id="bao" role="status"></div>
+</body>
+</html>
