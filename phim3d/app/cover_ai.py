@@ -65,11 +65,18 @@ def cao_do(x, hz=16000):
     return round(float(np.median(ra)), 0) if len(ra) > 3 else 0
 
 
-def _noi_doan(x, doan, hz=16000):
-    """Giọng đã tách khỏi nhạc hay bị bộ dò cắt sớm ở chỗ ngắt nhẹ. Nới mỗi đoạn theo độ to: còn tiếng cách chưa tới 0,45 giây thì vẫn là câu đó."""
+def _noi_doan(x, doan, hz=16000, co_nen=False):
+    """Giọng đã tách khỏi nhạc hay bị bộ dò cắt sớm ở chỗ ngắt nhẹ. Nới mỗi đoạn theo độ to: còn tiếng cách chưa tới 0,45 giây thì vẫn là câu đó.
+    co_nen: tiếng chưa tách, nhạc to suốt nên độ to không nói lên gì. Khi đó giữ mốc của bộ dò, chỉ nối hai đoạn sát nhau của một người."""
     if not doan: return []
     o = hz//20; n = len(x)//o; to = np.sqrt((x[:n*o].reshape(n, o)**2).mean(1)); co = to > max(.004, float(np.percentile(to, 98))*.08); ra = []
     cao = [cao_do(s, hz) for _, s in doan]
+    if co_nen:
+        for i, (d, s) in enumerate(doan):
+            het = d+len(s); khac = i and cao[i] and cao[i-1] and max(cao[i], cao[i-1]) > 1.25*min(cao[i], cao[i-1])
+            if ra and not khac and d-ra[-1][1] < .45*hz and het-ra[-1][0] < 20*hz: ra[-1][1] = het
+            else: ra.append([d, het])
+        return [(a, x[a:b]) for a, b in ra]
     tach = False
     for i, (d, s) in enumerate(doan):
         # Đoạn sau cao hay trầm hơn hẳn là người khác nói: dừng trước đoạn đó, đừng gộp hai người vào một câu.
@@ -118,7 +125,7 @@ def nghe(goc, vao, ra, tieng='', tep_goc=''):
         while not vad.empty(): doan.append((vad.front.start, np.array(vad.front.samples, np.float32))); vad.pop()
     for i in range(0, len(x)-N+1, N): vad.accept_waveform(x[i:i+N]); lay()
     vad.flush(); lay()
-    doan = _noi_doan(x, doan)
+    doan = _noi_doan(x, doan, co_nen=not tep_goc or os.path.abspath(tep_goc) == os.path.abspath(vao))
     if not doan:
         return ghi_json(ra, {'tieng': None, 'cau': []})
     def doan_nghe(d, s, khac=False):

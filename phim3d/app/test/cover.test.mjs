@@ -125,8 +125,9 @@ test('ghép số của bộ mổ hình riêng: đúng khung, đúng dấu hướ
 test('nghe lời: hai người cao độ khác hẳn thì không gộp thành một câu, một người ngắt nhẹ thì gộp', can, () => {
   const ma = `import sys, numpy as np; sys.path.insert(0, ${JSON.stringify(path.dirname(T))}); import cover_ai as c
 hz = 16000; t = np.arange(hz)/hz; g = lambda f: sum(np.sin(2*np.pi*f*k*t)/k for k in range(1, 6)).astype(np.float32)*.2; im = np.zeros(int(.4*hz), np.float32)
-for a, b in ((210, 110), (150, 155)): print(len(c._noi_doan(np.concatenate([g(a), im, g(b), im]), [(0, g(a)), (int(1.4*hz), g(b))])))`;
-  const r = spawnSync(PY, ['-c', ma], { encoding: 'utf8' }); assert.deepEqual(r.stdout.split('\n').slice(0, 2).map((x) => x.trim()), ['2', '1'], r.stderr);
+for a, b in ((210, 110), (150, 155)): print(len(c._noi_doan(np.concatenate([g(a), im, g(b), im]), [(0, g(a)), (int(1.4*hz), g(b))])))
+x = np.concatenate([g(150), im, g(155), im, im, im, g(150), im, im]) + .1*np.sin(2*np.pi*440*np.arange(int(5.4*hz))/hz).astype(np.float32); print([(d, d+len(s)) for d, s in c._noi_doan(x, [(0, g(150)), (int(1.4*hz), g(155)), (int(3.6*hz), g(150))], co_nen=True)])`;
+  const r = spawnSync(PY, ['-c', ma], { encoding: 'utf8' }); assert.deepEqual(r.stdout.split('\n').slice(0, 2).map((x) => x.trim()), ['2', '1'], r.stderr); assert.equal(r.stdout.split('\n')[2].trim(), '[(0, 38400), (57600, 73600)]', 'còn nhạc nền thì giữ mốc của bộ dò, không kéo dài theo tiếng nhạc');
 });
 
 test('chữ nghe được: bỏ nhãn tiếng động, vòng lặp giữ một lần, lặp thật thì giữ, câu bịa thì nhận ra', can, () => {
