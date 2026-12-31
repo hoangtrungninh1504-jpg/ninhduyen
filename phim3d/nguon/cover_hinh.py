@@ -119,6 +119,11 @@ def loc_mau(tt):
     return ''
 
 
+def nhip_mau(fps):
+    """Mỗi giây lấy mấy hình mẫu. Hình mẫu thứ i là khung ceil(i*fps/nhịp)."""
+    return min(MAU_GIAY, fps)
+
+
 def _co_loc(ff, *ten):
     r = subprocess.run([ff, '-hide_banner', '-filters'], capture_output=True, stdin=subprocess.DEVNULL, **_an()).stdout.decode('utf-8', 'replace'); return all(f' {t} ' in r for t in ten)
 
@@ -132,7 +137,8 @@ class DocKhung:
             else: s.loi.append('ffmpeg trên máy không đổi được màu HDR nên màu đo được sẽ nhạt hơn thật')
         g = f'[0:{tt["luong"]}]{loc_mau(tt)}'
         nhip = f'fps=fps={fps!r}:start_time=0,' if thay_doi else ''; nho = lambda a, b, co: f'scale={a}:{b}:flags={co},{dich}'
-        if mau: g += f'{nhip}split=2[a][b];[a]{nho(w, h, "area")}scale=in_color_matrix=auto,format=rgb24[o];[b]fps=fps={MAU_GIAY}:start_time=0:round=down,{nho(*co_mau, "bicubic")}setsar=1,format=yuv420p[m]'
+        tl = repr(nhip_mau(fps)/fps); chon = f"select='gt(floor(n*{tl}+1e-6),floor((n-1)*{tl}+1e-6))',"
+        if mau: g += f'{nhip}split=2[a][b];[a]{nho(w, h, "area")}scale=in_color_matrix=auto,format=rgb24[o];[b]{chon}{nho(*co_mau, "bicubic")}setsar=1,format=yuv420p[m]'
         else: g += f'{nhip}{nho(w, h, "area")}format=rgb24[o]'
         c = [ff, '-v', 'error', *dau_vao(tep, tt['loai'])[1:], '-filter_complex', g, '-map', '[o]', '-fps_mode', 'passthrough', '-f', 'rawvideo', 'pipe:1']
         if mau: c += ['-map', '[m]', '-c:v', 'libx264', '-preset', 'ultrafast', '-crf', '17', '-g', '6', '-y', mau]
@@ -336,11 +342,17 @@ def _dong_ngoai(sl, a, b, k):
     return r
 
 
-def _cung_canh(sl, a, b):
-    """Cộng dồn chuyển động đo được từ a tới b: đem hình a dời đi có ra đúng hình b không (phần còn nhìn thấy chung)."""
-    if sl.do[a+1:b+1, 0].min() < .85: return False
+def _don(sl, a, b):
+    """Cộng dồn chuyển động của máy từ khung a tới khung b: điểm z (số phức, từ tâm hình, đơn vị nửa cạnh dài) thành z*phóng+dời."""
     z, t = 1+0j, 0j
     for x, y, p, r, *_ in sl.P[a+1:b+1]: m = complex(1+p, r); z *= m; t = t*m+complex(x, y)
+    return z, t
+
+
+def _cung_canh(sl, a, b):
+    """Đem hình a dời đi theo chuyển động đo được có ra đúng hình b không (phần còn nhìn thấy chung)."""
+    if sl.do[a+1:b+1, 0].min() < .85: return False
+    z, t = _don(sl, a, b)
     from scipy.ndimage import map_coordinates
     A, B = sl.T[a].astype(np.float32), sl.T[b].astype(np.float32); h, w = A.shape[:2]; L = max(h, w)/2; y, x = np.mgrid[:h, :w]; q = ((x-(w-1)/2)/L+1j*(y-(h-1)/2)/L-t)/z; x, y = q.real*L+(w-1)/2, q.imag*L+(h-1)/2
     tr = (x > 0) & (x < w-1) & (y > 0) & (y < h-1)
@@ -348,12 +360,12 @@ def _cung_canh(sl, a, b):
     A = np.stack([map_coordinates(A[..., c], (y, x), order=1, mode='nearest') for c in range(3)], 2); return np.abs(A-B)[tr].mean() < .4*np.abs(sl.T[a].astype(np.float32)-B)[tr].mean()
 
 
-def soi_kieu(sl, a, b):
+def soi_kieu(sl, a, b, so=25, nhieu=16):
     """Khung a còn nguyên hình cũ, khung b đã là hình mới: kiểu chuyển nào giải thích được các khung ở giữa? Máy đang lia thì cho hai hình trôi tiếp như đang đi.
     Trả về (kiểu, hướng, tiến độ từng khung, sai số, sai số nếu coi là cắt thẳng), sai số tính theo độ khác nhau giữa hai hình."""
     T = sl.T; A, B = T[a].astype(np.float32), T[b].astype(np.float32); d = np.abs(A-B).mean()+1e-6; G = np.arange(a+1, b); k = max(2, round(.2*sl.fps))
-    if len(G) > 16: G = G[np.linspace(0, len(G)-1, 16).round().astype(int)]
-    pa, pb = _nhip(sl, a, -k), _nhip(sl, b, k); E, cat = [], []; S, ten1, M, ten2, D = _mau_chuyen(*A.shape[:2]); khoa = ten1+ten2
+    if len(G) > nhieu: G = G[np.linspace(0, len(G)-1, nhieu).round().astype(int)]
+    pa, pb = _nhip(sl, a, -k), _nhip(sl, b, k); E, cat = [], []; S, ten1, M, ten2, D = _mau_chuyen(*A.shape[:2], so); khoa = ten1+ten2
     for t in G:
         g = T[t].astype(np.float32); At, Bt = _troi(A, pa, t-a), _troi(B, pb, t-b); a0, b0, g0 = (v.reshape(-1, 3).astype(np.float32) for v in (At, Bt, g))
         E.append(np.concatenate([np.abs(M*(b0-a0)+(a0-g0)).mean((2, 3)), np.abs(np.concatenate([a0, b0])[D]-g0).mean((2, 3))])/d); cat.append(min(np.abs(g-At).mean(), np.abs(g-Bt).mean())/d)
@@ -405,7 +417,7 @@ def tim_cat(sl):
         g = dict(kieu=kieu, huong=h[1], mau=mau, dau=a, cuoi=b, tin=.95)
         if i == 0: ra.append(dict(g, khung=0, mo=True)) if j < n-1 else None
         elif j == n-1: ra.append(dict(g, khung=n, ket=True))
-        elif tenmau != 'den' and j-i < .25*fps and _tq(T[a], T[b]) > .8: chop.append((i+j)//2)
+        elif j-i < (.25*fps if tenmau != 'den' else 3) and (tenmau != 'den' or (i-a < 3 and b-j < 3)) and _tq(T[a], T[b]) > .8: chop.append((i+j)//2)      # chớp, hoặc vài khung đen lẻ do lỗi
         elif (j-i+1)/fps > 1: ra += [dict(g, khung=i, cuoi=i, tin=.9), dict(g, khung=j+1, dau=j, tin=.9)]; ra[-2]['trong'] = True
         else: ra.append(dict(g, khung=(i+j+1)//2 if j > i else i if abs(sang[max(0, i-1)]-sang[i]) > abs(sang[j+1]-sang[j]) else j+1))
     # 2. cắt thẳng: tương quan tụt hẳn ở đúng một khung
@@ -490,6 +502,8 @@ def _xet_dan(sl, a, b):
     """Cửa sổ [a, b] có phải một lần chuyển cảnh từ từ không."""
     T, P, do, n, fps = sl.T, sl.P, sl.do, sl.n, sl.fps
     if _tq(T[a], T[b]) > .86 and _khac(T[a], T[b]) < 25: return None
+    x = soi_kieu(sl, a, b, 9, 5)      # soi thô trước cho nhanh
+    if x[3] > .85*x[4]+.03 or (x[0] != 'day' and _cung_canh(sl, a, b)): return None
     kieu, huong, s, sai, cat = soi_kieu(sl, a, b)
     # nới hai đầu tới khi hình đứng: cửa sổ có thể chỉ ôm một phần
     for _ in range(3):
@@ -574,7 +588,7 @@ def mau_cua_cu(T, k=5):
 
 # ───────────────────────── hình mẫu, chữ, mặt người ─────────────────────────
 class HinhMau:
-    """Đọc lại hình mẫu thưa đã ghi. Hình thứ i là lúc i/MAU_GIAY giây."""
+    """Đọc lại hình mẫu thưa đã ghi. Hình thứ i là khung nào: xem nhip_mau."""
     def __init__(s, tep, w, h):
         s.w, s.h, s.tep, s.con, s.i = w, h, tep, None, 0
     def lay(s, ds):
@@ -600,19 +614,25 @@ def tim_mo_hinh(ten):
 class DocChu:
     """Đọc chữ bằng rapidocr nếu máy có; không có thì tự dò vùng có nét chữ, để trống nội dung cho Claude nhìn ảnh mà đọc."""
     def __init__(s):
-        s.o = None
+        s.o = None; s.vi_sao = ''
         try:
-            import logging; logging.disable(logging.INFO); from rapidocr import RapidOCR; s.o = RapidOCR()
+            if os.environ.get('NTV_KHONG_DOC_CHU'): raise RuntimeError('đang tắt')
+            import logging; from rapidocr import RapidOCR; s.o = RapidOCR(params={'Det.limit_side_len': 640, 'Det.limit_type': 'max'}); logging.getLogger('RapidOCR').setLevel(logging.ERROR)
         except Exception as e: s.vi_sao = f'{type(e).__name__}: {e}'
-    def doc(s, im):
+    def doc(s, im, cu=()):
+        """[(x0, y0, x1, y1, chữ, độ tin, mảnh hình)]. cu: những dòng đang hiện; vẫn y nguyên thì khỏi đọc lại."""
         h, w = im.shape[:2]
         if s.o:
-            r = s.o(im[:, :, ::-1].copy()); ra = []
-            for b, t, d in zip(r.boxes if r.boxes is not None else [], r.txts or [], r.scores or []):
-                b = np.asarray(b); x0, y0, x1, y1 = b[:, 0].min(), b[:, 1].min(), b[:, 0].max(), b[:, 1].max()
-                if d > .6 and len(t.strip()) > 1 and y1-y0 > .018*max(w, h)*.6: ra.append((x0/w, y0/h, x1/w, y1/h, t.strip(), float(d)))
+            g = im[:, :, ::-1].copy(); r = s.o(g, use_det=True, use_cls=False, use_rec=False); ra = []
+            for b in r.boxes if r.boxes is not None else []:
+                b = np.asarray(b, float); o = (float(b[:, 0].min()/w), float(b[:, 1].min()/h), float(b[:, 0].max()/w), float(b[:, 1].max()/h))
+                if o[3]-o[1] <= .011*max(w, h)/h or o[2]-o[0] < .015: continue
+                m = _mieng(im, o); q = next((c for c in cu if _iou(c['o'], o) > .7 and float((c['mieng']*m).mean()) > .85), None)
+                if q: ra.append((*o, q['chu'], q['tin'], m)); continue
+                l = .08*(o[3]-o[1])*h; x = s.o(g[int(max(0, o[1]*h-l)):math.ceil(o[3]*h+l), int(max(0, o[0]*w-l)):math.ceil(o[2]*w+l)].copy(), use_det=False, use_cls=False, use_rec=True); t, d = (x.txts[0].strip(), float(x.scores[0])) if x.txts else ('', 0)
+                if d > .6 and len(t) > 1: ra.append((*o, t, d, m))
             return ra
-        return [(*b, '', .4) for b in vung_chu(im)]
+        return [(*b, '', .4, _mieng(im, b)) for b in vung_chu(im)]
 
 
 def vung_chu(im):
@@ -627,7 +647,9 @@ def vung_chu(im):
         if z.mean() < .55: continue
         t = Y[o]; s = m[o]; doi = np.diff(s.astype(np.int8), axis=1) > 0; so_net = doi.sum(1).max()
         lo, hi = np.percentile(t[z], (8, 92))
-        if hi-lo < 90 or so_net < 5 or ((t < lo+35) | (t > hi-35))[z].mean() < .5: continue
+        if hi-lo < 120 or so_net < 5 or (hi < 185 and lo > 40): continue
+        sg, td = (t > hi-22)[z].mean(), (t < lo+22)[z].mean()      # chữ chèn: hai màu tách bạch, ít khoảng lưng chừng
+        if sg < .16 or td < .12 or sg+td < .5: continue
         ra.append((max(0, o[1].start-1)/W, max(0, o[0].start-1)/H, min(W, o[1].stop+1)/W, min(H, o[0].stop+1)/H))
     return ra
 
@@ -642,29 +664,46 @@ def giong_chu(a, b):
     return 1. if a == b else difflib.SequenceMatcher(None, a, b).ratio()
 
 
+def _mieng(im, o):
+    """Mảnh hình ở vùng chữ, thu về 12 x 60 và chuẩn hóa, để biết hai lần nhìn có phải cùng một dòng chữ không."""
+    h, w = im.shape[:2]; y = np.linspace(o[1]*h, o[3]*h-1, 24).astype(int); x = np.linspace(o[0]*w, o[2]*w-1, 120).astype(int); a = im[np.ix_(np.clip(y, 0, h-1), np.clip(x, 0, w-1))].astype(np.float32).mean(2).reshape(12, 2, 60, 2).mean((1, 3)); return (a-a.mean())/(a.std()+1)
+
+
+def _chu_trong_canh(sl, cu, vet):
+    """Chữ là biển hiệu trong cảnh (trôi theo máy) hay chữ dán lên hình (đứng yên khi máy đi)?"""
+    k, w, h = max(sl.w, sl.h)/2, sl.w, sl.h; goc = lambda o: np.array([complex((x-.5)*w/k, (y-.5)*h/k) for x, y in (o[:2], o[2:])]); theo = yen = 0.
+    for c in cu:
+        v = [x for x in vet if c['f0'] <= x[0] < c['f1']]
+        if len(v) < 2: continue
+        (a, p), (b, q) = v[0], v[-1]
+        z, t = _don(sl, a, b); mong = goc(p)*z+t-goc(p); that = goc(q)-goc(p); theo += np.abs(that-mong).mean(); yen += np.abs(that).mean()
+    return bool(yen > .03 and theo < .7*yen)
+
+
 def tim_chu(sl, cu, mau, dc, bao_phan=lambda p: None):
     """Chữ trên hình: mỗi dòng một mục, giờ hiện và tắt đúng tới khung nhờ lượng nét ở vùng chữ."""
-    fps, n = sl.fps, sl.n; C = sl.canh; gh, gw = C.shape[1:]
+    fps, n = sl.fps, sl.n; C = sl.canh; mg = nhip_mau(fps); gh, gw = C.shape[1:]
     # lúc nào phải đọc: đầu, cuối mỗi cú, giữa các cú cứ 1 giây, và sau mỗi lần nét ở vài ô đổi hẳn
     lay = set()
     for c in cu:
-        a, b = c['f0']/fps+.05, c['f1']/fps-.05; lay |= {math.ceil(a*MAU_GIAY), math.floor(b*MAU_GIAY)}; lay |= {round(t*MAU_GIAY) for t in np.arange(a, b, 1.)}
+        a, b = c['f0']/fps+.05, c['f1']/fps-.05; lay |= {math.ceil(a*mg), math.floor(b*mg)}; lay |= {round(t*mg) for t in np.arange(a, b, 1.)}
     b0 = max(1, round(.12*fps))
     for g in range(b0, n-b0, 4096):
         U = C[g-b0:min(n, g+4096+b0)].astype(np.int16); d = (np.abs(U[2*b0:]-U[:-2*b0]) > 14).sum((1, 2)); q = d > max(3, .006*gh*gw)
-        for i in np.flatnonzero(q & (d >= np.r_[0, d[:-1]]) & (d > np.r_[d[1:], 0])): lay.add(math.ceil(((g+i)/fps+.15)*MAU_GIAY))
-    lay = sorted(i for i in lay if 0 <= i < n/fps*MAU_GIAY); tran = max(400, int(n/fps*2.2))
+        for i in np.flatnonzero(q & (d >= np.r_[0, d[:-1]]) & (d > np.r_[d[1:], 0])): lay.add(math.ceil(((g+i)/fps+.15)*mg))
+    lay = sorted(i for i in lay if 0 <= i < n/fps*mg); tran = max(400, int(n/fps*2.2))
     if len(lay) > tran: lay = [lay[int(i)] for i in np.linspace(0, len(lay)-1, tran)]
     ds, mo, truoc = [], [], None
     for k, (i, im) in enumerate(mau.lay(lay)):
-        f = min(n-1, round(i/MAU_GIAY*fps)); con = []
-        for x0, y0, x1, y1, t, d in dc.doc(im):
-            o = (x0, y0, x1, y1); c = max((c for c in mo if _iou(c['o'], o) > .45 and (not t or not c['chu'] or giong_chu(c['chu'], t) > .6)), key=lambda c: _iou(c['o'], o), default=None)
+        f = min(n-1, math.ceil(i/mg*fps-1e-6)); con = []
+        for x0, y0, x1, y1, t, d, mieng in dc.doc(im, mo):
+            o = (x0, y0, x1, y1); giu = lambda c: t or float((mieng*c['mieng']).mean()) > .5
+            c = max((c for c in mo if _iou(c['o'], o) > .45 and giu(c) and (not t or not c['chu'] or giong_chu(c['chu'], t) > .6)), key=lambda c: _iou(c['o'], o), default=None)
             if c and c not in con:
                 c['sau'] = f
                 if d > c['tin']: c.update(chu=t, tin=d, i=i, o=o)
-                c['lan'] += 1; con.append(c)
-            else: con.append(dict(o=o, chu=t, tin=d, dau=f, truoc=truoc, sau=f, lan=1, i=i, sau_mat=None))
+                c['lan'] += 1; c['mieng'] = mieng; c['vet'].append((f, o)); con.append(c)
+            else: con.append(dict(o=o, chu=t, mieng=mieng, vet=[(f, o)], tin=d, dau=f, truoc=truoc, sau=f, lan=1, i=i, sau_mat=None))
         for c in mo:
             if c not in con: c['sau_mat'] = f; ds.append(c)
         mo = con; truoc = f; bao_phan(k/max(1, len(lay)))
@@ -677,22 +716,28 @@ def tim_chu(sl, cu, mau, dc, bao_phan=lambda p: None):
             if b-a < 1: return b
             U = C[a:b+1][(slice(None), *o)].reshape(b-a+1, -1).astype(np.float32); V = sl.T[a:b+1][(slice(None), *o)].reshape(b-a+1, -1).astype(np.float32)
             mau_co = U[-1] if xuat else U[0]; gan = -np.abs(U-mau_co).mean(1)-.3*np.abs(V-(V[-1] if xuat else V[0])).mean(1)
-            tot = [abs(gan[j:].mean()-gan[:j].mean())*math.sqrt(j*(len(gan)-j))/len(gan) for j in range(1, len(gan))]; return a+1+int(np.argmax(tot))
+            nhay = np.abs(np.diff(U, axis=0)).mean(1)+.5*np.abs(np.diff(V, axis=0)).mean(1)      # chữ hiện, tắt là đổi phắt trong một khung
+            tot = [abs(gan[j:].mean()-gan[:j].mean())*(j*(len(gan)-j))**.25*(nhay[j-1]+.5) for j in range(1, len(gan))]; return a+1+int(np.argmax(tot))
         a = 0 if c['truoc'] is None else mep(c['truoc'], c['dau'], True); b = mep(c['sau'], c['sau_mat'], False) if c['sau_mat'] is not None else n
-        c['f0'], c['f1'] = a, max(a+1, b); ra.append(c)
+        c['f0'], c['f1'] = a, max(a+1, b); c['trong_canh'] = _chu_trong_canh(sl, cu, c['vet']); ra.append(c)
     # nối dòng bị đứt vì một lần đọc hụt
     ra.sort(key=lambda c: c['f0']); gon = []
     for c in ra:
-        t = next((g for g in reversed(gon[-8:]) if 0 <= c['f0']-g['f1'] <= .5*fps and _iou(g['o'], c['o']) > .5 and (giong_chu(g['chu'], c['chu']) > .75 if c['chu'] or g['chu'] else c['f0']-g['f1'] <= .1*fps)), None)
-        if t: t['f1'] = c['f1']; t['lan'] += c['lan']; c['tin'] > t['tin'] and t.update(chu=c['chu'], tin=c['tin'], i=c['i'])
+        t = next((g for g in reversed(gon[-8:]) if 0 <= c['f0']-g['f1'] <= .5*fps and _iou(g['o'], c['o']) > .5 and (giong_chu(g['chu'], c['chu']) > .75 if c['chu'] and g['chu'] else float((c['mieng']*g['mieng']).mean()) > .5)), None)
+        if t: t['f1'] = c['f1']; t['lan'] += c['lan']; t['trong_canh'] |= c['trong_canh']; c['tin'] > t['tin'] and t.update(chu=c['chu'], tin=c['tin'], i=c['i'])
         else: gon.append(c)
+    if not dc.o:      # hoa văn đứng yên trong cảnh (lưới, hàng rào) cũng giống chữ: chỉ hiện đúng từ lúc cắt tới lúc cắt trong cú máy yên thì bỏ
+        moc = {c['f0'] for c in cu} | {n}; sat = lambda f: any(abs(f-m) <= 2 for m in moc)
+        yen = lambda c: all(abs(m['dx'])+abs(m['dy'])+abs(math.log(m['zoom'])) < .04 for q in cu if min(q['f1'], c['f1'])-max(q['f0'], c['f0']) > 3 for m in [may_cua_cu(sl, q['s0'], q['s1'])])
+        gon = [c for c in gon if not (sat(c['f0']) and sat(c['f1']) and yen(c))]
     return [c for c in gon if (c['f1']-c['f0'])/fps > .12]
 
 
 def ghi_chu(c, dai):
     x0, y0, x1, y1 = c['o']; gx, gy = (x0+x1)/2, (y0+y1)/2; cao = y1-y0; lau = c['lau']
     cho = ('trên' if gy < .33 else 'dưới' if gy > .67 else 'giữa')+(' trái' if gx < .33 else ' phải' if gx > .67 else ' giữa' if not .33 <= gy <= .67 else '')
-    kieu = 'logo' if lau > .6*dai and dai > 6 and (gx < .3 or gx > .7) and (gy < .25 or gy > .75) else 'phu_de' if gy > .62 and cao < .11 and .3 < gx < .7 else 'tieu_de' if cao > .085 else 'chu_nho' if cao < .035 else 'chu_dan'
+    kieu = 'logo' if lau > .6*dai and dai > 6 and (gx < .3 or gx > .7) and (gy < .25 or gy > .75) else 'phu_de' if gy > .62 and cao < .14 and .3 < gx < .7 else 'tieu_de' if cao > .085 else 'chu_nho' if cao < .035 else 'chu_dan'
+    if c['trong_canh']: kieu = 'trong_canh'
     return dict(vi_tri=dict(x=round(x0, 3), y=round(y0, 3), rong=round(x1-x0, 3), cao=round(cao, 3), cho=cho), kieu=kieu)
 
 
@@ -725,7 +770,8 @@ def chia_cu(sl):
     return cu, chop, dau, ket
 
 
-def mo_hinh_video(tep, ra, anh=True, chu=True, bao_=bao):
+def mo_hinh_video(tep, ra, anh=True, chu=True, bao_=bao, dem_them=None, xem_so_lieu=None):
+    """dem_them, xem_so_lieu: cover_cham.py móc vào để soi lỗi hoạt ảnh trong cùng một lượt đọc."""
     os.makedirs(ra, exist_ok=True)
     for t in os.listdir(ra):      # lượt trước bị tắt ngang để lại
         if t.startswith('ntv_hinh_') and time.time()-os.path.getmtime(os.path.join(ra, t)) > 3600: shutil.rmtree(os.path.join(ra, t), ignore_errors=True)
@@ -734,8 +780,8 @@ def mo_hinh_video(tep, ra, anh=True, chu=True, bao_=bao):
         truoc = [0.]
         def phan(p):
             if time.time()-truoc[0] > .5: truoc[0] = time.time(); bao_(buoc='doc_hinh', phan=round(p*.6, 3))
-        bao_(buoc='doc_hinh', phan=0); sl = doc_so_lieu(tep, tam, anh or chu, phan); fps = sl.fps; giay = lambda f: round(f/fps+sl.dau, 3)
-        bao_(buoc='tim_cu', phan=.62); cu, chop, dau, ket = chia_cu(sl); ghi = sl.ghi; cm = cat_co(sl.tt['rong'], sl.tt['cao'], min(MAU_DAI, max(sl.tt['rong'], sl.tt['cao'])), 2); mau = HinhMau(sl.mau, *cm) if sl.mau else None
+        bao_(buoc='doc_hinh', phan=0); sl = doc_so_lieu(tep, tam, anh or chu, phan, dem_them); fps = sl.fps; giay = lambda f: round(f/fps+sl.dau, 3)
+        bao_(buoc='tim_cu', phan=.62); cu, chop, dau, ket = chia_cu(sl); xem_so_lieu and xem_so_lieu(sl, cu, chop); ghi = sl.ghi; cm = cat_co(sl.tt['rong'], sl.tt['cao'], min(MAU_DAI, max(sl.tt['rong'], sl.tt['cao'])), 2); mau = HinhMau(sl.mau, *cm) if sl.mau else None
         ds = []
         for i, c in enumerate(cu):
             a, b, s0, s1 = c['f0'], c['f1'], c['s0'], c['s1']; T = sl.T[s0:s1:max(1, (s1-s0)//12)]; m, tong = mau_cua_cu(np.asarray(T)); v = c['vao']
@@ -755,18 +801,18 @@ def mo_hinh_video(tep, ra, anh=True, chu=True, bao_=bao):
             c['anh'] = sorted(set(t)); ds.append(d)
         if mau and anh:
             from PIL import Image
-            bao_(buoc='lay_anh', phan=.68); os.makedirs(os.path.join(ra, 'cu'), exist_ok=True); viec = {}; so = lambda f: f/fps*MAU_GIAY
+            bao_(buoc='lay_anh', phan=.68); os.makedirs(os.path.join(ra, 'cu'), exist_ok=True); viec = {}; mg = nhip_mau(fps); so = lambda f: f/fps*mg
             for f in os.listdir(os.path.join(ra, 'cu')):
                 if re.fullmatch(r'\d{2,4}(_\d+)?\.jpg|chu_\d+\.jpg', f): os.remove(os.path.join(ra, 'cu', f))      # ảnh của lần mổ trước
             for i, c in enumerate(cu):
-                lo, hi = math.ceil(so(c['s0'])-1e-6), math.ceil(so(c['s1'])-1e-6)-1      # chỉ lấy hình mẫu nằm gọn trong cú
+                lo, hi = math.ceil(so(c['s0'])-1e-6), math.floor(so(c['s1']-1)+1e-6)      # chỉ lấy hình mẫu nằm gọn trong cú
                 if hi < lo: lo = hi = min(max(0, round(so((c['s0']+c['s1'])/2))), int(so(sl.n))); ds[i]['anh_lech'] = True
                 j = sorted({min(hi, max(lo, round(so(f)))) for f in c['anh']})
                 for k, x in enumerate(j): viec.setdefault(x, []).append((i, f'cu/{i+1:02d}{f"_{k+1}" if k else ""}.jpg'))
             tm = TimMat(*cm); mat = {}
             for x, im in mau.lay(viec):
                 for i, ten in viec[x]:
-                    Image.fromarray(im).save(os.path.join(ra, *ten.split('/')), quality=88); ds[i]['anh'].append(ten); ds[i].setdefault('anh_giay', []).append(round(x/MAU_GIAY, 3))
+                    Image.fromarray(im).save(os.path.join(ra, *ten.split('/')), quality=88); ds[i]['anh'].append(ten); ds[i].setdefault('anh_giay', []).append(giay(math.ceil(x/mg*fps-1e-6)))
                     if tm.d: mat.setdefault(i, []).append(tm.tim(im))
             for i, m in mat.items():
                 co = [x for x in m if x]; ds[i]['so_nguoi'] = max((len(x) for x in m), default=0) if co else None
