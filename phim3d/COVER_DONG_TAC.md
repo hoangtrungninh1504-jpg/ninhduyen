@@ -5,11 +5,12 @@ Chạy bằng CPU, nên máy có card NVIDIA, AMD, Intel hay không card đều 
 Chỉ lấy dáng: không nhận danh tính, không ghi hình hay mốc khuôn mặt ra tệp. Người trong cùng video được phân biệt bằng chỗ đứng và màu quần áo; màu đó chỉ nằm trong bộ nhớ lúc chạy.
 
 ```
-python cover_dong_tac.py --tai [thư mục]     tải mô hình (75 MB tải, 69 MB giữ lại), đối chiếu SHA-256
+python cover_dong_tac.py --tai [thư mục]     tải mô hình (75 MB; bỏ bản vừa thì 65 MB), đối chiếu SHA-256
 python cover_dong_tac.py --kiem [thư mục]    in {"buoc":"kiem","thieu":[...]}; mã thoát 1 nếu còn thiếu
 python cover_dong_tac.py <video> <cover/mã> [--chat nhanh|chuan|ky] [--nguoi 4] [--goc_nhin 58] [--tu giây] [--den giây] [--khong_tay] [--khong_mat] [--mo_hinh thư mục]
 ```
-Chỗ để mô hình: `--mo_hinh`, hoặc biến `NTV_DANG_NGUOI`, hoặc `bo_chay/dang_nguoi`. Cần thêm vào Python của app một gói: `ai-edge-litert==2.5.1` (numpy, scipy, ffmpeg app đã có).
+Chỗ để mô hình: `--mo_hinh`, hoặc biến `NTV_DANG_NGUOI`, hoặc `bo_chay/dang_nguoi`. Tệp để nguyên tên gốc, không cần giải nén `.task`; `pose_landmarker_full.task` chỉ cần khi chọn `--chat nhanh`.
+Cần thêm một gói `ai-edge-litert==2.5.1`: giải nén tệp `.whl` vào một thư mục rồi trỏ `PYTHONPATH` tới đó là đủ, không cần pip và không cần gói đi kèm nào khác (numpy, scipy, ffmpeg app đã có; đã thử trên Linux). Đường dẫn tải: Windows `https://files.pythonhosted.org/packages/41/6e/7f6061a59175adb5473c66e68dfa67a50ec6e554a7b18f46a978fad0a43c/ai_edge_litert-2.5.1-cp313-cp313-win_amd64.whl`, Linux `https://files.pythonhosted.org/packages/a0/b8/a3e0d6fd9e80f8ffdf3bfc879cac57c86b547cbd485f6023ef25e1923470/ai_edge_litert-2.5.1-cp313-cp313-manylinux_2_27_x86_64.whl`.
 Có `<cover/mã>/hinh.json` thì dùng chỗ cắt trong đó, không thì tự tìm.
 
 ## Trường thêm trong tệp động tác
@@ -37,7 +38,7 @@ Không đổi nghĩa trường cũ; phần đọc nào không biết thì bỏ q
 | Nét mặt `face_landmarker.task` | Apache 2.0 (2) | `face_landmarker/face_landmarker/float16/1/` | 3,8 MB | `64184e229b263107bc2b804c6625db1341ff2bb731874b0bcc2fe6544e0bc9ff` |
 | Tìm người `efficientdet_lite2.tflite` | Apache 2.0 (3) | `object_detector/efficientdet_lite2/float32/1/` | 23,1 MB | `ad2abbf2b4e10585e15176fd7b5ef03c28dda959ae26fc142549fdd1814db91d` |
 
-Đường dẫn mô hình nối sau `https://storage.googleapis.com/mediapipe-models/`. LiteRT kéo theo flatbuffers (Apache), protobuf (BSD), ml_dtypes (Apache), tqdm (MPL 2.0 và MIT), typing-extensions (PSF), backports.strenum (MIT): đều cho đóng gói kèm app bán hay kiếm tiền, phải kèm chữ giấy phép.
+Đường dẫn mô hình nối sau `https://storage.googleapis.com/mediapipe-models/`. Apache 2.0 cho đóng gói kèm app bán hay kiếm tiền, phải kèm chữ giấy phép. (Cài bằng pip thì còn kéo theo flatbuffers, protobuf, ml_dtypes, tqdm, typing-extensions, backports.strenum; phần app dùng không nạp tới chúng.)
 
 Độ chắc của giấy phép mô hình, nói đúng như tìm được:
 1. Người của Google trả lời trong mediapipe issue #6306 rằng tệp `pose_landmarker_full.task` phát hành theo Apache 2. Thẻ mô hình BlazePose GHUM 3D (gồm cả bản lớn) cũng ghi Apache 2.0.

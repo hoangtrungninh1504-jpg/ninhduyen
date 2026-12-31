@@ -16,13 +16,13 @@ import numpy as np
 FPS, TOI_DA = 24, 7200
 GOC = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 KHO = 'https://storage.googleapis.com/mediapipe-models/'
-# tệp tải -> (địa chỉ, SHA-256, {tệp lấy ra: (tên trong gói, SHA-256)}); gói .task là zip
+# tệp giữ nguyên tên gốc -> (địa chỉ, SHA-256, số byte). Gói .task là zip, app đọc thẳng mạng nằm bên trong.
 TAI = {
-    'nguoi': (KHO + 'object_detector/efficientdet_lite2/float32/1/efficientdet_lite2.tflite', 'ad2abbf2b4e10585e15176fd7b5ef03c28dda959ae26fc142549fdd1814db91d', {'nguoi.tflite': None}),
-    'dang': (KHO + 'pose_landmarker/pose_landmarker_heavy/float16/1/pose_landmarker_heavy.task', '64437af838a65d18e5ba7a0d39b465540069bc8aae8308de3e318aad31fcbc7b', {'dang_tim.tflite': 'pose_detector.tflite', 'dang.tflite': 'pose_landmarks_detector.tflite'}),
-    'dang_nhanh': (KHO + 'pose_landmarker/pose_landmarker_full/float16/1/pose_landmarker_full.task', '5134a3aad27a58b93da0088d431f366da362b44e3ccfbe3462b3827a839011b1', {'dang_nhanh.tflite': 'pose_landmarks_detector.tflite'}),
-    'tay': (KHO + 'hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task', 'fbc2a30080c3c557093b5ddfc334698132eb341044ccee322ccf8bcf3607cde1', {'tay.tflite': 'hand_landmarks_detector.tflite'}),
-    'mat': (KHO + 'face_landmarker/face_landmarker/float16/1/face_landmarker.task', '64184e229b263107bc2b804c6625db1341ff2bb731874b0bcc2fe6544e0bc9ff', {'mat.tflite': 'face_landmarks_detector.tflite', 'mat_net.tflite': 'face_blendshapes.tflite'}),
+    'efficientdet_lite2.tflite': (KHO + 'object_detector/efficientdet_lite2/float32/1/efficientdet_lite2.tflite', 'ad2abbf2b4e10585e15176fd7b5ef03c28dda959ae26fc142549fdd1814db91d', 23096891),
+    'pose_landmarker_heavy.task': (KHO + 'pose_landmarker/pose_landmarker_heavy/float16/1/pose_landmarker_heavy.task', '64437af838a65d18e5ba7a0d39b465540069bc8aae8308de3e318aad31fcbc7b', 30664242),
+    'pose_landmarker_full.task': (KHO + 'pose_landmarker/pose_landmarker_full/float16/1/pose_landmarker_full.task', '5134a3aad27a58b93da0088d431f366da362b44e3ccfbe3462b3827a839011b1', 9398198),
+    'hand_landmarker.task': (KHO + 'hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task', 'fbc2a30080c3c557093b5ddfc334698132eb341044ccee322ccf8bcf3607cde1', 7819105),
+    'face_landmarker.task': (KHO + 'face_landmarker/face_landmarker/float16/1/face_landmarker.task', '64184e229b263107bc2b804c6625db1341ff2bb731874b0bcc2fe6544e0bc9ff', 3758596),
 }
 VAI_T, VAI_P, HONG_T, HONG_P = 11, 12, 23, 24
 XUONG = [(11, 13), (13, 15), (12, 14), (14, 16), (23, 25), (25, 27), (24, 26), (26, 28), (11, 12), (23, 24), (11, 23), (12, 24)]
@@ -44,9 +44,14 @@ def thu_muc_mo_hinh(d=None):
     return d or os.environ.get('NTV_DANG_NGUOI') or os.path.join(GOC, 'bo_chay', 'dang_nguoi')
 
 
-def thieu(d=None):
+def can_tep(chat='chuan', tay=True, mat=True):
+    """Tệp mô hình cần cho lựa chọn này. Bản vừa chỉ cần khi chọn mức nhanh."""
+    return ['efficientdet_lite2.tflite', f"pose_landmarker_{'full' if chat == 'nhanh' else 'heavy'}.task"] + ['hand_landmarker.task'] * bool(tay) + ['face_landmarker.task'] * bool(mat)
+
+
+def thieu(d=None, **chon):
     """Tên những thứ còn thiếu, để app báo và cài."""
-    d = thu_muc_mo_hinh(d); t = [n for _, _, ra in TAI.values() for n in ra if not os.path.isfile(os.path.join(d, n))]
+    d = thu_muc_mo_hinh(d); t = [n for n in can_tep(**chon) if not os.path.isfile(os.path.join(d, n))]
     try: import ai_edge_litert.interpreter  # noqa: F401
     except Exception: t.insert(0, 'ai-edge-litert')
     return t
@@ -54,25 +59,27 @@ def thieu(d=None):
 
 def tai_mo_hinh(d=None):
     d = thu_muc_mo_hinh(d); os.makedirs(d, exist_ok=True)
-    for i, (ten, (url, ma, ra)) in enumerate(TAI.items()):
-        if all(os.path.isfile(os.path.join(d, n)) for n in ra): continue
+    for i, (ten, (url, ma, _)) in enumerate(TAI.items()):
+        f = os.path.join(d, ten)
+        if os.path.isfile(f): continue
         bao(buoc='tai_mo_hinh', phan=i / len(TAI), ten=ten)
         try:
             with urllib.request.urlopen(url, timeout=120) as r: b = r.read()
         except Exception as e: raise Loi(f'Không tải được bộ nhận dáng ({ten}). Hãy kiểm tra mạng rồi thử lại. [{e}]')
         if hashlib.sha256(b).hexdigest() != ma: raise Loi(f'Tệp tải về ({ten}) không khớp mã kiểm tra nên app không dùng. Hãy thử tải lại.')
-        z = None if None in ra.values() else zipfile.ZipFile(io.BytesIO(b))
-        for n, trong in ra.items():
-            with open(os.path.join(d, n + '.dang_tai'), 'wb') as f: f.write(z.read(trong) if z else b)
-            os.replace(os.path.join(d, n + '.dang_tai'), os.path.join(d, n))
+        with open(f + '.dang_tai', 'wb') as g: g.write(b)
+        os.replace(f + '.dang_tai', f)
     bao(buoc='tai_mo_hinh', phan=1)
 
 
 class MoHinh:
     """Một mạng .tflite; goi(x) trả các đầu ra theo thứ tự."""
-    def __init__(s, tep, luong):
+    def __init__(s, tep, trong, luong):
         from ai_edge_litert.interpreter import Interpreter
-        with open(tep, 'rb') as f: s.b = f.read()          # đọc sẵn: đường dẫn có dấu trên Windows không làm hỏng
+        try:
+            with open(tep, 'rb') as f: s.b = f.read()      # đọc sẵn: đường dẫn có dấu trên Windows không làm hỏng
+            if trong: s.b = zipfile.ZipFile(io.BytesIO(s.b)).read(trong)
+        except (OSError, KeyError, zipfile.BadZipFile): raise Loi(f'Tệp {os.path.basename(tep)} của bộ nhận dáng bị hỏng. Hãy mở Cài đặt rồi tải lại.')
         s.i = Interpreter(model_content=s.b, num_threads=luong); s.i.allocate_tensors()
         s.vao = s.i.get_input_details()[0]['index']; s.ra = [k['index'] for k in s.i.get_output_details()]
 
@@ -154,9 +161,9 @@ DIEM_NET = np.array([0, 1, 4, 5, 6, 7, 8, 10, 13, 14, 17, 21, 33, 37, 39, 40, 46
 class BoDo:
     """Các mạng dò. chat: 'nhanh' mạng vừa, 'chuan' mạng lớn, 'ky' mạng lớn chạy thêm bản lật gương rồi lấy trung bình."""
     def __init__(s, thu_muc, chat='chuan', tay=True, mat=True):
-        n = max(1, min(4, os.cpu_count() or 1)); m = lambda t: MoHinh(os.path.join(thu_muc, t), n)
-        s.nguoi, s.tim, s.dang = m('nguoi.tflite'), m('dang_tim.tflite'), m('dang_nhanh.tflite' if chat == 'nhanh' else 'dang.tflite')
-        s.tay = m('tay.tflite') if tay else None; s.mat, s.net = (m('mat.tflite'), m('mat_net.tflite')) if mat else (None, None)
+        n = max(1, min(4, os.cpu_count() or 1)); m = lambda t, trong=None: MoHinh(os.path.join(thu_muc, t), trong, n); dang = can_tep(chat)[1]
+        s.nguoi, s.tim, s.dang = m('efficientdet_lite2.tflite'), m(dang, 'pose_detector.tflite'), m(dang, 'pose_landmarks_detector.tflite')
+        s.tay = m('hand_landmarker.task', 'hand_landmarks_detector.tflite') if tay else None; s.mat, s.net = [m('face_landmarker.task', f'face_{t}.tflite') for t in ('landmarks_detector', 'blendshapes')] if mat else (None, None)
         s.lat = chat == 'ky'; s.neo_n, s.neo_d = _neo_nguoi(), _neo_dang()
 
     def tim_nguoi(s, anh, nguong=.3):
@@ -667,7 +674,7 @@ def net_mat(vet, i0, n):
 def bat(video, thu_muc, **tuy):
     """Chạy trọn: trả báo cáo, ghi tệp vào <thu_muc>/dong_tac/."""
     tuy = {**dict(chat='chuan', nguoi=4, goc_nhin=None, tu=0., den=None, tay=True, mat=True, mo_hinh=None), **tuy}; t0 = time.time(); bao(buoc='nap', phan=0)
-    th = thieu(tuy['mo_hinh'])
+    th = thieu(tuy['mo_hinh'], chat=tuy['chat'], tay=tuy['tay'], mat=tuy['mat'])
     if th: bao(buoc='thieu', thieu=th); raise Loi('Chưa có bộ nhận dáng người. Hãy mở Cài đặt trong app rồi bấm Cài phần còn thiếu. Còn thiếu: ' + ', '.join(th))
     bo = BoDo(thu_muc_mo_hinh(tuy['mo_hinh']), tuy['chat'], tuy['tay'], tuy['mat']); dai = do_dai(video); den = min(tuy['den'] or 1e9, dai or 1e9) - tuy['tu']; tong = max(1, min(TOI_DA, den * FPS if den < 1e8 else TOI_DA)); lan = [0.]
 

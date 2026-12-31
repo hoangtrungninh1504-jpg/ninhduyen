@@ -80,8 +80,8 @@ class KhongMoHinh(unittest.TestCase):
     def test_bao_loi_ro_rang(s):
         with tempfile.TemporaryDirectory(prefix='ntv thử có dấu ') as d:
             chay = lambda *a: subprocess.run([sys.executable, c.__file__, *a], capture_output=True, encoding='utf-8', env={**os.environ, 'NTV_DANG_NGUOI': os.path.join(d, 'trống'), 'PYTHONUTF8': '1'}); r = chay(os.path.join(d, 'không có.mp4'), d); s.assertEqual(r.returncode, 1)
-            cuoi = json.loads(r.stdout.strip().splitlines()[-1][6:]); s.assertEqual(cuoi['buoc'], 'loi'); s.assertIn('dang.tflite', cuoi['loi']); s.assertNotIn('Traceback', r.stderr)
-            r = chay('--kiem'); s.assertEqual(r.returncode, 1); s.assertIn('tay.tflite', r.stdout); s.assertEqual(chay('--la').returncode, 1)
+            cuoi = json.loads(r.stdout.strip().splitlines()[-1][6:]); s.assertEqual(cuoi['buoc'], 'loi'); s.assertIn('pose_landmarker_heavy.task', cuoi['loi']); s.assertNotIn('Traceback', r.stderr)
+            r = chay('--kiem'); s.assertEqual(r.returncode, 1); s.assertIn('hand_landmarker.task', r.stdout); s.assertEqual(chay('--la').returncode, 1)
             tep = os.path.join(d, 'tiếng.wav'); f = open(tep, 'wb'); f.write(b'khong phai video'); f.close()
             with s.assertRaises(c.Loi): next(c.doc_video(tep))
 
