@@ -448,9 +448,9 @@ class CuaPhim:
         if s._may_k is None: s._may_k = [s._may_o(i) for i in range(s.so_khung)]
         return s._may_k[max(0, min(s.so_khung-1, f))]
 
-    def _chieu(s, f, X):
-        """Điểm 3D ra màn hình ở khung f: (x, y, xa), x và y theo chiều cao hình 16:9, gốc giữa hình. Máy đã tính cả rung và đổi góc rộng."""
-        o, tt = s._may_o_k(f); L = s._quay.get((o, f))
+    def _chieu(s, f, X, o=None):
+        """Điểm 3D ra màn hình ở khung f: (x, y, xa), x và y theo chiều cao hình 16:9, gốc giữa hình. Máy đã tính cả rung và đổi góc rộng. o: tên máy, để trống là máy đang có lượt."""
+        o, tt = (o, s._tt_may.get(o, {})) if o else s._may_o_k(f); L = s._quay.get((o, f))
         if L is None: return None
         v = (np.asarray(X, float)-np.array(L[0])) @ np.array(L[1].to_matrix()); k = s._tc.get((o, f), tt.get('tieu_cu', 35))/36*_ong_khung(); z = -v[..., 2]; m = np.maximum(z, 1e-3); return np.stack([v[..., 0]/m*k, v[..., 1]/m*k, z], -1)
 
@@ -496,18 +496,29 @@ class CuaPhim:
 
     def _vuong(s):
         """Cọc, cột, cây đứng sát ống kính chắn giữa máy và mặt nhân vật thì nhắc."""
+        import may_quay
         dg = bpy.context.evaluated_depsgraph_get(); sc = bpy.context.scene; dem = {}; nv = set(s.cot.all_objects)
-        for f in range(0, s.so_khung, 2):
+        theo = [f for f in range(0, s.so_khung, 2) if s._may_o_k(f)[1].get('nv') is not None and not s._may_o_k(f)[1].get('cu')]
+        can = may_quay.can(s) if theo else None
+        if not can: return      # không có máy nào cần dò, hoặc cảnh trống
+        cu = can.gan_; can.gan_ = np.arange(len(can.R))      # cú p.quay trước đó đã thu hẹp danh sách vật
+        try: s._do_vuong(theo, can, dg, sc, nv, dem)
+        finally: can.gan_ = cu
+        for (o, n), ds in dem.items():
+            if len(ds) > 1: _bao_loi(s, f'có {"cọc tiêu" if "Coc" in ds[0][1] else "hàng rào" if "Rao" in ds[0][1] else "cây, cột"} ven đường chắn trước mặt {n.ten} khoảng giây {ds[0][0]/24:.1f}: giảm x của lech, nâng máy cao hơn hoặc quay từ phía bên kia')
+
+    def _do_vuong(s, khung, can, dg, sc, nv, dem):
+        for f in khung:
             o, tt = s._may_o_k(f); n = tt.get('nv'); L = s._quay.get((o, f))
-            if n is None or L is None or tt.get('cu'): continue      # cú p.quay đã tự tránh vật che
+            if L is None: continue
             M = n.vet[f+1]['M']; D = Vector((M @ [*n._hop_mat().mean(0), 1])[:3])-L[0]; xa = D.length
             if xa < 3: continue
             D.normalize(); ng = D.cross(Vector((0, 0, 1))).normalized()
             for e in (0, -.05, .05):
-                co, _, _, _, vat, _ = sc.ray_cast(dg, L[0], (D+ng*e).normalized(), distance=min(4.5, xa-2.4))
+                h = (D+ng*e).normalized()
+                if not can.tia(np.array(L[0]), np.array(L[0]+h*min(4.5, xa-2.4))): continue      # ray_cast duyệt cả nghìn vật mỗi lần: chỉ gọi khi có vật chắn thật
+                co, _, _, _, vat, _ = sc.ray_cast(dg, L[0], h, distance=min(4.5, xa-2.4))
                 if co and vat not in nv: dem.setdefault((o, n), []).append((f, vat.name)); break
-        for (o, n), ds in dem.items():
-            if len(ds) > 1: _bao_loi(s, f'có {"cọc tiêu" if "Coc" in ds[0][1] else "hàng rào" if "Rao" in ds[0][1] else "cây, cột"} ven đường chắn trước mặt {n.ten} khoảng giây {ds[0][0]/24:.1f}: giảm x của lech, nâng máy cao hơn hoặc quay từ phía bên kia')
 
     def _sau_khi_chay(s):
         """Chỗ đứng từng khung đã có: rung máy, góc rộng khi bứt tốc, dò va chạm, danh sách sự kiện."""
@@ -551,18 +562,18 @@ class CuaPhim:
         nv = tt['nv']; k = k0 = tt.get('nhac', .42); hy = _nua_cao(); lo, hi = nv._do()['lo'], nv._do()['hi']; than = np.array([[x, y, z] for x in (lo[0], hi[0]) for y in (lo[1], hi[1]) for z in (lo[2], hi[2])])
         for f in range(max(0, f0), min(f1, s.so_khung)):
             v = nv.vet[f+1]
-            if v['nhac'] < .1 or s._may_o_k(f)[0] != o.name: continue
+            if v['nhac'] < .1 or not s._le and s._may_o_k(f)[0] != o.name or (o.name, f) not in s._quay: continue      # có hòa, quét thì hình của máy còn hiện cả ngoài lượt của nó
             for H, them, tran in ((nv._hop_mat(), .04, .95), (than, .06, .94)):
-                X = H @ v['M'][:3, :3].T+v['M'][:3, 3]; a, b = (s._chieu(f, X-[0, 0, e*v['nhac']]) for e in (1., k0))
+                X = H @ v['M'][:3, :3].T+v['M'][:3, 3]; a, b = (s._chieu(f, X-[0, 0, e*v['nhac']], o.name) for e in (1., k0))
                 if a[:, 2].min() < .5 or b[:, 2].min() < .5: continue
                 y0, y1 = a[:, 1].max(), b[:, 1].max(); lim = max(y0+them*hy, tran*hy)
                 if y1 > lim: k = max(k, k0+(1-k0)*(y1-lim)/(y1-y0))
         return k
 
     def _rung_may(s, ds):
-        phong = [(n, s.gio(w['t']), max(.65, w['dai'])) for n in s.nv for w in n.viec_hd if w['loai'] == 'tang_toc']; theo = {n: [(w.get('qua_doc'), w) for w in n.viec_hd if w['loai'] == 'nhay'] for n in s.nv}; moc = [(m.frame, m.camera.name) for m in bpy.context.scene.timeline_markers if m.camera]      # mỗi máy ghi tới lúc cắt sang máy sau
+        phong = [(n, s.gio(w['t']), max(.65, w['dai'])) for n in s.nv for w in n.viec_hd if w['loai'] == 'tang_toc']; theo = {n: [(w.get('qua_doc'), w) for w in n.viec_hd if w['loai'] == 'nhay'] for n in s.nv}; moc = [(m.frame, m.camera.name) for m in bpy.context.scene.timeline_markers if m.camera]      # mỗi máy ghi tới lúc cắt sang máy sau, cộng phần hòa hoặc quét hai đầu
         for o in s.may:
-            tt = s._tt_may.get(o.name, {}); nv = tt.get('nv'); f0 = max(0, round(tt.get('tu', 0)*24))-1; f1 = s._dau_duoi+min([b+1 for b, _ in moc if b > max([a for a, c in moc if c == o.name], default=0)]+[s.so_khung+1]); cu, tc = False, o.data.lens; pv = [p for p in phong if p[0] is nv and tt.get('theo')]; nhac = s._nhac_du(o, tt, f0, f1) if nv and tt.get('theo') else 0.
+            tt = s._tt_may.get(o.name, {}); nv = tt.get('nv'); f0 = max(-1, max(0, round(tt.get('tu', 0)*24))-1-s._le); f1 = s._dau_duoi+min([b+1+s._le for b, _ in moc if b > max([a for a, c in moc if c == o.name], default=0)]+[s.so_khung+1]); cu, tc = False, o.data.lens; pv = [p for p in phong if p[0] is nv and tt.get('theo')]; nhac = s._nhac_du(o, tt, f0, f1) if nv and tt.get('theo') else 0.
             for f in range(f0, f1):
                 tc = s._ong.get((o.name, f), tc); t = f/24; u = s.gio(t); d = Vector((0, 0, 0)); g = [0., 0., 0.]; lan = 0.
                 for a, m in ds:

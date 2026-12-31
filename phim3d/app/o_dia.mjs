@@ -30,7 +30,9 @@ export function donKhungHuy(hang, quaMs = 24 * 3600e3) {
     try {
       if (!existsSync(kho) || Date.now() - Math.max(statSync(kho).mtimeMs, statSync(hang.d(v.id, 'viec.json')).mtimeMs) < quaMs) continue;
       rmSync(hang.d(v.id, 'khung.txt'), { force: true });
-      for (const f of readdirSync(kho)) if (/^f_\d{4}\.png$/.test(f)) { rmSync(path.join(kho, f), { force: true }); so++; }
+      const dan = path.join(kho, 'dan'); // bản chép các khung đã dán chữ
+      if (existsSync(dan)) { for (const f of readdirSync(dan)) if (/^f_\d{4}\.png(\.tam)?$/.test(f)) rmSync(path.join(dan, f), { force: true }); if (!readdirSync(dan).length) rmdirSync(dan); }
+      for (const f of readdirSync(kho)) if (/^(f_\d{4}|duoi_\d+_\d{3}|tam_nguon|tam_ve)\.png(\.tam)?$|^doan_\d+\.json(\.tam)?$/.test(f)) { rmSync(path.join(kho, f), { force: true }); if (/^f_\d{4}\.png$/.test(f)) so++; }
       if (!readdirSync(kho).length) rmdirSync(kho);
     } catch (e) { console.error(`Chưa dọn được khung của phim ${v.id}:`, e.message); }
   }

@@ -37,9 +37,9 @@ const CHU = { cho: 'Đang chờ tới lượt', viet: 'Claude đang viết cản
 const CHANG = [['Claude viết cảnh', 'viet'], ['Dựng cảnh', 'dung'], ['Vẽ từng hình', 've'], ['Ghép tiếng', 'ghep']];
 const xeCua = (v) => { const n = v.nhan_vat?.[0], x = n && layNV(n.ten, v), m = x?.dung && x.hinh; return m || 'hinh/nv-ho.webp'; };
 
-/** Cảnh phác khi chưa có ảnh thật: bối cảnh và nhân vật người dùng đã chọn. */
-function lopPhac(v) {
-  const bc = layBC(v.boi_canh)?.hinh ?? `hinh/bc-${/phố|ngã tư|đường phố|quán/i.test(v.prompt ?? '') ? 'pho' : 'rung'}.jpg`, ds = (v.nhan_vat ?? []).flatMap((n) => [n.ten]).map((m) => layNV(m, v)).filter((x) => x.dung).slice(0, 3), n = ds.length;
+/** Cảnh phác khi chưa có ảnh thật: bối cảnh và nhân vật người dùng đã chọn. Phim nhiều nơi thì cú thứ cu trong so cú lấy nơi ứng với chỗ của nó. */
+function lopPhac(v, cu = 0, so = 1) {
+  const noi = [v.boi_canh, ...(v.boi_canh_them ?? [])], bc = layBC(noi[Math.min(noi.length - 1, Math.floor(cu * noi.length / so))])?.hinh ?? `hinh/bc-${/phố|ngã tư|đường phố|quán/i.test(v.prompt ?? '') ? 'pho' : 'rung'}.jpg`, ds = (v.nhan_vat ?? []).flatMap((n) => [n.ten]).map((m) => layNV(m, v)).filter((x) => x.dung).slice(0, 3), n = ds.length;
   return el('div', { class: 'lop-hinh' }, el('img', { class: 'day', src: bc, alt: '' }), ds.map((x, i) => el('img', { class: `nv${!x.xe && i < n - 1 || !x.xe && n === 1 ? ' lat' : ''}`, src: x.hinh, alt: '', style: { left: `${n === 1 ? 50 : n === 2 ? [30, 70][i] : [22, 50, 78][i]}%`, width: n > 2 ? '34%' : null } })));
 }
 const lopAnh = (src, v) => { const l = el('div', { class: 'lop-hinh' }), i = el('img', { class: 'day', src, alt: '', onerror: () => l.replaceWith(lopPhac(v)) }); l.append(i); return l; };
@@ -47,7 +47,7 @@ function lopCanvas(c) { const m = el('canvas', { width: c.width, height: c.heigh
 /** Hình của cú i: ảnh từ máy chủ, không có thì khung đã chụp lúc vẽ qua, không nữa thì cảnh phác. */
 function lopCu(v, i) {
   if (bang?.coHinh) return lopAnh(api.uCu(v, i, bang.luc), v);
-  const c = HINH_CU.get(v.id)?.get(i); return c ? lopCanvas(c) : lopPhac(v);
+  const c = HINH_CU.get(v.id)?.get(i); return c ? lopCanvas(c) : lopPhac(v, i, bang?.cu.length ?? 1);
 }
 
 /** Hình riêng cho từng chặng khi chưa biết các cú máy: trang lời kể, bối cảnh trống, nhân vật trong bối cảnh, sóng âm. */

@@ -71,6 +71,13 @@ test('mp4 thật: đọc được độ dài và cỡ hình', async (t) => {
   const v = new HangDoi({ thuMuc: k.d }).ds.get(id); assert.deepEqual([v.dai, v.chat_luong], [5, 'dep']);
 });
 
+test('dựng lại phim mất viec.json: giữ khung dọc, độ dài cảnh, tiếng, hiệu ứng', async (t) => {
+  if ((await hoi('ffmpeg', ['-version'])).ma !== 0) return t.skip('máy không có ffmpeg');
+  const k = kho('dung_lai'), am = { giong: true, tu_dong: true, mon: {} }, id = k.them({}, { 'canh.py': "p = Phim('phong', 2)\n", 'am_thanh.json': JSON.stringify(am), 'hieu_ung.json': '{"muc":"nhe"}' }), hai = k.them({}, { 'canh.py': "def tao(): return [Doan('rung', 1, a), Doan('pho', 1.0, b, vao='son')]\n" });
+  for (const x of [id, hai]) { writeFileSync(k.f(x, 'viec.json'), ''); assert.equal((await hoi('ffmpeg', ['-y', '-loglevel', 'error', '-f', 'lavfi', '-i', 'color=s=360x640:r=24:d=4.4', '-pix_fmt', 'yuv420p', '-preset', 'ultrafast', k.f(x, 'phim.mp4')])).ma, 0); }
+  const h = new HangDoi({ thuMuc: k.d }), v = h.ds.get(id); assert.deepEqual([v.dai, v.ti_le, v.chat_luong, v.am_thanh, v.hieu_ung], [2, 'doc', 'nhap', am, 'nhe']); assert.equal(h.ds.get(hai).dai, 2, 'nhiều đoạn thì cộng lại');
+});
+
 test('Windows giữ tệp thoáng qua lúc ghi viec.json: chờ rồi ghi đúng bản mới nhất', async () => {
   const k = kho('giu'), h = new HangDoi({ thuMuc: k.d }); h.keTiep = () => {}; const v = h.tao(YC), f = k.f(v.id, 'viec.json'); let n = 3;
   await thayFs({ renameSync: (a, b) => { if (b === f && n-- > 0) throw giu('EPERM'); return cu(a, b); } }, async (c) => { cu = c.renameSync; h.doiTen(v.id, 'Một'); h.doiTen(v.id, 'Hai'); await cho(() => JSON.parse(readFileSync(f, 'utf8')).tieu_de === 'Hai', 'ghi xong'); });
@@ -97,7 +104,7 @@ test('ổ đĩa dưới 1 GB: không gọi Claude, nói rõ còn bao nhiêu; dư
   try {
     const v = h.tao(YC); await xongViec(h, v.id); assert.equal(v.trang_thai, 'loi'); assert.match(v.loi, /còn 0,4 GB.*1 GB.*Làm lại/s); assert.equal(dem(), truoc, 'chưa gọi Claude');
     const { caiDat } = await import('../moi_truong.mjs'), py = process.env.NTV_PYTHON; process.env.NTV_PYTHON = path.join(GOC, 'chua_co'); process.env.NTV_THU_TRONG_GB = '2.9'; let chay = 0;
-    try { await assert.rejects(caiDat(() => {}, () => chay++), /còn 2,9 GB.*3 GB.*Cài đặt/s); } finally { process.env.NTV_PYTHON = py; } assert.equal(chay, 0);
+    try { await assert.rejects(caiDat(() => {}, () => chay++), /còn 2,9 GB.*3 GB.*bấm Cài phần còn thiếu/s); } finally { process.env.NTV_PYTHON = py; } assert.equal(chay, 0);
     process.env.NTV_THU_TRONG_GB = '1.1'; h.lamLai(v.id); await trongKho(k, () => xongViec(h, v.id)); assert.equal(v.trang_thai, 'xong', v.loi); assert.equal(dem(), 2);
   } finally { delete process.env.NTV_THU_TRONG_GB; }
   const { canTrong, trongGB } = await import('../o_dia.mjs'); assert.ok(trongGB(path.join(GOC, 'chua', 'co')) > 0); await thayFs({ statfsSync: () => { throw giu('ENOSYS'); } }, async () => { assert.equal(trongGB(GOC), null); canTrong(1e9, GOC, 'thử', 'thử lại'); }); // không đo được thì không chặn
@@ -131,11 +138,11 @@ test('tệp lành bị giữ lúc mở app thì không dựng "Phim khôi phục
 
 test('dọn khung của phim đã hủy quá 24 giờ, không đụng thứ khác', async () => {
   const { donKhungHuy } = await import('../o_dia.mjs'), k = kho('don'), cu = Date.now() - 25 * 3600e3;
-  const tao = (tt, luc, them = {}) => { const id = k.them({ trang_thai: tt, nhom: `don${luc}${tt}`, ban: 1 }, { 'khung.txt': 'x', ...them }), d = k.f(id, 'phim'); mkdirSync(d); for (const f of ['f_0001.png', 'f_0002.png', 'cua_toi.png']) writeFileSync(path.join(d, f), 'x'); for (const f of [d, k.f(id, 'viec.json')]) utimesSync(f, new Date(luc), new Date(luc)); return id; };
+  const tao = (tt, luc, them = {}) => { const id = k.them({ trang_thai: tt, nhom: `don${luc}${tt}`, ban: 1 }, { 'khung.txt': 'x', ...them }), d = k.f(id, 'phim'); mkdirSync(path.join(d, 'dan'), { recursive: true }); for (const f of ['f_0001.png', 'f_0002.png', 'cua_toi.png', 'dan/f_0001.png', 'duoi_0_000.png', 'doan_0.json', 'tam_ve.png']) writeFileSync(path.join(d, f), 'x'); for (const f of [d, k.f(id, 'viec.json')]) utimesSync(f, new Date(luc), new Date(luc)); return id; };
   const a = tao('huy', cu), b = tao('huy', Date.now() - 3600e3), c = tao('gian_doan', cu), e = tao('loi', cu), x = tao('huy', cu), h = new HangDoi({ thuMuc: k.d }); h.ds.get(x).trang_thai = 'cho';
   donKhungHuy(h); const co = (id) => readdirSync(k.f(id, 'phim')).sort();
   assert.deepEqual(co(a), ['cua_toi.png']); assert.ok(!existsSync(k.f(a, 'khung.txt')) && existsSync(k.f(a, 'canh.py')) && existsSync(k.f(a, 'viec.json')));
-  for (const id of [b, c, e, x]) assert.equal(co(id).length, 3, h.ds.get(id).trang_thai);
+  for (const id of [b, c, e, x]) assert.equal(co(id).length, 7, h.ds.get(id).trang_thai);
 });
 
 test('câu "Làm tiếp" nói đúng việc sẽ xảy ra', () => {

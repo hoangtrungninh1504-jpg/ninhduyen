@@ -8,7 +8,7 @@
 
 Dòng bắt đầu bằng @@NTV là JSON cho app đọc; các dòng khác là nhật ký của Blender.
 """
-import ast, json, math, os, sys, traceback
+import ast, json, math, os, random, sys, traceback
 from concurrent.futures import ThreadPoolExecutor
 
 APP = os.path.dirname(os.path.abspath(__file__))
@@ -17,6 +17,9 @@ CHO_NHAP = {'phim': {'Phim', 'Doan', 'Vector', 'CAM_XUC'}, 'math': None, 'random
 CAM_TEN = {'open', 'exec', 'eval', 'compile', '__import__', 'getattr', 'setattr', 'delattr', 'globals', 'locals',
            'vars', 'input', 'breakpoint', '__builtins__', '__loader__', '__spec__', 'help', 'exit', 'quit'}
 APP_TU_GOI = {'xuat', 'anh', 'hoan_tat', 'khop_loi', 'ke_hoach_am', 'lam_tieng', 'nhac_am', 'am_kho', 'thieu_tieng'}
+
+
+HAT = 20260101      # gieo sẵn: cảnh dùng random dựng lại bao nhiêu lần cũng ra đúng một hình, nên vẽ tiếp chỗ dở và bảng phân cảnh khớp với phim
 
 
 class LoiCanh(Exception):
@@ -90,8 +93,8 @@ def nap(tep, giay, nhe=False, ti_le=16 / 9):
         import do_vat
         do_vat.noi_xuat_nhanh()
     kg = {'__name__': 'canh', '__file__': tep}
-    exec(compile(ma, tep, 'exec'), kg)
-    kq = kg['tao']()
+    random.seed(HAT); exec(compile(ma, tep, 'exec'), kg)
+    random.seed(HAT + 1); kq = kg['tao']()
     if isinstance(kq, phim.Phim):
         if abs(kq.giay - giay) > 1e-6:
             raise LoiCanh(f'Phim phải dài đúng {giay:g} giây, cảnh đang đặt giay={kq.giay:g}')
@@ -126,7 +129,7 @@ class PhimChay:
         else:
             if len(s.ds) > 1: bao(buoc='dung', doan=i + 1, so_doan=len(s.ds))
             phan_canh.LOI.clear()
-            try: p = phim.Phim(d.boi_canh, giay=d.giay); d.ham(p)
+            try: p = phim.Phim(d.boi_canh, giay=d.giay); random.seed(HAT + 2 + i); d.ham(p)
             except Exception as e:
                 if n := dong_canh(e): traceback.print_exc(); raise LoiCanh(f'{s.lo(i)}Dòng {n} của canh.py: {type(e).__name__}: {e}')
                 raise
@@ -141,9 +144,9 @@ class PhimChay:
         loi = p.ghi_ke + nhac(p, 595)
         try: loi += [x for x in cat_may.soi(p, s.vao[i] if i else None, s.vao[i + 1] if sau else None) if x not in loi]
         except Exception as e: print('Không soi được cách cắt máy:', repr(e), flush=True)      # chỉ là lời khuyên, không được làm hỏng phim
-        pc = phan_canh_cua(p, s.tep, s.ti_le, sum(s.K[:i]) / 24, not sau); s._tranh_hieu_ung(pc, p, sum(s.K[:i])); loi += pc.pop('nhac')
+        pc = phan_canh_cua(p, s.tep, s.ti_le, sum(s.K[:i]) / 24, not sau); s._tranh_hieu_ung(pc, p, sum(s.K[:i])); s._vao_cu(pc, p, i); loi += pc.pop('nhac')
         kh = p.ke_hoach_am(ep=not s.don)
-        p.tin = s.tin[i] = dict(moi=p.co_am(), tieng=[[float(t), os.path.abspath(w)] for t, w in p.tieng], am=kh, nhac_am=list(p.nhac_am), am_kho=p.am_kho(), am_chon={k: m.get('ten') for k, m in p._mon.items() if m.get('chon')}, thieu_tieng=p.thieu_tieng, phan_canh=pc)
+        p.tin = s.tin[i] = dict(moi=p.co_am(), tieng=[[float(t), os.path.abspath(w)] for t, w in p.tieng], am=kh, nhac_am=list(p.nhac_am), am_kho=p.am_kho(), am_chon={k: m.get('ten') for k, m in p._mon.items() if m.get('chon')}, thieu_tieng=p.thieu_tieng, phan_canh=pc, hu=p._k > 0 or bool(p._viec_hu))
         s.p = p; s.nhac[i] = [s.lo(i) + x for x in dict.fromkeys(loi)]
         for x in s.nhac[i]: print('CẢNH BÁO:', x, flush=True)
         return p
@@ -158,6 +161,15 @@ class PhimChay:
             c['anh'] = round(min(trong, key=lambda f: abs(f - c['anh'] * 24)) / 24, 3)
         pc['bia'] = round(min(ro, key=lambda f: abs(f - pc['bia'] * 24)) / 24, 3)
 
+    def _vao_cu(s, pc, p, i):
+        """Mỗi cú vào bằng kiểu chuyển nào, ở bối cảnh nào: để người duyệt biết đang giữ hay đổi cái gì."""
+        dat = p._cho_ct[1] if p.ct or p._tk else {}
+        for n, c in enumerate(pc['cu']):
+            f = round(c['tu'] * 24) - sum(s.K[:i]); ct = s.vao[i] if n == 0 and not s.don and s.vao[i] and s.vao[i].k else dat.get(f)
+            if ct and ct.k: c['vao'] = ct.k
+            elif n or i: c['vao'] = 'cat'
+            if isinstance(p._bc, str): c['boi_canh'] = p._bc
+
     def am_quen(s):
         """Âm người dùng tự tay chọn từ kho mà cả phim chưa gọi tới; None khi đủ."""
         tin = [s.tin[i] for i in range(len(s.ds))]; co = {k for t in tin for k in t['am_kho']}
@@ -165,7 +177,8 @@ class PhimChay:
         return f'Cảnh chưa dùng âm người dùng tự tay chọn từ kho: {", ".join(ds)}. Đặt đủ các âm này vào chỗ hợp nhất, giữ nguyên phần còn lại' if ds else None
 
     def phan_canh(s):
-        tin = [s.tin[i]['phan_canh'] for i in range(len(s.ds))]; giua = sum(s.K) / 48
+        tin = [s.tin[i]['phan_canh'] for i in range(len(s.ds)) if i in s.tin]      # đang vẽ dở thì mới có vài đoạn
+        giua = sum(s.K) / 48
         return dict(cu=[c for t in tin for c in t['cu']], loi=[l for t in tin for l in t['loi']], bia=min((t['bia'] for t in tin), key=lambda b: abs(b - giua)))
 
     def lam_tieng(s, d):
@@ -250,6 +263,15 @@ def co_am_chon(d):
         return False
 
 
+def doi_am(p, d):
+    """Người dùng tự tay chọn âm mà cảnh quên: báo trước khi vẽ ảnh nào, để Claude thêm vào. Phải dựng qua mọi đoạn mới biết."""
+    if os.environ.get('NTV_DOI_AM') != '1' or not co_am_chon(d): return
+    for i in range(len(p.ds)): p.mo(i)
+    if p.am_quen():
+        bao(loi=p.am_quen(), tai_canh=True, thieu_am=True)
+        sys.exit(3)
+
+
 def phan_canh_cua(p, tep, ti_le, dau=0., cuoi=True):
     """Số liệu cho bảng phân cảnh, phụ đề, ảnh bìa. Hỏng thì phim vẫn ra, chỉ thiếu những thứ đó."""
     import phan_canh
@@ -284,6 +306,7 @@ def main(a):
     elif viec == 'bang':
         rong, cao, giay = int(a[2]), int(a[3]), float(a[4])
         p = nap(tep, giay, ti_le=rong / cao); n = 0
+        doi_am(p, d)
         for i in range(len(p.ds)):
             q, dau = p.mo(i), sum(p.K[:i])
             for c in p.tin[i]['phan_canh']['cu']:
@@ -293,24 +316,29 @@ def main(a):
     elif viec == 'xuat':
         rong, cao, mau, giay = int(a[2]), int(a[3]), int(a[4]), float(a[5])
         p = nap(tep, giay, ti_le=rong / cao)
-        if p.don: p.mo(0)
-        elif os.environ.get('NTV_DOI_AM') == '1' and co_am_chon(d):      # phim nhiều đoạn: dựng qua một lượt để biết có quên âm nào
-            for i in range(len(p.ds)): p.mo(i)
-        if os.environ.get('NTV_DOI_AM') == '1' and p.tin and p.am_quen():      # hỏi trước khi vẽ hàng giờ
-            bao(loi=p.am_quen(), tai_canh=True, thieu_am=True)
-            sys.exit(3)
+        doi_am(p, d)
+        if p.don:
+            if not p.tin: p.mo(0)
+            ghi_json(d, dict(p.phan_canh(), nhac=[]))
         bao(buoc='render', tong=sum(p.K))
         if p.cu:
-            ghi_json(d, dict(p.phan_canh(), nhac=[]))
             p.p.xuat('phim', rong=rong, cao=cao, mau=mau, thu_muc=d); p.nhac_am = p.p.nhac_am
         else:
             import phim
             kho, mp4 = os.path.join(d, 'phim'), os.path.join(d, 'phim.mp4')
-            for i, t in enumerate(p.xuong(kho, rong, cao, mau, lambda i: p.p if p.don else p.mo(i)).xuat(phim.nguyen_ven)): p.tin[i] = t
+            for i in range(len(p.ds)):      # làm tiếp: đoạn vẽ xong lần trước không dựng lại nên lấy số liệu đã cất
+                try:
+                    with open(os.path.join(kho, f'doan_{i}.json'), encoding='utf-8') as f: t = json.load(f)
+                    if i not in p.tin and 'phan_canh' in t: p.tin[i] = t
+                except (OSError, ValueError): pass
+            def mo(i):
+                if p.don: return p.p
+                q = p.mo(i); ghi_json(d, dict(p.phan_canh(), nhac=[])); bao(buoc='phan_canh'); return q      # app hiện dần các cú máy trong lúc vẽ
+            for i, t in enumerate(p.xuong(kho, rong, cao, mau, mo).xuat(phim.nguyen_ven)): p.tin[i] = t
             if not hasattr(p, 'p'): p.mo(len(p.ds) - 1)      # làm tiếp phim đã vẽ đủ hình: cần một đoạn để trộn tiếng
             ghi_json(d, dict(p.phan_canh(), nhac=[]))
             phim.ghep(kho, mp4[:-4] + '_tam.mp4', p.lam_tieng(d), sum(p.K) / 24); os.replace(mp4[:-4] + '_tam.mp4', mp4)
-        bao(buoc='xong', nhac_am=p.nhac_am, am_kho=p.am_kho())
+        bao(buoc='xong', nhac_am=p.nhac_am, am_kho=p.am_kho(), mat_hieu_ung=any(t.get('hu') for t in p.tin.values()))
     elif viec == 'nhanh':
         rong, cao, giay, ra = int(a[2]), int(a[3]), float(a[4]), os.path.abspath(a[5])
         os.makedirs(ra, exist_ok=True)

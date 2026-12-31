@@ -1,5 +1,5 @@
 // Kiểm tra và cài những thứ app cần: Node, Claude Code, Python 3.13, bpy cùng thư viện, ffmpeg, kiểu dựng hình.
-import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { spawn } from 'node:child_process';
 import { homedir } from 'node:os';
 import path from 'node:path';
@@ -7,6 +7,7 @@ import { fileURLToPath } from 'node:url';
 import { chay, heThong, hoi } from './tien_trinh.mjs';
 import { timClaude } from './claude.mjs';
 import { canTrong } from './o_dia.mjs';
+import { ghiBen } from './ben_vung.mjs';
 import { WEB3D, dsTrinhDuyet, tenTrinhDuyet, thuTrinhDuyet, timTrinhDuyet } from './ve_nhanh.mjs';
 
 export const APP = path.dirname(fileURLToPath(import.meta.url));
@@ -43,9 +44,8 @@ export function kieuVe() {
   if (['nhanh', 'ky'].includes(process.env.NTV_KIEU_VE)) return process.env.NTV_KIEU_VE;
   try { return JSON.parse(readFileSync(TEP_CAI_DAT, 'utf8')).kieu_ve === 'ky' ? 'ky' : 'nhanh'; } catch { return 'nhanh'; }
 }
-export function datKieuVe(k) {
-  mkdirSync(MOI_TRUONG, { recursive: true });
-  writeFileSync(`${TEP_CAI_DAT}.tam`, JSON.stringify({ kieu_ve: k })); renameSync(`${TEP_CAI_DAT}.tam`, TEP_CAI_DAT);
+export async function datKieuVe(k) {
+  mkdirSync(MOI_TRUONG, { recursive: true }); await ghiBen(TEP_CAI_DAT, JSON.stringify({ kieu_ve: k }));
 }
 /** Vì sao máy này không vẽ nhanh được; null khi đủ mọi thứ. */
 export function thieuNhanh() {
@@ -154,12 +154,12 @@ export async function kiemTra() {
     { ma: 'node', ten: 'Node.js', tot: Number(node.split('.')[0]) >= 18, chu: `Bản ${node}.` },
     claude,
     python ? { ma: 'python', ten: 'Python 3.13', tot: true, chu: python.ban === '3.13' ? 'Đã có trong bộ dựng hình.' : `Bản ${python.ban}.` }
-      : { ma: 'python', ten: 'Python 3.13', tot: false, tuCai: WIN, chu: 'Chưa có đúng bản 3.13. Bộ dựng hình chỉ chạy với bản này.', cachLam: { buoc: WIN ? 'Bấm Cài đặt để app tự cài bằng winget. Không được thì tải bản 3.13 tại python.org.' : 'Cài Python 3.13 từ python.org hoặc bằng lệnh dưới, rồi bấm Kiểm tra lại.', lenh: WIN ? 'winget install -e --id Python.Python.3.13' : 'sudo apt install python3.13 python3.13-venv', link: 'https://www.python.org/downloads/' } },
-    { ma: 'goi', ten: 'Bộ dựng hình Blender', tot: thieu.length === 0, tuCai: true, chu: thieu.length === 0 ? `Blender ${co.bpy} và các thư viện đã sẵn sàng.` : existsSync(py) ? `Còn thiếu: ${thieu.map((g) => g.split('==')[0]).join(', ')}. Bấm Cài đặt để tải thêm.` : 'Chưa cài. Bấm Cài đặt để tải, khoảng 250 đến 450 MB, chỉ một lần.' },
-    { ma: 'ffmpeg', ten: 'Ghép video (ffmpeg)', tot: !!ff, tuCai: true, chu: ff ? 'Đã sẵn sàng.' : 'Chưa có. Bấm Cài đặt để app tải bản dùng riêng.' },
+      : { ma: 'python', ten: 'Python 3.13', tot: false, tuCai: WIN, chu: 'Chưa có đúng bản 3.13. Bộ dựng hình chỉ chạy với bản này.', cachLam: { buoc: WIN ? 'Bấm Cài phần còn thiếu để app tự cài bằng winget. Không được thì tải bản 3.13 tại python.org.' : 'Cài Python 3.13 từ python.org hoặc bằng lệnh dưới, rồi bấm Kiểm tra lại.', lenh: WIN ? 'winget install -e --id Python.Python.3.13' : 'sudo apt install python3.13 python3.13-venv', link: 'https://www.python.org/downloads/' } },
+    { ma: 'goi', ten: 'Bộ dựng hình Blender', tot: thieu.length === 0, tuCai: true, chu: thieu.length === 0 ? `Blender ${co.bpy} và các thư viện đã sẵn sàng.` : existsSync(py) ? `Còn thiếu: ${thieu.map((g) => g.split('==')[0]).join(', ')}. Bấm Cài phần còn thiếu để tải thêm.` : 'Chưa cài. Bấm Cài phần còn thiếu để tải, khoảng 250 đến 450 MB, chỉ một lần.' },
+    { ma: 'ffmpeg', ten: 'Ghép video (ffmpeg)', tot: !!ff, tuCai: true, chu: ff ? 'Đã sẵn sàng.' : 'Chưa có. Bấm Cài phần còn thiếu để app tải bản dùng riêng.' },
     { ma: 'may_ve', ten: 'Kiểu vẽ', tot: true, chu: chuVe },
     thuMucGiong() ? { ma: 'giong', ten: 'Giọng đọc tiếng Việt', tot: true, chu: 'Đã sẵn sàng, đọc ngay trên máy này.' }
-      : { ma: 'giong', ten: 'Giọng đọc tiếng Việt', tot: false, tuCai: !!HE_GIONG, chu: HE_GIONG ? 'Chưa có, nhân vật chỉ mấp máy miệng. Bấm Cài đặt để tải, khoảng 85 MB. Không có vẫn làm phim được.' : 'Máy này chưa dùng được giọng đọc. Vẫn làm phim được, nhân vật chỉ mấp máy miệng.' },
+      : { ma: 'giong', ten: 'Giọng đọc tiếng Việt', tot: false, tuCai: !!HE_GIONG, chu: HE_GIONG ? 'Chưa có, nhân vật chỉ mấp máy miệng. Bấm Cài phần còn thiếu để tải, khoảng 85 MB. Không có vẫn làm phim được.' : 'Máy này chưa dùng được giọng đọc. Vẫn làm phim được, nhân vật chỉ mấp máy miệng.' },
   ];
   return { muc, san: muc.every((m) => m.tot || m.ma === 'giong'), may, kieu_ve: kieu, ve_nhanh: duocNhanh, card: duocNhanh ? nhanh.may : null, phan_mem: !!nhanh?.phan_mem, win: WIN };
 }
@@ -171,7 +171,7 @@ export async function caiDat(bao, giuViec) {
     return t.xong;
   };
   const loi = (chu, kq) => new Error(chu + (kq?.duoi?.length ? `\nChi tiết: ${kq.duoi.slice(-4).join(' | ')}` : kq?.loi ? `\nChi tiết: ${kq.loi}` : ''));
-  const py = pythonMoiTruong(), duCho = () => canTrong(3, MOI_TRUONG, 'cài bộ dựng hình', 'bấm Cài đặt lại');
+  const py = pythonMoiTruong(), duCho = () => canTrong(3, MOI_TRUONG, 'cài bộ dựng hình', 'bấm Cài phần còn thiếu lần nữa');
   if (!existsSync(py)) duCho();
   mkdirSync(MOI_TRUONG, { recursive: true });
   bao({ buoc: 'Tìm Python 3.13', phan: null });
@@ -181,9 +181,9 @@ export async function caiDat(bao, giuViec) {
       bao({ buoc: 'Đang cài Python 3.13 bằng winget', phan: null });
       const r = await goi('winget', ['install', '-e', '--id', 'Python.Python.3.13', '--scope', 'user', '--accept-source-agreements', '--accept-package-agreements', '--disable-interactivity']);
       p = await timPython();
-      if (!p) throw loi('Không tự cài được Python 3.13. Tải bản 3.13 tại python.org, cài xong bấm Cài đặt lại.', r);
+      if (!p) throw loi('Không tự cài được Python 3.13. Tải bản 3.13 tại python.org, cài xong bấm Cài phần còn thiếu lần nữa.', r);
     }
-    if (!p) throw new Error('Máy chưa có Python 3.13. Cài theo hướng dẫn ở mục Python 3.13 rồi bấm Cài đặt lại.');
+    if (!p) throw new Error('Máy chưa có Python 3.13. Cài theo hướng dẫn ở mục Python 3.13 rồi bấm Cài phần còn thiếu lần nữa.');
     bao({ buoc: 'Tạo thư mục riêng cho bộ dựng hình', phan: null });
     const r = await goi(p.lenh, [...p.truoc, '-m', 'venv', MOI_TRUONG]);
     if (r.ma !== 0) throw loi('Không tạo được môi trường Python.', r);
@@ -199,7 +199,7 @@ export async function caiDat(bao, giuViec) {
         else if (d.startsWith('Installing collected')) bao({ buoc: nhan, chu: 'Đã tải xong, đang giải nén vào máy', phan: null });
       },
     });
-    if (r.ma !== 0) throw loi('Tải thư viện không thành công. Kiểm tra mạng và dung lượng đĩa (cần khoảng 3 GB) rồi bấm Cài đặt lại.', r);
+    if (r.ma !== 0) throw loi('Tải thư viện không thành công. Kiểm tra mạng và dung lượng đĩa (cần khoảng 3 GB) rồi bấm Cài phần còn thiếu lần nữa.', r);
   };
   const duGoi = (await hoi(py, ['-c', KIEM_GOI], { env: envDung(), hanGiay: 60 })).ra, thieu = GOI.some((g) => { const [t, b] = g.split('=='); return !new RegExp(`^GOI ${t} ${b ?? '\\d'}`, 'm').test(duGoi); });
   if (thieu) duCho();
@@ -207,7 +207,7 @@ export async function caiDat(bao, giuViec) {
   if (thieu) await pip('Cài bộ dựng hình Blender', GOI);
   bao({ buoc: 'Mở thử bộ dựng hình', phan: null });
   const thu = await goi(py, ['-c', 'import bpy;print("BPY_DUOC")'], { env: envDung(), hanGiay: 180 });
-  if (thu.ma !== 0) throw loi(WIN ? 'Đã tải Blender nhưng không mở được. Thường do thiếu Microsoft Visual C++ Redistributable: tải tại https://aka.ms/vs/17/release/vc_redist.x64.exe, cài xong bấm Cài đặt lại.' : 'Đã tải Blender nhưng không mở được.', thu);
+  if (thu.ma !== 0) throw loi(WIN ? 'Đã tải Blender nhưng không mở được. Thường do thiếu Microsoft Visual C++ Redistributable: tải tại https://aka.ms/vs/17/release/vc_redist.x64.exe, cài xong bấm Cài phần còn thiếu lần nữa.' : 'Đã tải Blender nhưng không mở được.', thu);
   if (!(await coFfmpeg())) {
     bao({ buoc: 'Cài phần ghép video', phan: null });
     await pip('Cài phần ghép video', ['imageio-ffmpeg']);
@@ -225,7 +225,7 @@ export async function caiDat(bao, giuViec) {
   if (!thuMucGiong() && HE_GIONG) {
     bao({ buoc: 'Tải giọng đọc tiếng Việt', chu: 'Khoảng 85 MB.', phan: null });
     const r = await goi(py, [path.join(APP, 'tai_giong.py'), HE_GIONG, GIONG_TAI], { env: envDung(), hanGiay: 1800 });
-    if (r.ma !== 0 || !thuMucGiong()) throw loi('Chưa tải được giọng đọc tiếng Việt. App vẫn làm phim được, nhân vật chỉ mấp máy miệng. Kiểm tra mạng rồi bấm Cài đặt lại.', r);
+    if (r.ma !== 0 || !thuMucGiong()) throw loi('Chưa tải được giọng đọc tiếng Việt. App vẫn làm phim được, nhân vật chỉ mấp máy miệng. Kiểm tra mạng rồi bấm Cài phần còn thiếu lần nữa.', r);
   }
   bao({ buoc: 'Xong', phan: 1 });
 }

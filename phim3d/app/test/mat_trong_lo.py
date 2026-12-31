@@ -25,7 +25,7 @@ for ten in sys.argv[1:] or BANG:
     for i, cu in enumerate(BANG[ten]):
         for kieu in ('tron', 'sao'):
             p = phim.Phim('phong', giay=2); n = p.them(ten, s=40, lan=-1.6, toc_do=10); n.noi(.2, 'Xin chào'); p.may_theo(n, **cu); p.chuyen(0, kieu); p.chuyen(2, kieu); p.hoan_tat()
-            sc = bpy.context.scene; sc.render.resolution_x, sc.render.resolution_y = 1600, 900; mat = [o for o in n.mat.children_recursive if o.type == 'MESH' and ('_NHANCAU_' in o.name or o.name.split('.')[0].endswith(('_mat_T', '_mat_P')))]; assert len(mat) == 2, ten
+            sc = bpy.context.scene; sc.render.resolution_x, sc.render.resolution_y = 1600, 900; mat = [o for o in n.mat.children_recursive if o.type == 'MESH' and ('_NHANCAU_' in o.name or o.name.split('.')[0].endswith(('_mat_T', '_mat_P')) and '_dom_mat_' not in o.name)]; assert len(mat) == 2, ten
             for ben, giu in (('mo', lambda f: 1-f/N), ('khep', lambda f: (f-48+N+1)/N)):
                 N = round(C.KIEU[kieu][0]*24); le, r = [], []
                 for f in range(48):

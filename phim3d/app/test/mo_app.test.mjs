@@ -171,6 +171,12 @@ test('lấy phim bản cũ qua app: chép đủ, bản cũ nguyên vẹn, hiện
   srv.xuong.xoa('nv_abc123'); srv.xuong.ds.set('nv_zzzzzz', { ma: 'nv_zzzzzz', nhom: 'nhan_vat', loai: 'thu', ten: 'gấu mật' }); await lay(srv.tro.banCu, d); assert.equal(srv.xuong.lay('nv_abc123').ten, 'Gấu Mật (bản cũ)', 'trùng tên thì thêm chữ, không lẫn hai món');
 });
 
+test('logo của bản cũ theo sang, không ghi đè logo của bản này', async () => {
+  const d = banCu('Phim cũ có logo'), T2 = process.env.NTV_TU_TAO; writeFileSync(path.join(d, 'tu_tao', 'logo.png'), 'logo cũ'); writeFileSync(path.join(d, 'tu_tao', 'logo.json'), '{"goc":"trai"}');
+  const k = await lapKeHoach(d); assert.ok(k.muc.some((m) => m.loai === 'logo')); const tt = await lay(srv.tro.banCu, d); assert.match(tt.chu, /logo của bạn/); assert.equal(readFileSync(path.join(T2, 'logo.png'), 'utf8'), 'logo cũ'); assert.equal(readFileSync(path.join(T2, 'logo.json'), 'utf8'), '{"goc":"trai"}');
+  writeFileSync(path.join(T2, 'logo.png'), 'logo mới'); assert.ok(!(await lapKeHoach(d)).muc.some((m) => m.loai === 'logo')); for (const f of ['logo.png', 'logo.json']) rmSync(path.join(T2, f));
+});
+
 test('kho âm của bản cũ hiện ngay, không phải mở lại app', async () => {
   const d = banCu('Phim cũ có kho âm'), k = path.join(d, 'kho_am', 'am_abc123'), n = 48000 * 4, b = Buffer.alloc(44 + n); mkdirSync(k, { recursive: true });
   b.write('RIFF', 0); b.writeUInt32LE(36 + n, 4); b.write('WAVEfmt ', 8); b.writeUInt32LE(16, 16); b.writeUInt16LE(1, 20); b.writeUInt16LE(2, 22); b.writeUInt32LE(48000, 24); b.writeUInt32LE(192000, 28); b.writeUInt16LE(4, 32); b.writeUInt16LE(16, 34); b.write('data', 36); b.writeUInt32LE(n, 40);

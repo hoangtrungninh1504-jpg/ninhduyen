@@ -299,7 +299,7 @@ export class KhoTaiNguyen {
   chayDoVat(ts, th) {
     const r = this.mayDung.then(() => this.voiTam(async (tam) => { // tệp tạm của Blender nằm trong tam, nên bị dừng ngang vẫn dọn sạch
       const tinHieu = this.gopDung(th); if (tinHieu?.aborted) throw DA_DUNG();
-      if (!existsSync(pythonMoiTruong())) throw new SaiYeuCau('Bộ dựng hình chưa được cài. Mở mục Cài đặt rồi bấm Cài đặt.');
+      if (!existsSync(pythonMoiTruong())) throw new SaiYeuCau('Bộ dựng hình chưa được cài. Mở mục Cài đặt rồi bấm Cài phần còn thiếu.');
       let loi = null, tin = {};
       const k = await chay(pythonMoiTruong(), [path.join(PHIM3D, 'nguon', 'do_vat.py'), ...ts], { cwd: this.goc, env: { ...envDung(), TMPDIR: tam, TEMP: tam, TMP: tam }, hanGiay: 600, tinHieu, dong: (s) => { if (s.startsWith('@@NTV ')) try { const e = JSON.parse(s.slice(6)); loi = e.loi ?? loi; tin = e.tin ?? tin; } catch { /* dòng nhật ký */ } } }).xong;
       if (tinHieu?.aborted) throw DA_DUNG();
@@ -396,7 +396,7 @@ export class KhoTaiNguyen {
     const r = await chay(timFfmpeg(), thamSoAnh(kieu, vao, ra, canh), { env: envDung(), hanGiay: 60, tinHieu }).xong, noi = r.duoi.join(' ');
     if (tinHieu?.aborted) throw DA_DUNG();
     if (/no space left/i.test(noi)) throw HET_DIA();
-    if (r.loi) { console.error('Không chạy được ffmpeg:', r.loi); throw new SaiYeuCau('App chưa có phần đọc ảnh. Mở mục Cài đặt rồi bấm Cài đặt.'); }
+    if (r.loi) { console.error('Không chạy được ffmpeg:', r.loi); throw new SaiYeuCau('App chưa có phần đọc ảnh. Mở mục Cài đặt rồi bấm Cài phần còn thiếu.'); }
     const k = r.ma === 0 ? coPng(ra) : null; if (!k) { console.error('Không đọc được ảnh:', noi.slice(0, 400)); throw new SaiYeuCau('Ảnh này bị hỏng hoặc quá lớn. Hãy dùng ảnh khác.'); }
     return k;
   }

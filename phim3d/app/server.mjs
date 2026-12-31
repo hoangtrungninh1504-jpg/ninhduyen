@@ -165,7 +165,7 @@ export function taoServer({ hang = new HangDoi(), xuong = new Xuong(), am = new 
       if (url === '/api/kiem-tra') { thuLai().catch(() => {}).then(kiem); return json(null, 202); }
       if (url === '/api/kieu-ve') {
         if (!['nhanh', 'ky'].includes(d.kieu)) return json({ loi: 'Kiểu vẽ không hợp lệ' }, 400);
-        datKieuVe(d.kieu); await kiem(); return json(null);
+        await datKieuVe(d.kieu); await kiem(); return json(null);
       }
       if ((m = /^\/api\/claude\/(cai|dang-nhap)$/.exec(url))) {
         try { await moClaude(m[1]); } catch (e) { return json({ loi: e.message }, 409); }

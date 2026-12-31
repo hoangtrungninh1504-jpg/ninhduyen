@@ -132,12 +132,13 @@ const PHIM_THU = { prompt: 'Hổ Vằn Lửa lái xe chạy trên đường rừ
 /* Thẻ tùy chọn */
 const TEN5 = { nv: 'Nhân vật', bc: 'Bối cảnh', am: 'Lời thoại, âm thanh', kh: 'Khung hình, độ dài', ph: 'Phong cách' };
 const nhapHoa = { nhap: 'Nháp' };
+const tenChon = (kho, ma, dau) => { const t = kho?.[ma]?.ten ?? kho?.[ma]; return t ? `${dau} ${t.toLowerCase()}` : ''; };
 const chuThe = {
   nv: () => (S.nv.length ? S.nv.map((n) => (n.cuoi ? `${layNV(n.cuoi).ten} trên ${layNV(n.ten).ten}` : layNV(n.ten).ten)).join(', ') : 'Claude chọn giúp'),
   bc: () => (S.bc.length ? (S.bc.length > 1 ? `${S.bc.length} nơi: ` : '') + S.bc.map((m) => layBC(m)?.ten).join(', ') : 'Claude chọn giúp') + (S.tn.length ? `, ${S.tn.length} món thêm` : ''),
   am: () => `${S.thoai.length ? `${S.thoai.length} câu thoại` : 'Claude viết lời'}${S.am.length ? `, ${S.am.length} âm trong kho` : S.tu_dong ? ', có tiếng' : ''}`,
   kh: () => `${{ ngang: 'Ngang', doc: 'Dọc', vuong: 'Vuông' }[S.ti_le]}, ${S.dai} giây, ${nhapHoa[S.chat_luong] ?? KHO.chat_luong[S.chat_luong].ten}`,
-  ph: () => [`Hiệu ứng ${KHO.hieu_ung[S.hieu_ung].ten.toLowerCase()}`, KHO.logo && (KHO.logo.goc !== 'khong' || KHO.logo.mo_dau || KHO.logo.ket) ? 'có logo' : 'không logo'].join(', '),
+  ph: () => [`Hiệu ứng ${KHO.hieu_ung[S.hieu_ung].ten.toLowerCase()}`, S.chuyen_canh !== 'tu_chon' && tenChon(KHO.chuyen_canh, S.chuyen_canh, 'chuyển cảnh'), S.kieu_quay !== 'tu_dong' && tenChon(KHO.kieu_quay, S.kieu_quay, 'quay'), KHO.logo && (KHO.logo.goc !== 'khong' || KHO.logo.mo_dau || KHO.logo.ket) ? 'có logo' : 'không logo'].filter(Boolean).join(', '),
 };
 const hinhThe = {
   nv: () => el('span', { class: 'hinh h-nv' }, (S.nv.length ? S.nv.flatMap((n) => [n.cuoi, n.ten]).filter(Boolean) : DOI_MAU).slice(0, 3).map((m) => el('img', { src: layNV(m).hinh ?? HINH_DU, alt: '' }))),
@@ -176,7 +177,7 @@ function moTheTo(k) {
 /** Đưa một món của kho vào phim đang kể. Trả về false khi phim đã đủ chỗ. */
 export function duaVao(x, muc = x.muc) {
   if (muc === 'nhan_vat') { if (S.nv.some((n) => n.ten === x.ma || n.cuoi === x.ma)) return true; if (S.nv.length >= KHO.nhieu_nhat) { bao('Phim đã đủ nhân vật. Bỏ bớt ở trang Làm phim trước.', { xau: true }); return false; } S.nv.push({ ten: x.ma, cuoi: null }); }
-  else if (muc === 'boi_canh') S.bc = [x.ma, ...S.bc.filter((m) => m !== x.ma)].slice(0, nhieuBC());
+  else if (muc === 'boi_canh') { if (S.bc.includes(x.ma)) return true; if (nhieuBC() === 1) S.bc = [x.ma]; else if (S.bc.length >= nhieuBC()) { bao(`Mỗi phim tối đa ${nhieuBC()} nơi. Bỏ bớt ở trang Làm phim trước.`, { xau: true }); return false; } else S.bc.push(x.ma); }
   else { const k = muc === 'am_thanh' ? 'am' : 'tn'; if (!S[k].includes(x.ma)) S[k].push(x.ma); }
   return true;
 }

@@ -97,7 +97,7 @@ def tim_ffmpeg():
     f = os.path.abspath(f) if f and os.path.isfile(f) else shutil.which('ffmpeg')
     if not f:
         try: import imageio_ffmpeg; f = imageio_ffmpeg.get_ffmpeg_exe()
-        except Exception: raise RuntimeError('không tìm thấy ffmpeg, hãy bấm Cài đặt trong app')
+        except Exception: raise RuntimeError('không tìm thấy ffmpeg, hãy mở Cài đặt trong app rồi bấm Cài phần còn thiếu')
     return f
 
 
@@ -316,7 +316,7 @@ MAY_CHON = dict(dong_co=None, dong_co_to='xe_to', xe_may='xe_may')      # tên �
 
 def _am_thanh():
     try: import am_thanh
-    except ImportError as e: raise RuntimeError(f'thiếu bộ tạo âm thanh ({e}), hãy bấm Cài đặt trong app')
+    except ImportError as e: raise RuntimeError(f'thiếu bộ tạo âm thanh ({e}), hãy mở Cài đặt trong app rồi bấm Cài phần còn thiếu')
     return am_thanh
 
 
@@ -528,7 +528,7 @@ class _AmThanh:
             if s._tu['vut'] and 'vut_qua' in CO:
                 for f in range(4, len(d)-4):       # gần máy nhất, trong cùng một cú máy, và đang lướt qua chứ không chạy cùng máy
                     if d[f] < 10 and d[f] == d[f-4:f+5].min() and d[f] < d[f-4] and d[f] < d[f+4] and may[f-4][0] == may[f+4][0] and max(-g[f-4:f+1].min(), g[f:f+5].max()) > 5 and not gan('vut', f/KHUNG_GIAY):
-                        ra.append(dict(kieu='am', ten='vut_qua', t=f/KHUNG_GIAY, den=s.giay, to=float(min(1., .35+v[f]*.03)), toc=1., lap=False, dinh=True, nv=nv)); break
+                        ra.append(dict(kieu='am', ten='vut_qua', t=f/KHUNG_GIAY, den=s.giay, to=float(min(1., .35+v[f]*.03)), toc=1., lap=False, dinh=True, mo=True, nv=nv)); break
         return ra
 
     def lam_tieng(s, thu_muc=None, kh=0):
@@ -857,7 +857,8 @@ def gop_ke_hoach(ds):
             l = {**l, 't': l['t']+dau/KHUNG_GIAY}
             if l.get('den') is not None: l['den'] += dau/KHUNG_GIAY
             if l.get('ten') in doi: l['ten'] = doi[l['ten']]
-            if l['kieu'] == 'nhac' and l.get('mo'): l['den'] = next((ds[j][0] for j in co_nhac if j > i), tong)/KHUNG_GIAY      # nhạc không hẹn giờ tắt thì chạy tiếp tới khi đoạn khác đổi nhạc
+            if l['kieu'] == 'nhac' and l.get('mo'): l['den'] = next((ds[j][0]/KHUNG_GIAY+min(x['t'] for x in ds[j][2]['lop'] if x['kieu'] == 'nhac') for j in co_nhac if j > i), tong/KHUNG_GIAY)      # nhạc không hẹn giờ tắt thì chạy tiếp tới khi đoạn khác đổi nhạc
+            if l['kieu'] == 'am' and l.get('mo'): l['den'] = tong/KHUNG_GIAY      # tiếng kêu một lần thì kêu hết tệp, không đứt ở ranh giới đoạn
             for k in ('g', 'p', 'v', 'r'):
                 if k in l: l[k] = [l[k][0]]*dau+l[k]
             lop.append(l)

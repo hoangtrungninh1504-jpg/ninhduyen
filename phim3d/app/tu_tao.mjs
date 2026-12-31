@@ -131,7 +131,7 @@ export class Xuong {
   }
 
   async veAnh(tam, anh, th, raTrong) {
-    if (!existsSync(pythonMoiTruong())) throw new SaiYeuCau('Bộ dựng hình chưa được cài. Mở mục Cài đặt rồi bấm Cài đặt.');
+    if (!existsSync(pythonMoiTruong())) throw new SaiYeuCau('Bộ dựng hình chưa được cài. Mở mục Cài đặt rồi bấm Cài phần còn thiếu.');
     const canh = path.join(tam, 'canh.py'), chayPy = (l, t, c) => chay(l, t, { ...c, tinHieu: th }).xong;
     if (coNhanh()) {
       try {
