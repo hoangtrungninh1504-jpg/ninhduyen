@@ -188,6 +188,6 @@ test('giữ máy thức: mở khi vẽ, thôi khi xong, tự thôi khi app chế
   pid = Number(await new Promise((r) => con.stdout.once('data', (b) => r(b.toString())))); assert.ok(song(pid)); await new Promise((r) => setTimeout(r, 400)); assert.ok(song(pid), 'còn giữ khi app sống'); con.kill('SIGKILL'); await cho(() => !song(pid), 'tự thôi khi app chết');
   if (!WIN) return;
   // Hỏi thẳng Windows: danh sách chương trình đang giữ máy thức phải có python khi đang vẽ (lệnh này cần quyền quản trị, máy CI có).
-  const xem = async () => { const r = await hoi(path.join(process.env.SystemRoot, 'System32', 'powercfg.exe'), ['/requests']); return r.ma === 0 ? r.ra : null; }, truoc = await xem(); if (truoc === null) return;
-  await giuThuc(() => cho(async () => /python/i.test(await xem()), 'Windows ghi nhận'), { python: py }); await cho(async () => !/python/i.test(await xem()), 'Windows thôi ghi nhận');
+  const xem = async () => { const r = await hoi(path.join(process.env.SystemRoot, 'System32', 'powercfg.exe'), ['/requests']); return r.ma === 0 ? r.ra : null; }, truoc = await xem(); if (truoc === null) return t.diagnostic('POWERCFG: thiếu quyền quản trị, chưa hỏi được Windows');
+  await giuThuc(() => cho(async () => /python/i.test(await xem()), 'Windows ghi nhận'), { python: py }); await cho(async () => !/python/i.test(await xem()), 'Windows thôi ghi nhận'); t.diagnostic('POWERCFG: Windows ghi nhận python giữ máy thức rồi thôi');
 });
