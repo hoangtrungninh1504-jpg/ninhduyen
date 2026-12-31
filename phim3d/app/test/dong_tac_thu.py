@@ -78,6 +78,17 @@ for f, chu in ((lambda: d.lay('nhay lenn'), 'nhay len'), (lambda: d.lam('x', [(0
     except ValueError as e:
         dung(chu in str(e), f'câu báo khó hiểu: {e}')
 
+# 6b. Chống tay lộn ngược giữ đúng góc; treo giữa trời thì báo; tên khớp, nút mặt sai thì báo; chữ tính từ chỗ thân đang tới
+x = d.lam('chống', dai=2, tho=False, nhip=[(0, dict(tay='đất, sau 0.2', xoay=(180, 0, 0), chan='duỗi'))]); dung(abs(abs(x['moc'][5][1]['hong'][0]) - 180) < 3, f"chống tay bị đổi góc: {x['moc'][5][1]['hong']}")
+x = d.lam('lơ lửng', dai=2, nhip=[(0, dict(xoay=(180, 0, 0), hong='cao 0.8', chan='duỗi'))]); dung(any(q['loai'] == 'lơ lửng' for q in d.kiem(x)), 'không báo treo giữa trời')
+for k in (dict(khop={'zzz': (1, 0, 0)}), dict(mat={'zzz': 1})):
+    try:
+        d.lam('x', [(0, k)]); loi.append(f'không báo tên sai {k}')
+    except ValueError:
+        pass
+x = d.lam('đi chữ', lap=True, dai=4, di=(0, .8), nhip=[(0, dict(chan_T='bước trước', chan_P='bước sau')), (2, dict(chan_P='bước trước', chan_T='bước sau'))])
+z = [h[2] for _, _, h in x['moc']]; dung(max(z) - min(z) < .12 and not d.kiem(x), 'đi viết bằng chữ bị sụp nửa vòng sau')
+
 # 7. Mọi chữ ghi trong hướng dẫn đều dùng được, ví dụ đầu tệp chạy được
 H = d.__doc__
 def chu(tu, toi): return [q.strip() for q in H.split(tu, 1)[1].split(toi, 1)[0].replace(';', ',').replace('hoặc', '').replace('\n', ' ').split(',')]
