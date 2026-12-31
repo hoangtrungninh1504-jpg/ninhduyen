@@ -144,7 +144,7 @@ Video 190 giây, mức vừa: 97 giây, đỉnh bộ nhớ 1,8 GB. Nên để `v
 44 bản nhạc tự soạn (11 không khí, 4 tốc độ): 30 bản đúng BPM, 14 bản đo ra gấp đôi hoặc một nửa, không bản nào sai kiểu khác. Bản 70 nhịp hay bị đếm thành 140; hai cách đếm này đều hợp với bài. Khi đúng BPM, 98% nhịp trúng trong 0,07 giây. Riêng ở 170 nhịp, đã gặp một bản sai hẳn (đo ra 113).
 
 ### Tiếng động
-- 9 đoạn thu thật (mèo, chó, còi hú, lợn, trẻ khóc, cười, búng tay, nước, huýt sáo): nhận đúng loại và giây gần đúng 6 đoạn khi không nhạc; khi có nhạc đè lên cũng 6 đoạn, còi hú và huýt sáo báo trễ khoảng 1 giây. Cười và búng tay chưa nhận ra.
+- 9 đoạn thu thật (mèo, chó, còi hú, lợn, trẻ khóc, cười, búng tay, nước, huýt sáo): nhận đúng loại 7 đoạn, có nhạc đè lên hay không cũng vậy. Phần lớn lệch dưới 0,1 giây; tiếng huýt sáo báo trễ hơn 1 giây, khi có nhạc thì còi hú và trẻ khóc cũng trễ 0,5 tới 0,8 giây. Cười và búng tay chưa nhận ra.
 - Tiếng hoạt hình tự dựng (bôing, còi vui, nổ kiểu hoạt hình): phần lớn chỉ báo `khong_ro` hoặc bỏ sót, vì bộ nhận học từ tiếng thật.
 - Thỉnh thoảng báo thừa: 1 tiếng ếch trong video 3 người.
 
