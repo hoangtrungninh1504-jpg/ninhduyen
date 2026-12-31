@@ -1,3 +1,5 @@
 node_modules/
 data/
 bin/
+__pycache__/
+phim3d/phim/
