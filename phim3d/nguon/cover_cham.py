@@ -1,11 +1,11 @@
 """Chấm phim cover: so với video mẫu và soi lỗi hoạt ảnh trong phim ra.
 
-    python cover_cham.py <phim cover> <thư mục ra> [--mau <video mẫu>] [--hinh_mau <hinh.json của video mẫu>] [--phan nhip_cat,may,...] [--khong_chu]
+    python cover_cham.py <phim cover> <thư mục ra> [--mau <video mẫu>] [--hinh_mau <hinh.json của video mẫu>] [--phan nhip_cat,may_quay,...] [--khong_chu]
         -> bang_diem.json
 
 Không có --mau thì chỉ soi lỗi hoạt ảnh. Dòng bắt đầu bằng @@NTV là JSON cho app đọc. Cách chấm: COVER_HINH.md.
 """
-import argparse, json, math, os, shutil, subprocess, sys, tempfile, time
+import argparse, json, math, os, re, shutil, subprocess, sys, tempfile, time
 import numpy as np
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -63,13 +63,14 @@ def soi_loi(sl, cu, chop=()):
     from scipy import ndimage as nd
     n, fps, k1, B = sl.n, sl.fps, np.array(sl.k1), sl.B; ra = []; sach = np.zeros(n, bool)
     for c in cu: sach[c['s0']+1:c['s1']] = True      # khung t được soi khi cả t và t-1 nằm trong cùng một cú
-    gio = lambda f: round(f/fps, 3); dung = (k1[:, 0] < 14) & (k1[:, 1] < .0015) & (k1[:, 2] < .65); dung[0] = False; dong = k1[:, 2]
+    gio = lambda f: round(f/fps, 3); lui = sl.dau; G = lambda f: g(f/fps+lui);      # tính trong bằng giờ kể từ hình đầu, cuối cùng mới cộng phần hình vào muộn
+    dung = (k1[:, 0] < 14) & (k1[:, 1] < .0015) & (k1[:, 2] < .65); dung[0] = False; dong = k1[:, 2]
     cho = lambda y, x: ('trên' if y < .34 else 'dưới' if y > .66 else 'giữa')+(' bên trái' if x < .34 else ' bên phải' if x > .66 else '')
     # đứng hình và khung giật
     che = np.zeros(n+1, bool)
     for a, b in _doan(dung & sach):
         l = b-a+1; q = [dong[t] for t in [*range(max(1, a-6), a), *range(b+1, min(n, b+7))] if sach[t] and not dung[t]]; chay = float(np.median(q)) if len(q) > 2 else 0
-        if l/fps >= .4 and np.abs(B[a-1].astype(int)-B[b]).max() < 8: ra.append(dict(loai='dung_hinh', tu=gio(a-1), den=gio(b+1), nang=min(1., l/fps/1.5), cau=f'Giây {g(a/fps)} đến {g((b+1)/fps)}: hình đứng im {g(l/fps)} giây.')); che[max(0, a-1):b+2] = True
+        if l/fps >= .4 and np.abs(B[a-1].astype(int)-B[b]).max() < 8: ra.append(dict(loai='dung_hinh', tu=gio(a-1), den=gio(b+1), nang=min(1., l/fps/1.5), cau=f'Giây {G(a)} đến {G(b+1)}: hình đứng im {g(l/fps)} giây.')); che[max(0, a-1):b+2] = True
         elif chay > .8 and l <= .4*fps and dong[a:b+1].mean() < .35*chay: ra.append(dict(loai='giat', tu=gio(a), den=gio(b+1), nang=min(1., .3+chay/8), khung=[int(a), int(b)])); che[max(0, a-1):b+2] = True
     # phim 12 hình vẽ trên 24: giật đều cả cú là cố ý, gộp thành một câu
     gi = [r for r in ra if r['loai'] == 'giat']
@@ -77,19 +78,22 @@ def soi_loi(sl, cu, chop=()):
         q = [r for r in gi if c['f0']/fps <= r['tu'] < c['f1']/fps]; L = max(1, c['s1']-c['s0'])
         if len(q) > .28*L:
             for r in q: ra.remove(r)
-            ra.append(dict(loai='it_khung', tu=gio(c['f0']), den=gio(c['f1']), nang=.4, cau=f'Giây {g(c["f0"]/fps)} đến {g(c["f1"]/fps)}: cứ vài khung lại lặp một khung, chuyển động chỉ còn khoảng {round(fps*(1-sum(r["khung"][1]-r["khung"][0]+1 for r in q)/L))} hình mỗi giây.'))
+            ra.append(dict(loai='it_khung', tu=gio(c['f0']), den=gio(c['f1']), nang=.4, cau=f'Giây {G(c["f0"])} đến {G(c["f1"])}: cứ vài khung lại lặp một khung, chuyển động chỉ còn khoảng {round(fps*(1-sum(r["khung"][1]-r["khung"][0]+1 for r in q)/L))} hình mỗi giây.'))
         elif q:
             nhom = []
             for r in q:
                 if nhom and r['tu']-nhom[-1][-1]['den'] < .5: nhom[-1].append(r)
                 else: nhom.append([r])
             for m in nhom:
-                m[0]['cau'] = f'Giây {g(m[0]["tu"])}: hình khựng {"một nhịp" if len(m) == 1 else f"{len(m)} lần liền"} giữa lúc đang chuyển động.'; m[0]['den'] = m[-1]['den']; m[0]['lan'] = len(m)
+                m[0]['cau'] = f'Giây {g(m[0]["tu"]+lui)}: hình khựng {"một nhịp" if len(m) == 1 else f"{len(m)} lần liền"} giữa lúc đang chuyển động.'; m[0]['den'] = m[-1]['den']; m[0]['lan'] = len(m)
                 for r in m[1:]: ra.remove(r)
-    # hình trống
-    for a, b in _doan((sl.do[:, 2] < 4) & sach):
-        dai = (b-a+1)/fps > .25
-        if dai or sl.do[a:b+1, 1].max() < 40: ra.append(dict(loai='hinh_trong', tu=gio(a), den=gio(b+1), nang=1., cau=f'Giây {g(a/fps)} đến {g((b+1)/fps)}: hình chỉ có một màu trơn.' if dai else f'Giây {g(a/fps)}: lẫn {b-a+1} khung đen.')); che[max(0, a-1):b+2] = True
+    # hình trống: giữa cú thì ngắn mấy cũng lạ; ở chỗ chuyển cảnh, mở phim, kết phim thì chỉ lạ khi kéo dài
+    for a, b in _doan(sl.do[:, 2] < 4):
+        l = (b-a+1)/fps
+        if l > (.25 if sach[a:b+1].all() else 1.5): cau = f'Giây {G(a)} đến {G(b+1)}: hình chỉ có một màu trơn.'
+        elif sach[a:b+1].all() and sl.do[a:b+1, 1].max() < 40: cau = f'Giây {G(a)}: lẫn {b-a+1} khung đen.'
+        else: continue
+        ra = [r for r in ra if not (r['loai'] == 'dung_hinh' and r['tu'] >= gio(a)-.1 and r['den'] <= gio(b+1)+.1)]; ra.append(dict(loai='hinh_trong', tu=gio(a), den=gio(b+1), nang=1., cau=cau)); che[max(0, a-1):b+2] = True
     # cả hình khựng rồi phóng: máy quay đi không đều
     for c in cu:
         a, b = c['s0']+1, c['s1']
@@ -98,7 +102,7 @@ def soi_loi(sl, cu, chop=()):
         for t in range(3, len(v)-3):
             q = np.r_[v[t-3:t], v[t+1:t+4]]; ve = v[t+1] > .5*v[t] and np.hypot(*(sl.P[a+t, :2]+sl.P[a+t+1, :2])) < .3*v[t]      # giật đi rồi về
             if not ok[[t-3, t-2, t-1, t+3]].all() or min(sl.do[a+t, 0], sl.do[a+t+1, 0]) < .55 or che[a+t] or v[t] < .03 or v[t] < 3.2*np.sort(q)[-2 if ve else -1] or (ra and ra[-1]['loai'] == 'may_giat' and a+t-ra[-1]['den']*fps < 3): continue
-            ra.append(dict(loai='may_giat', tu=gio(a+t-1), den=gio(a+t), nang=min(1., .4+v[t]*4), cau=f'Giây {g((a+t)/fps)}: máy quay giật mạnh một cái.'))
+            ra.append(dict(loai='may_giat', tu=gio(a+t-1), den=gio(a+t), nang=min(1., .4+v[t]*4), cau=f'Giây {G(a+t)}: máy quay giật mạnh một cái.'))
     # nhấp nháy: một vùng đổi rồi trở lại ngay khung sau; nhảy chỗ: một vùng đổi hẳn trong đúng một khung mà trước sau đều êm
     r_may = {round(r['den']*fps) for r in ra if r['loai'] == 'may_giat'}; nhay = np.zeros(n, np.float32); o_nhay = {}; nhac = []
     for c in cu:
@@ -129,15 +133,15 @@ def soi_loi(sl, cu, chop=()):
         while j+1 < len(ds) and ds[j+1]-ds[j] <= .35*fps: j += 1
         a, b = int(ds[i]), int(ds[j]); to = float(nhay[a:b+1].max()); y, x = o_nhay[int(a+nhay[a:b+1].argmax())]; i = j+1
         if any(abs(a-q) <= 2 for q in chop) and to > .5: continue      # chớp sáng cả hình: cố ý
-        ra.append(dict(loai='nhap_nhay', tu=gio(a), den=gio(b+1), nang=min(1., .3+2*to+.05*(b-a)), lan=int((nhay[a:b+1] > 0).sum()), cho=[round(float(x), 2), round(float(y), 2)], cau=f'Giây {g(a/fps)}{f" đến {g((b+1)/fps)}" if b-a > 3 else ""}: {"cả hình" if to > .5 else "phần "+cho(y, x)+" của hình"} nhấp nháy{" liên tục" if b-a > 3 else ""}.'))
+        ra.append(dict(loai='nhap_nhay', tu=gio(a), den=gio(b+1), nang=min(1., .3+2*to+.05*(b-a)), lan=int((nhay[a:b+1] > 0).sum()), cho=[round(float(x), 2), round(float(y), 2)], cau=f'Giây {G(a)}{f" đến {G(b+1)}" if b-a > 3 else ""}: {"cả hình" if to > .5 else "phần "+cho(y, x)+" của hình"} nhấp nháy{" liên tục" if b-a > 3 else ""}.'))
     truoc = -99
     for f, q, I, K in nhac:
         if f-truoc < 3 or nhay[max(0, f-3):f+4].any(): continue
         tot = _doi_cho(I, K, q)
         if tot is None: continue
         truoc = f; _, dy, dx, (y, x) = tot; H_, W_ = I.shape[:2]
-        ra.append(dict(loai='nhay_cho', tu=gio(f-1), den=gio(f), nang=min(1., .4+math.hypot(dy, dx)/16), cho=[round(float(x)/W_, 2), round(float(y)/H_, 2)], doi=[round(dx/W_, 3), round(-dy/H_, 3)], cau=f'Giây {g(f/fps)}: nhân vật hoặc đồ vật ở phần {cho(y/H_, x/W_)} của hình nhảy bật sang chỗ khác trong một khung.'))
-    for r in ra: r.pop('khung', None); r['nang'] = round(r['nang'], 2)
+        ra.append(dict(loai='nhay_cho', tu=gio(f-1), den=gio(f), nang=min(1., .4+math.hypot(dy, dx)/16), cho=[round(float(x)/W_, 2), round(float(y)/H_, 2)], doi=[round(dx/W_, 3), round(-dy/H_, 3)], cau=f'Giây {G(f)}: nhân vật hoặc đồ vật ở phần {cho(y/H_, x/W_)} của hình nhảy bật sang chỗ khác trong một khung.'))
+    for r in ra: r.pop('khung', None); r['tu'], r['den'] = round(float(r['tu']+lui), 3), round(float(r['den']+lui), 3); r['nang'] = round(r['nang'], 2)
     return sorted(ra, key=lambda r: r['tu'])
 
 
@@ -145,7 +149,7 @@ def soi_loi(sl, cu, chop=()):
 def nhip_tieng(tep, tt):
     """Các lúc có tiếng gõ, tiếng đập (giây) và đường mạnh yếu 100 mẫu một giây. Đọc từng khúc nên phim dài không đầy bộ nhớ."""
     if not tt['co_tieng']: return None
-    c = subprocess.Popen([H.tim_ffmpeg(), '-v', 'error', *H.dau_vao(tep, tt['loai'])[1:], '-map', '0:a:0', '-af', 'aresample=16000:async=1:first_pts=0', '-ac', '1', '-f', 's16le', '-'], stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, stdin=subprocess.DEVNULL, **H._an())
+    c = subprocess.Popen([H.tim_ffmpeg(), '-v', 'error', *H.dau_vao(tep, tt['loai'])[1:], '-map', '0:a:0', '-af', 'aresample=16000:async=1:first_pts=0', '-ac', '1', '-f', 's16le', '-'], stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, stdin=subprocess.DEVNULL, **H._an()); hen = H._hen_giet(c, 900)
     N, B = 512, 160; du = np.zeros(N-B, np.float32); cu = None; dong, to = [], []; cua = np.hanning(N).astype(np.float32)
     while True:
         b = c.stdout.read(B*2*3000)
@@ -154,7 +158,7 @@ def nhip_tieng(tep, tt):
         if not len(x): break
         y = np.concatenate([du, x]); du = y[-(N-B):]; i = np.arange(N)[None]+np.arange(len(x)//B)[:, None]*B; S = np.log1p(60*np.abs(np.fft.rfft(y[i]*cua, axis=1))).astype(np.float32); T = np.concatenate([S[:1] if cu is None else cu, S]); cu = S[-1:]
         dong.append(np.maximum(0, np.diff(T, axis=0)).mean(1)); to.append(np.sqrt((x.reshape(-1, B)**2).mean(1)))
-    c.stdout.close(); c.wait()
+    c.stdout.close(); c.wait(); hen.cancel()
     if not dong: return None
     d, to = np.concatenate(dong), np.concatenate(to)
     if to.max() < 1e-3: return dict(go=np.zeros(0), dong=d*0, to=to)
@@ -166,8 +170,34 @@ def so_tieng(a, b):
     """a: mẫu, b: cover. Tiếng gõ của mẫu có tiếng gõ cover cách tối đa 0,08 giây không; hai đường nhịp lệch nhau bao nhiêu."""
     n = min(len(a['dong']), len(b['dong'])); x, y = a['dong'][:n]-a['dong'][:n].mean(), b['dong'][:n]-b['dong'][:n].mean(); m = 1 << math.ceil(math.log2(2*n+1)); c = np.fft.irfft(np.fft.rfft(y, m)*np.conj(np.fft.rfft(x, m)), m); L = min(100, n-1); v = np.r_[c[-L:], c[:L+1]]/(np.linalg.norm(x)*np.linalg.norm(y)+1e-9); lech = (int(v.argmax())-L)/100
     ga, gb = a['go'], b['go']
-    if not len(ga) or not len(gb): return dict(diem=100. if len(ga) == len(gb) else 0., lech=0., khop=0., sot=[])
+    if not len(gb): return dict(diem=100. if len(ga) == len(gb) else 0., lech=0., khop=0., sot=[])
     k = lambda u, w: np.array([np.abs(w-t).min() for t in u]); s = k(ga, gb); r, p = float((s <= .08).mean()), float((k(gb, ga) <= .08).mean()); return dict(diem=100*2*r*p/max(1e-9, r+p), lech=lech if v.max() > .25 else 0., khop=float(v.max()), sot=[float(t) for t, q in zip(ga, s) if q > .25])
+
+
+# ───────────────────────── hinh.json của mẫu ─────────────────────────
+def doc_hinh(tep):
+    """hinh.json có thể đã qua tay Claude hay người sửa: thiếu hoặc sai kiểu thì thay bằng giá trị trung tính, chỉ từ chối khi không còn cú máy nào dùng được."""
+    try:
+        with open(tep, encoding='utf-8-sig') as f: h = json.load(f)
+        ds = [c for c in h['cu'] if isinstance(c, dict)]
+    except (OSError, ValueError, KeyError, TypeError): raise LoiVideo('Tệp hinh.json của video mẫu bị hỏng. Mổ lại video mẫu rồi chấm lần nữa.')
+    so = lambda x, m=0.: float(x) if isinstance(x, (int, float)) and not isinstance(x, bool) and math.isfinite(x) else m; chu = lambda x, m='': x if isinstance(x, str) else m; tu_dien = lambda x: x if isinstance(x, dict) else {}; la = set(); cu = []
+    for c in ds:
+        a, b = so(c.get('tu'), -1), so(c.get('den'), -1)
+        if a < 0 or b <= a: continue
+        m = tu_dien(c.get('may')); co = c.get('co_canh') or None; tm = tu_dien(c.get('tong_mau')); mau = [t.lower() for t in c.get('mau') or [] if isinstance(t, str) and re.fullmatch(r'#[0-9a-fA-F]{6}', t)] if isinstance(c.get('mau'), list) else []
+        if co is not None and co not in CO: la.add(str(co)[:30]); co = None
+        X = np.array([[int(t[i:i+2], 16) for i in (1, 3, 5)] for t in mau] or [[128]*3], float); M = X.max(1); g_ = X.mean(0)      # thiếu tông màu thì tính lại từ bảng màu
+        tong = dict(sang=float(X.mean())/255, dam=float(((M-X.min(1))/np.maximum(M, 1)).mean()), am=float((g_[0]-g_[2])/(g_.mean()+20))); tong = {k: so(tm.get(k), v) for k, v in tong.items()}; dong = []
+        for q in c.get('chu') if isinstance(c.get('chu'), list) else []:
+            q = tu_dien(q); v = tu_dien(q.get('vi_tri'))
+            if so(q.get('den'), -1) <= so(q.get('tu'), -1) or any(k not in v for k in ('x', 'y')): continue
+            dong.append(dict(tu=so(q['tu']), den=so(q['den']), noi_dung=chu(q.get('noi_dung')), kieu=chu(q.get('kieu')), vi_tri=dict(x=so(v['x']), y=so(v['y']), rong=so(v.get('rong'), .1), cao=so(v.get('cao'), .05), cho=chu(v.get('cho'), 'giữa'))))
+        ct = tu_dien(c.get('chuyen_ct'))
+        cu.append(dict(tu=a, den=b, co_canh=co, chuyen=chu(c.get('chuyen'), 'cat') or 'cat', mau=mau, tong_mau=tong, chu=dong, **({'chuyen_ct': dict(huong=chu(ct.get('huong')))} if ct else {}),
+                       may=dict(kieu=chu(m.get('kieu'), 'dung_yen'), huong=chu(m.get('huong')), dx=so(m.get('dx')), dy=so(m.get('dy')), zoom=max(.05, so(m.get('zoom'), 1.)), xoay=so(m.get('xoay')), may_rung=bool(m.get('may_rung')))))
+    if not cu: raise LoiVideo('Tệp hinh.json của video mẫu không còn cú máy nào dùng được. Mổ lại video mẫu rồi chấm lần nữa.')
+    cu.sort(key=lambda c: c['tu']); return dict(cu=cu, dai=so(h.get('dai'), cu[-1]['den']), fps=so(h.get('fps'), 24.) or 24., ghi_chu=[f'cỡ cảnh ghi lạ trong hinh.json ({", ".join(sorted(la))}) nên bỏ qua, chỉ dùng: {", ".join(CO)}'] if la else [])
 
 
 # ───────────────────────── so từng phần ─────────────────────────
@@ -266,9 +296,9 @@ def so_hai_phim(ma, co, tieng_a=None, tieng_b=None, phan=None):
     if con and len(con) > len(X)*.3: them('chu', con[0]['tu'], f'Phim có thêm {len(con)} dòng chữ mà video mẫu không có.', .3)
     muc['chu'] = dict(diem=100*sum(d)/max(1, len(X)+.5*len(con)) if X or con else None, mau=len(X), cover=len(Y), vi_sao=None if X or con else 'cả hai phim không có chữ')
     # nhịp tiếng
-    if tieng_a is None or tieng_b is None:
-        muc['nhip_tieng'] = dict(diem=0. if tieng_a is not None and len(tieng_a['go']) else None, vi_sao='video mẫu không có tiếng' if tieng_a is None else None)
-        if tieng_a is not None and len(tieng_a['go']): them('nhip_tieng', 0, 'Phim không có tiếng, video mẫu thì có.', .8)
+    if tieng_a is None or not len(tieng_a['go']): muc['nhip_tieng'] = dict(diem=None, vi_sao='video mẫu không có tiếng nhịp rõ' if tieng_a else 'video mẫu không có tiếng')
+    elif tieng_b is None or not len(tieng_b['go']):
+        muc['nhip_tieng'] = dict(diem=0.); them('nhip_tieng', 0, 'Phim không có tiếng nhịp nào, video mẫu thì có.', .8)
     else:
         s = so_tieng(tieng_a, tieng_b); muc['nhip_tieng'] = dict(diem=s['diem'], lech_giay=round(s['lech'], 2), khop=round(s['khop'], 2), so_nhip=len(tieng_a['go']))
         if abs(s['lech']) >= .06: them('nhip_tieng', 0, f'Tiếng của phim {"muộn" if s["lech"] > 0 else "sớm"} hơn video mẫu {g(abs(s["lech"]))} giây.', .3+abs(s['lech']))
@@ -278,13 +308,14 @@ def so_hai_phim(ma, co, tieng_a=None, tieng_b=None, phan=None):
             while e+1 < len(q) and q[e+1]-q[e] < 1.2: e += 1
             if e-k >= 3 or len(tieng_a['go']) < 12: them('nhip_tieng', q[k], f'Giây {g(q[k])}{f" đến {g(q[e])}" if e > k else ""}: tiếng nhịp của video mẫu không có trong phim.', .35)
             k = e+1
-    muc = {k: v for k, v in muc.items() if not phan or k in phan}; lech = [l for l in lech if l['muc'] in muc]
+    muc = {k: v for k, v in muc.items() if phan is None or k in phan}; lech = [l for l in lech if l['muc'] in muc]
     for k, v in muc.items(): v['ten'] = TEN[k]; v['he_so'] = HE_SO[k]; v['diem'] = None if v['diem'] is None else round(v['diem'], 1); v.get('vi_sao', 1) is None and v.pop('vi_sao')
     return muc, sorted(lech, key=lambda l: l['tu']), ghep
 
 
 def cham(tep, ra, mau=None, hinh_mau=None, phan=None, chu=True, bao_=bao):
-    os.makedirs(ra, exist_ok=True); t0 = time.time(); so = 2 if mau and not hinh_mau else 1; tam = tempfile.mkdtemp(prefix='ntv_cham_', dir=ra); luc = [0.]
+    ma_san = doc_hinh(hinh_mau) if hinh_mau else None      # hỏng thì báo ngay, trước khi mất công mổ phim
+    os.makedirs(ra, exist_ok=True); H.don_sot(ra); t0 = time.time(); so = 2 if mau and not hinh_mau else 1; tam = tempfile.mkdtemp(prefix='ntv_cham_', dir=ra); luc = [0.]
     def lui(tu, den):
         def f(**k):
             if k.get('phan') is not None and (time.time()-luc[0] > .5): luc[0] = time.time(); bao_(buoc='cham_'+k['buoc'], phan=round(tu+(den-tu)*k['phan'], 3))
@@ -292,19 +323,16 @@ def cham(tep, ra, mau=None, hinh_mau=None, phan=None, chu=True, bao_=bao):
     try:
         bao_(buoc='cham_doc_phim', phan=0); giu = {}
         co = H.mo_hinh_video(tep, os.path.join(tam, 'cover'), chu=chu and bool(mau or hinh_mau), bao_=lui(0, .9/so), dem_them=do_them, xem_so_lieu=lambda sl, cu, chop: giu.update(loi=soi_loi(sl, cu, chop)))
-        kq = dict(phien_ban=1, phim=dict(dai=co['dai'], fps=co['fps'], so_cu=len(co['cu'])), loi_hoat_anh=giu['loi'], ghi_chu=[])
+        kq = dict(phien_ban=1, phim=dict(dai=co['dai'], fps=co['fps'], so_cu=len(co['cu'])), loi_hoat_anh=giu['loi'], ghi_chu=[x for x in co['ghi_chu'] if 'xem ảnh' not in x and 'nhìn ảnh' not in x])
         # điểm hoạt ảnh: mỗi lỗi trừ theo mức nặng, chia theo độ dài phim
-        tru = sum({'dung_hinh': 14, 'hinh_trong': 16, 'nhay_cho': 9, 'nhap_nhay': 9, 'giat': 6, 'may_giat': 6, 'it_khung': 8}[l['loai']]*l['nang'] for l in giu['loi'])/max(1, co['dai']/20); kq['diem_hoat_anh'] = round(max(0, 100-tru), 1)
+        # đứng hình, hình trống còn trừ theo phần phim bị mất
+        tru = 150*sum(l['den']-l['tu'] for l in giu['loi'] if l['loai'] in ('dung_hinh', 'hinh_trong'))/max(.1, co['dai'])+sum({'dung_hinh': 14, 'hinh_trong': 16, 'nhay_cho': 9, 'nhap_nhay': 9, 'giat': 6, 'may_giat': 6, 'it_khung': 8}[l['loai']]*l['nang'] for l in giu['loi'])/max(1, co['dai']/20); kq['diem_hoat_anh'] = round(max(0, 100-tru), 1)
         if mau or hinh_mau:
-            if hinh_mau:
-                try:
-                    with open(hinh_mau, encoding='utf-8') as f: ma = json.load(f)
-                    ma['cu'][0]['may']['dx'], ma['dai']
-                except (OSError, ValueError, KeyError, IndexError, TypeError): raise LoiVideo('Tệp hinh.json của video mẫu bị hỏng. Mổ lại video mẫu rồi chấm lần nữa.')
+            if hinh_mau: ma = ma_san; kq['ghi_chu'] += ma['ghi_chu']
             else: ma = H.mo_hinh_video(mau, os.path.join(tam, 'mau'), chu=chu, bao_=lui(.45, .9))
             bao_(buoc='cham_so_tieng', phan=.92); ta = nhip_tieng(mau, H.xem_tep(mau)) if mau else None; tb = nhip_tieng(tep, H.xem_tep(tep)) if mau else None
-            if not chu: phan = [p for p in (phan or HE_SO) if p != 'chu']
-            if not mau: phan = [p for p in (phan or HE_SO) if p != 'nhip_tieng']; kq['ghi_chu'].append('không có tệp video mẫu nên chưa so nhịp tiếng')
+            if not chu: phan = [p for p in (HE_SO if phan is None else phan) if p != 'chu']
+            if not mau: phan = [p for p in (HE_SO if phan is None else phan) if p != 'nhip_tieng']; kq['ghi_chu'].append('không có tệp video mẫu nên chưa so nhịp tiếng')
             muc, lech, ghep = so_hai_phim(ma, co, ta, tb, phan); d = [(v['diem'], v['he_so']) for v in muc.values() if v['diem'] is not None]
             kq.update(diem_giong=round(float(np.average([x for x, _ in d], weights=[w for _, w in d])), 1) if d else None, muc=muc, lech=lech, ghep_cu=[[i+1, j+1] for i, j in ghep], mau=dict(dai=ma['dai'], fps=ma['fps'], so_cu=len(ma['cu'])))
             kq['ghi_chu'] += [f'{v["ten"]}: {v["vi_sao"]}, không tính vào điểm' for v in muc.values() if v.get('vi_sao')]
@@ -320,7 +348,9 @@ def main():
     for s in (sys.stdout, sys.stderr): hasattr(s, 'reconfigure') and s.reconfigure(encoding='utf-8', errors='replace')
     p = argparse.ArgumentParser(); p.add_argument('phim'); p.add_argument('ra'); p.add_argument('--mau'); p.add_argument('--hinh_mau'); p.add_argument('--phan'); p.add_argument('--khong_chu', action='store_true'); a = p.parse_args()
     try:
-        k = cham(a.phim, a.ra, a.mau, a.hinh_mau, [x for x in a.phan.split(',') if x in HE_SO] or None if a.phan else None, not a.khong_chu); bao(buoc='xong', phan=1, diem_giong=k.get('diem_giong'), diem_hoat_anh=k['diem_hoat_anh'], so_loi=len(k['loi_hoat_anh']), tep='bang_diem.json')
+        phan = [x.strip() for x in a.phan.split(',') if x.strip()] if a.phan else None
+        if phan and (la := [x for x in phan if x not in HE_SO]): raise LoiVideo(f'Không có mục chấm tên {", ".join(la)}. Chọn trong: {", ".join(HE_SO)}.')
+        k = cham(a.phim, a.ra, a.mau, a.hinh_mau, phan, not a.khong_chu); bao(buoc='xong', phan=1, diem_giong=k.get('diem_giong'), diem_hoat_anh=k['diem_hoat_anh'], so_loi=len(k['loi_hoat_anh']), tep='bang_diem.json')
     except LoiVideo as e: bao(loi=str(e)); return 1
     except OSError as e: bao(loi='Ổ đĩa đã đầy. Dọn bớt chỗ trống rồi làm lại.' if e.errno == 28 else f'Không đọc ghi được tệp: {e}'); return 1
     except MemoryError: bao(loi='Máy không đủ bộ nhớ để chấm phim này.'); return 1
