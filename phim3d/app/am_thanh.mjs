@@ -16,7 +16,7 @@ const NGUON = path.join(PHIM3D, 'nguon'), MAY_AM = path.join(NGUON, 'am_thanh.py
 /** Bảng tùy chọn của công cụ tạo âm; thiếu hay hỏng thì phần tạo tắt đi, kho vẫn dùng được. */
 export const BANG_AM = (() => { try { return JSON.parse(readFileSync(path.join(NGUON, 'tuy_chon_am.json'), 'utf8')); } catch (e) { console.error('Không đọc được bảng tạo âm thanh:', e.message); return { loai: {} }; } })();
 for (const [k, l] of Object.entries(BANG_AM.loai)) { const m = (l.mau_san ?? []).filter((x) => x.ma); if (m.length) AM_SAN[k] = m.map(({ ma, ten }) => ({ ma, ten })); }
-const DA_DUNG = () => new SaiYeuCau('Đã dừng.');
+const DA_DUNG = () => new SaiYeuCau('Đã dừng.'), THAY = Symbol('thay');
 const HET_DIA = () => new SaiYeuCau('Ổ đĩa đã đầy. Dọn bớt chỗ trống rồi thử lại.');
 const thuong = (s) => s.normalize('NFC').toLowerCase();
 const chu = (s, dai) => catChu(String(s ?? '').normalize('NFC').replace(/[\u0000-\u001f\u007f<>`]/g, ' ').replace(/[\ud800-\udbff](?![\udc00-\udfff])|(?<![\ud800-\udbff])[\udc00-\udfff]/g, '').replace(/\s+/g, ' ').trim(), dai).trim();
@@ -225,9 +225,9 @@ export class KhoAm {
 
   /** Mỗi loại việc một lượt: bấm lại thì lượt cũ dừng. */
   async mot(loai, tinHieu, f) {
-    this.dang[loai]?.abort();
+    this.dang[loai]?.abort(THAY);
     const a = this.dang[loai] = new AbortController(), th = AbortSignal.any([a.signal, ...(tinHieu ? [tinHieu] : [])]);
-    try { const r = await f(th); if (th.aborted) throw new Error(); return r; } catch (e) { if (th.aborted) throw DA_DUNG(); throw e; } finally { if (this.dang[loai] === a) delete this.dang[loai]; }
+    try { const r = await f(th); if (th.aborted) throw new Error(); return r; } catch (e) { if (th.aborted) throw a.signal.reason === THAY && !tinHieu?.aborted ? new SaiYeuCau('Một cửa sổ khác vừa tạo âm khác nên lượt này dừng. Bấm lại một lần nữa.') : DA_DUNG(); throw e; } finally { if (this.dang[loai] === a) delete this.dang[loai]; }
   }
   dung() { for (const a of Object.values(this.dang)) a.abort(); }
 
