@@ -275,15 +275,15 @@ def vl_mat(ten, mong):
     g = T('ARCCOSINE', T('MULTIPLY', s.outputs[1], -1.)); q = T('ARCTAN2', s.outputs[2], s.outputs[0])
     tia_ = T('MULTIPLY_ADD', T('SINE', T('MULTIPLY', q, 34.)), .5, .5)
     trang = (.93, .93, .90)
-    t = T('DIVIDE', T('SUBTRACT', g, .27), .34)
+    t = T('DIVIDE', T('SUBTRACT', g, .35), .39)
     sg = tuple(min(1, v * 1.5 + .22) for v in mong); dam = tuple(v * .45 for v in mong)
     ir = X(T('MULTIPLY', T('SUBTRACT', 1., t), .9), mong, sg)
     ir = X(T('MULTIPLY', tia_, .16), ir, dam)
-    c = X(T('LESS_THAN', g, .66), trang, tuple(v * .22 for v in mong))
-    c = X(T('LESS_THAN', g, .60), c, ir)
-    c = X(T('LESS_THAN', g, .30), c, (.004, .004, .006))
+    c = X(T('LESS_THAN', g, .80), trang, tuple(v * .22 for v in mong))
+    c = X(T('LESS_THAN', g, .74), c, ir)
+    c = X(T('LESS_THAN', g, .38), c, (.004, .004, .006))
     l.new(c, b.inputs['Base Color']); l.new(c, b.inputs['Emission Color'])
-    e = X(T('LESS_THAN', g, .60), .16, .55, False); e = X(T('LESS_THAN', g, .30), e, 0., False)
+    e = X(T('LESS_THAN', g, .74), .16, .45, False); e = X(T('LESS_THAN', g, .38), e, 0., False)
     sang = n.new('ShaderNodeValue'); sang.name = 'SANG'; sang.outputs[0].default_value = .5
     l.new(T('MULTIPLY', e, sang.outputs[0]), b.inputs['Emission Strength'])
     b.inputs['Roughness'].default_value = .12; b.inputs['Coat Weight'].default_value = 1; b.inputs['Coat Roughness'].default_value = .02
@@ -316,6 +316,8 @@ THUOC_TINH = dict(  # tên: (mặc định, min, max, mô tả)
     nhin_x=(0., -1., 1., 'nhìn ngang, + = +X'), nhin_z=(0., -1., 1., 'nhìn dọc'), sang=(.5, 0., 1., 'độ sáng đèn; >.5 bật đèn rọi'))
 
 TUY = None      # tu_tao_nv.py đặt khi dựng xe tự tạo: ma, vl, son, lop, vien, mat, chu, ria, rau, banh; None là xe có sẵn
+
+def ma_xe(c): return tuple(.62 * v for v in c)      # vùng quanh miệng: cùng màu thân, sậm hơn chừng 20% để mắt vẫn là chỗ nổi nhất
 
 class Xe:
     def __init__(s, ten, col, them=None, nh=1., chui_=1., ngh=1., lai=1.):
@@ -399,6 +401,7 @@ class Xe:
     def mieng(s, z, W, H, sau=.4, ha=.2, day=.0, rong=None, ban_le=1.1, bulge=.03, lip=.05, mau=(.9, .85, .7), mau_moi=None,
               rang=(9, 8), rang_duoi=1., cui=.0, can=None, khoang=.05):
         """z,W,H: tâm, nửa rộng, nửa cao; sau: sâu khoang; khoang: hở sau lớp lót miệng; ha: độ hạ hàm; can=dict(rong,cao,day,z,vl)"""
+        lip, bulge = lip * .65, bulge * .63      # môi mảnh, ít phồng: hiền hơn
         yF = float(s.truoc(0., z)[1]); s.yF, s.mz, s.mW, s.mH = yF, z, W, H
         s.ha = ha; th = ha / ban_le; bl = A(0, yF + ban_le, z)
         s.ham_e = s.rong('HAM', s.than, bl - A(0, 0, s.tam)); s.ham_g = bl
@@ -421,7 +424,7 @@ class Xe:
             w = (.64 + .19 * cuoi - .06 * buon - .05 * ham) * W * tr + tron_ * min(.36 * W, 1.0 * H)
             hu = (.03 + .13 * cuoi + .02 * buon + .34 * ham) * H * tr + tron_ * .42 * H
             hl = (.05 + .58 * cuoi + .02 * buon + .12 * ham) * H * tr + tron_ * .42 * H
-            goc_ = (.10 + .40 * cuoi - .62 * buon) * H * tr; z0 = (-.02 - .04 * cuoi + .28 * buon) * H * tr
+            goc_ = (.24 + .30 * cuoi - .62 * buon) * H * tr; z0 = (-.02 - .04 * cuoi + .28 * buon) * H * tr
             trong = np.stack([w * C, z + z0 + goc_ * np.abs(C) ** 1.7 + np.where(S > 0, hu, hl) * S], 1)
             n = ngoai - trong; L = np.linalg.norm(n, axis=1)[:, None]; n = n / L
             tien_ = .06 * tron_ * (H / .16)
@@ -440,7 +443,7 @@ class Xe:
                 vong(p, .008 - bulge * math.sin(min(1, t * 1.6) * pi / 2) * (1 + .5 * cuoi * (np.abs(C) ** 3)) - tien_ * t, wo * (1 - t) + wi * t)
             for a in np.linspace(0, 1, 9):                       # cuộn môi
                 q = a * pi
-                vong(trong + n * lip * .55 * (1 + math.cos(q)) , -bulge - tien_ - math.sin(q) * lip * .62 + a * lip * .7, wi)
+                vong(trong + n * lip * (1 - .3 * np.abs(C) ** 3)[:, None] * .55 * (1 + math.cos(q)) , -bulge - tien_ - math.sin(q) * lip * .62 + a * lip * .7, wi)
             k = len(R)
             for a, dy in ((.35, .035), (.85, .045), (.95, .07), (.93, .2), (.8, 1.)):
                 vong(trong * (1 - a) + (A(0, z) + (ngoai - A(0, z)) * .97) * a, bulge * 0 + (lip * .75 if dy < .05 else 0) + (dy if dy < 1 else sau), wo * a + wi * (1 - a))
@@ -540,9 +543,9 @@ class Xe:
             s.dk(o, 'location', f'{R * .15:.4f}*max(m,0)+{R * .06:.4f}*min(m,0)', 2, m='may')
             s.dk(o, 'rotation_euler', f'{sg}*(.52*min(m,0)+.16*max(m,0)-{xam})', 1, m='may')
             # đốm sáng & đèn rọi
-            dm = bpy.data.meshes.get(f'{s.ten}_DOM') or mesh(f'{s.ten}_DOM', *cau((R * .12, R * .03, R * .15), n=16), [s.M('dom', mau=(1, 1, 1), nham=.2, phat_sang=1.6)])
-            d = A(-.30, -.86, .42); d /= np.linalg.norm(d)
-            do = vat_the(f'{s.ten}_DOM_{tn}', dm, s.col, nn, d * R * 1.0); do.rotation_euler = Vector(d).to_track_quat('-Y', 'Z').to_euler()
+            dm = bpy.data.meshes.get(f'{s.ten}_DOM') or mesh(f'{s.ten}_DOM', *cau((R * .15, R * .03, R * .18), n=16), [s.M('dom', mau=(1, 1, 1), nham=.2, phat_sang=1.6)])
+            for ds_, k_, d in (('', 1., A(-.30, -.86, .42)), ('2', .45, A(.24, -.94, -.24))):
+                d = d / np.linalg.norm(d); do = vat_the(f'{s.ten}_DOM{ds_}_{tn}', dm, s.col, nn, d * R * 1.0, ti_le=(k_, 1, k_)); do.rotation_euler = Vector(d).to_track_quat('-Y', 'Z').to_euler()
             L = bpy.data.lights.new(f'{s.ten}_ROI_{tn}', 'SPOT'); L.spot_size, L.spot_blend, L.color, L.shadow_soft_size = 1.1, .6, (1, .9, .7), .08
             lo = vat_the(f'{s.ten}_ROI_{tn}', L, s.col, e, (0, -R * 1.5, 0), (r(-82), 0, 0)); s.dk(L, 'energy', 'max(a-.5,0)*1600', a='sang')
         s.vl_hoc = s.vl['hoc']
@@ -714,7 +717,7 @@ def dom_dom(col):
              dict(f=lambda x, y, z: np.where((y > .2) & (canh(x, y, z) < .02), x, 9.), khe=.007),
              dict(f=lambda x, y, z: np.where(z > .5, np.maximum(hop2(x, y, 0, -.60, .24, .24, .16), -9), 9.), khe=.005)]
     CR = (.95, .90, .66)
-    s.mieng(.44, .285, .115, sau=.27, ha=.125, ban_le=.75, bulge=.02, lip=.032, mau=CR, mau_moi=(.55, .52, .12), rang=(6, 5),
+    s.mieng(.44, .285, .115, sau=.27, ha=.125, ban_le=.75, bulge=.02, lip=.032, mau=ma_xe(LX), mau_moi=(.17, .28, .02), rang=(6, 5),
             can=dict(rong=.33, cao=.034, day=.035, z=.262, vl=s.M('crom'), om=.22), khoang=.14)
     s.M('mi', mau=(.42, .62, .03), nham=.25, phu_bong=1); s.M('may', mau=(.10, .34, .05), nham=.2, phu_bong=1)
     s.mat(.265, .73, .165, mong=(.95, .50, .04), xoe=.16, mo=70, duoi=66)
@@ -724,7 +727,9 @@ def dom_dom(col):
     # râu đom đóm
     db = s.M('den_duoi', (.80, 1., .18), 9.); p0 = s.tren(.11, -.60)
     R_ = cong([p0 - A(0, 0, .02), p0 + A(.03, -.04, .20), p0 + A(.12, -.17, .37), p0 + A(.25, -.33, .40)], 22)
-    if s.tuy.get('rau', True): G.them(ong(R_, .0125), s.M('nhua'), True); G.them(cau(.052, R_[-1], 20), db, True); G.them(tien([(.03, 0), (.035, .02), (.02, .05)], 14, 'z') and bien(tien([(.032, 0), (.034, .015), (.018, .04)], 14, 'z'), None, p0 - A(0, 0, .015)), s.M('crom'), True)
+    if s.tuy.get('rau', True):      # râu là vật riêng: có khách thì cất đi, vì quả cầu nằm ngay trước mặt khách (thu.gan_ngoi)
+        Q = Gom(); Q.them(ong(R_, .0125), s.M('nhua'), True); Q.them(cau(.052, R_[-1], 20), db, True); Q.xong(f'{s.ten}_RAU', s.col, s.than, (0, 0, s.tam))['an_khi_cho'] = 1
+        G.them(tien([(.03, 0), (.035, .02), (.02, .05)], 14, 'z') and bien(tien([(.032, 0), (.034, .015), (.018, .04)], 14, 'z'), None, p0 - A(0, 0, .015)), s.M('crom'), True)
     # đuôi phát sáng
     G.them(bien(cau((.20, .17, .16), n=28), None, (0, 1.16, .42)), db)
     for i, (y, q) in enumerate(((1.125, .212), (1.205, .196), (1.275, .148))):
@@ -773,7 +778,7 @@ def lam_lam(col):
     cua = lambda x, y, z: np.where(np.abs(x) > .45, hop2(y, z, -.82, 1.08, .43, .68, .1), 9.)
     s.lop = [dict(f=lambda x, y, z: np.where(y < -.36, 1.065 - z, np.minimum(1.62 - z, .0 * z + np.abs(z - .95) - .055)), mau=KEM, nham=.25, vien=(.014, CROM, 1.)),
              dict(f=cua, khe=.006), dict(f=win, vien=(.026, (.02, .02, .02), 0.), **KINH)]
-    s.mieng(.625, .37, .125, sau=.26, ha=.165, ban_le=.95, bulge=.025, lip=.04, mau=KEM, mau_moi=(.80, .30, .20), rang=(8, 7),
+    s.mieng(.625, .37, .125, sau=.26, ha=.165, ban_le=.95, bulge=.025, lip=.04, mau=ma_xe(NG), mau_moi=(.86, .36, .24), rang=(8, 7),
             can=dict(rong=.55, cao=.042, day=.045, z=.435, vl=s.M('crom'), om=.45))
     s.M('mi', mau=(.02, .42, .42), nham=.25, phu_bong=1); s.M('may', mau=KEM, nham=.25, phu_bong=1)
     s.mat(.365, .945, .185, mong=(.55, .24, .05), xoe=.12, mo=72, duoi=62)
@@ -838,7 +843,7 @@ def bac_buyt(col):
              dict(f=lambda x, y, z: np.where(x < -.6, hop2(y, z, .05, 1.47, .37, .93, .12), 9.), khe=.009),
              dict(f=lambda x, y, z: np.where((x < -.6) & (np.abs(z - 1.47) < .92), y - .05, 9.), khe=.007),
              dict(f=win, vien=(.035, (.02, .02, .02), 0.), **KINH)]
-    s.mieng(.80, .68, .21, sau=.40, ha=.25, ban_le=1.30, bulge=.035, lip=.058, mau=(.95, .80, .56), mau_moi=(.62, .22, .10), rang=(9, 8),
+    s.mieng(.80, .68, .21, sau=.40, ha=.25, ban_le=1.30, bulge=.035, lip=.058, mau=ma_xe(CAM), mau_moi=(.30, .07, .02), rang=(9, 8),
             can=dict(rong=1.06, cao=.072, day=.08, z=.505, vl=s.M('crom'), om=.62))
     s.M('mi', mau=(.80, .24, .03), nham=.25, phu_bong=1); s.M('may', mau=(.92, .90, .84), nham=.35, phu_bong=.6)
     s.mat(.60, 1.44, .315, mong=(.28, .15, .05), xoe=.10, mo=60, duoi=60, may_day=.12)
@@ -906,7 +911,7 @@ def cuu_hoa(col):
     s.lop = [dict(f=lambda x, y, z: np.maximum(2.385 - z, y + .335), mau=TR, nham=.25, vien=(.014, CROM, 1.)),
              dict(f=lambda x, y, z: np.maximum(np.maximum(np.abs(z - 1.50) - .06, .95 - np.abs(x)), y - 2.38), mau=TR, nham=.25),
              dict(f=cua, khe=.008), dict(f=kh, mau=(.25, .25, .26), nham=.5, bong=0., vien=(.025, CROM, 1.)), dict(f=win, vien=(.032, (.02, .02, .02), 0.), **KINH)]
-    s.mieng(.81, .68, .21, sau=.40, ha=.25, ban_le=1.25, bulge=.035, lip=.056, mau=(.90, .88, .82), mau_moi=(.16, .17, .20), rang=(8, 7),
+    s.mieng(.81, .68, .21, sau=.40, ha=.25, ban_le=1.25, bulge=.035, lip=.056, mau=ma_xe(DO), mau_moi=(.92, .42, .34), rang=(8, 7),
             can=dict(rong=1.04, cao=.075, day=.085, z=.51, vl=s.M('crom'), om=.5))
     s.M('mi', mau=(.58, .02, .025), nham=.22, phu_bong=1); s.M('may', mau=(.95, .62, .06), nham=.25, phu_bong=1)
     s.mat(.59, 1.44, .32, mong=(.03, .24, .62), xoe=.08, mo=76, duoi=68)
@@ -980,7 +985,7 @@ def ben_ut(col):
              dict(f=lambda x, y, z: np.where(np.abs(x) > .8, da_giac([(-1.18, 1.62), (-1.02, 2.42), (-.14, 2.42), (-.14, .92), (-.36, .92), (-.52, 1.40), (-.80, 1.62)], .08)(y, z), 9.), khe=.008),
              dict(f=lambda x, y, z: np.maximum(np.maximum(np.abs(x) - .20, 1.66 - z), y + 1.36), mau=DE, nham=.35, bong=.6),
              dict(f=win, vien=(.03, (.02, .02, .02), 0.), **KINH)]
-    s.mieng(.90, .62, .205, sau=.38, ha=.25, ban_le=1.15, bulge=.035, lip=.056, mau=(.12, .125, .14), mau_moi=(.035, .035, .04), rang=(7, 6), rang_duoi=1.5,
+    s.mieng(.90, .62, .205, sau=.38, ha=.25, ban_le=1.15, bulge=.035, lip=.056, mau=ma_xe(VA), mau_moi=(.36, .12, .03), rang=(7, 6), rang_duoi=1.5,
             can=dict(rong=1.06, cao=.09, day=.09, z=.60, vl=s.M('nhua'), om=.30, r=.05))
     s.M('mi', mau=(.88, .46, .02), nham=.28, phu_bong=1); s.M('may', mau=DE, nham=.35, phu_bong=.5)
     s.mat(.49, 1.50, .295, mong=(.50, .20, .05), xoe=.05, mo=48, duoi=52, may_day=.15, xam=.10)
@@ -1078,7 +1083,7 @@ def gio(col):
              dict(f=lambda x, y, z: np.where(np.abs(x) > .6, da_giac([(-.50, .94), (-.56, .46), (.42, .44), (.52, .70), (.50, .98)], .08)(y, z), 9.), khe=.006),
              dict(f=lambda x, y, z: np.maximum(buong(x, y, z) - .012, z - 1.6), mau=(.80, .74, .66), nham=.5, bong=.1),
              dict(f=lambda x, y, z: elip(np.abs(x), y, z, (1.02, .40, .66), (.12, .20, .09)), mau=(.02, .02, .025), nham=.5, bong=0.)]
-    s.mieng(.53, .49, .14, sau=.27, ha=.17, ban_le=.85, bulge=.025, lip=.042, mau=(.72, .70, .78), mau_moi=(.38, .05, .30), rang=(9, 8),
+    s.mieng(.53, .49, .14, sau=.27, ha=.17, ban_le=.85, bulge=.025, lip=.042, mau=ma_xe(TI), mau_moi=(.80, .22, .55), rang=(9, 8),
             can=dict(rong=.74, cao=.042, day=.055, z=.335, vl=s.M('crom'), om=.42))
     s.M('mi', mau=(.17, .035, .42), nham=.2, phu_bong=1); s.M('may', mau=(.09, .015, .24), nham=.2, phu_bong=1)
     s.mat(.60, .92, .235, mong=(.03, .50, .34), xoe=.12, mo=46, duoi=62, may_day=.05, long_mi=True, ra=.05)
