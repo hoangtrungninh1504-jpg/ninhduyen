@@ -60,6 +60,15 @@ export function thamSoClaude(viec, { phien, help, model }) {
   ];
 }
 
+/** Chỉ hỏi và nhận chữ: không cho công cụ nào. */
+export function thamSoGoiY({ help, model }) {
+  const co = (c) => new RegExp(`(^|\\s)${c}(?![\\w-])`, 'm').test(help);
+  if (!co('--output-format')) throw new Error('Bản Claude Code trên máy đã cũ. Mở cửa sổ lệnh, gõ: claude update');
+  const chon = /^claude-[a-z0-9-]{3,40}$/.test(model ?? '') && co('--model') ? model : null;
+  return ['-p', '--output-format', 'stream-json', '--verbose', ...(co('--permission-mode') ? ['--permission-mode', /dontAsk/.test(help) ? 'dontAsk' : 'default'] : []),
+    ...(co('--restricted') ? ['--restricted'] : []), ...(co('--strict-mcp-config') ? ['--strict-mcp-config'] : []), ...(co('--tools') ? ['--tools', ''] : []), ...(chon ? ['--model', chon] : [])];
+}
+
 const ten = (p) => String(p ?? '').split(/[\\/]/).pop();
 
 /** Đổi một sự kiện stream-json thành { phien, buoc, ketQua } dễ hiểu; bỏ qua thứ không cần. */

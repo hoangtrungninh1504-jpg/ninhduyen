@@ -38,7 +38,7 @@ BAT_BUOC = [
     "anh/ho.png", "anh/te.png",
 ]
 BO_CHAY_BAT_BUOC = ["bo_chay/node/node.exe", "bo_chay/python/python.exe", "bo_chay/ffmpeg/ffmpeg.exe"]
-BO_THU_MUC = {"du_an", "phim", "__pycache__", "node_modules", "cache", "tmp", "temp",
+BO_THU_MUC = {"du_an", "tu_tao", "phim", "__pycache__", "node_modules", "cache", "tmp", "temp",
               "tam", "test", "tests", "test-results", "coverage", "venv"}
 BO_DUOI = {".blend", ".pyc", ".pyo", ".log", ".tmp", ".bak", ".zip", ".mp4", ".part"}
 DUOI_CHU = {".py", ".mjs", ".cjs", ".js", ".json", ".html", ".css", ".txt", ".md", ".bat",

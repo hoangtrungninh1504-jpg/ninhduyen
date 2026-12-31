@@ -6,6 +6,10 @@ if (ts.includes('--version')) { console.log('2.1.358 (Claude Code)'); process.ex
 if (ts.includes('--help')) { console.log('  --allowedTools, --allowed-tools <tools...>\n  --output-format <format>\n  --permission-mode <mode> "dontAsk"\n  --restricted  x\n  --strict-mcp-config\n  --tools <tools...>\n  --model <model>\n'); process.exit(0); }
 if (ts[0] === 'auth') { console.log('{"loggedIn": true}'); process.exit(0); }
 let p = ''; for await (const c of process.stdin) p += c;
+if (p.includes('<mo_ta>')) {
+  const mo = p.split('<mo_ta>')[1];
+  ra({ type: 'result', subtype: 'success', is_error: mo.includes('LOI'), result: mo.includes('LOI') ? 'Not logged in · Please run /login' : mo.includes('RAC') ? 'xin chào' : 'Đây: {"loai":"thu","ten":"Gấu <b>Mật</b>","tinh":"ham ăn","gia_tri":{"la_lam":1},"loi_nhan":"Chưa có cánh."}' }); process.exit(0);
+}
 const viec = /Mã việc: (\S+)/.exec(p)[1], phien = ts.includes('--resume') ? ts[ts.indexOf('--resume') + 1] : '11111111-2222-4333-8444-555555555555';
 appendFileSync(path.join(process.env.NTV_DU_AN, 'goi.jsonl'), `${JSON.stringify({ ts, p, cwd: process.cwd() })}\n`);
 if (p.includes('MAT_PHIEN') && ts.includes('--resume')) { ra({ type: 'result', subtype: 'error_during_execution', is_error: true, errors: ['No conversation found with session ID: x'] }); process.exit(1); }

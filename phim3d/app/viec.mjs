@@ -53,7 +53,7 @@ export class HangDoi {
 
   danhSach() {
     const cho = [...this.ds.values()].filter((v) => v.trang_thai === 'cho').sort((a, b) => a.xep_luc - b.xep_luc).map((v) => v.id);
-    return [...this.ds.values()].sort((a, b) => b.tao_luc - a.tao_luc).map(({ phien, canh_xong, dau_goc, ...v }) => ({ ...v, cho_thu: cho.indexOf(v.id) + 1 || undefined, co_canh: existsSync(this.d(v.id, 'canh.py')), co_bia: this.bia(v.id) !== null }));
+    return [...this.ds.values()].sort((a, b) => b.tao_luc - a.tao_luc).map(({ phien, canh_xong, dau_goc, rieng, ...v }) => ({ ...v, cho_thu: cho.indexOf(v.id) + 1 || undefined, co_canh: existsSync(this.d(v.id, 'canh.py')), co_bia: this.bia(v.id) !== null }));
   }
 
   bia(id) { return ['bia.png', 'xem_thu.png'].map((f) => this.d(id, f)).find((f) => existsSync(f)) ?? null; }
@@ -70,7 +70,7 @@ export class HangDoi {
 
   tao(d) {
     const { yc, giong } = docYeuCau(d);
-    return this.them({ ...yc, tieu_de: tieuDe(yc.prompt) }, (v) => { for (const g of giong) writeFileSync(this.d(v.id, g.tep), g.b); });
+    return this.them({ ...yc, tieu_de: tieuDe(yc.prompt) }, (v) => { for (const g of giong) writeFileSync(this.d(v.id, g.tep), g.b); if (yc.rieng) writeFileSync(this.d(v.id, 'tu_tao.json'), JSON.stringify(yc.rieng)); });
   }
 
   /** Bản mới nối tiếp từ cảnh đã có; bản cũ giữ nguyên trong thư viện. */
@@ -78,9 +78,9 @@ export class HangDoi {
     const c = this.lay(id);
     if (['cho', 'claude'].includes(c.trang_thai)) throw new SaiYeuCau('Chờ Claude viết xong cảnh này đã.');
     if (!existsSync(this.d(id, 'canh.py'))) throw new SaiYeuCau('Phim này chưa có cảnh để dùng lại.');
-    const { prompt, boi_canh, dai, nhan_vat, loi_thoai, phien, model, model_that } = c;
-    return this.them({ prompt, boi_canh, dai, nhan_vat, loi_thoai, phien, model, model_that, chat_luong: c.chat_luong, goc: id, dau_goc: this.dauVanTay(this.d(id, 'canh.py')), ...doi }, (v) => {
-      for (const f of ['canh.py', 'xem_thu.png', ...loi_thoai.map((t) => t.tep).filter(Boolean)]) if (existsSync(this.d(id, f))) copyFileSync(this.d(id, f), this.d(v.id, f));
+    const { prompt, boi_canh, dai, nhan_vat, loi_thoai, phien, model, model_that, rieng } = c;
+    return this.them({ prompt, boi_canh, dai, nhan_vat, loi_thoai, phien, model, model_that, rieng, chat_luong: c.chat_luong, goc: id, dau_goc: this.dauVanTay(this.d(id, 'canh.py')), ...doi }, (v) => {
+      for (const f of ['canh.py', 'xem_thu.png', 'tu_tao.json', ...loi_thoai.map((t) => t.tep).filter(Boolean)]) if (existsSync(this.d(id, f))) copyFileSync(this.d(id, f), this.d(v.id, f));
     });
   }
 

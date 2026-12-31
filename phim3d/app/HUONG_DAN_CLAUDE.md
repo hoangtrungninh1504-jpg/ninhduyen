@@ -68,6 +68,9 @@ doi.noi(3, 'Bám chắc vào nhé!', _xe=True)     # xe nói
 ```
 Thú trên xe bánh lớn của nó (`p.them('ho')`) thì xe không có mặt: không dùng `_xe=True`.
 
+### Món riêng của người dùng
+Người dùng tự tạo được nhân vật (mã `nv_...`) và bối cảnh (mã `bc_...`). Món nào dùng được trong việc này thì lời nhắc ghi rõ mã, tên, tính cách và giống ai trong bảng trên: dùng cùng kích thước, khoảng cách, công thức máy quay của nhân vật đó. Thú tự tạo cũng ngồi được lên mọi xe biết nói. Không tự đặt ra mã khác.
+
 Mỗi mã chỉ dùng một lần trong một cảnh. Từ 1 đến 3 nhân vật là đẹp nhất; 4 chỉ khi người dùng đã chọn đủ 4.
 
 ## 4. Bối cảnh, đường, làn
@@ -221,7 +224,7 @@ Ví dụ: "hổ với xe bọ đua nhau" thành: (0-3) Hổ đuổi sát, giận
 
 ## 8. Khi người dùng xin thứ app chưa có
 
-Nói thật trong một câu, làm ngay bản gần nhất. Không tự dựng mô hình bằng `bpy`.
+Nói thật trong một câu, làm ngay bản gần nhất. Không tự dựng mô hình bằng `bpy`. Nhân vật hay bối cảnh chưa có thì nhắc người dùng tạo ở mục Tự tạo rồi làm lại.
 
 | Xin | Làm thay |
 |---|---|
