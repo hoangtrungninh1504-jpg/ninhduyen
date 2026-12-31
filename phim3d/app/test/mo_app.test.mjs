@@ -50,7 +50,7 @@ test('mở qua thư mục liên kết vẫn chạy', () => {
 });
 
 test('mở từ thư mục tạm thì nhận ra', () => {
-  assert.ok(trongThuMucTam(path.join(GOC, 'a'), GOC)); assert.ok(!trongThuMucTam(path.join(path.dirname(GOC), 'b'), GOC)); assert.ok(!trongThuMucTam(GOC, GOC));
+  mkdirSync(path.join(GOC, 'a')); assert.ok(trongThuMucTam(path.join(GOC, 'a'), GOC)); assert.ok(!trongThuMucTam(path.join(path.dirname(GOC), 'b'), GOC)); assert.ok(!trongThuMucTam(GOC, GOC));
 });
 
 test('mo_app chạy máy chủ ẩn, báo mở xong rồi thoát; tắt được qua app', async () => {
