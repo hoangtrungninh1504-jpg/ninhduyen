@@ -44,7 +44,7 @@ GOI_NEN = {      # tên thư mục: (địa chỉ, sha256, byte, các tệp gi�
     'loai': (SHERPA+'audio-tagging-models/sherpa-onnx-ced-mini-audio-tagging-2024-04-19.tar.bz2', 'bec8bfa0af2c20ec3a9e7c6dd6c92d0fb6e96d6b25370ebe7a48e7283a60a02c', 47658399, ('model.int8.onnx', 'class_labels_indices.csv')),
     'nguoi': (SHERPA+'speaker-segmentation-models/sherpa-onnx-pyannote-segmentation-3-0.tar.bz2', '24615ee884c897d9d2ba09bb4d30da6bb1b15e685065962db5b02e76e4996488', 6958444, ('model.onnx', 'LICENSE'))}
 TEP_LE = {
-    'nguoi/giong.onnx': (SHERPA+'speaker-recongition-models/3dspeaker_speech_campplus_sv_zh_en_16k-common_advanced.onnx', '53cab20ba8f2eb2f6e2d89ecc18e88ef3222169b61b4419cbc13666744a4574b', 28281165),
+    'nguoi/giong.onnx': (SHERPA+'speaker-recongition-models/wespeaker_en_voxceleb_resnet34_LM.onnx', 'ce2c5db3fb2c438f1d58de35577c951bc27ea0d41ef74968de4a480a1a59e39b', 26530589),
     'co_tieng.onnx': (SHERPA+'asr-models/silero_vad.onnx', '9e2449e1087496d8d4caba907f23e0bd3f78d91fa552479bb9c23ac09cbb1fd6', 643854)}
 _F = lambda kho, ban, ds: [(f'{HF}{kho}/resolve/{ban}/{t}', t, s, n) for t, s, n in ds]
 _TU = [('tokenizer.json', 'fb7b63191e9bb045082c79fd742a3106a12c99513ab30df4a0d47fa6cb6fd0ab', 2203239), ('vocabulary.txt', '34ce3fe1c5041027b3f8d42912270993f986dbc4bb34cf27f951e34a1e453913', 459861)]
@@ -280,7 +280,7 @@ def nghe(g16, muc, ngon_ngu=None, khi=lambda p: None):
         n = chinh
         if lan:      # video nói nhiều thứ tiếng: hỏi lại từng khúc
             m, p = dau.get(i) or may.detect_language(cat(a, b))[:2]; n = m if p > .6 else chinh
-        doan, _ = may.transcribe(cat(a, b), language=n, beam_size=5, word_timestamps=True, condition_on_previous_text=False, vad_filter=False, no_speech_threshold=.6); t0 = max(0, a-.2)
+        doan, _ = may.transcribe(cat(a, b), language=n, beam_size=5, word_timestamps=True, condition_on_previous_text=False, vad_filter=False, no_speech_threshold=.6, initial_prompt='以下是普通话的句子。' if n == 'zh' else None); t0 = max(0, a-.2)
         for s in doan:
             if NGUOI_LA.search(s.text) and (s.no_speech_prob > .3 or s.avg_logprob < -.6 or len(s.text) < 60): continue
             if s.compression_ratio > 2.4 or (s.no_speech_prob > .6 and s.avg_logprob < -1): continue
@@ -289,15 +289,37 @@ def nghe(g16, muc, ngon_ngu=None, khi=lambda p: None):
     return chinh, round(float(tin), 2), tu, ds
 
 
-def ai_noi(g16, so_nguoi=0):
-    """Các đoạn theo người: [(từ, đến, số người)]."""
+def _bo_giong():
+    S = _nap('sherpa_onnx'); return S.SpeakerEmbeddingExtractor(S.SpeakerEmbeddingExtractorConfig(model=kho('nguoi', 'giong.onnx'), num_threads=LUONG))
+
+
+def luot_noi(g16):
+    """Các lượt nói [(từ, đến, số tạm)]: chỉ dùng để biết chỗ đổi người, còn ai là ai thì gom_nguoi xếp lại theo cả câu."""
     S = _nap('sherpa_onnx'); c = S.OfflineSpeakerDiarizationConfig(
         segmentation=S.OfflineSpeakerSegmentationModelConfig(pyannote=S.OfflineSpeakerSegmentationPyannoteModelConfig(model=kho('nguoi', 'model.onnx')), num_threads=LUONG),
-        embedding=S.SpeakerEmbeddingExtractorConfig(model=kho('nguoi', 'giong.onnx'), num_threads=LUONG), clustering=S.FastClusteringConfig(num_clusters=so_nguoi or -1, threshold=NGUONG_NGUOI), min_duration_on=.2, min_duration_off=.3)
+        embedding=S.SpeakerEmbeddingExtractorConfig(model=kho('nguoi', 'giong.onnx'), num_threads=LUONG), clustering=S.FastClusteringConfig(num_clusters=-1, threshold=.6), min_duration_on=.2, min_duration_off=.3)
     return [(s.start, s.end, s.speaker) for s in S.OfflineSpeakerDiarization(c).process(g16).sort_by_start_time()]
 
 
-NGUONG_NGUOI = .5
+NGUONG_NGUOI = .68      # hai nhóm câu khác nhau hơn mức này là hai người; đo trên 9 video thử, từ 0,64 tới 0,72 đều xếp đúng hết
+
+
+def gom_nguoi(g16, cau, so_nguoi=0):
+    """Xếp người cho từng câu theo giọng. Vectơ giọng chỉ sống trong lúc chạy, không ghi ra đâu."""
+    may = _bo_giong(); E, W = [], []
+    for c in cau:
+        x = g16[int(c['tu']*HZ_NGHE):int(c['den']*HZ_NGHE)]; k = may.create_stream(); k.accept_waveform(HZ_NGHE, x if len(x) > 6400 else np.pad(x, (0, 6400-len(x)))); k.input_finished(); e = np.array(may.compute(k)); E.append(e/(np.linalg.norm(e)+1e-9)); W.append(c['den']-c['tu'])
+    E, W = np.array(E), np.array(W); dai = [i for i in range(len(cau)) if W[i] >= .8] or list(range(len(cau))); nhom = [[i] for i in dai]; D = 1-E@E.T
+    # gộp dần hai nhóm gần nhau nhất (khoảng cách trung bình) tới khi đủ xa hoặc đủ số người
+    M = D[np.ix_(dai, dai)].copy(); np.fill_diagonal(M, 9)
+    while len(nhom) > 1:
+        i, j = divmod(int(M.argmin()), len(M)); i, j = min(i, j), max(i, j)
+        if (len(nhom) <= so_nguoi) if so_nguoi else M[i, j] > NGUONG_NGUOI: break
+        a, b = len(nhom[i]), len(nhom[j]); M[i] = (M[i]*a+M[j]*b)/(a+b); M[:, i] = M[i]; M[i, i] = 9; M = np.delete(np.delete(M, j, 0), j, 1); nhom[i] += nhom.pop(j)
+    tam = np.array([(E[n]*W[n, None]).sum(0) for n in nhom]); tam /= np.linalg.norm(tam, axis=1, keepdims=True)+1e-9; ai = {i: k for k, n in enumerate(nhom) for i in n}
+    return [ai.get(i, int((tam@E[i]).argmax())) for i in range(len(cau))]
+
+
 HET_CAU, NGHI = re.compile(r'[.!?。！？…؟।]["”»\')\]]*$'), .7
 KHONG_CACH = {'zh', 'ja', 'th', 'lo', 'km', 'my'}
 
@@ -316,13 +338,13 @@ def thanh_cau(tu, nguoi, vad):
         if not c or HET_CAU.search(chu.strip()) or w['tu']-c[-1]['den'] > NGHI or (w['den']-c[0]['tu'] > 12 and re.search(r'[,，、;]$', chu.strip())) or w['den']-c[0]['tu'] > 20: cau.append([w])
         else: c.append(w)
     # đổi người giữa câu chưa có dấu chấm: chỉ cắt khi cả hai phía đều đủ dài, vì mép giữa hai người đo lệch vài phần mười giây
-    r = []
-    for c in cau:
+    r, goc = [], []
+    for q, c in enumerate(cau):
         i = 0
         for j in range(1, len(c)):
-            if c[j]['ai'] != c[j-1]['ai'] and c[j-1]['den']-c[i]['tu'] > .8 and all(x['ai'] == c[j]['ai'] for x in c[j:j+3]) and c[-1]['den']-c[j]['tu'] > .8: r.append(c[i:j]); i = j
-        r.append(c[i:])
-    ra, so = [], {}
+            if c[j]['ai'] != c[j-1]['ai'] and c[j-1]['den']-c[i]['tu'] > .8 and all(x['ai'] == c[j]['ai'] for x in c[j:j+3]) and c[-1]['den']-c[j]['tu'] > .8: r.append(c[i:j]); goc.append(q); i = j
+        r.append(c[i:]); goc.append(q)
+    ra = []
     for k, c in enumerate(r):
         chu = ''.join(x['chu'] for x in c).strip()
         if not re.search(r'\w', chu): continue
@@ -330,12 +352,12 @@ def thanh_cau(tu, nguoi, vad):
         for x in c: t[x['ai']] = t.get(x['ai'], 0)+max(.05, x['den']-x['tu'])
         p = max(t, key=t.get); a, b = c[0]['tu'], c[-1]['den']; truoc = r[k-1][-1]['den'] if k else -9; sau = r[k+1][0]['tu'] if k+1 < len(r) else 1e9
         trung = lambda m, lo, hi: [x for x in m if lo <= x <= hi]
-        d = trung([x for x, _ in vad], max(a-.6, truoc-.3), a+.6); e = trung([x for _, x in vad], b-.7, min(b+.7, sau+.3))
+        d = trung([x for x, _ in vad], max(a-.6, truoc-.12), a+.6); e = trung([x for _, x in vad], b-.7, min(b+.7, sau+.12))
         if d: a = min(d, key=lambda x: abs(x-a))
         if e: b = min(e, key=lambda x: abs(x-b))
         if b-a < .1: b = a+.1
         if ra and a < ra[-1]['den']: g = (a+ra[-1]['den'])/2 if ra[-1]['den']-a > .25 else a; ra[-1]['den'] = round(max(ra[-1]['tu']+.05, g), 2); a = max(a, ra[-1]['den'])
-        ra.append({'tu': round(a, 2), 'den': round(max(b, a+.1), 2), 'chu': chu, 'nguoi': so.setdefault(p, len(so)+1), 'tin': round(float(np.mean([x['tin'] for x in c])), 2), 'nn': c[0]['nn']})
+        ra.append({'tu': round(a, 2), 'den': round(max(b, a+.1), 2), 'chu': chu, 'nguoi': p, '_cau': goc[k], 'tin': round(float(np.mean([x['tin'] for x in c])), 2), 'nn': c[0]['nn']})
     return ra
 
 
@@ -383,11 +405,11 @@ LOAI = {}
 for _m, _d in {
     'coi_xe': 'Vehicle horn, car horn, honking|Toot|Car alarm', 'coi_tai': 'Air horn, truck horn', 'coi_tau': 'Train whistle|Train horn|Steam whistle', 'coi_tau_thuy': 'Foghorn', 'coi_cap_cuu': 'Siren|Civil defense siren|Police car (siren)|Ambulance (siren)|Fire engine, fire truck (siren)|Emergency vehicle',
     'no_may': 'Engine starting', 'dong_co': 'Car|Engine|Idling|Medium engine (mid frequency)|Motor vehicle (road)', 'dong_co_to': 'Truck|Bus|Heavy engine (low frequency)', 'xe_may': 'Motorcycle', 'tang_toc': 'Accelerating, revving, vroom', 'phanh_gap': 'Tire squeal|Skidding|Squeal', 'phanh_hoi': 'Air brake|Steam', 'vut_qua': 'Car passing by|Race car, auto racing',
-    'boing': 'Boing|Bouncing', 'pop': 'Burst, pop|Plop', 'vut': 'Whoosh, swoosh, swish|Whip|Arrow', 'tieng_no': 'Explosion|Gunshot, gunfire|Artillery fire|Boom|Fireworks|Firecracker|Eruption|Cap gun|Machine gun', 'va_cham': 'Smash, crash|Slam|Bang|Thump, thud|Thunk', 'coc_dau': 'Whack, thwack|Slap, smack', 'loang_xoang': 'Clatter|Dishes, pots, and pans|Clang',
+    'boing': 'Boing|Bouncing', 'pop': 'Burst, pop|Plop|Finger snapping', 'vut': 'Whoosh, swoosh, swish|Whip|Arrow', 'tieng_no': 'Explosion|Gunshot, gunfire|Artillery fire|Boom|Fireworks|Firecracker|Eruption|Cap gun|Machine gun', 'va_cham': 'Smash, crash|Slam|Bang|Thump, thud|Thunk', 'coc_dau': 'Whack, thwack|Slap, smack', 'loang_xoang': 'Clatter|Dishes, pots, and pans|Clang',
     'nhat_xu': 'Coin (dropping)|Cash register', 'dung': 'Ding|Ping', 'sai': 'Buzzer', 'trong_don': 'Drum roll', 'nuoc_ban': 'Splash, splatter|Slosh|Gush', 'giot_nuoc': 'Drip|Raindrop', 'kinh_vo': 'Shatter|Glass|Breaking|Chink, clink', 'buoc_chan': 'Walk, footsteps|Run|Clip-clop', 'go_cua': 'Knock|Tap', 'chuong': 'Church bell|Gong|Tubular bells|Change ringing (campanology)', 'chuong_cua': 'Doorbell|Ding-dong', 'chuong_xe_dap': 'Bicycle bell',
     'dien_thoai': 'Telephone|Telephone bell ringing|Ringtone|Alarm clock', 'vo_tay': 'Applause|Clapping', 'reo_ho': 'Cheering|Whoop|Crowd', 'sam': 'Thunder|Thunderstorm', 'hit_ha': 'Sniff', 'ngay': 'Snoring', 'cuoi': 'Laughter|Giggle|Chuckle, chortle|Belly laugh|Baby laughter|Snicker', 'meo_keu': 'Meow|Cat|Caterwaul|Purr', 'cho_sua': 'Bark|Dog|Bow-wow|Yip|Howl', 'ho_gam': 'Roaring cats (lions, tigers)|Roar', 'gau_gam': 'Growling',
     'bo_keu': 'Moo|Cattle, bovinae', 'vit_keu': 'Quack|Duck', 'ga_gay': 'Crowing, cock-a-doodle-doo|Chicken, rooster|Cluck', 'ech_keu': 'Frog|Croak', 'chuot_chit': 'Mouse|Rodents, rats, mice', 'chim_hot': 'Bird vocalization, bird call, bird song|Chirp, tweet|Bird',
-    'mua': 'Rain|Rain on surface', 'gio': 'Wind|Wind noise (microphone)', 'suoi': 'Stream|Waterfall', 'bien': 'Ocean|Waves, surf', 'lua_chay': 'Fire|Crackle', 'dong_ho': 'Tick-tock|Tick|Clock', 'cua_ket': 'Creak|Squeak',
+    'mua': 'Rain|Rain on surface', 'gio': 'Wind|Wind noise (microphone)', 'suoi': 'Stream|Waterfall|Water|Trickle, dribble|Gurgling', 'bien': 'Ocean|Waves, surf', 'lua_chay': 'Fire|Crackle', 'dong_ho': 'Tick-tock|Tick|Clock', 'cua_ket': 'Creak|Squeak',
     'khoc': 'Crying, sobbing|Baby cry, infant cry', 'het': 'Screaming', 'ngua_hi': 'Neigh, whinny', 'lon_keu': 'Pig|Oink', 'de_cuu_keu': 'Goat|Bleat|Sheep', 'hat_hoi': 'Sneeze', 'ho_khan': 'Cough', 'may_bay': 'Aircraft|Jet engine|Fixed-wing aircraft, airplane|Helicopter', 'tau_hoa': 'Train|Rail transport|Railroad car, train wagon', 'huyt_sao': 'Whistling|Whistle', 'bip': 'Beep, bleep'}.items(): LOAI |= dict.fromkeys(_d.split('|'), _m)
 KEO_DAI = {'mua', 'gio', 'suoi', 'bien', 'lua_chay', 'dong_co', 'dong_co_to', 'xe_may', 'tau_hoa', 'may_bay', 'dong_ho', 'reo_ho', 'vo_tay'}
 
@@ -407,6 +429,7 @@ class _Nhan:
         return r
 
 
+TIENG_NGUOI = re.compile(r'(?i)speech|speaking|conversation|monologue|singing|rapping|whisper|shout|yell|chant|humming|choir|vocal music|capella|babbling|song$')
 AM_NHAC = re.compile(r'(?i)music|musical|guitar|piano|drum|synth|orchestra|violin|cello|flute|saxophone|trumpet|organ|percussion|song|jazz|techno|disco|reggae|harp$|marimba|xylophone|glockenspiel|ukulele|banjo|accordion')
 
 
@@ -429,31 +452,58 @@ def tim_nhac(k16, nhan, to, khi=lambda p: None):
     return ra
 
 
-def tim_dong(k16, p, nhan, khi=lambda q: None):
-    """Tiếng động trong phần không phải giọng. p: phổ 10 ms. Tìm chỗ tiếng bật lên hẳn so với nền quanh đó, rồi hỏi bộ nhận xem là tiếng gì."""
-    from scipy.ndimage import median_filter, maximum_filter1d
-    n = len(p); d = 20*np.log10(p+1e-5); nen = median_filter(d[::5], (81, 1), mode='nearest').repeat(5, 0)[:n]; du = np.clip(d-np.maximum(nen, -45), 0, 30).mean(1)      # dB hơn nền, trung bình mọi dải
-    du = np.convolve(du, np.ones(5)/5, 'same'); dau = []
-    for i in np.flatnonzero((du == maximum_filter1d(du, 61)) & (du > 5.)):
-        j = i
-        while j > 0 and du[j-1] > du[i]*.35 and i-j < 120: j -= 1
-        if not dau or j-dau[-1][0] > 25: dau.append((j, float(du[i])))
-    r = []
-    for q, (i, m) in enumerate(dau):
-        t = i/100; tt = {}
+TU_MIENG = {'cuoi', 'khoc', 'het', 'ho_khan', 'hat_hoi', 'ngay', 'huyt_sao'}      # tiếng do người phát ra, được phép nằm chồng lên lời
+
+
+def _bat_len(p, nhac):
+    """Những chỗ tiếng bật lên hẳn so với nền quanh đó: [(khung 10 ms, dB hơn nền)]. Trong nhạc, trống cũng bật lên đều đều nên phải trội hơn hẳn các tiếng gõ quanh đó."""
+    from scipy.ndimage import median_filter, maximum_filter1d, percentile_filter
+    n = len(p); d = 20*np.log10(p+1e-5); nen = median_filter(d[::5], (81, 1), mode='nearest').repeat(5, 0)[:n]; du = np.clip(d-np.maximum(nen, -45), 0, 30).mean(1); du = np.convolve(du, np.ones(5)/5, 'same')
+    nguong = np.full(n, 5.); g = np.zeros(n, bool)
+    for a, b in nhac: g[int(a*100)+60:int(b*100)] = True
+    if g.any(): nguong = np.where(g, np.maximum(8., 1.7*percentile_filter(du[::10], 80, 81, mode='nearest').repeat(10)[:n]), nguong)
+    ra = []
+    for i in np.flatnonzero((du == maximum_filter1d(du, 61)) & (du > nguong)):
+        q = np.arange(max(0, i-35), i+1); doc_len = du[np.minimum(q+4, n-1)]-du[np.maximum(q-4, 0)]; j = int(q[doc_len.argmax()])      # chỗ dốc lên nhất
+        if any(abs(j/100-a) < .3 for a, _ in nhac): continue      # chính nhạc vừa vào
+        if not ra or j-ra[-1][0] > 25: ra.append((int(j), float(du[i])))
+    return ra
+
+
+def tim_dong(g16, k16, nhan, nhac=(), loi=(), nhip=(), khi=lambda q: None):
+    """Tiếng động. Bộ tách giọng hay bỏ tiếng thú, còi, phanh vào phần giọng (và nhờ thế lọc sạch nhạc), nên tìm ở cả hai phần."""
+    viec = [(i, m, 1, g16) for i, m in _bat_len(_khoi(g16), ())]+[(i, m, 0, k16) for i, m in _bat_len(_khoi(k16), nhac)]; r = []
+    for q, (i, m, la_giong, y) in enumerate(sorted(viec, key=lambda v: v[0])):
+        t = i/100; tt = {}; khi((q+1)/len(viec)); trong_loi = any(a-.35 <= t <= b+.1 for a, b in loi)
+        sau = min([a for a, b in loi if a > t+.1] or [1e9])
         for dai in (1., 2.):
-            x = k16[int(max(0, t-.05)*HZ_NGHE):int((t+dai)*HZ_NGHE)]; e = float(np.sqrt((x**2).mean()))
-            if e < 1e-4: continue
+            het = t+dai if not la_giong or trong_loi else min(t+dai, max(t+.35, sau))      # đừng để lời nói ngay sau lẫn vào
+            x = y[int(max(0, t-.05)*HZ_NGHE):int(het*HZ_NGHE)]; e = float(np.sqrt((x**2).mean())) if len(x) else 0
+            if e < 10**(-52/20): continue
             for k, v in nhan.loai(x*min(30, .1/e)).items(): tt[k] = max(tt.get(k, 0), v)
-        khi((q+1)/len(dau))
-        if not tt: continue
-        k = max(tt, key=tt.get)
-        if tt[k] < .12: continue
-        c = next((y for y in reversed(r) if y['loai'] == k), None)
-        if c and t-c['_het'] < (4 if k in KEO_DAI else 1.): c['_het'] = t+.5; c['tin'] = max(c['tin'], round(tt[k], 2)); continue
-        x = k16[int(t*HZ_NGHE):int((t+.6)*HZ_NGHE)]; r.append({'t': round(t, 2), 'loai': k, 'to': round(float(np.clip((10*np.log10((x**2).mean()+1e-9)+60)/60, 0, 1)), 2), 'tin': round(tt[k], 2), '_het': t+.5})
-    for c in r: c.pop('_het')
-    return r
+        if la_giong and trong_loi: tt = {k: v for k, v in tt.items() if k in TU_MIENG and v > .3}
+        k = max(tt, key=tt.get) if tt else None; co_nhac = not la_giong and any(a <= t <= b for a, b in nhac)
+        if not k or tt[k] < (.3 if trong_loi else .2 if co_nhac else .15):      # nghe rõ là có tiếng mà không biết tiếng gì: vẫn báo giây, để xem hình mà đoán
+            if e < 10**(-40/20) or m < (20 if co_nhac or trong_loi else 14) or (la_giong and trong_loi) or (co_nhac and m < 24 and any(abs(t-x) < .06 for x in nhip)): continue
+            k = 'khong_ro'
+        x = y[int(t*HZ_NGHE):int((t+.6)*HZ_NGHE)]; r.append({'t': round(t, 2), 'loai': k, 'to': round(float(np.clip((10*np.log10((x**2).mean()+1e-9)+60)/60, 0, 1)), 2), 'tin': round(float(tt.get(k, 0)), 2)})
+    # tiếng to dần (còi hú, suối, mưa) không bật lên đột ngột: nghe thêm từng khúc 2 giây, chỉ nhận khi bộ nhận chắc hơn
+    for y, la_giong in ((g16, 1), (k16, 0)):
+        for t in np.arange(0, len(y)/HZ_NGHE-1, 1.):
+            x = y[int(t*HZ_NGHE):int((t+2)*HZ_NGHE)]; e = float(np.sqrt((x**2).mean()))
+            if e < 10**(-42/20) or any(a-.2 < t+2 and b+.2 > t for a, b in loi): continue
+            tt = nhan.loai(x*min(30, .1/e)); k = max(tt, key=tt.get) if tt else None
+            if not k or tt[k] < .35 or any(c['loai'] == k and -1.5 < c['t']-t < 3 for c in r): continue
+            w = np.sqrt((x[:len(x)//800*800].reshape(-1, 800)**2).mean(1)); d = t+.05*int(np.flatnonzero(w > .3*w.max())[0]); r.append({'t': round(float(d), 2), 'loai': k, 'to': round(float(np.clip((20*np.log10(e)+60)/60, 0, 1)), 2), 'tin': round(float(tt[k]), 2)})
+    r.sort(key=lambda c: c['t']); ra = []
+    for c in r:
+        gan = [y for y in ra if c['t']-y.get('_cuoi', y['t']) < (4 if c['loai'] in KEO_DAI and y['loai'] == c['loai'] else 1.2) and (y['loai'] == c['loai'] or 'khong_ro' in (y['loai'], c['loai']) or c['t']-y['t'] < .25)]
+        if not gan: ra.append(c); continue
+        y = gan[-1]; y['_cuoi'] = c['t']
+        if c['tin'] > y['tin'] and y['loai'] != c['loai']: y['loai'] = c['loai']
+        y['tin'], y['to'] = max(y['tin'], c['tin']), max(y['to'], c['to'])
+    for y in ra: y.pop('_cuoi', None)
+    return ra
 
 
 def _ghi_wav(tep, x):
@@ -505,17 +555,25 @@ def mo_tieng(video, ra, muc='vua', quyen='nguoi_khac', ngon_ngu=None, so_nguoi=0
             g16, k16 = _mono(giong), _mono(con); tu, vad = [], []
             if lam('nghe', 'le'):
                 nn, tin, tu, vad = thu('nghe lời', lambda: nghe(g16, muc_that, ngon_ngu, lambda p: khi('Nghe lời', .26+.4*p)), (None, 0., [], [])); kq['ngon_ngu'], kq['tin_ngon_ngu'] = nn, tin
-            khi('Phân biệt người nói', .68); ng = thu('phân biệt người nói', lambda: ai_noi(g16, so_nguoi), []) if tu and lam('nguoi') else []
-            kq['loi'] = thanh_cau(tu, ng, vad)
+            khi('Phân biệt người nói', .68); ng = thu('phân biệt người nói', lambda: luot_noi(g16), []) if tu and lam('nguoi') else []; cau = thanh_cau(tu, ng, vad)
+            if cau and lam('loai'):      # chó sủa, còi hú có khi bị chép thành chữ: chỗ nào nghe không ra tiếng người mà chữ cũng không chắc thì bỏ
+                nhan = _Nhan(); nguoi = lambda c: max([p for t, p in nhan(g16[int(max(0, c['tu']-.1)*HZ_NGHE):int((c['den']+.1)*HZ_NGHE)]).items() if TIENG_NGUOI.search(t)] or [0]); cau = [c for c in cau if c['tin'] >= .8 or nguoi(c) >= .05]
+            ai = thu('xếp người nói', lambda: gom_nguoi(g16, cau, so_nguoi), None) if cau and lam('nguoi') else None; so = {}; kq['loi'] = []
+            for c, p in zip(cau, ai or [0]*len(cau)):
+                q, truoc = c.pop('_cau'), kq['loi'] and kq['loi'][-1]; c['nguoi'] = so.setdefault(p, len(so)+1)
+                if truoc and truoc_cau == q and truoc['nguoi'] == c['nguoi']: truoc |= {'den': c['den'], 'chu': truoc['chu']+('' if c['nn'] in KHONG_CACH else ' ')+c['chu'], 'tin': round((truoc['tin']+c['tin'])/2, 2)}      # một câu bị cắt nhầm thì nối lại
+                else: kq['loi'].append(c)
+                truoc_cau = q
             for c in kq['loi']:
                 if c['nn'] == kq['ngon_ngu']: c.pop('nn')
             for p in sorted({c['nguoi'] for c in kq['loi']}): kq['nguoi'].append({'nguoi': p, 'giay': round(sum(c['den']-c['tu'] for c in kq['loi'] if c['nguoi'] == p), 1), **_kieu_giong(g16, [c for c in kq['loi'] if c['nguoi'] == p])})
+            if not kq['loi']: kq['ngon_ngu'], kq['tin_ngon_ngu'] = ngon_ngu, 0.
             if not kq['loi'] and lam('nghe', 'le'): nhac_nho.append('Không nghe thấy lời nói')
             if lam('loai'):
                 nhan = _Nhan(); pho = _khoi(k16); doan = thu('tìm nhạc', lambda: tim_nhac(k16, nhan, _to(con), lambda p: khi('Tìm nhạc', .76+.08*p)), [])
                 for a, b in doan:
                     r = thu('bắt nhịp', lambda: _bat_nhip(pho[int(a*100):int(b*100)], a), None); kq['nhac'].append({'tu': a, 'den': b, 'bpm': r and r[0], 'ro': r and r[1], 'nhip': r[2] if r else []})
-                kq['tieng_dong'] = thu('nhận tiếng động', lambda: tim_dong(k16, pho, nhan, lambda p: khi('Nhận tiếng động', .85+.1*p)), [])
+                kq['tieng_dong'] = thu('nhận tiếng động', lambda: tim_dong(g16, k16, nhan, doan, [(c['tu'], c['den']) for c in kq['loi']]+[(a, b) for a, b in vad if any(c['tu'] < b+.6 and c['den'] > a-.6 for c in kq['loi'])], [x for m in kq['nhac'] for x in m['nhip']], lambda p: khi('Nhận tiếng động', .85+.1*p)), [])
             if quyen == 'cua_toi' and da_tach:
                 khi('Ghi giọng, nhạc, tiếng khác', .96); nh, kh = tach_khac(con, [(m['tu'], m['den']) for m in kq['nhac']], kq['tieng_dong'])
                 for t, y in (('giong', giong), ('nhac', nh), ('khac', kh)): _ghi_wav(os.path.join(ra, t+'.wav'), y); kq['tep'][t] = t+'.wav'
