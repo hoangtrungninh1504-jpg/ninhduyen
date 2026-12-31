@@ -6,7 +6,7 @@ APP = os.path.dirname(os.path.dirname(os.path.abspath(__file__))); sys.path.inse
 import tuong_tac as T
 
 THAN = dict(lon=dict(cao=1.75, dau=.17), be=dict(cao=1., dau=.3, chan=.36, tay=.33), tron=dict(cao=1.3, dau=.36, chan=.27, tay=.3, vai=.17), khung=dict(cao=2.6, dau=.15, vai=.19, tay=.45))
-def than(ten): return T.Than(T.khop_mau(**THAN[ten]), ten=ten)
+def than(ten): return T.Than(T.khop_mau(**THAN[ten]), ten=ten, cao=THAN[ten]['cao'])
 MAU = [((.12, .42, .85), (.95, .62, .42), (.10, .16, .35)), ((.95, .42, .10), (.85, .5, .32), (.32, .12, .08))]
 DO = {'coc': (.9, .15, .2), 'qua': (.9, .15, .4), 'cua': (.45, .25, .12), 'ban': (.5, .32, .16), 'vo_lang': (.05, .05, .06), 'yen': (.42, .24, .1), 'tay_lai': (.05, .05, .06), 'tuong': (.75, .68, .55), 'ghe': (.2, .5, .35), 'xe_day': (.75, .6, .1)}
 NB, NG = 7, 12
