@@ -47,6 +47,8 @@ class SaiDanY extends Error {}
 const docJson = (chu) => { try { const j = JSON.parse(chu.slice(chu.indexOf('{'), chu.lastIndexOf('}') + 1)); if (j && typeof j === 'object') return j; } catch { /* báo ngay dưới */ } throw new SaiDanY('Câu trả lời không phải một khối JSON đúng cú pháp.'); };
 const nhacCo = (v) => new Map([...(AM_SAN.nhac ?? []).map((x) => [x.ma, { ma: x.ma, ten: x.ten }]), ...Object.entries(v.am_thanh?.mon ?? {}).filter(([, x]) => x.loai === 'nhac' || (x.loai === 'tieng_dong' && x.dai > 8)).map(([ma, x]) => [ma, { ma, ten: x.ten, tep: x.tep, chon: x.chon }])]);
 const noiCo = (v) => new Map([...['rung', 'pho'].map((m) => [m, BOI_CANH[m]]), ...[...MAU.values()].filter((x) => x.nhom === 'boi_canh').map((x) => [x.ma, x.ten]), ...Object.values(v.rieng ?? {}).filter((x) => x.nhom === 'boi_canh').map((x) => [x.ma, x.ten])]);
+/** Buổi, mùa, không khí của một nơi, để chuyện đêm không bị đặt vào nơi ban ngày. */
+const tinhNoi = (v, m) => v.rieng?.[m]?.tinh ?? MAU.get(m)?.tinh ?? 'ban ngày, trời xanh nắng đẹp';
 const loaiNoi = (v, m) => v.rieng?.[m]?.loai ?? MAU.get(m)?.loai ?? m;
 /** Các dòng liệt kê mẫu trong hướng dẫn diễn viên, để dàn ý dùng đúng mã. */
 const dienVienCo = () => readFileSync(new URL('./DIEN_VIEN.md', import.meta.url), 'utf8').split('\n').filter((l) => /^\*\*(Người|Thú|Chim|Robot|Đồ vật)/.test(l)).join('\n');
@@ -113,7 +115,8 @@ Thú có thể cưỡi xe biết nói: viết "mã thú+mã xe".`}
 DIỄN VIÊN CÓ TAY CHÂN, ghi mã vào "dien_vien", chỉ khi câu chuyện cần người, thú đi bằng chân, robot, đồ vật biết đi
 ${dienVienCo()}
 
-NƠI CHỐN: ${[...noiCo(v)].filter(([m]) => an(m) || v.boi_canh === m || v.boi_canh_them?.includes(m)).map(([m, t]) => `'${m}' (${t})`).join(', ')}.${noi}
+NƠI CHỐN: ${[...noiCo(v)].filter(([m]) => an(m) || v.boi_canh === m || v.boi_canh_them?.includes(m)).map(([m, t]) => `\n- '${m}': ${t}, ${tinhNoi(v, m)}`).join('')}${noi}
+Mỗi nơi chỉ có đúng buổi, mùa ghi ở trên và giữ nguyên suốt chương. Chọn "noi" theo buổi, mùa, thời tiết của câu chuyện: chuyện ban đêm thì mọi chương ban đêm phải ở nơi ban đêm. Máy chưa vẽ được mưa rơi, chỉ có tiếng mưa: chuyện có mưa thì chọn nơi ban đêm hoặc u ám nhất, để mưa qua tiếng, qua nét mặt, đừng viết việc hay lời thoại đòi nhìn thấy hạt mưa.
 
 NHẠC: ${v.am_thanh?.tu_dong || [...nhac.values()].some((x) => x.tep) ? 'mỗi chương ghi mã bản nhạc hợp tâm trạng, hoặc "" khi nên im' : 'người dùng không bật tiếng tự động, nên để "" trừ khi câu chuyện xin nhạc'}. Hai chương liền nhau cùng mã thì nhạc chạy tiếp không đứt, nên giữ một bản qua vài chương, chỉ đổi khi tâm trạng đổi. Mã: ${[...nhac.values()].map((x) => `'${x.ma}' (${x.ten}${x.tep ? ', của người dùng' : ''}${x.chon ? ', người dùng tự tay chọn' : ''})`).join(', ')}.${chinh.length ? ` ${chinh.map((x) => `'${x.ma}'`).join(', ')} do người dùng tự tay chọn nên phải là nhạc chính, dùng cho mọi chương có nhạc; chỉ chen bản khác khi câu chuyện nói rõ.` : ''}${mon.length ? `
 
