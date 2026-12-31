@@ -115,6 +115,19 @@ test('ghép số của bộ mổ hình riêng: đúng khung, đúng dấu hướ
   assert.deepEqual(r.cu.map((c) => [c.tu, c.vao, c.ten_may]), [[0, 'dau', 'đứng yên'], [1.5, 'cat', 'lia sang phải'], [3.167, 'hoa', 'đẩy vào']]); assert.ok(r.cu[1].may.ngang < 0 && r.cu[2].may.phong > 0 && r.cu.at(-1).den === 9.5); assert.equal(ghepHinh(sl, { dai: 20, cu: h.cu }), null); assert.equal(ghepHinh(sl, { dai: 9.5, cu: [h.cu[0], { tu: 0 }] }), null); assert.equal(ghepHinh(sl, null), null);
 });
 
+test('nghe lời: hai người cao độ khác hẳn thì không gộp thành một câu, một người ngắt nhẹ thì gộp', can, () => {
+  const ma = `import sys, numpy as np; sys.path.insert(0, ${JSON.stringify(path.dirname(T))}); import cover_ai as c
+hz = 16000; t = np.arange(hz)/hz; g = lambda f: sum(np.sin(2*np.pi*f*k*t)/k for k in range(1, 6)).astype(np.float32)*.2; im = np.zeros(int(.4*hz), np.float32)
+for a, b in ((210, 110), (150, 155)): print(len(c._noi_doan(np.concatenate([g(a), im, g(b), im]), [(0, g(a)), (int(1.4*hz), g(b))])))`;
+  const r = spawnSync(process.env.NTV_PYTHON, ['-c', ma], { encoding: 'utf8' }); assert.deepEqual(r.stdout.split('\n').slice(0, 2).map((x) => x.trim()), ['2', '1'], r.stderr);
+});
+
+test('công cụ đang tải thì chờ, dừng giữa chừng được; lời kể hiện ra không kèm bảng dựng', async () => {
+  let xong; const cc = { co: false, coPhan() { return this.co; }, dang: { xong: new Promise((r) => { xong = r; }) } }, th = new AbortController(), v = {}, cho = Cover.prototype.choCongCu.call({ cc }, 'nghe', v, th.signal); assert.match(v.cho, /Đang chờ tải/); xong(); await cho; assert.equal(v.cho, null);
+  cc.dang.xong = new Promise(() => {}); const c2 = Cover.prototype.choCongCu.call({ cc }, 'nghe', v, th.signal); th.abort(); await assert.rejects(c2, /Đã dừng/);
+  const p = V.loiKe({ bd: V.docBanDung({ tom_tat: 'Hổ đuổi sói.', cu: cuBd(4) }, { sl: SL, co: true, dai: 10, nv: ['ho'], bc: ['rung'] }), doan: [{ noi: 'rung', tu: 0, den: 10 }], tenNv: {}, sl: SL, tenBc: (m) => m }); assert.equal(p.split('\n\nBẢNG DỰNG ĐÃ DUYỆT')[0].trim(), 'Hổ đuổi sói.'); assert.match(readFileSync(path.join(path.dirname(T), 'web/js/chung.js'), 'utf8'), /BẢNG DỰNG ĐÃ DUYỆT/);
+});
+
 test('tệp lạ: danh sách phát, ghép đường dẫn, chữ thường đều bị từ chối, không để lại gì', can, async () => {
   assert.ok(thamSoSach('a', 'b').join(' ').includes('-protocol_whitelist file -format_whitelist mov,')); const biMat = path.join(GOC, 'bi_mat.mp4'); writeFileSync(biMat, VIDEO()); const truoc = srv.cover.ds.size;
   for (const s of [`#EXTM3U\n#EXTINF:5,\nfile://${biMat}\n#EXT-X-ENDLIST\n`, `ffconcat version 1.0\nfile '${biMat}'\n`, 'xin chào'.repeat(200), '']) { const r = await nap(s); assert.equal(r.ma, 400, s.slice(0, 12)); assert.match(r.j.loi, /không đọc được|không có hình|rỗng/); }
@@ -124,7 +137,7 @@ test('tệp lạ: danh sách phát, ghép đường dẫn, chữ thường đề
 
 test('video của người khác: hỏi trước rồi mới mổ, lời chép bị viết lại, không lấy tiếng gốc, tới hàng làm phim', can, async () => {
   const r = await nap(VIDEO()); assert.equal(r.ma, 201); const ma = r.j.ma; let x = await xem(ma); assert.deepEqual([x.trang_thai, x.cua_toi, x.co_bia, x.rong], ['hoi', null, true, undefined]); assert.ok(x.dai > 9.9 && x.dai < 10.1); assert.equal((await goi(`/api/cover/${ma}/lam-lai`, {})).ma, 400, 'chưa trả lời thì không mổ'); assert.equal((await goi(`/api/cover/${ma}/cua-toi`, { cua_toi: 'x' })).ma, 400);
-  x = await lenh(ma, 'cua-toi', { cua_toi: false }); assert.equal(x.trang_thai, 'xong', x.loi); assert.equal(x.hinh.cu.length, 6); assert.equal(x.hinh.rong, 640); assert.deepEqual(x.cac_buoc.map((b) => b.trang_thai), ['xong', 'bo', 'xong', 'bo', 'xong']); assert.ok(!existsSync(kho(ma, 'goc')));
+  x = await lenh(ma, 'cua-toi', { cua_toi: false }); assert.equal(x.trang_thai, 'xong', x.loi); assert.equal(x.hinh.cu.length, 6); assert.equal(x.hinh.rong, 640); assert.deepEqual(x.cac_buoc.map((b) => b.trang_thai), ['xong', 'bo', 'xong', 'bo', 'xong']); assert.equal(x.chua_nghe, true); assert.match((await goi(`/api/cover/${ma}/nghe-lai`, {})).j.loi, /Chưa có công cụ nghe/); assert.ok(!existsSync(kho(ma, 'goc')));
   for (const [d, k] of [['cu/01/1', 'image/jpeg'], ['cu/06/3', 'image/jpeg'], ['bia', 'image/jpeg'], ['nguoi/n1', 'image/jpeg'], ['noi/b2', 'image/jpeg'], ['video', 'video/mp4']]) { const f = await fetch(`${u}/api/cover/${ma}/${d}`); assert.deepEqual([f.status, f.headers.get('content-type')], [200, k], d); } assert.equal((await goi(`/api/cover/${ma}/tieng/giong`)).ma, 404);
   assert.equal(x.phan_tich.nguoi.length, 2); assert.ok(!/[<>]/.test(x.phan_tich.tom_tat)); assert.notEqual(x.phan_tich.nguoi[0].goi_y, x.phan_tich.nguoi[1].goi_y); assert.ok(['rung', 'pho'].includes(x.phan_tich.noi[0].goi_y)); const g = cacLan().at(-1); assert.ok(g.anh && g.cwd.endsWith(ma)); assert.ok(g.ts.includes('Read(./anh/**)'));
   await lenh(ma, 'loi', { loi: LOI.map((l, i) => ({ ...l, nguoi: `n${i + 1}` })) }); const chon = { chon: ['toan_bo', 'noi_dung', 'kich_ban', 'cach_edit'], vai: { n1: 'ho', n2: 'soi' }, noi: { b1: 'pho', b2: 'rung' }, tieng_goc: true, nhac_goc: true, yeu_cau: 'CHEP' }; for (const s of [{ chon: [] }, { chon: 'x' }, { noi: { b1: 'x' } }, { vai: { n1: '__proto__' } }]) assert.equal((await goi(`/api/cover/${ma}/viet`, { ...chon, ...s })).ma, 400, JSON.stringify(s));

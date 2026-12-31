@@ -257,7 +257,7 @@ def doc_so_lieu(tep, tam, mau=True, bao_phan=lambda p: None, dem_them=None):
     w, h = cat_co(tt['rong'], tt['cao'], DAI, 2*O); cm = cat_co(tt['rong'], tt['cao'], min(MAU_DAI, max(tt['rong'], tt['cao'])), 2); tep_mau = os.path.join(tam, 'mau.mkv') if mau else None
     d = DocKhung(tep, tt, fps, thay, dau, w, h, tep_mau, cm); cd = ChuyenDong(w//2, h//2); sl = SoLieu(tam); truoc = None; tong = max(1, het*fps); trong_so = np.array([.299, .587, .114], np.float32)
     def tinh(K, k0):      # một khúc khung, k0 là khung ngay trước khúc
-        F = K.astype(np.float32); Y = F@trong_so; T = _gop(F, O); N = _gop(Y, 2); Y0 = Y[:1] if k0 is None else (k0.astype(np.float32)@trong_so)[None]; Yt = np.concatenate([Y0, Y[:-1]]); Nt = np.concatenate([_gop(Y0, 2), N[:-1]])
+        F = K.astype(np.float32); Y = F @ trong_so; T = _gop(F, O); N = _gop(Y, 2); Y0 = Y[:1] if k0 is None else (k0.astype(np.float32) @ trong_so)[None]; Yt = np.concatenate([Y0, Y[:-1]]); Nt = np.concatenate([_gop(Y0, 2), N[:-1]])
         P, r, e = cd.tinh(Nt, N); dx, dy = np.abs(np.diff(Y, axis=2, append=Y[:, :, -1:])), np.abs(np.diff(Y, axis=1, append=Y[:, -1:])); D = _gop(np.abs(Y-Yt), O)
         ra = dict(T=np.clip(T+.5, 0, 255).astype(np.uint8), canh=np.clip(_gop(dx+dy, O), 0, 255).astype(np.uint8), lech=np.clip(_gop(e, O)*4, 0, 255).astype(np.uint8), P=P[:, :6].astype(np.float32),
                   do=np.stack([r, Y.mean((1, 2)), Y.std((1, 2)), dx.mean((1, 2)), dy.mean((1, 2)), D.mean((1, 2)), D.max((1, 2))], 1).astype(np.float32))
@@ -581,7 +581,7 @@ def mau_cua_cu(T, k=5):
     dem = np.bincount(i, minlength=k); ds = []
     for j in np.argsort(-dem):
         if dem[j] >= .03*len(X) and all(np.abs(C[j]-c).max() > 16 for c in ds): ds.append(C[j])
-    M = X.max(1); ba = float(np.where(M > 8, (M-X.min(1))/np.maximum(M, 1), 0).mean()); g = X.mean(0); am = float((g[0]-g[2])/(g.mean()+20)); Y = X@np.array([.299, .587, .114])
+    M = X.max(1); ba = float(np.where(M > 8, (M-X.min(1))/np.maximum(M, 1), 0).mean()); g = X.mean(0); am = float((g[0]-g[2])/(g.mean()+20)); Y = X @ np.array([.299, .587, .114])
     tong = ('ấm' if am > .12 else 'lạnh' if am < -.12 else 'trung tính')+', '+('tối' if Y.mean() < 70 else 'sáng' if Y.mean() > 160 else 'vừa')+', '+('rực' if ba > .5 else 'nhạt' if ba < .2 else 'màu vừa')
     return ['#%02x%02x%02x' % tuple(int(round(v)) for v in c) for c in ds], dict(sang=round(float(Y.mean())/255, 3), tuong_phan=round(float(Y.std())/255, 3), dam=round(ba, 3), am=round(am, 3), tong=tong)
 
@@ -640,7 +640,7 @@ class DocChu:
 def vung_chu(im):
     """Vùng giống dòng chữ: nét đứng dày đặc, đều hàng, nằm ngang, chữ và nền tương phản mạnh."""
     from scipy import ndimage as nd
-    h, w = im.shape[:2]; k = max(1, round(max(w, h)/480)); Y = im[::k, ::k].astype(np.float32)@np.array([.299, .587, .114], np.float32); H, W = Y.shape
+    h, w = im.shape[:2]; k = max(1, round(max(w, h)/480)); Y = im[::k, ::k].astype(np.float32) @ np.array([.299, .587, .114], np.float32); H, W = Y.shape
     gx = np.abs(nd.sobel(Y, 1))/4; m = gx > 38; day = nd.uniform_filter(m.astype(np.float32), (5, 13)); v = nd.binary_closing(day > .22, np.ones((3, 9))); nhan, n = nd.label(v); ra = []
     for i, o in enumerate(nd.find_objects(nhan)):
         a, b = o[0].stop-o[0].start, o[1].stop-o[1].start

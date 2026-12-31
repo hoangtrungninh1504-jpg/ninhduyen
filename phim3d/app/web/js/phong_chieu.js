@@ -1,6 +1,6 @@
 // Phòng chiếu: xem phim, chọn bản, so hai bản, sửa cả phim hay một đoạn, xuất nét hơn, phụ đề và logo, tải về, đổi tên, xóa.
 import { api } from './api.js';
-import { $, $$, bao, congTac, el, giay, hoi, ic, icDung, icPhat, keo, lam, lau, nang, nho, nut, nutHinh, oChon, oDoan, phutGiay, so, truong } from './chung.js';
+import { $, $$, bao, congTac, el, giay, hoi, ic, icDung, icPhat, keGon, keo, lam, lau, nang, nho, nut, nutHinh, oChon, oDoan, phutGiay, so, truong } from './chung.js';
 import { capNhat as hoiMay, DANG, KHO, TT, TV, cungPhim, daXem, layViec, lenh, matTep, nangPhim, nhanBan, nhomCua, phimXong, taiThuVien, tenNet, tenPhim, uocVe } from './trang_thai.js';
 import { oAmKho, oLogo, oModel, oTaiNguyen } from './tuy_chon.js';
 import { S, dienForm, tuPhim } from './lam_phim.js';
@@ -51,7 +51,7 @@ function hoiLop(v) {
 }
 export async function xemKichBan(v) {
   let k; try { k = await api.kichBan(v.id); } catch (e) { return bao(e.message, { xau: true }); } const am = amPhim(v), muc = (ten, chu) => chu && [el('h3', {}, ten), el('p', { class: 'dan' }, chu)];
-  hoi({ ten: 'Lời kể và ghi chú', than: [el('div', { class: 'kb' }, muc('Bạn kể', k.prompt), muc(v.den ? `Bạn nhờ sửa, từ giây ${so(v.tu, 2)} đến giây ${so(v.den, 2)}` : 'Bạn nhờ sửa', k.yeu_cau), muc('Claude trả lời', k.ghi_chu), muc('Âm lấy từ kho', am.join(', ')), el('details', {}, el('summary', {}, 'Phần mã của cảnh'), el('pre', { class: 'ma', tabindex: 0 }, k.ma)))], dong: 'Quay lại' });
+  hoi({ ten: 'Lời kể và ghi chú', than: [el('div', { class: 'kb' }, muc('Bạn kể', keGon(k.prompt)), muc(v.den ? `Bạn nhờ sửa, từ giây ${so(v.tu, 2)} đến giây ${so(v.den, 2)}` : 'Bạn nhờ sửa', k.yeu_cau), muc('Claude trả lời', k.ghi_chu), muc('Âm lấy từ kho', am.join(', ')), el('details', {}, el('summary', {}, 'Phần mã của cảnh'), el('pre', { class: 'ma', tabindex: 0 }, k.ma)))], dong: 'Quay lại' });
 }
 function hoiTen(v) {
   const i = el('input', { class: 'o', type: 'text', maxlength: 120, value: tenPhim(layViec(v.id) ?? v) }), n = cungPhim(nhomCua(v)).length;
@@ -88,7 +88,7 @@ export function moChieu(id, tuPhat = true) {
   const nLogo = !v.ghep && !hong && nut('Phụ đề và logo', () => hoiLop(v), { kieu: 'can-mang' });
   const dang = nhom.filter((x) => DANG.has(x.trang_thai) || ['duyet', 'gian_doan'].includes(x.trang_thai)), con = [nang(nangPhim([v])), v.giay_lam && `làm trong ${lau(v.giay_lam)}${v.card ? ` bằng ${v.card}` : ''}`].filter(Boolean).join(', ');
   moHop({ id: v.id, video: vd ? [vd] : [], buoc: dk?.buoc, batTat: dk?.batTat }, el('div', { class: 'chieu' }, el('div', { class: 'chieu-trai' }, man, loi, dk?.o),
-    el('aside', { class: 'chieu-phai' }, el('div', { class: 'ch-dau' }, nSao, nutHinh('dong', 'Đóng phòng chiếu', () => d.close())), el('h2', { id: 'chieu-ten' }, tenPhim(v)), el('p', { class: 'ch-ke' }, v.prompt), v.nhac_hau && nLogo && [el('p', { class: 'ch-nhac' }, tenNutMoi(v.nhac_hau)), nLogo], v.nhac_am && el('p', { class: 'ch-nhac' }, tenNutMoi(v.nhac_am)),
+    el('aside', { class: 'chieu-phai' }, el('div', { class: 'ch-dau' }, nSao, nutHinh('dong', 'Đóng phòng chiếu', () => d.close())), el('h2', { id: 'chieu-ten' }, tenPhim(v)), el('p', { class: 'ch-ke' }, keGon(v.prompt)), v.nhac_hau && nLogo && [el('p', { class: 'ch-nhac' }, tenNutMoi(v.nhac_hau)), nLogo], v.nhac_am && el('p', { class: 'ch-nhac' }, tenNutMoi(v.nhac_am)),
       el('fieldset', { class: 'ban' }, el('legend', { class: 'an' }, 'Bản phim'), ban.map((b) => el('label', { title: b.yeu_cau ?? null }, el('input', { type: 'radio', name: 'ban', checked: b.id === v.id, onchange: () => moChieu(b.id) }), el('i', {}, `Bản ${b.ban ?? 1}${b.xuat ? ', xuất nét' : b.yeu_cau ? `, ${b.yeu_cau.split('\n')[0]}` : ''}`), el('span', {}, tenNet(b))))),
       dang.map((x) => el('a', { class: 'ch-dang', href: `#${x.trang_thai === 'duyet' ? 'phan-canh' : 'dang-ve'}/${x.id}` }, `${nhanBan(x)} ${{ cho: 'đang chờ', duyet: 'chờ bạn duyệt', gian_doan: 'đang dở, bấm để làm tiếp' }[x.trang_thai] ?? 'đang làm'}`)), ban.filter((x) => !matTep(x)).length > 1 && nut('So hai bản', () => soSanh(v), { hinh: 'canh' }),
       !v.ghep && nut('Sửa phim', () => { const t = giayNay(); vd?.pause(); hoiSua(v, t); }, { kieu: 'chinh can-mang', hinh: 'but' }), !hong && el('a', { class: 'nut can-mang', id: 'ch-tai', href: api.uTai(v), download: '' }, ic('xuat'), v.chat_luong === 'nhap' ? 'Tải bản nháp' : 'Tải về'), !v.ghep && nut('Xuất nét hơn', () => hoiXuat(v), { kieu: 'can-mang', hinh: 'nhap' }), !v.ghep && nut('Dùng lại lời kể', () => { d.close(); dienForm(tuPhim(v)); }, { hinh: 'lai' }), nut('Mở thư mục phim', lamF(() => api.moThuMuc(v.id)), { kieu: 'can-mang', hinh: 'muc' }),

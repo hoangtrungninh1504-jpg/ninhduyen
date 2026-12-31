@@ -43,6 +43,8 @@ export const lau = (s) => (s < 60 ? `${Math.max(1, Math.round(s))} giây` : s < 
 export const phutGiay = (t) => `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, '0')}`;
 export const boDau = (s) => String(s ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/gi, 'd').toLowerCase();
 /** Vế đầu của một câu, để làm tên ngắn: "Trung thành, vui quá trớn" -> "Trung thành". */
+/** Lời kể để cho người xem: phim cover có kèm bảng dựng dài dành riêng cho Claude, không hiện ra. */
+export const keGon = (s) => String(s ?? '').split('\n\nBẢNG DỰNG ĐÃ DUYỆT')[0].trim();
 export const veDau = (s) => String(s ?? '').split(/[,;.!?:]\s|[.;]$/)[0].trim();
 export const hoaDau = (s) => (s ? s[0].toLocaleUpperCase('vi') + s.slice(1) : s);
 export function baoGio(luc) {

@@ -6,7 +6,7 @@
 
 Mọi thứ chạy trên máy này, bằng bộ xử lý, không gọi mạng.
 """
-import json, math, os, sys, wave
+import json, math, os, re, sys, wave
 import numpy as np
 
 bao = lambda **k: print('@@COVER ' + json.dumps(k, ensure_ascii=False), flush=True)
@@ -69,12 +69,22 @@ def _noi_doan(x, doan, hz=16000):
     """Giọng đã tách khỏi nhạc hay bị bộ dò cắt sớm ở chỗ ngắt nhẹ. Nới mỗi đoạn theo độ to: còn tiếng cách chưa tới 0,45 giây thì vẫn là câu đó."""
     if not doan: return []
     o = hz//20; n = len(x)//o; to = np.sqrt((x[:n*o].reshape(n, o)**2).mean(1)); co = to > max(.004, float(np.percentile(to, 98))*.08); ra = []
-    for d, s in doan:
-        a, b = d//o, min(n, -(-(d+len(s))//o)); gioi = (b-a)+int(6*hz/o)
+    cao = [cao_do(s, hz) for _, s in doan]
+    tach = False
+    for i, (d, s) in enumerate(doan):
+        # Đoạn sau cao hay trầm hơn hẳn là người khác nói: dừng trước đoạn đó, đừng gộp hai người vào một câu.
+        khac = i+1 < len(doan) and cao[i] and cao[i+1] and max(cao[i], cao[i+1]) > 1.25*min(cao[i], cao[i+1]) and doan[i+1][0]-d-len(s) > .12*hz
+        a, b = d//o, min(n, -(-(d+len(s))//o)); het = n
+        if khac:
+            het = doan[i+1][0]//o
+            while het > b and co[het-1]: het -= 1  # bộ dò hay bắt đầu trễ: lùi về chỗ lặng ngay trước người sau
+        gioi = min((b-a)+int(6*hz/o), het-a)
         while b < n and b-a < min(gioi, 22*hz//o) and co[b:b+9].any(): b += int(np.flatnonzero(co[b:b+9])[0])+1
+        if khac: b = max(a+1, min(b, het))
         while a > 0 and co[max(0, a-3):a].any(): a -= 1
-        if ra and a <= ra[-1][1]+2 and b-ra[-1][0] < 20*hz//o: ra[-1][1] = max(ra[-1][1], b)
+        if ra and a <= ra[-1][1]+2 and not tach and b-ra[-1][0] < 20*hz//o: ra[-1][1] = max(ra[-1][1], b)
         else: ra.append([max(a, ra[-1][1]) if ra else a, b])
+        tach = khac
     return [(a*o, x[a*o:b*o]) for a, b in ra if b > a]
 
 
@@ -94,13 +104,14 @@ def nghe(goc, vao, ra, tieng='', tep_goc=''):
         return ghi_json(ra, {'tieng': None, 'cau': []})
     def doan_nghe(d, s):
         # Giờ giấc lấy ở giọng đã tách; chữ thì nghe bản gốc, vì tách hay làm mất tiếng nhỏ cuối câu. Nhạc to hơn giọng nhiều thì mới nghe bản đã tách.
-        a, b = max(0, d-1600), min(len(x), d+len(s)+6400); v = x[a:b]
+        sau = min((k for k, _ in doan if k >= d+len(s)), default=len(x)); a, b = max(0, d-1600), min(len(x), d+len(s)+6400, max(d+len(s), sau-800)); v = x[a:b]
         if g is None: return v
         n = g[a:b]-v; return g[a:b] if float((v*v).mean()) > .25*float((n*n).mean()) else v
     may = {}
     def nhan(s, t):
         if t not in may: bao(buoc='nap'); may[t] = so.OfflineRecognizer.from_whisper(*(os.path.join(W, f) for f in ('turbo-encoder.int8.onnx', 'turbo-decoder.int8.onnx', 'turbo-tokens.txt')), language=t, num_threads=LUONG, enable_segment_timestamps=True)
-        st = may[t].create_stream(); st.accept_waveform(16000, np.concatenate([doan_nghe(*s), np.zeros(4800, np.float32)])); may[t].decode_stream(st); return st.result
+        st = may[t].create_stream(); st.set_option('max_tokens_per_second', '20')  # mặc định 6 quá ít cho tiếng Việt, tiếng Nhật: câu nói nhanh bị cụt đuôi
+        st.accept_waveform(16000, np.concatenate([doan_nghe(*s), np.zeros(4800, np.float32)])); may[t].decode_stream(st); return st.result
     kq = []
     for i, (d, s) in enumerate(doan): kq.append(nhan((d, s), tieng)); bao(phan=(i+1)/len(doan)*.95)
     dem = {}
@@ -113,7 +124,8 @@ def nghe(goc, vao, ra, tieng='', tep_goc=''):
     for (d, s), r in zip(doan, kq):
         t0, het = d/16000, (d+len(s))/16000; khuc = list(zip(r.segment_texts, r.segment_timestamps, r.segment_durations)) if len(s) > 16000*6 and len(r.segment_texts) > 1 else [(r.text, 0, len(s)/16000)]
         for chu, tu, dai in khuc:
-            chu = ' '.join(str(chu).split()).strip(); a0, b0 = t0+max(0., float(tu)-.1), min(het, t0+float(tu)+float(dai))
+            chu = ' '.join(re.sub(r'\*[^*]*\*|\[[^\]]*\]|\([^)]*\)|[♪♫]', ' ', str(chu)).split());  # bỏ nhãn tiếng động như *music*, [nhạc]
+            a0, b0 = t0+max(0., float(tu)-.1), min(het, t0+float(tu)+float(dai))
             if not chu or b0-a0 < .15 or not any(k.isalnum() for k in chu): continue
             cau.append(dict(tu=round(a0, 2), den=round(b0, 2), chu=chu[:400], tieng=r.lang or chinh, cao=cao_do(x[int(a0*16000):int(b0*16000)])))
     ghi_json(ra, {'tieng': chinh, 'cau': cau})

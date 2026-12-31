@@ -13,7 +13,7 @@ const G = '/api/cover', U = (ma, duoi) => `${G}/${ma}/${duoi}`, so2 = (i) => Str
 const may = {
   tat: () => api.goi(G), mot: (ma) => api.goi(`${G}/${ma}`), lam: (ma, viec, d = {}) => api.goi(U(ma, viec), d),
   congCu: (viec, d = {}) => api.goi(`${G}/cong-cu/${viec}`, d), congThuc: (viec, d) => api.goi(`${G}/cong-thuc/${viec}`, d),
-  nap: (tep, phan) => api.guiTep(`${G}/nap`, tep, { 'x-ten-tep': encodeURIComponent([...tep.name.normalize('NFC')].slice(-120).join('').replace(/[\ud800-\udfff](?![\ud800-\udfff])/g, '')) }, phan),
+  nap: (tep, phan) => api.guiTep(`${G}/nap`, tep, { 'x-ten-tep': encodeURIComponent([...(tep.name.normalize('NFC').toWellFormed?.() ?? tep.name)].slice(-120).join('')) }, phan),
 };
 const uCu = (ma, i, k = 1) => U(ma, `cu/${so2(i)}/${k}`);
 
@@ -124,7 +124,7 @@ function veCongCu(o) {
 }
 function capCongCu() {
   const c = D.cong_cu, o = $('#cv-cc'), p = c.byte ? c.da_tai / c.byte : 0;
-  if (o) { o.style.setProperty('--p', p * 100); o.setAttribute('aria-valuenow', Math.round(p * 100)); $('#cv-cc-so').textContent = `${nang(c.da_tai)} trên ${nang(c.byte)}${c.trang_thai === 'dang' && c.toc_do > 0 ? `, còn khoảng ${lau((c.byte - c.da_tai) / c.toc_do)}` : ''}`; }
+  if (o) { o.style.setProperty('--p', p * 100); o.setAttribute('aria-valuenow', Math.round(p * 100)); $('#cv-cc-so').textContent = `${nang(c.da_tai)} trên ${nang(c.byte)}${c.trang_thai === 'dang' && c.toc_do > 0 ? `, còn khoảng ${lau((c.byte - c.da_tai) / c.toc_do)}, chưa tính lúc giải nén` : ''}`; }
   const o2 = $('#cv-phan'); if (!o2 || o2.contains(document.activeElement) && c.trang_thai !== 'dang') return;
   o2.replaceChildren(...c.phan.map((x) => el('li', { class: x.xong ? 'xong' : '' }, x.xong ? ic('v') : el('i'), el('div', {}, el('b', {}, x.ten), el('small', {}, x.ta)), el('span', {}, !x.xong && x.da_tai > 0 ? `${Math.floor(x.da_tai / x.byte * 100)}%` : nang(x.byte)), !x.xong && x.ma && c.trang_thai !== 'dang' && nutHinh('xuat', `Chỉ tải phần ${x.ten}`, (e) => lamXong(() => may.congCu('tai', { phan: [x.ma] }), e.currentTarget), { class: 'tron can-mang' }))));
 }
@@ -162,9 +162,9 @@ function manGoc() {
   vd.addEventListener('play', nhip); for (const s of ['pause', 'seeking', 'seeked', 'loadedmetadata']) vd.addEventListener(s, luon); don.push(() => cancelAnimationFrame(h));
   const chu = chuTrong(); luon();
   return [el('div', { class: 'cv-xem', style: { '--r': coVideo() ? (ct.hinh?.rong || 16) / (ct.hinh?.cao || 9) : 16 / 9 } }, coVideo() ? el('div', { class: 'cv-man vat' }, vd) : el('div', { class: 'cv-man cv-ctm vat' }, ic('canh'), el('h2', {}, 'Làm từ công thức'), el('p', {}, 'Chỉ có nhịp cắt và cách quay, không có hình hay lời của video cũ.')), el('div', { class: 'cv-ben' }, oCu, el('div', { class: 'cv-ben-nut' }, el('a', { class: 'nut chinh', href: `#cover/${ma}@chon` }, 'Chọn cover gì', ic('phai')), nut('Lưu cách edit thành công thức', hoiCongThuc, { kieu: 'can-mang' })))), tg.o, doan,
-    coVideo() && el('div', { class: 'cv-cot' }, el('section', {}, el('div', { class: 'cv-dau' }, el('h2', {}, 'Lời thoại'), el('span', { class: 'mo nho', id: 'cv-luu', role: 'status' })), oLoi(loi, den, () => vd.currentTime)),
-      el('section', {}, el('h2', {}, 'Nhạc'), nhac.length ? el('ul', { class: 'cv-ke' }, nhac.map((n) => el('li', {}, nutGiay(n.tu, den), el('span', {}, `Tới ${giayLe(n.den)}${n.bpm ? `, ${Math.round(n.bpm)} nhịp một phút` : ''}`)))) : el('p', { class: 'mo' }, 'Video này không có nhạc nền.'), ct.tieng?.tep && el('div', { class: 'cv-nghe' }, [['giong', 'Chỉ giọng nói'], ['nhac', 'Chỉ nhạc'], ['khac', 'Tiếng khác']].filter(([m]) => ct.tieng.tep[m]).map(([m, t]) => el('div', {}, nutNghe(U(ma, `tieng/${m}`), t.toLowerCase()), t))),
-        el('h2', {}, 'Chữ trên hình'), chu.length ? el('ul', { class: 'cv-ke' }, chu.map((c) => el('li', {}, nutGiay(c.tu, den), el('span', {}, c.noi_dung)))) : el('p', { class: 'mo' }, 'Không có chữ nào trên hình.'), ...oDongTac()))];
+    coVideo() && el('div', { class: 'cv-cot' }, el('section', {}, el('div', { class: 'cv-dau' }, el('h2', {}, 'Lời thoại'), el('span', { class: 'mo nho', id: 'cv-luu', role: 'status' }), ct.chua_nghe && nut('Nghe lại', ngheLai, { kieu: 'can-mang', id: 'cv-nghe-lai' })), oLoi(loi, den, () => vd.currentTime)),
+      el('section', {}, el('h2', {}, 'Nhạc'), nhac.length ? el('ul', { class: 'cv-ke' }, nhac.map((n) => el('li', {}, nutGiay(n.tu, den), el('span', {}, `Tới ${giayLe(n.den)}${n.bpm ? `, ${Math.round(n.bpm)} nhịp một phút` : ''}`)))) : el('p', { class: 'mo' }, ct.chua_nghe ? 'App chưa tách được nhạc khỏi giọng, nên chưa chắc có nhạc nền hay không.' : 'Không thấy nhịp nhạc rõ.'), ct.tieng?.tep && el('div', { class: 'cv-nghe' }, [['giong', 'Chỉ giọng nói'], ['nhac', 'Chỉ nhạc'], ['khac', 'Tiếng khác']].filter(([m]) => ct.tieng.tep[m]).map(([m, t]) => el('div', {}, nutNghe(U(ma, `tieng/${m}`), t.toLowerCase()), t))),
+        el('h2', {}, 'Chữ trên hình'), chu.length ? el('ul', { class: 'cv-ke' }, chu.map((c) => el('li', {}, nutGiay(c.tu, den), el('span', {}, c.noi_dung)))) : el('p', { class: 'mo' }, 'Không thấy tiêu đề hay khẩu hiệu nào. Phụ đề và biển hiệu trong cảnh không tính.'), ...oDongTac()))];
 }
 /** Đoạn của video sẽ thành phim. Đổi đoạn thì máy chủ bỏ kịch bản cũ và phân tích lại. */
 function oDoanCover(vd, den, tg) {
@@ -218,6 +218,10 @@ function tuLuu(gui, cho) {
   let h = null, dang = Promise.resolve(true); const noi = (t) => { const o = $(cho); if (o) o.textContent = t; };
   const chay = () => { h = null; noi('Đang lưu'); return (dang = dang.then(gui).then(() => { if (!h) noi('Đã lưu'); return true; }, (e) => { noi('Chưa lưu được'); bao(e.message, { xau: true }); return false; })); };
   const f = () => { clearTimeout(h); h = setTimeout(chay, 600); }; f.ngay = () => { if (h) { clearTimeout(h); return chay(); } return dang; }; don.push(() => { if (h) { clearTimeout(h); chay(); } }); return f;
+}
+function ngheLai(e) {
+  const n = e.currentTarget, gui = () => may.lam(ma, 'nghe-lai'); if (!ct.tieng?.loi?.length && ct.kich_ban === 'chua') return lamXong(gui, n);
+  hoi({ ten: 'Nghe lại video này?', than: el('p', {}, 'Lời bạn đã gõ và kịch bản hiện có sẽ được thay bằng bản mới. Phim đã vẽ vẫn còn trong Thư viện.'), nut: 'Nghe lại', dong: 'Giữ như cũ', lam: async () => { await gui(); await hoiMay(); } });
 }
 function hoiCongThuc() { const o = el('input', { class: 'o', type: 'text', maxlength: 80, value: `Cách edit: ${ct.ten}`.slice(0, 80) }); hoi({ ten: 'Lưu thành công thức', than: [el('p', { class: 'mo' }, 'Giữ nhịp cắt, độ gần xa, hướng máy và kiểu chuyển cảnh để làm phim khác. Không giữ hình, lời hay nhạc của video.'), truong('Tên công thức', o)], nut: 'Lưu công thức', lam: async () => { const t = o.value.trim(); if (!t) throw new Error('Hãy đặt tên cho công thức.'); await may.congThuc('luu', { ma, ten: t }); bao('Đã lưu công thức, xem ở trang Cover video'); } }); o.select(); }
 
