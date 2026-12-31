@@ -58,7 +58,7 @@ async function lietKe(goc, con = '', sau = 0) {
 }
 
 /** Mã mới cho phim mà bản này chỉ có bản dở còn bản cũ đã xong; luôn ra cùng một mã để lấy lại không bị trùng. */
-const maKhac = (id) => `${id.slice(0, 34)}${createHash('sha256').update(id).digest('hex').slice(0, 6)}`;
+const maKhac = (ma) => `${MA_RIENG.test(ma) ? ma.slice(0, 3) : ma.slice(0, 34)}${createHash('sha256').update(ma).digest('hex').slice(0, 6)}`;
 const docJson = (f) => JSON.parse(readFileSync(f, 'utf8'));
 
 /** Xem có gì để lấy: { muc: [{ loai, ma, nguon, dich, tep, co }], da_co, hong, tong } */
@@ -73,7 +73,7 @@ export async function lapKeHoach(goc) {
         const j = docJson(path.join(nguon, TEP_CHINH[loai])), coDich = () => existsSync(path.join(dich, TEP_CHINH[loai])); if (maTrong[loai](j) !== ma) throw new Error('sai mã');
         if (coDich()) {
           let ban = null; try { ban = docJson(path.join(dich, TEP_CHINH[loai])); } catch { /* bản này hỏng: lấy thêm bản cũ */ }
-          if (loai === 'phim' && j.trang_thai === 'xong' && ban?.trang_thai !== 'xong') { maMoi = maKhac(ma); dich = path.join(DICH[loai], maMoi); }
+          if (!ban || (loai === 'phim' && j.trang_thai === 'xong' && ban.trang_thai !== 'xong')) { maMoi = maKhac(ma); dich = path.join(DICH[loai], maMoi); }
           if (coDich()) { da_co[loai]++; continue; }
         }
         const tep = await lietKe(nguon); if (loai === 'phim' && j.trang_thai === 'xong' && !tep.some((t) => t.r === 'phim.mp4')) throw new Error('thiếu phim.mp4');
@@ -85,7 +85,7 @@ export async function lapKeHoach(goc) {
     const d = path.join(goc, CON[loai]); if (!laThuMuc(d)) continue;
     try { const tep = (await lietKe(d)).filter((t) => !existsSync(path.join(DICH[loai], t.r))); if (tep.length) muc.push({ loai, ma: loai, ten: loai, nguon: d, dich: DICH[loai], tep, co: tep.reduce((s, t) => s + t.co, 0) }); } catch (e) { console.error(`Không đọc được ${loai} của bản cũ:`, e.message); hong.push(loai); }
   }
-  return { muc, da_co, hong, tong: muc.reduce((s, m) => s + m.co, 0) };
+  return { goc, muc, da_co, hong, tong: muc.reduce((s, m) => s + m.co, 0) };
 }
 
 async function conTrong(d) {
@@ -100,9 +100,10 @@ export function suaViec(v) {
 
 /** Bản cũ còn chạy ẩn thì phim của nó đang thay đổi: nhận ra qua dấu của thư mục, giống /api/song trong server.mjs. */
 export async function banCuDangMo(goc, { tu = 4173, so = 20 } = {}) {
-  const dau = createHash('sha256').update(goc).digest('hex').slice(0, 16);
+  let that = goc; try { that = realpathSync.native(goc); } catch { /* dùng nguyên đường dẫn */ }
+  const dau = [goc, that].map((d) => createHash('sha256').update(d).digest('hex').slice(0, 16));
   const r = await Promise.all(Array.from({ length: so }, (_, i) => fetch(`http://127.0.0.1:${tu + i}/api/song`, { signal: AbortSignal.timeout(1500) }).then((x) => x.json(), () => null).catch(() => null)));
-  return r.some((x) => x?.dau === dau);
+  return r.some((x) => dau.includes(x?.dau));
 }
 
 export class LayBanCu {
@@ -122,7 +123,7 @@ export class LayBanCu {
     let k;
     try {
       const goc = docThuMuc(thuMuc); await this.kiemTat(goc); k = await lapKeHoach(goc);
-      if (!k.muc.length) throw new SaiYeuCau(k.da_co.phim + k.da_co.mon ? 'Bản này đã có đủ phim và món tự tạo của bản cũ, không cần lấy nữa.' : k.hong.length ? 'Các tệp trong bản cũ bị hỏng hoặc không đọc được nên không lấy được gì.' : 'Bản cũ chưa có phim hay món tự tạo nào để lấy.');
+      if (!k.muc.length) throw new SaiYeuCau(k.da_co.phim + k.da_co.mon && !k.hong.length ? 'Bản này đã có đủ phim và món tự tạo của bản cũ, không cần lấy nữa.' : k.hong.length ? 'Các tệp trong bản cũ bị hỏng hoặc không đọc được nên không lấy được gì. Hãy giữ lại bản cũ.' : 'Bản cũ chưa có phim hay món tự tạo nào để lấy.');
       const can = await this.canThem(k), trong = await this.trong(DU_AN);
       if (trong < can + DU_PHONG) throw new SaiYeuCau(`Ổ đĩa không đủ chỗ: cần khoảng ${dungLuong(can + DU_PHONG)}, chỉ còn trống ${dungLuong(trong)}. Dọn bớt ổ đĩa rồi bấm Lấy phim lại.`);
     } catch (e) { this.tt = { chay: false, xong: null, loi: null }; throw e; }
@@ -143,45 +144,70 @@ export class LayBanCu {
   async chepHet(k) {
     const dem = { phim: 0, mon: 0, tep_kho: 0, co: 0 }, hong = [...k.hong]; let da = 0;
     const nhip = (co) => { da += co; if (!this.dungLai) this.tt.phan = k.tong ? Math.min(1, da / k.tong) : null; this.tt.chu = `${dungLuong(da)} trên ${dungLuong(k.tong)}`; };
-    let loi = null;
+    let loi = null, dung = false;
     try {
       for (const m of k.muc) {
-        if (this.dungLai) break;
+        if (this.dungLai) { dung = true; break; }
         const dau = da; this.tt.buoc = m.loai === 'phim' ? `Đang lấy phim “${m.ten}”` : m.loai === 'mon' ? `Đang lấy “${m.ten}”` : 'Đang lấy kho đi kèm';
         try {
-          const so = await this.chepMuc(m, nhip); if (so === null) break;
-          if (m.loai === 'phim') dem.phim++; else if (m.loai === 'mon') dem.mon++; else dem.tep_kho += so;
-          dem.co += m.co;
+          if (!TEP_CHINH[m.loai]) { if (!await this.chepKho(m, nhip, dem, hong, k.goc)) { dung = true; break; } continue; }
+          if (!await this.chepMuc(m, nhip)) { dung = true; break; }
+          dem[m.loai]++; dem.co += m.co;
         } catch (e) {
           if (HET_DIA(e)) throw e;
+          if (!laThuMuc(k.goc)) throw Object.assign(new Error('mất thư mục bản cũ'), { matNguon: true });
           console.error(`Không lấy được ${m.ma}:`, e.message); hong.push(m.ma); nhip(m.co - (da - dau));
         }
       }
-    } catch (e) { console.error('Lấy phim từ bản cũ dừng:', e.message); loi = HET_DIA(e) ? 'Ổ đĩa đã đầy nên app dừng lại. Dọn bớt ổ đĩa rồi bấm Lấy phim lần nữa, app chép tiếp phần còn thiếu.' : 'Lấy phim bị dừng giữa chừng. Bấm Lấy phim lần nữa, app chép tiếp phần còn thiếu.'; }
-    const xong = { ...dem, nang: dungLuong(dem.co), da_co: k.da_co, hong: hong.length, dung: this.dungLai };
+    } catch (e) { console.error('Lấy phim từ bản cũ dừng:', e.message); loi = e.matNguon ? 'Không thấy thư mục bản cũ nữa, có thể ổ đĩa vừa bị rút. Cắm lại rồi bấm Lấy phim lần nữa, app chép tiếp phần còn thiếu.' : HET_DIA(e) ? 'Ổ đĩa đã đầy nên app dừng lại. Dọn bớt ổ đĩa rồi bấm Lấy phim lần nữa, app chép tiếp phần còn thiếu.' : 'Lấy phim bị dừng giữa chừng. Bấm Lấy phim lần nữa, app chép tiếp phần còn thiếu.'; }
+    const xong = { ...dem, nang: dungLuong(dem.co), da_co: k.da_co, hong: hong.length, dung };
     this.tt = { chay: false, loi, xong, chu: baoCao(xong) };
   }
 
-  /** Trả về số tệp đã chép, null khi người dùng bấm Dừng. Phim chỉ hiện ra khi đã chép đủ mọi tệp. */
+  /** Chép một tệp: ghi ra tên tạm, đẩy hẳn xuống đĩa rồi mới đổi tên, để mất điện không để lại tệp rỗng ruột. */
+  async chepTep(m, t, f) {
+    await fsp.mkdir(path.dirname(f), { recursive: true });
+    const tam = `${f}.tam`;
+    try {
+      await this.chep(path.join(m.nguon, t.r), tam); await fsp.chmod(tam, 0o644).catch(() => {}); // tệp chỉ đọc ở bản cũ
+      if (t.r === TEP_CHINH[m.loai]) await this.suaChinh(m, tam); else await fsp.utimes(tam, t.luc, t.luc);
+      const h = await fsp.open(tam, 'r+'); try { await h.sync(); } finally { await h.close(); }
+      await doiTen(tam, f);
+    } catch (e) { await fsp.rm(tam, { force: true }).catch(() => {}); throw e; }
+  }
+
+  /** Kho đi kèm: từng tệp riêng, tệp nào hỏng thì bỏ qua tệp đó. Trả về false khi người dùng bấm Dừng. */
+  async chepKho(m, nhip, dem, hong, goc) {
+    for (const t of m.tep) {
+      if (this.dungLai) return false;
+      const f = path.join(m.dich, t.r);
+      if (!existsSync(f)) try { await this.chepTep(m, t, f); dem.tep_kho++; dem.co += t.co; } catch (e) {
+        if (HET_DIA(e) || !laThuMuc(goc)) throw e;
+        console.error(`Không lấy được ${m.ma}/${t.r}:`, e.message); hong.push(t.r);
+      }
+      nhip(t.co);
+    }
+    return true;
+  }
+
+  /** Một phim hay một món. Trả về false khi người dùng bấm Dừng. Chỉ hiện ra khi đã chép đủ mọi tệp và bản cũ không đổi trong lúc chép. */
   async chepMuc(m, nhip) {
-    const chinh = TEP_CHINH[m.loai], d = this.choTam(m); let so = 0;
-    // Tệp chính đi cuối: còn thiếu nó thì lần sau app biết là chưa chép xong.
-    for (const t of [...m.tep].sort((a, b) => (a.r === chinh) - (b.r === chinh))) {
-      if (this.dungLai) return null;
-      const f = path.join(d, t.r);
-      if (await this.daChep(d, t)) { nhip(t.co); continue; }
-      if (d === m.dich && existsSync(f)) { nhip(t.co); continue; }   // bản này đã có tệp đó: giữ nguyên
-      await fsp.mkdir(path.dirname(f), { recursive: true });
-      const tam = `${f}.tam`;
-      try {
-        await this.chep(path.join(m.nguon, t.r), tam); await fsp.chmod(tam, 0o644).catch(() => {}); // tệp chỉ đọc ở bản cũ
-        if (t.r === chinh) await this.suaChinh(m, tam); else await fsp.utimes(tam, t.luc, t.luc);
-        await doiTen(tam, f);
-      } catch (e) { await fsp.rm(tam, { force: true }).catch(() => {}); throw e; }
-      so++; nhip(t.co);
+    const chinh = TEP_CHINH[m.loai], d = this.choTam(m), dau = (ds) => JSON.stringify(ds.map((t) => [t.r, t.co, t.luc.getTime()]).sort());
+    for (let lan = 1; ; lan++) {
+      // Tệp chính đi cuối: còn thiếu nó thì lần sau app biết là chưa chép xong.
+      for (const t of [...m.tep].sort((a, b) => (a.r === chinh) - (b.r === chinh))) {
+        if (this.dungLai) return false;
+        if (t.r === chinh && dau(await lietKe(m.nguon)) !== dau(m.tep)) break; // bản cũ vừa đổi: chép lại phần đã đổi
+        const f = path.join(d, t.r);
+        if (!await this.daChep(d, t) && !(d === m.dich && existsSync(f))) await this.chepTep(m, t, f);
+        if (lan === 1) nhip(t.co);
+      }
+      const moi = await lietKe(m.nguon); if (dau(moi) === dau(m.tep)) break;
+      if (lan >= 3) throw new Error('bản cũ đang thay đổi phim này');
+      m.tep = moi;
     }
     if (d !== m.dich) await doiTen(d, m.dich);
-    this.nap(m); return so;
+    this.nap(m); return true;
   }
 
   async suaChinh(m, tam) {
@@ -191,7 +217,7 @@ export class LayBanCu {
     docCongThuc(j); // loại mà bản này không có thì bỏ qua món đó
     const goc = String(j.ten ?? ''); let ten = goc;
     for (let i = 1; trung(ten); i++) ten = `${goc.slice(0, 28).trim()} (bản cũ${i > 1 ? ` ${i}` : ''})`;
-    await fsp.writeFile(tam, JSON.stringify({ ...j, ten }, null, 1));
+    await fsp.writeFile(tam, JSON.stringify({ ...j, ma: m.ma, ten }, null, 1));
   }
 
   /** Cho hiện ngay trong app, không phải mở lại. */
@@ -203,7 +229,7 @@ export class LayBanCu {
 
 export function baoCao(x) {
   const co = [x.phim && `${x.phim} phim`, x.mon && `${x.mon} nhân vật, bối cảnh tự tạo`, x.tep_kho && `${x.tep_kho} tệp trong kho đi kèm`].filter(Boolean), san = x.da_co.phim + x.da_co.mon;
-  return [co.length ? `Đã lấy ${co.join(', ')} (${x.nang}).` : 'Chưa lấy được gì.', san && `${san} mục bản này đã có sẵn nên giữ nguyên.`, x.hong && `${x.hong} mục không đọc được nên bỏ qua.`,
+  return [co.length ? `Đã lấy ${co.join(', ')} (${x.nang}).` : 'Chưa lấy được gì.', san && `${san} mục bản này đã có sẵn nên giữ nguyên.`, x.hong && `${x.hong} mục không chép được nên bỏ qua. Hãy giữ lại bản cũ.`,
     x.dung ? 'Bạn đã dừng giữa chừng. Bấm Lấy phim lần nữa để lấy tiếp.' : null, 'Bản cũ vẫn còn nguyên.'].filter(Boolean).join(' ');
 }
 

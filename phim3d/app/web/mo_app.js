@@ -132,9 +132,9 @@
     loiCu.hidden = true; let r;
     try { r = await goi('/api/ban-cu/xem', { thu_muc: t }); } catch (e) { loiCu.textContent = e.message; loiCu.hidden = false; return; }
     const co = [r.phim && `${r.phim} phim`, r.mon && `${r.mon} nhân vật, bối cảnh tự tạo`, r.tep_kho && `${r.tep_kho} tệp trong kho đi kèm`].filter(Boolean), san = r.da_co.phim + r.da_co.mon;
-    if (!co.length) { loiCu.textContent = san ? 'Bản này đã có đủ phim và món tự tạo của bản cũ, không cần lấy nữa.' : 'Bản cũ chưa có phim hay món tự tạo nào để lấy.'; loiCu.hidden = false; return; }
+    if (!co.length) { loiCu.textContent = r.hong ? `${r.hong} mục trong bản cũ không đọc được nên không lấy được. Hãy giữ lại bản cũ.` : san ? 'Bản này đã có đủ phim và món tự tạo của bản cũ, không cần lấy nữa.' : 'Bản cũ chưa có phim hay món tự tạo nào để lấy.'; loiCu.hidden = false; return; }
     if (!r.du_cho) { loiCu.textContent = `Ổ đĩa có thể không đủ chỗ: cần khoảng ${r.nang}, đang trống ${r.trong}. Dọn bớt ổ đĩa rồi bấm lại. Nếu lần trước đã lấy dở thì cứ bấm Lấy phim.`; loiCu.hidden = false; }
-    hop('Lấy phim từ bản cũ?', [el('p', {}, `Sẽ chép ${co.join(', ')} (${r.nang}) từ:`), el('p', { class: 'doan-chu' }, r.thu_muc), el('p', { class: 'mo' }, `${san ? `${san} mục đã có sẵn thì giữ nguyên. ` : ''}Bản cũ không bị xóa hay sửa gì.`)], 'Lấy phim', async () => { await goi('/api/ban-cu/lay', { thu_muc: r.thu_muc }); loiCu.hidden = true; await layMo(); veBanCu(); });
+    hop('Lấy phim từ bản cũ?', [el('p', {}, `Sẽ chép ${co.join(', ')} (${r.nang}) từ:`), el('p', { class: 'doan-chu' }, r.thu_muc), el('p', { class: 'mo' }, `${san ? `${san} mục đã có sẵn thì giữ nguyên. ` : ''}Bản cũ không bị xóa hay sửa gì.`), r.hong > 0 && el('p', { class: 'loi' }, `${r.hong} mục không đọc được sẽ bị bỏ qua. Hãy giữ lại bản cũ.`)].filter(Boolean), 'Lấy phim', async () => { await goi('/api/ban-cu/lay', { thu_muc: r.thu_muc }); dangLay = true; loiCu.hidden = true; await layMo(); veBanCu(); });
   }
   let khoaCu = '', dangLay = false;
   function veBanCu() {

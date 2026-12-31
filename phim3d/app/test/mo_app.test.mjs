@@ -178,7 +178,7 @@ test('hết chỗ, tệp hỏng, ổ đầy giữa chừng: nói rõ và không 
   const d = banCu('cu3'); rmSync(process.env.NTV_DU_AN, { recursive: true }); writeFileSync(path.join(d, 'du_an', ID(3), 'viec.json'), '{hỏng');
   const hang = new HangDoi(), xuong = new Xuong(); await assert.rejects(new LayBanCu({ hang, xuong, trong: async () => 1e6 }).batDau(d), /không đủ chỗ/); assert.equal(readdirSync(process.env.NTV_DU_AN).length, 0);
   let n = 0; const l = new LayBanCu({ hang, xuong, chep: async (a, b) => { if (++n > 3) throw Object.assign(new Error('đầy'), { code: 'ENOSPC' }); await fsp.copyFile(a, b); } });
-  let tt = await lay(l, d); assert.match(tt.loi, /Ổ đĩa đã đầy/); assert.equal(hang.ds.size, 1); l.chep = fsp.copyFile; tt = await lay(l, d); assert.equal(tt.loi, null); assert.equal(hang.ds.size, 2); assert.equal(tt.xong.hong, 1); assert.match(tt.chu, /1 mục không đọc được/); assert.equal(l.dang, false);
+  let tt = await lay(l, d); assert.match(tt.loi, /Ổ đĩa đã đầy/); assert.equal(hang.ds.size, 1); l.chep = fsp.copyFile; tt = await lay(l, d); assert.equal(tt.loi, null); assert.equal(hang.ds.size, 2); assert.equal(tt.xong.hong, 1); assert.match(tt.chu, /1 mục không chép được/); assert.equal(l.dang, false);
 });
 
 test('bản này chỉ có bản dở mà bản cũ đã xong: lấy thêm bản xong, không ghi đè, không lấy trùng; bản cũ đang chạy thì chưa lấy', async () => {
@@ -189,6 +189,15 @@ test('bản này chỉ có bản dở mà bản cũ đã xong: lấy thêm bản
   const s = http.createServer((q, r) => r.end(JSON.stringify({ dau: createHash('sha256').update(d).digest('hex').slice(0, 16) }))); await new Promise((r) => { s.listen(0, '127.0.0.1', r); });
   assert.equal(await banCuDangMo(d, { tu: s.address().port, so: 1 }), true); assert.equal(await banCuDangMo(`${d}x`, { tu: s.address().port, so: 1 }), false); s.close(); s.closeAllConnections();
   await assert.rejects(new LayBanCu({ hang, xuong, dangMo: async () => true }).batDau(d), /Bản cũ vẫn đang chạy/);
+});
+
+test('bản cũ đổi trong lúc chép, rút ổ đĩa, tệp kho hỏng, tệp chính rỗng ruột: không ra phim hỏng, báo đúng', async () => {
+  const d = banCu('cu6'); rmSync(process.env.NTV_DU_AN, { recursive: true }); rmSync(process.env.NTV_KHO_AM, { recursive: true, force: true }); const hang = new HangDoi(), xuong = new Xuong(), p2 = path.join(d, 'du_an', ID(2));
+  rmSync(path.join(p2, 'phim.mp4')); let lan = 0;
+  const l = new LayBanCu({ hang, xuong, chep: async (a, b) => { if (!lan++) { writeFileSync(path.join(p2, 'phim.mp4'), 'mới xong'); const j = JSON.parse(readFileSync(path.join(p2, 'viec.json'))); writeFileSync(path.join(p2, 'viec.json'), JSON.stringify({ ...j, trang_thai: 'xong' })); } if (a.endsWith('gió.wav')) throw new Error('hỏng'); await fsp.copyFile(a, b); } });
+  let tt = await lay(l, d); assert.equal(hang.ds.get(ID(2)).trang_thai, 'xong'); assert.equal(readFileSync(path.join(process.env.NTV_DU_AN, ID(2), 'phim.mp4'), 'utf8'), 'mới xong'); assert.deepEqual([tt.xong.phim, tt.xong.tep_kho, tt.xong.hong], [3, 1, 1], 'tệp kho hỏng không chặn tệp khác');
+  writeFileSync(path.join(process.env.NTV_DU_AN, ID(1), 'viec.json'), Buffer.alloc(50)); tt = await lay(l, d); assert.equal(tt.xong.phim, 1, 'bản này hỏng thì lấy thêm'); assert.equal(readFileSync(path.join(process.env.NTV_DU_AN, ID(1), 'viec.json')).length, 50, 'không ghi đè');
+  const e = banCu('cu7'); rmSync(process.env.NTV_DU_AN, { recursive: true }); let n = 0; const l2 = new LayBanCu({ hang: new HangDoi(), xuong, chep: async (a, b) => { if (++n === 4) rmSync(e, { recursive: true }); await fsp.copyFile(a, b); } }); tt = await lay(l2, e); assert.match(tt.loi, /Cắm lại/); assert.equal(tt.xong.phim, 1); assert.equal(tt.xong.hong, 0);
 });
 
 test('nhận đúng thư mục người dùng chọn', async () => {
