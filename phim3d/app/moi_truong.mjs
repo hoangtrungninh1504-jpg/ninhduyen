@@ -223,19 +223,22 @@ export async function thuMayVe(goi = (l, t, c) => chay(l, t, c).xong) {
   return may;
 }
 
+/** Tham số cho cmd.exe mở lệnh trong cửa sổ mới. Mọi phần nằm trong ngoặc kép nên dấu &, | trong đường dẫn hay lệnh không bị cmd hiểu nhầm. */
+export const lenhCuaSo = (ten, lenh) => ['/d', '/s', '/c', `"start "${ten}" ${lenh.map((x) => `"${x}"`).join(' ')}"`];
+
 /** Mở một cửa sổ lệnh thật để người dùng thấy và tự làm: cài bằng bộ cài chính thức, hoặc đăng nhập trong trình duyệt. */
 export function moCuaSoClaude(viec) {
   let lenh;
-  if (viec === 'cai') lenh = WIN ? [heThong('WindowsPowerShell', 'v1.0', 'powershell.exe'), '-NoProfile', '-ExecutionPolicy', 'Bypass', '-NoExit', '-Command', 'irm https://claude.ai/install.ps1 | iex'] : ['bash', '-c', 'curl -fsSL https://claude.ai/install.sh | bash; echo; read -p "Xong. Nhấn Enter để đóng."'];
+  if (viec === 'cai') lenh = WIN ? [heThong('WindowsPowerShell', 'v1.0', 'powershell.exe'), '-NoProfile', '-NoExit', '-Command', 'irm https://claude.ai/install.ps1 | iex'] : ['bash', '-c', 'curl -fsSL https://claude.ai/install.sh | bash; echo; read -p "Xong. Nhấn Enter để đóng."'];
   else {
     const c = timClaude();
     if (!c) throw new Error('Chưa cài Claude Code.');
     lenh = [c.lenh, ...c.truoc, 'auth', 'login'];
   }
-  // detached trên Windows cho tiến trình một cửa sổ lệnh riêng.
-  const [l, ...ts] = WIN ? lenh : ['x-terminal-emulator', '-e', ...lenh];
+  // Trên Windows, detached làm tiến trình không có cửa sổ nào cả; chỉ lệnh start của cmd mới mở cửa sổ thật.
+  const [l, ts] = WIN ? [heThong('cmd.exe'), lenhCuaSo(viec === 'cai' ? 'Cài Claude Code' : 'Đăng nhập Claude', lenh)] : ['x-terminal-emulator', ['-e', ...lenh]];
   return new Promise((xong, hong) => {
-    const con = spawn(l, ts, { cwd: homedir(), env: envClaude(), detached: true, stdio: 'ignore', windowsHide: false });
+    const con = spawn(l, ts, { cwd: homedir(), env: envClaude(), detached: !WIN, windowsVerbatimArguments: WIN, stdio: 'ignore', windowsHide: true });
     con.once('error', () => hong(new Error('Không mở được cửa sổ lệnh. Hãy làm theo lệnh ghi bên dưới.')));
     con.once('spawn', () => { con.unref(); xong(); });
   });

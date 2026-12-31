@@ -1,14 +1,14 @@
 // Máy chủ của app: chỉ nghe trên máy này, không gửi dữ liệu đi đâu.
 import http from 'node:http';
 import { createHash } from 'node:crypto';
-import { createReadStream, existsSync, readFileSync, statSync } from 'node:fs';
+import { createReadStream, existsSync, readFileSync, realpathSync, statSync } from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { APP, PHIM3D, caiDat, datKieuVe, kiemTra, mayNhanh, moCuaSoClaude } from './moi_truong.mjs';
 import { BOI_CANH, CHAT_LUONG, DAI, MODEL, NHIEU_NHAT, SaiYeuCau, THU, XE } from './kho.mjs';
 import { HangDoi } from './viec.mjs';
 import { BANG, Xuong } from './tu_tao.mjs';
-import { TINH_THEM, TroApp, deHieu } from './tro_app.mjs';
+import { TINH_THEM, TroApp, congDaDung, deHieu } from './tro_app.mjs';
 import { canhVang, dongCuaSo, moCuaSo } from './cua_so.mjs';
 
 const CONG = 4173, SO_CONG = 20;
@@ -146,25 +146,33 @@ export async function moCong(srv, tu = CONG) {
 }
 
 /** Số cửa sổ của app đang mở sẵn ở tiến trình khác; null khi đó là bản cũ chưa biết đếm. */
-const demTuXa = (u) => async () => (await fetch(`${u}/api/mo-app`, { signal: AbortSignal.timeout(2000) }).then((r) => r.json()).catch(() => null))?.cua_so ?? null;
+const hoiTuXa = (u) => fetch(`${u}/api/mo-app`, { signal: AbortSignal.timeout(2000) }).then((r) => r.json()).catch(() => null);
+const demTuXa = (u) => async () => (await hoiTuXa(u))?.cua_so ?? null;
+const dangTatTuXa = async (cong) => (await hoiTuXa(`http://127.0.0.1:${cong}`))?.dang_tat === true;
 /** Báo cho mo_app.mjs đang chờ ở cửa sổ đen. */
 const baoMo = (x) => new Promise((r) => { if (process.connected) process.send(x, () => { if (process.connected) process.disconnect(); r(); }); else r(); });
 
-if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+if (process.argv[1] && import.meta.url === pathToFileURL(realpathSync(process.argv[1])).href) {
   // Dò app đang mở sẵn trước khi đọc hàng đợi, để hai cửa sổ không cùng làm một việc.
-  const thu = http.createServer();
-  const { cong, coSan } = await moCong(thu, Number(process.env.NTV_CONG) || CONG);
+  // Bản đang chạy ẩn có thể ở cổng khác cổng đầu (lúc nó mở, cổng đầu bận), nên hỏi cổng nó ghi lại trước.
+  const tim = async () => {
+    const cu = congDaDung(); if (cu && await laAppNay(cu)) return { cong: cu, coSan: true };
+    const thu = http.createServer(), r = await moCong(thu, Number(process.env.NTV_CONG) || CONG);
+    if (!r.coSan) await new Promise((x) => thu.close(x));
+    return r;
+  };
+  let { cong, coSan } = await tim();
+  for (let i = 0; coSan && i < 60 && await dangTatTuXa(cong); i++) { await new Promise((r) => setTimeout(r, 250)); ({ cong, coSan } = await tim()); } // vừa bấm Tắt app rồi mở lại
   const u = `http://127.0.0.1:${cong}`;
   if (coSan) { console.log(`App đang mở sẵn tại ${u}`); await baoMo({ u, cua_so: await moCuaSo(u, demTuXa(u)) }); process.exit(0); }
-  await new Promise((r) => thu.close(r));
   const srv = taoServer();
   srv.listen(cong, '127.0.0.1', async () => {
     console.log(`\nNTV Render Video Game đang chạy tại ${u}${process.env.NTV_AN ? '' : '\nGiữ cửa sổ này mở. Muốn tắt app thì đóng cửa sổ này, hoặc bấm Tắt app.'}`);
-    srv.hang.keTiep();
+    srv.tro.ghiNho({ cong }); srv.hang.keTiep();
     await baoMo({ u, cua_so: await moCuaSo(u, async () => srv.tro.dem.so) });
     if (process.env.NTV_AN) canhVang({ dem: srv.tro.dem, ban: () => srv.tro.ban(), tat: srv.tat }); // không có cửa sổ đen thì phải tự biết lúc tắt
   });
   let dangTat = false;
-  srv.tat = async () => { if (dangTat) return; dangTat = true; srv.dangCai?.huy(); srv.xuong.dung(); srv.tro.banCu.dung(); await Promise.all([srv.hang.tat(), dongCuaSo()]); process.exit(0); };
+  srv.tat = async () => { if (dangTat) return; dangTat = srv.dangTat = true; srv.dangCai?.huy(); srv.xuong.dung(); srv.tro.banCu.dung(); await Promise.all([srv.hang.tat(), dongCuaSo()]); process.exit(0); };
   for (const s of ['SIGINT', 'SIGTERM', 'SIGHUP', 'SIGBREAK']) process.on(s, srv.tat);
 }

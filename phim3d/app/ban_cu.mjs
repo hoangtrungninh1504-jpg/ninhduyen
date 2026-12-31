@@ -1,4 +1,5 @@
 // Lấy phim và món tự tạo từ bản app cũ: chỉ chép, không xóa gì ở bản cũ, không ghi đè gì ở bản này, dừng giữa chừng thì chép tiếp được.
+import { createHash } from 'node:crypto';
 import { existsSync, readFileSync, readdirSync, realpathSync, statSync } from 'node:fs';
 import * as fsp from 'node:fs/promises';
 import { homedir } from 'node:os';
@@ -31,7 +32,7 @@ export function docThuMuc(s) {
   if (!existsSync(d)) throw new SaiYeuCau('Không thấy thư mục này. Kiểm tra lại đường dẫn, hoặc cắm lại ổ đĩa chứa bản cũ.');
   if (!laThuMuc(d) || Object.values(CON).includes(path.basename(d).toLowerCase())) d = path.dirname(d);
   for (let i = 0; i < 2 && !coKho(d); i++) {
-    let con = []; try { con = readdirSync(d, { withFileTypes: true }).filter((x) => x.isDirectory()).map((x) => path.join(d, x.name)); } catch { /* không đọc được */ }
+    let con = []; try { con = readdirSync(d).map((x) => path.join(d, x)).filter(laThuMuc); } catch { /* không đọc được */ }
     const co = con.filter(coKho); if (co.length > 1) throw new SaiYeuCau('Trong thư mục này có nhiều bản app. Chọn đúng một bản cần lấy phim.');
     if (co.length) d = co[0]; else if (con.length === 1) [d] = con; else break;
   }
@@ -44,15 +45,21 @@ export function docThuMuc(s) {
   return a;
 }
 
-async function lietKe(goc, con = '') {
-  const ra = [];
+// Tệp trong OneDrive có thể được Node báo là liên kết, nên phải xem tệp thật phía sau chứ không bỏ qua.
+async function lietKe(goc, con = '', sau = 0) {
+  const ra = []; if (sau > 12) throw new Error('thư mục lồng quá sâu');
   for (const x of await fsp.readdir(path.join(goc, con), { withFileTypes: true })) {
     const r = con ? path.join(con, x.name) : x.name;
-    if (x.isDirectory()) ra.push(...await lietKe(goc, r));
-    else if (x.isFile() && !/\.tam$/i.test(x.name)) { const s = await fsp.stat(path.join(goc, r)); ra.push({ r, co: s.size, luc: s.mtime }); } // liên kết thì bỏ qua
+    if (/\.tam$/i.test(x.name)) continue;
+    const s = await fsp.stat(path.join(goc, r));
+    if (s.isDirectory()) ra.push(...await lietKe(goc, r, sau + 1)); else if (s.isFile()) ra.push({ r, co: s.size, luc: s.mtime });
   }
   return ra;
 }
+
+/** Mã mới cho phim mà bản này chỉ có bản dở còn bản cũ đã xong; luôn ra cùng một mã để lấy lại không bị trùng. */
+const maKhac = (id) => `${id.slice(0, 34)}${createHash('sha256').update(id).digest('hex').slice(0, 6)}`;
+const docJson = (f) => JSON.parse(readFileSync(f, 'utf8'));
 
 /** Xem có gì để lấy: { muc: [{ loai, ma, nguon, dich, tep, co }], da_co, hong, tong } */
 export async function lapKeHoach(goc) {
@@ -60,12 +67,17 @@ export async function lapKeHoach(goc) {
   for (const loai of ['phim', 'mon']) {
     const d = path.join(goc, CON[loai]); if (!laThuMuc(d)) continue;
     for (const ma of (await fsp.readdir(d)).filter((t) => (loai === 'phim' ? MA : MA_RIENG).test(t)).sort()) {
-      const nguon = path.join(d, ma), dich = path.join(DICH[loai], ma);
+      const nguon = path.join(d, ma); let dich = path.join(DICH[loai], ma), maMoi = ma;
       if (!existsSync(path.join(nguon, TEP_CHINH[loai]))) continue;
-      if (existsSync(path.join(dich, TEP_CHINH[loai]))) { da_co[loai]++; continue; }
       try {
-        const j = JSON.parse(readFileSync(path.join(nguon, TEP_CHINH[loai]), 'utf8')); if (maTrong[loai](j) !== ma) throw new Error('sai mã');
-        const tep = await lietKe(nguon); muc.push({ loai, ma, ten: j.tieu_de ?? j.ten ?? ma, nguon, dich, tep, co: tep.reduce((s, t) => s + t.co, 0) });
+        const j = docJson(path.join(nguon, TEP_CHINH[loai])), coDich = () => existsSync(path.join(dich, TEP_CHINH[loai])); if (maTrong[loai](j) !== ma) throw new Error('sai mã');
+        if (coDich()) {
+          let ban = null; try { ban = docJson(path.join(dich, TEP_CHINH[loai])); } catch { /* bản này hỏng: lấy thêm bản cũ */ }
+          if (loai === 'phim' && j.trang_thai === 'xong' && ban?.trang_thai !== 'xong') { maMoi = maKhac(ma); dich = path.join(DICH[loai], maMoi); }
+          if (coDich()) { da_co[loai]++; continue; }
+        }
+        const tep = await lietKe(nguon); if (loai === 'phim' && j.trang_thai === 'xong' && !tep.some((t) => t.r === 'phim.mp4')) throw new Error('thiếu phim.mp4');
+        muc.push({ loai, ma: maMoi, ten: j.tieu_de ?? j.ten ?? ma, nguon, dich, tep, co: tep.reduce((s, t) => s + t.co, 0) });
       } catch (e) { console.error(`Bỏ qua ${ma} của bản cũ:`, e.message); hong.push(ma); }
     }
   }
@@ -86,12 +98,20 @@ export function suaViec(v) {
   return ['claude', 'render', 'cho'].includes(v.trang_thai) ? { ...v, trang_thai: 'gian_doan', buoc: 'Lấy từ bản cũ khi phim chưa làm xong. Bấm Làm tiếp để làm nốt.' } : v;
 }
 
+/** Bản cũ còn chạy ẩn thì phim của nó đang thay đổi: nhận ra qua dấu của thư mục, giống /api/song trong server.mjs. */
+export async function banCuDangMo(goc, { tu = 4173, so = 20 } = {}) {
+  const dau = createHash('sha256').update(goc).digest('hex').slice(0, 16);
+  const r = await Promise.all(Array.from({ length: so }, (_, i) => fetch(`http://127.0.0.1:${tu + i}/api/song`, { signal: AbortSignal.timeout(1500) }).then((x) => x.json(), () => null).catch(() => null)));
+  return r.some((x) => x?.dau === dau);
+}
+
 export class LayBanCu {
-  constructor({ hang, xuong, trong = conTrong, chep = fsp.copyFile } = {}) { Object.assign(this, { hang, xuong, trong, chep }); this.tt = { chay: false, xong: null, loi: null }; this.dungLai = false; }
+  constructor({ hang, xuong, trong = conTrong, chep = fsp.copyFile, dangMo = banCuDangMo } = {}) { Object.assign(this, { hang, xuong, trong, chep, dangMo }); this.tt = { chay: false, xong: null, loi: null }; this.dungLai = false; }
   get dang() { return this.tt.chay; }
+  async kiemTat(goc) { if (await this.dangMo(goc)) throw new SaiYeuCau('Bản cũ vẫn đang chạy, có thể đang làm phim dở. Mở bản cũ, chờ phim xong rồi bấm Tắt app (bản chưa có nút đó thì đóng cửa sổ đen), sau đó lấy phim lại.'); }
 
   async xem(thuMuc) {
-    const goc = docThuMuc(thuMuc), k = await lapKeHoach(goc), dem = (l) => k.muc.filter((m) => m.loai === l);
+    const goc = docThuMuc(thuMuc); await this.kiemTat(goc); const k = await lapKeHoach(goc), dem = (l) => k.muc.filter((m) => m.loai === l);
     const trong = await this.trong(DU_AN);
     return { thu_muc: goc, phim: dem('phim').length, mon: dem('mon').length, tep_kho: [...dem('kho_am'), ...dem('kho_tn')].reduce((s, m) => s + m.tep.length, 0), da_co: k.da_co, hong: k.hong.length, nang: dungLuong(k.tong), tong: k.tong, du_cho: trong >= k.tong + DU_PHONG, trong: Number.isFinite(trong) ? dungLuong(trong) : null };
   }
@@ -101,7 +121,7 @@ export class LayBanCu {
     this.dungLai = false; this.tt = { chay: true, buoc: 'Đang xem bản cũ có gì', phan: null, loi: null, xong: null };
     let k;
     try {
-      const goc = docThuMuc(thuMuc); k = await lapKeHoach(goc);
+      const goc = docThuMuc(thuMuc); await this.kiemTat(goc); k = await lapKeHoach(goc);
       if (!k.muc.length) throw new SaiYeuCau(k.da_co.phim + k.da_co.mon ? 'Bản này đã có đủ phim và món tự tạo của bản cũ, không cần lấy nữa.' : k.hong.length ? 'Các tệp trong bản cũ bị hỏng hoặc không đọc được nên không lấy được gì.' : 'Bản cũ chưa có phim hay món tự tạo nào để lấy.');
       const can = await this.canThem(k), trong = await this.trong(DU_AN);
       if (trong < can + DU_PHONG) throw new SaiYeuCau(`Ổ đĩa không đủ chỗ: cần khoảng ${dungLuong(can + DU_PHONG)}, chỉ còn trống ${dungLuong(trong)}. Dọn bớt ổ đĩa rồi bấm Lấy phim lại.`);
@@ -166,7 +186,7 @@ export class LayBanCu {
 
   async suaChinh(m, tam) {
     const j = JSON.parse(await fsp.readFile(tam, 'utf8'));
-    if (m.loai === 'phim') return fsp.writeFile(tam, JSON.stringify(suaViec(j), null, 1));
+    if (m.loai === 'phim') return fsp.writeFile(tam, JSON.stringify({ ...suaViec(j), id: m.ma }, null, 1));
     const trung = (t) => [...this.xuong.ds.values()].some((c) => c.nhom === j.nhom && c.ten.toLowerCase() === t.toLowerCase());
     docCongThuc(j); // loại mà bản này không có thì bỏ qua món đó
     const goc = String(j.ten ?? ''); let ten = goc;
@@ -195,7 +215,7 @@ export async function timBanCu({ goc, han = 8000 } = {}) {
   const treo = (p, ms = 1500) => { let h; return Promise.race([p, new Promise((_, k) => { h = setTimeout(() => k(new Error('chờ lâu')), ms); })]).finally(() => clearTimeout(h)); };
   const xem = async (d, sau) => {
     if (Date.now() > het) return;
-    let ds; try { ds = (await treo(fsp.readdir(d, { withFileTypes: true }))).filter((x) => x.isDirectory()).map((x) => x.name); } catch { return; }
+    let ds; try { ds = (await treo(fsp.readdir(d, { withFileTypes: true }))).filter((x) => !x.isFile()).map((x) => x.name); } catch { return; }
     if (ds.includes('app') && (ds.includes('du_an') || ds.includes('tu_tao')) && existsSync(path.join(d, 'app', 'server.mjs'))) {
       const r = path.resolve(d); if (!long(r, PHIM3D) && !ra.has(r.toLowerCase())) {
         const dem = async (t, m) => (await fsp.readdir(path.join(r, t)).catch(() => [])).filter((x) => m.test(x)).length, phim = await dem('du_an', MA), mon = await dem('tu_tao', MA_RIENG);

@@ -3,6 +3,7 @@ import test, { after, before } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { EventEmitter } from 'node:events';
+import { createHash } from 'node:crypto';
 import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import * as fsp from 'node:fs/promises';
 import http from 'node:http';
@@ -15,7 +16,7 @@ Object.assign(process.env, { NTV_DU_AN: path.join(GOC, 'moi', 'du_an'), NTV_TU_T
 const { taoServer, moCong } = await import('../server.mjs');
 const { canhVang, hoSoCuaSo, moCuaSo, thamSoCuaSo } = await import('../cua_so.mjs');
 const { trongThuMucTam } = await import('../mo_app.mjs');
-const { LayBanCu, docThuMuc, lapKeHoach, suaViec, timBanCu } = await import('../ban_cu.mjs');
+const { LayBanCu, banCuDangMo, docThuMuc, lapKeHoach, suaViec, timBanCu } = await import('../ban_cu.mjs');
 const { capNhatClaude, deHieu } = await import('../tro_app.mjs');
 const { lnkRong, xemLnk } = await import('../loi_tat.mjs');
 const { HangDoi } = await import('../viec.mjs'), { BANG, Xuong } = await import('../tu_tao.mjs');
@@ -38,6 +39,11 @@ test('bat: đủ tệp chữ, có dấu, không gọi gì đáng ngờ, mọi nh
   const s = readFileSync(path.join(PHIM3D, 'app', 'powershell.mjs'), 'utf8') + readFileSync(path.join(PHIM3D, 'app', 'loi_tat.mjs'), 'utf8'); assert.doesNotMatch(s, /EncodedCommand|ExecutionPolicy|WindowStyle|DownloadString|Invoke-Expression/i);
 });
 
+test('cửa sổ cài và đăng nhập Claude mở bằng start, mọi phần trong ngoặc kép', async () => {
+  const { lenhCuaSo } = await import('../moi_truong.mjs'); assert.deepEqual(lenhCuaSo('Cài', ['C:\\a & b\\p.exe', '-Command', 'irm x | iex']), ['/d', '/s', '/c', '"start "Cài" "C:\\a & b\\p.exe" "-Command" "irm x | iex""']);
+  assert.doesNotMatch(readFileSync(path.join(T, '..', 'moi_truong.mjs'), 'utf8'), /ExecutionPolicy/);
+});
+
 test('mở từ thư mục tạm thì nhận ra', () => {
   assert.ok(trongThuMucTam(path.join(GOC, 'a'), GOC)); assert.ok(!trongThuMucTam(path.join(path.dirname(GOC), 'b'), GOC)); assert.ok(!trongThuMucTam(GOC, GOC));
 });
@@ -48,7 +54,9 @@ test('mo_app chạy máy chủ ẩn, báo mở xong rồi thoát; tắt được
   const r = chay(); assert.equal(r.status, 0, r.stdout + r.stderr); assert.match(r.stdout, /Đang mở/);
   const u = `http://127.0.0.1:${cong}`; const t = await (await fetch(`${u}/api/mo-app`)).json(); assert.equal(t.chay_an, true);
   assert.match(readFileSync(path.join(mt, 'app.log'), 'utf8'), /đang chạy tại/);
+  env.NTV_CONG = String(+cong + 1); const l2 = chay(); assert.equal(l2.status, 0); await assert.rejects(fetch(`http://127.0.0.1:${+cong + 1}/api/song`), 'mở lại phải nhận ra bản đang chạy ở cổng khác'); assert.match(readFileSync(path.join(mt, 'app.log'), 'utf8'), /đang mở sẵn/); env.NTV_CONG = cong;
   const h = await fetch(`${u}/api/tat`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{}' }); assert.equal(h.status, 200);
+  const nhanh = chay(); assert.equal(nhanh.status, 0, nhanh.stdout); assert.equal((await (await fetch(`${u}/api/mo-app`)).json()).dang_tat, false, 'tắt rồi mở lại ngay thì có máy chủ mới'); await fetch(`${u}/api/tat`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{}' });
   await cho(() => fetch(`${u}/api/song`).then(() => false, () => true), 'máy chủ tắt hẳn');
   writeFileSync(path.join(GOC, 'tep'), 'x'); env.NTV_DU_AN = path.join(GOC, 'tep', 'con'); const l = chay(); assert.equal(l.status, 1); assert.match(l.stdout, /dừng ngay khi mở/);
   env.NTV_MOI_TRUONG = path.join(GOC, 'tep', 'con'); const k = chay(); assert.equal(k.status, 2); assert.match(k.stdout, /không ghi được/);
@@ -173,6 +181,16 @@ test('hết chỗ, tệp hỏng, ổ đầy giữa chừng: nói rõ và không 
   let tt = await lay(l, d); assert.match(tt.loi, /Ổ đĩa đã đầy/); assert.equal(hang.ds.size, 1); l.chep = fsp.copyFile; tt = await lay(l, d); assert.equal(tt.loi, null); assert.equal(hang.ds.size, 2); assert.equal(tt.xong.hong, 1); assert.match(tt.chu, /1 mục không đọc được/); assert.equal(l.dang, false);
 });
 
+test('bản này chỉ có bản dở mà bản cũ đã xong: lấy thêm bản xong, không ghi đè, không lấy trùng; bản cũ đang chạy thì chưa lấy', async () => {
+  const d = banCu('cu5'); rmSync(process.env.NTV_DU_AN, { recursive: true }); const hang = new HangDoi(), xuong = new Xuong(), l = new LayBanCu({ hang, xuong }); await lay(l, d); assert.equal(hang.ds.get(ID(2)).trang_thai, 'gian_doan');
+  const f = path.join(d, 'du_an', ID(2), 'viec.json'); writeFileSync(f, JSON.stringify({ ...JSON.parse(readFileSync(f)), trang_thai: 'xong' })); const k = await lapKeHoach(d); assert.deepEqual([k.muc.length, k.da_co.phim], [1, 2]);
+  assert.equal((await lay(l, d)).xong.phim, 1); assert.equal(hang.ds.size, 4); assert.equal(hang.ds.get(ID(2)).trang_thai, 'gian_doan', 'bản dở giữ nguyên'); assert.equal(hang.ds.get(k.muc[0].ma).id, k.muc[0].ma); assert.equal(new HangDoi().ds.size, 4); assert.equal((await lapKeHoach(d)).muc.length, 0);
+  rmSync(path.join(d, 'du_an', ID(1), 'phim.mp4')); rmSync(path.join(process.env.NTV_DU_AN, ID(1)), { recursive: true }); assert.deepEqual((await lapKeHoach(d)).hong, [ID(1)], 'phim xong mà thiếu video thì không báo là đã lấy');
+  const s = http.createServer((q, r) => r.end(JSON.stringify({ dau: createHash('sha256').update(d).digest('hex').slice(0, 16) }))); await new Promise((r) => { s.listen(0, '127.0.0.1', r); });
+  assert.equal(await banCuDangMo(d, { tu: s.address().port, so: 1 }), true); assert.equal(await banCuDangMo(`${d}x`, { tu: s.address().port, so: 1 }), false); s.close(); s.closeAllConnections();
+  await assert.rejects(new LayBanCu({ hang, xuong, dangMo: async () => true }).batDau(d), /Bản cũ vẫn đang chạy/);
+});
+
 test('nhận đúng thư mục người dùng chọn', async () => {
   const d = banCu('cu4', 1), sai = (x, re) => assert.throws(() => docThuMuc(x), re);
   assert.equal(docThuMuc(` "${d}" `), d); assert.equal(docThuMuc(path.join(d, 'du_an')), d);
@@ -180,5 +198,5 @@ test('nhận đúng thư mục người dùng chọn', async () => {
   sai('', /chọn hoặc dán/); sai('abc', /đầy đủ/); sai(path.join(GOC, 'không có'), /Không thấy/); sai(path.join(GOC, 'moi'), /chính bản đang mở/); mkdirSync(path.join(GOC, 'trống')); sai(path.join(GOC, 'trống'), /không có phim/);
   mkdirSync(path.join(GOC, 'hai')); for (const t of ['a', 'b']) cpSync(d, path.join(GOC, 'hai', t), { recursive: true }); sai(path.join(GOC, 'hai'), /nhiều bản/);
   const ds = await timBanCu({ goc: [[path.join(GOC, 'hai'), 1], [path.join(GOC, 'boc'), 2], [path.join(GOC, 'không có'), 2]] }); assert.equal(ds.length, 3); assert.deepEqual([ds[0].phim, ds[0].mon], [1, 1]);
-  assert.equal(suaViec({ trang_thai: 'xong' }).trang_thai, 'xong'); assert.equal(suaViec({ trang_thai: 'cho' }).trang_thai, 'gian_doan'); assert.equal((await lapKeHoach(d)).da_co.phim, 1);
+  assert.equal(suaViec({ trang_thai: 'xong' }).trang_thai, 'xong'); assert.equal(suaViec({ trang_thai: 'cho' }).trang_thai, 'gian_doan'); { const k = await lapKeHoach(d); assert.equal(k.da_co.phim + k.muc.filter((m) => m.loai === 'phim').length, 1); }
 });

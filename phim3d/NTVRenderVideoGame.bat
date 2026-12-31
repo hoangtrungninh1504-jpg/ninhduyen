@@ -26,12 +26,13 @@ start "" https://nodejs.org
 goto dung
 
 :conode
-"%NODE%" -e "process.exit(Number(process.versions.node.split('.')[0])>=18?0:1)"
-if errorlevel 1 goto nodecu
+"%NODE%" -e "process.exit(Number(process.versions.node.split('.')[0])>=18?0:3)"
+if "%errorlevel%"=="3" goto nodecu
+if not "%errorlevel%"=="0" goto loi
 "%NODE%" "%~dp0app\mo_app.mjs"
-if errorlevel 2 goto dung
-if errorlevel 1 goto loi
-exit /b 0
+if "%errorlevel%"=="0" exit /b 0
+if "%errorlevel%"=="2" goto dung
+goto loi
 
 :nodecu
 type "%~dp0app\chu_mo\node_cu.txt"

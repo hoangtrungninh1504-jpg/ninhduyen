@@ -21,19 +21,22 @@
   /* ── Tắt app ── */
   const tat = async () => {
     const lamDo = TT.viec.filter((v) => ['claude', 'render', 'cho'].includes(v.trang_thai));
-    const gui = async (chac) => { await goi('/api/tat', { chac }); hienDaTat(); };
-    if (!lamDo.length) return lam(() => gui(false));
-    hop('Đang làm phim, vẫn tắt app?', [el('p', {}, `${lamDo.length === 1 ? `Phim “${lamDo[0].tieu_de}”` : `${lamDo.length} phim`} chưa làm xong. Tắt bây giờ thì phim dừng lại, lần sau mở app bấm Làm tiếp.`), MO?.chay_an && el('p', { class: 'mo' }, 'Muốn phim làm xong thì chỉ cần đóng cửa sổ này. App làm nốt rồi tự tắt.')].filter(Boolean), 'Tắt app', () => gui(true), 'do');
+    const gui = async (chac) => { luuKe(); await goi('/api/tat', { chac }); hienDaTat(); };
+    const chuaLuu = SUA?.chuaLuu && 'Nhân vật hoặc bối cảnh bạn đang sửa chưa được lưu, tắt bây giờ là mất phần vừa sửa.', nhaSua = async (chac) => { if (SUA) SUA.chuaLuu = false; await gui(chac); };
+    if (!lamDo.length) { await layMo(); return MO?.giu || chuaLuu ? hop('Vẫn tắt app?', [MO?.giu && el('p', {}, `${MO.giu} Tắt bây giờ thì việc đó bị dừng giữa chừng.`), chuaLuu && el('p', {}, chuaLuu)].filter(Boolean), 'Tắt app', () => nhaSua(true), 'do') : lam(() => gui(false)); }
+    hop('Đang làm phim, vẫn tắt app?', [el('p', {}, `${lamDo.length === 1 ? `Phim “${lamDo[0].tieu_de}”` : `${lamDo.length} phim`} chưa làm xong. Tắt bây giờ thì phim dừng lại, lần sau mở app bấm Làm tiếp.`), chuaLuu && el('p', {}, chuaLuu), MO?.chay_an && el('p', { class: 'mo' }, 'Muốn phim làm xong thì chỉ cần đóng cửa sổ này. App làm nốt rồi tự tắt.')].filter(Boolean), 'Tắt app', () => nhaSua(true), 'do');
   };
   const nTat = el('button', { type: 'button', class: 'nut nut-tat', id: 'tat-app', title: 'Tắt app', onclick: tat }, icTat(), el('span', {}, 'Tắt app'));
   $('#doi-nen').after(nTat);
 
   /* ── Giữ lời kể: lưu trên máy sau mỗi lần gõ, mở lại app vẫn còn ── */
-  const nho = (v) => { try { if (v === undefined) return localStorage.getItem('ntv-loi-ke') ?? ''; if (v) localStorage.setItem('ntv-loi-ke', v); else localStorage.removeItem('ntv-loi-ke'); } catch { /* trình duyệt chặn lưu */ } return ''; };
-  const oKe = $('#prompt'); if (!oKe.value) oKe.value = nho();
-  let daNho = oKe.value;
-  const luuKe = () => { if (oKe.value !== daNho) { daNho = oKe.value; nho(daNho); } };
-  oKe.addEventListener('input', luuKe); addEventListener('pagehide', luuKe);
+  const oKe = $('#prompt'); let daNho = null; // null: chưa đọc lại lời kể lần trước
+  const luuKe = () => {
+    if (daNho === null || oKe.value === daNho || daTat) return; const v = daNho = oKe.value;
+    fetch('/api/mo-app/nho', { method: 'POST', keepalive: true, headers: { 'content-type': 'application/json' }, body: JSON.stringify({ loi_ke: v }) }).then((r) => { if (!r.ok) throw new Error(); }).catch(() => { if (daNho === v) daNho = ''; });
+  };
+  const docKe = () => { if (daNho !== null || !MO) return; daNho = MO.loi_ke; if (!oKe.value && daNho) oKe.value = daNho; };
+  addEventListener('pagehide', luuKe);
 
   /* ── Bấm Làm phim khi máy chưa đủ: không gửi, không xóa gì trong khung ── */
   let quaCua = false;
@@ -131,12 +134,12 @@
     const co = [r.phim && `${r.phim} phim`, r.mon && `${r.mon} nhân vật, bối cảnh tự tạo`, r.tep_kho && `${r.tep_kho} tệp trong kho đi kèm`].filter(Boolean), san = r.da_co.phim + r.da_co.mon;
     if (!co.length) { loiCu.textContent = san ? 'Bản này đã có đủ phim và món tự tạo của bản cũ, không cần lấy nữa.' : 'Bản cũ chưa có phim hay món tự tạo nào để lấy.'; loiCu.hidden = false; return; }
     if (!r.du_cho) { loiCu.textContent = `Ổ đĩa có thể không đủ chỗ: cần khoảng ${r.nang}, đang trống ${r.trong}. Dọn bớt ổ đĩa rồi bấm lại. Nếu lần trước đã lấy dở thì cứ bấm Lấy phim.`; loiCu.hidden = false; }
-    hop('Lấy phim từ bản cũ?', [el('p', {}, `Sẽ chép ${co.join(', ')} (${r.nang}) từ:`), el('p', { class: 'doan-chu' }, r.thu_muc), el('p', { class: 'mo' }, `${san ? `${san} mục đã có sẵn thì giữ nguyên. ` : ''}Bản cũ không bị xóa hay sửa gì. Nên tắt bản cũ trước nếu đang mở.`)], 'Lấy phim', async () => { await goi('/api/ban-cu/lay', { thu_muc: r.thu_muc }); loiCu.hidden = true; await layMo(); veBanCu(); });
+    hop('Lấy phim từ bản cũ?', [el('p', {}, `Sẽ chép ${co.join(', ')} (${r.nang}) từ:`), el('p', { class: 'doan-chu' }, r.thu_muc), el('p', { class: 'mo' }, `${san ? `${san} mục đã có sẵn thì giữ nguyên. ` : ''}Bản cũ không bị xóa hay sửa gì.`)], 'Lấy phim', async () => { await goi('/api/ban-cu/lay', { thu_muc: r.thu_muc }); loiCu.hidden = true; await layMo(); veBanCu(); });
   }
   let khoaCu = '', dangLay = false;
   function veBanCu() {
     const b = MO.ban_cu, k = JSON.stringify(b);
-    if (dangLay && !b.chay) { lam(taiKho); if (b.chu && b.xong) bao(b.loi ? 'Lấy phim bị dừng, xem trong Cài đặt.' : 'Đã lấy xong, xem trong Thư viện.'); } dangLay = b.chay;
+    if (dangLay && !b.chay) { lam(taiKho); if (b.chu && b.xong) bao(b.loi || b.xong.dung || b.xong.hong ? 'Chưa lấy được hết phim, xem chi tiết trong Cài đặt.' : 'Đã lấy xong, xem trong Thư viện.'); } dangLay = b.chay;
     if (k === khoaCu) return; khoaCu = k;
     for (const n of [nTim, nChon, nLay]) n.disabled = b.chay;
     tienCu.replaceChildren(...(b.chay ? [el('p', { class: 'buoc' }, b.buoc), thanh(b.phan ?? null, 'Tiến độ lấy phim'), el('p', { class: 'nho' }, b.chu ?? ''), nut('Dừng', () => lam(() => goi('/api/ban-cu/dung', {})), 'nhe', { disabled: b.buoc === 'Đang dừng' })] : [b.loi && el('p', { class: 'loi' }, b.loi), b.xong && el('p', {}, b.chu)].filter(Boolean)));
@@ -148,6 +151,6 @@
     el('section', { id: 'ban-cu', 'aria-labelledby': 't-ban-cu', style: 'scroll-margin-top:90px' }, el('h2', { id: 't-ban-cu' }, 'Lấy phim từ bản cũ'), el('p', { class: 'mo' }, 'Vừa đổi sang bản app mới? App chép phim, nhân vật và bối cảnh tự tạo từ thư mục bản cũ sang. Không xóa, không ghi đè gì.'), el('div', { class: 'nut-ds' }, nTim, nChon), dsCu, el('div', { class: 'o-dan' }, oDan, nLay), loiCu, tienCu),
     el('section', { 'aria-labelledby': 't-tat' }, el('h2', { id: 't-tat' }, 'Tắt app'), el('p', { class: 'mo', id: 'ta-tat' }), nut('Tắt app', tat))));
 
-  const nhip = async () => { if (daTat) return; await layMo(); if (!MO || daTat) return; luuKe(); veChao(); veCapNhat(); veBanCu(); $('#ta-tat').textContent = MO.chay_an ? 'Đóng cửa sổ là đủ: app tự tắt sau khoảng một phút, còn đang làm phim thì làm xong mới tắt. Bấm nút này để tắt ngay.' : 'Dừng mọi việc và tắt app.'; };
+  const nhip = async () => { if (daTat) return; await layMo(); if (!MO || daTat) return; docKe(); luuKe(); veChao(); veCapNhat(); veBanCu(); $('#ta-tat').textContent = MO.chay_an ? 'Đóng cửa sổ là đủ: app tự tắt sau khoảng một phút, còn đang làm phim thì làm xong mới tắt. Bấm nút này để tắt ngay.' : 'Dừng mọi việc và tắt app.'; };
   (async () => { for (let i = 0; i < 100 && !KHO; i++) await ngu(100); await nhip(); setInterval(nhip, 1000); goi('/api/loi-tat').then(veLoiTat, () => {}); })();
 }

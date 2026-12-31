@@ -38,7 +38,7 @@ const banSo = (s) => s.match(/\d+\.\d+\.\d+/)?.[0] ?? null;
 
 /** Chạy `claude update` ẩn rồi nói kết quả bằng lời thường. */
 export async function capNhatClaude({ tim = timClaude, chayLenh = hoi } = {}) {
-  const c = tim(); if (!c) return { tot: false, chu: 'Chưa thấy Claude Code trên máy này. Bấm Cài Claude Code ở mục bên dưới.' };
+  const c = tim(); if (!c) return { tot: false, chu: 'Chưa thấy Claude Code trên máy này. Bấm Cài Claude Code ở danh sách phía trên.' };
   const env = envClaude(), ban = async () => banSo((await chayLenh(c.lenh, [...c.truoc, '--version'], { env, hanGiay: 60 })).ra);
   const cu = await ban(), r = await chayLenh(c.lenh, [...c.truoc, 'update'], { env, hanGiay: 900 }), moi = await ban();
   if (moi && moi !== cu) return { tot: true, chu: `Đã cập nhật Claude Code${cu ? ` từ bản ${cu}` : ''} lên bản ${moi}.` };
@@ -49,6 +49,10 @@ export async function capNhatClaude({ tim = timClaude, chayLenh = hoi } = {}) {
   return { tot: false, chu: /ENOTFOUND|ECONN|network|fetch|timed? ?out/i.test(r.duoi.join(' ')) ? 'Không tải được bản mới. Kiểm tra mạng rồi bấm Cập nhật lại.' : `Chưa cập nhật được. Mở cửa sổ lệnh, chạy lệnh dưới để xem lý do.${r.duoi.length ? ` Claude báo: ${r.duoi.slice(-2).join(' ').slice(0, 240)}` : ''}`, lenh: 'claude update' };
 }
 
+const docNho = () => { try { return JSON.parse(readFileSync(TEP, 'utf8')); } catch { return {}; } };
+/** Cổng lần mở gần nhất của đúng bản này. */
+export const congDaDung = () => { const c = docNho().cong; return Number.isInteger(c) && c > 0 && c < 65536 ? c : null; };
+
 export class TroApp {
   constructor(srv, { hang, xuong, caiVao, kiem, dau = {}, capNhat = capNhatClaude, chon = chonThuMuc, tim = timBanCu, loiTat = { xem: xemLoiTat, tao: taoLoiTat, go: goLoiTat } }) {
     Object.assign(this, { srv, hang, xuong, caiVao, kiem, dau, lamCapNhat: capNhat, chon, tim, loiTat });
@@ -56,21 +60,27 @@ export class TroApp {
     srv.on('close', () => clearInterval(this.dem.tim));
   }
 
-  nho() { try { return JSON.parse(readFileSync(TEP, 'utf8')); } catch { return {}; } }
+  nho() { return docNho(); }
   ghiNho(x) { mkdirSync(MOI_TRUONG, { recursive: true }); writeFileSync(`${TEP}.tam`, JSON.stringify({ ...this.nho(), ...x })); renameSync(`${TEP}.tam`, TEP); }
 
   dangLam() { return !!this.hang.dang || [...this.hang.ds.values()].some((v) => v.trang_thai === 'cho'); }
   /** Còn việc thì máy chủ ẩn không được tự tắt. */
   ban() { return this.dangLam() || this.caiVao.chay || this.cn.chay || this.banCu.dang || !!this.dangChon || !!this.xuong.hinh || Object.keys(this.xuong.dang).length > 0; }
 
+  /** Việc sẽ bị cắt ngang nếu tắt ngay; null khi tắt được luôn. */
+  lyDoGiu() {
+    return this.dangLam() ? 'App đang làm phim.' : this.banCu.dang ? 'App đang lấy phim từ bản cũ.' : this.cn.chay ? 'App đang cập nhật Claude Code.' : this.caiVao.chay ? 'App đang cài bộ dựng hình.' : this.xuong.hinh?.luu ? 'App đang lưu nhân vật hoặc bối cảnh.' : null;
+  }
+
   trangThai() {
     const n = this.nho();
-    return { cua_so: this.dem.so, chay_an: !!process.env.NTV_AN, win: process.platform === 'win32', chao: !n.an_chao, hoi_loi_tat: !n.da_hoi_loi_tat, ban_cu: this.banCu.tt, cap_nhat: this.cn };
+    return { cua_so: this.dem.so, chay_an: !!process.env.NTV_AN, win: process.platform === 'win32', chao: !n.an_chao, hoi_loi_tat: !n.da_hoi_loi_tat, loi_ke: n.loi_ke ?? '', dang_tat: !!this.srv.dangTat, giu: this.lyDoGiu(), ban_cu: this.banCu.tt, cap_nhat: this.cn };
   }
 
   /** GET. Trả về true khi đã trả lời. */
   async xem(url, res, json) {
     if (url === '/api/cua-so') { this.dem.noi(res, this.dau); return true; }
+    if (url === '/api/song') { this.dem.vang = Date.now(); return false; } // có người đang mở lại app: đừng tắt lúc này
     if (url === '/api/mo-app') { json(this.trangThai()); return true; }
     if (url === '/api/loi-tat') { try { json(await this.loiTat.xem()); } catch (e) { console.error('Xem lối tắt lỗi:', e.message); json({ duoc: true, nen: null, start: null }); } return true; }
     return false;
@@ -81,11 +91,12 @@ export class TroApp {
     // Đang thay chương trình claude thì việc cần tới Claude phải chờ, không thì hỏng giữa chừng.
     if (this.cn.chay && (url === '/api/viec' || url === '/api/tu-tao/goi-y' || /^\/api\/viec\/[a-z0-9]+\/(sua|lam-lai)$/.test(url))) throw new SaiYeuCau('App đang cập nhật Claude Code. Chờ khoảng một phút rồi bấm lại, những gì bạn đã gõ vẫn còn.');
     if (url === '/api/tat') {
-      if (this.dangLam() && d.chac !== true) { json({ loi: 'App đang làm phim. Bấm Tắt app rồi xác nhận nếu vẫn muốn tắt.', dang_lam: true }, 409); return true; }
-      json(null); this.dem.phat('event: tat\ndata: {}\n\n'); setTimeout(() => this.srv.tat?.(), 200); return true;
+      const giu = this.lyDoGiu();
+      if (giu && d.chac !== true) { json({ loi: `${giu} Bấm Tắt app rồi xác nhận nếu vẫn muốn tắt.`, dang_lam: true }, 409); return true; }
+      this.srv.dangTat = true; json(null); this.dem.phat('event: tat\ndata: {}\n\n'); setTimeout(() => this.srv.tat?.(), 200); return true;
     }
     if (url === '/api/mo-app/kiem') { await this.kiem(); json(null); return true; }
-    if (url === '/api/mo-app/nho') { this.ghiNho({ ...(d.an_chao === true && { an_chao: true }), ...(d.da_hoi_loi_tat === true && { da_hoi_loi_tat: true }) }); json(null); return true; }
+    if (url === '/api/mo-app/nho') { this.ghiNho({ ...(d.an_chao === true && { an_chao: true }), ...(d.da_hoi_loi_tat === true && { da_hoi_loi_tat: true }), ...(typeof d.loi_ke === 'string' && { loi_ke: d.loi_ke.slice(0, 6000) }) }); json(null); return true; }
     if (url === '/api/loi-tat') { const r = await this.loiTat.tao({ nen: d.nen === true, start: d.start === true }); this.ghiNho({ da_hoi_loi_tat: true }); json(r); return true; }
     if (url === '/api/loi-tat/go') { json(await this.loiTat.go()); return true; }
     if (url === '/api/claude/cap-nhat') {
