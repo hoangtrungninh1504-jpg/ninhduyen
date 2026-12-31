@@ -150,20 +150,21 @@ test('nhật ký: xoay ba tệp, không bao giờ ném lỗi', async () => {
 });
 
 test('tệp hỗ trợ: đủ thông tin máy, không có lời kể, tên người, đường dẫn nhà, mã bí mật', async () => {
-  const { cheRiengTu } = await import('../ho_tro.mjs'), { moNhatKy, dongNhatKy } = await import('../nhat_ky.mjs');
+  const { anTrich, cheRiengTu } = await import('../ho_tro.mjs'), { moNhatKy, dongNhatKy } = await import('../nhat_ky.mjs');
   const che = (s, tc = {}) => cheRiengTu(s, { nha: 'C:\\Users\\Thủy Trần', ten: ['Thủy Trần', 'MAY-CUA-THUY'], app: 'D:\\Phim của Thủy\\NTV', ...tc });
   for (const s of ['C:\\Users\\Thủy Trần\\x', 'C:\\\\Users\\\\Thủy Trần\\\\x', 'c:/users/thủy trần/x', 'file:///C:/Users/Th%E1%BB%A7y%20Tr%E1%BA%A7n/x', 'C:\\Users\\THUY~1\\AppData\\x', '/home/thuy/x', '/Users/thuy/x', 'D:\\Phim của Thủy\\NTV\\app\\x', 'chào Thủy Trần ở MAY-CUA-THUY x']) { const r = che(s); assert.doesNotMatch(r, /th[uủ]y|th%e1/i, `${s} -> ${r}`); assert.match(r, /x$/); }
   assert.doesNotMatch(che('thư a.b@c.vn khóa sk-ant-abc123456789 Bearer abcdefgh12345678'), /a\.b@|abc123456789|abcdefgh1/);
   assert.equal(che('Claude chưa sửa gì trong cảnh. Claude trả lời: Hổ gặp bạn'), 'Claude chưa sửa gì trong cảnh. Claude trả lời: [đã ẩn]'); assert.match(che('Claude dừng giữa chừng: API Error 500'), /API Error 500/); assert.doesNotMatch(che('Claude dừng giữa chừng: Con hổ buồn'), /hổ/);
   assert.equal(che('n.noi(1, "Chào bạn Bông nhé") Bông Bôngx', { rieng: ['Chào bạn Bông nhé', 'Bông'] }), 'n.noi(1, "[đã ẩn]") [đã ẩn] Bôngx');
+  assert.equal(anTrich(`noi(1, "Tạm biệt nhé") ở 'rung' lỗi 'Xe Bé'`), `noi(1, "[đã ẩn]") ở 'rung' lỗi '[đã ẩn]'`);
   moNhatKy({ thuMuc: path.join(GOC, 'nk2') });
   const BI = 'Chú Cuội đi tìm cây đa bí mật'; let r;
   try {
     const v = srv.hang.tao({ ...YC, prompt: `${BI}. Rồi về nhà.`, loi_thoai: [{ loi: 'Trăng ơi trăng' }] }); await xongViec(srv.hang, v.id); writeFileSync(srv.hang.d(v.id, 'canh.py'), 'n.noi(1, "Ối giời ơi cuội")\n');
-    console.error('Lỗi thử:', new Error(`${BI} ở ${path.join(homedir(), 'abc')} của ${userInfo().username} | Trăng ơi trăng | Ối giời ơi cuội | ${GOC}`)); await cho(async () => (await goi('/api/trang-thai?nhe=1')).j.moi_truong, 'kiểm máy'); r = await goi('/api/ho-tro');
+    console.error('Lỗi thử:', new Error(`${BI} ở ${path.join(homedir(), 'abc')} của ${userInfo().username} | Trăng ơi trăng | Ối giời ơi cuội | ${GOC}`)); console.error('Phim đã xóa: noi(1, "Lời của phim đã xóa")'); await cho(async () => (await goi('/api/trang-thai?nhe=1')).j.moi_truong, 'kiểm máy'); r = await goi('/api/ho-tro');
   } finally { dongNhatKy(); }
   const s = r.t.toString(); assert.equal(r.ma, 200); assert.match(r.dau['content-disposition'], /^attachment; filename="ntv-ho-tro-[\d-]+\.txt"$/); assert.match(s, /Lỗi thử/); assert.match(s, /Claude Code/); assert.match(s, /Phiên bản/); assert.match(s, /trống/);
-  for (const x of ['Cuội', 'cây đa', 'về nhà', 'Trăng ơi', 'giời ơi', YC.prompt, homedir(), '11111111-2222']) assert.ok(!s.includes(x), `còn sót: ${x}`); assert.doesNotMatch(s, new RegExp(`(?<![\\p{L}\\p{N}])${userInfo().username.replace(/\W/g, '\\$&')}(?![\\p{L}\\p{N}])`, 'iu'));
+  for (const x of ['Cuội', 'cây đa', 'về nhà', 'Trăng ơi', 'giời ơi', YC.prompt, homedir(), '11111111-2222', 'Lời của phim']) assert.ok(!s.includes(x), `còn sót: ${x}`); assert.doesNotMatch(s, new RegExp(`(?<![\\p{L}\\p{N}])${userInfo().username.replace(/\W/g, '\\$&')}(?![\\p{L}\\p{N}])`, 'iu'));
   assert.equal((await goi('/api/ho-tro', { dau: { 'sec-fetch-site': 'cross-site' } })).ma, 403);
 });
 
@@ -185,5 +186,8 @@ test('giữ máy thức: mở khi vẽ, thôi khi xong, tự thôi khi app chế
   assert.equal(await giuThuc(async () => 1, { nen: 'win32', python: path.join(GOC, 'khong_co') }), 1, 'không mở được thì vẫn vẽ'); await giuThuc(async () => assert.equal(giuThuc.pid, null), { nen: 'linux', python: py });
   const con = spawn(process.execPath, ['--input-type=module', '-e', `import { giuThuc } from ${JSON.stringify(new URL('../giu_thuc.mjs', import.meta.url).href)}; giuThuc(() => new Promise((r) => { console.log(giuThuc.pid); setTimeout(r, 60000); }), { nen: 'win32', python: ${JSON.stringify(py)} });`], { stdio: ['ignore', 'pipe', 'inherit'] });
   pid = Number(await new Promise((r) => con.stdout.once('data', (b) => r(b.toString())))); assert.ok(song(pid)); await new Promise((r) => setTimeout(r, 400)); assert.ok(song(pid), 'còn giữ khi app sống'); con.kill('SIGKILL'); await cho(() => !song(pid), 'tự thôi khi app chết');
-  if (WIN) await new Promise((r) => setTimeout(r, 100));
+  if (!WIN) return;
+  // Hỏi thẳng Windows: danh sách chương trình đang giữ máy thức phải có python khi đang vẽ (lệnh này cần quyền quản trị, máy CI có).
+  const xem = async () => { const r = await hoi(path.join(process.env.SystemRoot, 'System32', 'powercfg.exe'), ['/requests']); return r.ma === 0 ? r.ra : null; }, truoc = await xem(); if (truoc === null) return;
+  await giuThuc(() => cho(async () => /python/i.test(await xem()), 'Windows ghi nhận'), { python: py }); await cho(async () => !/python/i.test(await xem()), 'Windows thôi ghi nhận');
 });

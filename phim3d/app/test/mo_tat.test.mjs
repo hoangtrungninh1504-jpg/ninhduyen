@@ -45,7 +45,12 @@ test('app đang mở ở cổng khác vẫn nhận ra, dù cổng đầu vừa t
 
 test('app chết ngang: lần mở sau dừng đúng tiến trình vẽ còn sót rồi làm tiếp được', async () => {
   const cong = GOC_CONG + 530, a = mo('sot', cong); await cho(() => dangChay(a), 'mở'); const { id } = await hoi(cong, '/api/viec', YC), F = path.join(GOC, 'sot', 'mt', 'dang_ve.json'), khung = () => { try { return readdirSync(path.join(GOC, 'sot', 'du_an', id, 'phim')).length; } catch { return 0; } };
-  await cho(() => khung() > 3, 'vẽ vài khung'); a.kill('SIGKILL'); await a.het; const n = khung(); await cho(() => khung() > n + 2, 'tiến trình vẽ sống sót khi app chết');
+  await cho(() => khung() > 3, 'vẽ vài khung'); a.kill('SIGKILL'); await a.het;
+  if (WIN) {   // Windows tự tắt tiến trình con trực tiếp của app; tiến trình sót là loại tách riêng, nên tự tạo một cái
+    const c = spawn(process.execPath, [path.join(T, 've_gia.mjs'), path.join(APP, 'chay_canh.py'), 'xuat', path.join(GOC, 'sot', 'du_an', id, 'canh.py'), '32', '18', '1', '20'], { stdio: 'ignore', detached: true }); con.push(c);
+    writeFileSync(F, JSON.stringify({ ds: [{ pid: c.pid, ma: id }] }));
+  }
+  const n = khung(); await cho(() => khung() > n + 2, 'tiến trình vẽ sống sót khi app chết');
   const { ds } = JSON.parse(readFileSync(F, 'utf8')); assert.equal(ds.length, 1); assert.equal(ds[0].ma, id); assert.ok(song(ds[0].pid));
   // Mồi: pid còn sống nhưng là phim khác, hoặc không phải chay_canh.py, thì không được đụng; pid lạ không được làm hỏng lần mở.
   const ngu = (...ts) => { const c = spawn(process.execPath, ['-e', 'setTimeout(() => {}, 60000)', ...ts], { stdio: 'ignore', detached: !WIN }); con.push(c); return c; }, m1 = ngu('chay_canh.py', 'xuat', path.join('du_an', '20260101000000ffffff', 'canh.py')), m2 = ngu('khac.py', path.join('du_an', id, 'canh.py'));
@@ -71,7 +76,9 @@ test('chay_canh.py tự thoát khi mất tiến trình cha, kể cả lúc Blend
   // phim giả: xuat() ngủ trong mã C mà không nhả khóa Python, giống Blender đang vẽ.
   writeFileSync(path.join(d, 'nguon', 'phim.py'), "import ctypes, os\nclass Vector: pass\nclass Phim:\n    def __init__(s, bc, giay=4): s.giay = giay; s.nv = [1]; s.may = [1]\n    def xuat(s, *a, **k):\n        open('pid', 'w').write(str(os.getpid()))\n        if os.name == 'nt': ctypes.PyDLL('kernel32').Sleep(40000)\n        else: ctypes.PyDLL(None).sleep(40)\n");
   const canh = path.join(d, 'canh.py'), PID = path.join(d, 'pid'); writeFileSync(canh, "from phim import Phim\ndef tao():\n    return Phim('rung', giay=2)\n");
-  const cha = spawn(process.execPath, ['--input-type=module', '-e', `import { chay } from ${JSON.stringify(new URL('../tien_trinh.mjs', import.meta.url).href)}; import { envDung } from ${JSON.stringify(new URL('../moi_truong.mjs', import.meta.url).href)}; chay(${JSON.stringify(py)}, ${JSON.stringify([path.join(d, 'app', 'chay_canh.py'), 'xuat', canh, '32', '18', '1', '2'])}, { cwd: ${JSON.stringify(d)}, env: envDung(), dong: (x) => console.log(x) });`], { env: env('cha'), stdio: ['ignore', 'pipe', 'pipe'] }); con.push(cha); let nk = ''; for (const s of [cha.stdout, cha.stderr]) s.on('data', (b) => { nk += b; });
+  // Windows: Python tách riêng và canh một tiến trình khác, để chắc là nó tự thoát chứ không phải Windows tắt hộ.
+  const cha = WIN ? spawn(process.execPath, ['-e', 'setTimeout(() => {}, 60000)'], { stdio: ['ignore', 'pipe', 'pipe'] }) : spawn(process.execPath, ['--input-type=module', '-e', `import { chay } from ${JSON.stringify(new URL('../tien_trinh.mjs', import.meta.url).href)}; import { envDung } from ${JSON.stringify(new URL('../moi_truong.mjs', import.meta.url).href)}; chay(${JSON.stringify(py)}, ${JSON.stringify([path.join(d, 'app', 'chay_canh.py'), 'xuat', canh, '32', '18', '1', '2'])}, { cwd: ${JSON.stringify(d)}, env: envDung(), dong: (x) => console.log(x) });`], { env: env('cha'), stdio: ['ignore', 'pipe', 'pipe'] }); con.push(cha); let nk = ''; for (const s of [cha.stdout, cha.stderr]) s.on('data', (b) => { nk += b; });
+  if (WIN) con.push(spawn(py, [path.join(d, 'app', 'chay_canh.py'), 'xuat', canh, '32', '18', '1', '2'], { cwd: d, env: { ...env('cha'), PYTHONUTF8: '1', NTV_CHA: String(cha.pid) }, stdio: 'ignore', detached: true }));
   const pid = await cho(() => existsSync(PID) && Number(readFileSync(PID, 'utf8')), 'python chạy').catch((e) => { throw new Error(`${e.message}\n${nk}`); }); await new Promise((r) => setTimeout(r, 500)); assert.ok(song(pid), 'cha còn sống thì vẫn vẽ');
   cha.kill('SIGKILL'); await cho(() => !song(pid), 'tự thoát', 150);
 });

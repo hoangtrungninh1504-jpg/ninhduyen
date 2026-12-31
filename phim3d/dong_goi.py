@@ -177,7 +177,7 @@ def phien_ban(goc, ban=None):
         except OSError:
             return ""
     nay, ma = datetime.date.today(), git("rev-parse", "--short=7", "HEAD")[:7]
-    return {"ban": ban or nay.strftime("%Y.%m.%d"), "ngay": nay.isoformat(), "commit": ma + ("+" if ma and git("status", "--porcelain", "--", ".") else "")}
+    return {"ban": ban or nay.strftime("%Y.%m.%d"), "ngay": nay.isoformat(), "commit": ma + ("+" if ma and git("status", "--porcelain", "--", *THU_MUC, BAT, "DOC_TRUOC.txt") else "")}
 
 
 def ghi_goi(goc, dich, tep, bo_chay, ban=None):
