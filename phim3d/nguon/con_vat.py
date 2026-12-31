@@ -544,7 +544,7 @@ def mac_ao(B, g):
     """Áo quần phồng lên từ chính da nên không bao giờ thủng: (vùng âm bên trong, dày, màu)."""
     k = g['trang_phuc']; K = B.kt
     if k == 'khong' or not K: return
-    a, q = ma_mau(g['mau_ao']), ma_mau(g['mau_quan']); zh, dt, xv, La, zn, zg, zc, to = (K[x] for x in ('zh', 'dt', 'xv', 'La', 'zn', 'zg', 'zc', 'to')); eo = zh+dt*.30; ax = lambda p: abs(p[:, 0]); M = np.maximum.reduce; tay_ = K['ct'][0] if B.kt.get('chim') else 9
+    a, q = ma_mau(g['mau_ao']), ma_mau(g['mau_quan']); zh, dt, xv, La, zn, zg, zc, to, zv = (K[x] for x in ('zh', 'dt', 'xv', 'La', 'zn', 'zg', 'zc', 'to', 'zv')); eo = zh+dt*.30; ax = lambda p: abs(p[:, 0]); M = np.maximum.reduce; tay_ = K['ct'][0] if B.kt.get('chim') else 9
     khong_duoi = (lambda p: .022-B.f_duoi(p)) if B.duoi and B.kieu_duoi != 'to' else (lambda p: -9.)
     def ao(day, tay_dai, lau=.0, col=a, cd=.012): B.ao.append((lambda p: M([eo-lau-p[:, 2], ax(p)-(xv+tay_dai), p[:, 2]-(zn-.012-.10*np.maximum(0, -p[:, 1]))-9*(ax(p) > .16), np.broadcast_to(khong_duoi(p), len(p))]), day, col))
     def quan(xuong, tren=eo+.012, col=q, day=.013): B.ao.append((lambda p: M([p[:, 2]-tren, xuong-p[:, 2], ax(p)-.34, np.broadcast_to(khong_duoi(p), len(p))]), day, col))
@@ -554,11 +554,11 @@ def mac_ao(B, g):
     elif k == 'quan_dui': quan(dui)
     elif k == 'ao_quan': quan(dui); ao(.017, ngan, .02)
     elif k == 'the_thao':
-        quan(dui); ao(.017, ngan*.55, .02); B.ao.append((lambda p: M([abs(ax(p)-(xv+ngan*.55)+.008)-.007]), 0, q)); B.ao.append((lambda p: M([abs(p[:, 2]-(zh+dt*.56))-.016, ax(p)-xv*.98]), 0, q))
+        quan(dui); ao(.017, ngan*.55, .02); B.ao.append((lambda p: M([abs(ax(p)-(xv+ngan*.55)+.008)-.007, abs(p[:, 2]-zv)-.09]), 0, q)); B.ao.append((lambda p: M([abs(p[:, 2]-(zh+dt*.56))-.016, ax(p)-xv*.98]), 0, q))
     elif k == 'yem':
         ao(.012, ngan, .0, ma_mau(g['mau_phu_kien'])); quan(dai); zb = zh+dt*.66; B.ao.append((lambda p: M([p[:, 2]-zb, eo-.02-p[:, 2], ax(p)-.075, p[:, 1]]), .017, q))
         B.ao.append((lambda p: M([abs(ax(p)-.062-.12*np.maximum(0, p[:, 2]-zb))-.013, zb-.02-p[:, 2], p[:, 2]-zn+.02, -9*np.ones(len(p))]), .017, q)); B.khuy = (.056, zb-.018)
-    elif k == 'ba_ba': quan(dai); ao(.016, La*1.72, .075); B.ao.append((lambda p: M([ax(p)-.0035, eo-.07-p[:, 2], p[:, 2]-zn, p[:, 1]]), 0, tuple(.35*x for x in a))); B.khuy = (0, None)
+    elif k == 'ba_ba': quan(dai); ao(.016, La*1.72, .042); B.ao.append((lambda p: M([ax(p)-.0035, eo-.042-p[:, 2], p[:, 2]-zn, p[:, 1]]), 0, tuple(.35*x for x in a))); B.khuy = (0, None)
     elif k == 'khoac':
         quan(dai); ao(.022, La*1.75, .04); B.ao.append((lambda p: M([ax(p)-.045-.16*np.maximum(0, p[:, 2]-eo), eo-.02-p[:, 2], p[:, 2]-zn, p[:, 1]]), -.014, ma_mau(g['mau_phu_kien'])))
     elif k == 'vay':
@@ -567,7 +567,7 @@ def mac_ao(B, g):
         def vay(p): n = np.arctan2(p[:, 0], -p[:, 1]); R = np.hypot(p[:, 0], p[:, 1]*1.10); d = abs(R-r(p[:, 2])*(1+.030*np.cos(11*n)*np.clip((z0-p[:, 2])/(z0-z1), 0, 1)))*.86-.011; return M([d, p[:, 2]-z0, z1-p[:, 2]])
         B.vay = (vay, z0, z1); B.ao.append((lambda p: vay(p)-.004, 0, q)); B.ao.append((lambda p: M([vay(p)-.004, p[:, 2]-z1-.022]), 0, ma_mau(g['mau_phu_kien'])))
     elif k == 'giap':
-        quan(dui, col=tuple(.4*x for x in q)); ao(.020, La*.30, .0); zg_ = zh+dt*.30; B.ao.append((lambda p: M([abs(p[:, 2]-zg_)-.017, ax(p)-.3]), .026, q)); B.ao.append((lambda p: M([abs(ax(p)-(xv+La*1.55))-.035]), .012, a)); B.ao.append((lambda p: M([abs(ax(p)-(xv+La*.27))-.010]), .024, q))
+        quan(dui, col=tuple(.4*x for x in q)); ao(.020, La*.30, .0); zg_ = zh+dt*.30; B.ao.append((lambda p: M([abs(p[:, 2]-zg_)-.017, ax(p)-.3]), .026, q)); B.ao.append((lambda p: M([abs(ax(p)-(xv+La*1.55))-.035, abs(p[:, 2]-zv)-.09]), .012, a)); B.ao.append((lambda p: M([abs(ax(p)-(xv+La*.27))-.010, abs(p[:, 2]-zv)-.09]), .024, q))
 
 
 def phu_kien(B, g, c, T, V, d_da):
@@ -653,6 +653,8 @@ def dung(ct, col, mat_do=1.):
         x = d_than0(p); r = x
         for f, day, _ in B.ao:
             if day: v = f(p); r = np.where(v < .02, np.minimum(r, smax(.006, x-day, v)) if day > 0 else np.where(v < 0, np.maximum(r, x+0*day), r), r)
+        if B.kt:      # hai đùi, hai ống quần luôn có khe giữa thì mới bước, ngồi được
+            z = B.kt['zh']; r = np.where((p[:, 2] < z) & (abs(p[:, 1]) < .13), smax(.008, r, -.06+.076*buoc(z-.03, z-.090, p[:, 2])-abs(p[:, 0])), r)
         return r if B.vay is None else np.minimum(r, B.vay[0](p))
     noi_dau = getattr(B, 'noi_dau', .04)
     def da_ngoai(p): return smin(noi_dau, d_than(p), d(p))
@@ -773,7 +775,7 @@ def _hinh_canh(k, s):
     if k == 'buom':
         f = lambda q: smin(.02, e(q, (.20, .15), (.13, .22), .75), e(q, (.15, -.12), (.105, .15), -.55), d(q, (0, .0), (.10, .03), .025, .04)); g = lambda q: f(q)+.030; o = lambda q: np.minimum.reduce([e(q, (.27, .23), (.042, .042)), e(q, (.17, .13), (.034, .034)), e(q, (.19, -.17), (.034, .034))]); return f, (-.05, -.32), (.44, .42), [(lambda q: -g(q), 'vien'), (o, 'dom')]
     if k == 'ong':
-        f = lambda q: smin(.012, e(q, (.19, .11), (.075, .205), .95), e(q, (.13, -.03), (.055, .14), 1.35), d(q, (0, 0), (.06, .03), .018, .02)); g = lambda q: np.minimum.reduce([abs(d(q, (0, 0), (.32, .20), 0, 0))-.0045, abs(d(q, (.10, .06), (.30, .10), 0, 0))-.0035, abs(d(q, (0, 0), (.22, -.05), 0, 0))-.0035]); return f, (-.04, -.16), (.44, .33), [(g, .6), (lambda q: -f(q)-.010, .6)]
+        f = lambda q: smin(.012, e(q, (.19, .11), (.075, .205), .95), e(q, (.13, -.03), (.055, .14), 1.35), d(q, (0, 0), (.06, .03), .018, .02)); g = lambda q: np.minimum.reduce([abs(d(q, (0, 0), (.32, .20), 0, 0))-.0075, abs(d(q, (.10, .06), (.30, .10), 0, 0))-.0065, abs(d(q, (0, 0), (.22, -.05), 0, 0))-.0065]); return f, (-.04, -.16), (.44, .33), [(g, .6), (lambda q: -f(q)-.010, .6)]
     P = [(.0, .0), (.17, .24), (.50, .16), (.40, -.14), (.22, -.17), (.05, -.12)]      # cánh rồng: xương và màng
     def da_giac(q):
         p = A(P); x = np.full(len(q), 1e9); trong = np.zeros(len(q), bool)
@@ -807,7 +809,7 @@ def ban4(x, y, to, kieu):
 
 def bon_chan(B, g, D, xoe=0., sau_chan=False, ech=False):
     """Đứng bốn chân, đầu về -Y. Chân trước mang tên khớp tay, chân sau mang tên khớp chân. xoe: chân dang ngang kiểu bò sát."""
-    bo, ld, to = g['than_beo'], g['than_dai'], g['chan_to']; ch = .36*g['chan_dai']; L = .54*ld; rb = .132*bo; zb = ch+rb*.62; S = g['cao']/(zb+rb); B.S = S; F = {}; k = .200*g['dau_to']; ys, yh = -L/2, L/2; kb = g['ban_chan']; x0 = max(.078*(.45+.55*bo), (.070 if kb == 'voi' else .056)*to+.010); r1, r2 = .046*to, .033*to
+    bo, ld, to = g['than_beo'], g['than_dai'], g['chan_to']; ch = .36*g['chan_dai']; L = .54*(ld if not sau_chan else max(ld, 1.)); rb = .132*bo; zb = ch+rb*.62; S = g['cao']/(zb+rb); B.S = S; F = {}; k = .200*g['dau_to']; ys, yh = -L/2, L/2; kb = g['ban_chan']; x0 = max(.078*(.45+.55*bo), (.070 if kb == 'voi' else .056)*to+.010); r1, r2 = .046*to, .033*to
     B.noi('hong', None, (0, yh-.05, zb+.01)); B.noi('lung', 'hong', (0, .02, zb+.02)); B.noi('nguc', 'lung', (0, ys+.09, zb+.01)); co = A((0, ys-.01, zb+rb*.42)); B.noi('co', 'nguc', co); a = rad(12+68*g['co_vuon']); u = A((0, -cos(a), sin(a))); Lc = .055+.30*g['co_dai']; E = co+u*Lc; B.noi('dau', 'co', E); rc = .083*(.6+.4*bo)*(1-.10*g['co_dai'])
     v = g['co_vuon']*min(1., .35+g['co_dai']); goc = A((0, -.02, 2.38))*(1-v)+A((0, -.34, 1.86))*v
     F['than'] = lambda p: smin(.08, ell(p, (0, ys+.05, zb+.005), (rb*.98, .135*(.7+.3*ld), rb*1.10)), ell(p, (0, 0, zb-.012*bo), (rb*.98, L*.50+.04, rb*.98)), ell(p, (0, yh-.055, zb+.01), (rb*1.0, .13*(.7+.3*ld), rb*1.04)))
@@ -939,7 +941,7 @@ def doc_min(m, p):
 
 def _bo_sat(B, g, D): return bon_chan(B, g, D, xoe=g['chan_xoe'])
 def _ech(B, g, D): return bon_chan(B, g, D, ech=True)
-def _sau_chan(B, g, D): return bon_chan(B, g, D, xoe=.75, sau_chan=True)
+def _sau_chan(B, g, D): g.update(chan_to=min(g['chan_to'], 1.35)); return bon_chan(B, g, D, xoe=.75, sau_chan=True)
 def _chim(B, g, D): g.update(ban_tay='canh', ban_chan='chim'); return hai_chan(B, g, D, chim=True)
 KHUNG = {'hai_chan': (hai_chan, 'hai_chan'), 'bon_chan': (bon_chan, 'bon_chan'), 'chim': (_chim, 'hai_chan'), 'ca': (ca, 'ca'), 'bo_sat': (_bo_sat, 'bon_chan'), 'ech': (_ech, 'bon_chan'), 'ran': (ran, 'ran'), 'con_trung': (hai_chan, 'hai_chan'), 'con_trung_bo': (_sau_chan, 'bon_chan')}
 
