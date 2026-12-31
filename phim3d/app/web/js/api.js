@@ -43,6 +43,7 @@ class Api {
   datBia(id, giay) { return this.goi(`/api/viec/${id}/bia`, { giay }); }
   hoanThien(id, d) { return this.goi(`/api/viec/${id}/hoan-thien`, d); }
   phanCanh(id) { return this.goi(`/api/viec/${id}/phan-canh`); }
+  danY(id) { return this.goi(`/api/viec/${id}/dan-y`); }          // các chương của phim dài
   kichBan(id) { return this.goi(`/api/viec/${id}/kich-ban`); }
 
   /* Thư viện: bỏ vào thùng rác thì lấy lại được, xoaHanPhim thì không */
