@@ -1,0 +1,81 @@
+"""Kiểm nguon/dong_tac.py bằng python thường (chỉ cần numpy). Lỗi thì in ra và thoát mã 1."""
+import json, os, sys
+import numpy as np
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'nguon'))
+import dong_tac as d
+
+loi = []
+def dung(dk, ten):
+    if not dk:
+        loi.append(ten)
+
+
+def than_dau_to(co_tay=1., dau=1.):
+    """Thân hoạt hình: đầu to, tay chân ngắn dài tuỳ ý."""
+    k = {j: np.array(v, float) for j, v in d.THAN_MAU['nguoi'].items()}
+    for s in 'TP':
+        g = k['vai_' + s].copy()
+        for j in k:
+            if j.endswith('_' + s) or f'_{s}_' in j:
+                if j.startswith(('khuyu', 'co_tay', 'ban_tay', 'ngon')):
+                    k[j] = g + (k[j] - g) * co_tay
+    sd = d.do_than(k); c, r = sd.bau['dau']; sd.bau['dau'] = (c * dau, r * dau); return sd
+
+
+# 1. Cả thư viện: đúng hợp đồng, chạy được trên từng loại thân, bộ kiểm không thấy lỗi
+canh = [(loai, None) for loai in d.TEN]
+for loai, _ in canh:
+    sd = d.do_than(loai=loai)
+    for ten in d.TEN[loai]:
+        x = d.lay(ten, so_do=sd); json.dumps(x)
+        dung({'ten', 'bpm', 'lap', 'dai', 'moc', 'cham', 'nut'} <= set(x), f'{ten}: thiếu trường')
+        dung(all(a[0] < b[0] for a, b in zip(x['moc'], x['moc'][1:])) and abs(x['moc'][-1][0] - x['dai']) < 1e-4, f'{ten}: mốc sai thứ tự')
+        dung(np.isfinite([v for _, k, h in x['moc'] for g in [*k.values(), h] for v in g]).all(), f'{ten}: có số hỏng')
+        dung(all(j in sd.khop for j in x['moc'][0][1]), f'{ten}: khớp lạ')
+        if x['lap']:                                                          # khung cuối trùng khung đầu
+            a, b = x['moc'][0], x['moc'][-1]
+            dung(max(np.abs(d._quay(a[1][j]) - d._quay(b[1][j])).max() for j in a[1]) < .02 and np.abs(np.subtract(a[2], b[2])).max() < .002, f'{ten}: vòng lặp hở')
+        for q in d.kiem(x, sd):
+            loi.append(f'{ten}: {q["cau"]}')
+
+# 2. Thân đầu to, tay ngắn, tay dài
+for tay, dau in ((.75, 1.8), (1.25, 1.)):
+    sd = than_dau_to(tay, dau)
+    for ten in ('đi vui', 'chạy', 'nhảy lên', 'vẫy', 'khoanh tay', 'uống nước', 'nhặt', 'ngồi'):
+        q = [e for e in d.kiem(d.lay(ten, so_do=sd), sd) if e['muc'] > 1.5]; dung(not q, f'{ten} tay {tay} đầu {dau}: {[e["cau"] for e in q]}')
+
+# 3. Chân đứng yên thật khi tính cả quãng đường đi
+sd = d.do_than(); x = d.lay('đi', so_do=sd); K = d._nhap(x, sd); _, X = d._fk(K, sd)
+P = X['co_chan_T'] + d._nen_di(K, K.di); b = K.cham['chan_T']; dung(b.sum() > 8 and np.ptp((X['mui_chan_T'] + d._nen_di(K, K.di))[b][:, 1]) < .05, 'đi: chân đứng bị trượt')
+
+# 4. Bộ kiểm bắt được từng lỗi cố ý, tự sửa làm giảm
+I = [(0, {}, (0, 0, 0)), (2, {}, (0, 0, 0))]; B = [(0, 2)]
+def dt(moc, cham=(), **k): return dict(ten='hỏng', bpm=60, lap=False, dai=2, moc=moc, cham=list(cham), nut={}, than='nguoi', **k)
+HA = {'vai_T': (0, 78, 0), 'vai_P': (0, -78, 0)}; CH = [('chan_T', 0, 2), ('chan_P', 0, 2)]
+hong = {'trượt': dt([(0, HA, (0, 0, 0)), (2, HA, (0, .5, 0))], CH), 'chìm đất': dt([(0, HA, (0, 0, -.4)), (2, HA, (0, 0, -.4))], CH),
+        'quá tầm': dt([(0, {**HA, 'dau': (0, 0, 0)}, (0, 0, 0)), (1, {**HA, 'dau': (0, 0, 150)}, (0, 0, 0)), (2, {**HA, 'dau': (0, 0, 0)}, (0, 0, 0))], CH),
+        'xuyên thân': dt([(0, {'vai_T': (0, 78, 0), 'khuyu_T': (0, 100, 0)}, (0, 0, 0)), (2, {'vai_T': (0, 78, 0), 'khuyu_T': (0, 100, 0)}, (0, 0, 0))], CH),
+        'mất thăng bằng': dt([(0, {**HA, 'hong': (-60, 0, 0), 'nguc': (-20, 0, 0), 'hang_T': (60, 0, 0), 'hang_P': (60, 0, 0)}, (0, 0, 0)), (2, {**HA, 'hong': (-60, 0, 0), 'nguc': (-20, 0, 0), 'hang_T': (60, 0, 0), 'hang_P': (60, 0, 0)}, (0, 0, 0))], CH),
+        'giật': dt([(0, HA, (0, 0, 0)), (1, HA, (0, 0, 0)), (1.04, {'vai_T': (0, -80, 0), 'vai_P': (0, -78, 0)}, (0, 0, 0)), (1.08, HA, (0, 0, 0)), (2, HA, (0, 0, 0))], CH)}
+for ten, x in hong.items():
+    a = [q for q in d.kiem(x) if q['loai'] == ten]; dung(a, f'bộ kiểm không bắt được lỗi {ten}')
+    s = d.tu_sua(x); b = [q for q in d.kiem(s) if q['loai'] == ten]
+    dung(sum(q['muc'] for q in b) < .6 * sum(q['muc'] for q in a), f'tự sửa chưa giảm lỗi {ten}: {[q["cau"] for q in b]}')
+
+# 5. Tự đặt động tác ngoài thư viện, soi gương, chồng lớp, nối, trộn
+q = d.lam('bắn cung', [(0, dict(dang='tấn')), (1, dict(tay_T='dang ngang, nắm', tay_P='co ngực')), (2, dict(tay_P='má, cầm', than='quay phải 20', kieu='bật nảy')), (3, dict(tay_P='ra sau, xoè', kieu='bật', sk='thả'))], bpm=90)
+dung(not d.kiem(q), d.bao_loi(q)); dung(q['su_kien'] == [(3.0, 'thả')], 'mất sự kiện')
+g = d.guong_xong(q); dung(np.allclose(d._fk(d._nhap(g, sd), sd)[1]['co_tay_P'] * [-1, 1, 1], d._fk(d._nhap(q, sd), sd)[1]['co_tay_T'], atol=2e-3), 'soi gương sai')
+n = d.nhip_cua('vẫy')['nhip']; w = d.lam('vẫy trái', d.guong(n), bpm=120, lap=True, dai=4); dung(d._fk(d._nhap(w, sd), sd)[1]['co_tay_T'][:, 2].max() > 1.2, 'soi gương nhịp sai')
+b = d.di_bo('vui'); v = [(0, dict(tay_P=dict(o=(.6, .2, .6), long='trước'))), (1, dict(tay_P=dict(o=(.2, .2, .8), long='trước')))]
+b['nhip'] = d.chong(b['nhip'], v); x = d.lam('vừa đi vừa vẫy', **b); dung(not d.kiem(x) and d._fk(d._nhap(x, sd), sd)[1]['co_tay_P'][:, 2].min() > 1.1, 'chồng lớp sai: ' + d.bao_loi(x))
+x = d.noi(d.lay('đi'), d.lay('vẫy'), vong_a=2); dung(not d.kiem(x), 'nối: ' + d.bao_loi(x)); x = d.tron(d.lay('đi vui'), d.lay('đi buồn'), .5); dung(not d.kiem(x), 'trộn: ' + d.bao_loi(x))
+
+# 6. Gõ sai thì báo rõ, có gợi ý
+for f, chu in ((lambda: d.lay('nhay lenn'), 'nhay len'), (lambda: d.lam('x', [(0, dict(tay_P='gio caoo'))]), 'gio cao'), (lambda: d.lam('x', [(0, dict(tai_P=1))]), 'Không có phần'), (lambda: d.di_bo('vui', bouc=1), 'bouc'), (lambda: d.lam('x', []), 'nhịp')):
+    try:
+        f(); loi.append(f'không báo lỗi: {chu}')
+    except ValueError as e:
+        dung(chu in str(e), f'câu báo khó hiểu: {e}')
+
+print('\n'.join(loi) or f'đạt: {sum(map(len, d.TEN.values()))} động tác'); sys.exit(bool(loi))
