@@ -58,7 +58,7 @@ export function chepBanDung(bd, { loi, hinh }, boDi = false) {
 /* ── Bước 1: Claude xem video ── */
 /** kho: { nhan_vat: [{ma, ten, tinh}], boi_canh: [{ma, ten}] } */
 export function nhacPhanTich({ sl, loi, kho, anh, tu, den }) {
-  const cu = sl.cu.map((c) => `${c.so} | ${c.tu.toFixed(2)}-${c.den.toFixed(2)} | ${c.vao === 'hoa' ? 'hòa mờ vào' : 'cắt thẳng'} | máy đo được: ${c.ten_may} | sáng ${c.mau.sang}, tươi ${c.mau.tuoi}, ấm ${c.mau.am}`);
+  const cu = sl.cu.map((c) => `${c.so} | ${c.tu.toFixed(2)}-${c.den.toFixed(2)} | ${c.vao && VAO[c.vao] ? VAO[c.vao].toLowerCase() : 'cắt thẳng'} | máy đo được: ${c.ten_may} | sáng ${c.mau.sang}, tươi ${c.mau.tuoi}, ấm ${c.mau.am}`);
   return `Bạn là đạo diễn và người dựng phim. Mổ một đoạn video từ giây ${tu} đến giây ${den} để người khác dựng lại bằng nhân vật hoạt hình 3D.
 
 Dùng công cụ Read mở lần lượt các ảnh sau. Mỗi ảnh ghép nhiều hàng, mỗi hàng là một cú máy, từ trái sang phải là lúc vào, lúc giữa, lúc ra:
@@ -79,14 +79,14 @@ Bối cảnh app có: ${kho.boi_canh.map((n) => `${n.ma} (${n.ten})`).join('; ')
 Nhân vật của app là thú ngồi trên xe hoặc xe biết nói, nên hãy gợi ý theo vai trò, tính cách, to nhỏ, nhanh chậm. Mỗi vai một nhân vật khác nhau. Không nhận diện hay nêu tên người thật.
 
 Chỉ trả lời đúng một khối JSON, chữ tiếng Việt dễ hiểu, không viết gì khác:
-{"tom_tat":"2 đến 4 câu kể nội dung","the_loai":"","khong_khi":"","kich_ban":[{"tu":0,"den":0,"y":"chuyện gì xảy ra, vì sao đáng xem"}],"cach_dung":"nhịp cắt, cỡ cảnh xen nhau ra sao, cắt theo nhạc hay theo lời","vai":[{"ma":"n1","ten":"tên gọi ngắn","ta":"vai trò, tính cách, dáng vẻ","goi_y":"mã nhân vật app","ly_do":"vì sao hợp, dưới 10 chữ"}],"noi":[{"ma":"b1","ten":"","ta":"","goi_y":"mã bối cảnh app","ly_do":""}],"cu":[{"so":1,"co":"${Object.keys(CO).join('|')}","huong":"trai|phai|vao|ra|khong","may":"máy quay làm gì","ke":"ai làm gì","vai":["n1"],"noi":"b1","chu":"chữ hiện trên màn hình, không có thì để trống"}],"loi_ai":["n1"]}
+{"tom_tat":"2 đến 4 câu kể nội dung","the_loai":"","khong_khi":"","kich_ban":[{"tu":0,"den":0,"y":"chuyện gì xảy ra, vì sao đáng xem"}],"cach_dung":"nhịp cắt, cỡ cảnh xen nhau ra sao, cắt theo nhạc hay theo lời","vai":[{"ma":"n1","ten":"tên gọi ngắn","ta":"vai trò, tính cách, dáng vẻ","goi_y":"mã nhân vật app","ly_do":"vì sao hợp, dưới 10 chữ"}],"noi":[{"ma":"b1","ten":"","ta":"","goi_y":"mã bối cảnh app","ly_do":""}],"cu":[{"so":1,"co":"${Object.keys(CO).join('|')}","huong":"trai|phai|vao|ra|khong","may":"máy quay làm gì","ke":"ai làm gì","vai":["n1"],"noi":"b1","chu":"chữ được chèn lên hình như tiêu đề, khẩu hiệu; phụ đề và biển hiệu trong cảnh không tính; không có thì để trống"}],"loi_ai":["n1"]}
 cu phải có đủ ${sl.cu.length} cú, đúng số thứ tự. huong là hướng nhân vật chính di chuyển trên màn hình. loi_ai có đúng ${loi.length} phần tử, là vai nói từng câu theo thứ tự, để trống khi là lời dẫn hoặc không rõ. Tối đa 4 vai và 3 nơi, gộp những thứ phụ.`;
 }
 
 export function docPhanTich(x, { sl, loi, kho }) {
   x = vat(x); const vai = [], noi = [], dungNv = new Set(), nv = new Set(kho.nhan_vat.map((n) => n.ma)), bc = new Set(kho.boi_canh.map((n) => n.ma));
-  for (const v of mang(x.vai, 4).map(vat)) { let g = typeof v.goi_y === 'string' && nv.has(v.goi_y) && !dungNv.has(v.goi_y) ? v.goi_y : kho.nhan_vat.find((n) => !dungNv.has(n.ma))?.ma ?? null; if (g) dungNv.add(g); vai.push({ ma: `n${vai.length + 1}`, cu: String(v.ma ?? ''), ten: chu(v.ten, 40) || `Vai ${vai.length + 1}`, ta: chu(v.ta, 240), goi_y: g, ly_do: chu(v.ly_do, 90) }); }
-  for (const v of mang(x.noi, 3).map(vat)) noi.push({ ma: `b${noi.length + 1}`, cu: String(v.ma ?? ''), ten: chu(v.ten, 40) || `Nơi ${noi.length + 1}`, ta: chu(v.ta, 240), ly_do: chu(v.ly_do, 90), goi_y: typeof v.goi_y === 'string' && bc.has(v.goi_y) ? v.goi_y : kho.boi_canh[0]?.ma ?? 'rung' });
+  for (const v of mang(x.vai, 4).map(vat)) { let g = typeof v.goi_y === 'string' && nv.has(v.goi_y) && !dungNv.has(v.goi_y) ? v.goi_y : kho.nhan_vat.find((n) => !dungNv.has(n.ma))?.ma ?? null; if (g) dungNv.add(g); vai.push({ ma: `n${vai.length + 1}`, cu: String(v.ma ?? ''), ten: chu(v.ten, 40) || `Vai ${vai.length + 1}`, ta: chu(v.ta, 240).replace(/[.\s]+$/, ''), goi_y: g, ly_do: chu(v.ly_do, 90) }); }
+  for (const v of mang(x.noi, 3).map(vat)) noi.push({ ma: `b${noi.length + 1}`, cu: String(v.ma ?? ''), ten: chu(v.ten, 40) || `Nơi ${noi.length + 1}`, ta: chu(v.ta, 240).replace(/[.\s]+$/, ''), ly_do: chu(v.ly_do, 90), goi_y: typeof v.goi_y === 'string' && bc.has(v.goi_y) ? v.goi_y : kho.boi_canh[0]?.ma ?? 'rung' });
   if (!noi.length) noi.push({ ma: 'b1', cu: 'b1', ten: 'Nơi chính', ta: '', goi_y: kho.boi_canh[0]?.ma ?? 'rung' });
   const mv = (m) => vai.find((v) => v.cu === m)?.ma, mn = (m) => noi.find((v) => v.cu === m)?.ma, ds = new Map(mang(x.cu, 200).map(vat).map((c) => [Number(c.so), c]));
   if (!chu(x.tom_tat, 10) || ds.size < sl.cu.length / 2) throw new SaiYeuCau('Claude trả lời chưa đúng mẫu. Bấm Để Claude xem lại.');
@@ -157,7 +157,7 @@ export function docBanDung(x, { sl, co, dai, them = 0, nv, bc, noiCu }) {
   const cu = tho.map((c, i) => {
     const v = [...new Set(mang(c.nv, 4).filter((m) => ma.has(m)))]; if (typeof c.noi === 'string' && noiCo.has(c.noi)) nay = c.noi; let kieu = chon(c.kieu, KIEU, 'ngang_mat'); const n = v.length ? v : [nv[0]];
     if (['hai_nguoi', 'qua_vai', 'lia_nhanh', 'doi_net'].includes(kieu) && n.length < 2) kieu = 'ngang_mat';
-    return { so: i + 1, tu: moc[i], den: moc[i + 1], co: chon(c.co, CO, 'trung'), kieu, nv: n, noi: nay, huong: ['trai', 'phai', 'vao', 'ra'].includes(c.huong) ? c.huong : 'khong', ke: chu(c.ke, 600) || 'Nhân vật ở trong hình', chu: chu(c.chu, 40), vao: i ? chon(c.vao, VAO, co && i < mau.length ? (sl.cu[i].vao === 'hoa' ? 'hoa' : 'cat') : 'cat') : 'cat', goc: Number.isInteger(c.goc) ? c.goc : c.goc === null ? null : co && i < mau.length ? sl.cu[i].goc ?? sl.cu[i].so ?? null : null };
+    return { so: i + 1, tu: moc[i], den: moc[i + 1], co: chon(c.co, CO, 'trung'), kieu, nv: n, noi: nay, huong: ['trai', 'phai', 'vao', 'ra'].includes(c.huong) ? c.huong : 'khong', ke: chu(c.ke, 600) || 'Nhân vật ở trong hình', chu: chu(c.chu, 40), vao: i ? chon(c.vao, VAO, co && i < mau.length ? chon(sl.cu[i].vao, VAO, 'cat') : 'cat') : 'cat', goc: Number.isInteger(c.goc) ? c.goc : c.goc === null ? null : co && i < mau.length ? sl.cu[i].goc ?? sl.cu[i].so ?? null : null };
   });
   if (cu.some((c) => c.den - c.tu < 1.5 / FPS)) throw new SaiYeuCau('Có cú máy ngắn hơn hai khung hình. Chọn đoạn khác hoặc bấm Viết lại.');
   const loi = mang(x.loi, 60).map(vat).map((l) => ({ tu: so3(Math.max(0, Math.min(dai - .2, Number(l.tu) || 0))), den: Number(l.den) || 0, ai: ma.has(l.ai) ? l.ai : nv[0], chu: chu(l.chu, 390), ...(l.goc === true ? { goc: true } : {}) })).filter((l) => l.chu).sort((a, b) => a.tu - b.tu);

@@ -10,7 +10,7 @@ import { fileURLToPath } from 'node:url';
 
 const T = path.dirname(fileURLToPath(import.meta.url)), GOC = mkdtempSync(path.join(tmpdir(), 'ntv cover ')), PY = process.env.NTV_PYTHON;
 Object.assign(process.env, { NTV_COVER: path.join(GOC, 'cover'), NTV_COVER_CONG_CU: path.join(GOC, 'cc'), NTV_DU_AN: path.join(GOC, 'du_an'), NTV_TU_TAO: path.join(GOC, 'tu_tao'), NTV_KHO_AM: path.join(GOC, 'kho_am'), NTV_KHO_TN: path.join(GOC, 'kho_tn'), NTV_MOI_TRUONG: path.join(GOC, 'mt'), NTV_CLAUDE: path.join(T, 'claude_cover_gia.mjs'), NTV_GOI: path.join(GOC, 'goi.jsonl') });
-const V = await import('../cover_viet.mjs'), { chamDiem, loiSua } = await import('../cover_diem.mjs'), { BoCongCu, TEP, PHAN } = await import('../cover_tai.mjs'), { Cover, chiaGiong, thamSoSach } = await import('../cover.mjs'), { thamSoXemAnh } = await import('../claude.mjs'), { taoServer, moCong } = await import('../server.mjs');
+const V = await import('../cover_viet.mjs'), { chamDiem, loiSua } = await import('../cover_diem.mjs'), { BoCongCu, TEP, PHAN } = await import('../cover_tai.mjs'), { Cover, chiaGiong, ghepHinh, thamSoSach } = await import('../cover.mjs'), { thamSoXemAnh } = await import('../claude.mjs'), { taoServer, moCong } = await import('../server.mjs');
 const coNumpy = !!PY && spawnSync(PY, ['-c', 'import numpy, scipy, PIL']).status === 0, coFf = spawnSync('ffmpeg', ['-version']).status === 0, can = { skip: coNumpy && coFf ? false : 'cần NTV_PYTHON có numpy, scipy, pillow và ffmpeg' };
 const mau = path.join(GOC, 'mau'); let srv, u;
 before(async () => { if (coNumpy && coFf) { const r = spawnSync(PY, [path.join(T, 'ci', 'tao_mau_cover.py'), 'ffmpeg', mau]); assert.equal(r.status, 0, String(r.stderr)); } srv = taoServer({ xemMoiTruong: async () => ({ muc: [], san: true }), xemGiong: async () => ({ co: true, ly_do: '' }) }); srv.hang.keTiep = () => {}; u = `http://127.0.0.1:${(await moCong(srv, 24000 + (process.pid % 20000))).cong}`; });
@@ -101,6 +101,11 @@ test('kịch bản trên trang: đổi thứ tự, đổi độ dài, thêm cú 
   const d = structuredClone(k); d.cu.unshift(d.cu.pop()); d.cu[1].dai += 1; d.cu.splice(2, 0, { goc: null, dai: 2, ta: 'mới', co: 'Từ trên cao', may: 'Kéo ra', vao: 'Mờ dần', noi: 'pho', loi: [{ ai: 'ho', chu: 'Ba' }], chu: '' }); const w = V.vaoKichBan(d, bd, o);
   assert.deepEqual(w.cu.map((c) => [c.goc, c.kieu]), [[4, 'day_vao'], [1, 'day_vao'], [null, 'tren_cao'], [2, 'day_vao'], [3, 'day_vao']]); assert.equal(w.cu[2].vao, 'hoa'); assert.deepEqual(w.loi.map((l) => [l.chu, !!l.goc]), [['Hai', true], ['Ba', false], ['Một', false]]); assert.ok(Math.abs(w.loi[0].tu - .5) < .01 && w.dai === 13);
   d.cu[0].loi[0].chu = 'Hai rưỡi'; assert.equal(V.vaoKichBan(d, bd, o).loi[0].goc, undefined, 'sửa chữ thì hết là câu gốc'); assert.throws(() => V.vaoKichBan({ cu: Array.from({ length: 5 }, () => ({ dai: 10 })) }, bd, o), /tối đa 30 giây/); assert.throws(() => V.vaoKichBan({ cu: 'x' }, bd, o), /ít nhất một cú/);
+});
+
+test('ghép số của bộ mổ hình riêng: đúng khung, đúng dấu hướng máy; số lạ thì bỏ', () => {
+  const sl = { ...SL, khung: 228 }, h = { dai: 9.5, cu: [[0, 'cat', {}], [1.5, 'cat', { dx: .25, dy: 0, zoom: 1, tin: 1, kieu: 'lia', huong: 'phai' }], [3.17, 'hoa', { dx: 0, dy: 0, zoom: 1.2, tin: 1, kieu: 'tien' }]].map(([tu, chuyen, may]) => ({ tu, chuyen, may })) }, r = ghepHinh(sl, h);
+  assert.deepEqual(r.cu.map((c) => [c.tu, c.vao, c.ten_may]), [[0, 'dau', 'đứng yên'], [1.5, 'cat', 'lia sang phải'], [3.167, 'hoa', 'đẩy vào']]); assert.ok(r.cu[1].may.ngang < 0 && r.cu[2].may.phong > 0 && r.cu.at(-1).den === 9.5); assert.equal(ghepHinh(sl, { dai: 20, cu: h.cu }), null); assert.equal(ghepHinh(sl, { dai: 9.5, cu: [h.cu[0], { tu: 0 }] }), null); assert.equal(ghepHinh(sl, null), null);
 });
 
 test('tệp lạ: danh sách phát, ghép đường dẫn, chữ thường đều bị từ chối, không để lại gì', can, async () => {
