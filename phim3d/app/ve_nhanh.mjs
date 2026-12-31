@@ -235,7 +235,7 @@ export async function chonMaHoa({ ffmpeg, rong, cao, nen = process.platform, epT
 export function thamSoFfmpeg({ rong, cao, tong, tieng = [], lat = false, maHoa, tepRa }) {
   const ts = ['-y', '-loglevel', 'error', '-f', 'rawvideo', '-pix_fmt', 'rgba', '-s', `${rong}x${cao}`, '-framerate', String(FPS), '-thread_queue_size', '8', '-i', 'pipe:0'];
   for (const [, w] of tieng) ts.push('-i', path.resolve(w));
-  const hinh = `[0:v]${lat ? 'vflip,' : ''}scale=out_color_matrix=bt709:out_range=tv,format=${maHoa.at(-1)}[v]`;
+  const hinh = `[0:v]${lat ? 'vflip,' : ''}scale=out_color_matrix=bt709:out_range=tv,format=${maHoa.at(-1)},setparams=range=tv:color_primaries=bt709:color_trc=bt709:colorspace=bt709[v]`; // ffmpeg từ 7.1 lấy thẻ màu theo khung hình, bỏ qua -colorspace ở đầu ra
   const am = tieng.length ? `;${tieng.map(([t], i) => `[${i + 1}:a]adelay=${Math.trunc(t * 1000)}:all=1[a${i}]`).join(';')};${tieng.map((_, i) => `[a${i}]`).join('')}amix=inputs=${tieng.length}:normalize=0[a]` : '';
   return [...ts, '-filter_complex', hinh + am, '-map', '[v]', ...(tieng.length ? ['-map', '[a]'] : []), ...maHoa,
     '-colorspace', 'bt709', '-color_primaries', 'bt709', '-color_trc', 'bt709', '-color_range', 'tv', '-movflags', '+faststart', '-t', String(tong / FPS), path.resolve(tepRa)];

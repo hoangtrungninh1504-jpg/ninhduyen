@@ -33,7 +33,7 @@ Gõ một câu mô tả, app dựng thành video hoạt hình 3D trên máy củ
        đuổi theo phía sau, cả hai cười vui.
 
    - Để "Nháp" cho lần đầu, chọn độ dài ngắn, khoảng 6 giây.
-   - Chưa ưng thì bấm "Sửa cảnh này" và viết điều cần đổi.
+   - Chưa ưng thì bấm "Sửa phim" và viết điều cần đổi.
    - Ưng rồi mới bấm "Xuất 1080p" (hoặc 2K, 4K), vì bản đẹp lâu hơn nhiều.
 
 
@@ -65,6 +65,11 @@ Gõ một câu mô tả, app dựng thành video hoạt hình 3D trên máy củ
    Xem trong mục "Thư viện" của app, bấm "Tải về" để lấy video.
    Tệp gốc ở thư mục du_an, cạnh NTVRenderVideoGame.bat: mỗi phim một
    thư mục, video tên là phim.mp4.
+
+   - Phim đã xóa nằm trong Thùng rác ở cuối Thư viện 30 ngày, lấy lại
+     được. Quá hạn thì app tự dọn.
+   - Muốn nối nhiều phim thành một tập: bấm "Chọn nhiều", chọn phim rồi
+     bấm "Ghép thành tập".
 
    Khi thay bằng bản app mới:
    - Đóng app (đóng cửa sổ đen) ở cả bản cũ và bản mới.

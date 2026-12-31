@@ -97,7 +97,7 @@ test('phim: chép âm vào thư mục phim, lời nhắc nói rõ mã và độ 
   // Sửa phim: giữ âm cũ kể cả khi kho đã xóa, thêm được âm mới.
   v.trang_thai = 'xong'; writeFileSync(h.d(v.id, 'canh.py'), '# cảnh'); k.xoa(coi.ma); const gio = await dat(k, 'Gió hú', 'moi_truong');
   const s = h.sua(v.id, { yeu_cau: 'thêm Gió hú lúc đầu', am_thanh: { giong: true, tu_dong: false, chon: [] } }); assert.deepEqual(Object.keys(s.am_thanh.mon).sort(), [coi.ma, nhac.ma, noi.ma, gio.ma].sort()); for (const m of Object.values(s.am_thanh.mon)) assert.ok(existsSync(h.d(s.id, m.tep))); assert.ok(!s.am_thanh.mon[nhac.ma].chon); assert.ok(!s.canh_nguyen);
-  const d = h.sua(v.id, { yeu_cau: '', am_thanh: { giong: true, tu_dong: true, chon: [] } }); assert.equal(d.canh_xong, true, 'chỉ đổi tiếng tự động thì không gọi Claude'); assert.match(d.tieu_de, /đổi tiếng/); assert.equal(JSON.parse(readFileSync(h.d(d.id, 'am_thanh.json'), 'utf8')).tu_dong, true);
+  const d = h.sua(v.id, { yeu_cau: '', am_thanh: { giong: true, tu_dong: true, chon: [] } }); assert.equal(d.canh_xong, true, 'chỉ đổi tiếng tự động thì không gọi Claude'); assert.equal(d.tieu_de, h.lay(v.id).tieu_de, 'tên giữ nguyên, chỉ thêm số bản'); assert.ok(d.ban > (h.lay(v.id).ban ?? 1)); assert.equal(JSON.parse(readFileSync(h.d(d.id, 'am_thanh.json'), 'utf8')).tu_dong, true);
   assert.throws(() => h.sua(v.id, { yeu_cau: ' ', am_thanh: { giong: true, tu_dong: false, chon: [] } }), /điều bạn muốn sửa/);
   const c = h.sua(v.id, { yeu_cau: '', am_thanh: { giong: true, tu_dong: false, chon: [gio.ma] } }); assert.ok(!c.canh_xong && /Thêm các âm/.test(c.yeu_cau));
   const b = h.banDep(v.id, {}); assert.ok(existsSync(h.d(b.id, 'am_thanh.json')) && existsSync(h.d(b.id, `${coi.ma}.wav`)));

@@ -69,7 +69,7 @@ const tenCua = (m, v) => (v?.rieng?.[m] ?? THU[m] ?? XE[m] ?? RIENG.get(m)).ten;
 export class SaiYeuCau extends Error {}
 /** Cắt chữ mà không chẻ đôi biểu tượng cảm xúc nằm đúng chỗ cắt. */
 export const catChu = (s, dai) => s.slice(0, dai).replace(/[\ud800-\udbff]$/, '');
-const chu = (s, dai) => catChu(String(s ?? '').normalize('NFC').replace(/[\u0000-\u0008\u000b-\u001f\u007f]/g, ' ').trim(), dai);
+const chu = (s, dai) => catChu(String(['string', 'number'].includes(typeof s) ? s : '').toWellFormed().normalize('NFC').replace(/[\u0000-\u0008\u000b-\u001f\u007f]/g, ' ').trim(), dai);
 
 /** Chỉ nhận WAV PCM 16-bit vì noi_theo_tieng() đọc đúng loại đó. */
 export function laWav16(b) {
@@ -278,7 +278,7 @@ ${v.yeu_cau ? `
 <yeu_cau_sua>
 ${v.yeu_cau}
 </yeu_cau_sua>
-` : ''}${loi ? `
+${v.den ? `Chỉ sửa từ giây ${v.tu} đến giây ${v.den}, giữ nguyên các đoạn khác của phim.\n` : ''}${v.dai_cu ? `Độ dài phim đổi từ ${v.dai_cu} thành ${v.dai} giây: đặt lại giay trong Phim(...) và chỉnh các mốc thời gian cho vừa.\n` : ''}` : ''}${loi ? `
 App vừa chạy ${tep} và gặp lỗi sau. Sửa tệp cho chạy được, rồi xem thử lại một ảnh:
 <loi>
 ${loi.slice(0, 1500)}
