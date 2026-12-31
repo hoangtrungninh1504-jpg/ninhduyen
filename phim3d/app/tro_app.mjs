@@ -74,7 +74,7 @@ export class TroApp {
 
   trangThai() {
     const n = this.nho();
-    return { cua_so: this.dem.so, chay_an: !!process.env.NTV_AN, win: process.platform === 'win32', chao: !n.an_chao, hoi_loi_tat: !n.da_hoi_loi_tat, loi_ke: n.loi_ke ?? '', dang_tat: !!this.srv.dangTat, giu: this.lyDoGiu(), ban_cu: this.banCu.tt, cap_nhat: this.cn };
+    return { cua_so: this.dem.so, chay_an: !!process.env.NTV_AN, win: process.platform === 'win32', chao: !n.an_chao, hoi_loi_tat: !n.da_hoi_loi_tat, loi_ke: n.loi_ke ?? '', dang_tat: !!this.srv.dangTat, dang_mo: !!this.dangMo, giu: this.lyDoGiu(), ban_cu: this.banCu.tt, cap_nhat: this.cn };
   }
 
   /** GET. Trả về true khi đã trả lời. */

@@ -72,9 +72,9 @@ const VIEC = {
     const pf = process.env['ProgramFiles(x86)'], tb = { edge: path.join(pf, 'Microsoft/Edge/Application/msedge.exe'), chrome: path.join(process.env.ProgramFiles, 'Google/Chrome/Application/chrome.exe') };
     for (const [ten, tep] of Object.entries(tb)) {
       can(existsSync(tep), `máy thử không có ${ten}`); const env = envChay({ NTV_TRINH_DUYET: tep, NTV_CUA_SO: kho }), c = cong, t0 = Date.now();
-      bamDup(path.join(d, BAT), env);
+      bamDup(path.join(d, BAT), env); if (ten === 'chrome') bamDup(path.join(d, BAT), env); // bấm đúp hai lần liền
       await cho(async () => await song(c) && await dem(c) === 1, 60, `${ten} mở cửa sổ và nối về app`); console.log(`${ten}: ${Date.now() - t0} ms từ lúc bấm .bat tới lúc cửa sổ nối về app`);
-      await ngu(3000); const ds = cuaSo(); console.log(ds.join('\n')); chup(`cua_so_${ten}`);
+      await ngu(ten === 'chrome' ? 9000 : 3000); const ds = cuaSo(); console.log(ds.join('\n')); chup(`cua_so_${ten}`);
       can(ds.filter((x) => /NTV Render Video Game/.test(x) && /Chrome_WidgetWin/.test(x)).length === 1, 'cần đúng một cửa sổ app'); can(!ds.some((x) => /Translate/.test(x)), 'trình duyệt hỏi dịch trang');
       can(!ds.some((x) => /ConsoleWindowClass|CASCADIA/.test(x) && /NTV Render/.test(x)), 'cửa sổ đen vẫn còn');
       if (ten === 'edge') {   // bấm dấu X: máy chủ tự tắt sau khoảng một phút

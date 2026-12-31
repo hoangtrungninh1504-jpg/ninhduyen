@@ -1,18 +1,22 @@
 // Mở app trong cửa sổ riêng bằng Edge hoặc Chrome, đếm cửa sổ đang mở, và biết lúc nào được tắt máy chủ chạy ẩn.
 import { spawn } from 'node:child_process';
+import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { chay, heThong } from './tien_trinh.mjs';
 import { dsTrinhDuyet, tenTrinhDuyet } from './ve_nhanh.mjs';
 
 const WIN = process.platform === 'win32';
+const MA_BAN = createHash('sha256').update(fileURLToPath(import.meta.url)).digest('hex').slice(0, 8);
 const ngu = (ms) => new Promise((r) => { setTimeout(r, ms); });
 
-/** Hồ sơ riêng của cửa sổ app: không lẫn tiện ích, tài khoản, lịch sử của người dùng. Nằm ngoài thư mục app để bản mới dùng lại được. */
+/** Hồ sơ riêng của cửa sổ app: không lẫn tiện ích, tài khoản, lịch sử của người dùng. 
+ *  Mỗi thư mục app một hồ sơ: chung hồ sơ thì tắt bản cũ đóng luôn cửa sổ của bản mới. */
 export function hoSoCuaSo(tep, env = process.env) {
   const goc = env.NTV_CUA_SO || path.join(WIN ? env.LOCALAPPDATA || path.join(homedir(), 'AppData', 'Local') : env.XDG_DATA_HOME || path.join(homedir(), '.local', 'share'), 'NTVRenderVideoGame');
-  return path.join(goc, `cua_so_${tenTrinhDuyet(tep).toLowerCase().replace(/[^a-z]+/g, '_')}`);
+  return path.join(goc, `cua_so_${tenTrinhDuyet(tep).toLowerCase().replace(/[^a-z]+/g, '_')}_${MA_BAN}`);
 }
 
 export function thamSoCuaSo({ tep, hoSo, url, lanDau, nen = process.platform, goc = process.getuid?.() === 0 }) {
@@ -37,8 +41,10 @@ export async function moCuaSo(u, dem, { ds = dsTrinhDuyet(), chayTep = spawn, ch
   const truoc = await dem();
   const thay = async (p) => {
     if (truoc === null) { await ngu(Math.min(cho, 3000)); return !p.hong; }
+    let mat = 0;
     for (const het = Date.now() + cho; Date.now() < het; await ngu(nhip)) {
-      if (await dem() > truoc) return true;
+      const so = await dem(); if (so > truoc) return true;
+      mat = so === null ? mat + 1 : 0; if (mat >= 5) throw new Error('App vừa tắt trong lúc đang mở lại.');
       if (p.hong) return false;
     }
     return false;
@@ -56,9 +62,9 @@ export async function moCuaSo(u, dem, { ds = dsTrinhDuyet(), chayTep = spawn, ch
       const p = mo(tep, thamSoCuaSo({ tep, hoSo, url: u, lanDau }));
       if (await thay(p)) { con = p.con; return true; }
       console.error(`${tenTrinhDuyet(tep)} chưa mở được cửa sổ app, thử cách khác.`);
-    } catch (e) { console.error('Không mở được cửa sổ app:', e.message); }
+    } catch (e) { if (/vừa tắt/.test(e.message)) return false; console.error('Không mở được cửa sổ app:', e.message); }
   }
-  return thay(mo(...(WIN ? [heThong('rundll32.exe'), ['url.dll,FileProtocolHandler', u]] : ['xdg-open', [u]])));
+  return await thay(mo(...(WIN ? [heThong('rundll32.exe'), ['url.dll,FileProtocolHandler', u]] : ['xdg-open', [u]]))).catch(() => false);
 }
 
 /** Đóng nhẹ nhàng cửa sổ do app mở, như khi bấm dấu X. */
