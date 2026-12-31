@@ -1,7 +1,7 @@
 // Trang Làm phim: màn chiếu, ô kể chuyện, năm thẻ tùy chọn, cảnh mẫu. Mọi lựa chọn tự lưu nháp trên trình duyệt.
 import { api } from './api.js';
 import { $, $$, NETNEN, bao, baoLoi, baoGio, boDau, congTac, daiPhim, docTo, dongTo, el, giay, hoi, ic, icPhat, itDong, keo, lam, lau, moTo, nang, nho, nut, nutHinh, oChon, oDoan, sangWav, tatNghe, truong } from './chung.js';
-import { KHO, TT, baBuoc, conThieu, dangLam, dsAm, dsBoiCanh, dsNhanVat, layBC, layNV, lenh, monNgan, nhomPhim, phimXong, tenNet, tenPhim, giayThoai, gioiHan, laDai, uocPhim, uocVe, uocViet, HINH_DU, chuCai } from './trang_thai.js';
+import { KHO, TT, baBuoc, conThieu, dangLam, dsAm, dsBoiCanh, dsNhanVat, layBC, layNV, lenh, monNgan, nganNV, nhomPhim, phimXong, tenNet, tenPhim, giayThoai, gioiHan, laDai, uocPhim, uocVe, uocViet, HINH_DU, chuCai } from './trang_thai.js';
 import { TIM, cachLogo, oAmKho, oLogo, oModel, oTaiNguyen, oThe, oTim } from './tuy_chon.js';
 import { moChieu } from './phong_chieu.js';
 import { MO, hoiLoiTat, nhoKe, thoiChao } from './mo_app.js';
@@ -33,7 +33,9 @@ function don() {
   co('chat_luong', KHO.chat_luong); co('ti_le', KHO.ti_le); co('kieu_quay', KHO.kieu_quay); co('chuyen_canh', KHO.chuyen_canh); co('model', KHO.model); if (!KHO.hieu_ung[S.hieu_ung]) S.hieu_ung = 'vua';
   const { min, max } = KHO.dai; S.dai = Math.min(max, Math.max(min, Math.round(S.dai) || 15));
 }
-const nhieuBC = () => gioiHan(S.dai).boi_canh, nhieuNV = () => gioiHan(S.dai).nhan_vat;
+const nhieuBC = () => gioiHan(S.dai).boi_canh, nhieuNV = () => gioiHan(S.dai).dien_vien, nhieuXe = () => gioiHan(S.dai).nhan_vat;
+/** Câu báo khi không mời thêm được nhân vật x; còn chỗ thì rỗng. Nhân vật đi xe nặng máy hơn nên ít hơn diễn viên. */
+const hetCho = (x) => (S.nv.length >= nhieuNV() ? `Mỗi phim tối đa ${nhieuNV()} nhân vật.` : !x.dv && S.nv.filter((n) => !layNV(n.ten).dv).length >= nhieuXe() ? `Phim này tối đa ${nhieuXe()} nhân vật đi xe để máy vẽ nổi.` : '');
 const DOI_MAU = ['ho', 'bac_buyt']; // chưa chọn ai thì hai bạn này đứng trang trí
 const trongPhim = () => S.nv.flatMap((n) => [n.ten, n.cuoi]).filter(Boolean);
 
@@ -183,7 +185,7 @@ function moTheTo(k) {
 }
 /** Đưa một món của kho vào phim đang kể. Trả về false khi phim đã đủ chỗ. */
 export function duaVao(x, muc = x.muc) {
-  if (muc === 'nhan_vat') { if (S.nv.some((n) => n.ten === x.ma || n.cuoi === x.ma)) return true; if (S.nv.length >= nhieuNV()) { bao('Phim đã đủ nhân vật. Bỏ bớt ở trang Làm phim trước.', { xau: true }); return false; } S.nv.push({ ten: x.ma, cuoi: null }); }
+  if (muc === 'nhan_vat') { if (S.nv.some((n) => n.ten === x.ma || n.cuoi === x.ma)) return true; if (hetCho(layNV(x.ma))) { bao('Phim đã đủ nhân vật. Bỏ bớt ở trang Làm phim trước.', { xau: true }); return false; } S.nv.push({ ten: x.ma, cuoi: null }); }
   else if (muc === 'boi_canh') { if (S.bc.includes(x.ma)) return true; if (nhieuBC() === 1) S.bc = [x.ma]; else if (S.bc.length >= nhieuBC()) { bao(`Mỗi phim tối đa ${nhieuBC()} nơi. Bỏ bớt ở trang Làm phim trước.`, { xau: true }); return false; } else S.bc.push(x.ma); }
   else { const k = muc === 'am_thanh' ? 'am' : 'tn'; if (!S[k].includes(x.ma)) S[k].push(x.ma); }
   return true;
@@ -194,12 +196,12 @@ const veTo = () => { const t = $('#to .to-than'); if (!t || !toDang) return; con
 
 const THAN = {
   nv: () => {
-    const nhieu = nhieuNV(), ds = dsNhanVat(), dung = trongPhim(), thu = ds.filter((x) => !x.xe);
-    const doiNv = (x, o) => { if (!o.checked) S.nv = S.nv.filter((n) => n.ten !== x.ma).map((n) => (n.cuoi === x.ma ? { ten: n.ten, cuoi: null } : n)); else if (S.nv.length >= nhieu) { o.checked = false; return bao(`${laDai(S.dai) ? 'Mỗi phim' : 'Phim ngắn'} tối đa ${nhieu} nhân vật${laDai(S.dai) ? '' : ' để máy vẽ nổi'}.`, { xau: true }); } else S.nv.push({ ten: x.ma, cuoi: null }); const con = new Set(trongPhim()); for (const c of S.thoai) if (c.ai && !con.has(c.ai)) c.ai = ''; doi(); veTo(); };
-    const luoi = (ten, l) => l.length > 0 && el('fieldset', {}, el('legend', {}, ten), el('div', { class: 'luoi nv' }, l.map((x) => oThe({ kieu: 'checkbox', ten: 'nv', ma: x.ma, chon: dung.includes(x.ma), hinh: x.hinh, trong: ic('nguoi'), chu: x.ten, dau: '✓', doi: (o) => doiNv(x, o) }))));
+    const nhieu = nhieuNV(), ds = dsNhanVat(), dung = trongPhim(), thu = ds.filter((x) => !x.xe && !x.dv);
+    const doiNv = (x, o) => { if (!o.checked) S.nv = S.nv.filter((n) => n.ten !== x.ma).map((n) => (n.cuoi === x.ma ? { ten: n.ten, cuoi: null } : n)); else if (hetCho(x)) { o.checked = false; return bao(hetCho(x), { xau: true }); } else S.nv.push({ ten: x.ma, cuoi: null }); const con = new Set(trongPhim()); for (const c of S.thoai) if (c.ai && !con.has(c.ai)) c.ai = ''; doi(); veTo(); };
+    const luoi = (ten, l) => l.length > 0 && el('fieldset', {}, el('legend', {}, ten), el('div', { class: 'luoi nv' }, l.map((x) => oThe({ kieu: 'checkbox', ten: 'nv', ma: x.ma, chon: dung.includes(x.ma), hinh: x.hinh, trong: ic('nguoi'), chu: x.ten, tim: `${x.tinh} ${x.ngan}`, dau: '✓', doi: (o) => doiNv(x, o) }))));
     return [el('p', { class: 'mo' }, `Bấm để mời vào phim, tối đa ${nhieu}. Bỏ trống thì Claude chọn theo lời kể.`),
       S.nv.length > 0 && el('section', {}, el('h3', {}, `Dàn diễn viên ${S.nv.length}/${nhieu}`), el('ul', { class: 'dan' }, S.nv.map((n) => { const x = layNV(n.ten); return el('li', {}, el('img', { src: x.hinh ?? HINH_DU, alt: '' }), el('b', {}, x.ten), x.xe && oChon([['', 'Không ai ngồi lên'], ...thu.filter((t) => t.ma === n.cuoi || !trongPhim().includes(t.ma)).map((t) => [t.ma, `${t.ten} ngồi lên`])], n.cuoi ?? '', (v) => { n.cuoi = v || null; doi(); veTo(); }, { name: `cuoi-${n.ten}`, 'aria-label': `Ai ngồi lên ${x.ten}` }), nutHinh('dong', `Bỏ ${x.ten}`, () => doiNv(x, { checked: false }))); }))),
-      ...oTim('Tìm nhân vật', [luoi('Của bạn', ds.filter((x) => x.nguon === 'rieng')), luoi('Thú trên xe bánh lớn', ds.filter((x) => !x.xe && x.nguon !== 'rieng')), luoi('Xe biết nói', ds.filter((x) => x.xe && x.nguon !== 'rieng'))]),
+      ...oTim('Tìm nhân vật', [luoi('Của bạn', ds.filter((x) => x.nguon === 'rieng')), ...nganNV(ds).map((k) => luoi(k, ds.filter((x) => x.ngan === k && x.nguon !== 'rieng')))]),
       nut('Tạo nhân vật của bạn', () => taoRoiDung('nhan_vat', 'nv'), { hinh: 'them' })];
   },
   bc: () => {

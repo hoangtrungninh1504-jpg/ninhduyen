@@ -27,8 +27,10 @@ def _khoa(x): import unicodedata; return re.sub(r'\W+', '_', ''.join(c for c in 
 
 def tim(ma):
     d = _ghep(); k = _khoa(ma)
+    import phim; r = phim._mon_rieng().get(ma) if isinstance(ma, str) and ma.startswith('nv_') else None      # nhân vật người dùng tạo trong app
+    if r and r.get('nhom') == 'nhan_vat' and r.get('loai') in NGAN_APP: return ma, None, {'loai': r['loai'], 'ten': r.get('ten'), 'gia_tri': dict(r.get('gia_tri') or {}), 'ma': ma}, r.get('ten') or ma
     for a, (m, ct, ten) in d.items():
-        if k in (_khoa(a), _khoa(ten)): return a, m, ct, ten
+        if k in (_khoa(a), _khoa(ten), _khoa(m.MAU[a].get('ma') or a)): return a, m, ct, ten
 
 
 def _cam(t, ct):
@@ -37,6 +39,7 @@ def _cam(t, ct):
 
 def dung(ma, col):
     """-> (thân đã nặn, tên, mã gốc)."""
+    if isinstance(ma, str) and (g := tim(ma)) and g[1] is None: ma = g[2]
     d = _kho()
     if isinstance(ma, dict) and ma.get('giong') in d:
         f, ct = d[ma.get('giong', 'na')]; ct = {**ct, **{k: ({**ct[k], **v} if isinstance(v, dict) and isinstance(ct.get(k), dict) else v) for k, v in ma.items() if k != 'giong'}}; return f(ct), ct['ten'], _khoa(ma.get('ma', ct['ten']))
@@ -62,3 +65,28 @@ def them(phim, ma, s, ngang, quay, co, ten):
     t, ten0, goc = dung(ma, phim.cot); co_ten = {n.xe.name for n in phim.nv}; m = goc; i = 2
     while m in co_ten: m = f'{goc}{i}'; i += 1
     n = dien_vien.DienVien(phim, t, ten or ten0, m, s, ngang, quay, co); phim.nv.append(n); return n
+
+
+# ───────── bảng cho app: ô chọn, xưởng tạo nhân vật ─────────
+NGAN_APP = {'nguoi': 'Người', 'hai_chan': 'Thú đi hai chân', 'bon_chan': 'Thú bốn chân', 'bo_sat': 'Thú bốn chân', 'ech': 'Thú bốn chân', 'chim': 'Chim, cá, côn trùng', 'ca': 'Chim, cá, côn trùng', 'ran': 'Chim, cá, côn trùng', 'con_trung': 'Chim, cá, côn trùng', 'con_trung_bo': 'Chim, cá, côn trùng',
+            'robot': 'Robot, quái vật, khách vũ trụ', 'quai_vat': 'Robot, quái vật, khách vũ trụ', 'ngoai_hanh_tinh': 'Robot, quái vật, khách vũ trụ', 'do_vat': 'Đồ vật sống'}
+def bang():
+    """Gộp ba bảng tùy chọn thành một: {'loai': {loại: {ten, ta, ngan, truong, mau_san: [{ma, ten, tinh, gia_tri}]}}}. Trường ảnh và loại ghép tự do không có ô chỉnh nên bỏ."""
+    import json, os, nguoi, con_vat, may_moc
+    ra = {}
+    for tep, m in (('nguoi', nguoi), ('con_vat', con_vat), ('may_moc', may_moc)):
+        with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), f'tuy_chon_{tep}.json'), encoding='utf-8') as f: b = json.load(f)['loai']
+        for k, l in b.items():
+            if k not in NGAN_APP: continue
+            tr = [t for t in l['truong'] if t['kieu'] in ('so', 'chon', 'mau', 'bat', 'chu')]; co = {t['ma'] for t in tr}; ms = []
+            for ma, ct in m.MAU.items():
+                lk = ct.get('loai') or 'nguoi'
+                if lk != k and not (lk == 'tu_do' and k == 'do_vat'): continue
+                g = {**{a: v for a, v in ct.items() if a not in ('ma', 'ten', 'loai', 'gia_tri')}, **(ct.get('gia_tri') or {})}; ms.append(dict(ma=ct.get('ma') or ma, ten=ct['ten'], tinh=str(ct.get('tinh') or l['ten']), gia_tri={a: v for a, v in g.items() if a in co}, **({'chi_dung': True} if lk != k else {})))      # chi_dung: khối ghép riêng, chọn vào phim được mà không chỉnh trong xưởng
+            ra[k] = dict(ten=l['ten'], ta=l.get('ta', ''), ngan=NGAN_APP[k], truong=tr, mau_san=ms)
+    return dict(loai=ra)
+
+
+if __name__ == '__main__':      # python kho_nv.py : ghi lại bảng cho app sau khi đổi mẫu hoặc trường
+    import json, os
+    with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'tuy_chon_dv.json'), 'w', encoding='utf-8') as f: json.dump(bang(), f, ensure_ascii=False, separators=(',', ':'))

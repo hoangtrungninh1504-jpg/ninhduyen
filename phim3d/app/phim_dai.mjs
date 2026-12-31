@@ -8,7 +8,7 @@ import { doiTen } from './tien_trinh.mjs';
 import { docSuKien, giaiThichLoi, khongCoModel, maLoi, thamSoGoiY } from './claude.mjs';
 import { APP, PHIM3D, envClaude, envDung, pythonMoiTruong, timFfmpeg } from './moi_truong.mjs';
 import { MAU, nhacMau } from './mau_san.mjs';
-import { AM_SAN, AN, BOI_CANH, CANH_DAI, KIEU_QUAY, NHIEU_NHAT, SaiYeuCau, THU, XE, laNhanVat, tenCua } from './kho.mjs';
+import { AM_SAN, AN, BOI_CANH, CANH_DAI, KIEU_QUAY, NHIEU_NHAT, SaiYeuCau, THU, XE, laDV, laNhanVat, tenCua } from './kho.mjs';
 import { caNhom } from './thu_vien.mjs';
 import { chac, docBen, ghiBen } from './ben_vung.mjs';
 import { docMp4 } from './khoi_phuc.mjs';
@@ -57,10 +57,10 @@ const vaoDuoc = (v) => NOI_THEO[v.chuyen_canh] ?? Object.keys(NOI);
 /** Một chương Claude trả về -> một chương dùng được, hoặc ném SaiDanY nói rõ sai chỗ nào. */
 function docChuong(x, v, i) {
   const o = `Chương ${i + 1}`; if (!x || typeof x !== 'object') throw new SaiDanY(`${o} không phải một khối JSON.`);
-  const viec = gon(x.viec, 3000), noi = String(x.noi ?? ''), nv = (Array.isArray(x.nhan_vat) ? x.nhan_vat : []).map(String), co = new Set();
+  const viec = gon(x.viec, 3000), noi = String(x.noi ?? ''), tatNv = (Array.isArray(x.nhan_vat) ? x.nhan_vat : []).map(String), nv = tatNv.filter((m) => !laDV(m.trim(), v)), co = new Set();
   if (!viec) throw new SaiDanY(`${o} thiếu "viec".`);
   if (!noiCo(v).has(noi)) throw new SaiDanY(`${o}: "noi" phải là một trong ${[...noiCo(v).keys()].join(', ')}.`);
-  const dien_vien = [...new Set((Array.isArray(x.dien_vien) ? x.dien_vien : []).map((m) => gon(m, 40)).filter(Boolean))].slice(0, 8);
+  const dien_vien = [...new Set([...tatNv.filter((m) => laDV(m.trim(), v)), ...(Array.isArray(x.dien_vien) ? x.dien_vien : [])].map((m) => gon(m, 40)).filter(Boolean))].slice(0, 8);
   if ((!nv.length && !dien_vien.length) || nv.length > NHIEU_NHAT) throw new SaiDanY(`${o}: phải có người diễn: "nhan_vat" tối đa ${NHIEU_NHAT} mục, hoặc "dien_vien" tối đa 8 mục.`);
   const nhan_vat = nv.map((m) => {
     const [cuoi, ten] = m.includes('+') ? m.split('+').map((y) => y.trim()) : [null, m.trim()];
@@ -102,14 +102,14 @@ function khoChuyen(v) {
   const an = (m) => !AN.has(m), dong = (m, x) => `- '${m}': ${x.ten}${x.tinh ? `, ${x.tinh}` : ''}`, r = Object.values(v.rieng ?? {}).filter((x) => x.nhom === 'nhan_vat'), chon = v.nhan_vat ?? [], nhac = nhacCo(v), chinh = [...nhac.values()].filter((x) => x.chon), mon = [...Object.entries(v.am_thanh?.mon ?? {}).filter(([, x]) => x.loai !== 'nhac' && !x.gan), ...Object.entries(v.tai_nguyen ?? {})];
   const noi = v.boi_canh === 'tu_chon' ? '' : ` Người dùng chọn: ${[v.boi_canh, ...(v.boi_canh_them ?? [])].map((m) => `'${m}'`).join(', rồi ')}. Phim đi qua các nơi này theo thứ tự, chỉ thêm nơi khác khi câu chuyện nói rõ.`;
   return `NHÂN VẬT
-${chon.length ? `Người dùng đã chọn dàn diễn viên, chỉ dùng những nhân vật này, chương nào cần ai thì ghi người đó: ${chon.map((n) => (n.cuoi ? `"${n.cuoi}+${n.ten}" (${tenCua(n.cuoi, v)} ngồi trên ${tenCua(n.ten, v)})` : `"${n.ten}" (${tenCua(n.ten, v)})`)).join(', ')}` : `Bạn chọn từ kho, cả phim nên có 2 đến 5 nhân vật và giữ nguyên dàn đó:
+${chon.length ? `Người dùng đã chọn dàn diễn viên, chỉ dùng những nhân vật này, chương nào cần ai thì ghi người đó: ${chon.map((n) => (n.cuoi ? `"${n.cuoi}+${n.ten}" (${tenCua(n.cuoi, v)} ngồi trên ${tenCua(n.ten, v)})` : `"${n.ten}" (${tenCua(n.ten, v)}${laDV(n.ten, v) ? ', có tay chân: ghi vào "dien_vien"' : ''})`)).join(', ')}` : `Bạn chọn từ kho, cả phim nên có 2 đến 5 nhân vật và giữ nguyên dàn đó:
 Thú, mỗi con ngồi trên xe bánh lớn của mình:
 ${Object.entries(THU).filter(([m]) => an(m)).map(([m, x]) => dong(m, x)).join('\n')}
 Xe biết nói:
 ${Object.entries(XE).filter(([m]) => an(m)).map(([m, x]) => dong(m, x)).join('\n')}
 ${nhacMau({ nhan_vat: true, an: AN })}${r.length ? `
 Nhân vật riêng của người dùng, câu chuyện gọi tên thì bắt buộc dùng:
-${r.map((x) => `- '${x.ma}': ${x.ten}${x.tinh ? `, ${x.tinh}` : ''} (${x.loai === 'thu' ? 'thú trên xe bánh lớn' : 'xe biết nói'})`).join('\n')}` : ''}
+${r.map((x) => `- '${x.ma}': ${x.ten}${x.tinh ? `, ${x.tinh}` : ''} (${laDV(x.ma, v) ? 'có tay chân, ghi vào "dien_vien"' : x.loai === 'thu' ? 'thú trên xe bánh lớn' : 'xe biết nói'})`).join('\n')}` : ''}
 Thú có thể cưỡi xe biết nói: viết "mã thú+mã xe".`}
 
 DIỄN VIÊN CÓ TAY CHÂN, ghi mã vào "dien_vien", chỉ khi câu chuyện cần người, thú đi bằng chân, robot, đồ vật biết đi

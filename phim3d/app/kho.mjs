@@ -1,5 +1,5 @@
 // Kho nhân vật gốc và cách kiểm tra yêu cầu người dùng gửi lên.
-import { MAU, nhacMau } from './mau_san.mjs';
+import { BANG_DV, laLoaiDV, MAU, nhacMau } from './mau_san.mjs';
 
 import { duongViec } from './ma_viec.mjs';
 export const THU = {
@@ -25,6 +25,7 @@ export const TN_MOI_LAN = 8, TN_MOI_PHIM = 12;
 const monCua = (m) => RIENG.get(m) ?? MAU.get(m);
 const rieng = (m, nhom, loai) => { const c = typeof m === 'string' ? monCua(m) : null; return c && c.nhom === nhom && (!loai || c.loai === loai) ? c : null; };
 const laThu = (m) => typeof m === 'string' && (Object.hasOwn(THU, m) || !!rieng(m, 'nhan_vat', 'thu')), laXe = (m) => typeof m === 'string' && (Object.hasOwn(XE, m) || !!rieng(m, 'nhan_vat', 'xe'));
+export const laDV = (m, v) => laLoaiDV((v?.rieng?.[m] ?? rieng(m, 'nhan_vat'))?.loai);
 /** Mã này là nhân vật dùng được trong phim v không, kể cả món tự tạo đã xóa khỏi kho mà phim còn giữ bản chép. loai: thu | xe. */
 export const laNhanVat = (m, v, loai) => (loai === 'thu' ? laThu(m) : laXe(m)) || (v.rieng?.[m]?.nhom === 'nhan_vat' && v.rieng[m].loai === loai);
 /** Âm trong kho, mã -> { ma, ten, loai, dai }. Kho âm (am_thanh.mjs) giữ bảng này luôn mới. */
@@ -106,7 +107,7 @@ export const CANH_DAI = 30, DAI = { min: 2, max: 86400, canh: CANH_DAI };
 export const laDai = (giay) => giay > CANH_DAI;
 export const NHIEU_NHAT = 4;
 /** Phim dài đi qua nhiều chương nên được nhiều diễn viên, nhiều nơi, nhiều câu thoại và lời kể dài hơn. */
-export const gioiHan = (giay) => (laDai(giay) ? { nhan_vat: 12, boi_canh: 12, thoai: 100, ke: 40000 } : { nhan_vat: NHIEU_NHAT, boi_canh: NHIEU_BOI_CANH, thoai: 12, ke: 6000 });
+export const gioiHan = (giay) => (laDai(giay) ? { nhan_vat: 12, dien_vien: 12, boi_canh: 12, thoai: 100, ke: 40000 } : { nhan_vat: NHIEU_NHAT, dien_vien: 8, boi_canh: NHIEU_BOI_CANH, thoai: 12, ke: 6000 });
 const saiDai = () => new SaiYeuCau('Độ dài phim phải là số giây chẵn, từ 2 giây đến 24 giờ.');
 export const docDai = (n) => { const x = Number(n); if (!Number.isInteger(x) || x < DAI.min || x > DAI.max) throw saiDai(); return x; };
 /** Phim giữ bản chép công thức (v.rieng), nên vẫn đọc được tên sau khi món gốc bị xóa. */
@@ -300,10 +301,11 @@ export function docYeuCau(d) {
   if (typeof ti_le !== 'string' || !Object.hasOwn(TI_LE, ti_le)) throw new SaiYeuCau('Khung hình không hợp lệ.');
   if (typeof kieu_quay !== 'string' || !Object.hasOwn(KIEU_QUAY, kieu_quay)) throw new SaiYeuCau('Kiểu quay không hợp lệ.');
   const nv = Array.isArray(d.nhan_vat) ? d.nhan_vat : [], dung = new Set();
-  if (nv.length > gh.nhan_vat) throw new SaiYeuCau(laDai(dai) ? `Mỗi phim tối đa ${gh.nhan_vat} nhân vật.` : `Mỗi cảnh tối đa ${gh.nhan_vat} nhân vật để máy dựng nổi.`);
+  if (nv.length > gh.dien_vien) throw new SaiYeuCau(`Mỗi phim tối đa ${gh.dien_vien} nhân vật.`);
+  if (nv.filter((n) => !laDV(n?.ten)).length > gh.nhan_vat) throw new SaiYeuCau(laDai(dai) ? `Mỗi phim tối đa ${gh.nhan_vat} nhân vật.` : `Mỗi cảnh tối đa ${gh.nhan_vat} nhân vật đi xe để máy dựng nổi.`);
   const nhan_vat = nv.map((n) => {
     const ten = n?.ten, cuoi = n?.cuoi || null;
-    if (!laThu(ten) && !laXe(ten)) throw new SaiYeuCau('Nhân vật không có trong kho.');
+    if (!laThu(ten) && !laXe(ten) && !laDV(ten)) throw new SaiYeuCau('Nhân vật không có trong kho.');
     if (cuoi && !(laXe(ten) && laThu(cuoi))) throw new SaiYeuCau('Chỉ thú mới ngồi lên xe được.');
     for (const m of [ten, cuoi]) if (m) { if (dung.has(m)) throw new SaiYeuCau(`${tenCua(m)} đang được chọn hai lần.`); dung.add(m); }
     return cuoi ? { ten, cuoi } : { ten };
@@ -382,7 +384,7 @@ export const giayNoi = (s) => { const t = String(s ?? '').split(/\s+/).filter(Bo
 
 /** Lời nhắc gửi Claude qua stdin. */
 export function loiNhac(v, { loi } = {}) {
-  const nv = v.nhan_vat.map((n) => n.cuoi ? `- ${tenCua(n.cuoi, v)} ngồi trên ${tenCua(n.ten, v)}: p.them(('${n.cuoi}', '${n.ten}'), ...)` : `- ${tenCua(n.ten, v)}: p.them('${n.ten}', ...)`);
+  const nv = v.nhan_vat.map((n) => n.cuoi ? `- ${tenCua(n.cuoi, v)} ngồi trên ${tenCua(n.ten, v)}: p.them(('${n.cuoi}', '${n.ten}'), ...)` : `- ${tenCua(n.ten, v)}: ${laDV(n.ten, v) ? `p.dien_vien('${n.ten}', ...), diễn viên có tay chân, đọc app/DIEN_VIEN.md` : `p.them('${n.ten}', ...)`}`);
   const thoai = v.loi_thoai.map((t, i) => `${i + 1}. ${t.ai ? tenCua(t.ai, v) : 'Nhân vật phù hợp'}: ${t.loi ? `"${t.loi}"` : '(chỉ có tiếng)'}${t.tep ? ` [có giọng thu sẵn, dùng noi_theo_tieng(t, '${t.tep}')]` : ''}`);
   const canNoi = v.loi_thoai.reduce((n, t) => n + (t.tep ? 0 : giayNoi(t.loi)), 0), doanSua = v.den || /^Chỉ sửa cú máy số/.test(v.yeu_cau ?? '');
   const tep = `du_an/${duongViec(v.id)}/canh.py`, ds = Object.values(v.rieng ?? {}), bcRieng = ds.filter((c) => c.nhom === 'boi_canh'), nvRieng = ds.filter((c) => c.nhom === 'nhan_vat');
@@ -390,6 +392,7 @@ export function loiNhac(v, { loi } = {}) {
   const laBc = (m) => ['rung', 'pho'].includes(m) || MAU.get(m)?.nhom === 'boi_canh', an = [...AN].filter((m) => !laBc(m) && !v.nhan_vat.some((n) => n.ten === m || n.cuoi === m)), anBc = [...AN].filter((m) => laBc(m) && m !== v.boi_canh && !v.boi_canh_them?.includes(m)), sua = !!v.yeu_cau;
   const nen = [...['rung', 'pho'].filter((m) => !AN.has(m)).map((m) => `'${m}' (${BOI_CANH[m]})`), ...([...MAU.values()].some((c) => c.nhom === 'boi_canh' && !AN.has(c.ma)) ? ['một bối cảnh mẫu bên dưới'] : [])];
   const mon = ds.map((c) => c.nhom === 'boi_canh' ? `- Bối cảnh "${c.ten}"${c.tinh ? `, ${c.tinh}` : ''}: Phim('${c.ma}', ...). Đường, làn, địa danh và góc máy y như '${c.loai}'.`
+    : laLoaiDV(c.loai) ? `- "${c.ten}"${c.tinh ? `, tính: ${c.tinh}` : ''}: mã '${c.ma}', diễn viên có tay chân (${BANG_DV.loai[c.loai].ten}), dùng p.dien_vien('${c.ma}', ...), đọc app/DIEN_VIEN.md.`
     : c.loai === 'thu' ? `- "${c.ten}"${c.tinh ? `, tính: ${c.tinh}` : ''}: mã '${c.ma}', dùng y như 'ho' (thú trên xe bánh lớn, cùng cỡ, cùng công thức máy quay).`
       : `- "${c.ten}"${c.tinh ? `, tính: ${c.tinh}` : ''}: mã '${c.ma}', xe biết nói, dùng y như '${c.gia_tri.kieu}' (cùng cỡ, cùng công thức máy quay).`);
   const tenBc = (m) => `'${m}' (${v.rieng?.[m]?.ten ?? BOI_CANH[m]})`;

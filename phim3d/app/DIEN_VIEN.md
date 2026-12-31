@@ -15,8 +15,9 @@ meo = p.dien_vien('Mèo Vàng', s=203, ngang=-.6, quay=180)
 **Thú bốn chân**: Chó Đốm, Mèo Vàng, Ngựa Nâu, Bò Sữa Đồng Cỏ, Hươu Sao, Voi Xám, Sói Rừng, Hổ Rừng, Rùa Đủng Đỉnh, Tắc Kè Hoa, Cá Sấu Sông, Khủng Long Ba Sừng, Ếch Cốm, Cóc Tía
 **Chim**: Gà Trống Gáy, Vịt Vàng, Chim Cánh Cụt, Vẹt Xanh, Cú Đêm · **Cá**: Cá Cảnh Sọc Vàng, Cá Heo Xanh, Cá Mập Răng Khểnh, Cá Voi Bự · **Khác**: Bạch Tuộc Tím, Rắn Lục, Hổ Mang Con, Sâu Non Tròn, Ong Mật, Bướm Xuân, Kiến Thợ, Bọ Rùa Đỏ
 **Robot, quái vật, người ngoài hành tinh**: `rb_ti_tach` `rb_tho_han` `rb_tivi` `rb_lan_banh` `rb_mot_mat` `rb_dua_hau` `qv_bong_xu` `qv_mot_mat` `qv_bon_tay` `qv_sung_bo` `qv_khung_long` `qv_tho_ma` `nh_sao_xanh` `nh_ba_mat` `nh_phi_hanh`
-**Đồ vật biết đi**: `dv_tra_sua` `dv_ca_phe` `dv_nuoc` `dv_lon` `dv_sua` `dv_dien_thoai` `dv_sach` `dv_qua` `dv_mi` `dv_pho` `dv_cam` `dv_tao` `dv_dau` `dv_dua_hau` `dv_thanh_long` `dv_dua` `dv_chuoi` `dv_banh_mi` `dv_banh_kem` `dv_banh_quy` `dv_banh_chung` `dv_kem` `dv_sao` `dv_tim` `dv_but` `dv_tui` `dv_den`
+**Đồ vật biết đi**: `dv_tra_sua` `dv_ca_phe` `dv_nuoc` `dv_lon` `dv_sua` `dv_dien_thoai` `dv_sach` `dv_qua` `dv_mi` `dv_pho` `dv_cam` `dv_tao` `dv_dau` `dv_dua_hau` `dv_thanh_long` `dv_dua` `dv_chuoi` `dv_banh_mi` `dv_banh_kem` `dv_banh_quy` `dv_banh_chung` `dv_kem` `dv_sao` `dv_tim` `dv_but` `dv_tui` `dv_den` `td_noi_com` `td_ong_vang`
 
+**Người dùng tự tạo**: mã `nv_` kèm 6 ký tự ghi trong lời nhắc, gọi y như mẫu: `p.dien_vien('nv_a1b2c3', s=60)`.
 **Tả một người riêng**: `p.dien_vien({'mau': 'ban_bin', 'ten': 'Bạn Tí', 'tuoi': 8, 'mau_ao': '#3fa7ff'}, s=60)`: lấy một mẫu rồi đổi vài trường. Trường: `tuoi` 1 đến 80, `beo` -1 đến 1, `mau_da` `mau_toc` `mau_ao` `mau_ao2` `mau_quan` `mau_giay` là mã màu. Không dựng người có thật hay nhân vật có chủ.
 
 ## 2. Đi lại
