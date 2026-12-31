@@ -68,6 +68,16 @@ class Api {
   amNhap(tep, loai, p) { return this.guiTep('/api/am-thanh/nhap', tep, { 'x-ten': tenDau(tep), ...(loai ? { 'x-loai': loai } : {}) }, p); }
   logo(d) { return this.goi('/api/logo', d); }
 
+  /* Cover video. viec: mo | dung | xoa | ten | loi | doan | phan-tich | viet | ban-dung | lam | sua-lech | dong-tac | cong-thuc */
+  cover() { return this.goi('/api/cover'); }
+  coverXem(ma) { return this.goi(`/api/cover/${ma}`); }
+  coverLenh(ma, viec, d = {}) { return this.goi(`/api/cover/${ma}/${viec}`, d); }
+  coverNhap(tep, cua, p) { return this.guiTep('/api/cover/nhap', tep, { 'x-ten': tenDau(tep), 'x-cua': cua }, p); }
+  coverCongCu(viec, phan) { return this.goi(`/api/cover/cong-cu/${viec}`, phan ? { phan } : {}); }
+  coverCongThuc(ma, viec, d = {}) { return this.goi(`/api/cover/cong-thuc/${ma}/${viec}`, d); }
+  uCover(ma, tep) { return `/cover/${ma}/${tep}`; }
+  uCoverCu(ma, so) { return `/cover/${ma}/cu_${String(so).padStart(2, '0')}.jpg`; }
+
   /* Máy */
   kiemTra() { return this.goi('/api/kiem-tra', {}); }
   caiDat() { return this.goi('/api/cai-dat', {}); }

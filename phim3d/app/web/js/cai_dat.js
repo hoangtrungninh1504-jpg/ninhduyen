@@ -5,6 +5,7 @@ import { KHO, TT, conThieu, lenh } from './trang_thai.js';
 import { S } from './lam_phim.js';
 import { MO, capPhanApp, dungPhanApp } from './mo_app.js';
 import { oModel } from './tuy_chon.js';
+import { phanCongCu } from './cover.js';
 
 export const TEN = 'Cài đặt';
 let khung = null, khoa = '', hoiLai = null, nhipApp = null;
@@ -21,7 +22,7 @@ export async function lamBuoc(b) {
 
 export function dung(k, muc) {
   khung = k; khoa = '';
-  k.append(el('div', { class: 'trang cd' }, el('div', { class: 'tren' }, el('h1', { tabindex: -1 }, 'Cài đặt')), el('div', { id: 'cd-may' }), el('section', {}, el('h2', {}, 'Làm phim'), oModel(S.model, (m) => { S.model = m; nho.ghi('nhap', { ...(nho.doc('nhap') ?? {}), model: m }); bao('Phim sau sẽ dùng lựa chọn này'); })), el('section', { id: 'cd-ve' }),
+  k.append(el('div', { class: 'trang cd' }, el('div', { class: 'tren' }, el('h1', { tabindex: -1 }, 'Cài đặt')), el('div', { id: 'cd-may' }), el('section', {}, el('h2', {}, 'Làm phim'), oModel(S.model, (m) => { S.model = m; nho.ghi('nhap', { ...(nho.doc('nhap') ?? {}), model: m }); bao('Phim sau sẽ dùng lựa chọn này'); })), el('section', { id: 'cd-ve' }), phanCongCu(),
     el('section', {}, el('h2', {}, 'Thông báo'), congTac('Báo trên máy khi phim xong', 'Kể cả lúc bạn đang ở cửa sổ khác', nho.doc('bao-may') === true && globalThis.Notification?.permission === 'granted', async (c) => { if (c) { const p = await globalThis.Notification?.requestPermission?.(); if (p !== 'granted') { $('#bao-may').checked = false; return bao('Trình duyệt đang chặn thông báo. Bấm biểu tượng ổ khóa cạnh địa chỉ để cho phép.', { xau: true }); } } nho.ghi('bao-may', c); }, { id: 'bao-may' })),
     el('section', {}, el('h2', {}, 'Nơi cất phim'), nut('Mở thư mục phim', () => lam(() => api.moThuMuc()), { kieu: 'can-mang', hinh: 'muc' })), dungPhanApp(),
     el('section', {}, el('h2', {}, 'Cần giúp đỡ?'), el('p', { class: 'mo' }, 'Lưu tệp hỗ trợ về máy rồi tự gửi cho người đang giúp bạn. Trong tệp có thông tin máy và nhật ký lỗi, không có lời kể, tên phim, tên người dùng. App không tự gửi đi đâu.'), el('a', { class: 'nut can-mang', href: '/api/ho-tro', download: '' }, ic('xuat'), 'Lưu tệp hỗ trợ'), el('p', { class: 'mo nho cach' }, KHO.phien_ban.chu))));
