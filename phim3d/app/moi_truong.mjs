@@ -165,6 +165,14 @@ export async function kiemTra() {
 }
 
 /** Cài mọi mục tự cài được. bao({buoc, phan, chu}) để hiện tiến độ; phan 0..1 hoặc null khi không đo được. */
+/** Bước cài không đo được phần trăm: nói trước thường mất bao lâu, để người dùng không tưởng app treo. */
+export const THUONG_MAT = {
+  'Đang cài Python 3.13 bằng winget': 'Thường mất một đến ba phút.', 'Tạo thư mục riêng cho bộ dựng hình': 'Thường mất khoảng một phút.', 'Cài bộ dựng hình Blender': 'Thường mất vài phút, tùy mạng và ổ đĩa.',
+  'Mở thử bộ dựng hình': 'Thường mất dưới một phút.', 'Cài phần ghép video': 'Thường mất dưới một phút.', 'Thử máy vẽ nhanh bằng card đồ họa': 'Thường mất dưới một phút.', 'Thử Blender bằng card đồ họa': 'Có máy mất vài phút.', 'Tải giọng đọc tiếng Việt': 'Thường mất một đến ba phút, tùy mạng.',
+};
+/** Gắn giờ bắt đầu cho từng chặng cài; cùng chặng thì giữ giờ cũ. */
+export function gioBuoc(t, cu, nay = Date.now()) { const chang = (x) => `${x?.buoc}|${x?.phan == null ? x?.chu ?? '' : 'phan'}`; return { ...t, tu: cu?.tu && chang(cu) === chang(t) ? cu.tu : nay, ...(THUONG_MAT[t.buoc] ? { thuong: THUONG_MAT[t.buoc] } : {}) }; }
+
 export async function caiDat(bao, giuViec) {
   const goi = async (lenh, ts, tc = {}) => {
     const t = chay(lenh, ts, tc); giuViec(t);

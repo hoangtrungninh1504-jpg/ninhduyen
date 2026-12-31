@@ -1,7 +1,7 @@
 // Trang Làm phim: màn chiếu, ô kể chuyện, năm thẻ tùy chọn, cảnh mẫu. Mọi lựa chọn tự lưu nháp trên trình duyệt.
 import { api } from './api.js';
 import { $, $$, NETNEN, bao, baoLoi, baoGio, boDau, congTac, docTo, dongTo, el, giay, hoi, ic, icPhat, itDong, keo, lam, lau, moTo, nho, nut, nutHinh, oChon, oDoan, sangWav, tatNghe, truong } from './chung.js';
-import { KHO, TT, baBuoc, conThieu, dangLam, dsAm, dsBoiCanh, dsNhanVat, layBC, layNV, lenh, monNgan, nhomPhim, phimXong, tenNet, tenPhim, uocVe, uocViet, HINH_DU } from './trang_thai.js';
+import { KHO, TT, baBuoc, conThieu, dangLam, dsAm, dsBoiCanh, dsNhanVat, layBC, layNV, lenh, monNgan, nhomPhim, phimXong, tenNet, tenPhim, uocVe, uocViet, HINH_DU, chuCai } from './trang_thai.js';
 import { cachLogo, oAmKho, oLogo, oModel, oTaiNguyen, oThe } from './tuy_chon.js';
 import { moChieu } from './phong_chieu.js';
 import { MO, hoiLoiTat, nhoKe, thoiChao } from './mo_app.js';
@@ -122,7 +122,7 @@ function toi(i) {
     if (!x && nhe && !vd) { const m = el('video', { src: api.uPhim(p.v), muted: true, loop: true, autoplay: true, playsInline: true, preload: 'metadata', 'aria-hidden': 'true', onplaying: () => m.classList.add('co'), onerror: () => m.remove() }); $('img', b).after(m); }
   });
 }
-const capCai = (o) => { const t = TT.cai.tien_do, p = t?.phan; o.replaceChildren(...[p != null && el('span', { class: 'thanh', style: { '--p': p * 100 } }, el('i')), el('span', { class: 'nho' }, p != null ? `${Math.round(p * 100)}%${t.chu ? `, ${t.chu}` : ''}` : t?.buoc ?? 'Đang chuẩn bị')].filter(Boolean)); };
+const capCai = (o) => { const t = TT.cai.tien_do, p = t?.phan; o.replaceChildren(...[p != null && el('span', { class: 'thanh', style: { '--p': p * 100 } }, el('i')), el('span', { class: 'nho' }, p != null ? chuCai(t) : t ? `${t.buoc}. ${chuCai(t)}` : 'Đang chuẩn bị')].filter(Boolean)); };
 const khungChao = (b3) => { const con = b3.filter((b) => !b.xong), dau = con[0]; return el('div', { class: 'chao vat' }, el('h2', {}, `Còn ${con.length} bước nữa là làm phim được`), el('ol', {}, b3.map((b) => el('li', { class: b.xong ? 'xong' : b === dau ? 'nay' : '' }, b.xong ? ic('v') : el('i', {}, b3.indexOf(b) + 1), el('span', {}, b.ten), TT.cai.chay && b.viec === 'bo' && !b.xong ? (() => { const o = el('span', { class: 'chao-td', id: 'chao-td' }); capCai(o); return o; })() : b === dau && nut(b.chu, () => lamBuoc(b), { kieu: 'chinh can-mang' })))), dau?.viec === 'bo' && !TT.cai.chay && el('p', { class: 'mo nho' }, 'Tải một lần, khoảng 250 đến 450 MB.'), chanChao()); };
 const chanChao = () => el('p', { class: 'chao-chan' }, MO?.win && MO.hoi_loi_tat && el('button', { type: 'button', onclick: hoiLoiTat }, 'Tạo lối tắt mở app'), el('a', { href: '#cai-dat/ban-cu' }, 'Tôi có phim ở bản app cũ'));
 /** Máy vừa đủ mà chưa có phim nào: mời làm một phim thử ngắn. */

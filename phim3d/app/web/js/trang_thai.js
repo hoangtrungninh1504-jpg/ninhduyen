@@ -11,6 +11,12 @@ const nghe = new Set();
 export const theoDoi = (f) => { nghe.add(f); return () => nghe.delete(f); };
 export const phat = (loai) => { for (const f of [...nghe]) try { f(loai); } catch (e) { console.error(e); } };
 
+/** Chữ dưới thanh cài: có phần trăm thì ghi phần trăm, không thì đếm giây đang chạy và nói thường mất bao lâu. */
+export function chuCai(t, nay = Date.now()) {
+  if (!t) return ''; if (t.phan != null) return `${Math.round(t.phan * 100)}%${t.chu ? `, ${t.chu}` : ''}`;
+  const s = Math.max(0, Math.floor((nay - (t.tu ?? nay)) / 1000)); return [t.chu && t.chu.replace(/[^.!?]$/, '$&.'), `Đang chạy, đã ${s < 60 ? `${s} giây` : `${Math.floor(s / 60)} phút ${s % 60} giây`}.`, t.thuong].filter(Boolean).join(' ');
+}
+
 /* ── Phim ── */
 export const DANG = new Set(['cho', 'claude', 'render']);
 export const layViec = (id) => TT.viec.find((v) => v.id === id);
