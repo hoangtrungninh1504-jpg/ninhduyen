@@ -43,7 +43,7 @@ export function docNhatKy(nhieu = 300e3) {
 const truoc = new Map();
 export function ghiViec(v) {
   if (!mo || truoc.get(v.id) === v.trang_thai) return; truoc.set(v.id, v.trang_thai);
-  ghi('PHIM', `${v.id} ${v.trang_thai}, ${v.dai} giây, ${v.chat_luong}${v.may ? `, ${v.may}` : ''}${v.trang_thai === 'xong' && v.giay_lam ? `, vẽ ${v.giay_lam} giây` : ''}${v.trang_thai === 'loi' && v.loi ? `: ${v.loi.replace(/(Claude trả lời:).*/s, '$1 [đã ẩn]').slice(0, 500)}` : ''}`);
+  ghi('PHIM', `${v.id} ${v.trang_thai}, ${v.dai} giây, ${v.chat_luong}${v.may ? `, ${v.may}` : ''}${v.trang_thai === 'xong' && v.giay_lam ? `, vẽ ${v.giay_lam} giây` : ''}${v.trang_thai === 'loi' && v.loi ? `: ${v.loi.replace(/(Claude trả lời:).*/s, '$1 [đã ẩn]').replace(/\s*\n\s*/g, ' ').slice(0, 500)}` : ''}`);
 }
 
 /** Lỗi không ai bắt. App đã mở thì ghi lại rồi chạy tiếp để không mất phim đang vẽ; chưa mở được, hoặc lỗi dồn dập, thì thoát để tệp .bat báo. */

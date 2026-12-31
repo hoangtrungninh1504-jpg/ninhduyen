@@ -170,21 +170,27 @@ test('nhật ký: xoay ba tệp, không bao giờ ném lỗi', async () => {
 });
 
 test('tệp hỗ trợ: đủ thông tin máy, không có lời kể, tên người, đường dẫn nhà, mã bí mật', async () => {
-  const { anTrich, cheRiengTu } = await import('../ho_tro.mjs'), { moNhatKy, dongNhatKy } = await import('../nhat_ky.mjs');
+  const { anTrich, cheRiengTu } = await import('../ho_tro.mjs'), { moNhatKy, dongNhatKy, ghiViec } = await import('../nhat_ky.mjs');
   const che = (s, tc = {}) => cheRiengTu(s, { nha: 'C:\\Users\\Thủy Trần', ten: ['Thủy Trần', 'MAY-CUA-THUY'], app: 'D:\\Phim của Thủy\\NTV', ...tc });
   for (const s of ['C:\\Users\\Thủy Trần\\x', 'C:\\\\Users\\\\Thủy Trần\\\\x', 'c:/users/thủy trần/x', 'file:///C:/Users/Th%E1%BB%A7y%20Tr%E1%BA%A7n/x', 'C:\\Users\\THUY~1\\AppData\\x', '/home/thuy/x', '/Users/thuy/x', 'D:\\Phim của Thủy\\NTV\\app\\x', 'chào Thủy Trần ở MAY-CUA-THUY x']) { const r = che(s); assert.doesNotMatch(r, /th[uủ]y|th%e1/i, `${s} -> ${r}`); assert.match(r, /x$/); }
   assert.doesNotMatch(che('thư a.b@c.vn khóa sk-ant-abc123456789 Bearer abcdefgh12345678'), /a\.b@|abc123456789|abcdefgh1/);
   assert.equal(che('Claude chưa sửa gì trong cảnh. Claude trả lời: Hổ gặp bạn'), 'Claude chưa sửa gì trong cảnh. Claude trả lời: [đã ẩn]'); assert.match(che('Claude dừng giữa chừng: API Error 500'), /API Error 500/); assert.doesNotMatch(che('Claude dừng giữa chừng: Con hổ buồn'), /hổ/);
   assert.equal(che('n.noi(1, "Chào bạn Bông nhé") Bông Bôngx', { rieng: ['Chào bạn Bông nhé', 'Bông'] }), 'n.noi(1, "[đã ẩn]") [đã ẩn] Bôngx');
   assert.equal(anTrich(`noi(1, "Tạm biệt nhé") ở 'rung' lỗi 'Xe Bé'`), `noi(1, "[đã ẩn]") ở 'rung' lỗi '[đã ẩn]'`);
+  // Những đường từng làm lọt chữ: lời Claude nhiều dòng, lời thoại không dấu, nháy bị cắt hoặc bắt cặp nhầm, tên thư mục trong file://, tên trùng một phần.
+  assert.equal(che('a Claude dừng giữa chừng: x\n    Hổ lạc mẹ\n    Ho di choi\n2026 b'), 'a Claude dừng giữa chừng: [đã ẩn]\n2026 b');
+  for (const x of [`đang là 'Chao ban Bong nhe'`, `'${'Hổ Bông buồn '.repeat(20)}`, `can't find 'Hổ Bông'`, `'Nó bảo "đi" rồi \\'Bông ơi\\' thật buồn'`]) assert.doesNotMatch(anTrich(x), /Bông|Bong/, x); assert.equal(anTrich("KeyError: 'kieu' ở 'rung'"), "KeyError: 'kieu' ở 'rung'");
+  for (const dang of ['NFC', 'NFD']) { const u = new URL('file:///D:/x'); u.pathname = `/D:/${'Phim của Lan, Minh & Bé'.normalize(dang)}/NTV/app/x`; assert.equal(che(u.href, { app: 'D:\\Phim của Lan, Minh & Bé\\NTV' }), 'file:<thư mục app>/app/x', dang); }
+  assert.equal(che('Lan Anh và Lan, lan_x', { ten: ['Lan Anh'], rieng: ['Lan', 'lan'] }), '<tên> và [đã ẩn], lan_x'); assert.equal(che('Thủy Trần đi chơi xa', { rieng: ['Thủy Trần đi chơi xa'] }), '[đã ẩn]');
+  assert.doesNotMatch(che(`http://lan:matkhau@proxy:80 github_pat_${'a'.repeat(30)} AIza${'b'.repeat(35)} eyJ${'c'.repeat(20)}.eyJ${'d'.repeat(20)}.x nguyễn.lan@gmail.com`), /matkhau|a{9}|b{9}|c{9}|d{9}|nguy/);
   moNhatKy({ thuMuc: path.join(GOC, 'nk2') });
   const BI = 'Chú Cuội đi tìm cây đa bí mật'; let r;
   try {
     const v = srv.hang.tao({ ...YC, prompt: `${BI}. Rồi về nhà.`, loi_thoai: [{ loi: 'Trăng ơi trăng' }] }); await xongViec(srv.hang, v.id); writeFileSync(srv.hang.d(v.id, 'canh.py'), 'n.noi(1, "Ối giời ơi cuội")\n');
-    console.error('Lỗi thử:', new Error(`${BI} ở ${path.join(homedir(), 'abc')} của ${userInfo().username} | Trăng ơi trăng | Ối giời ơi cuội | ${GOC}`)); console.error('Phim đã xóa: noi(1, "Lời của phim đã xóa")'); await cho(async () => (await goi('/api/trang-thai?nhe=1')).j.moi_truong, 'kiểm máy'); r = await goi('/api/ho-tro');
+    console.error('Lỗi thử:', new Error(`${BI} ở ${path.join(homedir(), 'abc')} của ${userInfo().username} | Trăng ơi trăng | Ối giời ơi cuội | ${GOC}`)); ghiViec({ id: 'x', trang_thai: 'loi', dai: 2, chat_luong: 'nhap', loi: 'Claude dừng giữa chừng: Một\n\nHai con hổ nhỏ' }); console.error('Phim đã xóa: noi(1, "Lời của phim đã xóa")'); await cho(async () => (await goi('/api/trang-thai?nhe=1')).j.moi_truong, 'kiểm máy'); r = await goi('/api/ho-tro');
   } finally { dongNhatKy(); }
   const s = r.t.toString(); assert.equal(r.ma, 200); assert.match(r.dau['content-disposition'], /^attachment; filename="ntv-ho-tro-[\d-]+\.txt"$/); assert.match(s, /Lỗi thử/); assert.match(s, /Claude Code/); assert.match(s, /Phiên bản/); assert.match(s, /trống/);
-  for (const x of ['Cuội', 'cây đa', 'về nhà', 'Trăng ơi', 'giời ơi', YC.prompt, homedir(), '11111111-2222', 'Lời của phim']) assert.ok(!s.includes(x), `còn sót: ${x}`); assert.doesNotMatch(s, new RegExp(`(?<![\\p{L}\\p{N}])${userInfo().username.replace(/\W/g, '\\$&')}(?![\\p{L}\\p{N}])`, 'iu'));
+  for (const x of ['Cuội', 'cây đa', 'về nhà', 'Trăng ơi', 'giời ơi', YC.prompt, homedir(), '11111111-2222', 'Lời của phim', 'hổ nhỏ']) assert.ok(!s.includes(x), `còn sót: ${x}`); assert.doesNotMatch(s, new RegExp(`(?<![\\p{L}\\p{N}])${userInfo().username.replace(/\W/g, '\\$&')}(?![\\p{L}\\p{N}])`, 'iu'));
   assert.equal((await goi('/api/ho-tro', { dau: { 'sec-fetch-site': 'cross-site' } })).ma, 403);
 });
 
