@@ -25,6 +25,8 @@ const hong = (s) => { console.error(`\n===== HỎNG: ${buoc} =====\n${s}\nnode: 
 const python = (...ts) => { const r = spawnSync(pythonMoiTruong(), ts, { env: envDung(), cwd: TAM, stdio: 'inherit', timeout: 900000 }); if (r.status !== 0) hong(`python thoát mã ${r.status} ${r.status > 255 ? `(0x${r.status.toString(16)})` : ''} ${r.signal ?? ''} ${r.error?.message ?? ''}`); };
 const laPng = (f) => { const b = readFileSync(f); return b.length > 5000 && b.readUInt32BE(16) === 320 && b.readUInt32BE(20) === 180; };
 const laMp4 = (f) => { const b = readFileSync(f); return b.length > 2000 && b.toString('latin1', 4, 8) === 'ftyp' && b.includes('moov'); };
+/** Vẽ rồi ghép phụ đề, ảnh bìa như hàng đợi vẫn làm. */
+const dungPhim = async (h, v, lan = {}) => { await h.render(v, lan); await h.hauKy(v, lan); };
 const giu = (f, ten) => { if (!dich) return; mkdirSync(dich, { recursive: true }); copyFileSync(f, path.join(dich, ten)); };
 
 /** Ảnh PNG kẻ ô hai màu. */
@@ -64,7 +66,7 @@ const VIEC = {
     const h = new HangDoi(), v = { id: 'thumayci01', dai: DAI, chat_luong: 'nhap' };
     mkdirSync(h.d(v.id), { recursive: true }); copyFileSync(path.join(CI, 'canh_thu.py'), h.d(v.id, 'canh.py'));
     const t0 = Date.now();
-    try { await h.render(v, {}); } catch (e) { hong(e.stack); }
+    try { await dungPhim(h, v); } catch (e) { hong(e.stack); }
     const mp4 = h.d(v.id, 'phim.mp4');
     if (v.khung !== KHUNG) hong(`cần ${KHUNG} khung, có ${v.khung}`);
     if (!laPng(h.d(v.id, 'bia.png')) || !laMp4(mp4)) hong('ảnh bìa hoặc phim.mp4 không hợp lệ');
@@ -76,13 +78,13 @@ const VIEC = {
     const { mayNhanh, thieuNhanh, timFfmpeg } = await import('../../moi_truong.mjs'), { hoi, heThong } = await import('../../tien_trinh.mjs'); if (thieuNhanh()) hong(thieuNhanh());
     const hoSo = () => readdirSync(tmpdir()).filter((t) => t.startsWith('ntv_ve_')), cu = new Set(hoSo());
     const may = await mayNhanh({ lai: true }); console.log('Trình duyệt và card:', JSON.stringify(may)); if (may.loi) hong(may.loi);
-    const { HangDoi } = await import('../../viec.mjs'), h = new HangDoi(), dai = 1, tong = dai * 24, v = { id: 'thumayci02', dai, chat_luong: 'nhap' };
+    const { HangDoi } = await import('../../viec.mjs'), h = new HangDoi(), dai = 1, tong = dai * 24, v = { id: 'thumayci02', dai, chat_luong: 'nhap', loi_thoai: [] };
     mkdirSync(h.d(v.id), { recursive: true });
     const n = 12000, wav = Buffer.alloc(44 + n * 2); wav.write('RIFF', 0); wav.writeUInt32LE(36 + n * 2, 4); wav.write('WAVEfmt ', 8); wav.writeUInt32LE(16, 16); wav.writeUInt16LE(1, 20); wav.writeUInt16LE(1, 22); wav.writeUInt32LE(24000, 24); wav.writeUInt32LE(48000, 28); wav.writeUInt16LE(2, 32); wav.writeUInt16LE(16, 34); wav.write('data', 36); wav.writeUInt32LE(n * 2, 40);
     for (let i = 0; i < n; i++) wav.writeInt16LE(Math.round(9000 * Math.sin(i * .115)), 44 + i * 2);
     writeFileSync(h.d(v.id, 'giong_1.wav'), wav);
     writeFileSync(h.d(v.id, 'canh.py'), readFileSync(path.join(CI, 'canh_thu.py'), 'utf8').replaceAll('.125', String(dai)).replace("    ho.cam_xuc(0, 'cuoi')", "    ho.cam_xuc(0, 'cuoi')\n    ho.noi_theo_tieng(.25, 'giong_1.wav')"));
-    const t0 = Date.now(); try { await h.render(v, {}); } catch (e) { hong(e.stack); }
+    const t0 = Date.now(); try { await dungPhim(h, v); } catch (e) { hong(e.stack); }
     if (v.may !== 'NHANH') hong(v.nhac_ve);
     const mp4 = h.d(v.id, 'phim.mp4'), bia = h.d(v.id, 'bia.png'); if (v.khung !== tong || !laMp4(mp4) || !laPng(bia)) hong(`phim hoặc ảnh bìa không hợp lệ, ${v.khung}/${tong} khung`);
     giu(bia, 'nhanh.png'); giu(mp4, 'nhanh.mp4'); console.log(`${v.khung} khung, ${v.card}, ${((Date.now() - t0) / 1000).toFixed(1)} giây`, JSON.stringify(v.do_ve));
@@ -120,7 +122,7 @@ const VIEC = {
     v.dai = 1; h.luu(v);
     writeFileSync(h.d(v.id, 'canh.py'), readFileSync(path.join(CI, 'canh_thu.py'), 'utf8').replaceAll('.125', '1').replace("Phim('rung'", `Phim('${mon.boi_canh}'`).replace("p.them('ho'", `p.them('${mon.nhan_vat}'`));
     for (const ma of Object.values(mon)) x.xoa(ma);   // phim giữ bản chép công thức nên vẫn phải dựng được
-    const t0 = Date.now(); try { await h.render(v, {}); } catch (e) { hong(e.stack); }
+    const t0 = Date.now(); try { await dungPhim(h, v); } catch (e) { hong(e.stack); }
     if (v.may !== 'NHANH') hong(v.nhac_ve);
     giu(h.d(v.id, 'bia.png'), 'tu_tao_phim.png'); giu(h.d(v.id, 'phim.mp4'), 'tu_tao_phim.mp4');
     await nhin(h.d(v.id, 'phim.mp4'), 320, 180, 24, 'phim'); console.log(`${v.khung} khung trong ${giay(t0)} giây, ${v.card}`);
@@ -183,7 +185,7 @@ const VIEC = {
     writeFileSync(h.d(v.id, 'canh.py'), readFileSync(path.join(CI, 'canh_thu.py'), 'utf8').replaceAll('.125', '1').replace("    ho.cam_xuc(0, 'cuoi')", `    ho.cam_xuc(0, 'cuoi')\n    p.do_vat('${dv}', 163, -2.3, co=.8)\n    p.tam_anh('${ha}', 146, 0, 8)`));
     // Trong khung giữa phim phải có đủ màu của ảnh trên biển (hồng, xanh lơ) và của ảnh bề mặt thùng (tím).
     const soi = async (x, ten) => {
-      await thu(`Dựng ${ten}`, () => h.render(x, {})); if (x.may !== 'NHANH') hong(x.nhac_ve); giu(h.d(x.id, 'bia.png'), `kho_${ten}.png`); giu(h.d(x.id, 'phim.mp4'), `kho_${ten}.mp4`);
+      await thu(`Dựng ${ten}`, () => dungPhim(h, x)); if (x.may !== 'NHANH') hong(x.nhac_ve); giu(h.d(x.id, 'bia.png'), `kho_${ten}.png`); giu(h.d(x.id, 'phim.mp4'), `kho_${ten}.mp4`);
       const tho = path.join(TAM, 'tho.rgb'), r = await hoi(timFfmpeg(), ['-y', '-nostdin', '-loglevel', 'error', '-i', h.d(x.id, 'bia.png'), '-pix_fmt', 'rgb24', '-f', 'rawvideo', tho], { hanGiay: 60 }); if (r.ma !== 0) hong(r.duoi.join(' '));
       const b = readFileSync(tho), dem = { hong: 0, lo: 0, tim: 0 }; for (let i = 0; i < b.length; i += 3) { const [R, G, B] = [b[i], b[i + 1], b[i + 2]]; if (R > 140 && B > 120 && G < R - 70) dem.hong++; if (G > 130 && B > 130 && R < G - 90) dem.lo++; if (B > 130 && R > 50 && R < B * .75 && G < R * .7) dem.tim++; }
       console.log(ten, JSON.stringify(dem)); if (Object.values(dem).some((n) => n < 100)) hong(`${ten}: không thấy đủ màu của biển và thùng: ${JSON.stringify(dem)}`);

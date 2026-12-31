@@ -439,7 +439,7 @@ export class KhoTaiNguyen {
       const chinh = DUOI_3D.map((k) => ds.filter((x) => dm(x) === k).sort((a, b) => b.dai - a.dai)[0]).find(Boolean);
       if (!chinh) throw new SaiYeuCau('Trong tệp nén không có mô hình 3D nào app đọc được. Cần tệp GLB, GLTF, FBX, OBJ, PLY hoặc STL.');
       // Chỉ lấy mô hình và các tệp nó cần. Tệp phụ ghi không được (tên quá dài, trùng tên với thư mục) thì bỏ qua.
-      const noi = (x) => path.join(kho, ...x.ten.split('/')), BO_QUA = ['EEXIST', 'ENOTDIR', 'EISDIR', 'ENAMETOOLONG', 'ENOENT', 'EINVAL'], ghi = (x) => { mkdirSync(path.dirname(noi(x)), { recursive: true }); writeFileSync(noi(x), x.lay()); };
+      const noi = (x) => path.join(kho, ...x.ten.split('/')), BO_QUA = ['EEXIST', 'ENOTDIR', 'EISDIR', 'ENAMETOOLONG', 'ENOENT', 'EINVAL', 'EPERM'], ghi = (x) => { mkdirSync(path.dirname(noi(x)), { recursive: true }); writeFileSync(noi(x), x.lay()); };
       tep = noi(chinh); try { ghi(chinh); } catch (e) { throw BO_QUA.includes(e.code) ? new SaiYeuCau('Tên tệp hoặc thư mục trong gói nén quá dài. Giải nén rồi thêm tệp mô hình bên trong.') : e; }
       const laAnh = (x) => /\.(png|jpe?g|webp|bmp|tga|tiff?)$/i.test(x.ten), goi = dm(chinh) === 'gltf' ? readFileSync(tep, 'utf8') : '', nhac = (x) => { const c = path.posix.basename(x.ten); return goi.includes(c) || goi.includes(encodeURIComponent(c)) || goi.includes(encodeURI(c)); };
       const cha = path.dirname(tep), anh = path.join(cha, 'textures'), thuTep = (f) => { try { f(); } catch (e) { if (!BO_QUA.includes(e.code)) throw e; } };
