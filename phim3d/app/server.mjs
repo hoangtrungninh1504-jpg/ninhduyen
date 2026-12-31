@@ -164,7 +164,7 @@ if (chayThang(import.meta.url)) {
   let { cong, coSan } = await tim();
   for (let i = 0; coSan && i < 60 && await dangTatTuXa(cong); i++) { await new Promise((r) => setTimeout(r, 250)); ({ cong, coSan } = await tim()); } // vừa bấm Tắt app rồi mở lại
   const u = `http://127.0.0.1:${cong}`;
-  if (coSan) { console.log(`App đang mở sẵn tại ${u}`); 
+  if (coSan) { console.log(`App đang mở sẵn tại ${u}`);
     // Bấm đúp hai lần liền: cửa sổ của lần đầu đang lên, chờ nó thay vì mở thêm cái nữa.
     let m = await hoiTuXa(u); const cho = m?.dang_mo; for (let i = 0; i < 180 && m?.dang_mo; i++) { await new Promise((r) => setTimeout(r, 250)); m = await hoiTuXa(u); }
     await baoMo({ u, cua_so: (cho && m?.cua_so > 0) || await moCuaSo(u, demTuXa(u)) }); process.exit(0);
@@ -172,7 +172,8 @@ if (chayThang(import.meta.url)) {
   const srv = taoServer();
   srv.listen(cong, '127.0.0.1', async () => {
     console.log(`\nNTV Render Video Game đang chạy tại ${u}${process.env.NTV_AN ? '' : '\nGiữ cửa sổ này mở. Muốn tắt app thì đóng cửa sổ này, hoặc bấm Tắt app.'}`);
-    srv.tro.ghiNho({ cong }); srv.tro.dangMo = true; srv.hang.keTiep();
+    try { srv.tro.ghiNho({ cong }); } catch (e) { console.error('Không ghi nhớ được cổng:', e.message); }
+    srv.tro.dangMo = true; srv.hang.keTiep();
     const duoc = await moCuaSo(u, async () => srv.tro.dem.so); srv.tro.dangMo = false; await baoMo({ u, cua_so: duoc });
     if (process.env.NTV_AN) canhVang({ dem: srv.tro.dem, ban: () => srv.tro.ban(), tat: srv.tat }); // không có cửa sổ đen thì phải tự biết lúc tắt
   });
