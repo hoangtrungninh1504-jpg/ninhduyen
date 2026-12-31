@@ -63,23 +63,23 @@ test('sửa cảnh: bản mới, cùng phiên Claude, giữ phim cũ; phiên m�
 
 test('chọn model: truyền đúng cờ, ghi lại model đã viết, sửa cảnh đổi được model', async () => {
   const co = (g) => (g.ts.includes('--model') ? g.ts[g.ts.indexOf('--model') + 1] : null);
-  const a = await tao({ model: 'opus' }), v = await toi(a, 'xong');
-  assert.equal(co(nhatKy(a)[0]), 'opus'); assert.equal(v.model_that, 'claude-opus-9-1');
-  const r = await goi(`/api/viec/${a}/sua`, { than: { yeu_cau: 'x', model: 'haiku' } }); await toi(r.j.id, 'xong'); assert.equal(co(nhatKy(r.j.id)[0]), 'haiku');
-  const r2 = await goi(`/api/viec/${a}/sua`, { than: { yeu_cau: 'y' } }); await toi(r2.j.id, 'xong'); assert.equal(co(nhatKy(r2.j.id)[0]), 'opus', 'không chọn thì giữ model cũ');
+  const a = await tao({ model: 'claude-opus-5-6' }), v = await toi(a, 'xong');
+  assert.equal(co(nhatKy(a)[0]), 'claude-opus-5-6'); assert.equal(v.model_that, 'claude-opus-5-6');
+  const r = await goi(`/api/viec/${a}/sua`, { than: { yeu_cau: 'x', model: 'claude-haiku-5-5' } }); await toi(r.j.id, 'xong'); assert.equal(co(nhatKy(r.j.id)[0]), 'claude-haiku-5-5');
+  const r2 = await goi(`/api/viec/${a}/sua`, { than: { yeu_cau: 'y' } }); await toi(r2.j.id, 'xong'); assert.equal(co(nhatKy(r2.j.id)[0]), 'claude-opus-5-6', 'không chọn thì giữ model cũ');
   const m = await tao({ model: 'mac_dinh' }); await toi(m, 'xong'); assert.equal(co(nhatKy(m)[0]), null);
   assert.equal((await goi('/api/viec', { than: { ...YC, model: '--x' } })).ma, 400);
-  const t = await tao(); await toi(t, 'xong'); assert.equal(co(nhatKy(t)[0]), 'haiku', 'tự động: cảnh ngắn một nhân vật');
-  const l = await tao({ prompt: 'CANH_LOI' }); await toi(l, 'xong'); assert.deepEqual(nhatKy(l).map(co), ['haiku', 'sonnet'], 'cảnh lỗi thì lên một bậc');
-  const k = await tao({ prompt: 'KHONG_CO_MODEL' }); await toi(k, 'xong'); assert.deepEqual(nhatKy(k).map(co), ['haiku', null], 'tài khoản không có model thì dùng model của máy');
+  const t = await tao(); await toi(t, 'xong'); assert.equal(co(nhatKy(t)[0]), 'claude-haiku-5-5', 'tự động: cảnh ngắn một nhân vật');
+  const l = await tao({ prompt: 'CANH_LOI' }); await toi(l, 'xong'); assert.deepEqual(nhatKy(l).map(co), ['claude-haiku-5-5', 'claude-sonnet-5-6'], 'cảnh lỗi thì lên một bậc');
+  const k = await tao({ prompt: 'KHONG_CO_MODEL' }); await toi(k, 'xong'); assert.deepEqual(nhatKy(k).map(co), ['claude-haiku-5-5', null], 'tài khoản không có model thì dùng model của máy');
 });
 
 test('tự động chọn model theo độ khó', () => {
   const m = (doi, tc) => chonModel({ model: 'tu_dong', prompt: 'Hổ gầm', dai: 4, nhan_vat: [{ ten: 'ho' }], loi_thoai: [], ...doi }, tc).model;
-  assert.equal(m({}), 'haiku'); assert.equal(m({ nhan_vat: [] }), 'sonnet', 'để Claude tự chọn nhân vật');
-  assert.equal(m({ yeu_cau: 'gầm to hơn' }), 'sonnet'); assert.equal(m({ dai: 15 }), 'sonnet');
-  assert.equal(m({ dai: 15, nhan_vat: [{ ten: 'ho' }, { ten: 'ben_ut', cuoi: 'te' }] }), 'opus');
-  assert.equal(m({ prompt: 'x'.repeat(700) }), 'opus'); assert.equal(m({}, { loi: 'x', truoc: 'opus' }), 'opus');
+  assert.equal(m({}), 'claude-haiku-5-5'); assert.equal(m({ nhan_vat: [] }), 'claude-sonnet-5-6', 'để Claude tự chọn nhân vật');
+  assert.equal(m({ yeu_cau: 'gầm to hơn' }), 'claude-sonnet-5-6'); assert.equal(m({ dai: 15 }), 'claude-sonnet-5-6');
+  assert.equal(m({ dai: 15, nhan_vat: [{ ten: 'ho' }, { ten: 'ben_ut', cuoi: 'te' }] }), 'claude-opus-5-6');
+  assert.equal(m({ prompt: 'x'.repeat(700) }), 'claude-opus-5-6'); assert.equal(m({}, { loi: 'x', truoc: 'claude-opus-5-6' }), 'claude-opus-5-6');
 });
 
 test('xuất bản đẹp dùng lại cảnh, không gọi Claude', async () => {

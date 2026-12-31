@@ -44,7 +44,7 @@ export function thamSoClaude(viec, { phien, help, model }) {
   if (phien && !/^[0-9a-f-]{36}$/i.test(phien)) phien = null;
   const co = (c) => new RegExp(`(^|\\s)${c}(?![\\w-])`, 'm').test(help);
   for (const c of ['--output-format', '--allowedTools', '--permission-mode']) if (!co(c)) throw new Error(`Bản Claude Code trên máy đã cũ (thiếu ${c}). Mở cửa sổ lệnh, gõ: claude update`);
-  const chon = ['haiku', 'sonnet', 'opus'].includes(model) ? model : null;
+  const chon = /^claude-[a-z0-9-]{3,40}$/.test(model ?? '') ? model : null;
   if (chon && !co('--model')) throw new Error('Bản Claude Code trên máy đã cũ, chưa cho chọn model. Mở cửa sổ lệnh, gõ: claude update');
   const xem = `node app/xem_thu.mjs ${viec} *`;
   return [

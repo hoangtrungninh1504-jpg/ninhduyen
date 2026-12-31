@@ -83,4 +83,4 @@ main{padding:22px 16px 56px}h1{font-size:25px}#prompt{font-size:17px;padding:14p
 .cau{grid-template-columns:minmax(0,1fr) auto;padding:12px;border-radius:12px;background:var(--chim)}.cau select{grid-column:1/-1}.cau input[type=text]{grid-column:1/-1}.cau .giong{max-width:none}.luoi{grid-template-columns:minmax(0,1fr)}dialog{padding:18px}.nut.nhe{min-height:42px}}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}.thanh.khong i{width:100%;opacity:.45}}
 
-.chon-model .nho{margin-top:8px}
+.chon-model{display:grid;gap:8px;max-width:420px}.chon-model label{font-weight:700}

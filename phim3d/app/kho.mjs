@@ -21,17 +21,21 @@ export const CHAT_LUONG = {
   '2k': { ten: '2K', rong: 2560, cao: 1440, mau: 24 },
   '4k': { ten: '4K', rong: 3840, cao: 2160, mau: 16 },
 };
-/** Model viết cảnh. Tên gọi tắt luôn trỏ tới bản mới nhất mà tài khoản dùng được; mac_dinh thì không truyền --model. */
+/** Model viết cảnh, khóa là mã model truyền cho --model. Có bản mới thì thêm một dòng ở đây; mac_dinh thì không truyền --model. */
 export const MODEL = {
-  tu_dong: { ten: 'Tự động', ta: 'App xét độ khó của cảnh: đơn giản thì dùng model nhanh, nhiều chi tiết thì dùng Opus.' },
-  haiku: { ten: 'Haiku', ta: 'Nhanh và nhẹ, hợp cảnh ngắn, đơn giản.' },
-  sonnet: { ten: 'Sonnet', ta: 'Cân bằng, hợp phần lớn cảnh phim.' },
-  opus: { ten: 'Opus', ta: 'Kỹ nhất cho cảnh nhiều nhân vật, thường lâu hơn và tốn hạn mức hơn.' },
-  mac_dinh: { ten: 'Theo máy', ta: 'Dùng model đang đặt trong Claude Code trên máy.' },
+  tu_dong: { ten: 'Tự động', nhom: '', ta: 'App xét độ khó của cảnh: đơn giản dùng Haiku 5.5, vừa phải dùng Sonnet 5.6, nhiều chi tiết dùng Opus 5.6.' },
+  'claude-opus-5-6': { ten: 'Opus 5.6', nhom: 'Opus', ta: 'Kỹ, hợp cảnh nhiều nhân vật và nhiều chi tiết. Thường lâu hơn và tốn hạn mức hơn Sonnet.' },
+  'claude-opus-5-5': { ten: 'Opus 5.5', nhom: 'Opus', ta: 'Bản Opus trước.' },
+  'claude-sonnet-5-6': { ten: 'Sonnet 5.6', nhom: 'Sonnet', ta: 'Cân bằng, hợp phần lớn cảnh phim.' },
+  'claude-sonnet-5-5': { ten: 'Sonnet 5.5', nhom: 'Sonnet', ta: 'Bản Sonnet trước.' },
+  'claude-haiku-5-5': { ten: 'Haiku 5.5', nhom: 'Haiku', ta: 'Nhanh và nhẹ, hợp cảnh ngắn, đơn giản.' },
+  'claude-haiku-4-5': { ten: 'Haiku 4.5', nhom: 'Haiku', ta: 'Bản Haiku trước.' },
+  'claude-fable-5-2': { ten: 'Fable 5.2', nhom: 'Fable', ta: 'Mạnh nhất, tốn hạn mức nhất. Chỉ nên dùng cho cảnh thật khó.' },
+  mac_dinh: { ten: 'Theo Claude Code trên máy', nhom: '', ta: 'Dùng model đang đặt trong Claude Code của bạn.' },
 };
 export const docModel = (m) => { if (m === undefined || m === null || m === '') return 'tu_dong'; if (typeof m !== 'string' || !Object.hasOwn(MODEL, m)) throw new SaiYeuCau('Model không hợp lệ.'); return m; };
 
-const BAC = ['haiku', 'sonnet', 'opus'];
+const BAC = ['claude-haiku-5-5', 'claude-sonnet-5-6', 'claude-opus-5-6'];
 /** Chế độ Tự động: chấm độ khó từ chính yêu cầu, không gọi thêm Claude. loi = cảnh vừa hỏng thì lên một bậc so với lần trước. */
 export function chonModel(v, { loi, truoc } = {}) {
   if (v.model !== 'tu_dong') return { model: v.model ?? 'mac_dinh', vi: '' };
@@ -44,10 +48,10 @@ export function chonModel(v, { loi, truoc } = {}) {
     [chu >= 600 ? 2 : chu >= 300 ? 1 : 0, 'lời kể nhiều chi tiết'],
   ];
   const tong = diem.reduce((s, [d]) => s + d, 0), co = diem.filter(([d]) => d).map(([, t]) => t).join(', ');
-  if (tong >= 2) return { model: 'opus', vi: co };
+  if (tong >= 2) return { model: BAC[2], vi: co };
   // Sửa cảnh có sẵn phải hiểu đúng mã cũ nên không dùng model nhẹ nhất.
-  if (tong === 0 && !v.yeu_cau && v.dai <= 6 && so === 1 && thoai <= 1 && chu <= 160) return { model: 'haiku', vi: 'cảnh ngắn, đơn giản' };
-  return { model: 'sonnet', vi: co || 'cảnh vừa phải' };
+  if (tong === 0 && !v.yeu_cau && v.dai <= 6 && so === 1 && thoai <= 1 && chu <= 160) return { model: BAC[0], vi: 'cảnh ngắn, đơn giản' };
+  return { model: BAC[1], vi: co || 'cảnh vừa phải' };
 }
 export const DAI = { min: 2, max: 30 };
 export const NHIEU_NHAT = 4;

@@ -10,7 +10,7 @@ const viec = /Mã việc: (\S+)/.exec(p)[1], phien = ts.includes('--resume') ? t
 appendFileSync(path.join(process.env.NTV_DU_AN, 'goi.jsonl'), `${JSON.stringify({ ts, p, cwd: process.cwd() })}\n`);
 if (p.includes('MAT_PHIEN') && ts.includes('--resume')) { ra({ type: 'result', subtype: 'error_during_execution', is_error: true, errors: ['No conversation found with session ID: x'] }); process.exit(1); }
 const mo = ts.includes('--model') ? ts[ts.indexOf('--model') + 1] : null;
-ra({ type: 'system', subtype: 'init', session_id: phien, model: mo ? `claude-${mo}-9-1` : 'claude-sonnet-9' });
+ra({ type: 'system', subtype: 'init', session_id: phien, model: mo ? mo : 'claude-sonnet-9' });
 if (p.includes('KHONG_CO_MODEL') && mo) { ra({ type: 'result', subtype: 'success', is_error: true, result: 'There is an issue with the selected model. It may not exist or you may not have access to it.', session_id: phien }); process.exit(1); }
 if (p.includes('CHUA_DANG_NHAP')) { ra({ type: 'result', subtype: 'success', is_error: true, result: 'Not logged in · Please run /login', session_id: phien }); process.exit(1); }
 if (p.includes('LAM_LAU')) { ra({ type: 'assistant', message: { content: [{ type: 'tool_use', name: 'Bash', input: { command: 'node app/xem_thu.mjs x 1' } }] } }); await new Promise((r) => setTimeout(r, 60000)); }
