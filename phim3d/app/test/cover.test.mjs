@@ -44,6 +44,8 @@ test('tải công cụ: đứt mạng thì nối tiếp đúng chỗ, sai mã b�
   kieu = 'khong_noi'; mkdirSync(path.join(GOC, 't3/tai'), { recursive: true }); writeFileSync(path.join(GOC, `t3/tai/thu-${ma.slice(0, 12)}.dang`), 'x'.repeat(5000)); const e = moi('t3'); await e.tai(); assert.equal(e.loi, null); assert.ok(e.coPhan('p'), 'máy chủ không cho nối thì tải lại từ đầu');
   kieu = 'cut'; goi.length = 0; const h = moi('t5'); await h.tai(); assert.match(h.loi, /Mạng đứt nhiều lần/); assert.ok(goi.length < 12, `trang lạ trả tệp cụt thì phải thôi: ${goi.length} lần`);
   kieu = 'loi'; const f = moi('t4'); await f.tai(); assert.match(f.loi, /không cho tải/); assert.throws(() => f.tai(['__proto__']), /Chưa rõ/); assert.throws(() => new BoCongCu({ he: null }).tai(), /Windows và Linux/);
+  kieu = ''; const them = { ten: 'Q', ta: '', chon_them: 'Không bắt buộc', tep: ['thu2'] }, k2 = new BoCongCu({ goc: path.join(GOC, 't6'), ds: { thu: { url, ma, nang: d.length, dat: 'mo_hinh/a.bin' }, thu2: { url, ma, nang: d.length, dat: 'mo_hinh/b.bin' } }, phan: { p: { ten: 'P', ta: '', tep: ['thu'] }, q: them }, he: 'linux', ngu: () => Promise.resolve(), bung: async (x, tep) => { const f2 = path.join(GOC, 't6', x.dat); mkdirSync(path.dirname(f2), { recursive: true }); writeFileSync(f2, readFileSync(tep)); return [x.dat]; } });
+  await k2.tai(); assert.deepEqual([k2.coPhan('p'), k2.coPhan('q'), k2.tinh().trang_thai, k2.tinh().byte], [true, false, 'xong', d.length], 'phần chọn thêm không tự tải, thiếu nó vẫn coi là đủ'); await k2.tai(['q']); assert.ok(k2.coPhan('q')); assert.ok(PHAN.tach.chon_them && !PHAN.nghe.chon_them);
   s.closeAllConnections(); s.close();
 });
 

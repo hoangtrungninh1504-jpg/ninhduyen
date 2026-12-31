@@ -10,10 +10,10 @@ export function phanCongCu() {
     if (o.isConnected) hen = setTimeout(hoi, c?.trang_thai === 'dang' ? 1000 : 5000);
   };
   const goi = (viec, phan) => (e) => lam(async () => { await api.goi(`/api/cover/cong-cu/${viec}`, phan ? { phan } : {}); await hoi(); }, e.currentTarget);
-  const ve = (c) => { const dang = c.trang_thai === 'dang', thieu = c.phan.filter((p) => !p.xong), con = c.byte - c.da_tai;
+  const ve = (c) => { const dang = c.trang_thai === 'dang', thieu = c.phan.filter((p) => !p.xong && !p.chon_them), con = c.byte - c.da_tai;
     than.replaceChildren(...[el('p', { class: 'mo' }, c.dung_duoc ? 'Tải riêng một lần. Mạng đứt thì app tự nối lại, tắt app rồi mở lại vẫn tải tiếp được. Chạy ngay trên máy bạn.' : 'Phần này chỉ có cho Windows và Linux 64-bit.'), c.loi && el('p', { class: 'loi-khoi', role: 'alert' }, c.loi),
       dang && el('div', { class: 'cc-tai' }, el('p', { role: 'status' }, 'Đang tải'), el('div', { class: 'thanh' }, el('i')), nut('Tạm dừng', goi('dung'), { kieu: 'can-mang' })),
-      el('ul', {}, c.phan.map((p) => el('li', { class: p.xong ? '' : 'nhe' }, ic(p.xong ? 'v' : 'xuat'), el('div', { class: 'cc-ten' }, el('b', {}, p.ten), el('small', { class: 'mo' }, p.ta)), p.xong ? el('span', {}, 'Đã có') : dang || !c.dung_duoc ? el('span', {}, nang(p.byte)) : nut(p.da_tai > 0 ? 'Tải tiếp' : 'Tải', goi('tai', [p.ma]), { kieu: 'can-mang', 'aria-label': `Tải ${p.ten}` })))),
-      thieu.length > 0 && !dang && c.dung_duoc && nut(`${c.da_tai > 0 ? 'Tải nốt' : 'Tải tất cả'}, ${nang(con)}`, goi('tai'), { kieu: 'chinh can-mang' })].filter(Boolean)); };
+      el('ul', {}, c.phan.map((p) => el('li', { class: p.xong ? '' : 'nhe' }, ic(p.xong ? 'v' : 'xuat'), el('div', { class: 'cc-ten' }, el('b', {}, p.ten), el('small', { class: 'mo' }, p.ta, !p.xong && p.chon_them && `. ${p.chon_them}`)), p.xong ? el('span', {}, 'Đã có') : dang || !c.dung_duoc ? el('span', {}, nang(p.byte)) : nut(p.da_tai > 0 ? 'Tải tiếp' : 'Tải', goi('tai', [p.ma]), { kieu: 'can-mang', 'aria-label': `Tải ${p.ten}` })))),
+      thieu.length > 0 && !dang && c.dung_duoc && nut(`${c.da_tai > 0 ? 'Tải nốt' : 'Tải các phần cần có'}, ${nang(con)}`, goi('tai'), { kieu: 'chinh can-mang' })].filter(Boolean)); };
   setTimeout(() => { hoi(); if (location.hash === '#cai-dat/cover') o.scrollIntoView({ block: 'start' }); }); return o;
 }
