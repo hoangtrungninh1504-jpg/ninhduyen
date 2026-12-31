@@ -47,7 +47,11 @@ class SaiDanY extends Error {}
 const docJson = (chu) => { try { const j = JSON.parse(chu.slice(chu.indexOf('{'), chu.lastIndexOf('}') + 1)); if (j && typeof j === 'object') return j; } catch { /* báo ngay dưới */ } throw new SaiDanY('Câu trả lời không phải một khối JSON đúng cú pháp.'); };
 const nhacCo = (v) => new Map([...(AM_SAN.nhac ?? []).map((x) => [x.ma, { ma: x.ma, ten: x.ten }]), ...Object.entries(v.am_thanh?.mon ?? {}).filter(([, x]) => x.loai === 'nhac' || (x.loai === 'tieng_dong' && x.dai > 8)).map(([ma, x]) => [ma, { ma, ten: x.ten, tep: x.tep, chon: x.chon }])]);
 const noiCo = (v) => new Map([...['rung', 'pho'].map((m) => [m, BOI_CANH[m]]), ...[...MAU.values()].filter((x) => x.nhom === 'boi_canh').map((x) => [x.ma, x.ten]), ...Object.values(v.rieng ?? {}).filter((x) => x.nhom === 'boi_canh').map((x) => [x.ma, x.ten])]);
+/** Buổi, mùa, không khí của một nơi, để chuyện đêm không bị đặt vào nơi ban ngày. */
+const tinhNoi = (v, m) => v.rieng?.[m]?.tinh ?? MAU.get(m)?.tinh ?? 'ban ngày, trời xanh nắng đẹp';
 const loaiNoi = (v, m) => v.rieng?.[m]?.loai ?? MAU.get(m)?.loai ?? m;
+/** Các dòng liệt kê mẫu trong hướng dẫn diễn viên, để dàn ý dùng đúng mã. */
+const dienVienCo = () => readFileSync(new URL('./DIEN_VIEN.md', import.meta.url), 'utf8').split('\n').filter((l) => /^\*\*(Người|Thú|Chim|Robot|Đồ vật)/.test(l)).join('\n');
 const vaoDuoc = (v) => NOI_THEO[v.chuyen_canh] ?? Object.keys(NOI);
 
 /** Một chương Claude trả về -> một chương dùng được, hoặc ném SaiDanY nói rõ sai chỗ nào. */
@@ -56,7 +60,8 @@ function docChuong(x, v, i) {
   const viec = gon(x.viec, 3000), noi = String(x.noi ?? ''), nv = (Array.isArray(x.nhan_vat) ? x.nhan_vat : []).map(String), co = new Set();
   if (!viec) throw new SaiDanY(`${o} thiếu "viec".`);
   if (!noiCo(v).has(noi)) throw new SaiDanY(`${o}: "noi" phải là một trong ${[...noiCo(v).keys()].join(', ')}.`);
-  if (!nv.length || nv.length > NHIEU_NHAT) throw new SaiDanY(`${o}: "nhan_vat" phải có từ 1 đến ${NHIEU_NHAT} mục.`);
+  const dien_vien = [...new Set((Array.isArray(x.dien_vien) ? x.dien_vien : []).map((m) => gon(m, 40)).filter(Boolean))].slice(0, 8);
+  if ((!nv.length && !dien_vien.length) || nv.length > NHIEU_NHAT) throw new SaiDanY(`${o}: phải có người diễn: "nhan_vat" tối đa ${NHIEU_NHAT} mục, hoặc "dien_vien" tối đa 8 mục.`);
   const nhan_vat = nv.map((m) => {
     const [cuoi, ten] = m.includes('+') ? m.split('+').map((y) => y.trim()) : [null, m.trim()];
     if (!(laNhanVat(ten, v, 'xe') || (!cuoi && laNhanVat(ten, v, 'thu'))) || (cuoi && !laNhanVat(cuoi, v, 'thu'))) throw new SaiDanY(`${o}: không có nhân vật "${m}". Dùng đúng mã trong danh sách; thú cưỡi xe viết "mã thú+mã xe".`);
@@ -64,7 +69,7 @@ function docChuong(x, v, i) {
     return cuoi ? { ten, cuoi } : { ten };
   });
   const vao = vaoDuoc(v).includes(x.vao) ? x.vao : v.chuyen_canh === 'cat' ? 'cat' : 'den';
-  return { ten: gon(x.ten, 80) || `Chương ${i + 1}`, dai: x.dai, noi, nhan_vat, viec, ket: gon(x.ket, 600), vao: i ? vao : 'cat', nhac: nhacCo(v).has(x.nhac) ? x.nhac : '', thoai: (Array.isArray(x.thoai) ? x.thoai : []).map(Number).filter((n) => Number.isInteger(n) && n >= 1 && n <= (v.loi_thoai?.length ?? 0)), mon: (Array.isArray(x.mon) ? x.mon : []).filter((m) => typeof m === 'string' && (Object.hasOwn(v.am_thanh?.mon ?? {}, m) || Object.hasOwn(v.tai_nguyen ?? {}, m))) };
+  return { ten: gon(x.ten, 80) || `Chương ${i + 1}`, dai: x.dai, noi, nhan_vat, ...(dien_vien.length ? { dien_vien } : {}), viec, ket: gon(x.ket, 600), vao: i ? vao : 'cat', nhac: nhacCo(v).has(x.nhac) ? x.nhac : '', thoai: (Array.isArray(x.thoai) ? x.thoai : []).map(Number).filter((n) => Number.isInteger(n) && n >= 1 && n <= (v.loi_thoai?.length ?? 0)), mon: (Array.isArray(x.mon) ? x.mon : []).filter((m) => typeof m === 'string' && (Object.hasOwn(v.am_thanh?.mon ?? {}, m) || Object.hasOwn(v.tai_nguyen ?? {}, m))) };
 }
 
 export function docDanY(chu, v, tong, truoc = 0) {
@@ -88,7 +93,7 @@ export function lapThieu(ds, v) {
 
 /* ── Lời nhắc ── */
 
-const dongChuong = (c, i, tu, v, dayDu) => `${i + 1}. "${c.ten}", ${gio(tu)} đến ${gio(tu + c.dai)}${dayDu ? `, ở ${noiCo(v).get(c.noi) ?? c.noi}${c.nhan_vat.length ? `, có ${c.nhan_vat.map((n) => (n.cuoi ? `${tenCua(n.cuoi, v)} trên ${tenCua(n.ten, v)}` : tenCua(n.ten, v))).join(', ')}` : ''}: ${c.viec}${c.ket ? ` Kết: ${c.ket}` : ''}${c.lan_sua?.length ? ` Sau đó đã sửa: ${c.lan_sua.join('; ')}.` : ''}${c.canh ? ` Mã cảnh đang có:\n${c.canh}\n` : ''}` : ''}`;
+const dongChuong = (c, i, tu, v, dayDu) => `${i + 1}. "${c.ten}", ${gio(tu)} đến ${gio(tu + c.dai)}${dayDu ? `, ở ${noiCo(v).get(c.noi) ?? c.noi}${c.nhan_vat.length ? `, có ${c.nhan_vat.map((n) => (n.cuoi ? `${tenCua(n.cuoi, v)} trên ${tenCua(n.ten, v)}` : tenCua(n.ten, v))).join(', ')}` : ''}${c.dien_vien?.length ? `, diễn viên có tay chân: ${c.dien_vien.join(', ')}` : ''}: ${c.viec}${c.ket ? ` Kết: ${c.ket}` : ''}${c.lan_sua?.length ? ` Sau đó đã sửa: ${c.lan_sua.join('; ')}.` : ''}${c.canh ? ` Mã cảnh đang có:\n${c.canh}\n` : ''}` : ''}`;
 /** Sửa một chương mà không có bản tả mới thì ghi lại yêu cầu, để lần sau Claude hiểu đúng phim đang có. */
 const ghiSua = (c, yc, luc = '') => { c.lan_sua = [...(c.lan_sua ?? []), gon(luc + yc, 400)].slice(-5); };
 const batDau = (ds) => { let t = 0; return ds.map((c) => { const x = t; t += c.dai; return x; }); };
@@ -107,7 +112,11 @@ Nhân vật riêng của người dùng, câu chuyện gọi tên thì bắt bu�
 ${r.map((x) => `- '${x.ma}': ${x.ten}${x.tinh ? `, ${x.tinh}` : ''} (${x.loai === 'thu' ? 'thú trên xe bánh lớn' : 'xe biết nói'})`).join('\n')}` : ''}
 Thú có thể cưỡi xe biết nói: viết "mã thú+mã xe".`}
 
-NƠI CHỐN: ${[...noiCo(v)].filter(([m]) => an(m) || v.boi_canh === m || v.boi_canh_them?.includes(m)).map(([m, t]) => `'${m}' (${t})`).join(', ')}.${noi}
+DIỄN VIÊN CÓ TAY CHÂN, ghi mã vào "dien_vien", chỉ khi câu chuyện cần người, thú đi bằng chân, robot, đồ vật biết đi
+${dienVienCo()}
+
+NƠI CHỐN: ${[...noiCo(v)].filter(([m]) => an(m) || v.boi_canh === m || v.boi_canh_them?.includes(m)).map(([m, t]) => `\n- '${m}': ${t}, ${tinhNoi(v, m)}`).join('')}${noi}
+Mỗi nơi chỉ có đúng buổi, mùa ghi ở trên và giữ nguyên suốt chương. Chọn "noi" theo buổi, mùa, thời tiết của câu chuyện: chuyện ban đêm thì mọi chương ban đêm phải ở nơi ban đêm. Máy chưa vẽ được mưa rơi, chỉ có tiếng mưa: chuyện có mưa thì chọn nơi ban đêm hoặc u ám nhất, để mưa qua tiếng, qua nét mặt, đừng viết việc hay lời thoại đòi nhìn thấy hạt mưa.
 
 NHẠC: ${v.am_thanh?.tu_dong || [...nhac.values()].some((x) => x.tep) ? 'mỗi chương ghi mã bản nhạc hợp tâm trạng, hoặc "" khi nên im' : 'người dùng không bật tiếng tự động, nên để "" trừ khi câu chuyện xin nhạc'}. Hai chương liền nhau cùng mã thì nhạc chạy tiếp không đứt, nên giữ một bản qua vài chương, chỉ đổi khi tâm trạng đổi. Mã: ${[...nhac.values()].map((x) => `'${x.ma}' (${x.ten}${x.tep ? ', của người dùng' : ''}${x.chon ? ', người dùng tự tay chọn' : ''})`).join(', ')}.${chinh.length ? ` ${chinh.map((x) => `'${x.ma}'`).join(', ')} do người dùng tự tay chọn nên phải là nhạc chính, dùng cho mọi chương có nhạc; chỉ chen bản khác khi câu chuyện nói rõ.` : ''}${mon.length ? `
 
@@ -117,10 +126,10 @@ LỜI THOẠI NGƯỜI DÙNG VIẾT, mỗi câu ghi số của nó vào "thoai" 
 ${v.loi_thoai.map((t, i) => `${i + 1}. ${t.ai ? tenCua(t.ai, v) : 'Nhân vật phù hợp'}: ${t.loi ? `"${t.loi}"` : '(giọng thu sẵn)'}`).join('\n')}` : ''}`;
 }
 const CACH = (v) => `MÁY LÀM PHIM NÀY LÀM ĐƯỢC GÌ
-Phim hoạt hình 3D trên đường: nhân vật là thú lái xe và xe biết nói. Chúng chạy, dừng, phanh, vượt, rượt đuổi, nhảy dốc, đổi làn, quay sang nhìn nhau, nói chuyện, đủ nét mặt. Không ai xuống xe đi bộ, không vào trong nhà. Mỗi chương là một cảnh tại một nơi, một nhân vật có thể vắng mặt ở vài chương.
+Phim hoạt hình 3D trên đường: có hai loại nhân vật. "nhan_vat" là thú lái xe và xe biết nói: chạy, dừng, phanh, vượt, rượt đuổi, nhảy dốc, đổi làn, quay sang nhìn nhau, nói chuyện, đủ nét mặt; không xuống xe đi bộ. "dien_vien" là người, thú, robot, đồ vật có tay chân: đi, chạy, nhảy múa, hát, ôm, bắt tay, cầm đồ, nói chuyện. Không vào trong nhà. Mỗi chương là một cảnh tại một nơi, một nhân vật có thể vắng mặt ở vài chương.
 
 MỖI CHƯƠNG LÀ MỘT KHỐI
-{"ten": tên ngắn, "dai": số giây chẵn từ ${NGAN} đến ${CANH_DAI}, nên 15 đến 28, "noi": mã nơi, "nhan_vat": [mã, tối đa ${NHIEU_NHAT}], "viec": 2 đến 5 câu kể đủ việc xảy ra theo thứ tự, ai làm gì, cảm xúc, lời thoại chính viết đúng từng chữ trong ngoặc kép, "ket": hình ảnh và tư thế cuối cùng của chương, "vao": cách nối từ chương trước sang chương này, "nhac": mã nhạc hoặc "", "thoai": [số câu thoại], "mon": [mã món]}
+{"ten": tên ngắn, "dai": số giây chẵn từ ${NGAN} đến ${CANH_DAI}, nên 15 đến 28, "noi": mã nơi, "nhan_vat": [mã, tối đa ${NHIEU_NHAT}, để trống được nếu chỉ có diễn viên], "dien_vien": [mã, tối đa 8, để trống nếu không cần], "viec": 2 đến 5 câu kể đủ việc xảy ra theo thứ tự, ai làm gì, cảm xúc, lời thoại chính viết đúng từng chữ trong ngoặc kép, "ket": hình ảnh và tư thế cuối cùng của chương, "vao": cách nối từ chương trước sang chương này, "nhac": mã nhạc hoặc "", "thoai": [số câu thoại], "mon": [mã món]}
 "vao" chọn một trong: ${vaoDuoc(v).map((k) => `"${k}" (${NOI[k]})`).join(', ')}. Việc chạy liền thì "cat"; đổi nơi, qua thời gian thì kiểu khác. Người dùng tả cách chuyển cảnh thì theo họ.
 
 NGUYÊN TẮC
@@ -221,7 +230,8 @@ ${sau ? `Chương này phải kết đúng ở: ${c.ket || 'chỗ để chương
 Không gọi p.chuyen ở giây 0${tr ? '' : ' trừ khi muốn mở phim bằng hiệu ứng'}${sau ? ` và ở giây ${c.dai}` : ''}: chỗ nối các chương do app lo.
 Nhạc: ${c.nhac ? `app đã đặt "${nhac.get(c.nhac)?.ten}" chạy liền qua các chương, đừng gọi p.nhac` : 'chương này không có nhạc nền, đừng gọi p.nhac'}.
 Đường ở mỗi chương lại tính từ đầu, dài 595 mét: chọn s và toc_do sao cho cả chương vẫn nằm trong 5 đến 595. Không cần nối số mét với chương trước.
-Phần <cau_chuyen> bên dưới là việc của riêng chương này.
+${c.dien_vien?.length ? `Diễn viên của chương này: ${c.dien_vien.join(', ')}. Đọc app/DIEN_VIEN.md rồi gọi p.dien_vien đúng các mã đó, giữ quần áo, màu sắc y như chương trước.${c.nhan_vat.length ? '' : ' Không thêm xe hay thú lái xe.'}
+` : ''}Phần <cau_chuyen> bên dưới là việc của riêng chương này.
 `;
 }
 
