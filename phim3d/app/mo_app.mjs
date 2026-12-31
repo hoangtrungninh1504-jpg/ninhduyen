@@ -4,7 +4,7 @@ import { spawn } from 'node:child_process';
 import { closeSync, mkdirSync, openSync, readFileSync, realpathSync, renameSync, statSync, writeSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { fileURLToPath, pathToFileURL } from 'node:url';
+import { fileURLToPath } from 'node:url';
 
 const APP = path.dirname(fileURLToPath(import.meta.url)), PHIM3D = path.dirname(APP);
 const that = (f) => { try { return realpathSync.native(f); } catch { return path.resolve(f); } };
@@ -33,4 +33,7 @@ async function mo() {
   return 2;
 }
 
-if (process.argv[1] && import.meta.url === pathToFileURL(that(process.argv[1])).href) process.exit(await mo());
+/** Tệp này được chạy thẳng, không phải được nhập. So đường dẫn thật ở cả hai phía: thư mục có thể là liên kết hoặc tên ngắn kiểu RUNNER~1. */
+export const chayThang = (url) => !!process.argv[1] && that(fileURLToPath(url)) === that(process.argv[1]);
+
+if (chayThang(import.meta.url)) process.exit(await mo());

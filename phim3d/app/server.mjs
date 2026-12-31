@@ -1,15 +1,15 @@
 // Máy chủ của app: chỉ nghe trên máy này, không gửi dữ liệu đi đâu.
 import http from 'node:http';
 import { createHash } from 'node:crypto';
-import { createReadStream, existsSync, readFileSync, realpathSync, statSync } from 'node:fs';
+import { createReadStream, existsSync, readFileSync, statSync } from 'node:fs';
 import path from 'node:path';
-import { pathToFileURL } from 'node:url';
 import { APP, PHIM3D, caiDat, datKieuVe, kiemTra, mayNhanh, moCuaSoClaude } from './moi_truong.mjs';
 import { BOI_CANH, CHAT_LUONG, DAI, MODEL, NHIEU_NHAT, SaiYeuCau, THU, XE } from './kho.mjs';
 import { HangDoi } from './viec.mjs';
 import { BANG, Xuong } from './tu_tao.mjs';
 import { TINH_THEM, TroApp, congDaDung, deHieu } from './tro_app.mjs';
 import { canhVang, dongCuaSo, moCuaSo } from './cua_so.mjs';
+import { chayThang } from './mo_app.mjs';
 
 const CONG = 4173, SO_CONG = 20;
 const DAU = createHash('sha256').update(PHIM3D).digest('hex').slice(0, 16); // nhận ra chính app này đang mở sẵn
@@ -152,7 +152,7 @@ const dangTatTuXa = async (cong) => (await hoiTuXa(`http://127.0.0.1:${cong}`))?
 /** Báo cho mo_app.mjs đang chờ ở cửa sổ đen. */
 const baoMo = (x) => new Promise((r) => { if (process.connected) process.send(x, () => { if (process.connected) process.disconnect(); r(); }); else r(); });
 
-if (process.argv[1] && import.meta.url === pathToFileURL(realpathSync(process.argv[1])).href) {
+if (chayThang(import.meta.url)) {
   // Dò app đang mở sẵn trước khi đọc hàng đợi, để hai cửa sổ không cùng làm một việc.
   // Bản đang chạy ẩn có thể ở cổng khác cổng đầu (lúc nó mở, cổng đầu bận), nên hỏi cổng nó ghi lại trước.
   const tim = async () => {

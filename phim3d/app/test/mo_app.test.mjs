@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { EventEmitter } from 'node:events';
 import { createHash } from 'node:crypto';
-import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, symlinkSync, writeFileSync } from 'node:fs';
 import * as fsp from 'node:fs/promises';
 import http from 'node:http';
 import { tmpdir } from 'node:os';
@@ -42,6 +42,11 @@ test('bat: đủ tệp chữ, có dấu, không gọi gì đáng ngờ, mọi nh
 test('cửa sổ cài và đăng nhập Claude mở bằng start, mọi phần trong ngoặc kép', async () => {
   const { lenhCuaSo } = await import('../moi_truong.mjs'); assert.deepEqual(lenhCuaSo('Cài', ['C:\\a & b\\p.exe', '-Command', 'irm x | iex']), ['/d', '/s', '/c', '"start "Cài" "C:\\a & b\\p.exe" "-Command" "irm x | iex""']);
   assert.doesNotMatch(readFileSync(path.join(T, '..', 'moi_truong.mjs'), 'utf8'), /ExecutionPolicy/);
+});
+
+test('mở qua thư mục liên kết vẫn chạy', () => {
+  const lk = path.join(GOC, 'lien ket'); symlinkSync(PHIM3D, lk, 'junction'); const r = spawnSync(process.execPath, [path.join(lk, 'app', 'mo_app.mjs')], { env: { ...process.env, NTV_MOI_TRUONG: path.join(GOC, 'tep2', 'x') , NTV_KHONG_MO: '1', NTV_DU_AN: path.join(PHIM3D, 'app', 'server.mjs', 'x') }, encoding: 'utf8', timeout: 20000 }); rmSync(lk);
+  assert.equal(r.status, 1, 'máy chủ phải chạy tới chỗ hỏng cố ý'); assert.match(r.stdout, /dừng ngay khi mở/);
 });
 
 test('mở từ thư mục tạm thì nhận ra', () => {
