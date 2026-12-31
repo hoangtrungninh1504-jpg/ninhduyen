@@ -34,8 +34,8 @@ test('làm tiếp phim cũ đã viết xong cảnh thì không tự thêm hiệu
 });
 
 test('tài liệu cho Claude khớp với mã', () => {
-  const hd = doc('app', 'HUONG_DAN_CLAUDE.md'), m = doc('nguon', 'hieu_ung.py'), muc = hd.slice(hd.indexOf('## 11.')), ham = new Set([...`${m}${doc('nguon', 'phim.py')}`.matchAll(/^ {4}def ([a-z]\w*)\(/gm)].map((x) => x[1]));
-  const goi = [...muc.matchAll(/\b(?:p|nv|a)\.(\w+)\(/g)].map((x) => x[1]); assert.ok(goi.length > 15); for (const g of goi) assert.ok(ham.has(g), g);
+  const muc = ['HUONG_DAN_CLAUDE.md', 'TRA_CUU.md', 'DAO_DIEN.md'].map((f) => doc('app', f)).join('\n'), m = doc('nguon', 'hieu_ung.py'), ham = new Set([...['hieu_ung.py', 'phim.py', 'may_quay.py'].map((f) => doc('nguon', f)).join('\n').matchAll(/^ {4}def ([a-z]\w*)\(/gm)].map((x) => x[1]));
+  const goi = [...muc.matchAll(/\b(?:p|nv|a|ho|x)\.(\w+)\(/g)].map((x) => x[1]); assert.ok(goi.length > 15); for (const g of goi) assert.ok(ham.has(g), g);
   const cac = (ten) => [...new RegExp(`^${ten} = \\((.*)\\)$`, 'm').exec(m)[1].matchAll(/'(\w+)'/g)].map((x) => x[1]);
   for (const t of [...cac('NO_TAI_CHO'), ...cac('QUANH_MAY'), ...cac('MAN_HINH')]) assert.match(muc, new RegExp(`\\b${t}\\b`), t);
   assert.ok(!/—/.test(muc));

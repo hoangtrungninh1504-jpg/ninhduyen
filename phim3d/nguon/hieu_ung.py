@@ -540,7 +540,7 @@ class CuaPhim:
                 if a is not None: su.append((w['t'] if w and not w.get('chung') else a, 'len_doc', n, 0.))
                 if b is not None: su.append((b, 'roi_doc', n, 0.))
                 if x is not None: su.append((x, 'dap_dat', n, .7+.35*d.vz**2/2/d.G))
-                if a is not None and any(v['v'] < .55*d.v*float(s._nhip(np.array([f/24]))[0]) for f, v in enumerate(n.vet[1:s.so_khung+1]) if v['khong'] > .9 and a <= f/24 and (x is None or f/24 < x)): _bao_loi(s, f'{n.ten} chậm lại giữa lúc đang bay qua dốc ở giây {a:.1f}, trông như treo trên không: giữ tốc độ tới khi đáp')
+                if a is not None and any(v['v'] < .55*d.v*float(s._nhip(np.array([f/24, f/24+.15])).min()) for f, v in enumerate(n.vet[1:s.so_khung+1]) if v['khong'] > .9 and a <= f/24 and (x is None or f/24 < x)): _bao_loi(s, f'{n.ten} chậm lại giữa lúc đang bay qua dốc ở giây {a:.1f}, trông như treo trên không: giữ tốc độ tới khi đáp')
         for v in s._viec_hu:
             if v['ten'] in ('no', 'rung_may', 'loe_sang', 'nuoc'): su.append((v['t'], v['ten'], v['tai'] if v['tai'] in s.nv else None, {'no': 1.3, 'rung_may': 1., 'nuoc': .2}.get(v['ten'], 0.)*v['to']))
         su.sort(key=lambda x: x[0])
