@@ -8,6 +8,20 @@ const MA_APP = /^20\d{12}[0-9a-f]{6}$/; // mã do app đặt; thư mục tên kh
 /** Phim có thật: mất điện có thể để lại tệp rỗng hoặc toàn byte 0. */
 const coDuLieu = (f) => { let h; try { const s = statSync(f), b = Buffer.alloc(12); if (!s.isFile()) return null; h = openSync(f, 'r'); readSync(h, b, 0, 12, 0); return b.some((x) => x) ? s : null; } catch { return null; } finally { if (h !== undefined) closeSync(h); } };
 
+/** Tệp mp4 bị cụt (mất điện, chép dở): khối cuối vượt quá cỡ tệp, hoặc thiếu mục lục. Tệp không phải mp4 thì không kết luận gì. */
+export function mp4Cut(f) {
+  let h; try {
+    const nang = statSync(f).size, b = Buffer.alloc(16); h = openSync(f, 'r'); let coMucLuc = false;
+    for (let o = 0; o < nang;) {
+      if (nang - o < 8) return o > 0; // vài byte lẻ ở đầu thì chưa phải mp4
+      const n = readSync(h, b, 0, 16, o), loai = b.toString('latin1', 4, 8); if (o === 0 && loai !== 'ftyp') return false;
+      let dai = b.readUInt32BE(0); if (dai === 0) return !coMucLuc && loai !== 'moov'; if (dai === 1) { if (n < 16) return true; dai = Number(b.readBigUInt64BE(8)); }
+      if (dai < 8 || o + dai > nang) return true; coMucLuc ||= loai === 'moov'; o += dai;
+    }
+    return nang > 0 && !coMucLuc;
+  } catch { return false; } finally { if (h !== undefined) closeSync(h); }
+}
+
 /** Độ dài cả tệp (giay), độ dài riêng phần hình (hinh) và cỡ hình của mp4; không đọc được thì bỏ trống. */
 export function docMp4(f) {
   const ra = {}; let h, nhip = 0;
