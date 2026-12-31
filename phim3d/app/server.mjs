@@ -6,7 +6,7 @@ import { createReadStream, existsSync, readFileSync, statSync } from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { APP, PHIM3D, caiDat, datKieuVe, kiemTra, mayNhanh, moCuaSoClaude } from './moi_truong.mjs';
-import { BOI_CANH, CHAT_LUONG, DAI, NHIEU_NHAT, SaiYeuCau, THU, XE } from './kho.mjs';
+import { BOI_CANH, CHAT_LUONG, DAI, MODEL, NHIEU_NHAT, SaiYeuCau, THU, XE } from './kho.mjs';
 import { HangDoi } from './viec.mjs';
 
 const CONG = 4173, SO_CONG = 20;
@@ -59,7 +59,7 @@ export function taoServer({ hang = new HangDoi(), xemMoiTruong = kiemTra, cai = 
         if (url === '/api/song') return json({ app: 'ntv-render-video-game', dau: DAU });
         if (url === '/api/kho') {
           const co = (o) => Object.entries(o).map(([ma, x]) => ({ ma, ...x, anh: existsSync(path.join(PHIM3D, 'anh', `${ma}.png`)) }));
-          return json({ thu: co(THU), xe: co(XE), boi_canh: BOI_CANH, chat_luong: CHAT_LUONG, dai: DAI, nhieu_nhat: NHIEU_NHAT });
+          return json({ thu: co(THU), xe: co(XE), boi_canh: BOI_CANH, chat_luong: CHAT_LUONG, model: MODEL, dai: DAI, nhieu_nhat: NHIEU_NHAT });
         }
         if (url === '/api/trang-thai') { if (!mt) kiem(); return json({ viec: hang.danhSach(), moi_truong: mt, dang_kiem: !!mtDang, cai: caiVao }); }
         if ((m = /^\/api\/viec\/([a-z0-9]{6,40})\/(kich-ban|phim|tai|bia)$/.exec(url))) {

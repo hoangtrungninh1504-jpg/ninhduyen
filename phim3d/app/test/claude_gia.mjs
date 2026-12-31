@@ -3,13 +3,15 @@ import { appendFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 const ts = process.argv.slice(2), ra = (x) => process.stdout.write(`${JSON.stringify(x)}\n`);
 if (ts.includes('--version')) { console.log('2.1.358 (Claude Code)'); process.exit(0); }
-if (ts.includes('--help')) { console.log('  --allowedTools, --allowed-tools <tools...>\n  --output-format <format>\n  --permission-mode <mode> "dontAsk"\n  --restricted  x\n  --strict-mcp-config\n  --tools <tools...>\n'); process.exit(0); }
+if (ts.includes('--help')) { console.log('  --allowedTools, --allowed-tools <tools...>\n  --output-format <format>\n  --permission-mode <mode> "dontAsk"\n  --restricted  x\n  --strict-mcp-config\n  --tools <tools...>\n  --model <model>\n'); process.exit(0); }
 if (ts[0] === 'auth') { console.log('{"loggedIn": true}'); process.exit(0); }
 let p = ''; for await (const c of process.stdin) p += c;
 const viec = /Mã việc: (\S+)/.exec(p)[1], phien = ts.includes('--resume') ? ts[ts.indexOf('--resume') + 1] : '11111111-2222-4333-8444-555555555555';
 appendFileSync(path.join(process.env.NTV_DU_AN, 'goi.jsonl'), `${JSON.stringify({ ts, p, cwd: process.cwd() })}\n`);
 if (p.includes('MAT_PHIEN') && ts.includes('--resume')) { ra({ type: 'result', subtype: 'error_during_execution', is_error: true, errors: ['No conversation found with session ID: x'] }); process.exit(1); }
-ra({ type: 'system', subtype: 'init', session_id: phien });
+const mo = ts.includes('--model') ? ts[ts.indexOf('--model') + 1] : null;
+ra({ type: 'system', subtype: 'init', session_id: phien, model: mo ? mo : 'claude-sonnet-9' });
+if (p.includes('KHONG_CO_MODEL') && mo) { ra({ type: 'result', subtype: 'success', is_error: true, result: 'There is an issue with the selected model. It may not exist or you may not have access to it.', session_id: phien }); process.exit(1); }
 if (p.includes('CHUA_DANG_NHAP')) { ra({ type: 'result', subtype: 'success', is_error: true, result: 'Not logged in · Please run /login', session_id: phien }); process.exit(1); }
 if (p.includes('LAM_LAU')) { ra({ type: 'assistant', message: { content: [{ type: 'tool_use', name: 'Bash', input: { command: 'node app/xem_thu.mjs x 1' } }] } }); await new Promise((r) => setTimeout(r, 60000)); }
 ra({ type: 'assistant', message: { content: [{ type: 'tool_use', name: 'Write', input: { file_path: `du_an/${viec}/canh.py` } }] } });
