@@ -34,6 +34,7 @@ class DienVien(NhanVat):
         kieu: di, chay, ron_ren, nhun_nhay, hung_dung, met. quay_mat=False: vẫn nhìn hướng cũ (đi lùi, đi ngang)."""
         dt = None
         if kieu == 'di' and self.ghep and self.t.r.get('goc_loai') == 'con_trung' and 'canh_T_2' in self.t.r['khop']: kieu = 'côn trùng bay'      # ong, bướm thì bay
+        if kieu == 'di' and self.ghep and self.t.r.get('goc_loai') == 'ech': kieu = '4 nhảy cóc'      # ếch, cóc nhảy chứ không bước
         if kieu not in DANG_DI:
             dt = self.tim_dt(kieu)
             if not (getattr(dt, 'lap', False) and math.hypot(*getattr(dt, 'di', (0, 0))[:2]) > .05): raise ValueError(f"'{kieu}' không phải kiểu đi. Có sẵn: {', '.join(DANG_DI)}, và các kiểu đi, chạy trong thư viện động tác như 'đi vui', 'đi buồn', 'chạy trốn'")
@@ -239,10 +240,13 @@ class DienVien(NhanVat):
             for k, (P_, w_) in dung_.items(): c0 = q.get(k); q[k] = (P_ if c0 is None else c0[0]*(1-w_[:, None])+P_*w_[:, None], np.maximum(w_, 0 if c0 is None else c0[1]), None if c0 is None else c0[2], None if c0 is None else c0[3])
             R = giai(X, K, n, q, dat)
             if X.kieu == 'bon_chan':      # chân trước với chưa tới đất: hạ cả thân xuống một chút
+                hut_ = lambda R_: np.max([R_.loi['hut_'+c.ten]*(dat[c.ten][2] > .9)*(R_.dung < .05) for c in X.chi.values() if c.ten.startswith('truoc') and c.ten in dat] or [np.zeros(n)], 0)
+                ha = hut_(R)
                 for _ in range(3):
-                    ha = np.max([R.loi['hut_'+c.ten]*(dat[c.ten][2] > .9)*(R.dung < .05) for c in X.chi.values() if c.ten.startswith('truoc') and c.ten in dat] or [np.zeros(n)], 0)
                     if ha.max() < .004: break
-                    K['hong'] = K['hong']-np.stack([0*ha, 0*ha, em_tran(ha, 3)*1.6/X.L], 1); R = giai(X, K, n, q, dat)
+                    K2 = {**K, 'hong': K['hong']-np.stack([0*ha, 0*ha, em_tran(np.minimum(ha, .12*X.L), 3)*1.6/X.L], 1)}; R2 = giai(X, K2, n, q, dat); ha2 = hut_(R2)
+                    if not np.isfinite(ha2).all() or ha2.max() > .9*ha.max(): break      # thân thấp sẵn (ếch, cóc): hạ thêm chỉ làm hỏng dáng
+                    K, R, ha = K2, R2, ha2
             if lan == 0: goc_tay = {c.ten: R.P[:, c.ban].copy() for c in X.chi.values()}
             if lan == 0 and dich: dich = dich_tay(X, R, M, {k: v.copy() for k, v in K.items()}); 
             d, sau = day_ra(X, R, {**{k: v[1] for k, v in dich.items()}, **{k: v[1] for k, v in dung_.items()}}); bao.setdefault('xuyen_truoc', sau); bao['xuyen'] = sau
