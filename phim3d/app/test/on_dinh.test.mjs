@@ -227,3 +227,11 @@ test('giữ máy thức: mở khi vẽ, thôi khi xong, tự thôi khi app chế
   const xem = async () => { const r = await hoi(path.join(process.env.SystemRoot, 'System32', 'powercfg.exe'), ['/requests']); return r.ma === 0 ? r.ra : null; }, truoc = await xem(); if (truoc === null) return t.diagnostic('POWERCFG: thiếu quyền quản trị, chưa hỏi được Windows');
   await giuThuc(() => cho(async () => /python/i.test(await xem()), 'Windows ghi nhận'), { python: py }); await cho(async () => !/python/i.test(await xem()), 'Windows thôi ghi nhận'); t.diagnostic('POWERCFG: Windows ghi nhận python giữ máy thức rồi thôi');
 });
+
+test('cài đặt: mọi bước không có phần trăm đều nói thường mất bao lâu; cùng chặng thì đồng hồ chạy tiếp, sang chặng mới thì đếm lại', async () => {
+  const { THUONG_MAT, gioBuoc } = await import('../moi_truong.mjs'), ma = readFileSync(new URL('../moi_truong.mjs', import.meta.url), 'utf8');
+  for (const [, b] of ma.matchAll(/bao\(\{ buoc: '([^']+)'/g)) assert.ok(THUONG_MAT[b] || ['Tìm Python 3.13', 'Xong'].includes(b), b);
+  const a = gioBuoc({ buoc: 'Mở thử bộ dựng hình', phan: null }, null, 1000); assert.deepEqual([a.tu, a.thuong], [1000, THUONG_MAT['Mở thử bộ dựng hình']]);
+  assert.equal(gioBuoc({ buoc: 'Mở thử bộ dựng hình', phan: null }, a, 9000).tu, 1000); assert.equal(gioBuoc({ buoc: 'Xong', phan: 1 }, a, 9000).tu, 9000);
+  const t = gioBuoc({ buoc: 'x', phan: .1 }, null, 1), g = gioBuoc({ buoc: 'x', chu: 'đang giải nén', phan: null }, gioBuoc({ buoc: 'x', phan: .9 }, t, 50), 70); assert.equal(g.tu, 70);
+});
