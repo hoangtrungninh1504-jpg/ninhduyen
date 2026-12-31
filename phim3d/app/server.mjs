@@ -5,7 +5,7 @@ import { pipeline } from 'node:stream';
 import { createHash } from 'node:crypto';
 import { createReadStream, existsSync, readFileSync, statSync } from 'node:fs';
 import path from 'node:path';
-import { APP, PHIM3D, caiDat, datKieuVe, kiemTra, mayNhanh, moCuaSoClaude } from './moi_truong.mjs';
+import { APP, PHIM3D, caiDat, datKieuVe, gioBuoc, kiemTra, mayNhanh, moCuaSoClaude } from './moi_truong.mjs';
 import { MAU } from './mau_san.mjs';
 import { AN, BOI_CANH, CHAT_LUONG, CHUYEN_CANH, DAI, HIEU_UNG, KIEU_QUAY, MODEL, NHIEU_BOI_CANH, NHIEU_NHAT, SaiYeuCau, THU, TI_LE, XE, amGoiTen } from './kho.mjs';
 import { layLogo, luuLogo, tepLogo, xoaLogo } from './hau_ky.mjs';
@@ -174,8 +174,8 @@ export function taoServer({ hang = new HangDoi(), xuong = new Xuong(), am = new 
       }
       if (url === '/api/cai-dat') {
         if (caiVao.chay) return json({ loi: 'Đang cài rồi' }, 409);
-        Object.assign(caiVao, { chay: true, loi: null, tien_do: { buoc: 'Bắt đầu', phan: null } });
-        cai((t) => { caiVao.tien_do = t; }, (t) => { srv.dangCai = t; }).catch((e) => { caiVao.loi = e.message; }).then(kiem).finally(() => { caiVao.chay = false; srv.dangCai = null; });
+        Object.assign(caiVao, { chay: true, loi: null, tien_do: gioBuoc({ buoc: 'Bắt đầu', phan: null }) });
+        cai((t) => { caiVao.tien_do = gioBuoc(t, caiVao.tien_do); }, (t) => { srv.dangCai = t; }).catch((e) => { caiVao.loi = e.message; }).then(kiem).finally(() => { caiVao.chay = false; srv.dangCai = null; });
         return json(null, 202);
       }
       if ((m = /^\/api\/viec\/([a-z0-9]{6,40})\/(huy|lam-lai|doi-ten|xoa|sua|ban-dep|ve|bia|hoan-thien)$/.exec(url))) {
