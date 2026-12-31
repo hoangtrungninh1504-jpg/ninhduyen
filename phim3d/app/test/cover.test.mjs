@@ -131,6 +131,14 @@ r = c._noi_doan(np.concatenate([g(110), im, g(110), im, g(200), im, g(110), im])
   const r = spawnSync(PY, ['-c', ma], { encoding: 'utf8' }); assert.deepEqual(r.stdout.split('\n').slice(0, 2).map((x) => x.trim()), ['2', '1'], r.stderr); assert.equal(r.stdout.split('\n')[2].trim(), '[(0, 38400), (57600, 73600)]', 'còn nhạc nền thì giữ mốc của bộ dò, không kéo dài theo tiếng nhạc'); assert.equal(r.stdout.split('\n')[3].trim(), '3 True', 'hai câu liền của một người rồi tới người khác: vẫn tách, không chồng nhau');
 });
 
+test('hai câu dính một khúc thì chẻ ở chỗ giọng lắng, một câu hay tiếng đệm thì để nguyên', can, () => {
+  const ma = `import sys, json, numpy as np; sys.path.insert(0, ${JSON.stringify(path.dirname(T))}); import cover_ai as c
+hz = 16000; g = lambda f, s: sum(np.sin(2*np.pi*f*k*np.arange(int(s*hz))/hz) for k in range(1, 8)).astype(np.float32)*.05; x = np.concatenate([g(200, 2), np.zeros(int(.3*hz), np.float32), g(110, 1.7)]); x += .01*np.random.default_rng(1).standard_normal(len(x)).astype(np.float32)
+v = json.loads(sys.stdin.read()); print(json.dumps([[[t, round(a, 2), round(b, 2)] for t, a, b in c._che_cau(x, 0., 4., y)] for y in v]))`;
+  const r = spawnSync(PY, ['-c', ma], { encoding: 'utf8', input: JSON.stringify(['Bác ơi, chờ cháu với! Từ từ thôi cháu nhé.', 'Từ từ thôi cháu nhé, đường còn dài', 'Ừ. Đi nào các bạn ơi!']), env: { ...process.env, PYTHONUTF8: '1' } }), y = JSON.parse(r.stdout || 'null'); assert.ok(y, r.stderr);
+  assert.deepEqual(y[0].map((c) => c[0]), ['Bác ơi, chờ cháu với!', 'Từ từ thôi cháu nhé.']); assert.ok(Math.abs(y[0][0][2] - 2) < .1 && Math.abs(y[0][1][1] - 2.3) < .1, JSON.stringify(y[0])); assert.deepEqual([y[1].length, y[2].length], [1, 1]);
+});
+
 test('chữ nghe được: bỏ nhãn tiếng động, vòng lặp giữ một lần, lặp thật thì giữ, câu bịa thì nhận ra', can, () => {
   const ma = `import sys, json; sys.path.insert(0, ${JSON.stringify(path.dirname(T))}); import cover_ai as c
 v = json.loads(sys.stdin.read()); print(json.dumps([c._gon_chu(x) for x in v] + [bool(c._bia(x)) for x in ('Hãy subscribe cho kênh Ghi', 'Thanks for watching!', 'Bạn xem kênh nào thế?', 'Cứu tớ với, cáo đuổi kìa! Cảm ơn các bạn đã xem tớ biểu diễn nhé')]))`, vong = 'Từ từ thôi cháu nhé, đường còn dài lắm';
