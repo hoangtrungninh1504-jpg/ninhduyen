@@ -9,6 +9,9 @@ const ngu = (ms) => Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0,
 
 const xuongDia = (h) => { try { fsyncSync(h); } catch (e) { if (['ENOSPC', 'EIO'].includes(e.code)) throw e; } }; // vài ổ mạng không có fsync
 
+/** Ổ đầy thì báo bằng lời, lỗi khác giữ nguyên. */
+export const loiDia = (e) => (e?.code === 'ENOSPC' ? Object.assign(new SaiYeuCau('Ổ đĩa đã đầy nên không ghi được. Dọn bớt chỗ trống rồi thử lại.'), { hetDia: true }) : e);
+
 /** Chờ các tệp vừa ghi nằm hẳn trên đĩa. Gọi trước khi viec.json ghi là đã xong, kẻo mất điện thì còn mỗi tệp rỗng. */
 export function chac(...ds) {
   for (const f of ds) { let h; try { h = openSync(f, 'r+'); } catch { continue; } try { xuongDia(h); } finally { closeSync(h); } }
@@ -20,7 +23,7 @@ function ghiTam(f, chu) {
     h = openSync(`${f}.tam`, 'w'); writeFileSync(h, chu);
     xuongDia(h);
   } catch (e) {
-    throw e.code === 'ENOSPC' ? Object.assign(new SaiYeuCau('Ổ đĩa đã đầy nên không ghi được. Dọn bớt chỗ trống rồi thử lại.'), { hetDia: true }) : e;
+    throw loiDia(e);
   } finally { if (h !== undefined) closeSync(h); }
 }
 

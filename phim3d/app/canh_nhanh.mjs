@@ -31,7 +31,7 @@ export function khoaCanh(canh, dai, cao = 1080, rong = Math.round((cao * 16) / 9
   const h = createHash('sha256').update(`2|${dai}|${rong}x${cao}|`), d = path.dirname(canh);
   // Cảnh không tả máy quay thì app tự dựng theo kiểu quay của phim, nên kiểu quay cũng quyết định hình.
   try { h.update(`${JSON.parse(readFileSync(path.join(d, 'viec.json'), 'utf8')).kieu_quay ?? ''}|`); } catch { /* cảnh nằm ngoài thư mục phim */ }
-  for (const f of [canh, ...readdirSync(d).filter((f) => /^(giong_\d+\.wav|tu_tao\.json|am_thanh\.json|am_[a-z0-9]{6}\.wav|tai_nguyen\.json|dv_[a-z0-9]{6}\.npz|ha_[a-z0-9]{6}\.png)$/.test(f)).sort().map((f) => path.join(d, f)), ...tepMaDung()]) h.update(`${path.basename(f)}\0`).update(readFileSync(f));
+  for (const f of [canh, ...readdirSync(d).filter((f) => /^(giong_\d+\.wav|tu_tao\.json|hieu_ung\.json|am_thanh\.json|am_[a-z0-9]{6}\.wav|tai_nguyen\.json|dv_[a-z0-9]{6}\.npz|ha_[a-z0-9]{6}\.png)$/.test(f)).sort().map((f) => path.join(d, f)), ...tepMaDung()]) h.update(`${path.basename(f)}\0`).update(readFileSync(f));
   if (existsSync(path.join(d, 'am_thanh.json'))) h.update(dauGiong());
   return h.digest('hex').slice(0, 24);
 }

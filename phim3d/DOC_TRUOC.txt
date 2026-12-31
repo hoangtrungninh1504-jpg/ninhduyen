@@ -48,6 +48,10 @@ Gõ một câu mô tả, app dựng thành video hoạt hình 3D trên máy củ
    - Đánh dấu "Cho tôi xem bảng phân cảnh trước khi vẽ" để coi mỗi cú máy
      một ảnh, sửa riêng cú chưa ưng, rồi mới vẽ cả phim.
    - Ảnh bìa: mở phim, dừng ở chỗ đẹp, bấm "Lấy khung này làm ảnh bìa".
+   - Ô "Hiệu ứng": Nhẹ, Vừa hoặc Rực rỡ, để phim nhiều hay ít khói
+     bụi, lửa, chữ nảy. Vừa là hợp phần lớn phim.
+   - Chưa ưng thì bấm "Sửa cảnh này" và viết điều cần đổi.
+   - Ưng rồi mới bấm "Xuất 1080p" (hoặc 2K, 4K), vì bản đẹp lâu hơn nhiều.
 
 
 4. KHO TÀI NGUYÊN: THÊM, TẠO, XÓA

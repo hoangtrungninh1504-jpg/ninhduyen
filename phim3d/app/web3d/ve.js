@@ -445,6 +445,7 @@ async function nap(url = '/', header = {}) {
   for (const c of [...s.ct.values(), s.ctTroi, s.ctAO, s.ctMo, s.ctGhep]) kiemCT(c);
   dungKhoi(s); for (const { p, u } of s.ct.values()) if (u.uKV !== undefined) { gl.useProgram(p); gl.uniform4fv(u.uKVg, s.kv.g); gl.uniform3fv(u.uKVz, s.kv.z); gl.uniform3fv(u.uTroiE, s.lut.troi); gl.uniform3fv(u.uDoi, s.lut.doi); }
   for (const b of s.vat) delete b.M; for (const o of kq) { delete o.vlDinh; delete o.P; delete o.them; delete o.cs; }
+  s.hu = null; if (J.hieu_ung && window.NTVHieuUng) try { s.hu = NTVHieuUng.nap({ gl, s, F, tk, tex2D, dungCT, kiemCT, VS: VS_PHU.replace('UZ', '0.'), NHE, Loi }); } catch (e) { if (gl.isContextLost()) throw e; boHieuUng(s, e); }
   const e = gl.getError(); if (e) throw new Loi(e === gl.OUT_OF_MEMORY ? 'Card đồ họa hết bộ nhớ khi nạp cảnh.' : `Lỗi WebGL ${e} khi nạp cảnh.`);
   s.vaoRong = gl.createVertexArray(); Object.assign(tk, { nap_ms: Math.round(performance.now() - t0), boTo: s.ct.size + 4, vatTinh: nT, vatDong: dong.length, dinh: nd, tamGiacLuoi: nc / 3, khung: s.N });
   return thong_tin();
@@ -574,16 +575,19 @@ function ve(i) {
   for (let k = chinh.length - 1; k >= 0; k--) { const d = chinh[k]; for (const g of d.l.doan) if (g.loai === 'kinh') { dat(g.ct); dungVao(d.l.vao); gl.bindBuffer(gl.ARRAY_BUFFER, s.bInst); datBD(g.ct, d.ts); veDoan(d, g.dau, g.so); } }
   gl.disable(gl.BLEND); gl.depthMask(true); gl.disable(gl.DEPTH_TEST); dungVao(s.vaoRong);
   // giải MSAA, tối khe, ghép
-  gl.bindFramebuffer(gl.READ_FRAMEBUFFER, s.fMS); gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, s.fGiai); gl.blitFramebuffer(0, 0, s.w, s.h, 0, 0, s.w, s.h, gl.COLOR_BUFFER_BIT, gl.NEAREST); if (s.coAO) gl.blitFramebuffer(0, 0, s.w, s.h, 0, 0, s.w, s.h, gl.DEPTH_BUFFER_BIT, gl.NEAREST);
+  gl.bindFramebuffer(gl.READ_FRAMEBUFFER, s.fMS); gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, s.fGiai); gl.blitFramebuffer(0, 0, s.w, s.h, 0, 0, s.w, s.h, gl.COLOR_BUFFER_BIT, gl.NEAREST); if (s.coAO || s.hu) gl.blitFramebuffer(0, 0, s.w, s.h, 0, 0, s.w, s.h, gl.DEPTH_BUFFER_BIT, gl.NEAREST);
   gl.invalidateFramebuffer(gl.READ_FRAMEBUFFER, [gl.COLOR_ATTACHMENT0, gl.DEPTH_ATTACHMENT]);
   const gan = (u, t) => { gl.activeTexture(gl.TEXTURE0 + u); gl.bindTexture(gl.TEXTURE_2D, t); }; gan(U.mau, s.tMau); gan(U.sau, s.tSau);
   if (s.coAO) { gl.viewport(0, 0, s.w2, s.h2); gan(U.ao, null); gl.bindFramebuffer(gl.FRAMEBUFFER, s.fAO); gl.useProgram(s.ctAO.p); gl.uniform4f(s.ctAO.u.uCh, tx, ty, A_, B_); gl.uniform2f(s.ctAO.u.uCo, s.w, s.h); gl.drawArrays(gl.TRIANGLES, 0, 3); gan(U.ao, s.tAO1); gl.bindFramebuffer(gl.FRAMEBUFFER, s.fAO2); gl.useProgram(s.ctMo.p); gl.drawArrays(gl.TRIANGLES, 0, 3); }
-  gan(U.ao, s.tAO2); gl.viewport(0, 0, s.w, s.h); gl.bindFramebuffer(gl.FRAMEBUFFER, s.fRa); gl.useProgram(s.ctGhep.p); gl.uniform1f(s.ctGhep.u.uCoAO, s.coAO ? 1 : 0); gl.drawArrays(gl.TRIANGLES, 0, 3); gan(U.mau, null); gan(U.sau, null); gl.bindVertexArray(null);
-  if (!s.kiem) { s.kiem = true; const e = gl.getError(); if (e) { if (s.coAO) { s.coAO = false; console.warn('Tắt tối khe vì lỗi WebGL', e); for (const b of s.bong) b.khoa = ''; s.kiem = false; return ve(i); } throw new Loi(`Lỗi WebGL ${e} khi vẽ khung đầu.`); } }
+  gan(U.ao, s.tAO2); gl.viewport(0, 0, s.w, s.h); gl.bindFramebuffer(gl.FRAMEBUFFER, s.fRa); gl.useProgram(s.ctGhep.p); gl.uniform1f(s.ctGhep.u.uCoAO, s.coAO ? 1 : 0); gl.drawArrays(gl.TRIANGLES, 0, 3); gan(U.mau, null); gan(U.sau, null);
+  if (s.hu) { const [a, b] = s.hu.ve(i, { VP, P, R, T, B, tx, ty, A: A_, B_ }); lenh += a; tg += b; } gl.bindVertexArray(null);
+  if (!s.kiem) { s.kiem = true; const e = gl.getError(); if (e) { if (s.coAO) { s.coAO = false; console.warn('Tắt tối khe vì lỗi WebGL', e); for (const b of s.bong) b.khoa = ''; s.kiem = false; return ve(i); } if (s.hu) { boHieuUng(s, `lỗi WebGL ${e}`); for (const b of s.bong) b.khoa = ''; s.kiem = false; return ve(i); } throw new Loi(`Lỗi WebGL ${e} khi vẽ khung đầu.`); } }
   tk.lenhVe = lenh; tk.tamGiacVe = Math.round(tg); tk.tongTG = (tk.tongTG || 0) + tg; tk.tongTGBong = (tk.tongTGBong || 0) + tk.tamGiacBong; tk.tangVeLai = (tk.tangVeLai || 0) + veTinh; tk.soVe = (tk.soVe || 0) + 1; tk.cpuVe = (tk.cpuVe || 0) + performance.now() - c0;
 }
 /** Vẽ khung i lên canvas (hàm đồng bộ, để xem thử). */
 function veLen(i) { ve(i); const { w, h } = S; gl.bindFramebuffer(gl.READ_FRAMEBUFFER, S.fRa); gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, null); gl.blitFramebuffer(0, 0, w, h, 0, 0, w, h, gl.COLOR_BUFFER_BIT, gl.NEAREST); }
+/** Card không chạy được phần hiệu ứng: vẽ phim không hiệu ứng còn hơn hỏng cả phim. */
+function boHieuUng(s, e) { s.hu = null; tk.matHieuUng = String(e?.message || e).slice(0, 300); console.warn('Bỏ hiệu ứng:', tk.matHieuUng); while (gl.getError() && !gl.isContextLost()); }
 function thong_tin() { return { ...tk, boNhoMB: Math.round(tk.boNho / 1048576), cpuMoiKhung: tk.soVe ? +(tk.cpuVe / tk.soVe).toFixed(2) : null, tamGiacTB: tk.soVe ? Math.round(tk.tongTG / tk.soVe) : null, tamGiacBongTB: tk.soVe ? Math.round(tk.tongTGBong / tk.soVe) : null, rong: S?.w, cao: S?.h, msaa: S?.msaa, ao: S?.coAO }; }
 function anh(i) { veLen(i); return cv.toDataURL('image/png'); }
 

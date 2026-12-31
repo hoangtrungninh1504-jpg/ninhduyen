@@ -71,7 +71,8 @@ def giat_minh(n): return sorted(t for (_, k), (_, _, d) in n.nut.items() if k ==
 
 def doi_toc(n):
     """[(giây bắt đầu, 'phanh' | 'vot')]"""
-    m = sorted(dict(n.moc_toc).items()); return [(a, 'phanh' if vb < va else 'vot') for (a, va), (b, vb) in zip(m, m[1:]) if abs(vb-va)/max(b-a, .05) > 3.5]
+    m = sorted(dict(n.moc_toc).items()); hd = [(w['t'], {'phanh': 'phanh', 'tang_toc': 'vot'}[w['loai']]) for w in n.viec_hd if w['loai'] in ('phanh', 'tang_toc')]
+    return [x for x in hd if x[0] not in dict(m)]+[(a, 'phanh' if vb < va else 'vot') for (a, va), (b, vb) in zip(m, m[1:]) if abs(vb-va)/max(b-a, .05) > 3.5]
 
 
 def ti_le():
@@ -673,7 +674,7 @@ def than(nv, xe=False):
 
 
 def vet(p, nv):
-    k = (tuple(nv.moc_toc), tuple(nv.moc_lan), p.so_khung, nv.s0)
+    k = (tuple(nv.moc_toc), tuple(nv.moc_lan), p.so_khung, nv.s0, tuple(p._cham), str([(w['loai'], w['t']) for w in nv.viec_hd]))
     if getattr(nv, '_vet', (None,))[0] != k: nv._vet = k, Vet(p, nv)
     return nv._vet[1]
 
@@ -734,8 +735,10 @@ class MayQuay:
         for c in s._cu_may:
             if c.o not in hien or hien[c.o] > s.so_khung: continue      # bị cú khác đè lên cùng giây, hoặc nằm ngoài phim
             c.giai(); d = c.o.data
+            v = np.abs(vet(s, c.nv)[c.F][2]); w = np.linalg.norm(np.gradient(c.r['C'], axis=0), axis=1)*FPS if len(c.F) > 1 else v
+            s._tt_may[c.o.name] = dict(nv=c.nv, theo=bool(np.median(w) > .5*np.median(v)), tieu_cu=float(np.mean(c.r['lens'])), tu=c.F[0]/FPS, den=(c.F[-1]+1)/FPS, cu=True, nhac=.75 if (c.co or (CO_CUOI.get(c.kieu),))[-1] in GAN else .42)
             for f in c.F:
-                c.dat(f/FPS); s._khoa(c.o, int(f)); d.keyframe_insert('lens', frame=int(f)+1); d.dof.keyframe_insert('focus_distance', frame=int(f)+1); d.dof.keyframe_insert('aperture_fstop', frame=int(f)+1)
+                c.dat(f/FPS); s._khoa(c.o, int(f)); s._ong[c.o.name, int(f)], s._net[c.o.name, int(f)] = float(d.lens), float(d.dof.focus_distance); d.keyframe_insert('lens', frame=int(f)+1); d.dof.keyframe_insert('focus_distance', frame=int(f)+1); d.dof.keyframe_insert('aperture_fstop', frame=int(f)+1)
             c.o['net'] = 1
             for l in c.loi: _bao(l)
 
@@ -781,7 +784,7 @@ def _chia_nhip(p, pc, tu, den):
     sk = []
     for n in p.nv:
         sk += [(a, k, n) for a, k in doi_toc(n)]; m = sorted(dict(n.moc_lan).items()); sk += [(a, 'lan', n) for (a, x), (_, y) in zip(m, m[1:]) if abs(y-x) > 1]
-        sk += [(t, 'giat', n) for t in giat_minh(n)]
+        sk += [(t, 'giat', n) for t in giat_minh(n)]+[(w['t'], 'lan', n) for w in n.viec_hd if w['loai'] in ('nhay', 'truot', 'xoay')]
     sk.sort(key=lambda e: e[0]); uu = sorted(sk, key=lambda e: e[1] != 'giat'); doan = []; x = tu; vong = 0
 
     def chay(a, b, sau_loi=None):

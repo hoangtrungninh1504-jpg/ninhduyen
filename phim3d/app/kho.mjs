@@ -48,6 +48,12 @@ export const KIEU_QUAY = {
   hai_nhanh: { ten: 'Hài nhanh', nhac: 'cú 1 đến 2,5 giây, phóng nhanh vào mặt đúng lúc bất ngờ, xen cú phản ứng ngắn, giữ yên một nhịp trước câu chốt. Hợp nhất: zoom_nhanh, lia_nhanh, nghieng, ngang_mat, chong_mat' },
   tro_chuyen: { ten: 'Trò chuyện', nhac: 'mở bằng cú hai nhân vật, rồi mặt người nói xen mặt người nghe, máy gần như đứng yên khi đang nói. Hợp nhất: hai_nguoi, qua_vai, ngang_mat, day_vao, doi_net' },
 };
+/** Mức hiệu ứng của máy vẽ (nguon/hieu_ung.py). 'tat' chỉ dành cho phim cũ làm từ trước khi có hiệu ứng. */
+export const HIEU_UNG = {
+  nhe: { ten: 'Nhẹ', ta: 'ít khói bụi, ít nhòe; chỉ 1 hoặc 2 pha hành động, không quá 1 chữ lớn' },
+  vua: { ten: 'Vừa', ta: 'cân bằng, theo đúng công thức dàn dựng ở mục 11' },
+  ruc_ro: { ten: 'Rực rỡ', ta: 'nhiều khói lửa, màu mạnh; mỗi cú máy nên có một pha hành động hoặc hiệu ứng' },
+};
 /** Model viết cảnh, khóa là mã model truyền cho --model. Có bản mới thì thêm một dòng ở đây; mac_dinh thì không truyền --model. */
 export const MODEL = {
   tu_dong: { ten: 'Tự động', nhom: '', ta: 'Cảnh ngắn dùng Sonnet 5.6; phim từ 12 giây, nhiều nhân vật hoặc nhiều chi tiết dùng Opus 5.6.' },
@@ -251,6 +257,7 @@ export function docYeuCau(d) {
   if (!prompt) throw new SaiYeuCau('Hãy viết vài dòng kể cảnh phim bạn muốn.');
   if (typeof d.boi_canh !== 'string' || !(Object.hasOwn(BOI_CANH, d.boi_canh) || rieng(d.boi_canh, 'boi_canh'))) throw new SaiYeuCau('Bối cảnh không hợp lệ.');
   if (!Object.hasOwn(CHAT_LUONG, d.chat_luong)) throw new SaiYeuCau('Chất lượng không hợp lệ.');
+  const hieu_ung = d.hieu_ung ?? 'vua'; if (typeof hieu_ung !== 'string' || !Object.hasOwn(HIEU_UNG, hieu_ung)) throw new SaiYeuCau('Mức hiệu ứng không hợp lệ.');
   const model = docModel(d.model), dai = Number(d.dai);
   if (!Number.isInteger(dai) || dai < DAI.min || dai > DAI.max) throw new SaiYeuCau(`Độ dài phải từ ${DAI.min} đến ${DAI.max} giây.`);
   const ti_le = d.ti_le ?? 'ngang', kieu_quay = d.kieu_quay ?? 'tu_dong';
@@ -284,7 +291,7 @@ export function docYeuCau(d) {
   }
   const am_thanh = docAm(d.am_thanh, prompt);
   const tai_nguyen = docTn(d.tai_nguyen, prompt);
-  return { yc: { prompt, boi_canh: d.boi_canh, chat_luong: d.chat_luong, ti_le, kieu_quay, phu_de: d.phu_de !== false, duyet: d.duyet === true, model, dai, nhan_vat, loi_thoai, ...(am_thanh ? { am_thanh } : {}), ...(tai_nguyen ? { tai_nguyen } : {}), ...(Object.keys(r).length ? { rieng: r } : {}) }, giong };
+  return { yc: { prompt, boi_canh: d.boi_canh, chat_luong: d.chat_luong, hieu_ung, ti_le, kieu_quay, phu_de: d.phu_de !== false, duyet: d.duyet === true, model, dai, nhan_vat, loi_thoai, ...(am_thanh ? { am_thanh } : {}), ...(tai_nguyen ? { tai_nguyen } : {}), ...(Object.keys(r).length ? { rieng: r } : {}) }, giong };
 }
 
 export const tieuDe = (s) => { const c = chu(s, 400).replace(/\s+/g, ' '); return c.length > 70 ? `${c.slice(0, 70).replace(/\s\S*$/, '')}…` : c; };
@@ -356,6 +363,7 @@ ${nhacQuay(v)}
 Bối cảnh: ${v.boi_canh === 'tu_chon' ? `${nen.length === 1 ? `dùng '${nen[0]}' (${BOI_CANH[nen[0]]}), vì người dùng đã ẩn bối cảnh kia; chỉ dùng bối cảnh kia khi câu chuyện gọi đích danh` : "bạn tự chọn 'rung' hoặc 'pho' cho hợp câu chuyện"}${bcRieng.length ? `; nhưng nếu câu chuyện diễn ra ở ${bcRieng.map((c) => `"${c.ten}" thì bắt buộc dùng '${c.ma}'`).join(', ở ')}` : ''}` : `'${v.boi_canh}' (${bc ? bc.ten : BOI_CANH[v.boi_canh]})`}
 Nhân vật: ${nv.length ? `đúng những nhân vật sau\n${nv.join('\n')}` : `bạn tự chọn từ kho, từ 1 đến ${Math.max(3, nvRieng.length)} nhân vật${nvRieng.length ? '. Món riêng bên dưới được câu chuyện gọi đích danh thì bắt buộc dùng đúng mã của nó, không thay bằng nhân vật có sẵn' : ''}`}${an.length ? `
 Nhân vật người dùng đã ẩn, không tự chọn, chỉ dùng khi câu chuyện gọi đích danh hoặc cảnh hiện tại đã có: ${an.map((m) => `'${m}' (${tenCua(m)})`).join(', ')}` : ''}
+Hiệu ứng: người dùng chọn mức "${(HIEU_UNG[v.hieu_ung] ?? HIEU_UNG.vua).ten}" (${(HIEU_UNG[v.hieu_ung] ?? HIEU_UNG.vua).ta})
 Lời thoại: ${thoai.length ? `giữ nguyên từng chữ\n${thoai.join('\n')}` : 'người dùng không nhập riêng, theo câu chuyện bên dưới'}${mon.length ? `
 Món riêng do người dùng tự tạo, hợp lệ dù không có trong tài liệu. Món chưa được nêu ở mục Bối cảnh, Nhân vật thì chỉ dùng khi cảnh hiện tại đã có nó hoặc người dùng thật sự nói tới nó, không phải trùng một từ thường:\n${mon.join('\n')}` : ''}
 ${nhacAm(v)}

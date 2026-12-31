@@ -31,7 +31,7 @@ def tao():
 - Chỉ viết `canh.py`. Không sửa `nguon/` và `app/`. Không gọi `p.xuat()`, `p.anh()`, `p.hoan_tat()`: app làm việc đó.
 - Không dùng tên hàm, tên nhân vật hay tham số không có trong tài liệu này.
 - Mỗi cảnh một bối cảnh, 24 hình mỗi giây. Tiếng động, nhạc, giọng đọc: mục 10.
-- Mẫu chạy được nằm trong `app/mau/`: `ruot_duoi_rung.py`, `tro_chuyen_pho.py`, `cuoi_xe_noi.py`, `can_canh_noi.py`, `nhieu_goc_may.py` (hành động, tám kiểu máy khác nhau), `co_am_thanh.py` (có tiếng động, nhạc, âm tự tạo). Đọc mẫu gần ý người dùng nhất rồi sửa theo.
+- Mẫu chạy được nằm trong `app/mau/`: `ruot_duoi_rung.py`, `tro_chuyen_pho.py`, `cuoi_xe_noi.py`, `can_canh_noi.py`, `hanh_dong_pho.py` (15 giây nhiều hành động), `dua_xe_tet.py` (mẫu hay nhất cho phim 15 giây; mã `nv_`, `bc_` trong đó chỉ là ví dụ, thay bằng mã được giao hoặc nhân vật có sẵn), `nhieu_goc_may.py` (hành động, tám kiểu máy khác nhau), `co_am_thanh.py` (có tiếng động, nhạc, âm tự tạo). Đọc mẫu gần ý người dùng nhất rồi sửa theo.
 
 ## 2. Phong cách
 
@@ -222,6 +222,7 @@ Chỉ dùng khi người dùng tả góc mà bảng trên không có. Trộn đ�
 |---|---|---|---|---|
 | Toàn thân chéo trước | xe thú (cao 4 m) | `(4.2, -8.2, 2.1)` | `(0, -.6, 1.9)` | 32 |
 | Cận mặt | xe thú | `(2.2, -7.2, 2.5)` | `(0, -1.2, 2.4)` | 40 |
+| Cận mặt | `te` (sừng to giữa mặt) | `(.6, -8.2, 2.2)` | `(0, -1, 2.3)` | 36 |
 | Toàn thân chéo trước | `dom_dom`, `gio` (thấp) | `(2.6, -5, 1.3)` | `(0, 0, .8)` | 32 |
 | Mặt xe nhỏ | `lam_lam` | `(1.4, -5.8, 1.3)` | `(0, -.8, 1.05)` | 35 |
 | Mặt xe lớn | `bac_buyt`, `cuu_hoa`, `ben_ut` | `(-1.8, -9, 1.9)` | `(0, -2.5, 1.5)` | 35 |
@@ -254,6 +255,8 @@ Trừ dòng cuối, các góc này nhìn theo chiều chạy nên thấy **lưng
 - Mặt luôn quay về máy khi đang nói. Không quay từ sau lưng xe khi có lời thoại.
 - **Xe đi trước có thể chắn máy.** Máy ở `y=-8` nằm trước xe 8 m; nếu xe kia ở cách 10 đến 13 m cùng làn, đuôi nó có thể lọt vào ống kính. Giữ x của `lech` từ 4 trở lên, hoặc quay qua phía làn trống.
 
+**Phim từ 6 giây trở lên phải có pha hành động và hiệu ứng: đọc mục 10 trước khi viết.** Phim chỉ có xe chạy đều và nói chuyện trông rất đơn sơ.
+
 ## 7. Từ ý tưởng mơ hồ tới kịch bản
 
 Người dùng thường chỉ nói "làm phim hổ đuổi nhau vui vui". Không hỏi lại được: tự chọn rồi kể lại lựa chọn trong một câu.
@@ -265,7 +268,7 @@ Người dùng thường chỉ nói "làm phim hổ đuổi nhau vui vui". Khôn
 |---|---|---|
 | Mở | thấy ai, ở đâu, chuyện gì | `bay`, `cau_xuong`, `sat_banh` |
 | Đẩy | nhân vật kia phản ứng, đáp lời | `day_vao`, `ngang_mat`, `qua_vai` |
-| Bất ngờ | đổi làn, bứt tốc, giật mình | `ne_xe`, `zoom_nhanh`, `vut_qua` |
+| Bất ngờ | một pha hành động ở mục 11 | `ne_xe`, `zoom_nhanh`, `vut_qua` |
 | Kết | mặt cười, câu chốt, giữ 0,8 giây sau câu cuối | `day_vao`, `keo_ra` |
 
 3. Mỗi nhịp có một thay đổi cảm xúc. Cảm xúc đổi **trước** lời nói 0,2 đến 0,4 giây.
@@ -284,15 +287,16 @@ Nói thật trong một câu, làm ngay bản gần nhất. Không tự dựng m
 |---|---|
 | người, con vật khác | thú hoặc xe có tính cách gần nhất |
 | nhân vật của phim, game, đồ chơi | nhân vật gốc của ta, nói rõ (mục 2) |
-| biển, tuyết, vũ trụ, ban đêm, mưa | trảng nắng ở rừng (`s` khoảng 170) hoặc phố; nói bối cảnh này chưa có hình. Người dùng xin tiếng mưa, tiếng sóng thì vẫn thêm được |
-| cháy nổ, đâm xe, bay, lật | suýt đâm: phanh gấp, nảy `nhun`, mặt `so` |
-| cầm đồ vật, đi bộ, bắt tay | kể bằng lời thoại và ánh mắt; đồ vật có mã trong lời nhắc thì chở trên xe được |
+| tuyết, ban đêm, hoàng hôn, sa mạc, xứ kẹo | có mã `bc_...` được giao thì dùng ngay; chưa có thì quay ở rừng hoặc phố và nhắc người dùng tạo ở mục Tự tạo, Bối cảnh |
+| biển, vũ trụ, mưa | trảng nắng ở rừng (`s` khoảng 170) hoặc phố; nói bối cảnh này chưa có |
+| đâm xe, lật xe, cháy thật | nổ kiểu hoạt hình (`'no'`), phanh cháy lốp, nhảy dốc, giật mình; xe không hỏng, không ai đau |
+| cầm đồ vật, đi bộ | kể bằng lời thoại và ánh mắt; bắt tay thì dùng `cham_ve` |
 | đồ vật tự lăn, bay, biến hình | đồ vật chỉ đứng yên hoặc đi theo xe |
 | chạy ngược chiều, lùi, quay đầu, rẽ ở ngã tư | rượt cùng chiều, vượt, đứng yên; lời thoại nói chỗ rẽ |
 | phụ đề, logo, màn mở đầu, màn kết | app tự ghép theo lựa chọn của người dùng trên màn hình; phụ đề lấy đúng chữ trong `noi()` |
-| chữ khác trên màn hình | chưa có; người dùng ghép sau |
 | lồng tiếng | bật Giọng đọc trong app, hoặc đưa file tiếng để dùng `noi_theo_tieng` |
 | bài hát, giọng người có thật, nhạc phim nổi tiếng | nhạc app tự soạn cùng không khí, giọng nhân vật của app, nói rõ một câu |
+| chữ khác trên màn hình | dùng `p.chu` ở mục 11 |
 | bạo lực, dọa trẻ em, xúc phạm | từ chối nhẹ nhàng, gợi ý bản vui |
 
 ## 9. Kiểm tra trước khi giao
@@ -316,6 +320,7 @@ Và đọc lại mã:
 - [ ] Các xe giữ khoảng cách an toàn ở mọi mốc
 - [ ] Có đủ từng âm người dùng xin, đúng giây việc đó xảy ra, không thừa âm nào (mục 10)
 - [ ] Không có nhân vật, thương hiệu của người khác
+- [ ] Đủ pha hành động, hiệu ứng theo mục 10, chữ không che mặt người đang nói
 
 Hình sai thì đổi `kieu`, `co`, `goc` của `p.quay`; với `may_theo` thì sửa `lech` trước, `tieu_cu` sau. Sửa tối đa ba vòng rồi giao bản tốt nhất, nói thật chỗ chưa ưng.
 
@@ -386,3 +391,64 @@ Va đập = một lớp ồn rất ngắn cộng `chuong` hoặc `sin` trầm c�
 - Không đặt tiếng to trùng lúc đang nói: đặt trước câu hoặc ngay sau câu.
 - Một bản nhạc, một tiếng nền cho cả phim. Kết vui thì `ta_da` hoặc `nhac_chien_thang`, không dùng cả hai.
 - Bạn không nghe được phim: báo người dùng đã đặt tiếng gì, ở lúc nào, để họ tự nghe.
+
+## 11. Pha hành động và hiệu ứng
+
+App **tự thêm** sẵn, không cần gọi: bụi và khói xả theo tốc độ, bụi lúc rời dốc và lúc đáp, xe bị hất nghiêng khi `no` ở sát, khói lốp khi phanh gấp, nhòe chuyển động, hào quang nắng, quầng sáng, màu tươi, nền mờ khi cận mặt (`tieu_cu` từ 36), lá, cánh hoa, tuyết hoặc đom đóm bay tùy bối cảnh, dấu chấm than, mồ hôi khi đổi nét mặt sang `ngac_nhien`, `so`, `gian`, `ngu`. Mức nhiều ít do người dùng chọn trong app, bạn không đặt được.
+
+### Pha hành động của nhân vật
+Giây `t` là giây của phim. Lấy đà, nhún, khói, vệt bánh, rung máy đi kèm sẵn. Gọi trước hay sau lệnh máy quay đều được.
+
+| Lệnh | Hình | Chú ý |
+|---|---|---|
+| `nv.tang_toc(t, dai=1.6, them=8)` | ghì xuống, chồm đầu, phụt lửa vọt đi | chạy thêm khoảng `them x dai` mét: chừa chỗ phía trước |
+| `nv.phanh(t, trong=.8, con=0)` | cháy lốp, chúi mũi, bật lại | sau đó tốc độ là `con`; đi tiếp bằng `nv.toc` |
+| `nv.truot(t, 'trai', dai=1.3)` | trượt đuôi, mũi quay về phía đó | hai bên trống ít nhất 1 m; đẹp nhất ở cua hoặc khi đổi làn |
+| `nv.nhay(t, cao=1.2)` | lên con dốc app tự đặt, bay, đáp rung đất | cần tốc độ từ 6, đẹp ở 12 đến 15. **Trả về giây chạm đất**: `xuong = te.nhay(3.6, cao=1.6); p.chu(xuong, 'RẦM!')`. Chậm hơn hoặc `doc=False`: nhảy tại chỗ |
+| `nv.xoay(t, vong=1, trong=.9)` | quay tít rồi hoa mắt | xe bên cạnh cách 4 m trở lên |
+| `nv.giat_minh(t)` | nảy lên, mắt tròn, dấu chấm than | thay cho `cam_xuc` ở giây đó |
+| `nv.lac_lu(t, den, nhip=120)` | nhún nhảy theo nhạc | cảnh ăn mừng, kết phim |
+| `a.cham_ve(b, t)` | hai xe cụng vè thay bắt tay | chạy song song, cùng `s`, hở dưới 4 m; gọi một lần |
+| `nv.bieu_tuong(t, 'tim')` | biểu tượng trên đầu | `tim sao cham_than cham_hoi mo_hoi bong_den not_nhac gian ngu` |
+
+### Hiệu ứng của phim
+| Lệnh | Dùng khi |
+|---|---|
+| `p.hieu_ung(t, ten, tai=nv, to=1, dai=None, lech=None)` | `no` nổ hoạt hình, `tia_lua`, `khoi`, `bui`, `nuoc` bắn, `lua`, `phao_giay`, `lap_lanh`. `tai` là nhân vật hoặc tọa độ. `lech=(x, y, z)` tính theo xe như `lech` của máy quay |
+| `p.hieu_ung(t, ten, dai=None)` không có `tai` | bay khắp cảnh: `la canh_hoa tuyet bong_bong dom_sang phao_giay` |
+| `p.hieu_ung(t, 'loe_sang')`, `'rung_may'`, `'vach_toc'` | lóe trắng, rung máy, vạch tốc độ |
+| `p.chu(t, 'BÙM!', kieu=None, cho=None, mau=None, dai=None, to=1)` | chữ nảy. `kieu`: `no` bật tung, `vut` lướt ngang, `ten` tên phim, `phu` chữ nhỏ ở dưới. `cho`: `giua tren duoi trai phai tren_trai tren_phai` hoặc `(x, y)` từ -1 đến 1. `mau`: `cam do xanh la hong tim trang`. `tai=nv`: bám trên đầu |
+| `p.cham_lai(t, dai=.8, toc=.35)` | quay chậm khoảnh khắc đắt nhất. Xe, khói chậm lại; lời nói và máy quay thì không |
+| `p.mau_sac(t, ten)` | đổi tông: `thuong ruc_ro am mat vui buon cang_thang mo_mong` |
+| `p.mo_nen(t, den, manh=1)` | mờ hậu cảnh ở cú máy theo nhân vật |
+
+### Công thức 15 giây hấp dẫn
+1. **Mở màn 0 đến 2 giây: có hành động ngay**, không mở bằng xe chạy đều. Nhảy dốc lao tới máy, bứt tốc, hoặc phanh cháy lốp trước ống kính. Tên phim (`kieu='ten'`) hiện cùng lúc.
+2. Chia 5 đến 7 cú máy, mỗi cú 1,5 đến 3 giây, **hai cú liền nhau phải khác hẳn cỡ cảnh hoặc phía quay**: xa rồi cận, trái rồi phải, thấp rồi cao, trước rồi sau. Mỗi cú nên có một `lech2` cho máy trượt, hoặc một pha hành động.
+3. Cứ 2 đến 3 giây một pha hành động, mỗi pha một kiểu. Hành động trước, câu nói ngay sau hoặc ngay trước, không đè lên nhau.
+4. **Cao trào ở khoảng giây 8 đến 10**: `giat_minh` + `'no'` + chữ + `cham_lai` cùng một chỗ.
+5. Kết 2 đến 3 giây: làm hòa, `cham_ve` hoặc `lac_lu`, pháo giấy, `tim`, mặt cười nhìn máy.
+
+Phim 6 đến 8 giây: mở màn có hành động, một cao trào, kết; bỏ phần còn lại. Dưới 5 giây: một pha hành động là đủ.
+
+### Mẹo dàn dựng đã thử, rất ăn hình
+- **Xe thú bay qua đầu máy quay:** `x.nhay(0, cao=2.3)` ở tốc độ 14, máy `may_dung` cùng làn, cách `s` lúc nhảy khoảng 10 m, cao 0,45 m, nhìn ngược về phía xe, tieu_cu 22, cú dài 1,3 giây. Xe thứ hai `nhay` sau 0,45 giây ở làn bên cạnh cho khỏi hụt. Tên phim đặt ở nửa trời trống, `cho=(.5, .6)`, từ giây 0,5.
+- **Xe nhỏ bay qua đầu máy** (`dom_dom`, `gio`, `lam_lam`): công thức trên làm xe bé tí. Đặt máy cách 6 đến 7 m, tieu_cu 28 đến 32, `cao=1.2`, cú chỉ 1 đến 1,2 giây.
+- **Bứt tốc, hai cú:** cú một ở trước mặt cho tới khi nói xong, `lech=(2, -9, .8), lech2=(1.9, -7.2, 2)`, tieu_cu 30; cú hai bắt đầu đúng lúc `tang_toc`, vòng từ hông ra đuôi thấy lửa, `lech=(7.6, -3.5, .8), lech2=(5.6, 8, 2.2)`, tieu_cu 24. x dưới 5 khi máy ở ngang hông là cắt mất bánh.
+- **Va chạm vui, máy lao vào rồi giật lùi:** `cham_ve` rồi 0,02 giây sau `'no'` đặt giữa hai xe bằng `lech` (`to=1.3`), `cham_lai(…, .6, .3)`, chữ trễ hơn nổ 0,12 giây. Hai cú máy nối nhau ở đúng lúc nổ: cú trước `lech=(6.8, -10.5, .8), lech2=(4.6, -7.4, .7)`, cú sau bắt đầu từ `(4.6, -7.4, .7)` lùi ra `(5.4, -15.5, 1.6)`. Chỉ đổi làn sau khi hết quay chậm. Hai xe thú cùng `xoay` cạnh nhau phải lệch dọc từ 5 m.
+- **Say xe sau khi xoay:** cứ 0,25 giây đảo dấu `nhin_x`, cứ 0,5 giây đảo dấu `nghieng` (0,17), thêm `ham=.35` và `bieu_tuong` `sao`.
+- **Xe nhỏ lách giữa hai xe lớn:** hai xe thú đứng ở làn -3 và 3, xe nhỏ ở làn 0; máy đi trước mũi xe nhỏ, sát đất: `lech=(.6, -4.4, .6), lech2=(-.6, -4.8, .7)`, tieu_cu 22, kèm `vach_toc`.
+- **Pháo giấy cuối phim:** bắn từ hai mép vào, `lech=(-4.6, -1, .3)` và `(4.6, -1, .3)`, để giữa hình trống cho mặt và chữ.
+- **Trước cao trào có một cú lặng** 1,5 giây: cận mặt một nhân vật nhỏ, không hành động.
+- Cú kết: nhân vật chính ở gần máy, hai bạn phía sau hai bên, chữ sát đáy.
+
+### Để khỏi rối mắt
+- Mỗi lúc chỉ một chữ lớn. Cả phim 15 giây: nhiều nhất 1 tên phim, 3 chữ hô, 1 lần `cham_lai`, 2 lần `no`, 1 thứ bay khắp cảnh.
+- Chữ: ghi góc bạn muốn, app tự dời hoặc thu nhỏ khi nó đè lên mặt nhân vật; hết chỗ mới in `CẢNH BÁO`. Chỉ dùng chữ, số, dấu câu; không dùng emoji (báo lỗi), muốn trái tim, ngôi sao thì gọi `bieu_tuong`.
+- Đừng chồng hai pha hành động của cùng một xe: chờ pha trước xong (thêm 0,5 giây). Riêng `tang_toc` rồi `nhay` thì được.
+- Lệnh `phanh`, `toc` chậm lại đặt lúc xe đang bay sẽ được dời tới lúc đáp. Gọi `cham_lai` trước `nhay` nếu muốn giây chạm đất tính đúng cả đoạn quay chậm.
+- Hai xe cùng làn đuổi nhau: chỉ xe trước cần gọi `nhay`, xe sau tới dốc tự bay theo.
+- `cham_lai` chỉ một lần, đúng khoảnh khắc nổ hoặc bay; đừng để lời nói rơi vào đoạn đó.
+- Muốn thấy lửa của `tang_toc` và khói của `truot`, đặt máy chéo sau hoặc bên hông: `lech=(4.5, 6, 1.8)`.
+- Đuổi nhau có `tang_toc` thì xe trước phải cách thêm `them x dai` mét, và máy quay đặt trước xe sau không được chui vào xe trước. App in `CẢNH BÁO` khi hai xe chạm nhau, quẹt dốc hoặc máy chui vào xe: phải sửa hết.
+- Cảnh trò chuyện, tình cảm: giảm hành động, dùng biểu tượng, `mo_nen`, `p.mau_sac(t, 'am')`.

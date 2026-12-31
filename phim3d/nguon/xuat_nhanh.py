@@ -34,6 +34,7 @@ Mọi màu trong json và bin là tuyến tính; ảnh PNG là sRGB.
   long [{luoi, dai:off f32 mỗi đỉnh (m), huong:off f32x3 mỗi đỉnh (tiếp tuyến mặt da), theo: chỉ số trong dong, lop, vat_lieu}]
       điểm lông ở mức s (0 gốc..1 ngọn): p + dai*(nor*(.62*s - .22*s*s) + huong*(.25*s + .6*s*s))
   den [{ma_tran:off N*16 (chiếu về -Z), manh:off N (W), mau, goc (rad, cả góc), mem}]   đèn pha rọi, chỉ có khi bật
+hieu_ung: hạt, chữ, số liệu màn hình; định dạng ở đầu nguon/hieu_ung.py. Vắng mặt khi tắt hiệu ứng.
 Mọi ma trận có định thức dương. Lưới có cả mặt hở (cỏ, chén mắt): nên vẽ hai mặt.
 """
 import json, math, os, struct, sys, time, zlib
@@ -42,6 +43,7 @@ import numpy as np
 import bpy
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import hieu_ung
 F32 = '<f4'
 
 
@@ -820,7 +822,9 @@ def xuat_canh(phim, thu_muc, rong, cao, bao=None):
                 dai, h = _lay(a.data, 'value', 1)[L.goc], _lay(o.data.attributes['huong_long'].data, 'vector', 3)[L.goc]
                 long.append(dict(luoi=j, dai=g.ghi(dai), huong=g.ghi(h), theo=len(D) - 1, lop=16, vat_lieu=X.them_vl('Long', nham=.55, loai='long')))
         J['den'] = [dict(ma_tran=ghi_mt(Ld[:, i]), manh=g.ghi(Le[:, i]), mau=[round(float(x), 4) for x in o.data.color], goc=round(o.data.spot_size, 4), mem=round(o.data.spot_blend, 3)) for i, o in enumerate(den) if Le[:, i].max() > 1e-3]
-        J.update(luoi=X.luoi, vat_lieu=X.vl, vat=vat, dong=D, long=long); nhip('nhan_vat'); do['mb'] = round(g.n / 1e6, 1)
+        J.update(luoi=X.luoi, vat_lieu=X.vl, vat=vat, dong=D, long=long); nhip('nhan_vat'); hu = hieu_ung.xuat(phim, g); nhip('hieu_ung')
+        if hu: J['hieu_ung'] = hu
+        do['mb'] = round(g.n / 1e6, 1)
     finally: tb.close()
     with open(os.path.join(thu_muc, 'canh.json'), 'w', encoding='utf-8') as f: json.dump(J, f, ensure_ascii=False, separators=(',', ':'), allow_nan=False)
     do.update(tong=round(time.time() - t0, 2), luoi=len(X.luoi), vat_lieu=len(X.vl), dong=len(D), dong_truoc_gop=len(dong)); bao(1.); return do
