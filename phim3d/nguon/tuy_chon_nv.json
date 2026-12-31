@@ -40,7 +40,7 @@
     {"ma": "mu", "ten": "Đội đầu", "nhom": "Phụ kiện", "kieu": "chon", "chon": [{"ma": "khong", "ten": "Không đội gì"}, {"ma": "luoi_trai", "ten": "Mũ lưỡi trai"}, {"ma": "cao", "ten": "Mũ ảo thuật"}, {"ma": "len", "ten": "Mũ len có quả bông"}, {"ma": "vuong_mien", "ten": "Vương miện"}, {"ma": "non_la", "ten": "Nón lá"}, {"ma": "bao_hiem", "ten": "Mũ bảo hiểm"}, {"ma": "no", "ten": "Nơ cài đầu"}, {"ma": "hoa", "ten": "Hoa cài đầu"}], "mac_dinh": "khong"},
     {"ma": "kinh", "ten": "Kính", "nhom": "Phụ kiện", "kieu": "chon", "chon": [{"ma": "khong", "ten": "Không đeo"}, {"ma": "tron", "ten": "Gọng tròn"}, {"ma": "ram", "ten": "Kính râm"}, {"ma": "phi_cong", "ten": "Kính phi công"}], "mac_dinh": "khong"},
     {"ma": "khan", "ten": "Đeo cổ", "nhom": "Phụ kiện", "kieu": "chon", "chon": [{"ma": "khong", "ten": "Không đeo"}, {"ma": "khan", "ten": "Khăn quàng bay"}, {"ma": "vong_hoa", "ten": "Vòng hoa"}, {"ma": "vong_co", "ten": "Vòng cổ đinh tán"}], "mac_dinh": "khong"},
-    {"ma": "mau_pk", "ten": "Màu phụ kiện", "nhom": "Phụ kiện", "kieu": "mau", "mac_dinh": "#e23b3b"},
+    {"ma": "mau_pk", "ten": "Màu phụ kiện", "nhom": "Phụ kiện", "kieu": "mau", "mac_dinh": "#e23b3b", "ta": "Dùng chung cho mũ, kính, khăn, nơ"},
     {"ma": "mau_pk2", "ten": "Màu phụ kiện thứ hai", "nhom": "Phụ kiện", "kieu": "mau", "mac_dinh": "#ffd23f"},
     {"ma": "gam", "ten": "Kiểu xe", "nhom": "Xe bánh lớn", "kieu": "chon", "chon": [{"ma": "ho", "ten": "Cản vuốt, ống xả chùm, vè ngọn lửa"}, {"ma": "soi", "ten": "Cản có dàn đèn, vè kẻ dọc"}, {"ma": "te", "ten": "Lưỡi ủi, ống khói đứng, vè kẻ chéo"}, {"ma": "sau", "ten": "Tời kéo có móc, vè đinh nhọn"}], "mac_dinh": "ho"},
     {"ma": "mau_xe", "ten": "Màu xe", "nhom": "Xe bánh lớn", "kieu": "mau", "mac_dinh": "#2f6fd6"},

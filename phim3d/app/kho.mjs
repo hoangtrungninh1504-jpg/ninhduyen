@@ -160,5 +160,6 @@ App vừa chạy ${tep} và gặp lỗi sau. Sửa tệp cho chạy được, r�
 ${loi.slice(0, 1500)}
 </loi>
 ` : ''}
-Xong thì trả lời người dùng bằng tiếng Việt, tối đa 4 câu, không nói về mã nguồn: cảnh diễn ra thế nào, và nếu có điều gì phải đổi so với yêu cầu thì nói rõ.`;
+Không cần liệt kê thư mục hay đọc mã của app.
+Xong thì trả lời người dùng bằng tiếng Việt, tối đa 4 câu, không nói về mã nguồn, ảnh xem thử hay cảnh báo: cảnh diễn ra thế nào, và nếu có điều gì phải đổi so với yêu cầu thì nói rõ.`;
 }

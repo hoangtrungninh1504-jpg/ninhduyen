@@ -168,7 +168,7 @@ vec4 chieu(Vl m, vec3 N, vec3 V){
 Vl docVl(){ int i=int(vM); vec4 a=texelFetch(uVL,ivec2(0,i),0),b=texelFetch(uVL,ivec2(1,i),0),c=texelFetch(uVL,ivec2(2,i),0);
   Vl m; int co=int(b.w); m.mau=(co&1)!=0?vC.rgb:a.rgb; m.mau=vT.w<0.?mix(vT.rgb,m.mau,vC.a):m.mau*vT.rgb;
   m.nham=a.w; m.kim=b.x; m.phu=b.y; m.px=b.z; m.che=(co&16)!=0?.5:vC.a; m.sang=((co&4)!=0?m.mau*c.w*((co&16)!=0?vC.a:1.):c.rgb)*((co&8)!=0?vT.w:1.); return m; }
-vec3 phapTuyen(vec3 V){ vec3 N=normalize(vN),g=cross(dFdx(vW),dFdy(vW)); if(vTinh>.5){ float d=dot(N,V); return (abs(d)>.15?d>0.:abs(N.z)>.5?N.z>0.:gl_FrontFacing)?N:-N; }    // cảnh tĩnh: đạo hàm ở viền tam giác sai làm sống đồi lấm tấm chấm đen
+vec3 phapTuyen(vec3 V){ vec3 N=normalize(vN),g=cross(dFdx(vW),dFdy(vW)); if(vTinh>.5){ float d=dot(N,V); if(abs(N.z)>.5){ vec3 T=N.z>0.?N:-N; float k=smoothstep(.05,.45,-dot(T,V)); return normalize(mix(T,-T,k)+V*1.4*k*(1.-k)); } return (abs(d)>.15?d>0.:abs(N.z)>.5?N.z>0.:gl_FrontFacing)?N:-N; }    // cảnh tĩnh: đạo hàm ở viền tam giác sai làm sống đồi lấm tấm chấm đen
   g*=dot(g,V)<0.?-1.:1.; return dot(N,g)<0.?-N:N; }
 `;
 function maFS(loai) {

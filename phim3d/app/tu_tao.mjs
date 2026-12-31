@@ -227,7 +227,7 @@ export function nhacGoiY(ct, ta, sua) {
 {"loai": "...", "ten": "tên tiếng Việt ngắn, vui, gốc", "tinh": "${ct.nhom === 'boi_canh' ? 'một câu tả nơi này' : 'tính cách, dưới 12 chữ'}", "gia_tri": {...}, "loi_nhan": "một câu cho người dùng, chỉ khi có điều họ xin mà bảng không làm được"}
 
 Quy tắc:
-- Phong cách game 3D tươi sáng, màu hài hòa, nhìn là nhận ra ngay. Điền mọi trường của loại đã chọn, chỉ dùng giá trị trong bảng.
+- Phong cách game 3D tươi sáng, màu hài hòa, nhìn là nhận ra ngay. Điền mọi trường của loại đã chọn, chỉ dùng giá trị trong bảng. Người dùng không xin phụ kiện thì chỉ thêm khi thật hợp, tối đa một món.
 - Chỉ tạo hình gốc. Nếu người dùng xin nhân vật, xe, thương hiệu hay địa danh có chủ (phim, game, đồ chơi), hãy làm một thiết kế khác hẳn về màu, chi tiết và tên, chỉ giữ ý chung như loài hay tính cách, và nói rõ trong loi_nhan.
 ${Object.entries(loai).map(([k, l]) => `\nLOẠI "${k}": ${l.ten}${l.ta ? `. ${l.ta}` : ''}\n${l.truong.map((t) => `- ${t.ma}: ${t.ten}, ${mo(t)}${t.ta ? `. ${t.ta}` : ''}`).join('\n')}`).join('\n')}
 ${sua ? `\nĐÂY LÀ LẦN SỬA. Giữ nguyên mọi giá trị người dùng không nhắc tới. Bản hiện tại:\n${JSON.stringify({ loai: ct.loai, ten: ct.ten, tinh: ct.tinh, gia_tri: ct.gia_tri })}\n` : ''}
