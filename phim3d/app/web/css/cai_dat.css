@@ -9,3 +9,5 @@
 @media(max-width:760px){.cu-o{flex-wrap:wrap}.cu-o .truong{flex-basis:100%}}
 .da-tat{min-height:100dvh;display:grid;place-content:center;justify-items:center;gap:10px;text-align:center;padding:24px}.da-tat img{background:#fff}
 .viec-can .nut:not(.chinh){background:var(--chim2)}
+/* công cụ Cover video */
+#cd-cover{scroll-margin-top:70px}.cd #cd-cover li{padding:8px 0}.cc-ten{flex:1;min-width:0}.cc-ten small{display:block;font-size:14px}.cc-tai{display:grid;gap:8px;justify-items:start;margin:10px 0}.cc-tai .thanh{width:100%}
