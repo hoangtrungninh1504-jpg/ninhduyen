@@ -130,6 +130,7 @@ def tron_lop(X, lop, t):
         i0, i1 = np.flatnonzero(g)[[0, -1]]; q = slice(i0, i1+1); tq, wq = t[q], w[q][:, None]; dt = l.dt; truot[q] = truot[q]*(1-w[q])+dt.truot*w[q]; can[q] = can[q]*(1-w[q])+dt.can*w[q]
         thay = lambda k, v: uoc_moc(X, k, v[1], v[2])
         for k in dt.duong:
+            if k[0] == '@' and k not in K: K[k] = np.zeros((T, 3))
             if l.chi and k.split('_')[0] not in l.chi and k not in l.chi: continue
             tre = TRE.get(k, 0)*dt.mem if dt.kieu != 'giat' else TRE.get(k, 0)*.3; v = dt.lay(k, l.nhip(tq-tre), thay)
             if l.to != 1 and k in ('hong', 'hong_x', 'lung', 'dau', 'bay', 'gian'): v = v*l.to
@@ -141,7 +142,7 @@ def tron_lop(X, lop, t):
         if not any(k.startswith('tay') for k in dt.duong): continue
         for ben in 'TP':      # lớp có tay mà không tả khuỷu, lòng bàn tay, ngón: về mặc định, khỏi dính của lớp trước
             if 'tay_'+ben in dt.duong:
-                for k in ('khuyu_', 'long_', 'gap_', 'ngon_'):
+                for k in ('khuyu_', 'long_', 'gap_', 'ngon_', 'huong_'):
                     if k+ben not in dt.duong: K[k+ben][q] = K[k+ben][q]*(1-wq)+A(MAC_DINH[k+ben], float)*wq
     return K, {k: {m: v for m, v in d.items() if v[0].max() > 1e-3} for k, d in M.items()}, truot, can
 

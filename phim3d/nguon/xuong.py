@@ -15,6 +15,8 @@ Các KÊNH tư thế (mỗi kênh là mảng (T, k)); đơn vị đo theo chính
   khuyu_T, khuyu_P   độ, dương là khuỷu nhấc lên, bè ra ngoài
   long_T, long_P (ngang, truoc, cao)   hướng lòng bàn tay nhìn về
   gap_T, gap_P (gap, lech)      độ: cổ tay gập về phía lòng, lệch về phía ngón cái
+  huong_T, huong_P (ngang, truoc, cao)  hướng các ngón tay chỉ; (0, 0, 0) là nối thẳng theo cẳng tay
+  '@tên_xương'  (cúi, nghiêng, xoay)   độ, xoay riêng một xương phụ (cánh, đuôi, vây...)
   ngon_T, ngon_P  (cái, trỏ, giữa, áp út, út, xòe)    0 duỗi, 1 nắm chặt
   chan_T, chan_P (ngang, truoc, cao)   bàn chân lệch khỏi chỗ đứng, tính bằng chiều dài chân; ngang dương là ra ngoài
   ban_T, ban_P   (kieng, xoay)  độ: dương là nhấc gót (đứng trên mũi), âm là nhấc mũi; xoay dương là mũi chân bè ra ngoài
@@ -141,7 +143,7 @@ class Dang:
 
 MAC_DINH = {      # đứng yên, tay buông
     'hong': (0, 0, 0), 'hong_x': (0, 0, 0), 'lung': (0, 0, 0), 'dau': (0, 0, 0), 'vai': (0, 0), 'dung': (0,), 'gian': (0,), 'bay': (0,), 'giu_dau': (.55,),
-    'tay_T': (.16, .06, -.96), 'khuyu_T': (0,), 'long_T': (-1, .15, 0), 'gap_T': (0, 0), 'ngon_T': (.25, .22, .28, .34, .4, .1),
+    'tay_T': (.16, .06, -.96), 'khuyu_T': (0,), 'long_T': (-1, .15, 0), 'gap_T': (0, 0), 'huong_T': (0, 0, 0), 'ngon_T': (.25, .22, .28, .34, .4, .1),
     'chan_T': (0, 0, 0), 'ban_T': (0, 0), 'goi_T': (0,), 'truoc_T': (0, 0, 0), 'ban_truoc_T': (0, 0),
     'duoi': (0, 0), 'tai': (0, 0), 'canh_T': (0, 0)}
 MAC_DINH.update({k[:-1]+'P': v for k, v in list(MAC_DINH.items()) if k.endswith('_T')})
@@ -188,7 +190,7 @@ def giai(X, K, T, dich=None, chan_dat=None):
     # 5. phần còn lại đi theo xương cha
     da = {v['hong'], *ds, *co, v['dau'], *(q for c in X.chi.values() for q in (c.vai, c.tren, c.duoi, c.xoan, c.ban, c.mui, *sum(c.ngon, [])) if q is not None)}
     for j in range(X.n):
-        if j not in da: R.dat(j, R.G[:, X.cha[j]])
+        if j not in da: q = K.get('@'+X.ten[j]); R.dat(j, R.G[:, X.cha[j]] if q is None else R.G[:, X.cha[j]] @ cnx(np.broadcast_to(q, (T, 3))))
     R.dung = dung; R.ban = ban; R.do_gian = k('gian')[:, 0]; return R
 
 
@@ -245,11 +247,12 @@ def _tay(X, R, c, k, T, dich, ban, dung):
     B, C, hut, be = hai_doan(a, C, c.d1, c.d2, be); R.loi['hut_'+c.ten] = hut
     G1 = khung(B-a, be) @ c.F1.T; G2 = khung(C-B, be) @ c.F2.T; R.G[:, c.tren] = G1; R.dat(c.duoi, G2); R.P[:, c.duoi] = B
     # bàn tay: ngón nối theo cẳng tay (hoặc hướng cho sẵn), lòng quay theo long_, xoắn chia dần lên cẳng tay
-    d = chuan(C-B); d = chuan(d if ngon_h is None else d*(1-.85*m)+ngon_h*.85*m); n = nhan(N, np.stack([c.ben*long_[:, 0], long_[:, 1], long_[:, 2]], 1)); g = np.radians(gap)
+    d = chuan(C-B); hg = k('huong_'+t); l = np.linalg.norm(hg, axis=1, keepdims=True); d = chuan(d*(1-np.clip(l, 0, 1))+nhan(N, hg*(c.ben, 1, 1))) if l.max() > 1e-3 else d; d = chuan(d if ngon_h is None else d*(1-.85*m)+ngon_h*.85*m); n = nhan(N, np.stack([c.ben*long_[:, 0], long_[:, 1], long_[:, 2]], 1)); g = np.radians(gap)
     n = n-d*(n*d).sum(1, keepdims=True); l = np.linalg.norm(n, axis=1, keepdims=True); phu = nhan(G2, np.broadcast_to(X.long0[t], (T, 3))); phu = phu-d*(phu*d).sum(1, keepdims=True); tin = muot(l/.35); n = chuan(chuan(phu)*(1-tin)+n/np.maximum(l, 1e-6)*tin)
     Fb = khung(d, n); F0 = khung(X.C[c.ban]-X.D[c.ban], X.long0[t]); Gb = Fb @ quanh(A((0, 0, 1.)), g[:, 0]) @ quanh(A((0, 1., 0)), c.ben*g[:, 1]) @ F0.T
     if ban is not None: Gb = tron_xoay(Gb, ban['G'], q)
     if c.xoan is not None: R.dat(c.xoan, _xoan(G2, Gb, C-B, .6)); R.dat(c.ban, Gb); R.P[:, c.ban] = C
+    elif ban is None: G2 = _xoan(G2, Gb, C-B, .45); R.dat(c.duoi, G2); R.P[:, c.duoi] = B; R.dat(c.ban, Gb); R.P[:, c.ban] = C      # không có xương xoắn riêng: cẳng tay xoay theo một nửa, cổ tay khỏi thắt
     else: R.dat(c.ban, Gb); R.P[:, c.ban] = C
     if c.mui is not None: R.dat(c.mui, Gb if ban is None else tron_xoay(Gb, ban['G0'], q*(ban['g'] > 0)))
     _ngon(X, R, c, k('ngon_'+t), Gb)
