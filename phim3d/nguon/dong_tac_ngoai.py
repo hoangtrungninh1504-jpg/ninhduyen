@@ -47,6 +47,18 @@ def _muot(X, tin):
     Y = median_filter(X, (5, 1), mode='nearest'); d = np.linalg.norm(X-Y, axis=1, keepdims=True); X = np.where(d > .08, Y, X); a, b = gaussian_filter1d(X, .9, axis=0, mode='nearest'), gaussian_filter1d(X, 2.6, axis=0, mode='nearest'); w = gaussian_filter1d(np.clip((np.nan_to_num(tin)-.3)/.5, 0, 1), 1.5, mode='nearest')[:, None]; return a*w+b*(1-w)
 
 
+def _cat_may(tep, n):
+    """Khung mà video cắt sang cú máy khác (trường cu, bat_dau của bộ bắt động tác). Thiếu hoặc sai thì coi như một cú."""
+    try: dau = float(tep.get('bat_dau') or 0); ra = {round((float(c['tu'])-dau)*24) for c in tep.get('cu') or []}
+    except (TypeError, ValueError, KeyError, AttributeError, OverflowError): return []
+    return sorted(i for i in ra if 1 < i < n-1)
+
+
+def _tung_cu(X, tin, cat):
+    """Làm mượt riêng từng cú máy, không kéo dáng trước chỗ cắt lẫn vào dáng sau."""
+    m = [0, *cat, len(X)]; return np.concatenate([_muot(X[a:b], tin[a:b]) for a, b in zip(m, m[1:])])
+
+
 def doc(tep):
     """Đường dẫn hoặc dict -> dict(P (n, 33, 3) mét hệ app đã sạch, goc (n, 3) hoặc None, tin, ten, bpm, nhip_dau, lap, ghi_chu [câu nhắc])."""
     ten = 'tệp động tác'
@@ -71,11 +83,11 @@ def doc(tep):
     if cat < len(P):
         if cat < 12: raise LoiTep(f'{ten}: người khuất quá lâu ngay từ đầu')
         nhac.append(f'từ giây {cat/24:.1f} người khuất quá lâu nên chỉ lấy tới đó'); P, tin, mat = P[:cat], tin[:cat], mat[:cat]; goc = None if goc is None else goc[:cat]
-    tin = np.where(mat[:, None], 0, tin); R = np.zeros_like(P); thieu = []
+    tin = np.where(mat[:, None], 0, tin); R = np.zeros_like(P); thieu = []; cat_may = _cat_may(tep, len(P))
     for c in range(33):
         x = _bu(P[:, c], tin[:, c])
         if x is None: thieu.append(c)
-        else: R[:, c] = _muot(x, tin[:, c])
+        else: R[:, c] = _tung_cu(x, tin[:, c], cat_may)
     can = {*VAI, *HONG}
     if can & set(thieu): raise LoiTep(f'{ten} thiếu hẳn vai hoặc hông')
     lay_ = {13: (11, .30), 14: (12, .30), 25: (23, .42), 26: (24, .42)}; co = np.linalg.norm(R[:, VAI].mean(1)-R[:, HONG].mean(1), axis=1); u = float(np.median(co)); duoi = A((0, 0, -1.))
@@ -87,7 +99,10 @@ def doc(tep):
         g = R[:, VAI].mean(1); t = chuan(np.cross(R[:, 11]-R[:, 12], g-R[:, HONG].mean(1))); R[:, 0] = g+(0, 0, .5*u)+t*.2*u; R[:, 7] = g+(0, 0, .5*u)+chuan(R[:, 11]-R[:, 12])*.15*u; R[:, 8] = 2*g+(0, 0, 1.0*u)-R[:, 7]
     if len(thieu) > 12: nhac.append('nhiều khớp không thấy trong cả đoạn, dáng chỉ gần đúng')
     if goc is not None:
-        ok = np.isfinite(goc).all(1); goc = _muot(np.stack([np.interp(np.arange(len(goc)), np.flatnonzero(ok), goc[ok, c]) for c in range(3)], 1), np.ones(len(goc))) if ok.any() else None
+        ok = np.isfinite(goc).all(1); goc = np.stack([np.interp(np.arange(len(goc)), np.flatnonzero(ok), goc[ok, c]) for c in range(3)], 1) if ok.any() else None
+        if goc is not None:
+            for i in cat_may: goc[i:] += goc[i-1]-goc[i]      # qua chỗ cắt máy, đường đi bắt đầu lại từ gốc: nối tiếp chỗ đang đứng
+            goc = _muot(goc, np.ones(len(goc)))
     return dict(P=R, goc=goc, tin=tin, ten=str(tep.get('ten') or ten)[:80], bpm=tep.get('bpm'), nhip_dau=float(tep.get('nhip_dau') or 0), lap=bool(tep.get('lap')), ghi_chu=nhac)
 
 

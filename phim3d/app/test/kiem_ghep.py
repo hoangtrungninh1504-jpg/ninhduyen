@@ -61,6 +61,9 @@ if phan == 'tep':
     for m in ('chi_linh', 'dv_tra_sua'): b = p.dien_vien(m, s=92); b.lam(.2, t); lanh(b)
     def sua(**k): return {**copy.deepcopy(j), **k}
     for ten, d, can in (('sai loại', sua(loai='x'), 'không phải tệp động tác'), ('sai fps', sua(fps=30), '24 hình'), ('thiếu khớp', sua(khop=[f[:20] for f in j['khop']]), '33 khớp'), ('không thấy người', sua(khop=[[None]*33 for f in j['khop']]), 'không thấy rõ'), ('chữ thay số', sua(khop=[[['a', 0, 0, 1]]*33 for f in j['khop']]), '4 số')): sai(ten, lambda: N.doc(d), can)
+    m = len(j['khop'])//2; g = np.cumsum(np.full((len(j['khop']), 3), (0, -.03, 0)), 0); g[m:] -= g[m]; gc = N.doc(sua(goc=g.tolist(), bat_dau=1., cu=[dict(tu=1., den=1+m/24), dict(tu=1+m/24, den=9.)]))['goc']
+    if np.linalg.norm(np.diff(gc, axis=0), axis=1).max() > .05: loi.append('qua chỗ cắt máy thì người nhảy về gốc')
+    if len(N.doc(sua(cu='x', bat_dau=[]))['P']) != len(j['khop']): loi.append('trường cu hỏng làm hỏng cả tệp')
     q = sua(); [q['khop'][i].__setitem__(15, None) for i in range(20, 30)]
     if not np.isfinite(N.doc(q)['P']).all(): loi.append('khớp khuất không được bù')
     f = os.path.join(tam, 'hong.dongtac.json'); open(f, 'w').write('{hong'); sai('tệp hỏng', lambda: N.doc(f), 'hỏng'); sai('bốn chân', lambda: p.dien_vien('Ngựa Nâu', s=85).lam(1, t), 'không có hai tay'); p.hoan_tat()
