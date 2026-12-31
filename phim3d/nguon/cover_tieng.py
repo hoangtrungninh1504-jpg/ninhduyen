@@ -266,7 +266,10 @@ NGUOI_LA = re.compile(r'(?i)(subscribe|đăng ký kênh|theo dõi kênh|ghiền 
 
 def nghe(g16, muc, ngon_ngu=None, khi=lambda p: None):
     """Chép lời: (ngôn ngữ chính, độ tin, [từ: dict(tu, den, chu, tin, nn)])."""
-    ds = co_loi(g16); khuc = _khuc_nghe(ds)
+    ds = co_loi(g16)
+    if ds and _co(_can('nhe')['loai']):      # chó sủa, còi hú hay lọt qua đây; để Whisper nghe thì vừa rất lâu vừa bịa ra chữ
+        nhan = _Nhan(); ds = [(a, b) for a, b in ds if tieng_nguoi(nhan, g16, a, b) >= .03]
+    khuc = _khuc_nghe(ds)
     if not khuc: return None, 0., [], ds
     F = _nap('faster_whisper'); import logging; logging.getLogger('faster_whisper').setLevel(logging.ERROR)
     may = F.WhisperModel(kho('nghe_'+muc), device='cpu', compute_type='int8', cpu_threads=LUONG); cat = lambda a, b: g16[int(max(0, a-.2)*HZ_NGHE):int((b+.2)*HZ_NGHE)]
@@ -280,7 +283,7 @@ def nghe(g16, muc, ngon_ngu=None, khi=lambda p: None):
         n = chinh
         if lan:      # video nói nhiều thứ tiếng: hỏi lại từng khúc
             m, p = dau.get(i) or may.detect_language(cat(a, b))[:2]; n = m if p > .6 else chinh
-        doan, _ = may.transcribe(cat(a, b), language=n, beam_size=5, word_timestamps=True, condition_on_previous_text=False, vad_filter=False, no_speech_threshold=.6, initial_prompt='以下是普通话的句子。' if n == 'zh' else None); t0 = max(0, a-.2)
+        doan, _ = may.transcribe(cat(a, b), language=n, beam_size=5, word_timestamps=True, condition_on_previous_text=False, vad_filter=False, no_speech_threshold=.6, temperature=(0., .4), max_new_tokens=220, initial_prompt='以下是普通话的句子。' if n == 'zh' else None); t0 = max(0, a-.2)
         for s in doan:
             if NGUOI_LA.search(s.text) and (s.no_speech_prob > .3 or s.avg_logprob < -.6 or len(s.text) < 60): continue
             if s.compression_ratio > 2.4 or (s.no_speech_prob > .6 and s.avg_logprob < -1): continue
@@ -355,6 +358,7 @@ def thanh_cau(tu, nguoi, vad):
         d = trung([x for x, _ in vad], max(a-.6, truoc-.12), a+.6); e = trung([x for _, x in vad], b-.7, min(b+.7, sau+.12))
         if d: a = min(d, key=lambda x: abs(x-a))
         if e: b = min(e, key=lambda x: abs(x-b))
+        if 0 < sau-b < 1.2 and any(x <= a+.2 and y >= sau-.05 for x, y in vad): b = sau-.02      # tiếng còn liền tới câu sau thì máy nghe đã báo dứt câu sớm quá
         if b-a < .1: b = a+.1
         if ra and a < ra[-1]['den']: g = (a+ra[-1]['den'])/2 if ra[-1]['den']-a > .25 else a; ra[-1]['den'] = round(max(ra[-1]['tu']+.05, g), 2); a = max(a, ra[-1]['den'])
         ra.append({'tu': round(a, 2), 'den': round(max(b, a+.1), 2), 'chu': chu, 'nguoi': p, '_cau': goc[k], 'tin': round(float(np.mean([x['tin'] for x in c])), 2), 'nn': c[0]['nn']})
@@ -412,6 +416,11 @@ for _m, _d in {
     'mua': 'Rain|Rain on surface', 'gio': 'Wind|Wind noise (microphone)', 'suoi': 'Stream|Waterfall|Water|Trickle, dribble|Gurgling', 'bien': 'Ocean|Waves, surf', 'lua_chay': 'Fire|Crackle', 'dong_ho': 'Tick-tock|Tick|Clock', 'cua_ket': 'Creak|Squeak',
     'khoc': 'Crying, sobbing|Baby cry, infant cry', 'het': 'Screaming', 'ngua_hi': 'Neigh, whinny', 'lon_keu': 'Pig|Oink', 'de_cuu_keu': 'Goat|Bleat|Sheep', 'hat_hoi': 'Sneeze', 'ho_khan': 'Cough', 'may_bay': 'Aircraft|Jet engine|Fixed-wing aircraft, airplane|Helicopter', 'tau_hoa': 'Train|Rail transport|Railroad car, train wagon', 'huyt_sao': 'Whistling|Whistle', 'bip': 'Beep, bleep'}.items(): LOAI |= dict.fromkeys(_d.split('|'), _m)
 KEO_DAI = {'mua', 'gio', 'suoi', 'bien', 'lua_chay', 'dong_co', 'dong_co_to', 'xe_may', 'tau_hoa', 'may_bay', 'dong_ho', 'reo_ho', 'vo_tay'}
+
+
+def tieng_nguoi(nhan, g16, a, b):
+    """Khoảng này nghe giống tiếng người tới mức nào, 0 tới 1."""
+    return max([p for t, p in nhan(g16[int(max(0, a-.1)*HZ_NGHE):int((b+.1)*HZ_NGHE)]).items() if TIENG_NGUOI.search(t)] or [0])
 
 
 class _Nhan:
@@ -557,7 +566,7 @@ def mo_tieng(video, ra, muc='vua', quyen='nguoi_khac', ngon_ngu=None, so_nguoi=0
                 nn, tin, tu, vad = thu('nghe lời', lambda: nghe(g16, muc_that, ngon_ngu, lambda p: khi('Nghe lời', .26+.4*p)), (None, 0., [], [])); kq['ngon_ngu'], kq['tin_ngon_ngu'] = nn, tin
             khi('Phân biệt người nói', .68); ng = thu('phân biệt người nói', lambda: luot_noi(g16), []) if tu and lam('nguoi') else []; cau = thanh_cau(tu, ng, vad)
             if cau and lam('loai'):      # chó sủa, còi hú có khi bị chép thành chữ: chỗ nào nghe không ra tiếng người mà chữ cũng không chắc thì bỏ
-                nhan = _Nhan(); nguoi = lambda c: max([p for t, p in nhan(g16[int(max(0, c['tu']-.1)*HZ_NGHE):int((c['den']+.1)*HZ_NGHE)]).items() if TIENG_NGUOI.search(t)] or [0]); cau = [c for c in cau if c['tin'] >= .8 or nguoi(c) >= .05]
+                nhan = _Nhan(); cau = [c for c in cau if c['tin'] >= .8 or tieng_nguoi(nhan, g16, c['tu'], c['den']) >= .05]
             ai = thu('xếp người nói', lambda: gom_nguoi(g16, cau, so_nguoi), None) if cau and lam('nguoi') else None; so = {}; kq['loi'] = []
             for c, p in zip(cau, ai or [0]*len(cau)):
                 q, truoc = c.pop('_cau'), kq['loi'] and kq['loi'][-1]; c['nguoi'] = so.setdefault(p, len(so)+1)
@@ -685,7 +694,7 @@ def trang_thai_giong(n):
         ds = {g[0]: g for g in GIONG_NN[n][1:] if g}; thieu = [g for t, g in ds.items() if not _co([f'giong/{t}.onnx', f'giong/{t}.onnx.json'])]; may = _co(['giong/xong_'+HE])
         return {'co': may and len(thieu) < len(ds), 'ten': GIONG_NN[n][0], 'tai_mb': round(sum(g[5] for g in thieu)/1e6)+(0 if may else 25), 'giay_phep': ', '.join(sorted({g[2] for g in ds.values()}))}
     if n in GOI_GIONG_NN:
-        t, g = GOI_GIONG_NN[n]; co = _co([f'giong_{g}/xong']); return {'co': co and _co(_can('nhe')['goi']), 'ten': t, 'tai_mb': 0 if co else round(GOI_GIONG[g][2]/1e6), 'giay_phep': GOI_GIONG[g][3]}
+        t, g = GOI_GIONG_NN[n]; co = _co([f'giong_{g}/xong']); return {'co': co and _co(_can('nhe')['goi']), 'ten': t, 'tai_mb': 0 if co else round(GOI_GIONG[g][2]/1e6), 'giay_phep': GOI_GIONG[g][3], **({'dieu_kien': 'Khi đăng video phải ghi rõ giọng đọc do máy tạo'} if g == SUPERTONIC else {})}
     return {'co': False, 'ten': CHUA_CO.get(n, n), 'tai_mb': None, 'giay_phep': None}
 
 
@@ -695,12 +704,12 @@ def tai_giong(n):
     def khi(t, dai): return lambda k: bao(buoc='Tải giọng đọc', phan=round(min(.99, k/dai), 2), chu=t)
     if n in GIONG_NN:
         sys.path.append(os.path.join(O_DAY, '..', 'app')); import tai_giong as T
-        if not _co(['giong/xong_'+HE]):      # Piper kèm bảng âm của mọi ngôn ngữ, cùng gói và cùng mã kiểm tra với app
+        if not _co(['giong/xong_'+HE, 'giong/libtashkeel_model.ort']):      # Piper kèm bảng âm của mọi ngôn ngữ, cùng gói và cùng mã kiểm tra với app
             u, m = T.GIONG_TAI[HE]; w = kho('tam', u.rsplit('/', 1)[1]); os.makedirs(kho('tam'), exist_ok=True)
             with open(w, 'wb') as f: f.write(T.tai_dung(u, m, w+'.goc'))
-            d = kho('giong'); os.makedirs(d, exist_ok=True); chay = T.GIONG_CHAY[HE]
+            d = kho('giong'); os.makedirs(d, exist_ok=True); chay = T.GIONG_CHAY[HE]      # libtashkeel_model.ort (MIT) thêm dấu nguyên âm cho tiếng Ả Rập, thiếu thì Piper sập
             def ten(t):
-                t = t.removeprefix('./').removeprefix('piper/'); return chay.get(t) or (t if t.startswith('espeak-ng-data/') else None)
+                t = t.removeprefix('./').removeprefix('piper/'); return chay.get(t) or (t if t.startswith('espeak-ng-data/') or t == 'libtashkeel_model.ort' else None)
             if w.endswith('.zip'):
                 with zipfile.ZipFile(w) as z: _giai(d, ((ten(i.filename), lambda i=i: z.read(i)) for i in z.infolist() if not i.is_dir() and ten(i.filename)))
             else: _tar(w, d, ten); os.chmod(os.path.join(d, 'piper'), 0o755)
@@ -802,13 +811,17 @@ def doc_cau(chu, ngon_ngu, ra, dai=None, giong='nu', phai=None, cao=0.):
             return [(G._cat_lang(x, G.HZ_GOC), d, len(c.split())) for x, (c, d) in zip(ds, cau)], 1.
         may = min(1.3, max(.85, k*g['toc'])); x, hz = _doc_tho(chu, n, phai, may)
         if hz != G.HZ_GOC: q = Fraction(G.HZ_GOC, hz); x = resample_poly(x, q.numerator, q.denominator)
-        return [(G._cat_lang(x, G.HZ_GOC), '.', 9)], may/g['toc']
+        x = G._cat_lang(x, G.HZ_GOC); f, co = G._cao_do(x, G.HZ_GOC, 60., 400.)
+        # Phần đổi giọng của app dò cao độ từ 100 Hz trở lên. Giọng nam thấp hơn thế: cho chạy nhanh gấp rưỡi trước, rồi kéo chậm và hạ cỡ họng lại đúng bằng ấy.
+        nhanh[0] = 1.5 if co.any() and np.median(f[co]) < 150 else 1.
+        return [(resample_poly(x, 2, 3) if nhanh[0] > 1 else x, '.', 9)], may/g['toc']
+    nhanh = [1.]
     def dung(ds, may, k):
         """Mang giọng nhân vật, chỉnh nốt tốc độ cho đúng k lần."""
         r = []
         for i, (x, d, t) in enumerate(ds):
             if i: r.append(np.zeros(int(g['nghi']/k*G.HZ)))
-            r.append(G._cat_lang(G.doi_giong(x, g, cao, k/may, d, t), G.HZ))
+            r.append(G._cat_lang(G.doi_giong(x, {**g, 'co': g['co']/nhanh[0]}, cao, k/may/nhanh[0], d, t), G.HZ))
         return G._deu(np.concatenate(r))
     ds, may = tho(1.)
     if not ds: raise ValueError('Câu không có chữ nào để đọc')
