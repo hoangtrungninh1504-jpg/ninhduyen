@@ -107,7 +107,7 @@ export async function banCuDangMo(goc, { tu = 4173, so = 20 } = {}) {
 }
 
 export class LayBanCu {
-  constructor({ hang, xuong, am, trong = conTrong, chep = fsp.copyFile, dangMo = banCuDangMo } = {}) { Object.assign(this, { hang, xuong, am, trong, chep, dangMo }); this.tt = { chay: false, xong: null, loi: null }; this.dungLai = false; }
+  constructor({ hang, xuong, am, kho, trong = conTrong, chep = fsp.copyFile, dangMo = banCuDangMo } = {}) { Object.assign(this, { hang, xuong, am, kho, trong, chep, dangMo }); this.tt = { chay: false, xong: null, loi: null }; this.dungLai = false; }
   get dang() { return this.tt.chay; }
   async kiemTat(goc) { if (await this.dangMo(goc)) throw new SaiYeuCau('Bản cũ vẫn đang chạy, có thể đang làm phim dở. Mở bản cũ, chờ phim xong rồi bấm Tắt app (bản chưa có nút đó thì đóng cửa sổ đen), sau đó lấy phim lại.'); }
 
@@ -225,6 +225,7 @@ export class LayBanCu {
     if (m.loai === 'phim') this.hang.ds.set(m.ma, JSON.parse(readFileSync(path.join(m.dich, 'viec.json'), 'utf8')));
     if (m.loai === 'mon') { const c = JSON.parse(readFileSync(path.join(m.dich, 'cong_thuc.json'), 'utf8')); this.xuong.ds.set(m.ma, { ...docCongThuc(c), ma: m.ma, luc: c.luc ?? 0 }); this.xuong.dangKy(); }
     if (m.loai === 'kho_am') this.am?.napLai();
+    if (m.loai === 'kho_tn') this.kho?.napLai();
   }
 }
 

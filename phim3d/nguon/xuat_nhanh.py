@@ -19,7 +19,8 @@ Mọi màu trong json và bin là tuyến tính; ảnh PNG là sRGB.
   vat_lieu [{ten, mau, nham, kim_loai, phat_sang, phu_bong, dung_mau_dinh, anh, loai, tham_so}]
       dung_mau_dinh: màu gốc = dinh.mau.rgb, thay cho mau. Màu sắc nét (sơn xe, vạch đường, con ngươi, mảng cỏ) đã được
       CẮT thẳng vào lưới nên chỉ cần màu đỉnh, không cần shader riêng.
-      anh: tên PNG cạnh canh.json, lặp theo uv, thay cho mau.
+      anh: tên PNG cạnh canh.json, lặp theo uv, nhân với mau (thường là trắng).
+      tham_so.mot_mat    true: ảnh chỉ thấy từ mặt trước (hình cắt theo nền trong suốt)
       tham_so.sang_dinh  true: phần phát sáng nhân thêm dinh.mau.a (tròng mắt thú), lưới đó không có phần trời thấy được
       dinh.mau.a ở lưới nhân vật (dong): phần bầu trời đỉnh đó thấy được, 0..1 (gầm, miệng, hốc bánh thì tối)
       tham_so.bong       độ phản chiếu (Specular IOR Level của Blender, .5 là mặc định)

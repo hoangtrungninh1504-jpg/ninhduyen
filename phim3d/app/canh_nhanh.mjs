@@ -26,10 +26,10 @@ export function tepMaDung() {
   return [path.join(APP, 'chay_canh.py'), ...readdirSync(nguon).filter((f) => /\.py$|^tuy_chon_.*\.json$/.test(f)).sort().map((f) => path.join(nguon, f))];
 }
 
-/** Đổi khi cảnh, giọng nói, âm thanh, độ dài hoặc bộ dựng hình đổi. tieng_phim.wav là thứ dựng ra nên không tính. */
+/** Đổi khi cảnh, giọng nói, âm thanh, đồ vật, hình ảnh, độ dài hoặc bộ dựng hình đổi. tieng_phim.wav là thứ dựng ra nên không tính. */
 export function khoaCanh(canh, dai, cao = 1080) {
   const h = createHash('sha256').update(`1|${dai}|${cao}|`), d = path.dirname(canh);
-  for (const f of [canh, ...readdirSync(d).filter((f) => /^(giong_\d+\.wav|tu_tao\.json|am_thanh\.json|am_[a-z0-9]{6}\.wav)$/.test(f)).sort().map((f) => path.join(d, f)), ...tepMaDung()]) h.update(`${path.basename(f)}\0`).update(readFileSync(f));
+  for (const f of [canh, ...readdirSync(d).filter((f) => /^(giong_\d+\.wav|tu_tao\.json|am_thanh\.json|am_[a-z0-9]{6}\.wav|tai_nguyen\.json|dv_[a-z0-9]{6}\.npz|ha_[a-z0-9]{6}\.png)$/.test(f)).sort().map((f) => path.join(d, f)), ...tepMaDung()]) h.update(`${path.basename(f)}\0`).update(readFileSync(f));
   if (existsSync(path.join(d, 'am_thanh.json'))) h.update(dauGiong());
   return h.digest('hex').slice(0, 24);
 }

@@ -8,7 +8,7 @@ import { APP, DU_AN, MOI_TRUONG, PHIM3D, coNhanh, envClaude, envDung, kieuVe, ma
 import { chuanBiCanh } from './canh_nhanh.mjs';
 import { laHetDia, veNhanh } from './ve_nhanh.mjs';
 import { chepAm } from './am_thanh.mjs';
-import { AM, CHAT_LUONG, SaiYeuCau, chonModel, docAm, docModel, docSua, docTen, docYeuCau, loiNhac, monNhacTen, tieuDe } from './kho.mjs';
+import { AM, CHAT_LUONG, SaiYeuCau, TN, chonModel, docAm, docModel, docSua, docTen, docTn, docYeuCau, loiNhac, monNhacTen, tieuDe } from './kho.mjs';
 import { banMoi, caNhom, docDoan, ghepPhim, nhomCua, suyBan, traBia } from './thu_vien.mjs';
 import { chac, ghiBen } from './ben_vung.mjs';
 import { cauGianDoan, docPhim } from './khoi_phuc.mjs';
@@ -100,9 +100,20 @@ export class HangDoi {
     writeFileSync(this.d(v.id, 'am_thanh.json'), JSON.stringify(v.am_thanh));
   }
 
+  /** Chép đồ vật, hình ảnh vào thư mục phim và ghi tai_nguyen.json, để phim không hỏng khi kho đổi. Bản của phim gốc được ưu tiên, trừ món vừa chọn lại. */
+  ghiTn(v, goc) {
+    if (!v.tai_nguyen) return;
+    for (const [ma, m] of Object.entries(v.tai_nguyen)) {
+      const cu = goc && existsSync(this.d(goc, m.tep)) ? this.d(goc, m.tep) : null, c = TN.get(ma)?.duong, kho = c && existsSync(c) ? c : null, tu = m.chon ? kho ?? cu : cu ?? kho;
+      if (!tu) throw new SaiYeuCau(`“${m.ten}” không còn trong kho. Bỏ chọn món đó rồi làm lại.`);
+      copyFileSync(tu, this.d(v.id, m.tep));
+    }
+    writeFileSync(this.d(v.id, 'tai_nguyen.json'), JSON.stringify(v.tai_nguyen));
+  }
+
   tao(d) {
     const { yc, giong } = docYeuCau(d);
-    return this.them({ ...yc, tieu_de: tieuDe(yc.prompt) }, (v) => { this.ghiAm(v); for (const g of giong) writeFileSync(this.d(v.id, g.tep), g.b); if (yc.rieng) writeFileSync(this.d(v.id, 'tu_tao.json'), JSON.stringify(yc.rieng)); });
+    return this.them({ ...yc, tieu_de: tieuDe(yc.prompt) }, (v) => { this.ghiAm(v); this.ghiTn(v); for (const g of giong) writeFileSync(this.d(v.id, g.tep), g.b); if (yc.rieng) writeFileSync(this.d(v.id, 'tu_tao.json'), JSON.stringify(yc.rieng)); });
   }
 
   /** Bản mới nối tiếp từ cảnh đã có; bản cũ giữ nguyên trong thư viện. */
@@ -111,9 +122,9 @@ export class HangDoi {
     if (c.xoa_luc) throw new SaiYeuCau('Phim đang ở Thùng rác. Khôi phục rồi làm tiếp.');
     if (['cho', 'claude'].includes(c.trang_thai)) throw new SaiYeuCau('Chờ Claude viết xong cảnh này đã.');
     if (!existsSync(this.d(id, 'canh.py'))) throw new SaiYeuCau('Phim này chưa có cảnh để dùng lại.');
-    const { prompt, boi_canh, dai, nhan_vat, loi_thoai, phien, model, model_that, rieng, am_thanh } = c;
-    return this.them({ prompt, boi_canh, dai, nhan_vat, loi_thoai, phien, model, model_that, rieng, ...(am_thanh ? { am_thanh: docAm(null, '', am_thanh) } : {}), chat_luong: c.chat_luong, tieu_de: c.tieu_de, sao: c.sao, nhom: nhomCua(c), ban: banMoi(this, c), goc: id, dau_goc: this.dauVanTay(this.d(id, 'canh.py')), ...doi }, (v) => {
-      this.ghiAm(v, id);
+    const { prompt, boi_canh, dai, nhan_vat, loi_thoai, phien, model, model_that, rieng, am_thanh, tai_nguyen } = c;
+    return this.them({ prompt, boi_canh, dai, nhan_vat, loi_thoai, phien, model, model_that, rieng, ...(am_thanh ? { am_thanh: docAm(null, '', am_thanh) } : {}), ...(tai_nguyen ? { tai_nguyen: docTn(null, '', tai_nguyen) } : {}), chat_luong: c.chat_luong, tieu_de: c.tieu_de, sao: c.sao, nhom: nhomCua(c), ban: banMoi(this, c), goc: id, dau_goc: this.dauVanTay(this.d(id, 'canh.py')), ...doi }, (v) => {
+      this.ghiAm(v, id); this.ghiTn(v, id);
       for (const f of ['canh.py', 'xem_thu.png', 'tu_tao.json', ...loi_thoai.map((t) => t.tep).filter(Boolean)]) if (existsSync(this.d(id, f))) copyFileSync(this.d(id, f), this.d(v.id, f));
       if (doi.rieng) writeFileSync(this.d(v.id, 'tu_tao.json'), JSON.stringify(doi.rieng));
     });
@@ -123,14 +134,15 @@ export class HangDoi {
     const v0 = this.lay(id), cuAm = v0.am_thanh, bat = d?.am_thanh && typeof d.am_thanh === 'object' ? d.am_thanh : null, chon = bat && Array.isArray(bat.chon) && bat.chon.length > 0;
     const doi = (k) => !!bat && (bat[k] === true) !== (cuAm?.[k] === true), batGiong = doi('giong') && bat.giong === true, trong = d?.yeu_cau === undefined || d.yeu_cau === null || (typeof d.yeu_cau === 'string' && !d.yeu_cau.trim());
     // Chỉ tắt giọng hay bật tắt tiếng tự động: cảnh không đổi, dựng lại là đủ, không tốn lượt Claude.
-    const chiTieng = trong && !chon && !batGiong && (doi('giong') || doi('tu_dong'));
-    const tuViet = [chon && 'Thêm các âm người dùng vừa chọn vào chỗ hợp nhất.', batGiong && 'Giọng đọc vừa được bật: xem lại giờ các câu nói để không ai nói chồng và câu cuối xong trước khi hết phim.'].filter(Boolean).join(' ');
+    const chonTn = Array.isArray(d?.tai_nguyen) && d.tai_nguyen.length > 0, chiTieng = trong && !chon && !chonTn && !batGiong && (doi('giong') || doi('tu_dong'));
+    const tuViet = [chonTn && 'Thêm các đồ vật, hình ảnh người dùng vừa chọn vào chỗ hợp nhất, thấy rõ trong hình.', chon && 'Thêm các âm người dùng vừa chọn vào chỗ hợp nhất.', batGiong && 'Giọng đọc vừa được bật: xem lại giờ các câu nói để không ai nói chồng và câu cuối xong trước khi hết phim.'].filter(Boolean).join(' ');
     const yeu_cau = trong && (chiTieng || tuViet) ? tuViet && `${tuViet} Giữ nguyên mọi thứ khác.` : docSua(d?.yeu_cau), model = d?.model === undefined ? {} : { model: docModel(d.model) };
     // Món tự tạo được nhắc tên trong lời sửa thì chép thêm vào phim; món phim đã có giữ nguyên bản cũ.
     const cu = this.lay(id).rieng ?? {}, moi = monNhacTen(yeu_cau).filter((c) => !Object.hasOwn(cu, c.ma)), rieng = moi.length ? { rieng: { ...cu, ...Object.fromEntries(moi.map((c) => [c.ma, c])) } } : {};
     const am = docAm(bat, yeu_cau, cuAm), coTieng = am && (cuAm || am.giong || am.tu_dong || Object.keys(am.mon).length) ? { am_thanh: am } : {};
+    const tn = docTn(d?.tai_nguyen, yeu_cau, v0.tai_nguyen), taiNguyen = tn ? { tai_nguyen: tn } : {};
     // canh_nguyen: chỉ đổi tiếng thì Claude được phép giữ nguyên cảnh.
-    return this.noiTiep(id, { ...(chiTieng ? { canh_xong: true, ghi_chu: v0.ghi_chu } : { yeu_cau }), ...(doi('giong') || doi('tu_dong') ? { canh_nguyen: true } : {}), ...rieng, ...coTieng, ...(chiTieng ? {} : docDoan(d, v0)), ...model, chat_luong: Object.hasOwn(CHAT_LUONG, d?.chat_luong) ? d.chat_luong : chiTieng ? v0.chat_luong : 'nhap' });
+    return this.noiTiep(id, { ...(chiTieng ? { canh_xong: true, ghi_chu: v0.ghi_chu } : { yeu_cau }), ...(doi('giong') || doi('tu_dong') ? { canh_nguyen: true } : {}), ...rieng, ...coTieng, ...taiNguyen, ...(chiTieng ? {} : docDoan(d, v0)), ...model, chat_luong: Object.hasOwn(CHAT_LUONG, d?.chat_luong) ? d.chat_luong : chiTieng ? v0.chat_luong : 'nhap' });
   }
 
   banDep(id, d) {

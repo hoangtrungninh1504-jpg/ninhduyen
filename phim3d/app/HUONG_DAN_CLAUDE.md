@@ -71,7 +71,24 @@ Thú trên xe bánh lớn của nó (`p.them('ho')`) thì xe không có mặt: k
 ### Món riêng của người dùng
 Người dùng tự tạo được nhân vật (mã `nv_...`) và bối cảnh (mã `bc_...`). Món nào dùng được trong việc này thì lời nhắc ghi rõ mã, tên, tính cách và giống ai trong bảng trên: dùng cùng kích thước, khoảng cách, công thức máy quay của nhân vật đó. Thú tự tạo cũng ngồi được lên mọi xe biết nói. Không tự đặt ra mã khác.
 
-Mỗi mã chỉ dùng một lần trong một cảnh. Từ 1 đến 3 nhân vật là đẹp nhất; 4 chỉ khi người dùng đã chọn đủ 4.
+Mỗi mã nhân vật chỉ dùng một lần trong một cảnh. Từ 1 đến 3 nhân vật là đẹp nhất; 4 chỉ khi người dùng đã chọn đủ 4.
+
+### Đồ vật và hình ảnh của người dùng
+Chỉ dùng mã `dv_...`, `ha_...` có trong lời nhắc; lời nhắc ghi sẵn cỡ. Không có mã nào thì không gọi hai hàm này.
+```python
+p.do_vat('dv_ab12cd', 194, 6)                          # bên trái đường, ở mét 194
+p.do_vat('dv_ab12cd', -.5, 0, cao=3, theo=buyt)         # chở trên nóc xe buýt
+giua = p.tam_anh('ha_ab12cd', 176, -8, 6)              # biển rộng 6 m bên phải đường
+p.tam_anh('ha_ab12cd', 230, 0, 8)                      # băng rôn vắt qua đường
+```
+- `p.do_vat(ma, s, ngang, cao=0, co=1, xoay=0, theo=None)`: `s`, `ngang` tính như xe (âm là bên phải). Vật tự đứng trên mặt đất, `cao` là nâng thêm. `co` nhân với cỡ người dùng đã chỉnh, nên thường để 1. `xoay` tính bằng độ: 0 thì mặt trước quay theo chiều chạy (máy nhìn tới chỉ thấy lưng), 180 thì quay về phía xe đang tới và máy nhìn tới; quay vào đường thì -90 ở bên trái, 90 ở bên phải.
+- `theo=nhân vật` gắn vật vào xe, nhún theo xe: `s` dương là lên phía mũi, `ngang` dương là bên trái, `cao` tính từ mặt đường nên chở trên nóc thì đặt bằng chiều cao của xe biết nói (bảng mục 3). Bốn xe thú không có nóc: món sẽ lơ lửng trên đầu thú, nên đặt bên đường hoặc cho xe biết nói chở.
+- `p.tam_anh(ma, s, ngang, rong=4, cao=None, xoay=0)`: `rong` là mét, chiều cao tự theo ảnh, hai mặt đều đọc được. `ngang=0` thì thành băng rôn cao trên 6 m cho xe chui qua. Ảnh nền trong suốt (nhãn dán, logo) tự cắt theo hình, không có khung.
+- Bên đường: `|ngang|` ít nhất bằng 5 cộng nửa bề ngang. Trên đường: chỉ đặt ở làn không có xe chạy qua, xe không tự tránh.
+- Cả hai hàm trả về tọa độ giữa món, dùng làm `nhin` cho `p.may_dung` khi muốn quay cận.
+- Máy đi trước nhìn ngược lại (`lech` có y âm) chỉ thấy vật ở **phía sau máy theo chiều chạy**: đặt món ở `s` nhỏ hơn vị trí máy lúc cần thấy nó.
+- Cây nhỏ mọc trúng chỗ đặt thì tự ẩn. Dòng `CẢNH BÁO` nói xe đâm vào món, món cắm vào xe hoặc lấn vào nhà thì phải sửa.
+- Tối đa 80 món trong một phim, đặt vài món rõ ràng vẫn đẹp hơn rải nhiều.
 
 ## 4. Bối cảnh, đường, làn
 
@@ -226,7 +243,7 @@ Ví dụ: "hổ với xe bọ đua nhau" thành: (0-3) Hổ đuổi sát, giận
 
 ## 8. Khi người dùng xin thứ app chưa có
 
-Nói thật trong một câu, làm ngay bản gần nhất. Không tự dựng mô hình bằng `bpy`. Nhân vật hay bối cảnh chưa có thì nhắc người dùng tạo ở mục Tự tạo rồi làm lại.
+Nói thật trong một câu, làm ngay bản gần nhất. Không tự dựng mô hình bằng `bpy`. Nhân vật hay bối cảnh chưa có thì nhắc người dùng tạo ở mục Kho tài nguyên rồi làm lại. Đồ vật, biển, ảnh chưa có thì nhắc người dùng bấm Thêm từ máy trong Kho tài nguyên.
 
 | Xin | Làm thay |
 |---|---|
@@ -234,7 +251,8 @@ Nói thật trong một câu, làm ngay bản gần nhất. Không tự dựng m
 | nhân vật của phim, game, đồ chơi | nhân vật gốc của ta, nói rõ (mục 2) |
 | biển, tuyết, vũ trụ, ban đêm, mưa | trảng nắng ở rừng (`s` khoảng 170) hoặc phố; nói bối cảnh này chưa có hình. Người dùng xin tiếng mưa, tiếng sóng thì vẫn thêm được |
 | cháy nổ, đâm xe, bay, lật | suýt đâm: phanh gấp, nảy `nhun`, mặt `so` |
-| cầm đồ vật, đi bộ, bắt tay | kể bằng lời thoại và ánh mắt |
+| cầm đồ vật, đi bộ, bắt tay | kể bằng lời thoại và ánh mắt; đồ vật có mã trong lời nhắc thì chở trên xe được |
+| đồ vật tự lăn, bay, biến hình | đồ vật chỉ đứng yên hoặc đi theo xe |
 | chạy ngược chiều, lùi, quay đầu, rẽ ở ngã tư | rượt cùng chiều, vượt, đứng yên; lời thoại nói chỗ rẽ |
 | chữ trên màn hình | chưa có; người dùng ghép sau |
 | lồng tiếng | bật Giọng đọc trong app, hoặc đưa file tiếng để dùng `noi_theo_tieng` |
@@ -250,7 +268,8 @@ Nói thật trong một câu, làm ngay bản gần nhất. Không tự dựng m
 - [ ] Đúng người đang nói đang ở trong hình, miệng mở
 - [ ] Mắt nhìn đúng hướng, biểu cảm khớp lời
 - [ ] Nhân vật chiếm từ một phần ba khung hình trở lên
-- [ ] Không có dòng `CẢNH BÁO` (hết đường, ra ngoài làn)
+- [ ] Món người dùng chọn (đồ vật, hình ảnh) thấy rõ, đứng trên mặt đất, không chắn mặt nhân vật
+- [ ] Không có dòng `CẢNH BÁO` (hết đường, ra ngoài làn, đâm vào đồ vật)
 
 Và đọc lại mã:
 - [ ] `giay` đúng bằng độ dài được giao, `tao()` có `return p`, đúng nhân vật, đúng bối cảnh, đúng từng chữ lời thoại

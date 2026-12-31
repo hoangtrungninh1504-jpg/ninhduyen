@@ -67,6 +67,8 @@ def nap(tep, giay, nhe=False):
     if nhe:                       # máy vẽ nhanh tự mọc lông từ số liệu trên lưới da, khỏi sinh hàng trăm nghìn sợi
         import xuat_nhanh
         xuat_nhanh.che_do_nhe()
+        import do_vat
+        do_vat.noi_xuat_nhanh()
     kg = {'__name__': 'canh', '__file__': tep}
     exec(compile(ma, tep, 'exec'), kg)
     p = kg['tao']()
@@ -110,7 +112,7 @@ def nhac(p, boi_canh_dai):
     if not any(int(m.frame) <= 1 for m in bpy.context.scene.timeline_markers):
         ra.append('Không có máy quay nào bắt đầu từ giây 0')
     p.khop_loi()
-    return ra + [s for s in [am_quen(p)] if s] + p.nhac_am
+    return ra + [s for s in [am_quen(p)] if s] + p.nhac_am + p.kho_tn.canh_bao()
 
 
 def main(a):

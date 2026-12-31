@@ -13,7 +13,7 @@
 import sys, os
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from chung import *
-import json, unicodedata, subprocess, shutil, zlib, hashlib, re, chung, kho_dem
+import json, unicodedata, subprocess, shutil, zlib, hashlib, re, chung, kho_dem, do_vat as dv      # kho đồ vật, hình ảnh của người dùng
 
 THU_TEN = ('ho', 'soi', 'te', 'sau')
 CAM_XUC = {   # may, cuoi, nham_mat
@@ -514,7 +514,7 @@ class Phim(_AmThanh):
         if b is None:
             import tu_tao_bc; g = tu_tao_bc.dung(bc, c)
         else: g = kho_dem.boi_canh(b, c)
-        s.duong, s.dai = g['duong'], float(g.get('dai', 220)); s.cot = bo_suu_tap('NHAN_VAT')
+        s.duong, s.dai = g['duong'], float(g.get('dai', 220)); s.cot = bo_suu_tap('NHAN_VAT'); s.kho_tn = dv.Kho(s, (os.getcwd(), THU_MUC_CANH))
 
     def _lan(s, lan):
         lan = _so(lan, 'lan')
@@ -540,6 +540,28 @@ class Phim(_AmThanh):
             x = tu_tao_nv.xe(r_xe, self.cot) if r_xe else kho_dem.xe(xe, self.cot)
             if cuoi: t = tu_tao_nv.thu(r_cuoi, self.cot, mat_do) if r_cuoi else kho_dem.thu(cuoi, self.cot, mat_do); thu.gan_ngoi(t, x, next(o for o in x.children_recursive if '_GHE' in o.name))
         n = NhanVat(self, x, t, s, lan, toc_do); n.ten = ' trên '.join(ten) if cuoi else ten; n.ma = (cuoi, xe); n.xe_cam = la_thu(xe); self.nv.append(n); return n
+
+    def do_vat(self, ma, s, ngang, cao=0., co=1., xoay=0., theo=None):
+        """Đặt đồ vật trong kho người dùng, mã dv_... Trả về toạ độ giữa vật, dùng làm nhin cho máy quay.
+        Bên đường: s mét dọc đường, ngang mét lệch tim đường (cùng chiều với lan), cao mét trên mặt đất, xoay độ (0: mặt trước quay theo chiều chạy).
+        theo=nhân vật: gắn vào xe; s mét về phía trước, ngang, cao tính từ tâm xe trên mặt đường."""
+        if theo is not None and theo not in self.nv: raise ValueError('theo phải là nhân vật đã thêm bằng p.them(...)')
+        s, ngang = self._cho(s, ngang, theo); cao, co, xoay = _so(cao, 'cao'), _so(co, 'co'), _so(xoay, 'xoay')
+        if not .01 <= co <= 100: raise ValueError('co phải từ 0.01 đến 100')
+        return self.kho_tn.do_vat(ma, s, ngang, cao, co, math.radians(xoay), theo)
+
+    def tam_anh(self, ma, s, ngang, rong=4., cao=None, xoay=0.):
+        """Dựng ảnh trong kho người dùng, mã ha_..., rộng rong mét. Bên đường là biển có cột, hai mặt đều có ảnh;
+        vắt ngang đường (ngang=0) thì thành băng rôn treo cao, xe chui qua được. cao: mép dưới tấm ảnh cách đất mấy mét."""
+        s, ngang = self._cho(s, ngang); rong = _so(rong, 'rong')
+        if not .3 <= rong <= 30: raise ValueError('rong phải từ 0.3 đến 30 mét')
+        return self.kho_tn.tam_anh(ma, s, ngang, rong, None if cao is None else _so(cao, 'cao'), math.radians(_so(xoay, 'xoay')))
+
+    def _cho(self, s, ngang, theo=None):
+        s, ngang = _so(s, 's'), _so(ngang, 'ngang')
+        if theo is None and not 0 <= s <= self.dai: raise ValueError(f's={s:g} nằm ngoài đường, chọn từ 0 đến {self.dai:.0f}')
+        if abs(ngang) > (15 if theo else 120) or theo and abs(s) > 15: raise ValueError('s, ngang quá xa')
+        return s, ngang
 
     def _may(s, ten, tieu_cu):
         o = may_quay((0, 0, 0), (0, 1, 0), tieu_cu, ten); s.may.append(o); return o
@@ -584,6 +606,7 @@ class Phim(_AmThanh):
         s._xong = True; s.khop_loi()
         if not s.may: s.may_theo(s.nv[0]) if s.nv else s.may_dung(s.ven_duong(10, 2, 2), s.ven_duong(40, 0, 1))
         for n in s.nv: n._chay(s.giay)
+        s.kho_tn.don_cho()
         sc = bpy.context.scene; sc.frame_start, sc.frame_end = 1, s.so_khung
         sc.render.use_motion_blur = True; sc.render.motion_blur_shutter = .4
         sc.camera = s.may[0]

@@ -41,14 +41,25 @@ Gõ một câu mô tả, app dựng thành video hoạt hình 3D trên máy củ
    - Ưng rồi mới bấm "Xuất 1080p" (hoặc 2K, 4K), vì bản đẹp lâu hơn nhiều.
 
 
-4. TỰ TẠO NHÂN VẬT, BỐI CẢNH
+4. KHO TÀI NGUYÊN: THÊM, TẠO, XÓA
 
-   - Mở mục "Tự tạo", bấm "Tạo nhân vật" hoặc "Tạo bối cảnh", chọn một
-     mẫu có sẵn rồi chỉnh màu, tai, cây cối... theo ý bạn. Hoặc gõ vài
-     chữ tả rồi bấm "Để Claude tạo" (cần đã đăng nhập Claude).
+   - Mở mục "Kho tài nguyên". Bấm "Thêm từ máy" hoặc kéo tệp vào để
+     thêm đồ vật 3D (GLB, OBJ, FBX, STL...) và hình ảnh (PNG, JPG...).
+   - Đồ vật bị nằm, sai cỡ hay sai màu: bấm vào món rồi bấm
+     "Chỉnh cỡ, xoay, màu". Xoay cho mặt đẹp hướng theo mũi tên.
+   - Nên đặt tên có dấu (Xe nước mía) để khi kể chuyện app nhận ra món.
+   - Khi làm phim, bấm "Chọn từ kho" để đưa món vào phim.
+   - Xóa nhầm thì bấm "Hoàn tác", hoặc lấy lại trong "Thùng rác" trong
+     30 ngày. Món có sẵn của app chỉ bị ẩn, lúc nào cũng hiện lại được.
+   - "Xuất ra tệp" gói các món đã chọn thành một tệp .ntv để gửi sang
+     máy khác; máy kia bấm "Thêm từ máy" là có.
+   - Muốn tự tạo nhân vật, bối cảnh: bấm "Tạo nhân vật" hoặc
+     "Tạo bối cảnh", chọn một mẫu có sẵn rồi chỉnh màu, tai, cây cối...
+     theo ý bạn. Hoặc gõ vài chữ tả rồi bấm "Để Claude tạo" (cần đã
+     đăng nhập Claude).
    - Bấm "Xem thử" để coi hình. Đặt tên rồi bấm "Lưu vào kho".
    - Món đã lưu hiện trong chỗ chọn nhân vật, bối cảnh khi làm phim.
-   - Xóa hay sửa một món không làm hỏng phim đã làm.
+   - Xóa, ẩn hay sửa một món không làm hỏng phim đã làm.
    - App chỉ tạo hình gốc, không làm y hệt nhân vật có bản quyền.
 
 
