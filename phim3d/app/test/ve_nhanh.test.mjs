@@ -111,6 +111,7 @@ test('tìm trình duyệt, tên card, tham số mở trình duyệt', () => {
   assert.deepEqual(V.dsTrinhDuyet({ nen: 'win32', env, co: co(ed2, ed, ch, br) }), [ed, ed2, ch, br]);
   assert.equal(V.timTrinhDuyet({ nen: 'win32', env, co: co(br) }), br); assert.equal(V.timTrinhDuyet({ nen: 'win32', env, co: () => false }), null);
   assert.equal(V.timTrinhDuyet({ nen: 'linux', env: { PATH: '.:/x', HOME: '/h' }, co: co('/x/google-chrome', '/usr/bin/microsoft-edge', './chromium') }), '/x/google-chrome');
+  { const d = path.join(GOC, 'ten'); mkdirSync(d); writeFileSync(path.join(d, 'google-chrome'), ''); if (process.platform !== 'win32') { symlinkSync(path.join(d, 'google-chrome'), path.join(d, 'google-chrome-stable')); writeFileSync(path.join(d, 'chromium'), ''); assert.deepEqual(V.dsTrinhDuyet({ nen: 'linux', env: { PATH: d, HOME: '/h' }, co: (f) => f.startsWith(d) && existsSync(f) }), [path.join(d, 'google-chrome'), path.join(d, 'chromium')], 'chính hãng trước, bỏ tên trùng'); } }
   assert.deepEqual(V.dsTrinhDuyet({ nen: 'win32', env: { ...env, NTV_TRINH_DUYET: 'D:\\t.exe' }, co: co(ed) }), []);
   assert.equal(V.tenTrinhDuyet(ed), 'Microsoft Edge');
   assert.equal(V.tenCard('ANGLE (Intel, Intel(R) Iris(R) Xe Graphics (0x00009A49) Direct3D11 vs_5_0 ps_5_0, D3D11)'), 'Intel(R) Iris(R) Xe Graphics');
@@ -182,7 +183,7 @@ test('Cài đặt cho biết kiểu vẽ và card, không gọi EEVEE là nhanh'
   // Trình duyệt đầu hỏng thì thử cái thứ hai, giống lúc vẽ thật.
   if (process.platform !== 'win32') {
     const bin = path.join(GOC, 'bin'), bin2 = path.join(GOC, 'bin2'), cu = { PATH: process.env.PATH, t: process.env.NTV_TRINH_DUYET }; mkdirSync(bin); mkdirSync(bin2);
-    writeFileSync(path.join(bin, 'chromium'), '#!/bin/sh\nexit 7\n', { mode: 0o755 }); writeFileSync(path.join(bin2, 'chromium'), `#!/bin/sh\nexec '${process.execPath}' '${GIA}' "$@"\n`, { mode: 0o755 });
+    writeFileSync(path.join(bin, 'google-chrome'), '#!/bin/sh\nexit 7\n', { mode: 0o755 }); writeFileSync(path.join(bin2, 'google-chrome'), `#!/bin/sh\nexec '${process.execPath}' '${GIA}' "$@"\n`, { mode: 0o755 });
     delete process.env.NTV_TRINH_DUYET; process.env.PATH = `${bin}:${bin2}:${cu.PATH}`; // cùng tên, đứng đầu: máy thử có thể cài sẵn Chromium thật
     try { assert.equal((await M.mayNhanh({ lai: true })).may, 'AMD Radeon 780M Graphics'); } finally { process.env.PATH = cu.PATH; process.env.NTV_TRINH_DUYET = cu.t; }
   }

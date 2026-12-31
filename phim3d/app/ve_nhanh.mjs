@@ -32,10 +32,13 @@ export function dsTrinhDuyet({ nen = process.platform, env = process.env, co = e
     const goc = [env['ProgramFiles(x86)'], env.ProgramFiles, env.ProgramW6432, env.LOCALAPPDATA].filter(Boolean);
     for (const t of [['Microsoft', 'Edge', 'Application', 'msedge.exe'], ['Google', 'Chrome', 'Application', 'chrome.exe'], ['BraveSoftware', 'Brave-Browser', 'Application', 'brave.exe']]) for (const g of goc) ra.push(path.win32.join(g, ...t));
   } else {
-    for (const t of ['chromium', 'chromium-browser', 'google-chrome', 'google-chrome-stable', 'microsoft-edge', 'microsoft-edge-stable', 'brave-browser']) for (const d of [...(env.PATH ?? '').split(':').filter((x) => x.startsWith('/')), '/usr/bin', '/usr/local/bin', '/snap/bin']) ra.push(path.posix.join(d, t));
+    for (const t of ['google-chrome', 'google-chrome-stable', 'microsoft-edge', 'microsoft-edge-stable', 'brave-browser', 'chromium', 'chromium-browser']) for (const d of [...(env.PATH ?? '').split(':').filter((x) => x.startsWith('/')), '/usr/bin', '/usr/local/bin', '/snap/bin']) ra.push(path.posix.join(d, t));
+    // Bản chính hãng đứng trước vì vài bản Linux chặn lớp bảo vệ của Chromium tự cài.
     ra.push('/opt/google/chrome/chrome', '/opt/microsoft/msedge/msedge', path.posix.join(env.HOME || homedir(), '.local/bin/chromium'), '/opt/pw-browsers/chromium');
   }
-  return [...new Set(ra)].filter((f) => co(f));
+  // Nhiều tên cùng trỏ một trình duyệt: thử một lần thôi, để lượt thứ hai dành cho trình duyệt khác.
+  const that = (f) => { try { return realpathSync(f); } catch { return f; } }, da = new Set();
+  return ra.filter((f) => co(f) && !da.has(that(f)) && da.add(that(f)));
 }
 export const timTrinhDuyet = (tc) => dsTrinhDuyet(tc)[0] ?? null;
 
