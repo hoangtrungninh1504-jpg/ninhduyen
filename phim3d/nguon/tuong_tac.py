@@ -1127,6 +1127,89 @@ def tao(ten, *than, **ts):
     return chot_cham(TUONG_TAC[ten][2](*than, **ts))
 
 
+MAU_VAT = {'coc': (.82, .10, .12), 'qua': (.86, .16, .34), 'cua': (.36, .18, .08), 'ban': (.42, .24, .11), 'vo_lang': (.03, .03, .035), 'ghe': (.10, .34, .26), 'yen': (.32, .16, .07), 'tay_lai': (.03, .03, .035), 'tuong': (.72, .62, .46), 'xe_day': (.80, .48, .05)}
+
+
+def dung_vat(k, cot, bo=(), mau=None, dat=True, fps=24, khung_dau=1):
+    """Dựng lưới bpy cho mọi vật của tương tác, đúng cỡ và gốc toạ độ mà bàn tay nhắm tới. -> {tên: vật bpy}.
+    bo: tên vật không dựng (cảnh đã có ghế, tường riêng). mau: {tên: (r, g, b) tuyến tính}. dat=True: đặt luôn mốc chuyển động từng khung (hệ của tương tác, chưa kể chỗ đặt cả cặp trong cảnh:
+    muốn dời cả cảnh thì gắn các vật vào một vật rỗng rồi dời vật rỗng đó)."""
+    from chung import mesh, vat_lieu, vat_the
+    ra = {}; mau = {**MAU_VAT, **(mau or {})}; duong = k.nuong_vat(fps) if dat else {}
+    for ten, v in k.vat.items():
+        if ten in bo: continue
+        V, F, M = [], [], []; n = 0; kim = 1
+        def them(p, f, vl=0):
+            nonlocal n
+            V.append(np.asarray(p, float)); F.extend([tuple(int(i)+n for i in q) for q in f]); M.extend([vl]*len(f)); n += len(p)
+        def hop(c, h, vl=0, vat=.12):
+            """Hộp vát cạnh cho đỡ sắc."""
+            h = np.asarray(h, float); b = min(h)*vat*2; P = []; q = []
+            for i in range(3):
+                for g in (-1, 1):
+                    u, w = (i+1) % 3, (i+2) % 3; d = len(P)
+                    for a, e in ((-1, -1), (1, -1), (1, 1), (-1, 1)): x = np.zeros(3); x[i] = g*h[i]; x[u] = a*(h[u]-b); x[w] = e*(h[w]-b); P.append(x+c)
+                    q.append((d, d+1, d+2, d+3) if g > 0 else (d+3, d+2, d+1, d))
+            P = np.array(P); G = {tuple(np.sign(np.round(x-c, 9))) : [] for x in P}
+            for j, x in enumerate(P): G[tuple(np.sign(np.round(x-c, 9)))].append(j)
+            huong = lambda f: f if np.dot(np.cross(P[f[1]]-P[f[0]], P[f[2]]-P[f[0]]), P[list(f)].mean(0)-c) > 0 else f[::-1]
+            goc = list(G.items()); q += [huong(tuple(j)) for _, j in goc]
+            for x, (sa, ja) in enumerate(goc):
+                for sb, jb in goc[x+1:]:
+                    kh = [i for i in range(3) if sa[i] != sb[i]]
+                    if len(kh) == 1: t = kh[0]; ia, ib = [j for j in ja if j//8 != t], [j for j in jb if j//8 != t]; ib = sorted(ib, key=lambda j: j//8); ia = sorted(ia, key=lambda j: j//8); q.append(huong((ia[0], ia[1], ib[1], ib[0])))
+            them(P, q, vl)
+        def ong(P, r, vl=0, kin=False, m=12):
+            """Ống quét qua các điểm P."""
+            P = np.asarray(P, float); N = len(P); R = np.broadcast_to(r, N); t = np.roll(P, -1, 0)-np.roll(P, 1, 0) if kin else np.gradient(P, axis=0); g = np.arange(m)*2*math.pi/m; q = []; u = None
+            for i in range(N): Fr = khung(t[i], u if u is not None else A_(0, 0, 1) if abs(don(t[i])[2]) < .9 else A_(1, 0, 0)); u = Fr[:, 1]; q.append(P[i]+R[i]*(np.cos(g)[:, None]*Fr[:, 1]+np.sin(g)[:, None]*Fr[:, 2]))
+            f = [(i*m+j, i*m+(j+1) % m, ((i+1) % N)*m+(j+1) % m, ((i+1) % N)*m+j) for i in range(N if kin else N-1) for j in range(m)]
+            them(np.concatenate(q), f+([] if kin else [tuple(range(m))[::-1], tuple(range((N-1)*m, N*m))]), vl)
+        def nang(a, b, r, vl=0, m=20): a, b = A_(*a), A_(*b); d = don(b-a); g = np.linspace(0, math.pi/2, 7); ong([a-d*r*math.cos(x) for x in g]+[b+d*r*math.sin(x) for x in g], [max(r*math.sin(x), r*.02) for x in g]+[max(r*math.cos(x), r*.02) for x in g], vl, m=m)
+        H = max(t.cao for t in k.nv); q = v['hinh'][0]
+        if ten in ('coc', 'qua'):
+            r, h = v['r'], v['cao']; e = r*.10
+            if ten == 'coc': z = [(0, 0), (.92*r, 0), (r, .06*h), (r, h-e*.4), (r-e*.4, h), (r-e, h-e*.4), (r-e, .1*h), (0, .1*h)]
+            else: z = [(0, 0), (.94*r, 0), (r, .03*h), (r, .97*h), (.94*r, h), (0, h)]
+            m = 28; P = np.array([(x*math.cos(a), x*math.sin(a), y) for x, y in ((max(x, 1e-5), y) for x, y in z) for a in np.arange(m)*2*math.pi/m]); them(P, [(i*m+j, i*m+(j+1) % m, (i+1)*m+(j+1) % m, (i+1)*m+j) for i in range(len(z)-1) for j in range(m)])
+            a = np.arange(33)[:-1]*2*math.pi/32
+            for y in ((.5,) if ten == 'qua' else (.3, .7)): ong(np.stack([np.cos(a)*r*1.0, np.sin(a)*r*1.0, 0*a+y*h], 1), r*.035, 1, True, 8)
+        elif ten == 'vo_lang':
+            r, t = v['r'], v['r_vanh']; a = np.arange(48)*2*math.pi/48; ong(np.stack([np.cos(a)*r, np.sin(a)*r, 0*a], 1), t, 0, True, 14); nang((0, 0, -t*.6), (0, 0, t*.3), r*.2, 1)
+            for g in (12, 168, 270): x = math.radians(g); ong([(math.cos(x)*r*u, math.sin(x)*r*u, -t*.6*(1-u)) for u in np.linspace(.1, .98, 6)], t*.55, 1)
+        else:
+            for q in v['hinh']:
+                if q[0] == 'hop' and not (ten == 'xe_day'): hop(A_(*q[1]), q[2])
+                elif q[0] == 'nang': nang(q[1], q[2], q[3], 1 if ten == 'xe_day' else 0)
+            c, h = (A_(*q[1]), A_(*q[2])) if v['hinh'][0][0] == 'hop' else (O3, O3); q0 = v['hinh'][0]; e = .013*H
+            if ten == 'ban' or v['loai'] == 'ghe':
+                c, h = A_(*q0[1]), A_(*q0[2]); day = c[2]-h[2]
+                for x in (-1, 1):
+                    for y in (-1, 1): ong([(c[0]+x*(h[0]-1.8*e), c[1]+y*(h[1]-1.8*e), z) for z in (0, day*.5, day+h[2]*.5)], (e*.7, e*.85, e), 1)
+            if v['loai'] == 'ghe':
+                b = A_(*v['hinh'][1][1]); hb = A_(*v['hinh'][1][2]); chan_ = c[2]
+                for x in (-1, 1): ong([(x*(hb[0]-1.8*e), b[1], z) for z in (chan_, b[2])], e, 1)
+            if ten == 'cua':
+                c, h = A_(*q0[1]), A_(*q0[2]); w = .035*H
+                for x in (-1, 1): hop(A_(x*(h[0]+w/2+.002*H), c[1], c[2]+w/2), (w/2, h[1]*1.5, h[2]+w/2), 1)
+                hop(A_(0, c[1], c[2]+h[2]+w/2+.002*H), (h[0]+w, h[1]*1.5, w/2), 1); nang((h[0]*.78, c[1]+h[1], c[2]*.86), (h[0]*.78, c[1]+h[1]+.018*H, c[2]*.86), .016*H, 1)
+                for z in (.52, 1.45): hop(A_(-h[0]*.0, c[1]+h[1]*.72, c[2]*z), (h[0]*.62, h[1]*.36, h[2]*.30), 0)
+            if ten == 'xe_day':
+                q0 = v['hinh'][1]; c, h = A_(*q0[1]), A_(*q0[2]); tz = v['tay_cam'][0]; hop(c, h, 0, .06); r = max(.02*H, (c[2]-h[2])*.5); w = abs(v['hinh'][0][1][0])
+                for x in (-1, 1): ong([(x*w*.9, 0, tz), (x*w*.9, c[1]+h[1], c[2]+h[2]*.7)], .012*H, 1)
+                for x in (-1, 1):
+                    for y in (-.62, .62):
+                        ong([(c[0]+x*h[0]*.86+u*.016*H, c[1]+y*h[1], r) for u in (-1, 1)], r, 1, m=20); ong([(c[0]+x*h[0]*.86, c[1]+y*h[1], z) for z in (r, c[2]-h[2]*.9)], .01*H, 1)
+        c = tuple(mau.get(ten, (.5, .5, .5))); c2 = {'coc': (.95, .93, .88), 'qua': (.95, .78, .16), 'cua': (.80, .72, .58)}.get(ten, (.16, .16, .18) if ten in ('vo_lang', 'xe_day', 'tay_lai') else tuple(x*.62 for x in c))
+        vl = [vat_lieu(f"TT_{ten}_{i}_{'_'.join(f'{x:.2f}' for x in m)}", m, .55, .6 if i and ten in ('vo_lang', 'xe_day') else 0.) for i, m in enumerate((c, c2))]
+        o = vat_the(f'TT_{ten}', mesh(f'TT_{ten}', np.concatenate(V), F, vl, M, muot=ten in ('coc', 'vo_lang', 'yen', 'tay_lai')), cot); o.rotation_mode = 'QUATERNION'; ra[ten] = o
+        ds = duong.get(ten) or [(0, *(lambda p, R: (tuple(p), tuple(quat(R))))(*k.vat_tai(ten, 0)))]; dung_yen = all(np.allclose(d[1], ds[0][1], atol=1e-5) and np.allclose(d[2], ds[0][2], atol=1e-5) for d in ds); cu = None
+        for t, p, w in ds[:1] if dung_yen else ds:
+            w = np.array(w); w = -w if cu is not None and w @ cu < 0 else w; cu = w; o.location, o.rotation_quaternion = p, w
+            if not dung_yen: f = khung_dau+t*60/k.bpm*fps; o.keyframe_insert('location', frame=f); o.keyframe_insert('rotation_quaternion', frame=f)
+    return ra
+
+
 def khop_mau(cao=1.6, dau=.2, vai=.125, tay=.41, chan=.47):
     """Bộ khớp chữ T cho thân thử: dau là phần đầu trên cả bề cao, vai nửa bề rộng vai, tay từ vai tới cổ tay, chan bề dài chân (đều theo bề cao)."""
     H = cao; hz = chan*H; vz = (1-dau-.035)*H; v = vai*H; k = {'hong': (0, 0, hz+.03*H), 'dau': (0, 0, (1-dau)*H)}; dz = vz-k['hong'][2]; k['lung'] = (0, 0, k['hong'][2]+dz*.33); k['nguc'] = (0, 0, k['hong'][2]+dz*.66); k['co'] = (0, 0, vz+.005*H); L = tay*H
