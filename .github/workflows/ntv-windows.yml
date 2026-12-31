@@ -155,7 +155,7 @@ jobs:
   dong_goi:
     needs: [windows, ubuntu]
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 40
     steps:
       - uses: actions/checkout@v4
         with: { persist-credentials: false }
@@ -165,7 +165,11 @@ jobs:
         working-directory: phim3d
         run: |
           python gop_bo_chay.py "$RUNNER_TEMP/bo_chay" "$RUNNER_TEMP/tam"
-          python dong_goi.py --bo_chay "$RUNNER_TEMP/bo_chay" --ra "$RUNNER_TEMP/day-du.zip"
+          sudo apt-get update -q
+          sudo apt-get install -y -q --no-install-recommends libgl1 libegl1 libsm6 libxi6 libxxf86vm1 libxfixes3 libxrender1 libxkbcommon0
+          python -m venv "$RUNNER_TEMP/v"
+          "$RUNNER_TEMP/v/bin/pip" install -q bpy==5.3.1 numpy scipy scikit-image pillow
+          python dong_goi.py --bo_chay "$RUNNER_TEMP/bo_chay" --dung_san "$RUNNER_TEMP/v/bin/python" --ra "$RUNNER_TEMP/day-du.zip"
           unzip -q "$RUNNER_TEMP/day-du.zip" -d "$RUNNER_TEMP/goi"
       - uses: actions/upload-artifact@v4
         with:
