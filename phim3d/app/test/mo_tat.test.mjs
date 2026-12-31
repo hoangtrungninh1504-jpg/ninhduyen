@@ -53,12 +53,24 @@ test('app chết ngang: lần mở sau dừng đúng tiến trình vẽ còn só
   const n = khung(); await cho(() => khung() > n + 2, 'tiến trình vẽ sống sót khi app chết');
   const { ds } = JSON.parse(readFileSync(F, 'utf8')); assert.equal(ds.length, 1); assert.equal(ds[0].ma, id); assert.ok(song(ds[0].pid));
   // Mồi: pid còn sống nhưng là phim khác, hoặc không phải chay_canh.py, thì không được đụng; pid lạ không được làm hỏng lần mở.
-  const ngu = (...ts) => { const c = spawn(process.execPath, ['-e', 'setTimeout(() => {}, 60000)', ...ts], { stdio: 'ignore', detached: !WIN }); con.push(c); return c; }, m1 = ngu('chay_canh.py', 'xuat', path.join('du_an', '20260101000000ffffff', 'canh.py')), m2 = ngu('khac.py', path.join('du_an', id, 'canh.py'));
-  writeFileSync(F, JSON.stringify({ ds: [...ds, { pid: m1.pid, ma: id }, { pid: m2.pid, ma: id }, { pid: -1, ma: id }, { pid: 1, ma: id }, { pid: 0, ma: '.*' }, null] }));
-  const b = mo('sot', cong); await cho(() => dangChay(b), 'mở lại'); assert.ok(!song(ds[0].pid), 'đã dừng'); assert.ok(song(m1.pid) && song(m2.pid), 'không dừng nhầm'); assert.deepEqual(JSON.parse(readFileSync(F, 'utf8')).ds, []);
+  const ngu = (...ts) => { const c = spawn(process.execPath, ['-e', 'setTimeout(() => {}, 60000)', ...ts], { stdio: 'ignore', detached: !WIN }); con.push(c); return c; }, m1 = ngu('chay_canh.py', 'xuat', path.join('du_an', '20260101000000ffffff', 'canh.py')), m3 = ngu('chay_canh.py', 'xuat', path.join(GOC, 'ban chep', 'du_an', id, 'canh.py')), m2 = ngu('khac.py', path.join('du_an', id, 'canh.py'));
+  writeFileSync(F, JSON.stringify({ ds: [...ds, { pid: m1.pid, ma: id }, { pid: m2.pid, ma: id }, { pid: m3.pid, ma: id }, { pid: -1, ma: id }, { pid: 1, ma: id }, { pid: 0, ma: '.*' }, null] }));
+  const b = mo('sot', cong); await cho(() => dangChay(b), 'mở lại'); assert.ok(!song(ds[0].pid), 'đã dừng'); assert.ok(song(m1.pid) && song(m2.pid) && song(m3.pid), 'không dừng nhầm, kể cả bản app khác có cùng phim'); assert.deepEqual(JSON.parse(readFileSync(F, 'utf8')).ds, []);
   const v = (await hoi(cong, '/api/trang-thai')).viec[0]; assert.equal(v.trang_thai, 'gian_doan'); assert.match(readFileSync(path.join(GOC, 'sot', 'mt', 'nhat_ky', 'ntv.log'), 'utf8'), /tắt ngang/);
   await hoi(cong, `/api/viec/${id}/lam-lai`, {}); await cho(async () => (await hoi(cong, '/api/trang-thai')).viec[0].trang_thai === 'render', 'làm tiếp'); await hoi(cong, `/api/viec/${id}/huy`, {}); await cho(async () => (await hoi(cong, '/api/trang-thai')).viec[0].trang_thai === 'huy', 'hủy'); assert.deepEqual(JSON.parse(readFileSync(F, 'utf8')).ds, []);
   if (!WIN) { b.kill('SIGTERM'); await b.het; assert.equal(b.ma, 0); assert.ok(!existsSync(path.join(GOC, 'sot', 'mt', 'dang_mo.json'))); }
+});
+
+test('app đang mở mà bị đứng: báo rõ, không mở app thứ hai', { skip: WIN && 'Windows không có SIGSTOP' }, async () => {
+  const cong = GOC_CONG + 620, a = mo('dung', cong); await cho(() => dangChay(a), 'mở'); a.kill('SIGSTOP');
+  try { const b = mo('dung', cong, { NTV_CHO_APP: '3' }); await b.het; assert.equal(b.ma, 1, b.nk); assert.match(b.nk, /không trả lời[\s\S]*Đóng cửa sổ/); assert.ok(!dangChay(b)); } finally { a.kill('SIGCONT'); } a.kill(); await a.het;
+});
+
+test('chương trình lạ giữ cổng rồi trả lời nhỏ giọt hoặc ngắt ngang: app vẫn mở ở cổng khác', async () => {
+  await Promise.all([(s) => { s.writeHead(200); const h = setInterval(() => s.write('x'), 200); s.on('close', () => clearInterval(h)); }, (s) => { s.writeHead(200, { 'content-length': 100 }); s.write('x'); setTimeout(() => s.destroy(), 100); }].map(async (kieu, i) => {
+    const cong = GOC_CONG + 660 + i * 30, la = http.createServer((q, s) => kieu(s)); await new Promise((r) => la.listen(cong, '127.0.0.1', r));
+    try { const a = mo(`la${i}`, cong); await cho(() => dangChay(a) || a.ma !== undefined, `kiểu ${i}`, 700); assert.equal(dangChay(a), String(cong + 1), a.nk); a.kill(); await a.het; } finally { la.close(); la.closeAllConnections(); }
+  }));
 });
 
 test('lỗi lạ: ghi nhật ký, app chạy tiếp; lỗi lúc mở thì thoát có báo', async () => {

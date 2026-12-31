@@ -133,12 +133,19 @@ export function taoServer({ hang = new HangDoi(), xuong = new Xuong(), xemMoiTru
 }
 
 const hoiApp = (cong) => new Promise((r) => {
-  const q = http.get({ host: '127.0.0.1', port: cong, path: '/api/song', timeout: 1500 }, (s) => { let b = ''; s.on('data', (c) => { if (b.length < 1000) b += c; }).on('end', () => { try { r(JSON.parse(b).dau === DAU); } catch { r(false); } }); });
+  const q = http.get({ host: '127.0.0.1', port: cong, path: '/api/song', timeout: 1500 }, (s) => { let b = ''; s.on('data', (c) => { if (b.length < 1000) b += c; }).on('close', () => r(false)).on('end', () => { try { r(JSON.parse(b).dau === DAU); } catch { r(false); } }); });
   q.on('error', () => r(false)).on('timeout', () => { r(null); q.destroy(); });
+  setTimeout(() => { r(null); q.destroy(); }, 3000).unref(); // chương trình lạ có thể trả lời nhỏ giọt mãi
 });
 /** App vừa mở có thể đang bận đọc kho phim nên chưa kịp trả lời: hỏi lại, lâu hơn khi biết chắc app này đã giữ cổng đó. */
 async function laAppNay(cong) {
-  for (let i = 0; ; i++) { const x = await hoiApp(cong), d = docDangMo(); if (x !== null || i >= (d?.song && d.cong === cong ? 20 : 3)) return x === true; }
+  for (let i = 1; ; i++) {
+    const x = await hoiApp(cong); if (x !== null) return x;
+    const d = docDangMo(), dung = d?.song && d.cong === cong; // app của đúng thư mục này còn sống và giữ cổng này
+    if (!dung && i >= 4) return false;
+    if (dung && i === 1) console.log('App đang mở sẵn nhưng chưa trả lời, đang chờ...');
+    if (dung && i >= (Number(process.env.NTV_CHO_APP) || 20)) { console.error('App đang mở sẵn nhưng không trả lời. Đóng cửa sổ đen của app cũ rồi mở lại. Không thấy cửa sổ đó thì khởi động lại máy.'); process.exit(1); } // hai app cùng ghi một kho thì hỏng phim
+  }
 }
 
 /** Mở cổng trống đầu tiên. Trả về { cong, coSan }: coSan khi app này đã chạy ở cửa sổ khác. */

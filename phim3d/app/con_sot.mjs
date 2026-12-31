@@ -1,7 +1,7 @@
 // Nhớ tiến trình vẽ đang chạy để lần mở sau dừng nốt nếu app bị tắt ngang.
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
-import { MOI_TRUONG } from './moi_truong.mjs';
+import { DU_AN, MOI_TRUONG } from './moi_truong.mjs';
 import { heThong, hoi } from './tien_trinh.mjs';
 
 const TEP = path.join(MOI_TRUONG, 'dang_ve.json'), WIN = process.platform === 'win32'; // { ds: [{ pid, ma, lenh, luc }] }
@@ -21,7 +21,8 @@ async function dongLenh(pid) {
   const [l, ts] = WIN ? [heThong('WindowsPowerShell', 'v1.0', 'powershell.exe'), ['-NoProfile', '-NonInteractive', '-Command', `[Console]::OutputEncoding=[Text.Encoding]::UTF8; (Get-CimInstance Win32_Process -Filter 'ProcessId=${pid}').CommandLine`]] : ['ps', ['-o', 'command=', '-p', String(pid)]];
   const r = await hoi(l, ts, { hanGiay: 20 }); return r.ma === 0 ? r.ra : '';
 }
-const dungLenh = (s, ma) => /[\\/ "]chay_canh\.py["\s]/.test(s) && new RegExp(`[\\\\/]${ma}[\\\\/]canh\\.py(["\\s]|$)`).test(s);
+/** So cả đường dẫn đủ: bản app chép sang chỗ khác có cùng mã phim nhưng không phải của app này. */
+const dungLenh = (s, ma) => { const [a, b] = [s, path.join(DU_AN, ma, 'canh.py')].map((x) => (WIN ? x.toLowerCase() : x)); return /[\\/ "]chay_canh\.py["\s]/.test(a) && a.includes(b); };
 const song = (pid) => { try { process.kill(pid, 0); return true; } catch (e) { return e.code === 'EPERM'; } };
 
 /** Chỉ dừng khi pid còn sống và dòng lệnh đúng là chay_canh.py của đúng phim đó: số pid có thể đã sang chương trình khác. */
