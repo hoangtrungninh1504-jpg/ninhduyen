@@ -817,7 +817,7 @@ def bon_chan(B, g, D, xoe=0., sau_chan=False, ech=False):
     if g['bom'] == 'bom_dung':
         n = A((0, u[2], -u[1])); n = n if n[1] > 0 else -n; Q = [co+A((0, .05, 0))*(1-t)+u*Lc*t+n*rc*(1.12-.10*t)+n*.012*(i % 2) for i, t in enumerate(np.linspace(-.15, 1.25, 9))]; f_ = lambda p: smin(.012, *[ell(p, q, (.022, .042, .046)) for q in Q]); F['bom'] = f_; B.lop.append((lambda p: buoc(.010, .003, f_(p)), ma_mau(g['mau_mao'])))
     if ech:      # ếch ngồi: chân sau gấp, đùi to
-        t = [A(q) for q in ((x0+.035, ys+.03, zb), (x0+.080, ys+.0, zb*.62), (x0+.060, ys-.055, .055), (x0+.070, ys-.07, .02))]; s_ = [A(q) for q in ((x0+.02, yh-.05, zb-.015), (x0+.185, ys+.200, zb+.035), (x0+.125, yh+.035, .042), (x0+.195, ys+.190, .018))]
+        t = [A(q) for q in ((x0+.035, ys+.03, zb), (x0+.080, ys+.0, zb*.62), (x0+.060, ys-.055, .055), (x0+.070, ys-.07, .02))]; s_ = [A(q) for q in ((x0+.02, yh-.05, zb-.015), (x0+.150, yh-.165, zb*.74), (x0+.120, yh+.020, .050), (x0+.150, yh-.085, .018))]
     elif xoe:
         d = xoe; t = [A(q) for q in ((x0+.03*d, ys+.03, zb-.01), (x0+.125*d, ys+.055, zb*(.55+.32*d)), (x0+.150*d, ys+.03, ch*.36), (x0+.165*d, ys+.0, .035))]; s_ = [A(q) for q in ((x0+.03*d, yh-.06, zb-.01), (x0+.130*d, yh-.085, zb*(.55+.32*d)), (x0+.155*d, yh-.035, ch*.36), (x0+.17*d, yh-.075, .035))]
     else:
