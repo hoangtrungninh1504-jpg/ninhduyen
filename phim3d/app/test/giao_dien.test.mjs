@@ -146,3 +146,10 @@ test('Thư viện: bấm tên phim cũng mở phim; màn hẹp: chữ trên màn
   assert.match(doc('js/thu_vien.js'), /el\('h2', \{ title: tenPhim\(v\), onclick: \(\) => \(chonNhieu \? doi\(\) : moChieu\(v\.id\)\) \}/);
   assert.match(doc('css/man_hep.css'), /\.man \.ten\{padding:34px 74px 10px 14px\}/);
 });
+
+test('ảnh sáu xe có sẵn: webp có nền trong, đúng bề ngang, không nặng', () => {
+  for (const t of ['dom_dom', 'lam_lam', 'bac_buyt', 'cuu_hoa', 'ben_ut', 'gio']) {
+    const b = readFileSync(path.join(T, '../web/hinh', `nv-${t}.webp`)); assert.equal(b.toString('latin1', 0, 4) + b.toString('latin1', 8, 16), 'RIFFWEBPVP8X', t);
+    assert.ok(b[20] & 0x10, `${t} phải có nền trong`); assert.equal(b.readUIntLE(24, 3) + 1, 560, t); assert.ok(b.length < 70e3, t);
+  }
+});
