@@ -69,14 +69,25 @@ Công cụ đang tải dở thì bước tách tiếng, nghe lời đứng chờ
 Bộ nghe hay sai chữ tiếng Việt, nhất là khi có nhạc nền. App xử lý ba lớp: `_gon_chu` bỏ nhãn tiếng động và vòng lặp; `BIA` nhận câu bịa quen thuộc (xin đăng ký kênh, cảm ơn đã xem), nghe lại bằng bản tiếng kia, vẫn vậy thì bỏ; rồi Claude nhìn hình đúng lúc từng câu (`ghepAnhLoi`) và sửa theo phụ đề. Câu người dùng đã sửa thì Claude không đụng. Bản nghe được và bản Claude sửa đều giữ trong `loi_nghe.json` để so chống chép.
 Có mấy người nói và ai nói câu nào chỉ là đoán: trang cho đổi tên, thêm, gộp (`suaNguoi`).
 
+## Cover cả video dài (`app/cover_dai.mjs`)
+Mặc định cover cả video, người dùng thu lại một đoạn được.
+1. Claude xem từng khúc tối đa 28 cú (`chiaKhuc`). Vai và nơi của khúc trước đưa sang khúc sau để giữ đúng mã. Xong khúc nào cất vào `phan_tich_do.json`.
+2. Claude viết từng khúc chừng 24 giây (`khucViet`). Khúc đầu nghĩ mạch cả phim, khúc sau được đọc mạch đó và hai khúc ngay trước. Cất vào `ban_dung_do.json`.
+3. Khi vẽ, `chiaChuong` chọn chỗ chia chương trong các chỗ cắt của bản dựng: tối đa 30 giây, tránh cắt giữa câu nói và chỗ hòa mờ, tối đa 3 nơi mỗi chương. Cú dài quá 28 giây thì bẻ, nên có thêm chỗ cắt mà mẫu không có. Độ dài chương lẻ khung, viết dạng `539/24`.
+4. App ghi thẳng `dan_y.json` rồi giao cho `phim_dai.mjs` viết, vẽ, làm tiếp, sửa từng chương. Mỗi chương có `bang` (bảng dựng riêng) và `khoa` (dấu của bảng, lời, giọng). Vẽ bản mới thì chương trùng `khoa` lấy lại cảnh và hình cũ.
+5. Ở bảng phân cảnh, chương nào lệch hẳn thì app nhờ Claude sửa riêng chương đó, mỗi chương một lần (`suaChuong`).
+
+## Diễn viên có tay chân (`app/cover_dien.mjs`)
+Vai trong mẫu là người thì Claude gợi ý diễn viên có tay chân. Khi giữ cách edit, app bắt dáng người trong mẫu sau lúc viết kịch bản, đoán người nào là vai nào theo cú có mặt (`doanVai`), cắt động tác theo từng cú thành tệp `dt_*.dongtac.json` đặt cạnh `canh.py`, rồi dặn Claude gọi đúng tệp. Đoán sai thì người dùng chọn lại ở mục Động tác. Chỉ loại có hai tay hai chân mới theo được.
+
 ## 5. Bảng điểm đo gì
 Chấm hai lần: trên bảng phân cảnh (trước khi vẽ, lệch thì tự nhờ Claude sửa, tối đa hai lần, và chỉ khi người dùng chưa tự nhờ sửa) và trên phim đã vẽ.
 Mười mục, mục nào không đo được thì bỏ khỏi điểm và ghi rõ. Số cú; giây cắt lệch tối đa 2 khung; cỡ cảnh (đo từ hình thật của app, thước khá thô nên trung cảnh và cận cảnh không phân biệt chắc); hướng hình trôi; chữ trên hình; lời đúng câu, lệch tối đa 0,25 giây; câu nào cũng nghe được tiếng. Phim đã vẽ thì thêm ba mục đo trên hình bằng `nguon/cover_cham.py`: máy quay, tông màu, lỗi hoạt ảnh. Bản dựng không có lời mà phim tự thêm câu nói thì bị trừ.
 Điểm nói phim giống **bản dựng đã duyệt**. Nó không chấm phim hay hay dở, cũng không chấm độ giống về hình.
 
 ## 6. Giới hạn
-- Mỗi phim 2 đến 30 giây, tối đa 12 câu thoại, 3 nơi (mỗi nơi từ 2,5 giây), 4 nhân vật, như phần Làm phim. Video dài thì làm từng đoạn rồi ghép.
-- Nhân vật hiện là thú trên xe và xe biết nói, nên cử chỉ người được đổi sang việc tương đương. Tệp động tác xuất ra để dành cho nhân vật có tay chân.
+- Mỗi cảnh máy dựng tối đa 30 giây, 3 nơi (mỗi nơi từ 2,5 giây), 4 nhân vật đi xe hoặc 8 diễn viên. Dài hơn thì chia chương, xem mục Cover cả video dài. Video nạp vào tối đa 3 giờ, 16 GB.
+- Vai do thú trên xe hay xe biết nói đóng thì cử chỉ người được đổi sang việc tương đương; muốn giữ động tác thì chọn diễn viên có tay chân.
 - Tiếng động lẫn trong phần nhạc sau khi tách, không tách riêng được.
 - Bắt nhịp dùng cho nhạc có trống rõ; nhạc tự do thì báo không rõ.
 - Hai người nói sát nhau được tách nhờ cao độ giọng khác hẳn và có khoảng lặng chừng 0,4 giây. Sát hơn, hoặc hai giọng cao gần bằng nhau, thì có thể dính thành một câu; người dùng sửa trên trang.
