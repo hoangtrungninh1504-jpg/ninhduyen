@@ -237,8 +237,9 @@ export function moCuaSoClaude(viec) {
   }
   // Trên Windows, detached làm tiến trình không có cửa sổ nào cả; chỉ lệnh start của cmd mới mở cửa sổ thật.
   const [l, ts] = WIN ? [heThong('cmd.exe'), lenhCuaSo(viec === 'cai' ? 'Cài Claude Code' : 'Đăng nhập Claude', lenh)] : ['x-terminal-emulator', ['-e', ...lenh]];
+  const env = envClaude(); if (WIN) for (const k of Object.keys(env)) if (/^PSModulePath$/i.test(k)) delete env[k]; // thừa hưởng từ PowerShell 7 thì PowerShell có sẵn thiếu lệnh
   return new Promise((xong, hong) => {
-    const con = spawn(l, ts, { cwd: homedir(), env: envClaude(), detached: !WIN, windowsVerbatimArguments: WIN, stdio: 'ignore', windowsHide: true });
+    const con = spawn(l, ts, { cwd: homedir(), env, detached: !WIN, windowsVerbatimArguments: WIN, stdio: 'ignore', windowsHide: true });
     con.once('error', () => hong(new Error('Không mở được cửa sổ lệnh. Hãy làm theo lệnh ghi bên dưới.')));
     con.once('spawn', () => { con.unref(); xong(); });
   });

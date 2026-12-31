@@ -35,6 +35,8 @@ const goi = async (c, d, than) => { const r = await fetch(`http://127.0.0.1:${c}
 const song = (c) => fetch(`http://127.0.0.1:${c}/api/song`, { signal: AbortSignal.timeout(2000) }).then((r) => r.json(), () => null);
 /** Mở như bấm đúp trong Explorer (ShellExecute). */
 const bamDup = (tep, env) => spawnSync(PS, ['-NoProfile', '-Command', 'Start-Process -FilePath $env:L'], { env: { ...env, L: tep } });
+/** Còn sống không, mà không hỏi /api/song: hỏi đường đó là app hoãn tự tắt. */
+const songIm = (c) => fetch(`http://127.0.0.1:${c}/logo.png`, { signal: AbortSignal.timeout(2000) }).then(() => true, () => false);
 const cho = async (f, giay, noi) => { for (const h = Date.now() + giay * 1000; Date.now() < h; await ngu(300)) { const x = await f(); if (x) return x; } hong(`Chờ quá ${giay} giây: ${noi}`); };
 /** Chạy .bat trong cửa sổ đen ẩn, lấy nguyên chữ nó in ra. Lệnh dựng đúng như Explorer: cmd /c ""đường dẫn" " */
 const chayBat = (bat, env, cwd = 'C:\\') => { const r = spawnSync('cmd.exe', ['/d', '/s', '/c', `""${bat}" "`], { cwd, env, windowsVerbatimArguments: true, timeout: 120000, input: '\r\n' }); return { ma: r.status, chu: Buffer.concat([r.stdout ?? Buffer.alloc(0), r.stderr ?? Buffer.alloc(0)]).toString('utf8'), loi: r.error?.message }; };
@@ -79,7 +81,7 @@ const VIEC = {
       can(!ds.some((x) => /ConsoleWindowClass|CASCADIA/.test(x) && /NTV Render/.test(x)), 'cửa sổ đen vẫn còn');
       if (ten === 'edge') {   // bấm dấu X: máy chủ tự tắt sau khoảng một phút
         const pid = tienTrinh('*--app=http*').find((x) => !/--type=/.test(x)).split('|')[1]; execFileSync('taskkill', ['/pid', pid]); await cho(async () => await dem(c).catch(() => 0) === 0, 15, 'luồng đứt khi đóng cửa sổ');
-        const t1 = Date.now(); await ngu(20000); can(await song(c), 'tắt sớm quá'); await cho(async () => !(await song(c)), 70, 'tự tắt sau khi đóng cửa sổ'); console.log(`Tự tắt sau ${Math.round((Date.now() - t1) / 1000)} giây`);
+        const t1 = Date.now(); await ngu(20000); can(await songIm(c), 'tắt sớm quá'); await cho(async () => !(await songIm(c)), 70, 'tự tắt sau khi đóng cửa sổ'); console.log(`Tự tắt sau ${Math.round((Date.now() - t1) / 1000)} giây`);
       } else await tatHan(c);
       await ngu(3000); const sot = [...tienTrinh(`*${kho}*`), ...tienTrinh('*server.mjs*')]; can(!sot.length, `còn tiến trình sót lại:\n${sot.join('\n')}`);
     }
