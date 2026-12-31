@@ -1,11 +1,12 @@
 // Kiểm tra và cài những thứ app cần: Node, Claude Code, Python 3.13, bpy cùng thư viện, ffmpeg, kiểu dựng hình.
-import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { spawn } from 'node:child_process';
 import { homedir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { chay, hoi } from './tien_trinh.mjs';
 import { timClaude } from './claude.mjs';
+import { WEB3D, dsTrinhDuyet, tenTrinhDuyet, thuTrinhDuyet, timTrinhDuyet } from './ve_nhanh.mjs';
 
 export const APP = path.dirname(fileURLToPath(import.meta.url));
 export const PHIM3D = path.dirname(APP);
@@ -18,6 +19,7 @@ const PY_KEM = path.join(BO_CHAY, 'python', ...(WIN ? ['python.exe'] : ['bin', '
 const FF_KEM = path.join(BO_CHAY, 'ffmpeg');
 const CONG_CU = path.join(MOI_TRUONG, 'cong_cu');
 const TEP_MAY_VE = path.join(MOI_TRUONG, 'may_ve.json');
+const TEP_CAI_DAT = path.join(MOI_TRUONG, 'cai_dat.json'), TEP_MAY_NHANH = path.join(MOI_TRUONG, 'may_nhanh.json');
 export const GOI = ['bpy==5.3.1', 'numpy', 'scipy', 'scikit-image', 'pillow'];
 
 export const pythonMoiTruong = () => process.env.NTV_PYTHON || (existsSync(PY_KEM) ? PY_KEM : WIN ? path.join(MOI_TRUONG, 'Scripts', 'python.exe') : path.join(MOI_TRUONG, 'bin', 'python'));
@@ -25,6 +27,45 @@ export const pythonMoiTruong = () => process.env.NTV_PYTHON || (existsSync(PY_KE
 export function mayVe() {
   if (['EEVEE', 'CYCLES'].includes(process.env.PHIM_MAY_VE)) return process.env.PHIM_MAY_VE;
   try { return JSON.parse(readFileSync(TEP_MAY_VE, 'utf8')).may === 'EEVEE' ? 'EEVEE' : 'CYCLES'; } catch { return null; }
+}
+
+/** Kiểu vẽ người dùng chọn: 'nhanh' (card đồ họa vẽ qua trình duyệt ẩn, mặc định) hoặc 'ky' (Blender, chậm). */
+export function kieuVe() {
+  if (['nhanh', 'ky'].includes(process.env.NTV_KIEU_VE)) return process.env.NTV_KIEU_VE;
+  try { return JSON.parse(readFileSync(TEP_CAI_DAT, 'utf8')).kieu_ve === 'ky' ? 'ky' : 'nhanh'; } catch { return 'nhanh'; }
+}
+export function datKieuVe(k) {
+  mkdirSync(MOI_TRUONG, { recursive: true });
+  writeFileSync(`${TEP_CAI_DAT}.tam`, JSON.stringify({ kieu_ve: k })); renameSync(`${TEP_CAI_DAT}.tam`, TEP_CAI_DAT);
+}
+/** Vì sao máy này không vẽ nhanh được; null khi đủ mọi thứ. */
+export function thieuNhanh() {
+  if (!existsSync(path.join(WEB3D, 've.html')) || !existsSync(path.join(PHIM3D, 'nguon', 'xuat_nhanh.py'))) return 'Bộ cài thiếu phần máy vẽ nhanh';
+  return timTrinhDuyet() ? null : 'Không thấy Microsoft Edge hay Google Chrome trên máy';
+}
+export const coNhanh = () => kieuVe() === 'nhanh' && thieuNhanh() === null;
+
+/** Card mà máy vẽ nhanh dùng. Thử lần lượt như veNhanh: trình duyệt đầu hỏng thì tới cái thứ hai.
+ *  Nhớ lại theo tệp trình duyệt; { lai: true } để thử lại. */
+export async function mayNhanh({ lai = false } = {}) {
+  const ds = dsTrinhDuyet().slice(0, 2); if (!ds.length) return null;
+  const dau = ds.map((f) => { try { return `${f}|${statSync(f).mtimeMs}`; } catch { return f; } }).join('|');
+  if (!lai) try { const c = JSON.parse(readFileSync(TEP_MAY_NHANH, 'utf8')); if (c.dau === dau) return c; } catch { /* chưa thử */ }
+  let loi = null;
+  for (const tep of ds) {
+    let r; try { r = await thuTrinhDuyet({ trinhDuyet: tep }); } catch (e) { loi ??= { trinh_duyet: tenTrinhDuyet(tep), loi: e.message }; continue; }
+    const c = { dau, trinh_duyet: tenTrinhDuyet(tep), may: r.mayVe, phan_mem: r.phanMem };
+    mkdirSync(MOI_TRUONG, { recursive: true }); writeFileSync(TEP_MAY_NHANH, JSON.stringify(c));
+    return c;
+  }
+  return loi;
+}
+
+export function timFfmpeg() {
+  const kem = process.env.PHIM_FFMPEG;
+  if (kem && existsSync(kem) && !statSync(kem).isDirectory()) return kem;
+  for (const d of [kem, ...envDung().PATH.split(path.delimiter)]) { const f = d && path.isAbsolute(d) && path.join(d, WIN ? 'ffmpeg.exe' : 'ffmpeg'); if (f && existsSync(f)) return f; }
+  return 'ffmpeg';
 }
 
 /** Windows gọi biến là Path hoặc PATH; để cả hai thì tiến trình con nhận nhầm. */
@@ -94,7 +135,11 @@ export async function kiemTra() {
   const co = Object.fromEntries([...(goi?.ra ?? '').matchAll(/^GOI (\S+) (\S+)$/gm)].map((m) => [m[1], m[2]]));
   const thieu = GOI.filter((g) => { const [t, b] = g.split('=='); return !co[t] || co[t] === '-' || (b && co[t] !== b); });
   const python = thieu.length === 0 ? { ban: '3.13' } : await timPython();
-  const node = process.versions.node, may = mayVe();
+  const node = process.versions.node, may = mayVe(), kieu = kieuVe(), thieuGi = thieuNhanh(), nhanh = thieuGi ? null : await mayNhanh();
+  const duocNhanh = !!nhanh && !nhanh.loi, cu = may === 'EEVEE' ? 'Blender EEVEE trên card đồ họa' : may === 'CYCLES' ? 'Blender Cycles trên bộ xử lý (CPU)' : 'Blender';
+  const chuVe = kieu === 'ky' ? `Đang dùng Tả kỹ: ${cu}. Rất chậm, phim 15 giây có thể mất hàng chục phút tới vài giờ.`
+    : duocNhanh ? `Đang dùng máy vẽ nhanh qua ${nhanh.trinh_duyet}. ${nhanh.phan_mem ? 'Trình duyệt chưa dùng được card đồ họa nên đang vẽ bằng bộ xử lý, sẽ chậm hơn nhiều. Cập nhật trình điều khiển card rồi bấm Kiểm tra lại.' : `Card đồ họa: ${nhanh.may}.`}`
+      : `Máy vẽ nhanh chưa chạy được: ${nhanh?.loi ?? `${thieuGi}.`} App sẽ dùng ${cu}, chậm hơn nhiều.`;
   const muc = [
     { ma: 'node', ten: 'Node.js', tot: Number(node.split('.')[0]) >= 18, chu: `Bản ${node}.` },
     claude,
@@ -102,9 +147,9 @@ export async function kiemTra() {
       : { ma: 'python', ten: 'Python 3.13', tot: false, tuCai: WIN, chu: 'Chưa có đúng bản 3.13. Bộ dựng hình chỉ chạy với bản này.', cachLam: { buoc: WIN ? 'Bấm Cài đặt để app tự cài bằng winget. Không được thì tải bản 3.13 tại python.org.' : 'Cài Python 3.13 từ python.org hoặc bằng lệnh dưới, rồi bấm Kiểm tra lại.', lenh: WIN ? 'winget install -e --id Python.Python.3.13' : 'sudo apt install python3.13 python3.13-venv', link: 'https://www.python.org/downloads/' } },
     { ma: 'goi', ten: 'Bộ dựng hình Blender', tot: thieu.length === 0, tuCai: true, chu: thieu.length === 0 ? `Blender ${co.bpy} và các thư viện đã sẵn sàng.` : existsSync(py) ? `Còn thiếu: ${thieu.map((g) => g.split('==')[0]).join(', ')}. Bấm Cài đặt để tải thêm.` : 'Chưa cài. Bấm Cài đặt để tải, khoảng 250 đến 450 MB, chỉ một lần.' },
     { ma: 'ffmpeg', ten: 'Ghép video (ffmpeg)', tot: !!ff, tuCai: true, chu: ff ? 'Đã sẵn sàng.' : 'Chưa có. Bấm Cài đặt để app tải bản dùng riêng.' },
-    { ma: 'may_ve', ten: 'Kiểu dựng hình', tot: !!may, tuCai: true, chu: may === 'EEVEE' ? 'Đang dùng EEVEE: dựng bằng card đồ họa, nhanh.' : may === 'CYCLES' ? 'Đang dùng CYCLES: dựng bằng bộ xử lý (CPU), chậm hơn EEVEE nhưng máy nào cũng chạy.' : 'Chưa thử card đồ họa. Bấm Cài đặt để app thử một lần.' },
+    { ma: 'may_ve', ten: 'Kiểu vẽ', tot: true, chu: chuVe },
   ];
-  return { muc, san: muc.every((m) => m.tot), may, win: WIN };
+  return { muc, san: muc.every((m) => m.tot), may, kieu_ve: kieu, ve_nhanh: duocNhanh, card: duocNhanh ? nhanh.may : null, phan_mem: !!nhanh?.phan_mem, win: WIN };
 }
 
 /** Cài mọi mục tự cài được. bao({buoc, phan, chu}) để hiện tiến độ; phan 0..1 hoặc null khi không đo được. */
@@ -157,8 +202,10 @@ export async function caiDat(bao, giuViec) {
     const r = await goi(py, ['-c', 'import sys,shutil,os,imageio_ffmpeg as f\nshutil.copyfile(f.get_ffmpeg_exe(),sys.argv[1]);os.chmod(sys.argv[1],0o755)', dich], { env: envDung() });
     if (r.ma !== 0 || !(await coFfmpeg())) throw loi('Không cài được ffmpeg.', r);
   }
-  if (!mayVe()) {
-    bao({ buoc: 'Thử dựng hình bằng card đồ họa', phan: null });
+  bao({ buoc: 'Thử máy vẽ nhanh bằng card đồ họa', phan: null });
+  const nhanh = thieuNhanh() ? null : await mayNhanh({ lai: true });
+  if (!mayVe() && (!nhanh || nhanh.loi || kieuVe() === 'ky')) {
+    bao({ buoc: 'Thử Blender bằng card đồ họa', phan: null });
     await thuMayVe(goi);
   }
   bao({ buoc: 'Xong', phan: 1 });

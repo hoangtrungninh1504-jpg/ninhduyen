@@ -84,7 +84,7 @@ def do_cao(x, y, them=False):
     x, y = np.asarray(x, float), np.asarray(y, float)
     d, i = _cay.query(np.c_[x.ravel(), y.ravel()])
     d, i = d.reshape(x.shape), i.reshape(x.shape)
-    zd = TZ[i]; V = vung(x, y, i)
+    zd = TZ[i]; V = vung(x, y, i); V['s'] = S[i]
     w = muot(d, 10, 70)
     z = zd * (1 - w) + np.interp(-y, -TY, TZ) * w
     z = z + (.5 + .9 * on(x, y, 26, 1)) * muot(d, 9, 20)                      # đồng cỏ lượn sóng
@@ -498,7 +498,7 @@ def dung(col):
     def luoi(b, gx, gy, lac=.40):
         X, Y = np.meshgrid(np.arange(-gx, gx, b), np.arange(-gy, gy, b)); X, Y = X.ravel(), Y.ravel()
         X, Y = X + r.uniform(-lac, lac, len(X)) * b, Y + r.uniform(-lac, lac, len(Y)) * b
-        z, d, V = do_cao(X, Y, True); V['s'] = S[_cay.query(np.c_[X, Y])[1]]
+        z, d, V = do_cao(X, Y, True)
         return X, Y, z, d, V, r.uniform(size=len(X))
     def trong(z, d, V, u):
         """Chỗ không có cây: bãi trống, thung lũng, hồ, suối, mặt vách."""

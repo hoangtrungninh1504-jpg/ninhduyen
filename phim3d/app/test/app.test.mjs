@@ -8,7 +8,7 @@ import { fileURLToPath } from 'node:url';
 import { CHAT_LUONG } from '../kho.mjs';
 
 const T = path.dirname(fileURLToPath(import.meta.url)), GOC = mkdtempSync(path.join(tmpdir(), 'ntv phim ')); // có dấu cách như đường dẫn Windows
-Object.assign(process.env, { NTV_DU_AN: path.join(GOC, 'du_an'), NTV_CLAUDE: path.join(T, 'claude_gia.mjs'), NTV_PYTHON: path.join(T, 've_gia.mjs'), PHIM_MAY_VE: 'CYCLES' });
+Object.assign(process.env, { NTV_DU_AN: path.join(GOC, 'du_an'), NTV_CLAUDE: path.join(T, 'claude_gia.mjs'), NTV_PYTHON: path.join(T, 've_gia.mjs'), PHIM_MAY_VE: 'CYCLES', NTV_KIEU_VE: 'ky', NTV_TRINH_DUYET: path.join(GOC, 'khong_co') });
 chmodSync(process.env.NTV_PYTHON, 0o755);
 const { taoServer, moCong, duocPhep } = await import('../server.mjs');
 const { HangDoi, giayKhung } = await import('../viec.mjs');
@@ -30,7 +30,7 @@ const tao = async (doi = {}) => { const r = await goi('/api/viec', { than: { ...
 const nhatKy = (id) => readFileSync(path.join(process.env.NTV_DU_AN, 'goi.jsonl'), 'utf8').trim().split('\n').map((l) => JSON.parse(l)).filter((x) => x.p.includes(id));
 const wav = (kieu = 1, bit = 16) => { const b = Buffer.alloc(48); b.write('RIFF', 0); b.write('WAVEfmt ', 8); b.writeUInt32LE(16, 16); b.writeUInt16LE(kieu, 20); b.writeUInt16LE(1, 22); b.writeUInt16LE(bit, 34); b.write('data', 36); return b; };
 
-before(async () => { srv = taoServer({ xemMoiTruong: async () => ({ muc: [], san: true }), cai: async () => { throw new Error('thiếu mạng'); } }); cong = (await moCong(srv, 45173)).cong; });
+before(async () => { srv = taoServer({ xemMoiTruong: async () => ({ muc: [], san: true }), cai: async () => { throw new Error('thiếu mạng'); } }); cong = (await moCong(srv, 20000 + (process.pid % 20000))).cong; });
 after(async () => { await srv.hang.tat(); srv.close(); srv.closeAllConnections?.(); rmSync(GOC, { recursive: true, force: true }); });
 
 test('luồng việc: Claude viết, app dựng, xem và tải được phim', async () => {
@@ -145,7 +145,7 @@ test('quyền của Claude hẹp, không bao giờ bỏ qua hỏi quyền', () =
   assert.ok(!thamSoClaude('abc123', { help: HELP, phien: '--x; rm' }).includes('--resume'));
   assert.ok(!thamSoClaude('abc123', { help: '--allowedTools x\n--output-format\n--permission-mode m' }).includes('--restricted'), 'bản cũ không có cờ thì không truyền');
   assert.throws(() => thamSoClaude('../x', { help: HELP })); assert.throws(() => thamSoClaude('abc123', { help: '' }), /claude update/);
-  for (const f of ['server.mjs', 'viec.mjs', 'claude.mjs', 'moi_truong.mjs']) assert.ok(!/dangerously-skip|shell: true/.test(readFileSync(path.join(T, '..', f), 'utf8')), f);
+  for (const f of ['server.mjs', 'viec.mjs', 'claude.mjs', 'moi_truong.mjs', 've_nhanh.mjs', 'canh_nhanh.mjs']) assert.ok(!/dangerously-skip|shell: true/.test(readFileSync(path.join(T, '..', f), 'utf8')), f);
 });
 
 test('Windows: claude.cmd được đổi thành chương trình thật, không qua cmd.exe', () => {

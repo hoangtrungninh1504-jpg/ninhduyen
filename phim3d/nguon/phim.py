@@ -12,7 +12,7 @@
 import sys, os
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from chung import *
-import unicodedata, subprocess, shutil, zlib, chung
+import unicodedata, subprocess, shutil, zlib, chung, kho_dem
 
 THU_TEN = ('ho', 'soi', 'te', 'sau')
 CAM_XUC = {   # may, cuoi, nham_mat
@@ -252,7 +252,7 @@ class Phim:
         elif boi_canh == 'pho': import thanh_pho as b
         elif hasattr(boi_canh, 'dung'): b = boi_canh
         else: raise ValueError("bối cảnh phải là 'rung' hoặc 'pho'")
-        g = b.dung(c); s.duong, s.dai = g['duong'], float(g.get('dai', 220)); s.cot = bo_suu_tap('NHAN_VAT')
+        g = kho_dem.boi_canh(b, c); s.duong, s.dai = g['duong'], float(g.get('dai', 220)); s.cot = bo_suu_tap('NHAN_VAT')
 
     def _lan(s, lan):
         lan = _so(lan, 'lan')
@@ -270,10 +270,10 @@ class Phim:
         cuoi, xe = ten if isinstance(ten, tuple) else (None, ten); t = None
         if (xe not in xe_song.XE and (cuoi or xe not in THU_TEN)) or (cuoi and cuoi not in THU_TEN):
             raise ValueError(f"không có nhân vật {ten!r}; thú: {', '.join(THU_TEN)}; xe biết nói: {', '.join(xe_song.XE)}")
-        if xe in THU_TEN: x, t = thu.dung_xe_thu(xe, self.cot, mat_do)
+        if xe in THU_TEN: x, t = kho_dem.xe_thu(xe, self.cot, mat_do)
         else:
-            x = xe_song.dung(xe, self.cot)
-            if cuoi: t = thu.dung_thu(cuoi, self.cot, mat_do); thu.gan_ngoi(t, x, next(o for o in x.children_recursive if '_GHE' in o.name))
+            x = kho_dem.xe(xe, self.cot)
+            if cuoi: t = kho_dem.thu(cuoi, self.cot, mat_do); thu.gan_ngoi(t, x, next(o for o in x.children_recursive if '_GHE' in o.name))
         n = NhanVat(self, x, t, s, lan, toc_do); n.ten = ' trên '.join(ten) if cuoi else ten; self.nv.append(n); return n
 
     def _may(s, ten, tieu_cu):

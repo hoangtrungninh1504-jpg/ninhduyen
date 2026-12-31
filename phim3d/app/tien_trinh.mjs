@@ -1,11 +1,25 @@
 // Chạy tiến trình con: không bao giờ qua shell, đọc từng dòng, dừng được cả cây tiến trình.
 import { spawn, execFile } from 'node:child_process';
+import { renameSync } from 'node:fs';
+import path from 'node:path';
 import { StringDecoder } from 'node:string_decoder';
 
 const WIN = process.platform === 'win32';
+/** Công cụ của Windows gọi bằng đường dẫn đủ: không phụ thuộc PATH, không nhầm tệp trùng tên. */
+export const heThong = (...t) => path.win32.join(process.env.SystemRoot || 'C:\\Windows', 'System32', ...t);
+
+/** Đổi tên, chờ và thử lại khi Windows báo tệp đang bị giữ (trình diệt virus hay quét tệp vừa ghi xong). */
+export async function doiTen(cu, moi, { lan = 12, doi = renameSync } = {}) {
+  for (let i = 1; ; i++) {
+    try { return doi(cu, moi); } catch (e) {
+      if (i >= lan || !['EPERM', 'EACCES', 'EBUSY'].includes(e.code)) throw e;
+      await new Promise((r) => setTimeout(r, Math.min(1000, 50 * i)));
+    }
+  }
+}
 
 /** Trả về { xong: Promise<{ma, tinHieu, duoi}>, huy() }. duoi = những dòng cuối để giải thích lỗi. */
-export function chay(lenh, thamSo, { cwd, env, vao, dong, hanGiay } = {}) {
+export function chay(lenh, thamSo, { cwd, env, vao, dong, hanGiay, tinHieu } = {}) {
   let con, hen, ep, hetGio = false;
   const duoi = [];
   const xong = new Promise((xongViec) => {
@@ -38,10 +52,14 @@ export function chay(lenh, thamSo, { cwd, env, vao, dong, hanGiay } = {}) {
   });
   function huy() {
     if (!con?.pid || con.exitCode !== null || con.signalCode !== null) return;
-    if (WIN) return void execFile('taskkill', ['/pid', String(con.pid), '/T', '/F'], { windowsHide: true }, () => {});
+    if (WIN) return void execFile(heThong('taskkill.exe'), ['/pid', String(con.pid), '/T', '/F'], { windowsHide: true }, () => {});
     const gui = (s) => { try { process.kill(-con.pid, s); } catch { try { con.kill(s); } catch { /* đã thoát */ } } };
     gui('SIGTERM');
     ep = setTimeout(() => gui('SIGKILL'), 3000);
+  }
+  if (tinHieu) {
+    if (tinHieu.aborted) huy();
+    else { tinHieu.addEventListener('abort', huy, { once: true }); xong.then(() => tinHieu.removeEventListener('abort', huy)); }
   }
   return { xong, huy };
 }

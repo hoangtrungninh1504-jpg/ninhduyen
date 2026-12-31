@@ -5,7 +5,7 @@ import { createHash } from 'node:crypto';
 import { createReadStream, existsSync, readFileSync, statSync } from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { APP, PHIM3D, caiDat, kiemTra, mayVe, moCuaSoClaude, pythonMoiTruong, thuMayVe } from './moi_truong.mjs';
+import { APP, PHIM3D, caiDat, datKieuVe, kiemTra, mayNhanh, moCuaSoClaude } from './moi_truong.mjs';
 import { BOI_CANH, CHAT_LUONG, DAI, NHIEU_NHAT, SaiYeuCau, THU, XE } from './kho.mjs';
 import { HangDoi } from './viec.mjs';
 
@@ -26,7 +26,7 @@ export function duocPhep(h, cong) {
   return !['cross-site', 'same-site'].includes(h['sec-fetch-site']);
 }
 
-export function taoServer({ hang = new HangDoi(), xemMoiTruong = kiemTra, cai = caiDat, moClaude = moCuaSoClaude } = {}) {
+export function taoServer({ hang = new HangDoi(), xemMoiTruong = kiemTra, cai = caiDat, moClaude = moCuaSoClaude, thuLai = () => mayNhanh({ lai: true }) } = {}) {
   const caiVao = { chay: false, tien_do: null, loi: null };
   let mt = null, mtDang = null;
   const kiem = () => (mtDang ??= xemMoiTruong().then((r) => (mt = r), (e) => { console.error('Kiểm tra máy lỗi:', e); mt = { muc: [], san: false, loi: 'Không kiểm tra được máy. Đóng app rồi mở lại.' }; }).finally(() => { mtDang = null; }));
@@ -79,7 +79,11 @@ export function taoServer({ hang = new HangDoi(), xemMoiTruong = kiemTra, cai = 
       for await (const c of req) { if ((n += c.length) > max) { json({ loi: 'Tệp giọng nói quá lớn' }, 413); return void req.destroy(); } khuc.push(c); }
       let d; try { d = JSON.parse(Buffer.concat(khuc).toString('utf8') || '{}'); } catch { return json({ loi: 'JSON không hợp lệ' }, 400); }
       if (url === '/api/viec') return json({ id: hang.tao(d).id }, 201);
-      if (url === '/api/kiem-tra') { kiem(); return json(null, 202); }
+      if (url === '/api/kiem-tra') { thuLai().catch(() => {}).then(kiem); return json(null, 202); }
+      if (url === '/api/kieu-ve') {
+        if (!['nhanh', 'ky'].includes(d.kieu)) return json({ loi: 'Kiểu vẽ không hợp lệ' }, 400);
+        datKieuVe(d.kieu); await kiem(); return json(null);
+      }
       if ((m = /^\/api\/claude\/(cai|dang-nhap)$/.exec(url))) {
         try { await moClaude(m[1]); } catch (e) { return json({ loi: e.message }, 409); }
         return json(null, 202);
@@ -140,7 +144,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
   if (coSan) { console.log(`App đang mở sẵn tại ${u}`); moTrinhDuyet(u); process.exit(0); }
   await new Promise((r) => thu.close(r));
   const srv = taoServer();
-  srv.listen(cong, '127.0.0.1', () => { console.log(`\nNTV Render Video Game đang chạy tại ${u}\nGiữ cửa sổ này mở. Muốn tắt app thì đóng cửa sổ này.`); moTrinhDuyet(u); if (existsSync(pythonMoiTruong()) && !mayVe()) thuMayVe().catch((e) => console.error('Thử card đồ họa lỗi:', e.message)).then(() => srv.kiemLai()).finally(() => srv.hang.keTiep()); else srv.hang.keTiep(); });
+  srv.listen(cong, '127.0.0.1', () => { console.log(`\nNTV Render Video Game đang chạy tại ${u}\nGiữ cửa sổ này mở. Muốn tắt app thì đóng cửa sổ này.`); moTrinhDuyet(u); srv.hang.keTiep(); });
   let dangTat = false;
   for (const s of ['SIGINT', 'SIGTERM', 'SIGHUP', 'SIGBREAK']) process.on(s, async () => { if (dangTat) return; dangTat = true; srv.dangCai?.huy(); await srv.hang.tat(); process.exit(0); });
 }
