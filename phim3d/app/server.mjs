@@ -22,6 +22,7 @@ import { docPhienBan, tepHoTro } from './ho_tro.mjs';
 import { docDangMo, ghiDangMo, giuCho } from './mot_app.mjs';
 import { batLoiLa, moNhatKy } from './nhat_ky.mjs';
 import { donKhungHuy } from './o_dia.mjs';
+import { Cover, NANG_NHAT as NANG_NHAT_CV } from './cover.mjs';
 import { KhoTaiNguyen, nganAmThanh, NANG_NHAT as NANG_NHAT_TN } from './kho_tai_nguyen.mjs';
 
 const CONG = 4173, SO_CONG = 20;
@@ -50,7 +51,8 @@ const tenTep = (s) => s.replace(/[\\/:*?"<>|\u0000-\u001f]/g, ' ').replace(/[. ]
 /** Tên tệp tải về có dấu tiếng Việt; trình duyệt cũ dùng tên không dấu. */
 const taiVe = (ten, phu) => `attachment; filename="${phu}"; filename*=UTF-8''${encodeURIComponent(ten).replace(/['()*]/g, (c) => `%${c.charCodeAt(0).toString(16).toUpperCase()}`)}`;
 
-export function taoServer({ hang = new HangDoi(), xuong = new Xuong(), am = new KhoAm(), kho = new KhoTaiNguyen({ xuong }).cam(nganAmThanh(am, { docCongThucAm, docWav })), xemGiong = kiemGiong, xemMoiTruong = kiemTra, cai = caiDat, moClaude = moCuaSoClaude, thuLai = () => mayNhanh({ lai: true }), moThuMuc, may } = {}) {
+export function taoServer({ hang = new HangDoi(), xuong = new Xuong(), am = new KhoAm(), kho = new KhoTaiNguyen({ xuong }).cam(nganAmThanh(am, { docCongThucAm, docWav })), xemGiong = kiemGiong, xemMoiTruong = kiemTra, cai = caiDat, moClaude = moCuaSoClaude, thuLai = () => mayNhanh({ lai: true }), moThuMuc, may, cover: coverSan } = {}) {
+  const cover = coverSan ?? new Cover({ hang, am, coGiong: () => giong?.co !== false });
   const thuVien = new ThuVien(hang, { mo: moThuMuc });
   const caiVao = { chay: false, tien_do: null, loi: null };
   let mt = null, mtDang = null, giong = null, giongDang = null;
@@ -94,6 +96,7 @@ export function taoServer({ hang = new HangDoi(), xuong = new Xuong(), am = new 
         if ((m = /^\/api\/kho-tn\/(dv_[a-z0-9]{6})\/luoi$/.exec(url))) return tep(kho.luoi(m[1]), 'application/octet-stream');
         if ((m = /^\/api\/kho-tn\/goi\/([a-f0-9]{24})\.ntv$/.exec(url))) { const g = kho.goi(m[1]); return tep(g?.tep, 'application/octet-stream', g ? { 'content-disposition': taiVe(tenTep(g.ten), 'kho.ntv') } : {}); }
         if (url === '/logo-rieng.png') return tep(tepLogo(), 'image/png');
+        if (/^\/api\/cover(?:\/|$)/.test(url) && cover.xemDuong(url, { json, tep, taiVe })) return;
         if (await tro.xem(url, res, json)) return;
         if (url === '/api/song') return json({ app: 'ntv-render-video-game', dau: DAU });
         if (url === '/api/kho') {
@@ -135,9 +138,16 @@ export function taoServer({ hang = new HangDoi(), xuong = new Xuong(), am = new 
         const a = new AbortController(); res.on('close', () => { if (!res.writableEnded) a.abort(); });
         try { const vt = String(req.headers['x-van-them'] ?? ''), vanThem = /^\d{1,3}(,\d{1,3}){0,99}$/.test(vt) ? vt.split(',').map(Number) : false; return json(await kho.nhap(req, { ten, tinHieu: a.signal, vanThem }), 201); } catch (e) { if (!req.complete) res.once('finish', () => req.destroy()); throw e; }
       }
+      if (url === '/api/cover/nap') {
+        if (!/^application\/octet-stream\b/.test(req.headers['content-type'] ?? '')) return json({ loi: 'Cần dữ liệu tệp' }, 415);
+        if (+req.headers['content-length'] > NANG_NHAT_CV) { json({ loi: 'Video này nặng hơn 2 GB. Cắt ngắn hoặc giảm độ nét rồi thêm lại.' }, 413); return void req.destroy(); }
+        let ten = ''; try { ten = decodeURIComponent(String(req.headers['x-ten-tep'] ?? '').slice(0, 2000)); } catch { /* tên hỏng: app tự đặt tên */ }
+        const a = new AbortController(); res.on('close', () => { if (!res.writableEnded) a.abort(); });
+        try { return json({ ma: (await cover.nhap(req, { ten, tinHieu: a.signal })).ma }, 201); } catch (e) { if (!req.complete) res.once('finish', () => req.destroy()); throw e; }
+      }
       // Bắt buộc JSON: trang web khác không gửi được loại này nếu app không cho phép.
       if (!/^application\/json\b/.test(req.headers['content-type'] ?? '')) return json({ loi: 'Cần JSON' }, 415);
-      const max = url === '/api/viec' ? 40e6 : url === '/api/logo' ? 6e6 : url.startsWith('/api/am-thanh/') ? 100e3 : url.startsWith('/api/thu-vien/') ? 1e6 : 20e3, khuc = []; let n = 0;
+      const max = url === '/api/viec' ? 40e6 : url === '/api/logo' ? 6e6 : url.startsWith('/api/am-thanh/') ? 100e3 : url.startsWith('/api/thu-vien/') || url.startsWith('/api/cover/') ? 1e6 : 20e3, khuc = []; let n = 0;
       for await (const c of req) { if ((n += c.length) > max) { json({ loi: url === '/api/logo' ? 'Ảnh logo quá lớn' : url === '/api/viec' ? 'Tệp giọng nói quá lớn' : 'Gửi quá nhiều dữ liệu một lần' }, 413); return void req.destroy(); } khuc.push(c); }
       let d; try { d = JSON.parse(Buffer.concat(khuc).toString('utf8') || '{}'); } catch { return json({ loi: 'JSON không hợp lệ' }, 400); }
       if (d === null || typeof d !== 'object') return json({ loi: 'JSON không hợp lệ' }, 400);
@@ -192,6 +202,7 @@ export function taoServer({ hang = new HangDoi(), xuong = new Xuong(), am = new 
         if (lam === 'ban-dep') return json({ id: hang.banDep(id, d).id }, 201);
         return json(null);
       }
+      const cv = await cover.lenh(url, d); if (cv) return json(cv.than, cv.ma);
       const tv = await thuVien.lenh(url, d); if (tv) return json(tv.than, tv.ma);
       return json({ loi: 'Không tìm thấy' }, 404);
     } catch (e) {
@@ -199,7 +210,7 @@ export function taoServer({ hang = new HangDoi(), xuong = new Xuong(), am = new 
       if (!res.headersSent) json({ loi: e instanceof SaiYeuCau ? e.message : e?.code === 'ENOSPC' || laHetDia(e?.message) ? 'Ổ đĩa đã đầy. Dọn bớt chỗ trống rồi thử lại.' : 'App gặp lỗi khi xử lý. Xem cửa sổ đen để biết chi tiết.' }, e.ma ?? (e instanceof SaiYeuCau ? 400 : 500));
     }
   });
-  srv.hang = hang; srv.xuong = xuong; srv.am = am; srv.kho = kho; srv.thuVien = thuVien; srv.kiemLai = kiem;
+  srv.hang = hang; srv.xuong = xuong; srv.am = am; srv.kho = kho; srv.thuVien = thuVien; srv.cover = cover; srv.kiemLai = kiem;
   const tro = srv.tro = new TroApp(srv, { hang, xuong, am, kho, caiVao, kiem, dau: AN_TOAN });
   return srv;
 }
@@ -234,7 +245,6 @@ export async function moCong(srv, tu = CONG) {
 /** Số cửa sổ của app đang mở sẵn ở tiến trình khác; null khi đó là bản cũ chưa biết đếm. */
 const hoiTuXa = (u) => fetch(`${u}/api/mo-app`, { signal: AbortSignal.timeout(2000) }).then((r) => r.json()).catch(() => null);
 const demTuXa = (u) => async () => (await hoiTuXa(u))?.cua_so ?? null;
-const dangTatTuXa = async (cong) => (await hoiTuXa(`http://127.0.0.1:${cong}`))?.dang_tat === true;
 /** Báo cho mo_app.mjs đang chờ ở cửa sổ đen. */
 const baoMo = (x) => new Promise((r) => { if (process.connected) process.send(x, () => { if (process.connected) process.disconnect(); r(); }); else r(); });
 
@@ -247,7 +257,11 @@ if (chayThang(import.meta.url)) {
     const thu = http.createServer(), tha = giuCho(thu, DAU); return { ...await moCong(thu, Number(process.env.NTV_CONG) || CONG), thu, tha };
   };
   let { cong, coSan, thu, tha } = await tim();
-  for (let i = 0; coSan && i < 60 && await dangTatTuXa(cong); i++) { await new Promise((r) => setTimeout(r, 250)); ({ cong, coSan, thu, tha } = await tim()); } // vừa bấm Tắt app rồi mở lại
+  // Vừa bấm Tắt app rồi mở lại: chờ app cũ tắt hẳn. Không trả lời nữa cũng có thể là vừa tắt xong giữa hai câu hỏi, nên dò lại vài lần.
+  for (let i = 0, im = 0; coSan && i < 60; i++) {
+    const m = await hoiTuXa(`http://127.0.0.1:${cong}`); if (m ? !m.dang_tat : ++im > 3) break;
+    await new Promise((r) => setTimeout(r, 250)); ({ cong, coSan, thu, tha } = await tim());
+  }
   const u = `http://127.0.0.1:${cong}`;
   if (coSan) { console.log(`App đang mở sẵn tại ${u}`);
     // Bấm đúp hai lần liền: cửa sổ của lần đầu đang lên (hoặc còn đọc kho phim, chưa trả lời), chờ nó thay vì mở thêm cái nữa.
@@ -262,7 +276,7 @@ if (chayThang(import.meta.url)) {
   try { srv.tro.ghiNho({ cong }); } catch (e) { console.error('Không ghi nhớ được cổng:', e.message); }
   srv.hang.keTiep();
   let dangTat = false;
-  srv.tat = async () => { if (dangTat) return; dangTat = srv.dangTat = true; srv.dangCai?.huy(); srv.xuong.dung(); srv.am.dung(); srv.tro.banCu.dung(); await Promise.all([srv.hang.tat(), srv.kho.dung(), dongCuaSo()]); process.exit(0); };
+  srv.tat = async () => { if (dangTat) return; dangTat = srv.dangTat = true; srv.dangCai?.huy(); srv.xuong.dung(); srv.am.dung(); srv.tro.banCu.dung(); await Promise.all([srv.cover.tat(), srv.hang.tat(), srv.kho.dung(), dongCuaSo()]); process.exit(0); };
   for (const s of ['SIGINT', 'SIGTERM', 'SIGHUP', 'SIGBREAK']) process.on(s, srv.tat);
   const duoc = await moCuaSo(u, async () => srv.tro.dem.so); srv.tro.dangMo = false; await baoMo({ u, cua_so: duoc });
   if (process.env.NTV_AN) canhVang({ dem: srv.tro.dem, ban: () => srv.tro.ban(), tat: srv.tat }); // không có cửa sổ đen thì phải tự biết lúc tắt

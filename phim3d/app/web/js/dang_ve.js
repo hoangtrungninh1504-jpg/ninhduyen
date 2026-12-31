@@ -1,6 +1,6 @@
 // Trang Đang vẽ phim: một phim từ lúc chờ tới lượt cho tới khi xong, lỗi hoặc dừng. Cập nhật tại chỗ, chỉ dựng lại khi đổi giai đoạn.
 import { api } from './api.js';
-import { $, $$, bao, docTo, el, giay, hoi, icPhat, itDong, khoiTrong, lam, lau, nut, nutHinh, svg } from './chung.js';
+import { $, $$, bao, docTo, el, giay, hoi, icPhat, itDong, keGon, khoiTrong, lam, lau, nut, nutHinh, svg } from './chung.js';
 import { TT, dangLam, daXem, docLoi, giaiDoan, layBC, layNV, layViec, lenh, capNhat as hoiMay, tenNet, tenPhim, tiLe, uocViet } from './trang_thai.js';
 import { S, dienForm, tuPhim } from './lam_phim.js';
 import { moChieu, xemKichBan } from './phong_chieu.js';
@@ -52,7 +52,7 @@ function lopCu(v, i) {
 
 /** Hình riêng cho từng chặng khi chưa biết các cú máy: trang lời kể, bối cảnh trống, nhân vật trong bối cảnh, sóng âm. */
 function lopChang(v, i) {
-  if (i === 0) return el('div', { class: 'lop-hinh trang-ke' }, el('p', {}, v.prompt));
+  if (i === 0) return el('div', { class: 'lop-hinh trang-ke' }, el('p', {}, keGon(v.prompt)));
   if (i === 3) return el('div', { class: 'lop-hinh song-am' }, Array.from({ length: 34 }, (_, k) => el('i', { style: { '--c': Math.round(18 + Math.abs(Math.sin(k * .9) * Math.cos(k * .37 + 1)) * 72) } })));
   const l = lopPhac(v); if (i === 1) $$('.nv', l).forEach((n) => n.remove()); return l;
 }
