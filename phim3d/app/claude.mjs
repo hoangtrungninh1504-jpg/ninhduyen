@@ -86,6 +86,8 @@ export function docSuKien(dong) {
   try { e = JSON.parse(dong); } catch { return null; }
   if (!e || typeof e !== 'object') return null;
   if (e.type === 'system' && e.subtype === 'init') return { phien: e.session_id, model: typeof e.model === 'string' ? e.model.slice(0, 80) : undefined, buoc: 'Claude đã nhận yêu cầu' };
+  // Claude Code tự thử lại tới mười lần, có khi mất vài phút: nói ra để người dùng không tưởng app treo.
+  if (e.type === 'system' && e.subtype === 'api_retry') { const m = Number(e.error_status), lan = Number.isInteger(e.attempt) ? ` (lần ${e.attempt})` : ''; return { buoc: (m === 429 ? 'Claude đang giới hạn lượt gọi, chờ rồi gọi lại' : m >= 500 ? 'Máy chủ Claude đang bận, đang gọi lại' : m ? 'Chưa gọi được Claude, đang thử lại' : 'Chưa nối được tới Claude, đang thử lại. Kiểm tra mạng giúp app nhé') + lan }; }
   if (e.type === 'result') return { phien: e.session_id, ketQua: { loi: !!e.is_error || e.subtype !== 'success', chu: String(e.result ?? e.errors?.join?.('; ') ?? e.subtype ?? '') } };
   if (e.type !== 'assistant' || e.parent_tool_use_id) return null;
   let buoc = null;
@@ -97,7 +99,7 @@ export function docSuKien(dong) {
     else if (c.name === 'Edit') buoc = 'Claude đang chỉnh cảnh';
     else if (/(^|[;&|]\s*)(timeout\s+\d+\s+)?node\s+\S*app[\\/]xem_thu\.mjs\s+[a-z0-9]{1,40}\s/.test(c.input?.command ?? '')) buoc = /\sdai\s*$/.test(c.input.command) ? 'Đang dựng ảnh xem thử của mọi cú máy' : 'Đang dựng một ảnh xem thử';
     else if (f === 'xem_thu.png' || f === 'xem_dai.png') buoc = 'Claude đang soi ảnh xem thử';
-    else if (f === 'HUONG_DAN_CLAUDE.md' || f === 'DAO_DIEN.md') buoc = 'Claude đang đọc hướng dẫn làm phim';
+    else if (['HUONG_DAN_CLAUDE.md', 'DAO_DIEN.md', 'TRA_CUU.md'].includes(f)) buoc = 'Claude đang đọc hướng dẫn làm phim';
     else if (f === 'canh.py') buoc = 'Claude đang đọc lại cảnh';
     else if (/^(am_thanh\.py|tuy_chon_am\.json)$/.test(f)) buoc = 'Claude đang chọn âm thanh';
     else buoc = 'Claude đang xem kho nhân vật và bối cảnh';

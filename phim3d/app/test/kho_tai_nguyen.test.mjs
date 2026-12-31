@@ -95,7 +95,7 @@ test('xóa vào thùng rác, hoàn tác, xóa hẳn, tự dọn sau 30 ngày; m�
   const k2 = khoMoi({ d: 'rac', xuong: x }); assert.equal(k2.rac.size, 2); assert.ok(AN.has('ho'));
   await x.luu({ nhom: 'nhan_vat', loai: 'thu', ten: 'gấu mật' });
   await k2.khoiPhuc({ ma: [gau, dv, 'ho'] }); assert.equal(AN.size, 0); assert.equal(k2.rac.size, 0); assert.equal(x.lay(gau).ten, 'Gấu Mật 2'); assert.equal(JSON.parse(readFileSync(x.d(gau, 'cong_thuc.json'), 'utf8')).ten, 'Gấu Mật 2'); assert.equal(TN.get(dv).ten, 'Thùng gỗ'); assert.ok(!existsSync(k2.d(dv, 'rac.json')));
-  await assert.rejects(k2.xoa({ ma: ['rung', 'pho'] }), /giữ lại ít nhất một bối cảnh/); assert.equal(AN.size, 0); await assert.rejects(k2.xoa({ ma: ['dv_000000'] }), /Không tìm thấy/); await assert.rejects(k2.xoa({ ma: ['../x'] }), /Không tìm thấy/); await assert.rejects(k2.xoa({}), /Chưa chọn/);
+  await assert.rejects(k2.xoa({ ma: k2.dsSan().filter((c) => c.muc === 'boi_canh').map((c) => c.ma) }), /giữ lại ít nhất một bối cảnh/); assert.equal(AN.size, 0); await assert.rejects(k2.xoa({ ma: ['dv_000000'] }), /Không tìm thấy/); await assert.rejects(k2.xoa({ ma: ['../x'] }), /Không tìm thấy/); await assert.rejects(k2.xoa({}), /Chưa chọn/);
   await k2.xoa({ ma: [dv, gau] }); await k2.xoaHan({ ma: [gau] }); assert.ok(!existsSync(k2.r(gau))); await assert.rejects(k2.khoiPhuc({ ma: [gau] }), /Không tìm thấy/);
   const f = k2.r(dv, 'rac.json'), r = JSON.parse(readFileSync(f, 'utf8')); writeFileSync(f, JSON.stringify({ ...r, xoa_luc: Date.now() - 31 * 86400e3 }));
   assert.equal(khoMoi({ d: 'rac', xuong: x }).rac.size, 0); assert.ok(!existsSync(k2.r(dv)));
@@ -166,8 +166,15 @@ test('tắt app khi đang đọc mô hình: dừng việc và dọn tệp tạm'
 test('món ẩn: Claude không tự chọn, chọn đích danh vẫn dùng được', async () => {
   const k = khoMoi(), nhac = (x) => loiNhac({ id: 'abc123', ...docYeuCau({ ...YC, ...x }).yc });
   assert.doesNotMatch(nhac({}), /đã ẩn/); await k.xoa({ ma: ['ho', 'gio', 'rung'] });
-  const n = nhac({ nhan_vat: [], boi_canh: 'tu_chon' }); assert.match(n, /đã ẩn, không tự chọn.*'ho' \(Hổ Vằn Lửa\), 'gio'/); assert.match(n, /Bối cảnh: dùng 'pho'/); assert.doesNotMatch(n, /bạn tự chọn 'rung'/);
+  const n = nhac({ nhan_vat: [], boi_canh: 'tu_chon' }); assert.match(n, /đã ẩn, không tự chọn.*'ho' \(Hổ Vằn Lửa\), 'gio'/); assert.match(n, /Bối cảnh: bạn tự chọn 'pho' \(thành phố\) hoặc một bối cảnh mẫu/); assert.doesNotMatch(n, /bạn tự chọn 'rung'/); assert.match(n, /Bối cảnh người dùng đã ẩn, không tự chọn.*: 'rung' \(đường rừng\)\n/);
   assert.match(nhac({}), /p\.them\('ho'/); assert.doesNotMatch(nhac({}), /'ho' \(Hổ/); await k.khoiPhuc({ ma: ['ho', 'gio', 'rung'] });
+  // Mẫu mau_... cũng ẩn được: bỏ khỏi danh sách gợi ý và nói rõ là đã ẩn.
+  const mau = () => nhac({ nhan_vat: [], boi_canh: 'tu_chon' }); assert.match(mau(), /- 'mau_vit' Vịt con/); assert.equal(k.tomTat().mon.find((c) => c.ma === 'mau_vit').an, false);
+  await k.xoa({ ma: ['mau_vit', 'mau_pho_tet'] }); assert.doesNotMatch(mau(), /- 'mau_(vit|pho_tet)'/); assert.match(mau(), /Bối cảnh người dùng đã ẩn, không tự chọn.*'mau_pho_tet' \(/); assert.match(mau(), /đã ẩn, không tự chọn.*'mau_vit' \(Vịt con\)/); assert.equal(k.tomTat().mon.find((c) => c.ma === 'mau_vit').an, true); await k.khoiPhuc({ ma: ['mau_vit', 'mau_pho_tet'] });
+  // Ẩn hết bối cảnh mẫu thì không hứa mẫu nào ở bên dưới; nơi người dùng chọn đích danh thì không bị kể là đã ẩn.
+  const het = k.dsSan().filter((c) => c.muc === 'boi_canh' && c.ma !== 'pho').map((c) => c.ma); await k.xoa({ ma: het });
+  assert.match(mau(), /Bối cảnh: bạn tự chọn 'pho' \(thành phố\) cho hợp câu chuyện/); assert.doesNotMatch(mau(), /bối cảnh mẫu bên dưới|Bối cảnh mẫu, dùng/);
+  assert.match(mau(), /Bối cảnh người dùng đã ẩn.*'mau_pho_tet'/); const chon = nhac({ boi_canh: 'rung', boi_canh_them: ['pho'] }); assert.doesNotMatch(chon, /đã ẩn.*'rung'/); await k.khoiPhuc({ ma: het });
 });
 
 test('hình ảnh: chuẩn hóa, giữ nền trong, giới hạn cỡ', { skip: !FF }, async () => {

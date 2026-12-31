@@ -18,6 +18,7 @@ function ghiNhap(m = id) {
 const luu = () => { clearTimeout(hLuu); const m = id; hLuu = setTimeout(() => ghiNhap(m), 400); };
 addEventListener('pagehide', () => { if (hLuu) ghiNhap(); });
 const TEN_GD = { cho: 'Đang chờ tới lượt', viet: 'Claude đang sửa phân cảnh', dung: 'Đang dựng cảnh', ve: 'Đang vẽ cả phim', ghep: 'Đang ghép tiếng vào phim' };
+const DUNG = { loi: 'Phim này chưa làm được', huy: 'Phim này đã dừng', gian_doan: 'Phim này đang làm dở' };   // phim không còn chạy mà chưa có bảng phân cảnh
 let khung = null, id = '', chon = 0, khoa = '', phat = null, dangTai = '', dangGui = false;
 
 const coBang = () => TT.viec.filter((v) => v.trang_thai === 'duyet' || (v.co_phan_canh && v.trang_thai === 'xong') || (v.duyet && DANG.has(v.trang_thai) && v.co_phan_canh)).sort((a, b) => (b.trang_thai === 'duyet') - (a.trang_thai === 'duyet') || b.tao_luc - a.tao_luc);
@@ -29,6 +30,7 @@ export function capNhat() {
   const k = v ? [v.id, v.trang_thai, v.cu_luc, v.sua_hong, tenPhim(v), ds.length, DANG.has(v.trang_thai) && giaiDoan(v)].join('|') : `trong${ds.length}`;
   if (v && DANG.has(v.trang_thai)) { const b = $('#pc-buoc'); if (b) b.textContent = v.buoc ?? ''; }
   if (k === khoa) return; khoa = k; dungPhat();
+  if (v && !v.co_phan_canh && DUNG[v.trang_thai]) return void khung.replaceChildren(el('div', { class: 'trang' }, el('div', { class: 'tren' }, tieuDe(ds, v)), khoiTrong('hinh/nv-ben_ut.webp', DUNG[v.trang_thai], 'Phim dừng trước khi có bảng phân cảnh. Mở phim để xem lý do và làm lại.', el('a', { class: 'nut chinh', href: `#dang-ve/${v.id}` }, 'Mở phim'))));
   if (!v || !(v.co_phan_canh || v.trang_thai === 'duyet' || DANG.has(v.trang_thai))) return void khung.replaceChildren(el('div', { class: 'trang' }, el('div', { class: 'tren' }, tieuDe(ds, v)), khoiTrong('hinh/nv-gio.webp', v ? 'Phim này chưa có bảng phân cảnh' : 'Chưa có phân cảnh nào', v ? 'Phim ghép và phim làm từ bản app cũ thì không có. Bạn vẫn xem và nhờ sửa bằng lời ở Thư viện được.' : 'Làm xong một phim, hoặc bật “Duyệt phân cảnh trước” ở trang Làm phim, thì từng cú máy hiện ở đây.', el('a', { class: 'nut chinh', href: '#lam-phim' }, 'Kể chuyện mới'))));
   if (DANG.has(v.trang_thai)) return void khung.replaceChildren(el('div', { class: 'trang' }, el('div', { class: 'tren' }, tieuDe(ds, v)), khoiTrong('hinh/nv-ben_ut.webp', TEN_GD[giaiDoan(v)] ?? 'Đang làm phim', '', el('p', { class: 'mo', id: 'pc-buoc' }, v.buoc ?? ''), el('div', { class: 'go pc-go' }), el('a', { class: 'nut', href: `#dang-ve/${v.id}` }, 'Xem tiến độ'))));
   tai(v);

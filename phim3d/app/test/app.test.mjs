@@ -189,6 +189,8 @@ test('Windows: claude.cmd được đổi thành chương trình thật, không 
 test('đọc luồng stream-json, giải thích lỗi, thời gian còn lại', () => {
   const b = (name, input = {}) => docSuKien(JSON.stringify({ type: 'assistant', message: { content: [{ type: 'tool_use', name, input }] } })).buoc;
   assert.match(b('Read', { file_path: 'C:\\a\\xem_thu.png' }), /soi ảnh/); assert.match(b('Write'), /viết cảnh/); assert.match(b('PowerShell', { command: 'node app/xem_thu.mjs a 1' }), /xem thử/); assert.match(b('Bash', { command: 'ls' }), /xem kho/);
+  const thu = (error_status, attempt = 3) => docSuKien(JSON.stringify({ type: 'system', subtype: 'api_retry', attempt, max_retries: 10, error_status })).buoc;
+  assert.match(thu(null), /Kiểm tra mạng.*\(lần 3\)/); assert.match(thu(529), /đang bận/); assert.match(thu(429), /giới hạn/); assert.doesNotMatch(thu(400), /mạng/); assert.doesNotMatch(thu(null, 'x'), /lần/);
   assert.equal(docSuKien('không phải JSON'), null); assert.equal(docSuKien('null'), null); assert.equal(docSuKien('{"type":"assistant"}'), null);
   assert.match(giaiThichLoi("You've hit your session limit · resets 3pm"), /giới hạn/); assert.match(giaiThichLoi(''), /không rõ/);
   assert.equal(giayKhung([[0, 1]]), null); assert.equal(giayKhung([[0, 1], [2000, 2], [4000, 3]]), 2); assert.equal(giayKhung([[0, 10], [400, 18]]), 0.05, 'nhiều khung trong một nhịp đếm');
