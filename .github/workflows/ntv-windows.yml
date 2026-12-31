@@ -238,6 +238,8 @@ jobs:
           echo "NTV_PYTHON=$RUNNER_TEMP/v/bin/python" >> "$GITHUB_ENV"
       - name: Bài thử của máy vẽ nhanh
         run: node --test --test-reporter=spec app/test/ve_nhanh.test.mjs app/test/tu_tao.test.mjs app/test/am_thanh.test.mjs app/test/kho_tai_nguyen.test.mjs app/test/hau_ky.test.mjs app/test/may_quay.test.mjs app/test/hieu_ung.test.mjs app/test/chuyen_canh.test.mjs app/test/giao_dien.test.mjs app/test/thu_vien.test.mjs app/test/cho_noi.test.mjs app/test/tu_song.test.mjs
+      - name: Bài thử của nhân vật, động tác
+        run: node --test --test-reporter=spec app/test/dong_tac.test.mjs app/test/dong_tac_thu_vien.test.mjs app/test/nhay_hat.test.mjs app/test/cam_xuc.test.mjs app/test/con_vat.test.mjs app/test/may_moc.test.mjs
       - name: Bài thử của mục Cover video
         run: node --test --test-reporter=spec app/test/cover.test.mjs app/test/cover_hinh.test.mjs app/test/cover_giao_dien.test.mjs
       - name: Nạp bpy
