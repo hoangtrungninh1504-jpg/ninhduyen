@@ -19,6 +19,7 @@ import zlib from 'node:zlib';
 import { chay, doiTen } from './tien_trinh.mjs';
 import { MOI_TRUONG, PHIM3D, envDung, pythonMoiTruong, timFfmpeg } from './moi_truong.mjs';
 import { AN, BOI_CANH, SaiYeuCau, THU, TN, XE, kichLat } from './kho.mjs';
+import { MAU } from './mau_san.mjs';
 import { docCongThuc } from './tu_tao.mjs';
 
 export const KHO_TN = process.env.NTV_KHO_TN || path.join(PHIM3D, 'kho_tn');
@@ -218,10 +219,10 @@ export class KhoTaiNguyen {
   lanLuot(f) { const r = this.doi.then(f).catch((e) => { throw dayDia(e); }); this.doi = r.catch(() => {}); return r; }
 
   /* Món có sẵn của app */
-  san(m) { return typeof m !== 'string' ? null : Object.hasOwn(THU, m) || Object.hasOwn(XE, m) ? 'nhan_vat' : ['rung', 'pho'].includes(m) ? 'boi_canh' : null; }
+  san(m) { return typeof m !== 'string' ? null : Object.hasOwn(THU, m) || Object.hasOwn(XE, m) ? 'nhan_vat' : ['rung', 'pho'].includes(m) ? 'boi_canh' : MAU.get(m)?.nhom ?? null; }
   dsSan() {
     const m = (ma, muc, loai, x) => ({ ma, muc, loai, ten: x.ten, tinh: x.tinh ?? '', nguon: 'san', an: AN.has(ma), anh: existsSync(path.join(PHIM3D, 'anh', `${tepAnh(ma)}.png`)) ? `/anh/${tepAnh(ma)}.png` : null, luc: 0 }), tepAnh = (ma) => (BOI_CANH[ma] ? `${ma}_1` : ma);
-    return [...Object.entries(THU).map(([k, x]) => m(k, 'nhan_vat', 'thu', x)), ...Object.entries(XE).map(([k, x]) => m(k, 'nhan_vat', 'xe', x)), ...['rung', 'pho'].map((k) => m(k, 'boi_canh', k, { ten: BOI_CANH[k][0].toUpperCase() + BOI_CANH[k].slice(1) }))];
+    return [...Object.entries(THU).map(([k, x]) => m(k, 'nhan_vat', 'thu', x)), ...Object.entries(XE).map(([k, x]) => m(k, 'nhan_vat', 'xe', x)), ...['rung', 'pho'].map((k) => m(k, 'boi_canh', k, { ten: BOI_CANH[k][0].toUpperCase() + BOI_CANH[k].slice(1) })), ...[...MAU.values()].map((x) => m(x.ma, x.nhom, x.loai, x))];
   }
   kiemAn(moi) {
     for (const [muc, ten] of [['nhan_vat', 'nhân vật'], ['boi_canh', 'bối cảnh']]) if (this.dsSan().filter((c) => c.muc === muc).every((c) => moi.has(c.ma))) throw new SaiYeuCau(`Cần giữ lại ít nhất một ${ten} có sẵn để app làm được phim.`);
@@ -242,7 +243,7 @@ export class KhoTaiNguyen {
   docGoc(g) { if (!Array.isArray(g) || g.length !== 3 || !g.every((x) => typeof x === 'number' && x >= 0 && x < 1e4)) throw new Error('cỡ hỏng'); return g.map(soGon); }
   dangKy() { TN.clear(); for (const c of this.ds.values()) TN.set(c.ma, { ...c, nhom: c.muc, duong: this.d(c.ma, c.muc === 'do_vat' ? 'luoi.npz' : 'goc.png') }); }
   trungTen(muc, ten, tru) { return this.ngan.get(muc).danhSach().some((c) => c.ma !== tru && thuong(c.ten) === thuong(ten)); }
-  tenTrong(muc, ten, dai = 60) { const san = this.dsSan().filter((c) => c.muc === muc).map((c) => thuong(c.ten)); let t = ten.slice(0, dai), i = 2; while (this.trungTen(muc, t) || san.includes(thuong(t))) t = `${ten.slice(0, dai - 5).trim()} ${i++}`; return t; }
+  tenTrong(muc, ten, dai = 60) { const san = this.dsSan().filter((c) => c.muc === muc && !MAU.has(c.ma)).map((c) => thuong(c.ten)); let t = ten.slice(0, dai), i = 2; while (this.trungTen(muc, t) || san.includes(thuong(t))) t = `${ten.slice(0, dai - 5).trim()} ${i++}`; return t; }
 
   tenCho(ngan) { return (ten, dai) => this.tenTrong(ngan.ma, ten, dai); }
 

@@ -635,11 +635,14 @@ class Ghep {
     this.ra = buf(w, h); this.buf = buf; this.vao = gl.createVertexArray(); }
   /** Báo app là trang còn sống khi lâu chưa có khung gửi đi, không thì máy chậm bị coi là treo. */
   async nhip() { if (performance.now() - this.luc > 2000) { await (await fetch('/nhip', { method: 'POST', headers: this.H })).arrayBuffer(); this.luc = performance.now(); } }
-  /** Hình của đoạn trước còn cần sau khi đã đổi đoạn: chép về bộ nhớ máy. Quá nhiều (4K) thì chép cỡ nhỏ hơn một chút. */
   async doan(d, tu, den) {
     if (this.dang === d) return; const p = this.p;
     await nap(p.doan[d] ? `/${p.doan[d]}/` : '/', this.H, { rong: p.rong, cao: p.cao }); this.dang = d; await this.nhip(); this.cu = this.cu2 = null;      // đổi đoạn thì mọi bộ đệm cấp sau lần nạp trước đã được trả
-    const can = []; for (let i = tu; i < den; i++) { const a = p.hinh[i][2]?.a; if (a && a[0] === d && p.hinh[i][0] !== d) can.push(a[1]); }
+    await this.chep(d, tu, den);
+  }
+  /** Hình của đoạn d còn cần sau khi đã đổi đoạn: chép về bộ nhớ máy. Quá nhiều (4K) thì chép cỡ nhỏ hơn một chút. */
+  async chep(d, tu, den) {
+    const p = this.p, can = []; for (let i = tu; i < den; i++) { const a = p.hinh[i][2]?.a; if (a && a[0] === d && p.hinh[i][0] !== d) can.push(a[1]); }
     if (!can.length) return;
     const k = Math.min(1, Math.sqrt(6e8 / (can.length * p.rong * p.cao * 4))), w = Math.max(2, Math.round(p.rong * k)), h = Math.max(2, Math.round(p.cao * k)), b = this.buf(w, h), dem = [];
     for (const f of can) { ve(f); gl.bindFramebuffer(gl.READ_FRAMEBUFFER, S.fRa); gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, b.f); gl.blitFramebuffer(0, 0, p.rong, p.cao, 0, 0, w, h, gl.COLOR_BUFFER_BIT, k < 1 ? gl.LINEAR : gl.NEAREST);
@@ -648,7 +651,7 @@ class Ghep {
   }
   async khung(i, tu, den) {
     const [d, f, e] = this.p.hinh[i], a = e?.a;
-    if (a && a[0] !== d && !this.cat.has(`${a[0]}/${a[1]}`)) await this.doan(a[0], tu, den);      // xem thử một khung giữa chỗ hòa hai đoạn
+    if (a && a[0] !== d && !this.cat.has(`${a[0]}/${a[1]}`)) { if (this.dang === a[0]) await this.chep(a[0], tu, den); else await this.doan(a[0], tu, den); }      // chỉ vẽ vài khung: khung này nằm giữa chỗ hòa hai đoạn, đoạn trước có khi đang mở sẵn
     await this.doan(d, tu, den); if (!e) { ve(f); return S.fRa; }
     let A = null; const { rong: w, cao: h } = this.p;
     if (a && a[0] === d) { ve(a[1]); this.cu ??= this.buf(w, h, gl.LINEAR); A = this.cu.t; gl.bindFramebuffer(gl.READ_FRAMEBUFFER, S.fRa); gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, this.cu.f); gl.blitFramebuffer(0, 0, w, h, 0, 0, w, h, gl.COLOR_BUFFER_BIT, gl.NEAREST); }
