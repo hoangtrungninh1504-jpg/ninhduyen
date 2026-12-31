@@ -54,7 +54,7 @@ export function dsNhanVat({ caAn = false } = {}) {
 export function dsBoiCanh({ caAn = false } = {}) {
   if (!KHO) return [];
   const r = (KHO.rieng ?? []).filter((x) => x.nhom === 'boi_canh'), mau = (KHO.mau ?? []).filter((x) => x.nhom === 'boi_canh');
-  return [...r.map((x) => ({ ma: x.ma, ten: x.ten, tinh: x.tinh ?? '', nguon: 'rieng', hinh: hinhRieng(x) })), ...Object.entries(KHO.boi_canh ?? {}).filter(([m]) => m !== 'tu_chon').map(([ma, ten]) => ({ ma, ten: hoaDau(ten), tinh: '', nguon: 'san', hinh: hinhSan(ma, true) })), ...mau.map((x) => ({ ma: x.ma, ten: x.ten, tinh: x.tinh, nguon: 'mau', hinh: hinhSan(x.ma, true) }))].filter((x) => caAn || !an(x.ma));
+  return [...r.map((x) => ({ ma: x.ma, ten: x.ten, tinh: x.tinh ?? '', nguon: 'rieng', pho: x.loai === 'pho', hinh: hinhRieng(x) })), ...Object.entries(KHO.boi_canh ?? {}).filter(([m]) => m !== 'tu_chon').map(([ma, ten]) => ({ ma, ten: hoaDau(ten), tinh: '', nguon: 'san', pho: ma === 'pho', hinh: hinhSan(ma, true) })), ...mau.map((x) => ({ ma: x.ma, ten: x.ten, tinh: x.tinh, nguon: 'mau', pho: x.loai === 'pho', hinh: hinhSan(x.ma, true) }))].filter((x) => caAn || !an(x.ma));
 }
 /** Tìm cả trong bản chép công thức của phim, để phim cũ vẫn có tên sau khi món gốc bị xóa. */
 export const layNV = (ma, v) => dsNhanVat({ caAn: true }).find((x) => x.ma === ma) ?? { ma, ten: v?.rieng?.[ma]?.ten ?? 'Nhân vật đã xóa', hinh: null, tinh: '' };

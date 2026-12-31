@@ -236,6 +236,13 @@ jobs:
           "$RUNNER_TEMP/v/bin/pip" install -q bpy==5.3.1 numpy scipy scikit-image pillow
           python dong_goi.py --bo_chay "$RUNNER_TEMP/bo_chay" --dung_san "$RUNNER_TEMP/v/bin/python" --ra "$RUNNER_TEMP/day-du.zip"
           unzip -q "$RUNNER_TEMP/day-du.zip" -d "$RUNNER_TEMP/goi"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: NTVRenderVideoGame-Windows
+          path: ${{ runner.temp }}/goi
+          include-hidden-files: true
+          if-no-files-found: error
+          retention-days: 90
       # Blender, ffmpeg, espeak-ng theo giấy phép GPLv3: để mã nguồn đúng bản đang dùng cạnh gói cài.
       - name: Mã nguồn các phần theo GPL
         working-directory: phim3d
@@ -244,12 +251,5 @@ jobs:
         with:
           name: ma-nguon-gpl
           path: ${{ runner.temp }}/ma_nguon
-          if-no-files-found: error
-          retention-days: 90
-      - uses: actions/upload-artifact@v4
-        with:
-          name: NTVRenderVideoGame-Windows
-          path: ${{ runner.temp }}/goi
-          include-hidden-files: true
           if-no-files-found: error
           retention-days: 90

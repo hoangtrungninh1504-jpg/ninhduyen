@@ -153,3 +153,9 @@ test('Windows giữ tệp thoáng qua: vẫn ra hình, vẫn lưu, dọn lỗi k
     writeFileSync(x.d(ma, 'anh.png'), 'cũ'); await assert.rejects(x.luu({ ...mau('#900002'), ma, ten: 'Lì' }), /EIO/); assert.equal(readFileSync(x.d(ma, 'anh.png'), 'utf8'), 'cũ', 'công thức chưa lưu thì ảnh giữ bản cũ'); assert.equal(x.lay(ma).gia_tri[MAU[0]], '#900001');
   } finally { Object.assign(fs, that); syncBuiltinESMExports(); for (const f of readdirSync(x.anhThu)) if (f.startsWith('lam_')) rmSync(path.join(x.anhThu, f), { recursive: true, force: true }); }
 });
+
+test('hai cửa sổ cùng xem thử hai món: cửa sổ bị chen tự dựng lại sau, không báo "Đã dừng"', async () => {
+  const x = cham('haicuaso'), a = new AbortController(), b = new AbortController(), mot = x.xem(mau('#710001'), a.signal); await ngu(20);
+  const hai = x.xem(mau('#710002'), b.signal); assert.deepEqual([(await hai).khoa, (await mot).khoa], ['#710002', '#710001'].map((m) => x.khoa(docCongThuc(mau(m)))));
+  const c = new AbortController(), ba = x.xem(mau('#710003'), c.signal); await ngu(20); const bon = x.xem(mau('#710004'), b.signal); await ngu(5); c.abort(); await assert.rejects(ba, /Đã dừng/); await bon; assert.equal(x.hinh, null); // trang tự bỏ thì thôi hẳn
+});

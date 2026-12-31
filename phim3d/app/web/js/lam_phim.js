@@ -2,7 +2,7 @@
 import { api } from './api.js';
 import { $, $$, NETNEN, bao, baoLoi, baoGio, boDau, congTac, docTo, dongTo, el, giay, hoi, ic, icPhat, itDong, keo, lam, lau, moTo, nho, nut, nutHinh, oChon, oDoan, sangWav, tatNghe, truong } from './chung.js';
 import { KHO, TT, baBuoc, conThieu, dangLam, dsAm, dsBoiCanh, dsNhanVat, layBC, layNV, lenh, monNgan, nhomPhim, phimXong, tenNet, tenPhim, uocVe, uocViet, HINH_DU } from './trang_thai.js';
-import { cachLogo, oAmKho, oLogo, oModel, oTaiNguyen, oThe } from './tuy_chon.js';
+import { TIM, cachLogo, oAmKho, oLogo, oModel, oTaiNguyen, oThe, oTim } from './tuy_chon.js';
 import { moChieu } from './phong_chieu.js';
 import { MO, hoiLoiTat, nhoKe, thoiChao } from './mo_app.js';
 import { lamBuoc } from './cai_dat.js';
@@ -172,7 +172,7 @@ function goiAm() {
 let toDang = '';
 const doi = () => { luu(); capThe(); const t = $('#to-tom'); if (t && toDang) t.textContent = chuThe[toDang](); };
 function moTheTo(k) {
-  toDang = k; moTo({ ten: TEN5[k], than: THAN[k](), chan: [el('p', { class: 'nho mo', id: 'to-tom' }, chuThe[k]()), nut('Xong', () => dongTo(), { kieu: 'chinh' })], khiDong: () => { toDang = ''; tatNghe(); S.thoai = S.thoai.filter((c) => c.loi.trim() || c.wav || c.cu || c.tung); doi(); if (!$('dialog[open]')) $(`[data-to=${k}]`)?.focus({ preventScroll: true }); } });
+  toDang = k; TIM.q = ''; moTo({ ten: TEN5[k], than: THAN[k](), chan: [el('p', { class: 'nho mo', id: 'to-tom' }, chuThe[k]()), nut('Xong', () => dongTo(), { kieu: 'chinh' })], khiDong: () => { toDang = ''; tatNghe(); S.thoai = S.thoai.filter((c) => c.loi.trim() || c.wav || c.cu || c.tung); doi(); if (!$('dialog[open]')) $(`[data-to=${k}]`)?.focus({ preventScroll: true }); } });
 }
 /** Đưa một món của kho vào phim đang kể. Trả về false khi phim đã đủ chỗ. */
 export function duaVao(x, muc = x.muc) {
@@ -192,14 +192,14 @@ const THAN = {
     const luoi = (ten, l) => l.length > 0 && el('fieldset', {}, el('legend', {}, ten), el('div', { class: 'luoi nv' }, l.map((x) => oThe({ kieu: 'checkbox', ten: 'nv', ma: x.ma, chon: dung.includes(x.ma), hinh: x.hinh, trong: ic('nguoi'), chu: x.ten, dau: '✓', doi: (o) => doiNv(x, o) }))));
     return [el('p', { class: 'mo' }, `Bấm để mời vào phim, tối đa ${nhieu}. Bỏ trống thì Claude chọn theo lời kể.`),
       S.nv.length > 0 && el('section', {}, el('h3', {}, `Dàn diễn viên ${S.nv.length}/${nhieu}`), el('ul', { class: 'dan' }, S.nv.map((n) => { const x = layNV(n.ten); return el('li', {}, el('img', { src: x.hinh ?? HINH_DU, alt: '' }), el('b', {}, x.ten), x.xe && oChon([['', 'Không ai ngồi lên'], ...thu.filter((t) => t.ma === n.cuoi || !trongPhim().includes(t.ma)).map((t) => [t.ma, `${t.ten} ngồi lên`])], n.cuoi ?? '', (v) => { n.cuoi = v || null; doi(); veTo(); }, { name: `cuoi-${n.ten}`, 'aria-label': `Ai ngồi lên ${x.ten}` }), nutHinh('dong', `Bỏ ${x.ten}`, () => doiNv(x, { checked: false }))); }))),
-      luoi('Của bạn', ds.filter((x) => x.nguon === 'rieng')), luoi('Thú trên xe bánh lớn', ds.filter((x) => !x.xe && x.nguon !== 'rieng')), luoi('Xe biết nói', ds.filter((x) => x.xe && x.nguon !== 'rieng')),
+      ...oTim('Tìm nhân vật', [luoi('Của bạn', ds.filter((x) => x.nguon === 'rieng')), luoi('Thú trên xe bánh lớn', ds.filter((x) => !x.xe && x.nguon !== 'rieng')), luoi('Xe biết nói', ds.filter((x) => x.xe && x.nguon !== 'rieng'))]),
       nut('Tạo nhân vật của bạn', () => taoRoiDung('nhan_vat', 'nv'), { hinh: 'them' })];
   },
   bc: () => {
     const nhieu = nhieuBC(), ds = dsBoiCanh();
     const luoi = (ten, l) => l.length > 0 && el('fieldset', {}, el('legend', {}, ten), el('div', { class: 'luoi' }, l.map((x) => oThe({ kieu: 'checkbox', ten: 'bc', ma: x.ma, chon: S.bc.includes(x.ma), hinh: x.hinh, trong: ic('nui'), chu: x.ten, dau: nhieu > 1 ? String(S.bc.indexOf(x.ma) + 1 || '') : '✓', doi: (o) => { if (!o.checked) S.bc = S.bc.filter((m) => m !== x.ma); else if (nhieu === 1) S.bc = [x.ma]; else if (S.bc.length >= nhieu) { o.checked = false; return bao(`Mỗi phim tối đa ${nhieu} nơi.`, { xau: true }); } else S.bc.push(x.ma); doi(); veTo(); } }))));
     const tn = oTaiNguyen(S.tn, doi);
-    return [el('p', { class: 'mo' }, nhieu > 1 ? `Chọn tới ${nhieu} nơi, phim đi qua theo số thứ tự. Bỏ trống thì Claude chọn.` : 'Bỏ trống thì Claude chọn.'), luoi('Của bạn', ds.filter((x) => x.nguon === 'rieng')), luoi('Có sẵn', ds.filter((x) => x.nguon !== 'rieng')), nut('Tạo bối cảnh của bạn', () => taoRoiDung('boi_canh', 'bc'), { hinh: 'them' }),
+    return [el('p', { class: 'mo' }, nhieu > 1 ? `Chọn tới ${nhieu} nơi, phim đi qua theo số thứ tự. Bỏ trống thì Claude chọn.` : 'Bỏ trống thì Claude chọn.'), ...oTim('Tìm bối cảnh', [luoi('Của bạn', ds.filter((x) => x.nguon === 'rieng')), luoi('Thiên nhiên', ds.filter((x) => !x.pho && x.nguon !== 'rieng')), luoi('Phố xá', ds.filter((x) => x.pho && x.nguon !== 'rieng'))]), nut('Tạo bối cảnh của bạn', () => taoRoiDung('boi_canh', 'bc'), { hinh: 'them' }),
       tn && el('fieldset', {}, el('legend', {}, 'Đặt thêm đồ vật, ảnh của bạn vào phim'), tn)];
   },
   am: () => {
