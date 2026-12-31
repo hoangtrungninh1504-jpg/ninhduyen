@@ -1,3 +1,4 @@
+import { laLoaiDV } from '../mau_san.mjs';
 import test, { after } from 'node:test';
 import assert from 'node:assert/strict';
 import { chmodSync, existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
@@ -16,7 +17,7 @@ const YC = { prompt: 'Chạy trong rừng', boi_canh: 'rung', chat_luong: 'nhap'
 
 test('bảng tùy chọn đúng khuôn, mẫu sẵn hợp lệ', () => {
   for (const [nhom, b] of Object.entries(BANG)) for (const [loai, l] of Object.entries(b.loai)) {
-    assert.ok(l.ten && l.truong.length && l.mau_san.length >= 6, loai);
+    assert.ok(l.ten && l.truong.length && l.mau_san.length >= (laLoaiDV(loai) ? 1 : 6), loai); // diễn viên chia nhiều loại nhỏ
     assert.equal(new Set(l.truong.map((t) => t.ma)).size, l.truong.length);
     const co = new Map(l.truong.map((t) => [t.ma, t]));
     for (const t of l.truong) { assert.ok(t.ten && t.nhom && t.mac_dinh !== undefined, t.ma); assert.deepEqual(docCongThuc({ nhom, loai, gia_tri: { [t.ma]: t.mac_dinh } }).gia_tri[t.ma], t.mac_dinh, `mặc định ${t.ma}`); }
@@ -54,7 +55,7 @@ test('lưu, mở lại app, dùng trong phim, xóa mà phim cũ vẫn giữ', as
 });
 
 test('mẫu có sẵn gọi thẳng bằng mã mau_..., phim giữ bản chép công thức', () => {
-  const ds = [...MON_MAU.values()], dem = (n) => ds.filter((c) => c.nhom === n).length; assert.deepEqual([dem('nhan_vat'), dem('boi_canh')], [26, 18]);
+  const ds = [...MON_MAU.values()].filter((c) => !laLoaiDV(c.loai)), dem = (n) => ds.filter((c) => c.nhom === n).length; assert.deepEqual([dem('nhan_vat'), dem('boi_canh')], [26, 18]);
   for (const c of ds) { assert.match(c.ma, /^mau_[a-z_]+$/); assert.ok(c.ten && c.tinh && !/undefined/.test(c.ten + c.tinh)); }
   const hd = readFileSync(path.join(T, '..', 'HUONG_DAN_CLAUDE.md'), 'utf8'); for (const c of ds) assert.ok(hd.includes(`\`${c.ma}\``), c.ma);
   for (const [, m] of ['HUONG_DAN_CLAUDE.md', 'TRA_CUU.md', ...readdirSync(path.join(T, '..', 'mau')).map((f) => `mau/${f}`)].map((f) => readFileSync(path.join(T, '..', f), 'utf8')).join('\n').matchAll(/['`](mau_(?!sac)[a-z_]+)['`]/g)) assert.ok(MON_MAU.has(m), m);
