@@ -1025,6 +1025,10 @@ def _om(A, B, nhip, cui, tre, dai, gon=False):
         x = 0. if nam else .5*min(C.dau_r[0], N.dau_r[0]); ngoi = min(.3, max(0, .4*(lech-.1*C.cao)/C.dai_chan)); vc, vn = dang_nghieng(min(20, 6+45*max(0, lech-ngoi*C.dai_chan)/C.cao), ngoi), dang_nghieng(3); vc[0]['co'] = vn[0]['co'] = (-12, -5, 8); vc[0]['dau'], vn[0]['dau'] = (-4, -10, 26), (-8, -10, 26)
         if nam: vc[0].update(co=(-4, 0, 0), dau=(2, -5, 0)); vn[0].update(co=(-6, 0, 0), dau=(-4, -5, 0))
         k.rong_chan[c], k.goi_mo[c] = 1.+ngoi, ngoi*2
+    mom = max(0., min(1., (max((t.dau_r[1]-t.dau_c[1])/max(t.dau_r[1]+t.dau_c[1], 1e-3) for t in (C, N))-1.3)/.4))       # mõm dài: mỗi người ngoảnh hẳn sang trái mình, đầu lệch hai bên, mõm gác qua vai chứ không chọc vào nhau
+    if mom:
+        for v in (vc, vn): v[0]['co'] = tuple(A_(*v[0]['co'])+A_(0, 0, (20 if nam else 12)*mom)); v[0]['dau'] = tuple(A_(*v[0]['dau'])+A_(0, 0, (42 if nam else 24)*mom))
+        x = x if nam else x+.35*min(C.dau_r[0], N.dau_r[0])*mom
     def dat(d): k.cho = [[(0, g*x/2, g*d/2, h_[i])] for i, g in ((0, 1), (1, -1))]
     mo = lambda i: {q: w for b, g in (('T', 1), ('P', -1)) for q, w in ((f'vai_{b}', (0, g*((-14 if b == 'P' else 52) if cheo else -14 if i == c else 50-62*min(1, lech/(.3*C.cao))), -g*30)), (f'khuyu_{b}', (0, 0, -g*30)))}
     for i, v in ((c, vc), (n, vn)): _giu(k, i, (0, *v), 0, t1, t2)
@@ -1036,8 +1040,8 @@ def _om(A, B, nhip, cui, tre, dai, gon=False):
     if gon:       # tay nào không có chỗ đặt thì dang rộng như chực ôm
         for v in (vc, vn): v[0].update({q: w for b, g in (('T', 1), ('P', -1)) for q, w in ((f'vai_{b}', (0, g*18, -g*14)), (f'khuyu_{b}', (0, 0, -g*30)))})
     for i, v, g in ((c, vc, 1 if c == 0 else -1), (n, vn, 1 if n == 0 else -1)):
-        k.moc[i] = []; k.dang(i, 0); k.dang(i, t1*.42, {**dang_nghieng(3)[0], **mo(i)}, tuple(A_(*v[1])*.3)); _giu(k, i, (0, *v), t1, t2); k.dang(i, (t1+t2)/2, {**v[0], 'lung': tuple(A_(*v[0]['lung'])+A_(0, .8, 0))}, v[1]); k.dang(i, t2+1.04*u_, {**dang_nghieng(3)[0], **mo(i)}, tuple(A_(*v[1])*.4)); k.dang(i, nhip-.05)
-        xa = d/2+.2*k.nv[i].dai_chan+.9*dai*N.dai_tay; k.cho[i] = [(q, g*x/2, g*u, h_[i]) for q, u in ((0, xa), (t1*.8, d/2), (t2+.56*u_, d/2), (t2+1.9*u_, xa))]; k.di_bo(i, 0., t1*.8, t1*.4); k.di_bo(i, t2+.56*u_, t2+1.7*u_, .57*u_)
+        k.moc[i] = []; k.dang(i, 0); k.dang(i, t1*.42, {**dang_nghieng(3)[0], **mo(i), **({'co': v[0]['co'], 'dau': v[0]['dau']} if mom else {})}, tuple(A_(*v[1])*.3)); _giu(k, i, (0, *v), t1, t2); k.dang(i, (t1+t2)/2, {**v[0], 'lung': tuple(A_(*v[0]['lung'])+A_(0, .8, 0))}, v[1]); k.dang(i, t2+1.04*u_, {**dang_nghieng(3)[0], **mo(i), **({'co': v[0]['co'], 'dau': v[0]['dau']} if mom else {})}, tuple(A_(*v[1])*.4)); k.dang(i, nhip-.05)
+        xa = d/2+.2*k.nv[i].dai_chan+.9*dai*N.dai_tay+.45*mom*max(C.dau_r[1]-C.dau_c[1], N.dau_r[1]-N.dau_c[1]); k.cho[i] = [(q, g*x/2, g*u, h_[i]) for q, u in ((0, xa), (t1*.8, d/2), (t2+.56*u_, d/2), (t2+1.9*u_, xa))]; k.di_bo(i, 0., t1*.8, t1*.4); k.di_bo(i, t2+.56*u_, t2+1.7*u_, .57*u_)
     gio = (t1*.3, t1+.2, t2, t3); th = [('nguc', .3), ('nguc', -.3), ('co', 0), ('lung', .3)]; tp = [('nguc', -.5), ('lung', .4), ('lung', -.3), ('hong', .6)]
     if cheo: ch = {'P': [('nguc', .35), ('nguc', 0), ('co', 0)], 'T': [('lung', .2), ('lung', -.3), ('nguc', -.5), ('hong', .6)]}
     for i, o, noi in ((c, n, th), (n, c, tp)) if not gon else ():
