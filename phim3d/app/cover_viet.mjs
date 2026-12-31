@@ -205,12 +205,13 @@ export function chiaDoan(cu) {
 }
 
 /** Lời kể đưa vào luồng làm phim có sẵn. Mọi con số là của app, Claude chỉ việc dựng theo. */
-export function loiKe({ bd, doan, tenNv, sl, tieng, coWav, nhac, tenBc, mauSac }) {
+export function loiKe({ bd, doan, tenNv, sl, tieng, coWav, nhac, tenBc, mauSac, gon = false }) {
   const s = (x) => String(so3(x)), nhieu = doan.length > 1, tenN = (m) => tenNv[m] ?? m;
   const doanCua = (c) => doan.findIndex((d) => c.tu >= d.tu - 1e-6 && c.tu < d.den - 1e-6);
   const troi = (c) => {
     const m = c.goc && sl?.cu?.find((y) => (y.goc ?? y.so) === c.goc)?.may, ra = []; if (!m) return '';
     if (Math.abs(m.ngang) > .07) ra.push(`máy lia đều sang ${m.ngang < 0 ? 'phải' : 'trái'}, cả hình trôi sang ${m.ngang < 0 ? 'trái' : 'phải'} (dùng may_theo hoặc may_dung với điểm nhìn dời dần nếu p.quay không lia được)`);
+    if (gon) return ra.join(', '); // bảng quá dài: chỉ giữ hướng lia
     if (m.phong > .05) ra.push(`máy tiến vào đều, hình to dần ${Math.round(m.phong * 100)}%`); else if (m.phong < -.04) ra.push(`máy lùi ra đều, hình nhỏ dần ${Math.round(-m.phong * 100)}%`);
     if (Math.abs(m.doc) > .1) ra.push(`máy ${m.doc < 0 ? 'cúi xuống' : 'ngẩng lên'}`); return ra.join(', ');
   };
@@ -223,6 +224,7 @@ ${bd.loi.length ? `\nGIỜ CỦA TỪNG CÂU THOẠI (đúng thứ tự ở mụ
 ${nhieu ? `\nPhim có ${doan.length} đoạn: ${doan.map((d, i) => `đoạn ${i + 1} ở ${tenBc(d.noi)} dài ${s(d.den - d.tu)} giây`).join(', ')}. Dùng đúng các số giây này cho Doan, kể cả khi lẻ, và chỗ nối hai đoạn dùng cách vào ghi ở cú mở đoạn sau, không ghi gì thì cắt thẳng. Độ dài đoạn lẻ thì viết phân số cho đúng khung: ${doan.map((d) => `${Math.round((d.den - d.tu) * FPS)}/24`).join(', ')}.` : ''}
 ${sl?.nhip && sl.nhip.tin >= .45 && !nhac ? `Nhạc: tự soạn bằng p.tao_am loại 'nhac' với nhip=${Math.round(sl.nhip.nhip)}, hoặc chọn nhạc có sẵn hợp không khí.` : ''}${nhac ? `Nhạc: dùng đúng p.nhac('${nhac}', tu=0, to=.9), không thêm nhạc khác.` : ''} ${bd.am ? `Tiếng: ${bd.am}` : ''}
 ${mauSac ? `Tông màu cả phim: p.mau_sac(0, '${mauSac}').` : ''}`.replace(/\n{3,}/g, '\n\n').trim();
+  if (r.length > 5900 && !gon) return loiKe({ bd, doan, tenNv, sl, tieng, coWav, nhac, tenBc, mauSac, gon: true });
   if (r.length > 5900) throw new SaiYeuCau('Bản dựng dài quá sức một phim. Chọn đoạn ngắn hơn, hoặc rút gọn phần kể của từng cú.');
   return r;
 }

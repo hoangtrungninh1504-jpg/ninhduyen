@@ -71,27 +71,26 @@ def _noi_doan(x, doan, hz=16000, co_nen=False):
     if not doan: return []
     o = hz//20; n = len(x)//o; to = np.sqrt((x[:n*o].reshape(n, o)**2).mean(1)); co = to > max(.004, float(np.percentile(to, 98))*.08); ra = []
     cao = [cao_do(s, hz) for _, s in doan]
+    for i in range(1, len(cao)): cao[i] = cao[i] or cao[i-1]
+    # Cao hay trầm hơn hẳn đoạn trước là người khác nói: đừng gộp hai người vào một câu.
+    doi = [i > 0 and cao[i-1] > 0 and max(cao[i], cao[i-1]) > 1.25*min(cao[i], cao[i-1]) and doan[i][0]-doan[i-1][0]-len(doan[i-1][1]) > .12*hz for i in range(len(doan))]
     if co_nen:
         for i, (d, s) in enumerate(doan):
-            het = d+len(s); khac = i and cao[i] and cao[i-1] and max(cao[i], cao[i-1]) > 1.25*min(cao[i], cao[i-1])
-            if ra and not khac and d-ra[-1][1] < .45*hz and het-ra[-1][0] < 20*hz: ra[-1][1] = het
+            het = d+len(s)
+            if ra and not doi[i] and d-ra[-1][1] < .45*hz and het-ra[-1][0] < 20*hz: ra[-1][1] = het
             else: ra.append([d, het])
         return [(a, x[a:b]) for a, b in ra]
-    tach = False
     for i, (d, s) in enumerate(doan):
-        # Đoạn sau cao hay trầm hơn hẳn là người khác nói: dừng trước đoạn đó, đừng gộp hai người vào một câu.
-        khac = i+1 < len(doan) and cao[i] and cao[i+1] and max(cao[i], cao[i+1]) > 1.25*min(cao[i], cao[i+1]) and doan[i+1][0]-d-len(s) > .12*hz
-        a, b = d//o, min(n, -(-(d+len(s))//o)); het = n
-        if khac:
-            het = doan[i+1][0]//o
+        a, b = d//o, min(n, -(-(d+len(s))//o)); sau = next((k for k in range(i+1, len(doan)) if doi[k]), None); het = n
+        if sau is not None:
+            het = doan[sau][0]//o
             while het > b and co[het-1]: het -= 1  # bộ dò hay bắt đầu trễ: lùi về chỗ lặng ngay trước người sau
         gioi = min((b-a)+int(6*hz/o), het-a)
         while b < n and b-a < min(gioi, 22*hz//o) and co[b:b+9].any(): b += int(np.flatnonzero(co[b:b+9])[0])+1
-        if khac: b = max(a+1, min(b, het))
+        b = max(a+1, min(b, het))
         while a > 0 and co[max(0, a-3):a].any(): a -= 1
-        if ra and a <= ra[-1][1]+2 and not tach and b-ra[-1][0] < 20*hz//o: ra[-1][1] = max(ra[-1][1], b)
+        if ra and a <= ra[-1][1]+2 and not doi[i] and b-ra[-1][0] < 20*hz//o: ra[-1][1] = max(ra[-1][1], b)
         else: ra.append([max(a, ra[-1][1]) if ra else a, b])
-        tach = khac
     return [(a*o, x[a*o:b*o]) for a, b in ra if b > a]
 
 
@@ -99,19 +98,24 @@ def _noi_doan(x, doan, hz=16000, co_nen=False):
 BIA = re.compile(r'subscribe|đăng ký (cho )?kênh|la la school|ghiền mì gõ|cảm ơn (các bạn|quý vị|mọi người) đã (theo dõi|xem|lắng nghe)|hẹn gặp lại (các bạn|quý vị)|thanks? (you )?for watching|amara\.org|ご視聴ありがとう|チャンネル登録|시청해 ?주셔서|请不吝点赞|字幕', re.I)
 
 
+def _bia(chu):
+    """Cả câu chỉ là lời bịa quen thuộc. Câu dài có lẫn cụm đó thì là lời thật."""
+    m = BIA.search(chu); return bool(m) and (len(chu.split()) <= 8 or len(m.group(0)) > .6*len(chu))
+
+
 def _gon_chu(chu):
     """Bỏ nhãn tiếng động như *music*, [nhạc]; bộ nghe bị lặp vòng thì giữ một lần. Lặp thật như "Cứu với, cứu với!" thì để nguyên."""
     t = re.sub(r'\*[^*]*\*|\[[^\]]*\]|\([^)]*\)|[♪♫]', ' ', str(chu)).split(); k = lambda w: ''.join(c for c in w.lower() if c.isalnum()); n = 4
-    while n <= len(t)//2:
+    khoi = lambda i, n: [k(w) for w in t[i:i+n]]
+    while n <= len(t)//3:
         i = 0
-        while i+2*n <= len(t):
-            if [k(w) for w in t[i:i+n]] != [k(w) for w in t[i+n:i+2*n]]: i += 1; continue
-            del t[i+n:i+2*n]
-            while [k(w) for w in t[i:i+n]] == [k(w) for w in t[i+n:i+2*n]]: del t[i+n:i+2*n]
+        while i+3*n <= len(t):
+            if not khoi(i, n) == khoi(i+n, n) == khoi(i+2*n, n): i += 1; continue      # hát hay reo hai lần là lặp thật, từ ba lần mới là kẹt
+            while len(t) >= i+2*n and khoi(i, n) == khoi(i+n, n): del t[i+n:i+2*n]
             duoi = t[i+n:]      # đuôi dở dang của vòng lặp, từ cuối hay bị đứt giữa chừng
-            if duoi and len(duoi) < n and [k(w) for w in duoi[:-1]] == [k(w) for w in t[i:i+len(duoi)-1]] and k(t[i+len(duoi)-1]).startswith(k(duoi[-1])): del t[i+n:]
+            if duoi and len(duoi) < n and [k(w) for w in duoi[:-1]] == khoi(i, len(duoi)-1) and k(t[i+len(duoi)-1]).startswith(k(duoi[-1])): del t[i+n:]
         n += 1
-    return ' '.join(t)
+    return re.sub(r'([^\W\d_a-zA-ZÀ-ỹ]{4,40}?)(?:[、。，！!, ]*\1){2,}', r'\1', ' '.join(t))      # tiếng Trung, Nhật viết liền
 
 
 def nghe(goc, vao, ra, tieng='', tep_goc=''):
@@ -147,15 +151,16 @@ def nghe(goc, vao, ra, tieng='', tep_goc=''):
     for i, (d, s) in enumerate(doan):
         if not tieng and kq[i].lang != chinh and len(s) < 16000*2.5: kq[i] = nhan((d, s), chinh)
     for i, (d, s) in enumerate(doan):      # câu bịa: nghe thử bản kia, vẫn vậy thì bỏ ở dưới
-        if g is not None and BIA.search(kq[i].text): kq[i] = nhan((d, s), chinh, True)
-    cau = []
+        if g is not None and _bia(kq[i].text): kq[i] = nhan((d, s), chinh, True)
+    cau, bo = [], []
     for (d, s), r in zip(doan, kq):
         t0, het = d/16000, (d+len(s))/16000; khuc = list(zip(r.segment_texts, r.segment_timestamps, r.segment_durations)) if len(s) > 16000*6 and len(r.segment_texts) > 1 else [(r.text, 0, len(s)/16000)]
         for chu, tu, dai in khuc:
             chu = _gon_chu(chu); a0, b0 = t0+max(0., float(tu)-.1), min(het, t0+float(tu)+float(dai))
-            if BIA.search(chu) or not chu or b0-a0 < .15 or not any(k.isalnum() for k in chu): continue
+            if _bia(chu): bo.append(chu[:400]); continue
+            if not chu or b0-a0 < .15 or not any(k.isalnum() for k in chu): continue
             cau.append(dict(tu=round(a0, 2), den=round(b0, 2), chu=chu[:400], tieng=r.lang or chinh, cao=cao_do(x[int(a0*16000):int(b0*16000)])))
-    ghi_json(ra, {'tieng': chinh, 'cau': cau})
+    ghi_json(ra, {'tieng': chinh, 'cau': cau, 'bo': bo})
 
 
 # ---------------------------------------------------------------- đọc lời
