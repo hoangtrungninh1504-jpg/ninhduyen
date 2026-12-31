@@ -373,7 +373,9 @@ def _cung_canh(sl, a, b):
     A, B = sl.T[a].astype(np.float32), sl.T[b].astype(np.float32); h, w = A.shape[:2]; L = max(h, w)/2; y, x = np.mgrid[:h, :w]; q = ((x-(w-1)/2)/L+1j*(y-(h-1)/2)/L-t)/z; x, y = q.real*L+(w-1)/2, q.imag*L+(h-1)/2
     tr = (x > 0) & (x < w-1) & (y > 0) & (y < h-1)
     if tr.mean() < .2: return None
-    A = np.stack([map_coordinates(A[..., c], (y, x), order=1, mode='nearest') for c in range(3)], 2); return np.abs(A-B)[tr].mean() < .4*np.abs(sl.T[a].astype(np.float32)-B)[tr].mean()
+    A = np.stack([map_coordinates(A[..., c], (y, x), order=1, mode='nearest') for c in range(3)], 2)
+    goc, sau = np.abs(sl.T[a].astype(np.float32)-B).mean(2), np.abs(A-B).mean(2); doi = tr & (goc > 6)      # nhân vật bám theo máy thì không khớp, nên đếm phần nền được giải thích chứ không lấy trung bình
+    return bool(sau[tr].mean() < .65*goc[tr].mean() or (doi.sum() > 30 and (sau < .5*goc)[doi].mean() > .4))
 
 
 def soi_kieu(sl, a, b, so=25, nhieu=16):
@@ -517,13 +519,18 @@ def tim_cat(sl):
 def _xet_dan(sl, a, b):
     """Cửa sổ [a, b] có phải một lần chuyển cảnh từ từ không."""
     if b-a < 3: return None
-    T, P, do, n, fps = sl.T, sl.P, sl.do, sl.n, sl.fps
+    T = sl.T
     if _tq(T[a], T[b]) > .86 and _khac(T[a], T[b]) < 25: return None
     x = soi_kieu(sl, a, b, 9, 5)      # soi thô trước cho nhanh
     if x[3] > .85*x[4]+.03 or (x[0] != 'day' and _cung_canh(sl, a, b)): return None
-    kieu, huong, s, sai, cat = soi_kieu(sl, a, b)
+    return _xet_ky(sl, a, b, True) or _xet_ky(sl, a, b, False)
+
+
+def _xet_ky(sl, a, b, noi):
+    """Soi kỹ một cửa sổ. noi: thử nới hai đầu trước; máy đang đi thì nới có khi lại lạc, nên _xet_dan thử cả không nới."""
+    T, P, do, n, fps = sl.T, sl.P, sl.do, sl.n, sl.fps; kieu, huong, s, sai, cat = soi_kieu(sl, a, b)
     # nới hai đầu tới khi hình đứng: cửa sổ có thể chỉ ôm một phần
-    for _ in range(3):
+    for _ in range(3 if noi else 0):
         L = b-a; a2, b2 = max(0, a-max(1, L//4)), min(n-1, b+max(1, L//4)); u = soi_kieu(sl, a2, b2)
         if u[0] == kieu and u[1] == huong and u[3] <= sai*1.05+.01 and _khac(T[a2], T[b2]) > 1.04*_khac(T[a], T[b]): a, b = a2, b2; kieu, huong, s, sai, cat = u
         else: break
@@ -667,7 +674,11 @@ def vung_chu(im):
     h, w = im.shape[:2]; k = max(1, round(max(w, h)/480)); Y = im[::k, ::k].astype(np.float32) @ np.array([.299, .587, .114], np.float32); H, W = Y.shape
     gx = np.abs(nd.sobel(Y, 1))/4; m = gx > 38; day = nd.uniform_filter(m.astype(np.float32), (5, 13)); v = nd.binary_closing(day > .22, np.ones((3, 9))); nhan, n = nd.label(v); ra = []
     for i, o in enumerate(nd.find_objects(nhan)):
-        a, b = o[0].stop-o[0].start, o[1].stop-o[1].start
+        if o[1].stop-o[1].start < .06*W: continue
+        # gọt cho sát dòng chữ: nền lộn xộn hay dính thêm vào trên dưới, hai bên
+        q = (nhan[o] == i+1)*day[o]; hang = q.mean(1); giu = np.flatnonzero(nd.label(hang > .5*hang.max())[0] == nd.label(hang > .5*hang.max())[0][hang.argmax()]); y0 = max(0, giu[0]-1); y1 = giu[-1]+2; cot = q[y0:y1].mean(0) > .15
+        if not cot.any(): continue
+        cot = np.flatnonzero(cot); o = (slice(o[0].start+y0, min(o[0].stop, o[0].start+y1)), slice(o[1].start+cot[0], o[1].start+cot[-1]+1)); a, b = o[0].stop-o[0].start, o[1].stop-o[1].start
         if not (.02*max(H, W) < a < .16*max(H, W) and b > 2.2*a and b > .06*W): continue
         z = nhan[o] == i+1
         if z.mean() < .55: continue

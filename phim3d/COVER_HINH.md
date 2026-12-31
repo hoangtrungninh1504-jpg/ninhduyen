@@ -68,7 +68,7 @@ Giải mã một lượt, hình thu còn cạnh dài 192 điểm, rót từng 64
 
 Không dùng: PySceneDetect (BSD, chỉ báo cắt và mờ, không biết quét, đẩy), TransNetV2 (cần TensorFlow hoặc PyTorch), Ultralytics YOLO (AGPL, không hợp đóng gói bán).
 
-**Đọc chữ tiếng Việt:** cả hai bộ chữ PP-OCR thử qua (v6 đi trong gói và v5 Latin) đều rơi dấu, ví dụ "Chào mừng bạn đến với phố Tết" ra "Chào mng bn đn vi ph Tt". Vì vậy mỗi dòng chữ kèm `anh` cắt sẵn để Claude nhìn mà chép lại cho đúng. Không có rapidocr thì app tự dò vùng có nét chữ, `noi_dung` để trống, giờ hiện và tắt lệch nhiều hơn.
+**Đọc chữ tiếng Việt:** cả hai bộ chữ PP-OCR thử qua (v6 đi trong gói và v5 Latin) đều rơi dấu, ví dụ "Chào mừng bạn đến với phố Tết" ra "Chào mng bn đn vi ph Tt". Vì vậy mỗi dòng chữ kèm `anh` cắt sẵn để Claude nhìn mà chép lại cho đúng. Không có rapidocr thì app tự dò vùng có nét chữ, `noi_dung` để trống; trong bài kiểm giờ hiện, tắt vẫn đúng từng khung, nhưng chữ nhỏ, chữ một tiếng thoáng qua dễ bị sót.
 
 ## Kiểm
 
@@ -78,7 +78,7 @@ Số đo (máy 4 nhân, Linux, đọc chữ bằng rapidocr):
 
 | Thử | Kết quả |
 |---|---|
-| 8 chuỗi ngẫu nhiên tự dựng, 168 chỗ chuyển đủ kiểu, máy quay và nhiễu bất kỳ | sót 4, báo thừa 1, lệch lớn nhất 3 khung; kiểu máy quay đúng 169/172 cú |
+| 10 chuỗi ngẫu nhiên tự dựng, 210 chỗ chuyển đủ kiểu, máy quay và nhiễu bất kỳ | sót 5, báo thừa 1, lệch lớn nhất 3 khung; kiểu máy quay đúng 211/215 cú |
 | Hai phim thật app vẽ | đủ mọi chỗ cắt, trúng khung; không báo nhầm lỗi hoạt ảnh |
 | Cấy giật, đứng hình, nhấp nháy, máy giật, khung đen vào phim app vẽ | tìm ra hết, đúng giây |
 | Video 30 phút 720p, 1200 cú (phim app lặp lại 150 lần) | đủ 1200 cú, đỉnh bộ nhớ 473 MB, 16 phút lúc máy đang bận việc khác |
