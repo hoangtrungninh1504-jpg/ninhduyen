@@ -28,3 +28,8 @@ Cần đổi file của mảng khác thì ghi vào báo cáo cuối, không tự
 python3.13 -m venv /tmp/v && /tmp/v/bin/pip install -q bpy==5.3.1 numpy scipy scikit-image pillow
 ```
 Trong máy đám mây không có GPU nên EEVEE không chạy, dùng CYCLES. Ảnh thử 640x360, tối đa 16 mẫu.
+
+## Máy người dùng (đo thật, 31/12)
+- Windows 11, **AMD Radeon 780M** (card tích hợp, bộ nhớ riêng chỉ 419 MB, dùng chung tối đa 15,6 GB), RAM 31 GB, DirectX 12 FL 12.2.
+- App đang chạy **EEVEE** trên card này: 640x360, 8 mẫu, cảnh `pho` với Tê trên Bến Út và Hổ: **6,8 giây mỗi khung**, card bận 95-100% phần lớn thời gian mỗi khung. Nghẽn ở card đồ họa, không phải CPU.
+- Mục tiêu: phim 15 giây (360 khung) xong trong 3 phút. Máy vẽ nhanh phải nhẹ với card tích hợp: ngân sách dưới 60 ms mỗi khung ở 1080p, texture và bóng đổ dưới khoảng 300 MB, ít lượt vẽ, có giảm chi tiết theo khoảng cách.
