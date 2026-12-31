@@ -5,6 +5,11 @@ on:
     branches: [claude/trusting-ptolemy-jna3zj]
     paths: ['phim3d/**', '.github/workflows/ntv-windows.yml']
   workflow_dispatch:
+    inputs:
+      chi_cover:
+        description: Chỉ kiểm mục Cover video trên Windows
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -18,7 +23,36 @@ env:
   PHIM_MAY_VE: CYCLES
 
 jobs:
+  cover_windows:
+    if: github.event_name == 'workflow_dispatch' && inputs.chi_cover
+    runs-on: windows-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        shell: pwsh
+        working-directory: phim3d
+    steps:
+      - uses: actions/checkout@v4
+        with: { persist-credentials: false }
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.13' }
+      - name: Gộp bộ chạy kèm (Node, Python, bpy, ffmpeg)
+        run: python gop_bo_chay.py bo_chay "$env:RUNNER_TEMP\tam"
+      - name: Bài thử của mục Cover video
+        run: |
+          $env:PATH = "$PWD\bo_chay\python;$PWD\bo_chay\ffmpeg;$env:SystemRoot\System32;$env:SystemRoot"
+          .\bo_chay\node\node.exe --import ./app/test/ci/vo_mjs.mjs --test --test-reporter=spec app/test/cover.test.mjs app/test/cover_hinh.test.mjs app/test/cover_dong_tac.test.mjs
+          exit $LASTEXITCODE
+      # Tải khoảng 855 MB nên chỉ chạy khi bấm tay.
+      - name: Tải và chạy thật bộ công cụ Cover
+        if: ${{ !cancelled() }}
+        run: |
+          $env:PATH = "$env:SystemRoot\System32;$env:SystemRoot"
+          .\bo_chay\node\node.exe app/test/ci/thu_cover.mjs
+          exit $LASTEXITCODE
+
   windows:
+    if: ${{ !inputs.chi_cover }}
     runs-on: windows-latest
     timeout-minutes: 70
     defaults:
@@ -48,13 +82,6 @@ jobs:
         run: |
           $env:PATH = "$PWD\bo_chay\python;$PWD\bo_chay\ffmpeg;$env:SystemRoot\System32;$env:SystemRoot"
           .\bo_chay\node\node.exe --import ./app/test/ci/vo_mjs.mjs --test --test-reporter=spec app/test/cover.test.mjs app/test/cover_hinh.test.mjs app/test/cover_giao_dien.test.mjs
-          exit $LASTEXITCODE
-      # Tải khoảng 855 MB nên chỉ chạy khi bấm tay.
-      - name: Tải và chạy thật bộ công cụ Cover
-        if: ${{ !cancelled() && github.event_name == 'workflow_dispatch' }}
-        run: |
-          $env:PATH = "$env:SystemRoot\System32;$env:SystemRoot"
-          .\bo_chay\node\node.exe app/test/ci/thu_cover.mjs
           exit $LASTEXITCODE
       - name: Nạp bpy
         if: ${{ !cancelled() }}
@@ -147,6 +174,7 @@ jobs:
 
   # Mở, tắt, nâng cấp app trên Windows. LongPathsEnabled=0 như Windows 11 mặc định.
   mo_app:
+    if: ${{ !inputs.chi_cover }}
     runs-on: windows-latest
     strategy:
       fail-fast: false
@@ -185,6 +213,7 @@ jobs:
         with: { name: 'anh-mo-app-${{ strategy.job-index }}', path: ket_qua, if-no-files-found: warn, retention-days: 14 }
 
   ubuntu:
+    if: ${{ !inputs.chi_cover }}
     runs-on: ubuntu-latest
     timeout-minutes: 70
     defaults:
