@@ -5,7 +5,7 @@
 Chỉ dùng numpy, scipy đã có trong bộ dựng hình. Không đọc thẳng tệp người dùng gửi: app đổi sang mp4 sạch trước.
 Mốc giây luôn là số khung chia 24, để so được với phim app vẽ ra.
 """
-import json, math, subprocess, sys, wave
+import json, math, os, subprocess, sys, wave
 import numpy as np
 from scipy.ndimage import uniform_filter1d
 
@@ -205,7 +205,8 @@ def main(ffmpeg, tep, wav, ra):
     kq = dict(fps=FPS, khung=n, dai=round(n/FPS, 4), cu=cu, mau=do_mau(nho[np.linspace(0, n-1, min(n, 24)).round().astype(int)]), to=[], nhip=None)
     if wav != '-':
         bao(buoc='tieng'); a, hz = doc_wav(wav); kq['to'] = do_to(a, hz); kq['nhip'] = bat_nhip(a[:hz*180], hz)
-    with open(ra, 'w', encoding='utf-8') as f: json.dump(kq, f, ensure_ascii=False)
+    with open(ra+'.dang', 'w', encoding='utf-8') as f: json.dump(kq, f, ensure_ascii=False)
+    os.replace(ra+'.dang', ra)
 
 
 if __name__ == '__main__':

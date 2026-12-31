@@ -34,7 +34,7 @@ BAT_BUOC = [
     "app/HUONG_DAN_CLAUDE.md", "app/DAO_DIEN.md", "app/chay.sh",
     "app/thu_vien.mjs", "app/web/index.html", "app/web/logo.png",
     *(f"app/web/css/{t}.css" for t in ("chung", "lam_phim", "dang_ve", "phan_canh", "thu_vien", "phong_chieu", "kho", "cai_dat", "cover", "man_hep")),
-    *(f"app/web/js/{t}.js" for t in ("nen", "app", "api", "trang_thai", "chung", "tuy_chon", "lam_phim", "dang_ve", "phan_canh", "thu_vien", "phong_chieu", "kho", "xuong", "cai_dat", "mo_app", "cover")),
+    *(f"app/web/js/{t}.js" for t in ("nen", "app", "api", "trang_thai", "chung", "tuy_chon", "lam_phim", "dang_ve", "phan_canh", "thu_vien", "phong_chieu", "kho", "xuong", "cai_dat", "mo_app", "cover", "cong_cu")),
     "app/mo_app.mjs", "app/cua_so.mjs", "app/tro_app.mjs", "app/ban_cu.mjs", "app/loi_tat.mjs", "app/powershell.mjs",
     "app/web/logo.ico", "app/chu_mo/thieu_node.txt", "app/chu_mo/dang_cai_node.txt",
     "app/chu_mo/node_cu.txt", "app/chu_mo/co_loi.txt", "app/chu_mo/giai_nen.txt", "app/chu_mo/nhan_phim.txt", "app/chu_mo/duong_dan_dai.txt",

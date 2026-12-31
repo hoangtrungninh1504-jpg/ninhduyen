@@ -5,7 +5,7 @@ import { KHO, TT, conThieu, lenh } from './trang_thai.js';
 import { S } from './lam_phim.js';
 import { MO, capPhanApp, dungPhanApp } from './mo_app.js';
 import { oModel } from './tuy_chon.js';
-import { phanCongCu } from './cover.js';
+import { phanCongCu } from './cong_cu.js';
 
 export const TEN = 'Cài đặt';
 let khung = null, khoa = '', hoiLai = null, nhipApp = null;

@@ -59,11 +59,14 @@ export class BoCongCu {
   /** Tệp đã có đủ: đúng mã băm lúc cài và các tệp bung ra vẫn còn nguyên cỡ. */
   coTep(t, so = this.so()) { const x = cua(t, this.ds, this.he), s = so[t]; return !!x && s?.ma === x.ma && s.tep.length > 0 && s.tep.every(([f, n]) => co(path.join(this.goc, f)) === n); }
   coPhan(p, so = this.so()) { return !!this.he && this.phan[p].tep.every((t) => this.coTep(t, so)); }
-  /** Cho trang: từng phần đã có chưa, còn phải tải bao nhiêu byte. */
+  /** Cho trang: khuôn cong_cu của hợp đồng. Mỗi tệp chỉ tính cho phần đầu tiên cần nó, để cộng lại đúng tổng phải tải. */
   tinh() {
-    const so = this.so(), thieu = (ds) => [...new Set(ds)].filter((t) => !this.coTep(t, so)).reduce((n, t) => n + (cua(t, this.ds, this.he)?.nang ?? 0), 0);
-    return { dung_duoc: !!this.he, phan: Object.entries(this.phan).map(([ma, p]) => ({ ma, ten: p.ten, ta: p.ta, co: this.coPhan(ma, so), nang: thieu(p.tep) })), con: thieu(Object.values(this.phan).flatMap((p) => p.tep)), dang: this.dang && { buoc: this.dang.buoc, phan: this.dang.tong ? Math.min(1, this.dang.da / this.dang.tong) : null, da: this.dang.da, tong: this.dang.tong }, loi: this.loi };
+    const so = this.so(), da = new Set(), nang = (t) => cua(t, this.ds, this.he)?.nang ?? 0, coRoi = (t) => { if (this.coTep(t, so)) return nang(t); const x = cua(t, this.ds, this.he); return x ? Math.min(nang(t), Math.max(0, co(this.tepTam(x)), co(`${this.tepTam(x)}.dang`))) : 0; };
+    const phan = Object.entries(this.phan).map(([ma, p]) => { const ds = p.tep.filter((t) => !da.has(t)); ds.forEach((t) => da.add(t)); return { ma, ten: p.ten, ta: p.ta, byte: ds.reduce((n, t) => n + nang(t), 0), da_tai: ds.reduce((n, t) => n + coRoi(t), 0), xong: this.coPhan(ma, so) }; });
+    const byte = phan.reduce((n, p) => n + p.byte, 0), da_tai = phan.reduce((n, p) => n + p.da_tai, 0), d = this.dang;
+    return { trang_thai: d ? 'dang' : phan.every((p) => p.xong) ? 'xong' : this.loi ? 'loi' : da_tai > 0 ? 'dung' : 'chua', nap_duoc: true, dung_duoc: !!this.he, byte, da_tai, toc_do: d?.toc_do ?? 0, buoc: d?.buoc ?? null, loi: d ? null : this.loi, phan };
   }
+  tepTam(x) { return path.join(this.goc, 'tai', `${x.ten}-${x.ma.slice(0, 12)}`); }
 
   /** Bắt đầu tải ngầm. Gọi lại khi đang tải thì thôi. */
   tai(cac = Object.keys(this.phan)) {
@@ -74,7 +77,7 @@ export class BoCongCu {
     const so = this.so(), can = [...new Set(cac.flatMap((p) => this.phan[p].tep))].filter((t) => !this.coTep(t, so)).map((t) => cua(t, this.ds, this.he));
     this.loi = null; if (!can.length) return Promise.resolve();
     const tong = can.reduce((n, x) => n + x.nang, 0); canTrong(+(tong * 3 / 2 ** 30 + .3).toFixed(1), path.dirname(this.goc), 'tải bộ công cụ Cover', 'bấm Tải lại');
-    const dung = new AbortController(), d = this.dang = { buoc: 'Đang chuẩn bị', da: 0, tong, huy: () => dung.abort() };
+    const dung = new AbortController(), d = this.dang = { buoc: 'Đang chuẩn bị', da: 0, tong, toc_do: 0, moc: 0, mocLuc: Date.now(), huy: () => dung.abort() };
     d.xong = this.lam(can, d, dung.signal).catch((e) => { if (!dung.signal.aborted) { console.error('Tải bộ công cụ Cover lỗi:', e.message); this.loi = e.message; } }).finally(() => { this.dang = null; });
     return d.xong;
   }
@@ -83,7 +86,7 @@ export class BoCongCu {
   async lam(can, d, tinHieu) {
     mkdirSync(path.join(this.goc, 'tai'), { recursive: true }); writeFileSync(path.join(this.goc, 'DOC_GIAY_PHEP.txt'), GHI_CONG); let truoc = 0;
     for (const x of can) {
-      const tep = path.join(this.goc, 'tai', `${x.ten}-${x.ma.slice(0, 12)}`); await this.taiTep(x, tep, tinHieu, (n) => { d.da = truoc + n; d.buoc = 'Đang tải'; }, (chu) => { d.buoc = chu; });
+      const tep = this.tepTam(x); await this.taiTep(x, tep, tinHieu, (n) => { d.da = truoc + n; d.buoc = 'Đang tải'; const g = (Date.now() - d.mocLuc) / 1000; if (g >= 1) { d.toc_do = Math.max(0, Math.round((d.da - d.moc) / g)); d.moc = d.da; d.mocLuc = Date.now(); } }, (chu) => { d.buoc = chu; });
       d.buoc = 'Đã tải xong một phần, đang giải nén'; const ra = await this.bung(x, tep, tinHieu); if (tinHieu.aborted) throw new Error('Đã dừng');
       const so = this.so(); so[x.ten] = { ma: x.ma, tep: ra.map((f) => [f, co(path.join(this.goc, f))]) }; writeFileSync(path.join(this.goc, 'xong.json.tam'), JSON.stringify(so)); await doiTen(path.join(this.goc, 'xong.json.tam'), path.join(this.goc, 'xong.json'));
       rmSync(tep, { force: true }); truoc += x.nang; d.da = truoc;
@@ -93,7 +96,7 @@ export class BoCongCu {
   /** Tải vào tep.dang, đứt thì nối tiếp đúng chỗ dở. Đúng mã băm mới đổi tên thành tep. */
   async taiTep(x, tep, tinHieu, bao, noi = () => {}) {
     if (co(tep) === x.nang && await bam(tep) === x.ma) return bao(x.nang);
-    const dang = `${tep}.dang`; let hong = 0, sai = 0;
+    const dang = `${tep}.dang`; let hong = 0, sai = 0, xa = 0; const tangThat = (n) => { if (n - xa < 65536) return false; xa = n; return true; }; // phải tiến thêm thật mới được thử lại từ đầu, kẻo trang lạ nhỏ giọt mãi
     for (;;) {
       if (tinHieu.aborted) throw new Error('Đã dừng');
       let n = Math.max(0, co(dang)); if (n > x.nang) { rmSync(dang, { force: true }); n = 0; }
@@ -112,11 +115,12 @@ export class BoCongCu {
         const tiep = r.status === 206 && new RegExp(`^bytes ${n}-`).test(r.headers.get('content-range') ?? ''); if (r.status === 206 && !tiep) { await r.body?.cancel(); rmSync(dang, { force: true }); throw new Error('máy chủ gửi sai chỗ nối'); }
         const h = await open(dang, tiep ? 'a' : 'w'); if (!tiep) n = 0;
         try { for await (const c of r.body) { giu(); if (n + c.length > x.nang) throw new Error('tệp dài hơn dự kiến'); await h.writeFile(c); n += c.length; bao(n); } } finally { await h.close(); }
+        if (n < x.nang) throw new Error('máy chủ ngắt giữa chừng');
       } catch (e) {
         if (tinHieu.aborted) throw new Error('Đã dừng');
         if (e.code === 'ENOSPC') throw new SaiYeuCau('Ổ đĩa đã đầy. Dọn bớt chỗ trống rồi bấm Tải lại, app tải tiếp từ chỗ dở.');
         if (/dài hơn dự kiến/.test(e.message)) rmSync(dang, { force: true });
-        hong = n > dauLuot ? 1 : hong + 1; console.error(`Tải ${x.ten} bị ngắt ở ${n} byte:`, e.cause?.code ?? e.message);
+        hong = n > dauLuot && tangThat(n) ? 1 : hong + 1; console.error(`Tải ${x.ten} bị ngắt ở ${n} byte:`, e.cause?.code ?? e.message);
         if (e.cung || hong > 7) throw new Error(e.cung ? 'Trang chứa công cụ không cho tải tệp này. Thử lại sau.' : 'Mạng đứt nhiều lần. Kiểm tra mạng rồi bấm Tải lại, app tải tiếp từ chỗ dở.');
         noi('Mạng bị ngắt, đang nối lại'); await this.ngu(Math.min(30000, 1000 * 2 ** hong));
       } finally { clearTimeout(hen); }

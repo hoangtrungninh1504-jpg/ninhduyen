@@ -26,6 +26,11 @@ def ghi_wav(tep, a, hz):
     os.replace(tep+'.dang', tep)
 
 
+def ghi_json(tep, v):
+    with open(tep+'.dang', 'w', encoding='utf-8') as f: json.dump(v, f, ensure_ascii=False)
+    os.replace(tep+'.dang', tep)
+
+
 def doi_hz(x, tu, den):
     from scipy.signal import resample_poly
     g = math.gcd(int(tu), int(den)); return x if tu == den else resample_poly(x, den//g, tu//g, axis=0).astype(np.float32)
@@ -46,7 +51,7 @@ def tach(goc, vao, ra_giong, ra_nhac):
         if i: w[:G] = np.linspace(0, 1, min(G, m), dtype=np.float32)[:, None] if m >= G else 1
         if i+K < n: w[-G:] = np.linspace(1, 0, G, dtype=np.float32)[:, None]
         V[i:i+m] += v[:m]*w; W[i:i+m] += w; bao(phan=min(1, (i+m)/n))
-    V /= np.maximum(W, 1e-3); ghi_wav(ra_giong, V, 44100); ghi_wav(ra_nhac, a-V, 44100)
+    V /= np.maximum(W, 1e-3); ghi_wav(ra_nhac, a-V, 44100); ghi_wav(ra_giong, V, 44100)      # giọng ghi sau cùng: có giong.wav là đủ cả hai
 
 
 # ---------------------------------------------------------------- nghe lời
@@ -87,8 +92,7 @@ def nghe(goc, vao, ra, tieng='', tep_goc=''):
     vad.flush(); lay()
     doan = _noi_doan(x, doan)
     if not doan:
-        with open(ra, 'w', encoding='utf-8') as f: json.dump({'tieng': None, 'cau': []}, f)
-        return
+        return ghi_json(ra, {'tieng': None, 'cau': []})
     def doan_nghe(d, s):
         # Giờ giấc lấy ở giọng đã tách; chữ thì nghe bản gốc, vì tách hay làm mất tiếng nhỏ cuối câu. Nhạc to hơn giọng nhiều thì mới nghe bản đã tách.
         a, b = max(0, d-1600), min(len(x), d+len(s)+6400); v = x[a:b]
@@ -113,7 +117,7 @@ def nghe(goc, vao, ra, tieng='', tep_goc=''):
             chu = ' '.join(str(chu).split()).strip(); a0, b0 = t0+max(0., float(tu)-.1), min(het, t0+float(tu)+float(dai))
             if not chu or b0-a0 < .15 or not any(k.isalnum() for k in chu): continue
             cau.append(dict(tu=round(a0, 2), den=round(b0, 2), chu=chu[:400], tieng=r.lang or chinh, cao=cao_do(x[int(a0*16000):int(b0*16000)])))
-    with open(ra, 'w', encoding='utf-8') as f: json.dump({'tieng': chinh, 'cau': cau}, f, ensure_ascii=False)
+    ghi_json(ra, {'tieng': chinh, 'cau': cau})
 
 
 # ---------------------------------------------------------------- đọc lời

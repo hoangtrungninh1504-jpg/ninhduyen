@@ -95,7 +95,7 @@ export function taoServer({ hang = new HangDoi(), xuong = new Xuong(), am = new 
         if ((m = /^\/api\/kho-tn\/(dv_[a-z0-9]{6})\/luoi$/.exec(url))) return tep(kho.luoi(m[1]), 'application/octet-stream');
         if ((m = /^\/api\/kho-tn\/goi\/([a-f0-9]{24})\.ntv$/.exec(url))) { const g = kho.goi(m[1]); return tep(g?.tep, 'application/octet-stream', g ? { 'content-disposition': taiVe(tenTep(g.ten), 'kho.ntv') } : {}); }
         if (url === '/logo-rieng.png') return tep(tepLogo(), 'image/png');
-        if (/^\/(?:api\/)?cover(?:\/|$)/.test(url) && cover.xemDuong(url, { json, tep, taiVe })) return;
+        if (/^\/api\/cover(?:\/|$)/.test(url) && cover.xemDuong(url, { json, tep, taiVe })) return;
         if (await tro.xem(url, res, json)) return;
         if (url === '/api/song') return json({ app: 'ntv-render-video-game', dau: DAU });
         if (url === '/api/kho') {
@@ -137,12 +137,12 @@ export function taoServer({ hang = new HangDoi(), xuong = new Xuong(), am = new 
         const a = new AbortController(); res.on('close', () => { if (!res.writableEnded) a.abort(); });
         try { const vt = String(req.headers['x-van-them'] ?? ''), vanThem = /^\d{1,3}(,\d{1,3}){0,99}$/.test(vt) ? vt.split(',').map(Number) : false; return json(await kho.nhap(req, { ten, tinHieu: a.signal, vanThem }), 201); } catch (e) { if (!req.complete) res.once('finish', () => req.destroy()); throw e; }
       }
-      if (url === '/api/cover/nhap') {
+      if (url === '/api/cover/nap') {
         if (!/^application\/octet-stream\b/.test(req.headers['content-type'] ?? '')) return json({ loi: 'Cần dữ liệu tệp' }, 415);
         if (+req.headers['content-length'] > NANG_NHAT_CV) { json({ loi: 'Video này nặng hơn 2 GB. Cắt ngắn hoặc giảm độ nét rồi thêm lại.' }, 413); return void req.destroy(); }
-        let ten = ''; try { ten = decodeURIComponent(String(req.headers['x-ten'] ?? '').slice(0, 2000)); } catch { /* tên hỏng: app tự đặt tên */ }
+        let ten = ''; try { ten = decodeURIComponent(String(req.headers['x-ten-tep'] ?? '').slice(0, 2000)); } catch { /* tên hỏng: app tự đặt tên */ }
         const a = new AbortController(); res.on('close', () => { if (!res.writableEnded) a.abort(); });
-        try { return json({ ma: (await cover.nhap(req, { ten, cua: req.headers['x-cua'], tinHieu: a.signal })).ma }, 201); } catch (e) { if (!req.complete) res.once('finish', () => req.destroy()); throw e; }
+        try { return json({ ma: (await cover.nhap(req, { ten, tinHieu: a.signal })).ma }, 201); } catch (e) { if (!req.complete) res.once('finish', () => req.destroy()); throw e; }
       }
       // Bắt buộc JSON: trang web khác không gửi được loại này nếu app không cho phép.
       if (!/^application\/json\b/.test(req.headers['content-type'] ?? '')) return json({ loi: 'Cần JSON' }, 415);

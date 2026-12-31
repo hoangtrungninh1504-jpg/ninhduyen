@@ -15,7 +15,7 @@ export function chamDiem({ bd, pc, do_ = null, sl = null, canh = '', edit = true
   const n = bd.cu.length, m = pc.cu.length;
   them('so_cu', 'Số cú máy', 1, n === m ? [] : [{ giay: 0, chu: `Phim có ${m} cú, bản dựng có ${n} cú.` }]);
   // Chỗ cắt: giờ trong cảnh là chính; phim đã vẽ thì lấy giờ đo trên hình nếu thấy chỗ cắt ở gần đó.
-  const lechCat = []; let mo = 0; const thay = do_ ? do_.cu.slice(1).map((c) => c.tu) : [];
+  const lechCat = []; let mo = 0; const thay = do_ ? do_.cu.slice(1).filter((c) => c.vao === 'cat').map((c) => c.tu) : []; // chỗ hòa mờ đo trên hình không chắc tới từng khung: lấy giờ trong cảnh
   bd.cu.slice(1).forEach((c, i) => {
     const gan = pc.cu.slice(1).reduce((a, x) => (a === null || Math.abs(x.tu - c.tu) < Math.abs(a - c.tu) ? x.tu : a), null); let that = gan;
     if (do_ && gan !== null) { const h = thay.find((t) => Math.abs(t - gan) <= 6 / FPS); if (h === undefined) mo++; else that = h; }
@@ -26,7 +26,7 @@ export function chamDiem({ bd, pc, do_ = null, sl = null, canh = '', edit = true
   const ung = (c) => pc.cu.reduce((a, x) => { const chung = Math.min(x.den, c.den) - Math.max(x.tu, c.tu); return chung > (a?.chung ?? 0) ? { x, chung } : a; }, null)?.x;
   them('co', 'Cỡ cảnh', n, bd.cu.flatMap((c) => { const x = ung(c); return x && CO_DO[c.co].includes(x.co) ? [] : [{ giay: c.tu, chu: `Cú ${c.so} ở giây ${s(c.tu)} cần cỡ '${c.co}', đang là ${x?.co ?? 'không có hình'}.` }]; }));
   if (do_ && sl && edit) {
-    const co = sl.cu.map((c, i) => [c, bd.cu[i]]).filter(([c, b]) => b && c.may && Math.abs(c.may.ngang) > .07);
+    const co = sl.cu.map((c, i) => [c, bd.cu.find((b) => b.goc && b.goc === (c.goc ?? c.so)) ?? (bd.cu[i]?.goc ? null : bd.cu[i])]).filter(([c, b]) => b && c.may && Math.abs(c.may.ngang) > .07);
     if (co.length) them('huong', 'Hướng hình trôi', co.length, co.flatMap(([c, b]) => { const x = do_.cu.reduce((a, y) => { const q = Math.min(y.den, b.den) - Math.max(y.tu, b.tu); return q > (a?.q ?? 0) ? { y, q } : a; }, null)?.y; return x?.may && Math.abs(x.may.ngang) > .02 && cung(x.may.ngang, c.may.ngang) ? [] : [{ giay: b.tu, chu: `Cú ${b.so} ở giây ${s(b.tu)}: mẫu trôi sang ${c.may.ngang > 0 ? 'phải' : 'trái'}, phim ${!x?.may ? 'không đo được' : Math.abs(x.may.ngang) <= .02 ? 'gần như đứng yên' : 'trôi ngược lại'}.` }]; }));
   }
   const coChu = bd.cu.filter((c) => c.chu), ma = gon(canh); if (coChu.length) them('chu', 'Chữ trên hình', coChu.length, coChu.filter((c) => !ma.includes(gon(c.chu))).map((c) => ({ giay: c.tu, chu: `Thiếu chữ "${c.chu}" ở giây ${s(c.tu)}.` })));
@@ -46,4 +46,10 @@ export function loiSua(d, bd) {
   const ds = d.muc.flatMap((m) => m.lech.map((l) => l.chu)); if (!ds.length) return null;
   const moc = bd.cu.map((c) => `${so3(c.tu)}-${so3(c.den)}`).join(', ');
   return `App vừa so cảnh với bảng dựng đã duyệt và thấy các chỗ lệch sau. Sửa đúng những chỗ này, giữ nguyên phần còn lại:\n${ds.slice(0, 24).map((x) => `- ${x}`).join('\n')}\nPhim phải có đúng ${bd.cu.length} cú, tu-den lần lượt là: ${moc} (giờ cả phim). Cỡ cảnh sai thì đổi co hoặc tieu_cu của cú đó, không đổi giây.`.slice(0, 3900);
+}
+
+/** Khuôn trang So hai phim cần: mỗi mục trên 100, chỗ lệch có giây và mức nặng 1..3. */
+export function choTrang(d, bd) {
+  const NANG = { so_cu: 3, cat: 3, loi: 3, tieng: 3, chu: 2, co: 2, huong: 1 }, cuCua = (t) => bd.cu.find((c) => t >= c.tu - .01 && t < c.den - .01) ?? bd.cu.at(-1);
+  return { trang_thai: 'xong', chua_do: d.giai_doan !== 'phim' || d.chua_do === true, tong: d.diem, muc: d.muc.map((m) => ({ ma: m.ma, ten: m.ten, diem: Math.round(m.dat / m.tong * 100), ta: [`${m.dat} trên ${m.tong} đạt`, m.ghi].filter(Boolean).join('. ') })), lech: d.muc.flatMap((m) => m.lech.map((l) => ({ tu: l.giay, den: cuCua(l.giay).den, ten: m.ten, ta: l.chu, nang: NANG[m.ma] ?? 2 }))).sort((a, b) => a.tu - b.tu) };
 }

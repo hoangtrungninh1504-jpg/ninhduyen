@@ -1,176 +1,316 @@
-// Trang Cover video: nạp video mẫu, xem số liệu mổ ra, sửa lời, chọn cách cover, gán vai, duyệt bản dựng, so phim với mẫu.
+// Trang Cover video: nạp video mẫu, xem app mổ, chọn cover gì, gán vai, duyệt kịch bản, so hai phim. Địa chỉ: #cover, #cover/<mã>, #cover/<mã>@<bước>.
 import { api } from './api.js';
-import { $, $$, bao, baoGio, congTac, el, giay, hoi, ic, khoiTrong, lam, nang, nut, nutHinh, oChon, oDoan, phutGiay, so, truong } from './chung.js';
-import { DANG, KHO, TT, dsBoiCanh, dsNhanVat, layViec, lenh, tiLe } from './trang_thai.js';
-import { oModel } from './tuy_chon.js';
-import { S } from './lam_phim.js';
+import { $, $$, NETNEN, bao, baoGio, congTac, docTo, el, giay, hoaDau, hoi, ic, icDung, icPhat, itDong, keo, khoiTrong, lam, lau, moTo, dongTo, nang, nho, nut, nutHinh, nutNghe, oChon, oDoan, phutGiay, so, svg, tatNghe, truong, boDau } from './chung.js';
+import { DANG, HINH_DU, KHO, TT, dsBoiCanh, dsNhanVat, giaiDoan, layBC, layNV, layViec, lenh, matTep, phanTram, timMon } from './trang_thai.js';
+import { oModel, oThe } from './tuy_chon.js';
+import { S as MAC_DINH } from './lam_phim.js';
+import { moChieu } from './phong_chieu.js';
 
 export const TEN = 'Cover video';
-let khung = null, ma = '', CV = null, DS = null, khoa = '', hen = null, lan = 0;
-const NHAP = new Map();      // mã video -> lựa chọn và chữ đang sửa dở, còn nguyên khi sang trang khác
-const N = () => NHAP.get(ma) ?? NHAP.set(ma, {}).get(ma);
-const TA_CD = { noi_dung: 'Kể lại chuyện của mẫu bằng nhân vật của bạn', kich_ban: 'Giữ thứ tự nhịp, ai nói lúc nào, câu dài ngắn ra sao', edit: 'Giữ đúng giây cắt, cỡ cảnh, máy quay; chuyện thì mới', toan_bo: 'Gồm cả ba cách trên', viet_them: 'Claude thêm ý, thêm đoạn theo yêu cầu của bạn' };
-const HUONG = { trai: 'chạy sang trái', phai: 'chạy sang phải', vao: 'tiến về máy', ra: 'xa dần máy' };
 
-export function dung(k, m) { khung = k; ma = /^cv_[a-z0-9]{8}$/.test(m) ? m : ''; khoa = ''; CV = null; khung.append(el('div', { class: 'trang' }, el('div', { class: 'go cv-cho' }))); hoiMay(); }
-export function roi() { khung = null; clearTimeout(hen); lan++; }
-export function capNhat(loai) { if (loai === 'kho') { khoa = ''; hoiMay(); } }
+/* ── Máy chủ: hợp đồng ở app/test/cover_gia.mjs ── */
+const G = '/api/cover', U = (ma, duoi) => `${G}/${ma}/${duoi}`, so2 = (i) => String(i + 1).padStart(2, '0');
+const may = {
+  tat: () => api.goi(G), mot: (ma) => api.goi(`${G}/${ma}`), lam: (ma, viec, d = {}) => api.goi(U(ma, viec), d),
+  congCu: (viec, d = {}) => api.goi(`${G}/cong-cu/${viec}`, d), congThuc: (viec, d) => api.goi(`${G}/cong-thuc/${viec}`, d),
+  nap: (tep, phan) => api.guiTep(`${G}/nap`, tep, { 'x-ten-tep': encodeURIComponent([...tep.name.normalize('NFC')].slice(-120).join('').replace(/[\ud800-\udfff](?![\ud800-\udfff])/g, '')) }, phan),
+};
+const uCu = (ma, i, k = 1) => U(ma, `cu/${so2(i)}/${k}`);
 
+const BUOC = [['goc', 'Video gốc'], ['chon', 'Cover gì'], ['vai', 'Gán vai'], ['kich-ban', 'Kịch bản'], ['so', 'So hai phim']];
+const MUC = [['noi_dung', 'Nội dung', 'Giữ câu chuyện: ai, gặp chuyện gì, kết ra sao. Lời nói và góc máy thì làm mới.', 'nguoi'], ['kich_ban', 'Kịch bản', 'Giữ thứ tự tình tiết và lời thoại từng cảnh.', 'but'], ['cach_edit', 'Cách edit', 'Giữ nhịp cắt, độ gần xa, hướng máy quay và kiểu chuyển cảnh. Chuyện có thể khác hẳn.', 'canh'], ['toan_bo', 'Toàn bộ', 'Lấy cả ba mục trên. Phim ra giống video gốc nhất.', 'cop'], ['viet_them', 'Viết thêm kịch bản', 'Claude thêm đoạn, đổi kết hoặc kể tiếp theo ý bạn.', 'y']];
+const BA = ['noi_dung', 'kich_ban', 'cach_edit'];
+const CO = ['Toàn cảnh', 'Trung cảnh', 'Cận cảnh', 'Đặc tả', 'Từ trên cao'], QUAY = ['Máy đứng yên', 'Máy chạy theo', 'Lia ngang', 'Đẩy vào', 'Kéo ra', 'Vòng quanh'], VAO = ['Cắt thẳng', 'Mờ dần', 'Tối dần', 'Quét ngang', 'Lóe trắng', 'Lia nhanh'];
+/** Mã trong hinh.json thành chữ. Mã lạ thì hiện nguyên chữ của máy chủ. */
+const CHU = { toan: 'Toàn cảnh', toan_canh: 'Toàn cảnh', trung: 'Trung cảnh', trung_canh: 'Trung cảnh', can: 'Cận cảnh', can_canh: 'Cận cảnh', dac_ta: 'Đặc tả', yen: 'Máy đứng yên', dung_yen: 'Máy đứng yên', lia: 'Lia ngang', lia_ngang: 'Lia ngang', lia_doc: 'Lia dọc', day_vao: 'Đẩy vào', keo_ra: 'Kéo ra', theo: 'Máy chạy theo', chay_theo: 'Máy chạy theo', rung: 'Máy rung tay', cam_tay: 'Máy rung tay', cat: 'Cắt thẳng', hoa: 'Mờ dần', mo: 'Mờ dần', den: 'Tối dần', trang: 'Lóe trắng', quet: 'Quét ngang' };
+const chuCua = (m) => CHU[m] ?? hoaDau(String(m ?? '').replace(/_/g, ' '));
+const giayLe = (t) => `${Math.floor(t / 60)}:${(t % 60).toFixed(1).padStart(4, '0').replace('.', ',')}`;
+const soGiay = (s) => { const m = /^\s*(?:(\d{1,3}):)?(\d{1,4}(?:[.,]\d{1,3})?)\s*$/.exec(s); return m ? (+m[1] || 0) * 60 + Number(m[2].replace(',', '.')) : NaN; };
+
+let khung = null, ma = '', buoc = '', D = null, ct = null, khoa = '', hen = null, lan = 0, don = [], loiTai = '';   // D: danh sách; ct: chi tiết video đang mở; don: việc dọn khi rời màn
+let nap = null;   // { ten, phan, loi }: tệp đang gửi, còn nguyên khi sang trang khác
+
+export function dung(k, tham) { doiMan(); khung = k; const [m, b = ''] = tham.split('@'); if (m !== ma) ct = null; ma = m; buoc = b; khoa = ''; loiTai = ''; if (m ? ct : D) ve(); else veCho(); hoiMay(); }
+export function roi() { doiMan(); khung = null; clearTimeout(hen); lan++; }
+export function capNhat(loai) { if (!khung) return; if (loai === 'mang' && !TT.mat) hoiMay(); if (ct && nayBuoc() === 'so') ve(); if (loai === 'kho' && ct && nayBuoc() === 'vai') { khoa = ''; ve(); } }
+function doiMan() { for (const f of don.splice(0)) f(); tatNghe(); }
+
+const dangMo = (v) => ['cho', 'mo'].includes(v.trang_thai);
+/** Hỏi máy chủ, vẽ lại phần đổi, rồi hẹn lần sau: 1 giây khi có việc đang chạy, 5 giây khi rảnh. */
 async function hoiMay() {
   clearTimeout(hen); const l = ++lan, m = ma;
-  try {
-    const [ds, cv] = await Promise.all([api.cover(), m ? api.coverXem(m) : null]); if (!khung || l !== lan) return; DS = ds; CV = cv; ve();
-  } catch (e) {
-    if (!khung || l !== lan) return; if (e.ma === 404) { location.hash = '#cover'; return bao('Video này không còn nữa.', { xau: true }); }
-    if (!DS) khung.replaceChildren(el('div', { class: 'trang' }, khoiTrong('hinh/nv-gio.webp', 'Chưa mở được trang này', e.message, nut('Thử lại', hoiMay, { kieu: 'chinh' }))));
-  }
-  if (khung && l === lan) hen = setTimeout(hoiMay, DS?.dang || CV?.dang ? 1000 : CV?.phim?.some((p) => DANG.has(p.trang_thai) || !p.diem) ? 2500 : 5000);
+  try { const [r, ds] = await Promise.all([m ? may.mot(m) : may.tat(), m && !D && may.tat()]); if (l !== lan || !khung) return; if (ds) D = ds; loiTai = ''; if (m) ct = r; else D = r; }
+  catch (e) { if (l !== lan || !khung) return; loiTai = e.ma === 404 && !m ? 'Bản app này chưa có phần Cover video. Cập nhật app rồi mở lại.' : e.message; if (m ? ct?.ma === m : D) { loiTai = ''; } }
+  ve();
+  const chay = m ? ct && (dangMo(ct) || ct.kich_ban === 'dang' || ct.cham?.trang_thai === 'dang' || ct.dong_tac_dang) : D && (D.cong_cu.trang_thai === 'dang' || D.video.some((v) => dangMo(v) || v.kich_ban === 'dang'));
+  hen = setTimeout(hoiMay, chay ? 1000 : 5000);
 }
-/** Gửi lệnh rồi hỏi lại ngay. */
-const gui = (f, n) => lam(async () => { const r = await f(); await hoiMay(); return r ?? true; }, n);
+const lamXong = (f, n) => lam(async () => { await f(); await hoiMay(); }, n);
+const toi = (m, b) => { const h = `#cover${m ? `/${m}${b ? `@${b}` : ''}` : ''}`; if (location.hash === h) { khoa = ''; ve(); } else location.hash = h; };
+/** Màn đang xem: bước ghi trong địa chỉ nếu tới được, không thì bước xa nhất đã có. */
+const duoc = (b) => ct.trang_thai === 'xong' && (b === 'kich-ban' ? ct.kich_ban !== 'chua' : b === 'so' ? !!ct.phim : true);
+const nayBuoc = () => { if (ct.trang_thai !== 'xong') return ct.trang_thai === 'hoi' ? 'hoi' : 'mo'; if (BUOC.some(([b]) => b === buoc) && duoc(buoc)) return buoc; return ct.phim ? 'so' : ct.kich_ban !== 'chua' ? 'kich-ban' : 'goc'; };
 
+const veCho = () => khung.replaceChildren(el('div', { class: 'trang cv-trang' }, el('div', { class: 'tren' }, el('h1', { tabindex: -1 }, TEN)), el('p', { class: 'mo', role: 'status' }, 'Đang mở')));
 function ve() {
-  if (!ma) { const k = JSON.stringify([DS.ds, DS.cong_thuc, DS.cong_cu.phan, !!DS.dang]); if (k === khoa) return veTienDo(DS.dang); khoa = k; veDanhSach(); return veTienDo(DS.dang); }
-  const { dang, buoc: _, ...x } = CV, k = JSON.stringify([x, DS.cong_cu.phan.map((p) => p.co)]); if (k !== khoa) { const cuon = scrollY; khoa = k; veChiTiet(); scrollTo(0, cuon); } veTienDo(dang);
+  if (loiTai) { khoa = ''; doiMan(); return khung.replaceChildren(el('div', { class: 'trang cv-trang' }, el('div', { class: 'tren' }, el('h1', { tabindex: -1 }, TEN)), khoiTrong('hinh/nv-gio.webp', ma ? 'Chưa mở được video này' : 'Chưa mở được trang này', loiTai, el('div', { class: 'cv-giua' }, nut('Thử lại', hoiMay, { kieu: 'chinh' }), ma && el('a', { class: 'nut', href: '#cover' }, 'Về danh sách'))))); }
+  if (!ma) return D && veDanhSach(); if (!ct) return;
+  const b = nayBuoc(), v = b === 'so' && layViec(ct.phim), k = [ma, b, ct.trang_thai, ct.ten, b === 'goc' && [ct.dong_tac?.length, ct.dong_tac_dang, ct.doan?.tu, ct.doan?.den], ct.kich_ban, ct.phim, b === 'so' && [v?.trang_thai, ct.cham?.trang_thai, ct.cham?.tong, ct.cham?.chua_do, v?.phim_luc]].join('|');
+  if (k !== khoa) {
+    khoa = k; doiMan(); const giu = khung.contains(document.activeElement);
+    khung.replaceChildren(el('div', { class: 'trang cv-trang', 'data-buoc': b }, dauTrang(b), { hoi: manHoi, mo: manMo, goc: manGoc, chon: manChon, vai: manVai, 'kich-ban': manKichBan, so: manSo }[b]()));
+    if (giu) $('h1', khung).focus({ preventScroll: true });
+  }
+  if (b === 'mo') capMo(); if (b === 'so') capSo();
 }
-function veTienDo(d) {
-  const o = $('#cv-tien'); if (!o) return; o.hidden = !d; if (!d) return;
-  $('p', o).textContent = `${d.buoc}${d.phan === null ? '' : `, ${Math.round(d.phan * 100)}%`}`; const t = $('.cv-thanh', o); t.className = `cv-thanh ${d.phan === null ? 'go' : 'thanh'}`; t.style.setProperty('--p', (d.phan ?? 0) * 100);
+function dauTrang(b) {
+  return [el('div', { class: 'tren cv-tren' }, el('a', { class: 'tron', href: '#cover', 'aria-label': 'Về danh sách video', title: 'Về danh sách video' }, ic('trai')), el('h1', { tabindex: -1 }, ct.ten, ct.dai > 0 && el('small', {}, giay(+ct.dai.toFixed(1)))), nutHinh('but', 'Đổi tên video', hoiTen), nutHinh('xoa', 'Xóa video này', () => hoiXoa(ct, () => toi('')))),
+    ct.trang_thai === 'xong' && el('nav', { class: 'cv-buoc', 'aria-label': 'Các bước cover' }, BUOC.map(([m, t], i) => { const mo = duoc(m), trong = [el('i', {}, i + 1), el('span', {}, t)]; return mo ? el('a', { href: `#cover/${ma}@${m}`, 'aria-current': m === b ? 'step' : null }, trong) : el('span', { class: 'khoa', title: m === 'so' ? 'Có sau khi vẽ phim' : 'Có sau khi Claude viết kịch bản' }, trong); }))];
 }
-const oTien = () => el('div', { id: 'cv-tien', class: 'cv-tien', role: 'status', hidden: true }, el('p', {}), el('div', { class: 'cv-thanh go' }, el('i')), ma && nut('Dừng', (e) => gui(() => api.coverLenh(ma, 'dung'), e.currentTarget), { kieu: 'can-mang' }));
+function hoiTen() { const o = el('input', { class: 'o', type: 'text', maxlength: 120, value: ct.ten }); hoi({ ten: 'Đổi tên video', than: truong('Tên video', o), nut: 'Lưu tên', lam: async () => { const t = o.value.trim(); if (!t) throw new Error('Tên không được để trống.'); await may.lam(ma, 'doi-ten', { ten: t }); await hoiMay(); } }); o.select(); }
+const hoiXoa = (v, xong) => hoi({ ten: 'Xóa video này?', than: el('p', {}, `“${v.ten}” cùng phần đã mổ và kịch bản sẽ mất hẳn. Phim đã vẽ vẫn còn trong Thư viện, công thức đã lưu vẫn còn.`), nut: 'Xóa', dong: 'Giữ lại', xau: true, lam: async () => { await may.lam(v.ma, 'xoa'); boNhap(v.ma); bao('Đã xóa video'); xong(); } });
 
-/* ── Danh sách ── */
+/* ══ Danh sách: nạp video, video đã nạp, công thức ══ */
+const TT_CHU = (v) => (v.trang_thai === 'hoi' ? 'Chờ bạn trả lời một câu' : v.trang_thai === 'cho' ? 'Đang chờ tới lượt' : v.trang_thai === 'mo' ? `Đang mổ ${Math.floor(v.phan * 100)}%` : v.trang_thai === 'loi' ? 'Mổ chưa xong, bấm để xem lý do' : v.trang_thai === 'huy' ? 'Đã dừng, bấm để làm tiếp' : v.diem != null ? `Đã cover, ${Math.round(v.diem)} trên 100 điểm` : v.phim ? 'Đã cover' : v.kich_ban === 'dang' ? 'Claude đang viết kịch bản' : v.kich_ban === 'xong' ? 'Kịch bản chờ bạn duyệt' : v.kich_ban === 'loi' ? 'Chưa viết được kịch bản' : 'Đã mổ xong, chọn cover gì');
 function veDanhSach() {
-  const thieu = DS.cong_cu.phan.filter((p) => !p.co);
-  const the = (x) => el('a', { class: 'cv-the', href: `#cover/${x.ma}` }, el('span', { class: 'cv-anh vat' }, x.co_anh ? el('img', { src: api.uCoverCu(x.ma, 1), alt: '', loading: 'lazy' }) : ic('cover')), el('b', {}, x.ten), el('small', {}, [x.trang_thai === 'dang' ? x.buoc || 'Đang làm' : x.trang_thai === 'loi' ? 'Có lỗi, bấm để xem' : x.trang_thai === 'do_dang' ? 'Còn dở' : x.dai && phutGiay(x.dai), x.so_phim > 0 && `${x.so_phim} phim`, x.nguon === 'cong_thuc' && 'từ công thức', baoGio(x.tao_luc)].filter(Boolean).join(' · ')));
-  khung.replaceChildren(el('div', { class: 'trang' }, el('div', { class: 'tren' }, el('h1', { tabindex: -1 }, 'Cover video'), nut('Thêm video mẫu', hoiThem, { kieu: 'chinh can-mang', hinh: 'them' })), oTien(),
-    thieu.length > 0 && el('div', { class: 'viec-can cv-nhac' }, el('div', {}, el('b', {}, `Còn thiếu ${thieu.length} công cụ`), el('p', {}, `${thieu.map((p) => p.ten).join(', ')}. Chưa có thì app vẫn mổ được chỗ cắt, máy quay, màu, nhịp nhạc.`)), el('a', { class: 'nut', href: '#cai-dat/cover' }, 'Tải trong Cài đặt')),
-    DS.ds.length ? el('div', { class: 'cv-ds' }, DS.ds.map(the)) : khoiTrong('hinh/nv-gio.webp', 'Chưa có video mẫu nào', 'Thêm một video. App tách ra từng cú máy, lời thoại, nhịp nhạc, rồi dựng phim mới bằng nhân vật trong kho của bạn.', nut('Thêm video mẫu', hoiThem, { kieu: 'chinh can-mang', hinh: 'them' })),
-    DS.cong_thuc.length > 0 && el('section', { class: 'cv-muc' }, el('h2', {}, 'Công thức đã lưu'), el('ul', { class: 'cv-ct' }, DS.cong_thuc.map((c) => el('li', {}, el('div', {}, el('b', {}, c.ten), el('small', {}, `${c.so_cu} cú máy, ${giay(c.dai)}`)), nut('Dùng', (e) => dungCt(c, e.currentTarget), { kieu: 'can-mang' }), nutHinh('xoa', `Xóa công thức ${c.ten}`, () => hoi({ ten: 'Xóa công thức này?', than: [el('p', { class: 'mo' }, `“${c.ten}” sẽ mất hẳn. Phim đã làm từ nó vẫn còn.`)], nut: 'Xóa', xau: true, lam: async () => { await api.coverCongThuc(c.ma, 'xoa'); await hoiMay(); } }), {})))))));
+  const c = D.cong_cu, k = JSON.stringify([c.trang_thai, c.nap_duoc, c.phan.map((x) => x.xong), D.video.map((v) => [v.ma, v.ten, v.trang_thai, v.kich_ban, v.phim, v.diem, v.co_bia]), D.cong_thuc]);
+  if (k !== khoa) {
+    khoa = k; const f = document.activeElement?.id, trang = el('div', { class: 'trang cv-trang', id: 'cv-ds', ondragover: (e) => { if ([...e.dataTransfer.types].includes('Files')) { e.preventDefault(); trang.classList.add('keo'); } }, ondragleave: (e) => { if (!trang.contains(e.relatedTarget)) trang.classList.remove('keo'); }, ondrop: (e) => { e.preventDefault(); trang.classList.remove('keo'); nhanTep([...e.dataTransfer.files]); } },
+      el('div', { class: 'tren' }, el('h1', { tabindex: -1 }, TEN)), el('section', { class: 'cv-nap vat', id: 'cv-nap' }), c.trang_thai !== 'xong' && c.nap_duoc && el('section', { class: 'cv-nap cv-bo vat', id: 'cv-bo' }),
+      D.video.length > 0 && el('section', {}, el('h2', { class: 'cv-h2' }, 'Video đã nạp'), el('ul', { class: 'phim-ds cv-luoi' }, D.video.map(theVideo))),
+      D.cong_thuc.length > 0 && el('section', {}, el('h2', { class: 'cv-h2' }, 'Công thức đã lưu'), el('p', { class: 'mo cv-ta' }, 'Cách edit của một video, dùng lại cho chuyện khác mà không phải mổ lại.'), el('ul', { class: 'cv-ct' }, D.cong_thuc.map(theCT))));
+    khung.replaceChildren(trang); veNap(); if ($('#cv-bo')) veCongCu($('#cv-bo')); if (f) document.getElementById(f)?.focus({ preventScroll: true });
+  }
+  if (c.trang_thai !== 'xong') capCongCu();
+  for (const v of D.video) if (v.trang_thai === 'mo') { const o = $(`[data-ma="${v.ma}"]`, khung); if (!o) continue; $('.cv-tt', o).textContent = TT_CHU(v); $('.thanh', o)?.style.setProperty('--p', v.phan * 100); }
 }
-const dungCt = (c, n) => lam(async () => { const r = await api.coverCongThuc(c.ma, 'dung'); location.hash = `#cover/${r.ma}`; }, n);
-const oCua = (v, doi) => el('fieldset', { class: 'truong' }, el('legend', {}, 'Video này của ai?'), oDoan('cv-cua', [['toi', 'Của tôi hoặc được phép'], ['khac', 'Của người khác']], v, doi));
-const TA_CUA = { toi: 'App giữ nguyên lời, và dùng lại được tiếng, nhạc gốc nếu bạn muốn.', khac: 'App chỉ học cách dựng: lời và tình tiết viết lại, không lấy nhân vật, nhạc, logo.', '': 'Chọn một ô để app biết được dùng gì trong video.' };
-function hoiThem() {
-  let cua = ''; const o = el('input', { type: 'file', accept: 'video/*,.mkv,.avi,.flv,.ts,.wmv', required: true, class: 'o' }), ta = el('p', { class: 'mo nho cach', role: 'status' }, TA_CUA['']), th = el('div', { class: 'thanh cach', hidden: true }, el('i'));
-  hoi({ ten: 'Thêm video mẫu', than: [truong('Tệp video, tối đa 10 phút', o), oCua('', (m) => { cua = m; ta.textContent = TA_CUA[m]; }), ta, th], nut: 'Mổ video', lam: async () => {
-    const tep = o.files[0]; if (!tep) throw new Error('Chọn một tệp video.'); if (!cua) throw new Error('Chọn video này của ai trước đã.'); if (tep.size > 2 ** 31) throw new Error('Video này nặng hơn 2 GB. Cắt ngắn hoặc giảm độ nét rồi thêm lại.');
-    th.hidden = false; try { const r = await api.coverNhap(tep, cua, (p) => th.style.setProperty('--p', p * 100)); location.hash = `#cover/${r.ma}`; } finally { th.hidden = true; }
-  } });
+const theVideo = (v) => el('li', { class: 'phim', 'data-ma': v.ma }, el('a', { class: 'bia vat trong-clip', href: `#cover/${v.ma}`, 'aria-label': `Mở ${v.ten}` }, v.co_bia ? el('img', { src: U(v.ma, 'bia'), alt: '', loading: 'lazy' }) : el('span', { class: 'cv-khong' }, ic('phim')), v.dai > 0 && el('span', { class: 'cv-dai-so' }, phutGiay(v.dai))),
+  v.trang_thai === 'mo' && el('div', { class: 'thanh', style: { '--p': v.phan * 100 }, 'aria-hidden': 'true' }, el('i')), el('div', { class: 'duoi' }, el('div', {}, el('h3', { title: v.ten }, v.ten), el('p', { class: `cv-tt${v.trang_thai === 'loi' || v.kich_ban === 'loi' ? ' xau' : ''}` }, TT_CHU(v)), el('p', {}, baoGio(v.tao_luc))), nutHinh('xoa', `Xóa ${v.ten}`, () => hoiXoa(v, hoiMay))));
+const taCT = (c) => [`${c.so_cu} cú máy`, giay(+c.dai.toFixed(1)), c.bpm && `nhạc ${Math.round(c.bpm)} nhịp một phút`].filter(Boolean).join(', ');
+const theCT = (c) => el('li', {}, c.co_bia ? el('img', { src: `${G}/cong-thuc/${c.ma}/bia`, alt: '', loading: 'lazy' }) : el('span', { class: 'cv-khong' }, ic('canh')), el('div', {}, el('b', {}, c.ten), el('p', { class: 'mo nho' }, taCT(c))),
+  nut('Dùng cho phim mới', (e) => lam(async () => { const r = await may.congThuc(`${c.ma}/dung`, {}); toi(r.ma, 'chon'); }, e.currentTarget), { kieu: 'can-mang' }), nutHinh('xoa', `Xóa công thức ${c.ten}`, () => hoi({ ten: 'Xóa công thức này?', than: el('p', {}, `“${c.ten}” sẽ mất hẳn. Video và phim đã làm vẫn còn.`), nut: 'Xóa', dong: 'Giữ lại', xau: true, lam: async () => { await may.congThuc(`${c.ma}/xoa`, {}); await hoiMay(); bao('Đã xóa công thức'); } })));
+
+const napDuoc = () => D.cong_cu.trang_thai === 'xong' || D.cong_cu.nap_duoc === true;
+function veNap() {
+  const o = $('#cv-nap'); if (!o) return; const gh = D.gioi_han;
+  if (!napDuoc()) return veCongCu(o);
+  if (nap && !nap.loi) return o.replaceChildren(NETNEN(), el('div', { class: 'cv-nap-chu' }, el('h2', {}, 'Đang đưa video vào app'), el('p', { class: 'cv-gon' }, nap.ten), el('div', { class: 'thanh', id: 'cv-nap-thanh', role: 'progressbar', 'aria-label': 'Đang đưa video vào app', 'aria-valuemin': 0, 'aria-valuemax': 100, style: { '--p': nap.phan * 100 } }, el('i')), el('p', { id: 'cv-nap-so' })));
+  const tep = el('input', { type: 'file', id: 'cv-tep', accept: 'video/*,.mp4,.mov,.mkv,.webm,.avi,.m4v', 'aria-label': 'Chọn video trên máy', onchange: () => { const ds = [...tep.files]; tep.value = ''; nhanTep(ds); } });
+  o.replaceChildren(NETNEN(), el('div', { class: 'cv-nap-chu' }, el('h2', {}, 'Thả video vào đây'), el('p', {}, 'App xem từng cú máy, nghe lời và nhạc, rồi làm lại thành phim hoạt hình với nhân vật của bạn.'), nap?.loi && el('p', { class: 'cv-nap-loi', role: 'alert' }, nap.loi),
+    el('div', { class: 'cv-nap-nut' }, el('label', { class: 'nut to tep-nut can-mang' }, ic('nhap'), 'Chọn video trên máy', tep), el('p', {}, `MP4, MOV, MKV, WEBM. Dài nhất ${lau(gh.giay)}, nặng nhất ${nang(gh.byte)}.${gh.phim_giay ? ` Mỗi phim cover tối đa ${gh.phim_giay} giây, video dài thì chọn một đoạn.` : ''}`))),
+    el('div', { class: 'cv-nap-hinh', 'aria-hidden': 'true' }, el('img', { src: 'hinh/nv-ho.webp', alt: '' }), el('img', { src: 'hinh/nv-dom_dom.webp', alt: '' })));
+}
+async function nhanTep(ds) {
+  if (!ds.length) return; if (nap && !nap.loi) return bao('Đang đưa một video vào app. Chờ xong rồi thêm tiếp.', { xau: true });
+  if (!napDuoc()) return bao('Tải bộ mổ video trước, xong rồi thả video vào.', { xau: true });
+  const t = ds[0], gh = D.gioi_han; if (ds.length > 1) bao('Mỗi lần một video. App lấy video đầu tiên.');
+  if (!/^video\//.test(t.type) && !/\.(mp4|mov|mkv|webm|avi|m4v)$/i.test(t.name)) { nap = { loi: `${t.name} không phải video. Hãy chọn tệp MP4, MOV, MKV hoặc WEBM.` }; return veNap(); }
+  if (t.size > gh.byte) { nap = { loi: `Video này nặng ${nang(t.size)}, app nhận nhiều nhất ${nang(gh.byte)}. Cắt ngắn hoặc dùng bản nhẹ hơn.` }; return veNap(); }
+  nap = { ten: t.name, phan: 0 }; veNap();
+  try {
+    const r = await may.nap(t, (p) => { nap.phan = p; const o = $('#cv-nap-thanh'); if (!o) return; o.style.setProperty('--p', p * 100); o.setAttribute('aria-valuenow', Math.round(p * 100)); $('#cv-nap-so').textContent = p < 1 ? `${nang(p * t.size)} trên ${nang(t.size)}` : 'Đang đọc video'; });
+    nap = null; if (khung && !ma) toi(r.ma); else bao('Đã nạp video', { nut: 'Mở', lam: () => toi(r.ma) });
+  } catch (e) { nap = { loi: e.message }; if (khung && !ma) veNap(); else bao(e.message, { xau: true }); }
 }
 
-/* ── Một video ── */
-function veChiTiet() {
-  const x = CV, sl = x.so_lieu, ban = x.trang_thai === 'dang', video = x.nguon === 'video' && sl;
-  khung.replaceChildren(el('div', { class: 'trang cv' }, el('div', { class: 'tren' }, el('a', { class: 'tron', href: '#cover', 'aria-label': 'Về danh sách video', title: 'Về danh sách video' }, ic('trai')), el('h1', { tabindex: -1 }, x.ten), nut('Đổi tên', hoiTen, { kieu: 'can-mang', hinh: 'but' }), nutHinh('xoa', 'Xóa video này', hoiXoa)), oTien(),
-    x.loi && el('p', { class: 'loi-khoi', role: 'alert' }, x.loi), ['loi', 'do_dang'].includes(x.trang_thai) && x.nguon === 'video' && !(sl && x.loi_thoai) && el('div', { class: 'cach' }, nut('Làm tiếp', (e) => gui(() => api.coverLenh(ma, 'mo'), e.currentTarget), { kieu: 'chinh can-mang', hinh: 'lai' })),
-    video && mucMau(x, sl), video && x.co_tieng && mucLoi(x, ban), sl && mucXem(x, ban), x.phan_tich && mucChon(x, ban), x.ban_dung && mucDung(x, ban), x.phim.length > 0 && mucPhim(x)));
+/* ── Bộ công cụ chưa tải ── */
+function veCongCu(o) {
+  const c = D.cong_cu, dang = c.trang_thai === 'dang', do_ = c.trang_thai === 'dung' || c.trang_thai === 'loi' && c.da_tai > 0, con = c.nap_duoc && !dang && !do_;
+  o.replaceChildren(NETNEN(), el('div', { class: 'cv-nap-chu' }, el('h2', {}, dang ? 'Đang tải bộ mổ video' : c.trang_thai === 'loi' ? 'Tải bộ mổ video bị ngắt' : do_ ? 'Đã tạm dừng tải' : con && c.da_tai > 0 ? `Còn thiếu ${nang(c.byte - c.da_tai)} công cụ` : `Tải bộ mổ video, ${nang(c.byte)}`), el('p', {}, dang ? 'Cứ sang trang khác làm việc, app vẫn tải. Tắt app rồi mở lại thì tải tiếp từ chỗ dở.' : do_ ? 'Phần đã tải vẫn được giữ, bấm Tải tiếp là chạy tiếp từ chỗ dở.' : con ? 'Thiếu phần nào thì app bỏ qua việc đó, các việc khác vẫn chạy.' : 'Chỉ tải một lần. Sau đó app tự nghe lời, tách nhạc và xem cú máy ngay trên máy này.'),
+    c.loi && el('p', { class: 'cv-nap-loi', role: 'alert' }, c.loi), (dang || do_) && [el('div', { class: 'thanh', id: 'cv-cc', role: 'progressbar', 'aria-label': 'Tiến độ tải', 'aria-valuemin': 0, 'aria-valuemax': 100 }, el('i')), el('p', { id: 'cv-cc-so' })],
+    el('div', { class: 'cv-nap-nut' }, dang ? nut('Tạm dừng', (e) => lamXong(() => may.congCu('dung'), e.currentTarget), { kieu: 'to can-mang' }) : nut(do_ ? 'Tải tiếp' : 'Tải về', (e) => lamXong(() => may.congCu('tai'), e.currentTarget), { kieu: 'to can-mang', hinh: 'xuat' }))),
+  el('ul', { class: 'cv-phan', id: 'cv-phan', 'aria-label': 'Các phần cần tải' }));
+  capCongCu();
 }
-function hoiTen() {
-  let cua = CV.cua; const i = el('input', { class: 'o', type: 'text', maxlength: 70, value: CV.ten });
-  hoi({ ten: 'Tên và chủ của video', than: [truong('Tên', i), CV.nguon === 'video' && oCua(cua, (m) => { cua = m; }), CV.nguon === 'video' && el('p', { class: 'mo nho cach' }, 'Đổi chủ video thì phải viết lại kịch bản.')], nut: 'Lưu', lam: async () => { await api.coverLenh(ma, 'ten', { ten: i.value, cua }); await hoiMay(); } });
-}
-const hoiXoa = () => hoi({ ten: 'Xóa video mẫu này?', than: [el('p', { class: 'mo' }, 'Video, ảnh và số liệu mổ ra sẽ mất hẳn. Phim đã làm vẫn còn trong Thư viện.')], nut: 'Xóa', xau: true, lam: async () => { await api.coverLenh(ma, 'xoa'); NHAP.delete(ma); location.hash = '#cover'; } });
-const muc = (ten, ta, ...con) => el('section', { class: 'cv-muc' }, el('h2', {}, ten), ta && el('p', { class: 'mo' }, ta), con);
-
-function mucMau(x, sl) {
-  const v = el('video', { src: api.uCover(ma, 'xem.mp4'), controls: true, preload: 'metadata', playsInline: true }), trong = (c) => c.den > x.doan.tu + .04 && c.tu < x.doan.den - .04, tb = sl.dai / sl.cu.length;
-  const n = el('ol', { class: 'cv-cuon' }, sl.cu.map((c) => el('li', { class: trong(c) ? '' : 'ngoai' }, el('button', { type: 'button', 'aria-label': `Cú ${c.so}, từ giây ${so(c.tu, 2)}, ${c.ten_may}`, onclick: () => { v.currentTime = c.tu + .02; } }, el('img', { src: api.uCoverCu(ma, c.so), alt: '', loading: 'lazy' }), el('b', {}, `${c.so}. ${so(c.den - c.tu, 2)} giây`), el('small', {}, c.ten_may)))));
-  const dong = (ten, chu) => chu && el('li', {}, el('span', {}, ten), el('b', {}, chu)), tu = el('input', { class: 'o', type: 'number', min: 0, max: sl.dai, step: 'any', value: +x.doan.tu.toFixed(2) }), den = el('input', { class: 'o', type: 'number', min: 0, max: sl.dai, step: 'any', value: +x.doan.den.toFixed(2) });
-  const chonDoan = (n) => gui(() => api.coverLenh(ma, 'doan', { tu: +tu.value, den: +den.value }), n), khop = sl.cu.find((c) => c.den > x.doan.den + .04);
-  return muc('Video mẫu', '', el('div', { class: 'cv-mau' }, el('div', { class: 'cv-xem' }, v), el('ul', { class: 'cv-so' }, dong('Dài', giay(+sl.dai.toFixed(1))), dong('Cú máy', `${sl.cu.length}, trung bình ${so(tb, 1)} giây`), dong('Nhịp nhạc', sl.nhip?.tin >= .45 ? `${so(sl.nhip.nhip, 0)} nhịp mỗi phút` : x.co_tieng ? 'Không rõ' : ''), dong('Cắt theo nhạc', x.cat_theo_nhip !== null && `${Math.round(x.cat_theo_nhip * 100)}% số chỗ cắt`), dong('Tiếng nói', x.tieng ? DS.tieng[x.tieng] ?? x.tieng : x.co_tieng ? 'Chưa nghe' : 'Video không có tiếng'), el('li', {}, el('span', {}, 'Màu chính'), el('span', { class: 'cv-mau-ds' }, sl.mau.mau.map((m) => el('i', { style: { background: m } }))))),
-  ), n, el('div', { class: 'cv-doan' }, truong('Cover từ giây', tu), truong('đến giây', den), nut('Chọn đoạn này', (e) => chonDoan(e.currentTarget), { kieu: 'can-mang' }), khop && nut('Sang đoạn sau', (e) => { const a = x.doan.den, sau = sl.cu.filter((c) => c.tu >= a - .05 && c.den <= a + DS.dai_nhat + .01).at(-1); tu.value = a; den.value = sau && sau.den - a >= 2 ? sau.den : Math.min(sl.dai, a + DS.dai_nhat); chonDoan(e.currentTarget); }, { kieu: 'can-mang' })), el('p', { class: 'mo nho cach' }, `Mỗi phim dài tối đa ${DS.dai_nhat} giây. Video dài thì làm từng đoạn, rồi ghép trong Thư viện.`));
+function capCongCu() {
+  const c = D.cong_cu, o = $('#cv-cc'), p = c.byte ? c.da_tai / c.byte : 0;
+  if (o) { o.style.setProperty('--p', p * 100); o.setAttribute('aria-valuenow', Math.round(p * 100)); $('#cv-cc-so').textContent = `${nang(c.da_tai)} trên ${nang(c.byte)}${c.trang_thai === 'dang' && c.toc_do > 0 ? `, còn khoảng ${lau((c.byte - c.da_tai) / c.toc_do)}` : ''}`; }
+  const o2 = $('#cv-phan'); if (!o2 || o2.contains(document.activeElement) && c.trang_thai !== 'dang') return;
+  o2.replaceChildren(...c.phan.map((x) => el('li', { class: x.xong ? 'xong' : '' }, x.xong ? ic('v') : el('i'), el('div', {}, el('b', {}, x.ten), el('small', {}, x.ta)), el('span', {}, !x.xong && x.da_tai > 0 ? `${Math.floor(x.da_tai / x.byte * 100)}%` : nang(x.byte)), !x.xong && x.ma && c.trang_thai !== 'dang' && nutHinh('xuat', `Chỉ tải phần ${x.ten}`, (e) => lamXong(() => may.congCu('tai', { phan: [x.ma] }), e.currentTarget), { class: 'tron can-mang' }))));
 }
 
-function mucLoi(x, ban) {
-  const co = x.loi_thoai; if (!co && ban) return null;
-  if (!co && !DS.cong_cu.phan.find((p) => p.ma === 'nghe').co) return muc('Lời trong video', 'Chưa có công cụ nghe lời. Tải trong Cài đặt, hoặc tự gõ lời vào đây.', el('div', { class: 'nut-hang' }, el('a', { class: 'nut', href: '#cai-dat/cover' }, 'Mở Cài đặt'), nut('Tự gõ lời', () => { N().loi = { tieng: 'vi', cau: [{ tu: x.doan.tu, den: x.doan.tu + 2, chu: '' }] }; CV.loi_thoai = { tieng: 'vi', cau: [] }; veChiTiet(); })));
-  if (!co) return muc('Lời trong video', 'Công cụ nghe lời đã có. Bấm để nghe.', nut('Nghe lời', (e) => gui(() => api.coverLenh(ma, 'mo'), e.currentTarget), { kieu: 'can-mang' }));
-  const n = N().loi ??= structuredClone(co), ds = el('div', { class: 'cv-loi' }), luu = nut('Lưu lời', async (e) => { const ok = await gui(() => api.coverLenh(ma, 'loi', n), e.currentTarget); if (ok) { delete N().loi; bao('Đã lưu lời'); khoa = ''; hoiMay(); } }, { kieu: 'can-mang', hidden: JSON.stringify(n) === JSON.stringify(co) }), doi = () => { luu.hidden = JSON.stringify(n) === JSON.stringify(co); };
-  const oSo = (l, k, nhan) => el('input', { class: 'o', type: 'number', step: '.05', min: 0, max: x.dai, value: l[k], 'aria-label': nhan, oninput: (e) => { l[k] = +e.target.value; doi(); } });
-  const veDs = () => ds.replaceChildren(...n.cau.map((l, i) => el('div', { class: 'cv-cau' }, oSo(l, 'tu', `Câu ${i + 1} bắt đầu ở giây`), oSo(l, 'den', `Câu ${i + 1} hết ở giây`), el('input', { class: 'o', type: 'text', maxlength: 400, value: l.chu, 'aria-label': `Lời câu ${i + 1}`, oninput: (e) => { l.chu = e.target.value; doi(); } }), nutHinh('xoa', `Xóa câu ${i + 1}`, () => { n.cau.splice(i, 1); veDs(); doi(); }))), ...(n.cau.length ? [] : [el('p', { class: 'mo' }, 'Không nghe thấy lời nào trong video này.')]));
-  const lt = [...new Set([n.tieng, ...Object.keys(DS.tieng)].filter(Boolean))].map((t) => [t, DS.tieng[t] ?? t]); veDs();
-  return muc('Lời trong video', 'Máy nghe có thể sai tên riêng. Sửa lại cho đúng trước khi để Claude xem.', el('details', { open: n.cau.length <= 12 }, el('summary', {}, `${n.cau.length} câu`), el('div', { class: 'cv-cot mo nho', 'aria-hidden': 'true' }, el('span', {}, 'Từ giây'), el('span', {}, 'Đến giây'), el('span', {}, 'Lời')), ds), el('div', { class: 'cv-doan' }, truong('Thứ tiếng', oChon(n.tieng ? lt : [['', 'Chưa rõ'], ...lt], n.tieng ?? '', (v) => { n.tieng = v; doi(); })), nut('Thêm câu', () => { const c = n.cau.at(-1); n.cau.push({ tu: c ? c.den : x.doan.tu, den: Math.min(x.dai, (c ? c.den : x.doan.tu) + 2), chu: '' }); veDs(); doi(); $('.cv-cau:last-child input[type=text]', ds)?.focus(); }, { hinh: 'them' }), luu));
+/* ══ Hỏi một câu ══ */
+function manHoi() {
+  const tra = (cua) => (e) => lamXong(() => may.lam(ma, 'cua-toi', { cua_toi: cua }), e.currentTarget), o = (cua, ten, ta) => el('button', { type: 'button', class: 'cv-chon-to vat can-mang', onclick: tra(cua) }, el('b', {}, ten), el('span', {}, ta), ic('phai'));
+  return el('div', { class: 'cv-hoi' }, el('div', { class: 'cv-man vat' }, videoGoc()), el('div', {}, el('h2', {}, 'Video này của ai?'), el('p', { class: 'mo' }, 'Trả lời xong là app bắt đầu mổ video.'), el('div', { class: 'cv-hai-nut' }, o(true, 'Của tôi, hoặc tôi được phép dùng', 'Giữ được lời thoại và dùng lại tiếng gốc.'), o(false, 'Của người khác', 'Claude viết lời và tình tiết mới. Không chép nhân vật, nhạc hay logo.'))));
+}
+const videoGoc = (tt = {}) => { const v = el('video', { src: U(ma, 'video'), poster: ct.co_bia ? U(ma, 'bia') : null, preload: 'metadata', playsInline: true, controls: true, 'aria-label': `Video ${ct.ten}`, ...tt }); don.push(() => { v.pause(); v.removeAttribute('src'); v.load(); }); return v; };
+
+/* ══ Đang mổ: từng bước, ảnh cú máy hiện dần ══ */
+function manMo() {
+  const hong = ct.trang_thai === 'loi', dung_ = ct.trang_thai === 'huy';
+  return el('div', { class: 'cv-mo vat' }, NETNEN(), el('div', { class: 'cv-mo-trai' }, el('h2', { id: 'cv-mo-ten' }, hong ? 'Chưa mổ xong được' : dung_ ? 'Đã dừng mổ' : ct.trang_thai === 'cho' ? 'Đang chờ tới lượt' : 'Đang mổ video'), hong && el('p', { class: 'cv-nap-loi', role: 'alert' }, ct.loi), dung_ && el('p', {}, 'Phần đã mổ vẫn còn. Bấm Mổ tiếp là chạy tiếp từ bước dở.'), el('ol', { id: 'cv-cac' }),
+    el('div', { class: 'cv-nap-nut' }, hong || dung_ ? nut(hong ? 'Thử lại' : 'Mổ tiếp', (e) => lamXong(() => may.lam(ma, 'lam-lai'), e.currentTarget), { kieu: 'to can-mang' }) : nut('Dừng', (e) => lamXong(() => may.lam(ma, 'huy'), e.currentTarget), { kieu: 'can-mang' }))),
+  el('div', { class: 'cv-mo-hinh' }, el('div', { class: 'cv-mo-to' }, ct.co_bia && el('img', { id: 'cv-mo-anh', src: U(ma, 'bia'), alt: '' })), el('p', { id: 'cv-mo-chu' })), el('div', { class: 'cv-mo-dai', id: 'cv-mo-dai', 'aria-hidden': 'true' }));
+}
+function capMo() {
+  const ds = ct.cac_buoc ?? []; let i = 0;
+  $('#cv-cac').replaceChildren(...ds.map((b) => { i++; const chay = b.trang_thai === 'dang'; return el('li', { class: b.trang_thai, 'aria-current': chay ? 'step' : null }, el('i', {}, b.trang_thai === 'xong' ? ic('v') : b.trang_thai === 'loi' ? '!' : i), el('div', {}, el('b', {}, b.ten), b.chu && el('small', {}, b.chu), chay && (b.phan == null ? el('div', { class: 'go' }) : el('div', { class: 'thanh', role: 'progressbar', 'aria-label': b.ten, 'aria-valuemin': 0, 'aria-valuemax': 100, 'aria-valuenow': Math.round(b.phan * 100), style: { '--p': b.phan * 100 } }, el('i')))), el('span', {}, chay && b.phan != null ? `${Math.round(b.phan * 100)}%` : b.trang_thai === 'bo' ? 'Bỏ qua' : '')); }));
+  const cu = ct.hinh?.cu ?? [], o = $('#cv-mo-dai'); while (o.children.length < cu.length) { const k = o.children.length; o.append(el('img', { src: uCu(ma, k), alt: '', style: { '--g': cu[k].den - cu[k].tu } })); }
+  if (cu.length) { const a = $('#cv-mo-anh'), u = uCu(ma, cu.length - 1); if (a && a.getAttribute('src') !== u) a.src = u; } const l = ct.tieng?.loi?.at(-1); $('#cv-mo-chu').textContent = l ? `“${l.chu}”` : cu.length ? `Đã thấy ${cu.length} cú máy` : '';
 }
 
-function mucXem(x, ban) {
-  const p = x.phan_tich, nutXem = nut(p ? 'Để Claude xem lại' : 'Để Claude xem video', (e) => gui(() => api.coverLenh(ma, 'phan-tich', { model: S.model }), e.currentTarget), { kieu: `can-mang${p ? '' : ' chinh to'}`, disabled: ban, hinh: p ? 'lai' : 'y' });
-  if (x.nguon !== 'video') return null;
-  if (!p) return muc('Claude xem video', 'Claude xem ảnh từng cú máy cùng số liệu, rồi tả nội dung, kịch bản, cách dựng và gợi ý vai. Ảnh được gửi tới Claude qua tài khoản của bạn.', oModel(S.model, (m) => { S.model = m; }), el('div', { class: 'cach' }, nutXem));
-  const TAB = [['nd', 'Nội dung'], ['kb', 'Kịch bản'], ['cd', 'Cách dựng'], ['cu', 'Từng cú']], than = el('div', { class: 'cv-tab' }), t = N().tab ?? 'nd';
-  const cu = el('ol', { class: 'cv-tung' }, p.cu.map((c) => el('li', {}, el('img', { src: api.uCoverCu(ma, x.so_lieu.cu.filter((k) => k.den > x.doan.tu + .07 && k.tu < x.doan.den - .07)[c.so - 1]?.so ?? c.so), alt: '', loading: 'lazy' }), el('div', {}, el('b', {}, `${c.so}. ${DS.co[c.co]}${HUONG[c.huong] ? `, ${HUONG[c.huong]}` : ''}`), el('p', {}, c.ke), el('small', {}, `${c.may}${c.chu ? `. Chữ trên hình: “${c.chu}”` : ''}`)))));
-  const ND = { nd: () => [el('p', {}, p.tom_tat), el('p', { class: 'mo' }, [p.the_loai, p.khong_khi].filter(Boolean).join('. '))], kb: () => el('ol', { class: 'cv-kb' }, p.kich_ban.map((k) => el('li', {}, el('b', {}, `${so(k.tu)} đến ${so(k.den)} giây`), el('span', {}, k.y)))), cd: () => el('p', {}, p.cach_dung), cu: () => cu };
-  const mo = (m) => { N().tab = m; than.replaceChildren(...[ND[m]()].flat()); }; mo(t);
-  return muc('Claude thấy gì trong video', '', oDoan('cv-tab', TAB, t, mo), than, el('div', { class: 'cach' }, nutXem));
+/* ══ Kết quả mổ: video, dòng thời gian bốn hàng, lời, nhạc, chữ ══ */
+const cuTai = (cu, t) => { const i = cu.findIndex((c) => t < c.den); return i < 0 ? cu.length - 1 : i; };
+const nguoiCua = (m) => ct.phan_tich?.nguoi?.find((n) => n.ma === m)?.ten;
+const chuTrong = () => (ct.hinh?.cu ?? []).flatMap((c) => c.chu ?? []);
+function manGoc() {
+  const cu = ct.hinh?.cu ?? [], loi = ct.tieng?.loi ?? [], nhac = ct.tieng?.nhac ?? [], vd = videoGoc(), oCu = el('div', { class: 'cv-cu', id: 'cv-cu' }); let nay = -1;
+  const den = (t, phat = false) => { vd.currentTime = t; if (phat) vd.play().catch(() => {}); };
+  const tg = dongThoiGian(vd, den), doan = oDoanCover(vd, den, tg), luon = () => { const i = cuTai(cu, vd.currentTime); tg.kim(vd.currentTime); if (i !== nay && cu[i]) { nay = i; tg.cu(i); veCu(oCu, cu[i], i); } }; let h = 0; const nhip = () => { luon(); h = vd.paused ? 0 : requestAnimationFrame(nhip); };
+  vd.addEventListener('play', nhip); for (const s of ['pause', 'seeking', 'seeked', 'loadedmetadata']) vd.addEventListener(s, luon); don.push(() => cancelAnimationFrame(h));
+  const chu = chuTrong(); luon();
+  return [el('div', { class: 'cv-xem', style: { '--r': (ct.hinh?.rong || 16) / (ct.hinh?.cao || 9) } }, el('div', { class: 'cv-man vat' }, vd), el('div', { class: 'cv-ben' }, oCu, el('div', { class: 'cv-ben-nut' }, el('a', { class: 'nut chinh', href: `#cover/${ma}@chon` }, 'Chọn cover gì', ic('phai')), nut('Lưu cách edit thành công thức', hoiCongThuc, { kieu: 'can-mang' })))), tg.o, doan,
+    el('div', { class: 'cv-cot' }, el('section', {}, el('div', { class: 'cv-dau' }, el('h2', {}, 'Lời thoại'), el('span', { class: 'mo nho', id: 'cv-luu', role: 'status' })), oLoi(loi, den)),
+      el('section', {}, el('h2', {}, 'Nhạc'), nhac.length ? el('ul', { class: 'cv-ke' }, nhac.map((n) => el('li', {}, nutGiay(n.tu, den), el('span', {}, `Tới ${giayLe(n.den)}${n.bpm ? `, ${Math.round(n.bpm)} nhịp một phút` : ''}`)))) : el('p', { class: 'mo' }, 'Video này không có nhạc nền.'), ct.tieng?.tep && el('div', { class: 'cv-nghe' }, [['giong', 'Chỉ giọng nói'], ['nhac', 'Chỉ nhạc'], ['khac', 'Tiếng khác']].filter(([m]) => ct.tieng.tep[m]).map(([m, t]) => el('div', {}, nutNghe(U(ma, `tieng/${m}`), t.toLowerCase()), t))),
+        el('h2', {}, 'Chữ trên hình'), chu.length ? el('ul', { class: 'cv-ke' }, chu.map((c) => el('li', {}, nutGiay(c.tu, den), el('span', {}, c.noi_dung)))) : el('p', { class: 'mo' }, 'Không có chữ nào trên hình.'), ...oDongTac()))];
+}
+/** Đoạn của video sẽ thành phim. Đổi đoạn thì máy chủ bỏ kịch bản cũ và phân tích lại. */
+function oDoanCover(vd, den, tg) {
+  const d = ct.doan; if (!d) return null; const dai = ct.dai, max = Math.min(dai, D?.gioi_han?.phim_giay ?? 30), moi = { tu: d.tu, den: d.den }, ta = el('p', { class: 'mo nho', role: 'status' });
+  const cap = () => { iTu.value = giayLe(moi.tu); iDen.value = giayLe(moi.den); tg.doan(moi.tu, moi.den); const l = moi.den - moi.tu, doi = Math.abs(moi.tu - d.tu) > .01 || Math.abs(moi.den - d.den) > .01, sai = l < 2 || l > max + .01; nDoi.disabled = !doi || sai; ta.textContent = sai ? `Đoạn đang dài ${giay(+l.toFixed(1))}. Chọn từ 2 tới ${so(max)} giây.` : `Phim lấy ${giay(+l.toFixed(1))}, từ ${giayLe(moi.tu)} tới ${giayLe(moi.den)}.`; ta.classList.toggle('xau', sai); };
+  const doc = (k, i) => () => { const t = soGiay(i.value); if (t >= 0 && t <= dai + .05) moi[k] = Math.min(dai, +t.toFixed(2)); else bao('Ghi giờ trong video, ví dụ 0:03,5', { xau: true }); cap(); };
+  const o = (ten) => el('input', { class: 'o', type: 'text', inputmode: 'decimal', maxlength: 8, 'aria-label': ten }), iTu = o('Đoạn cover bắt đầu lúc'), iDen = o('Đoạn cover hết lúc'); iTu.onchange = doc('tu', iTu); iDen.onchange = doc('den', iDen);
+  const gui = async () => { await may.lam(ma, 'doan', { tu: moi.tu, den: moi.den }); KB = null; const n = nho.doc('cover')?.[ma]; if (n) ghiNhap({ ...n, vai: {}, noi: {} }); await hoiMay(); };
+  const nDoi = nut('Đổi đoạn', (e) => (ct.kich_ban === 'chua' ? lam(gui, e.currentTarget) : hoi({ ten: 'Đổi đoạn cover?', than: el('p', {}, 'Kịch bản hiện có sẽ bị bỏ, app phân tích lại đoạn mới. Phim đã vẽ vẫn còn trong Thư viện.'), nut: 'Đổi đoạn', dong: 'Giữ đoạn cũ', xau: true, lam: gui })), { kieu: 'can-mang' });
+  const k = el('section', { class: 'cv-doan' }, el('h2', {}, 'Đoạn sẽ cover'), el('div', { class: 'cv-doan-o' }, el('span', {}, 'Từ'), iTu, el('span', {}, 'tới'), iDen, nut('Bắt đầu từ chỗ đang xem', () => { const l = Math.min(max, Math.max(2, moi.den - moi.tu)); moi.tu = +Math.max(0, Math.min(dai - 2, vd.currentTime)).toFixed(2); if (moi.den - moi.tu < 2 || moi.den - moi.tu > max) moi.den = +Math.min(dai, moi.tu + l).toFixed(2); cap(); }), nut('Xem đoạn này', () => den(moi.tu, true)), nDoi), ta); cap(); return k;
+}
+function oDongTac() {
+  const ds = ct.dong_tac; if (!ds && ct.dong_tac_dang === undefined) return [];
+  return [el('h2', {}, 'Động tác'), ds?.length ? el('ul', { class: 'cv-ke' }, ds.map((x, i) => el('li', {}, el('span', {}, `Động tác ${i + 1}, từ ${giayLe(x.tu)} tới ${giayLe(x.den)}${x.tin < .6 ? ', chưa chắc' : ''}`), el('a', { class: 'tron cv-cuoi', href: U(ma, `dong-tac/${encodeURIComponent(x.tep)}`), download: '', 'aria-label': `Tải động tác ${i + 1}`, title: 'Tải về' }, ic('xuat'))))) : el('p', { class: 'mo' }, ct.dong_tac_dang ? 'App đang theo tay chân nhân vật.' : 'Chưa bắt chuyển động nào.'), ct.dong_tac_dang ? el('div', { class: 'go' }) : nut(ds?.length ? 'Bắt lại' : 'Bắt chuyển động', (e) => lam(async () => { await may.lam(ma, 'dong-tac'); bao('App đang bắt chuyển động, xong sẽ hiện ở đây'); await hoiMay(); }, e.currentTarget), { kieu: 'can-mang' })];
+}
+const nutGiay = (t, den) => el('button', { type: 'button', class: 'cv-giay', 'aria-label': `Tới ${giayLe(t)}`, onclick: () => den(t) }, giayLe(t));
+function veCu(o, c, i) {
+  const m = c.may ?? {}; o.replaceChildren(el('h2', {}, `Cú ${i + 1}`, el('small', {}, giay(+(c.den - c.tu).toFixed(1)))), el('dl', {}, [['Độ gần xa', chuCua(c.co_canh)], ['Máy quay', chuCua(m.kieu)], ['Vào cú này', i ? chuCua(c.chuyen) : 'Mở đầu'], ['Trong hình', c.so_nguoi ? `${c.so_nguoi} nhân vật` : 'Không có ai']].map(([a, b]) => el('div', {}, el('dt', {}, a), el('dd', {}, b)))), c.mau?.length > 0 && el('div', { class: 'cv-mau', role: 'img', 'aria-label': 'Màu chính của cú máy' }, c.mau.slice(0, 5).map((x) => el('i', { style: { background: /^#[\da-f]{3,8}$/i.test(x) ? x : 'transparent' } }))));
+}
+/** Bốn hàng cùng một thước giây: cú máy, lời, nhạc, chữ. Trả về { o, kim(giây), cu(số) }. */
+function dongThoiGian(vd, den) {
+  const dai = ct.hinh?.dai ?? ct.dai, cu = ct.hinh?.cu ?? [], T = ct.tieng ?? {}, pt = (t) => `${Math.max(0, Math.min(100, t / dai * 100))}%`, khoi = (a, b) => ({ left: pt(a), width: `calc(${pt(b - a)} - 2px)` }), kim = el('i', { class: 'cv-kim' }), moA = el('i', { class: 'cv-ngoai' }), moB = el('i', { class: 'cv-ngoai' }), al = T.am_luong ?? [], W = 1000, H = 40;
+  const dinh = Math.max(.001, ...al), b = Math.max(1, Math.ceil(al.length / 400)), diem = []; for (let i = 0; i < al.length; i += b) diem.push([i * .1 / dai * W, Math.max(...al.slice(i, i + b)) / dinh * H * .92]);
+  const song = diem.length > 1 && svg('svg', { viewBox: `0 0 ${W} ${H}`, preserveAspectRatio: 'none', 'aria-hidden': 'true' }, svg('path', { d: `M0 ${H}${diem.map(([x, y]) => `L${x.toFixed(1)} ${(H - y).toFixed(1)}`).join('')}L${diem.at(-1)[0].toFixed(1)} ${H}z` }));
+  const oCu = cu.map((c, i) => el('button', { type: 'button', style: khoi(c.tu, c.den), 'aria-label': `Cú ${i + 1}, ${giayLe(c.tu)}, ${chuCua(c.co_canh)}`, onclick: (e) => { e.stopPropagation(); den(c.tu + .01); } }, el('img', { src: uCu(ma, i), alt: '', loading: 'lazy' }), el('b', {}, i + 1)));
+  const hang = (lop, ...con) => el('div', { class: `cv-hang h-${lop}` }, con), buocV = [1, 2, 5, 10, 15, 30, 60, 120, 300].find((x) => dai / x <= 12) ?? 600, vach = Array.from({ length: Math.floor(dai / buocV) + 1 }, (_, i) => i * buocV);
+  const trong = el('div', { class: 'cv-trong', style: { '--rong': `${Math.round(Math.max(dai * 26, cu.length * 58))}px` }, onclick: (e) => { const r = trong.getBoundingClientRect(); den(Math.max(0, Math.min(dai - .05, (e.clientX - r.left) / r.width * dai))); } },
+    hang('thuoc', vach.map((t) => el('span', { style: { left: pt(t) } }, phutGiay(t)))), hang('hinh', oCu), hang('loi', (T.loi ?? []).map((l) => el('span', { style: khoi(l.tu, l.den), title: l.chu }, l.chu))), hang('nhac', song, (T.nhac ?? []).flatMap((n) => n.nhip ?? []).map((t) => el('u', { style: { left: pt(t) } }))), hang('chu', chuTrong().map((c) => el('span', { style: khoi(c.tu, c.den), title: c.noi_dung }, c.noi_dung))), moA, moB, kim);
+  const cuon = el('div', { class: 'cv-cuon', tabindex: 0, role: 'group', 'aria-label': 'Dòng thời gian, phím trái phải để tua', onkeydown: (e) => { const d = { ArrowLeft: -1, ArrowRight: 1 }[e.key]; if (!d) return; e.preventDefault(); den(Math.max(0, Math.min(dai - .05, vd.currentTime + d))); } }, trong);
+  return { o: el('div', { class: 'cv-tg' }, el('div', { class: 'cv-nhan', 'aria-hidden': 'true' }, ['', 'Hình', 'Lời', 'Tiếng', 'Chữ'].map((t) => el('span', {}, t))), cuon),
+    doan: (a, b) => { moA.style.left = 0; moA.style.width = pt(a); moB.style.left = pt(b); moB.style.right = 0; },
+    kim: (t) => { kim.style.left = pt(t); const x = t / dai * trong.offsetWidth, w = cuon.clientWidth; if (w && trong.offsetWidth > w && (x < cuon.scrollLeft + 20 || x > cuon.scrollLeft + w - 40)) cuon.scrollLeft = x - w * .25; },
+    cu: (i) => oCu.forEach((o, k) => o.setAttribute('aria-pressed', String(k === i))) };
+}
+const daiGoc = () => (ct.doan ? ct.doan.den - ct.doan.tu : ct.dai);
+/** Danh sách lời sửa được cả chữ, người nói và mốc giây. Tự lưu. */
+function oLoi(goc, den) {
+  const ds = goc.map((l) => ({ ...l })), o = el('ul', { class: 'cv-loi' }), nguoi = ct.phan_tich?.nguoi ?? [], luu = tuLuu(() => may.lam(ma, 'loi', { loi: ds.map(({ tu, den: d, chu, nguoi: n }) => ({ tu, den: d, chu: chu.trim(), nguoi: n ?? null })) }).then(() => { if (ct.tieng) ct.tieng.loi = ds.map((l) => ({ ...l })); }), '#cv-luu');
+  const oMoc = (l, k, ten) => { const i = el('input', { class: 'o', type: 'text', inputmode: 'decimal', maxlength: 8, value: giayLe(l[k]), 'aria-label': ten, onchange: () => { const t = soGiay(i.value), sai = !(t >= 0) || t > ct.dai + .05 || (k === 'tu' ? t >= l.den : t <= l.tu); if (sai) { bao(k === 'tu' ? 'Lúc bắt đầu phải trước lúc hết câu. Ví dụ: 0:03,5' : 'Lúc hết câu phải sau lúc bắt đầu và nằm trong video.', { xau: true }); } else { l[k] = +t.toFixed(2); luu(); } i.value = giayLe(l[k]); } }); return i; };
+  const veDs = () => o.replaceChildren(...(ds.length ? ds.map((l, i) => el('li', { class: l.tin < .6 ? 'ngo' : '' }, el('button', { type: 'button', class: 'nghe vat trong-clip', 'aria-label': `Nghe câu ${i + 1}`, onclick: () => den(l.tu, true) }, icPhat()), el('div', { class: 'cv-moc' }, oMoc(l, 'tu', `Câu ${i + 1} bắt đầu lúc`), el('span', {}, 'tới'), oMoc(l, 'den', `Câu ${i + 1} hết lúc`)), nguoi.length ? oChon([['', 'Chưa rõ ai nói'], ...nguoi.map((n) => [n.ma, n.ten])], nguoi.some((n) => n.ma === l.nguoi) ? l.nguoi : '', (v) => { l.nguoi = v || null; luu(); }, { 'aria-label': `Ai nói câu ${i + 1}` }) : el('span'), nutHinh('xoa', `Bỏ câu ${i + 1}`, () => { const x = ds.splice(i, 1)[0]; veDs(); luu(); bao('Đã bỏ một câu', { nut: 'Hoàn tác', lam: () => { ds.splice(i, 0, x); veDs(); luu(); } }); }),
+    oChuCao({ value: l.chu, maxlength: 400, 'aria-label': `Lời câu ${i + 1}`, oninput: (e) => { l.chu = e.target.value; luu(); } }), l.tin < .6 && el('p', { class: 'cv-ngo' }, 'App nghe chưa rõ câu này, nghe lại rồi sửa giúp.'))) : [el('li', { class: 'mo cv-khong-loi' }, 'Video này không có lời nói.')]));
+  veDs(); return o;
+}
+/** Ô chữ tự cao theo chữ. */
+const oChuCao = (tt) => { const o = el('textarea', { class: 'o cv-chu', rows: 1, ...tt }), cao = () => { if (!o.isConnected) return; o.style.height = '0'; o.style.height = `${o.scrollHeight + 2}px`; }; o.addEventListener('input', cao); const r = new ResizeObserver(cao); r.observe(o); return o; };
+/** Gom các lần sửa liền nhau thành một lần lưu; rời màn thì lưu ngay phần còn lại. */
+function tuLuu(gui, cho) {
+  let h = null, dang = Promise.resolve(true); const noi = (t) => { const o = $(cho); if (o) o.textContent = t; };
+  const chay = () => { h = null; noi('Đang lưu'); return (dang = dang.then(gui).then(() => { if (!h) noi('Đã lưu'); return true; }, (e) => { noi('Chưa lưu được'); bao(e.message, { xau: true }); return false; })); };
+  const f = () => { clearTimeout(h); h = setTimeout(chay, 600); }; f.ngay = () => { if (h) { clearTimeout(h); return chay(); } return dang; }; don.push(() => { if (h) { clearTimeout(h); chay(); } }); return f;
+}
+function hoiCongThuc() { const o = el('input', { class: 'o', type: 'text', maxlength: 80, value: `Cách edit: ${ct.ten}`.slice(0, 80) }); hoi({ ten: 'Lưu thành công thức', than: [el('p', { class: 'mo' }, 'Giữ nhịp cắt, độ gần xa, hướng máy và kiểu chuyển cảnh để làm phim khác. Không giữ hình, lời hay nhạc của video.'), truong('Tên công thức', o)], nut: 'Lưu công thức', lam: async () => { const t = o.value.trim(); if (!t) throw new Error('Hãy đặt tên cho công thức.'); await may.congThuc('luu', { ma, ten: t }); bao('Đã lưu công thức, xem ở trang Cover video'); } }); o.select(); }
+
+/* ══ Chọn cover gì ══ */
+/** Lựa chọn đang dở nhớ trên trình duyệt theo mã video, 12 video gần nhất. */
+const layNhap = () => { const n = nho.doc('cover')?.[ma], s = ct.lua_chon ?? {}, pt = ct.phan_tich ?? {}, co = new Set(dsNhanVat().map((x) => x.ma)), cb = new Set(dsBoiCanh().map((x) => x.ma)), gan = (ds, a, b, c) => Object.fromEntries((ds ?? []).map((x) => [x.ma, [a?.[x.ma], b?.[x.ma], x.goi_y].find((m) => c.has(m)) ?? ''])); const tc = { tieng: ct.tieng?.ngon_ngu ?? 'vi', them: 5, tieng_goc: false, nhac_goc: false, phu_de: MAC_DINH.phu_de, ti_le: ct.hinh?.cao > ct.hinh?.rong ? 'doc' : ct.hinh?.cao && ct.hinh.cao === ct.hinh.rong ? 'vuong' : 'ngang', chat_luong: MAC_DINH.chat_luong, hieu_ung: MAC_DINH.hieu_ung, model: MAC_DINH.model }; for (const k of Object.keys(tc)) tc[k] = n?.tc?.[k] ?? s[k] ?? tc[k]; return { tc, chon: n?.chon ?? s.chon ?? ['toan_bo', ...BA], yeu_cau: n?.yeu_cau ?? s.yeu_cau ?? '', vai: gan(pt.nguoi, n?.vai, s.vai, co), noi: gan(pt.noi, n?.noi, s.noi, cb) }; };
+const ghiNhap = (x) => nho.ghi('cover', Object.fromEntries([...Object.entries(nho.doc('cover') ?? {}).filter(([k]) => k !== ma), [ma, x]].slice(-12))), boNhap = (m) => nho.ghi('cover', Object.fromEntries(Object.entries(nho.doc('cover') ?? {}).filter(([k]) => k !== m)));
+function manChon() {
+  const x = layNhap(), S = new Set(x.chon), oYc = el('div', { class: 'cv-yc' }), chan = el('p', { class: 'mo nho', role: 'status' }), nTiep = nut('Gán vai', () => { if (S.has('viet_them') && !x.yeu_cau.trim()) { $('#cv-yeu-cau').focus(); return bao('Viết điều bạn muốn thêm vào kịch bản trước đã.', { xau: true }); } toi(ma, 'vai'); }, { kieu: 'chinh' });
+  const oThem = () => { const s = el('output', {}, `${x.tc.them} giây`), i = keo(el('input', { type: 'range', min: 0, max: 20, step: 1, value: x.tc.them, oninput: () => { x.tc.them = +i.value; s.textContent = `${i.value} giây`; keo(i); ghiNhap(x); } })); return el('label', { class: 'truong cv-them' }, el('span', {}, 'Phim dài thêm ', s), i); };
+  const chuYc = () => (S.has('viet_them') ? ['Bạn muốn thêm gì?', 'Ví dụ: thêm một đoạn Sói quay lại xin lỗi, kết vui hơn'] : S.has('cach_edit') && !S.has('noi_dung') && !S.has('kich_ban') ? ['Chuyện mới kể gì?', 'Để trống thì Claude tự nghĩ chuyện'] : null);
+  const o = MUC.map(([m, t, ta, h]) => { const i = el('input', { type: 'checkbox', checked: S.has(m), onchange: () => { if (m === 'toan_bo') for (const k of [m, ...BA]) if (i.checked) S.add(k); else S.delete(k); else { if (i.checked) S.add(m); else S.delete(m); if (BA.every((k) => S.has(k))) S.add('toan_bo'); else S.delete('toan_bo'); } cap(); } }); return [m, i, el('label', { class: `cv-muc vat${m === 'viet_them' ? ' rieng' : ''}` }, i, ic(h), el('span', {}, el('b', {}, t), el('span', {}, m === 'kich_ban' && ct.cua_toi === false ? 'Giữ khung tình tiết từng cảnh. Lời thoại thì Claude viết mới.' : ta)))]; });
+  let cu = null; const cap = () => { for (const [m, i] of o) i.checked = S.has(m); x.chon = MUC.map(([m]) => m).filter((m) => S.has(m)); ghiNhap(x); nTiep.disabled = !S.size; chan.textContent = S.size ? '' : 'Chọn ít nhất một mục.'; const c = chuYc(); if (c?.[0] === cu) return; cu = c?.[0]; oYc.replaceChildren(...(c ? [truong(c[0], el('textarea', { class: 'o', id: 'cv-yeu-cau', maxlength: 3000, placeholder: c[1], value: x.yeu_cau, oninput: (e) => { x.yeu_cau = e.target.value; ghiNhap(x); } })), S.has('viet_them') && oThem()].filter(Boolean) : [])); }; cap();
+  return [el('h2', { class: 'cv-h2' }, 'Bạn muốn lấy gì từ video này?'), el('p', { class: 'mo cv-ta' }, 'Chọn một hay nhiều mục.'), ct.cua_toi === false && el('p', { class: 'cv-nhac' }, 'Video của người khác nên Claude viết lời và tình tiết mới, không chép nhân vật, nhạc hay logo.'), el('div', { class: 'cv-muc-ds' }, o.map(([, , l]) => l)), oYc, el('div', { class: 'cv-thanh' }, chan, nTiep)];
 }
 
-function mucChon(x, ban) {
-  const p = x.phan_tich, c = N().chon ??= { che_do: x.chon?.che_do ?? ['toan_bo'], vai: { ...x.chon?.vai }, noi: { ...x.chon?.noi }, tieng: x.chon?.tieng ?? x.tieng ?? 'vi', them: x.chon?.them ?? 0, yeu_cau: x.chon?.yeu_cau ?? '', tieng_goc: x.chon?.tieng_goc ?? false, nhac_goc: x.chon?.nhac_goc ?? false, phu_de: x.chon?.phu_de ?? false, chat_luong: x.chon?.chat_luong ?? 'nhap', hieu_ung: x.chon?.hieu_ung ?? 'vua', ti_le: x.chon?.ti_le ?? tiLeMau() };
-  for (const v of p.vai) if (c.vai[v.ma] === undefined) c.vai[v.ma] = v.goi_y; for (const n of p.noi) if (c.noi[n.ma] === undefined) c.noi[n.ma] = n.goi_y;
-  const nv = dsNhanVat(), bc = dsBoiCanh(), hinh = (m) => nv.find((n) => n.ma === m)?.hinh, cua = x.cua === 'toi' && x.nguon === 'video';
-  const cd = el('fieldset', { class: 'cv-cd' }, el('legend', { class: 'an' }, 'Cách cover, chọn được nhiều'), Object.entries(DS.che_do).filter(([m]) => x.nguon === 'video' || ['edit', 'viet_them'].includes(m)).map(([m, t]) => el('label', { class: 'cv-o' }, el('input', { type: 'checkbox', value: m, checked: c.che_do.includes(m), onchange: (e) => { c.che_do = e.target.checked ? [...new Set([...c.che_do, m])] : c.che_do.filter((y) => y !== m && !(y === 'toan_bo' && m !== 'viet_them')); if (m === 'toan_bo' && !e.target.checked) c.che_do = c.che_do.filter((y) => y === 'viet_them'); for (const o of $$('input', cd)) o.checked = c.che_do.includes(o.value) || (c.che_do.includes('toan_bo') && o.value !== 'viet_them'); veThem(); } }), el('span', {}, el('b', {}, t), el('small', {}, TA_CD[m])))));
-  for (const o of $$('input', cd)) if (c.che_do.includes('toan_bo') && o.value !== 'viet_them') o.checked = true;
-  const them = el('div', { class: 'cv-them' }); const veThem = () => them.replaceChildren(...(c.che_do.includes('viet_them') ? [truong('Nối dài thêm mấy giây', el('input', { class: 'o', type: 'number', min: 0, max: 20, step: 1, value: c.them, oninput: (e) => { c.them = +e.target.value; } }))] : [])); veThem();
-  const vai = p.vai.map((v) => { const a = el('span', { class: 'cv-mat' }), dat = () => a.replaceChildren(...(hinh(c.vai[v.ma]) ? [el('img', { src: hinh(c.vai[v.ma]), alt: '' })] : [])); dat(); return el('li', {}, el('div', {}, el('b', {}, v.ten), el('small', {}, v.ta)), a, oChon([['', 'Bỏ vai này'], ...nv.map((n) => [n.ma, n.ten])], c.vai[v.ma] ?? '', (m) => { c.vai[v.ma] = m; dat(); }, { 'aria-label': `Nhân vật đóng vai ${v.ten}` })); });
-  const noi = p.noi.map((v) => el('li', {}, el('div', {}, el('b', {}, v.ten), el('small', {}, v.ta)), oChon(bc.map((n) => [n.ma, n.ten]), c.noi[v.ma] ?? 'rung', (m) => { c.noi[v.ma] = m; }, { 'aria-label': `Bối cảnh thay cho ${v.ten}` })));
-  const coDoc = DS.cong_cu.phan.find((q) => q.ma === 'doc').co, taTieng = el('p', { class: 'mo nho' }), datTieng = () => { taTieng.textContent = c.tieng === 'vi' && TT.giong?.co ? 'Mỗi nhân vật có giọng tiếng Việt riêng của app.' : !DS.doc_duoc.includes(c.tieng) ? 'App chưa có giọng đọc thứ tiếng này, nhân vật chỉ mấp máy miệng.' : coDoc ? 'Tiếng nói do máy tạo. Khi đăng phim, hãy ghi rõ điều đó.' : 'Chưa có giọng đọc. Tải phần Giọng đọc 31 thứ tiếng trong Cài đặt.'; }; datTieng();
-  const viet = nut(x.ban_dung ? 'Viết lại kịch bản' : 'Viết kịch bản', (e) => gui(async () => { await api.coverLenh(ma, 'viet', { ...c, model: S.model }); delete N().bd; }, e.currentTarget), { kieu: `can-mang${x.ban_dung ? '' : ' chinh to'}`, disabled: ban, hinh: x.ban_dung ? 'lai' : 'y' });
-  return muc('Cover thế nào', cua ? 'Video của bạn: lời được giữ nguyên khi cover kịch bản.' : x.nguon === 'video' ? 'Video của người khác: Claude viết lại lời và tình tiết, không dùng tiếng, nhạc, logo của mẫu.' : 'Bảng dựng lấy từ công thức. Kể câu chuyện mới ở ô yêu cầu.', cd, them,
-    truong('Yêu cầu thêm cho Claude', el('textarea', { class: 'o', maxlength: 1500, value: c.yeu_cau, placeholder: 'Ví dụ: đổi cái kết thành làm hòa, thêm một câu đùa ở giữa', oninput: (e) => { c.yeu_cau = e.target.value; } })),
-    el('div', { class: 'cv-hai' }, el('div', {}, el('h3', {}, 'Ai đóng vai nào'), el('ul', { class: 'cv-vai' }, vai)), el('div', {}, el('h3', {}, 'Diễn ra ở đâu'), el('ul', { class: 'cv-vai noi' }, noi))),
-    el('div', { class: 'cv-doan' }, truong('Nhân vật nói', oChon(Object.entries(DS.tieng), c.tieng, (m) => { c.tieng = m; datTieng(); })), truong('Khung hình', oChon(Object.entries(KHO.ti_le).map(([m, t]) => [m, t.ten]), c.ti_le, (m) => { c.ti_le = m; })), truong('Độ nét', oChon(Object.entries(KHO.chat_luong).map(([m, t]) => [m, t.ten]), c.chat_luong, (m) => { c.chat_luong = m; })), truong('Hiệu ứng', oChon(Object.entries(KHO.hieu_ung).map(([m, t]) => [m, t.ten]), c.hieu_ung, (m) => { c.hieu_ung = m; }))), taTieng,
-    cua && x.loi_thoai?.cau.length > 0 && congTac('Dùng tiếng nói trong video gốc', 'Khi giữ nguyên lời và thứ tiếng của video', c.tieng_goc, (v) => { c.tieng_goc = v; }), cua && x.co_nhac && congTac('Dùng nhạc của video gốc', 'Nhạc đã tách khỏi giọng, cất vào Kho tài nguyên', c.nhac_goc, (v) => { c.nhac_goc = v; }), congTac('In phụ đề lên phim', '', c.phu_de, (v) => { c.phu_de = v; }), el('div', { class: 'cach' }, viet));
+/* ══ Gán vai ══ */
+function manVai() {
+  const x = layNhap(), pt = ct.phan_tich ?? {}, nguoi = pt.nguoi ?? [], noi = pt.noi ?? [], nhac = el('p', { class: 'mo nho', role: 'status' }), nViet = nut(ct.kich_ban === 'xong' ? 'Viết lại kịch bản' : 'Nhờ Claude viết kịch bản', () => gui(), { kieu: 'chinh can-mang' });
+  const cap = () => { ghiNhap(x); const thieu = nguoi.filter((n) => !x.vai[n.ma]).length + noi.filter((n) => !x.noi[n.ma]).length, m = Object.values(x.vai).filter(Boolean), trung = m.find((v, i) => m.indexOf(v) !== i); nViet.disabled = thieu > 0; nhac.textContent = thieu ? `Còn ${thieu} chỗ chưa chọn.` : trung ? `${layNV(trung).ten} đang đóng hơn một vai.` : ''; };
+  const guiThat = async () => { await may.lam(ma, 'viet', { chon: x.chon, yeu_cau: x.yeu_cau.trim(), vai: x.vai, noi: x.noi, ...guiTc(x) }); KB = null; ct.kich_ban = 'dang'; ct.kich_ban_ct = { trang_thai: 'dang' }; toi(ma, 'kich-ban'); hoiMay(); };
+  const gui = () => { if (!x.chon.length) return toi(ma, 'chon'); if (ct.kich_ban === 'xong') return hoi({ ten: 'Viết lại kịch bản?', than: el('p', {}, 'Claude viết kịch bản mới, thay bản đang có cùng các chỗ bạn đã sửa. Tốn thêm lượt Claude.'), nut: 'Viết lại', dong: 'Giữ bản cũ', lam: guiThat }); lam(guiThat, nViet); };
+  /** Thẻ một vai: ảnh trong video, mũi tên, nhân vật hay bối cảnh thay vào. */
+  const the = (n, bc) => { const kho = bc ? x.noi : x.vai, o = el('li', { class: 'cv-vai vat' }), veThe = () => { const m = kho[n.ma], c = m && (bc ? layBC(m) : layNV(m)), ten = bc ? 'bối cảnh' : 'nhân vật';
+    o.replaceChildren(el('div', { class: 'cv-doi' }, el('img', { class: 'goc', src: U(ma, `${bc ? 'noi' : 'nguoi'}/${n.ma}`), alt: `${n.ten} trong video`, loading: 'lazy' }), ic('phai'), el('button', { type: 'button', class: `cv-thay${bc ? ' bc' : ''}`, 'aria-label': c ? `Đổi ${ten} cho ${n.ten}, đang là ${c.ten}` : `Chọn ${ten} cho ${n.ten}`, onclick: () => chonKho(n, bc, m, (v) => { kho[n.ma] = v; veThe(); cap(); $('button', o).focus(); }) }, c ? el('img', { src: c.hinh ?? HINH_DU, alt: '' }) : ic('them'))),
+      el('div', { class: 'cv-vai-chu' }, el('div', {}, el('b', {}, n.ten), el('small', {}, [n.ta, n.so_cu && `có trong ${n.so_cu} cú`].filter(Boolean).join(', '))), el('div', {}, el('b', {}, c?.ten ?? 'Chưa chọn'), el('small', {}, m && m === n.goi_y ? `Claude gợi ý: ${n.ly_do}` : m ? 'Bạn chọn' : 'Bấm ô bên trên để chọn')))); }; veThe(); return o; };
+  cap(); return [el('h2', { class: 'cv-h2' }, 'Ai đóng vai ai?'), el('p', { class: 'mo cv-ta' }, 'Claude đã xếp sẵn. Bấm vào nhân vật hay bối cảnh để đổi.'), nguoi.length ? el('ul', { class: 'cv-vai-ds' }, nguoi.map((n) => the(n, false))) : el('p', { class: 'mo' }, 'App không thấy nhân vật nào trong video. Claude sẽ tự chọn nhân vật hợp chuyện.'), noi.length > 0 && [el('h2', { class: 'cv-h2' }, 'Diễn ra ở đâu?'), el('ul', { class: 'cv-vai-ds' }, noi.map((n) => the(n, true)))], oTuyChon(x), el('div', { class: 'cv-thanh' }, nhac, nViet)];
 }
-/** Khung phim theo dáng video mẫu. */
-const tiLeMau = () => { const v = $('.cv-xem video'), r = v?.videoWidth ? v.videoWidth / v.videoHeight : 16 / 9; return r < .8 ? 'doc' : r < 1.25 ? 'vuong' : 'ngang'; };
-
-function mucDung(x, ban) {
-  const goc = x.ban_dung, b = N().bd ??= structuredClone(goc), ten = Object.fromEntries(dsNhanVat({ caAn: true }).map((n) => [n.ma, n.ten])), nv = [...new Set(Object.values(x.chon.vai))], bc = [...new Set(Object.values(x.chon.noi))], tenBc = Object.fromEntries(dsBoiCanh({ caAn: true }).map((n) => [n.ma, n.ten]));
-  const khac = () => JSON.stringify(b) !== JSON.stringify(goc), nutLam = nut('Làm phim', () => lamPhim(), { kieu: 'chinh to can-mang', disabled: ban, hinh: 'phim' }), nhac = el('p', { class: 'mo nho' }), doi = () => { nhac.textContent = khac() ? 'Có chỗ vừa sửa, app lưu khi bạn bấm Làm phim.' : 'App lập bảng phân cảnh có hình trước, bạn duyệt rồi mới vẽ cả phim.'; };
-  const lamPhim = () => gui(async () => { if (khac()) await api.coverLenh(ma, 'ban-dung', b); delete N().bd; await api.coverLenh(ma, 'lam'); }, nutLam);
-  const cu = b.cu.map((c, i) => el('li', {}, el('div', { class: 'cv-cu-dau' }, el('b', {}, `Cú ${i + 1}`), el('span', { class: 'mo nho' }, `${so(c.tu, 2)} đến ${so(c.den, 2)} giây`)), el('textarea', { class: 'o', maxlength: 240, value: c.ke, 'aria-label': `Cú ${i + 1}: chuyện xảy ra`, oninput: (e) => { c.ke = e.target.value; doi(); } }), el('div', { class: 'cv-ba' }, oChon(Object.entries(DS.co), c.co, (v) => { c.co = v; doi(); }, { 'aria-label': `Cú ${i + 1}: cỡ cảnh` }), oChon(Object.entries(DS.kieu), c.kieu, (v) => { c.kieu = v; doi(); }, { 'aria-label': `Cú ${i + 1}: máy quay` }), oChon(bc.map((m) => [m, tenBc[m] ?? m]), c.noi, (v) => { c.noi = v; doi(); }, { 'aria-label': `Cú ${i + 1}: bối cảnh` })), el('small', { class: 'mo' }, `${c.nv.map((m) => ten[m] ?? m).join(', ')}${c.chu ? `. Chữ trên hình: “${c.chu}”` : ''}`)));
-  const loi = el('div', { class: 'cv-loi' }), veLoi = () => loi.replaceChildren(...b.loi.map((l, i) => el('div', { class: 'cv-cau kb' }, el('span', { class: 'mo nho' }, `${so(l.tu, 1)} giây`), oChon(nv.map((m) => [m, ten[m] ?? m]), l.ai, (v) => { l.ai = v; doi(); }, { 'aria-label': `Ai nói câu ${i + 1}` }), el('input', { class: 'o', type: 'text', maxlength: 300, value: l.chu, 'aria-label': `Câu ${i + 1}`, oninput: (e) => { l.chu = e.target.value; doi(); } }), nutHinh('xoa', `Xóa câu ${i + 1}`, () => { b.loi.splice(i, 1); veLoi(); doi(); })))); veLoi(); doi();
-  return muc('Kịch bản và bảng phân cảnh', '', truong('Tên phim', el('input', { class: 'o', type: 'text', maxlength: 70, value: b.ten, oninput: (e) => { b.ten = e.target.value; doi(); } })), truong('Chuyện phim', el('textarea', { class: 'o', maxlength: 700, value: b.tom_tat, oninput: (e) => { b.tom_tat = e.target.value; doi(); } })),
-    goc.bo_cau && el('p', { class: 'loi-khoi' }, `Đã bỏ ${goc.bo_cau} câu vì còn giống lời của video người khác.`), b.loi.length > 0 && el('div', {}, el('h3', {}, 'Lời thoại'), loi), el('h3', {}, `${b.cu.length} cú máy, ${giay(b.dai)}`), el('ol', { class: 'cv-bang' }, cu), nhac, el('div', { class: 'nut-hang' }, nutLam, nut('Lưu công thức', luuCt, { kieu: 'can-mang' })));
+/** Chỉ gửi những gì dùng được cho video này. */
+const guiTc = ({ tc, chon }) => { const { them, tieng_goc, nhac_goc, tieng, ...k } = tc, cua = ct.cua_toi === true, g = cua && ct.co_giong && tieng_goc; return { ...k, ...(g ? {} : { tieng }), ...(chon.includes('viet_them') ? { them } : {}), ...(cua && ct.co_giong ? { tieng_goc: g } : {}), ...(cua && ct.co_nhac ? { nhac_goc } : {}) }; };
+function oTuyChon(x) {
+  const t = x.tc, cua = ct.cua_toi === true, muc = (o) => Object.entries(o).map(([m, c]) => [m, c.ten]), dat = (k) => (v) => { t[k] = v; ghiNhap(x); cap(); }, tieng = { ...(D?.tieng ?? { vi: 'Tiếng Việt' }) }; tieng[t.tieng] ??= t.tieng;
+  const taT = el('p', { class: 'mo nho' }), oT = el('div', {}, truong('Nhân vật nói tiếng', oChon(Object.entries(tieng), t.tieng, dat('tieng'))), taT), cap = () => { oT.hidden = cua && ct.co_giong && t.tieng_goc; taT.textContent = D?.doc_duoc && !D.doc_duoc.includes(t.tieng) ? 'Máy chưa có giọng đọc tiếng này, phim chỉ có phụ đề.' : ''; }; cap();
+  return el('details', { class: 'cv-tc' }, el('summary', {}, 'Tùy chọn thêm'), cua && ct.co_giong && congTac('Dùng giọng nói trong video gốc', 'Nhân vật khớp miệng theo giọng gốc', t.tieng_goc, dat('tieng_goc')), cua && ct.co_nhac && congTac('Dùng nhạc trong video gốc', '', t.nhac_goc, dat('nhac_goc')), congTac('Phụ đề', 'In lời thoại lên phim', t.phu_de, dat('phu_de')),
+    el('div', { class: 'cv-tc-o' }, oT, truong('Khung hình', oChon(muc(KHO.ti_le), t.ti_le, dat('ti_le'))), truong('Độ nét', oChon(muc(KHO.chat_luong), t.chat_luong, dat('chat_luong'))), truong('Hiệu ứng', oChon(muc(KHO.hieu_ung), t.hieu_ung, dat('hieu_ung'))), oModel(t.model, dat('model'))));
 }
-const luuCt = () => { const i = el('input', { class: 'o', type: 'text', maxlength: 60, value: CV.ten }); hoi({ ten: 'Lưu công thức', than: [el('p', { class: 'mo' }, 'Giữ lại số cú, giây cắt, cỡ cảnh, máy quay, vai và nơi để làm phim khác. Không giữ lời hay hình của video mẫu.'), truong('Tên công thức', i)], nut: 'Lưu', lam: async () => { await api.coverLenh(ma, 'cong-thuc', { ten: i.value }); bao('Đã lưu công thức. Xem ở trang Cover video.'); } }); };
-
-/* ── Phim đã làm, bảng điểm ── */
-function mucPhim(x) {
-  const TEN_TT = { cho: 'Đang chờ tới lượt', claude: 'Claude đang viết cảnh', render: 'Đang dựng', duyet: 'Chờ bạn duyệt phân cảnh', xong: 'Đã xong', loi: 'Có lỗi', huy: 'Đã hủy', gian_doan: 'Còn dở' };
-  return muc('Phim đã làm', '', [...x.phim].reverse().map((p) => {
-    const d = p.diem, ds = d?.muc.flatMap((m) => m.lech) ?? [], v = layViec(p.id), xong = p.trang_thai === 'xong';
-    return el('article', { class: 'cv-phim' }, el('div', { class: 'cv-phim-dau' }, el('div', {}, el('b', {}, p.ten), el('small', {}, p.trang_thai ? TEN_TT[p.trang_thai] ?? '' : 'Không còn trong Thư viện')), p.id && el('a', { class: 'nut', href: p.trang_thai === 'duyet' ? `#phan-canh/${p.id}` : xong ? '#thu-vien' : `#dang-ve/${p.id}` }, p.trang_thai === 'duyet' ? 'Duyệt phân cảnh' : xong ? 'Mở Thư viện' : 'Xem tiến độ'), xong && x.nguon === 'video' && nut('Chiếu cạnh mẫu', () => chieuDoi(x, p, v), { hinh: 'canh' })),
-      p.nhac?.length > 0 && el('p', { class: 'loi-khoi' }, p.nhac.join(' ')), p.may_doc && el('p', { class: 'mo nho' }, 'Tiếng nói trong phim do máy tạo. Ghi rõ điều đó khi đăng.'),
-      d && el('div', { class: 'cv-diem' }, el('p', { class: 'cv-so-diem' }, el('b', {}, String(d.diem)), el('span', {}, d.giai_doan === 'phim' ? 'điểm giống mẫu, đo trên phim đã vẽ' : 'điểm giống bản dựng, chấm trên phân cảnh')), el('ul', {}, d.muc.map((m) => el('li', { class: m.lech.length ? 'thieu' : '' }, ic(m.lech.length ? 'canh_bao' : 'v'), el('span', {}, m.ten), el('b', {}, `${m.dat}/${m.tong}`), m.ghi && el('small', { class: 'mo' }, m.ghi)))),
-        d.chua_do && el('p', { class: 'loi-khoi' }, 'Chưa đo được hình của phim đã vẽ, điểm này tính từ phân cảnh.'), p.sua_lan > 0 && el('p', { class: 'mo nho' }, `App đã nhờ Claude tự sửa ${p.sua_lan} lần.`), ds.length > 0 && el('details', { open: ds.length <= 4 }, el('summary', {}, `${ds.length} chỗ còn lệch`), el('ul', { class: 'cv-lech' }, ds.map((l) => el('li', {}, l.chu)))), ds.length > 0 && ['xong', 'duyet'].includes(p.trang_thai) && nut('Nhờ Claude sửa các chỗ lệch', (e) => gui(() => lenh(() => api.coverLenh(ma, 'sua-lech', { id: p.id })), e.currentTarget), { kieu: 'can-mang', hinh: 'lai' })));
-  }), x.nguon === 'video' && mucDongTac(x));
-}
-/** Hai phim chạy cùng lúc, cùng một nút; phim mẫu bắt đầu từ đầu đoạn đã chọn. */
-function chieuDoi(x, p, v) {
-  const a = el('video', { src: api.uCover(ma, 'xem.mp4'), preload: 'auto', playsInline: true, muted: true }), b = el('video', { src: api.uPhim(v ?? { id: p.id }), preload: 'auto', playsInline: true }), dau = v?.mo_dau_s ?? 0, dai = p.doan.den - p.doan.tu, k = el('input', { type: 'range', min: 0, max: dai, step: 1 / 24, value: 0, 'aria-label': 'Giây đang chiếu' }), chu = el('output', {}, '0 giây'); let chay = false, nhip = 0;
-  const dat = (t) => { a.currentTime = p.doan.tu + t; b.currentTime = dau + t; }, veGiay = () => { const t = Math.max(0, b.currentTime - dau); k.value = t; k.style.setProperty('--p', t / dai * 100); chu.textContent = giay(+t.toFixed(1)); };
-  const dung = () => { chay = false; a.pause(); b.pause(); cancelAnimationFrame(nhip); n.textContent = 'Phát'; }, buoc = () => { if (!chay) return; if (!n.isConnected || b.currentTime - dau >= dai - .03 || b.ended) { veGiay(); return dung(); } if (Math.abs(a.currentTime - p.doan.tu - (b.currentTime - dau)) > .12) a.currentTime = p.doan.tu + b.currentTime - dau; veGiay(); nhip = requestAnimationFrame(buoc); };
-  const n = nut('Phát', async () => { if (chay) return dung(); if (b.currentTime - dau >= dai - .1) dat(0); try { await Promise.all([a.play(), b.play()]); } catch { return bao('Trình duyệt chưa phát được. Bấm lại lần nữa.', { xau: true }); } chay = true; n.textContent = 'Dừng'; buoc(); }, { kieu: 'chinh' });
-  k.oninput = () => { dung(); dat(+k.value); chu.textContent = giay(+(+k.value).toFixed(1)); k.style.setProperty('--p', k.value / dai * 100); }; const r = tiLe(v), tieng = oDoan('cv-tieng', [['b', 'Tiếng phim mới'], ['a', 'Tiếng mẫu']], 'b', (m) => { a.muted = m !== 'a'; b.muted = m === 'a'; });
-  const h = hoi({ ten: 'Mẫu và phim mới', than: [el('div', { class: `cv-doi${r < 1 ? ' hep' : ''}` }, el('figure', {}, a, el('figcaption', {}, 'Video mẫu')), el('figure', {}, b, el('figcaption', {}, p.ten))), el('div', { class: 'cv-dk' }, n, k, chu), tieng], dong: 'Đóng' }); h.classList.add('cv-rong'); h.addEventListener('close', () => { dung(); a.removeAttribute('src'); b.removeAttribute('src'); a.load(); b.load(); h.classList.remove('cv-rong'); }, { once: true });
-  b.addEventListener('loadedmetadata', () => dat(0), { once: true });
-}
-function mucDongTac(x) {
-  const co = DS.cong_cu.phan.find((p) => p.ma === 'dong_tac').co;
-  return el('details', { class: 'cv-dt' }, el('summary', {}, 'Bắt chuyển động người trong video'), el('p', { class: 'mo' }, 'Xuất dáng người trong đoạn đã chọn thành tệp động tác 33 khớp, để dùng cho nhân vật có tay chân.'), x.dong_tac && (x.dong_tac.length ? el('ul', { class: 'cv-ct' }, x.dong_tac.map((n, i) => el('li', {}, el('div', {}, el('b', {}, `Người ${i + 1}`), el('small', {}, `Giây ${so(n.tu)} đến ${so(n.den)}, thấy rõ ${Math.round(n.tin * 100)}%`)), el('a', { class: 'nut', href: api.uCover(ma, n.tep), download: '' }, ic('xuat'), 'Lưu tệp')))) : el('p', {}, 'Không thấy người nào đủ rõ trong đoạn này.')), co ? nut(x.dong_tac ? 'Bắt lại' : 'Bắt chuyển động', (e) => gui(() => api.coverLenh(ma, 'dong-tac'), e.currentTarget), { kieu: 'can-mang' }) : el('a', { class: 'nut', href: '#cai-dat/cover' }, 'Tải công cụ này trong Cài đặt'));
+function chonKho(n, bc, nay, xong) {
+  const ds = bc ? dsBoiCanh() : dsNhanVat(), o = el('div', { class: `luoi${bc ? '' : ' nv'}` }); ds.sort((a, b) => (b.ma === n.goi_y) - (a.ma === n.goi_y));
+  const veO = (q = '') => { const c = timMon(ds, q); o.replaceChildren(...(c.length ? c.map((x) => { const t = oThe({ ten: 'cv-kho', ma: x.ma, chon: x.ma === nay, hinh: x.hinh ?? HINH_DU, chu: x.ten, ta: x.ma === n.goi_y ? 'Claude gợi ý' : '', dau: '✓', doi: () => {} }); t.addEventListener('click', (e) => { if (e.target.tagName === 'INPUT' && e.detail) { dongTo(); xong(x.ma); } }); t.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); dongTo(); xong(x.ma); } }); return t; }) : [el('p', { class: 'mo' }, 'Không tìm thấy. Thử một từ ngắn hơn.')])); }; veO();
+  moTo({ ten: bc ? `Bối cảnh cho ${n.ten}` : `Ai đóng vai ${n.ten}?`, than: [el('label', { class: 'tim cv-tim' }, el('span', { class: 'an' }, 'Tìm trong kho'), ic('tim'), el('input', { class: 'o', type: 'search', placeholder: 'Tìm trong kho', oninput: (e) => veO(e.target.value) })), o], chan: [el('a', { href: `#kho/${bc ? 'boi_canh' : 'nhan_vat'}` }, bc ? 'Tạo bối cảnh mới trong Kho' : 'Tạo nhân vật mới trong Kho')] });
 }
 
-/* ── Ô trong Cài đặt: tải công cụ riêng một lần ── */
-export function phanCongCu() {
-  const o = el('section', { id: 'cd-cover' }, el('h2', {}, 'Công cụ Cover video')), than = el('div', {}, el('div', { class: 'go' })); o.append(than); let k = '';
-  const buoc = async () => {
-    let c; try { c = (await api.cover()).cong_cu; } catch { /* mất kết nối: lượt sau hỏi lại */ }
-    if (c) { const nay = JSON.stringify([c.phan, !!c.dang, c.loi]); if (nay !== k) { k = nay; ve(c); } const d = c.dang, t = $('.cv-tai', than); if (d && t) { $('p', t).textContent = `${d.buoc}, ${nang(d.da)} trên ${nang(d.tong)}`; $('.thanh', t).style.setProperty('--p', d.phan * 100); } }
-    if (o.isConnected) setTimeout(buoc, c?.dang ? 1000 : 5000);
-  };
-  const goi = (viec, phan) => (e) => lam(async () => { await api.coverCongCu(viec, phan); k = ''; await buoc1(); }, e.currentTarget), buoc1 = async () => { ve((await api.cover()).cong_cu); };
-  const ve = (c) => than.replaceChildren(...[el('p', { class: 'mo' }, c.dung_duoc ? 'Tải riêng một lần. Mạng đứt thì bấm Tải lại, app tải tiếp từ chỗ dở. Mọi công cụ chạy trên máy bạn, không gửi video đi đâu.' : 'Phần này chỉ có cho Windows và Linux 64-bit.'), c.loi && !c.dang && el('p', { class: 'loi-khoi', role: 'alert' }, c.loi),
-    c.dang && el('div', { class: 'cv-tai' }, el('p', { role: 'status' }, c.dang.buoc), el('div', { class: 'thanh' }, el('i')), nut('Dừng tải', goi('dung'), { kieu: 'can-mang' })), el('ul', {}, c.phan.map((p) => el('li', { class: p.co ? '' : 'nhe' }, ic(p.co ? 'v' : 'xuat'), el('div', { class: 'cv-pt' }, el('b', {}, p.ten), el('small', { class: 'mo' }, p.ta)), p.co ? el('span', {}, 'Đã có') : !c.dang && c.dung_duoc ? nut(`Tải ${nang(p.nang)}`, goi('tai', [p.ma]), { kieu: 'can-mang' }) : el('span', {}, nang(p.nang))))), c.con > 0 && !c.dang && c.dung_duoc && c.phan.filter((p) => !p.co).length > 1 && nut(`${c.loi ? 'Tải lại' : 'Tải tất cả'}, ${nang(c.con)}`, goi('tai'), { kieu: 'chinh can-mang' })].filter(Boolean));
-  setTimeout(() => { buoc(); if (location.hash === '#cai-dat/cover') o.scrollIntoView({ block: 'start' }); }); return o;
+/* ══ Kịch bản và bảng phân cảnh ══ */
+let KB = null;   // { ma, tieu_de, cu }: bản đang sửa của video đang mở
+function manKichBan() {
+  const k = ct.kich_ban_ct ?? {};
+  if (ct.kich_ban === 'dang') return khoiTrong('hinh/nv-ben_ut.webp', 'Claude đang viết kịch bản', 'Thường mất vài phút. Bạn cứ sang trang khác, xong thì kịch bản nằm ở đây.', el('div', { class: 'go cv-go' }));
+  if (ct.kich_ban === 'loi') return khoiTrong('hinh/nv-gio.webp', 'Chưa viết được kịch bản', k.loi, el('div', { class: 'cv-giua' }, el('a', { class: 'nut chinh', href: `#cover/${ma}@vai` }, 'Quay lại gán vai')));
+  if (KB?.ma !== ma) KB = { ma, tieu_de: k.tieu_de ?? '', cu: structuredClone(k.cu ?? []) };
+  const luu = tuLuu(() => may.lam(ma, 'kich-ban', { tieu_de: KB.tieu_de.trim(), cu: KB.cu.map((c, i) => ({ ...c, so: i + 1, loi: c.loi.filter((l) => l.chu.trim()) })) }), '#cv-luu'), ds = el('ol', { class: 'cv-kb' }), tong = el('p', { class: 'cv-tong' }), nhap = layNhap(), ai = [...new Set([...Object.values(nhap.vai), ...KB.cu.flatMap((c) => c.loi.map((l) => l.ai))])].filter(Boolean).map((m) => [m, layNV(m).ten]), noi = [...new Set([...Object.values(nhap.noi), ...KB.cu.map((c) => c.noi)])].filter(Boolean).map((m) => [m, layBC(m)?.ten ?? m]);
+  const cap = () => { const t = KB.cu.reduce((a, c) => a + c.dai, 0); tong.replaceChildren(el('b', {}, `${KB.cu.length} cú máy, ${giay(+t.toFixed(1))}`), Math.abs(t - daiGoc()) > .5 ? ` Đoạn gốc dài ${giay(+daiGoc().toFixed(1))}.` : ''); }, doi = () => { cap(); luu(); };
+  const co = (a, v) => [...new Set([v, ...a])].filter(Boolean).map((t) => [t, t]);
+  const chuyen = (i, d) => { const a = KB.cu; [a[i], a[i + d]] = [a[i + d], a[i]]; veDs(); doi(); const b = $$('.cv-kb-nut .tron', ds.children[i + d]); (b[d < 0 ? 0 : 1].disabled ? b[d < 0 ? 1 : 0] : b[d < 0 ? 0 : 1]).focus(); docTo(`Đã đưa tới vị trí ${i + d + 1}`); };
+  const hang = (c, i) => { const oL = el('div', { class: 'cv-kb-loi' }), dai = el('output', {}, giay(c.dai)), b = (d) => () => { c.dai = Math.max(.5, Math.min(20, +(c.dai + d).toFixed(1))); dai.textContent = giay(c.dai); doi(); };
+    const veL = () => oL.replaceChildren(...c.loi.map((l, j) => el('div', { class: 'cv-cau' }, l.ai && layNV(l.ai).hinh && el('img', { src: layNV(l.ai).hinh, alt: '' }), oChon([...(l.ai ? [] : [['', 'Chọn người nói']]), ...ai], l.ai ?? '', (v) => { l.ai = v; veL(); doi(); }, { 'aria-label': `Ai nói câu ${j + 1} của cú ${i + 1}` }), oChuCao({ value: l.chu, maxlength: 300, placeholder: 'Nói gì?', 'aria-label': `Lời câu ${j + 1} của cú ${i + 1}`, oninput: (e) => { l.chu = e.target.value; doi(); } }), nutHinh('dong', `Bỏ câu ${j + 1} của cú ${i + 1}`, () => { c.loi.splice(j, 1); veL(); doi(); }))), ...(c.loi.length < 4 ? [el('button', { type: 'button', class: 'pc-them', onclick: () => { c.loi.push({ ai: ai[0]?.[0] ?? '', chu: '' }); veL(); $$('textarea', oL).at(-1).focus(); } }, 'Thêm lời thoại')] : [])); veL();
+    const anh = c.goc != null && c.goc >= 1 && c.goc <= (ct.hinh?.cu?.length ?? 0);
+    return el('li', {}, el('div', { class: 'cv-kb-anh' }, anh ? el('img', { src: uCu(ma, c.goc - 1), alt: `Cú ${c.goc} của video gốc`, loading: 'lazy' }) : el('span', { class: 'cv-khong' }, ic('canh')), el('b', {}, i + 1), el('small', {}, anh ? `Theo cú ${c.goc} của gốc` : 'Cú mới')),
+      el('div', { class: 'cv-kb-than' }, oChuCao({ value: c.ta, maxlength: 600, placeholder: 'Chuyện gì xảy ra trong cú này?', 'aria-label': `Chuyện trong cú ${i + 1}`, oninput: (e) => { c.ta = e.target.value; doi(); } }), oL,
+        el('div', { class: 'cv-kb-may' }, oChon(co(CO, c.co), c.co, (v) => { c.co = v; doi(); }, { 'aria-label': `Độ gần xa cú ${i + 1}` }), oChon(co(QUAY, c.may), c.may, (v) => { c.may = v; doi(); }, { 'aria-label': `Máy quay cú ${i + 1}` }), oChon(co(VAO, c.vao), c.vao, (v) => { c.vao = v; doi(); }, { 'aria-label': `Cách vào cú ${i + 1}`, disabled: !i }), noi.length > 1 && oChon(noi, c.noi, (v) => { c.noi = v; doi(); }, { 'aria-label': `Nơi diễn ra cú ${i + 1}` }), el('div', { class: 'buoc', role: 'group', 'aria-label': `Độ dài cú ${i + 1}` }, el('button', { type: 'button', 'aria-label': 'Ngắn hơn', onclick: b(-.2) }, '−'), dai, el('button', { type: 'button', 'aria-label': 'Dài hơn', onclick: b(.2) }, '+'))), c.chu !== undefined && c.chu !== '' && el('label', { class: 'cv-kb-chu' }, el('span', {}, 'Chữ trên hình'), el('input', { class: 'o', type: 'text', maxlength: 120, value: c.chu, oninput: (e) => { c.chu = e.target.value; doi(); } }))),
+      el('div', { class: 'cv-kb-nut' }, nutHinh('len', `Đưa cú ${i + 1} lên trước`, () => chuyen(i, -1), { disabled: !i }), nutHinh('xuong', `Đưa cú ${i + 1} ra sau`, () => chuyen(i, 1), { disabled: i === KB.cu.length - 1 }), nutHinh('them', `Thêm một cú sau cú ${i + 1}`, () => { KB.cu.splice(i + 1, 0, { goc: null, dai: 2, ta: '', co: 'Trung cảnh', may: 'Máy đứng yên', vao: 'Cắt thẳng', noi: c.noi, loi: [], chu: '' }); veDs(); doi(); $('textarea', ds.children[i + 1]).focus(); }),
+        nutHinh('xoa', `Xóa cú ${i + 1}`, () => { if (KB.cu.length < 2) return bao('Phim cần ít nhất một cú máy.', { xau: true }); const x = KB.cu.splice(i, 1)[0], kb = KB; veDs(); doi(); ($$('.cv-kb-nut', ds)[Math.min(i, KB.cu.length - 1)].lastChild).focus(); bao(`Đã xóa cú ${i + 1}`, { nut: 'Hoàn tác', lam: () => { if (KB !== kb || !ds.isConnected) return; KB.cu.splice(i, 0, x); veDs(); doi(); } }); }))); };
+  const veDs = () => { ds.replaceChildren(...KB.cu.map(hang)); }; veDs(); cap();
+  const nVe = nut(ct.phim ? 'Vẽ bản mới' : 'Vẽ phim', () => { const i = KB.cu.findIndex((c) => !c.ta.trim()), n = KB.cu.findIndex((c) => c.loi.some((l) => l.chu.trim() && !l.ai)); if (i >= 0 || n >= 0) { const j = i >= 0 ? i : n; ds.children[j].scrollIntoView({ block: 'center', behavior: itDong() ? 'auto' : 'smooth' }); $(i >= 0 ? 'textarea' : '.cv-cau select', ds.children[j]).focus({ preventScroll: true }); return bao(i >= 0 ? `Cú ${j + 1} chưa kể chuyện gì xảy ra.` : `Cú ${j + 1} có câu chưa chọn người nói.`, { xau: true }); } lam(async () => { if (!await luu.ngay()) return; const cu = nVe.textContent; nVe.textContent = 'Đang đọc lời thoại'; let r; try { r = await lenh(() => may.lam(ma, 've')); } finally { nVe.textContent = cu; } location.hash = `#dang-ve/${r.id}`; bao('Đang vẽ. Xong thì vào Cover video để so hai phim.'); }, nVe); }, { kieu: 'chinh can-mang' });
+  return [el('div', { class: 'cv-dau' }, truong('Tên phim', el('input', { class: 'o', type: 'text', maxlength: 120, value: KB.tieu_de, oninput: (e) => { KB.tieu_de = e.target.value; luu(); } })), el('span', { class: 'mo nho', id: 'cv-luu', role: 'status' })), k.nhac && el('p', { class: 'cv-nhac cv-cach' }, k.nhac), ds, el('div', { class: 'cv-thanh' }, tong, nVe)];
 }
+
+/* ══ So hai phim ══ */
+const NHAN_DIEM = (d) => (d >= 85 ? 'Rất giống video gốc' : d >= 70 ? 'Khá giống video gốc' : d >= 50 ? 'Giống một phần' : 'Còn khác nhiều');
+function manSo() {
+  const v = layViec(ct.phim), ve_ = v && DANG.has(v.trang_thai), giua = (hinh, ten, ta, ...n) => khoiTrong(hinh, ten, ta, el('div', { class: 'cv-giua' }, n));
+  if (!v) return giua('hinh/nv-soi.webp', 'Không thấy phim đã vẽ', 'Phim có thể đang nằm trong Thùng rác của Thư viện. Lấy lại, hoặc vẽ lại từ kịch bản.', el('a', { class: 'nut chinh', href: `#cover/${ma}@kich-ban` }, 'Mở kịch bản'), el('a', { class: 'nut', href: '#thu-vien' }, 'Mở Thư viện'));
+  if (ve_) return khoiTrong('hinh/nv-ben_ut.webp', 'Đang vẽ phim', '', el('p', { class: 'mo', id: 'cv-ve-so' }), el('div', { class: 'thanh cv-go', id: 'cv-ve-thanh' }, el('i')), el('a', { class: 'nut', href: `#dang-ve/${v.id}` }, 'Xem đang vẽ'));
+  if (v.trang_thai === 'duyet') return [giua('hinh/nv-ho.webp', 'Bảng phân cảnh chờ bạn duyệt', 'Xem hình từng cú máy. Ưng rồi thì bấm Vẽ cả phim ở trang đó.', el('a', { class: 'nut chinh', href: `#phan-canh/${v.id}` }, 'Xem phân cảnh')), ct.cham?.trang_thai && ct.cham.trang_thai !== 'chua' && khoiCham()];
+  if (v.trang_thai !== 'xong' || matTep(v)) return giua('hinh/nv-gio.webp', v.trang_thai === 'xong' ? 'Tệp phim không còn trên máy' : 'Phim chưa vẽ xong', 'Mở phim để xem lý do và làm tiếp.', el('a', { class: 'nut chinh', href: v.trang_thai === 'xong' ? '#thu-vien' : `#dang-ve/${v.id}` }, v.trang_thai === 'xong' ? 'Mở Thư viện' : 'Mở phim'));
+  const A = videoGoc({ controls: false, preload: 'auto', muted: true }), B = el('video', { src: api.uPhim(v), poster: v.co_bia ? api.uBia(v) : null, playsInline: true, preload: 'auto', 'aria-label': 'Phim của bạn' }); don.push(() => { B.pause(); B.removeAttribute('src'); B.load(); });
+  // Mọi giây ở đây tính theo phim, từ 0. Video gốc cộng thêm đầu đoạn cover, phim cộng thêm phần logo mở đầu.
+  const lA = ct.doan?.tu ?? 0, lB = v.mo_dau_s ?? 0, dA = daiGoc(), dB = v.dai, dai = Math.max(dA, dB), [M, P] = dB >= dA ? [B, A] : [A, B], lM = M === A ? lA : lB, lP = P === A ? lA : lB, dP = Math.min(dA, dB), lech = ct.cham?.lech ?? [];
+  const nay = () => Math.max(0, M.currentTime - lM), nP = el('button', { type: 'button', class: 'nghe vat trong-clip', 'aria-label': 'Phát', onclick: () => batTat() }), gio = el('time'), t = el('input', { type: 'range', min: 0, max: dai, step: .01, value: 0, 'aria-label': 'Vị trí trong hai phim', oninput: () => nhay(+t.value) });
+  const nhay = (x) => { M.currentTime = lM + Math.min(x, dai - .02); P.currentTime = lP + Math.min(x, dP - .02); cap(); };
+  const dung_ = () => { M.pause(); P.pause(); };
+  const batTat = () => { if (!M.paused) return dung_(); if (M.ended || nay() >= dai - .05) nhay(0); else P.currentTime = lP + Math.min(nay(), dP - .02); M.play().catch(() => bao('Không phát được phim này.', { xau: true })); if (nay() < dP - .05) P.play().catch(() => {}); };
+  const kc = khoiCham((l) => { dung_(); nhay(l.tu); }), oLech = $$('.cv-lech li', kc);
+  const cap = () => { const x = nay(); if (!M.paused && x >= dai - .02) dung_(); if (document.activeElement !== t || !M.paused) t.value = x; keo(t); gio.textContent = `${phutGiay(x)} / ${phutGiay(dai)}`; t.setAttribute('aria-valuetext', `${Math.floor(x)} trên ${Math.floor(dai)} giây`); if (M.paused || x >= dP - .02) { if (!P.paused) P.pause(); } else if (!P.seeking && Math.abs(P.currentTime - lP - x) > .12) P.currentTime = lP + x;
+    const k = String(M.paused); if (nP.dataset.k !== k) { nP.dataset.k = k; nP.replaceChildren(M.paused ? icPhat() : icDung()); nP.setAttribute('aria-label', M.paused ? 'Phát' : 'Dừng'); } oLech.forEach((o, i) => o.classList.toggle('nay', x >= lech[i].tu - .03 && x < Math.max(lech[i].den, lech[i].tu + .5))); };
+  for (const s of ['play', 'pause', 'timeupdate', 'seeked', 'loadedmetadata', 'ended']) M.addEventListener(s, cap); for (const o of [A, B]) { const l = o === A ? lA : lB; if (l) o.addEventListener('loadedmetadata', () => { o.currentTime = l; }, { once: true }); o.addEventListener('click', batTat); } cap();
+  const doc = v.ti_le === 'doc' || ct.hinh?.cao > ct.hinh?.rong;
+  return [el('div', { class: 'cv-dinh' }, el('div', { class: `cv-hai${doc ? ' doc' : ''}` }, el('figure', {}, el('figcaption', {}, 'Video gốc'), A), el('figure', {}, el('figcaption', {}, 'Phim của bạn'), B)),
+    el('div', { class: 'cv-dk' }, nP, el('div', { class: 'cv-truot' }, t, el('div', { class: 'cv-dau-lech', 'aria-hidden': 'true' }, lech.map((l) => el('i', { class: l.nang >= 3 ? 'nang' : '', style: { '--x': l.tu / dai } })))), gio, oDoan('cv-tieng', [['goc', 'Tiếng gốc'], ['moi', 'Tiếng phim mới']], 'moi', (m) => { A.muted = m !== 'goc'; B.muted = m === 'goc'; }), oChon([['0.25', 'Chậm 4 lần'], ['0.5', 'Chậm 2 lần'], ['1', 'Bình thường']], '1', (m) => { for (const o of [A, B]) o.playbackRate = o.defaultPlaybackRate = +m; }, { 'aria-label': 'Tốc độ chiếu' }))),
+    kc, el('div', { class: 'cv-thanh' }, nut('Lưu cách edit thành công thức', hoiCongThuc, { kieu: 'can-mang' }), el('a', { class: 'nut', href: `#cover/${ma}@kich-ban` }, 'Sửa kịch bản'), nut('Xem và tải phim', () => { dung_(); moChieu(v.id, false); }, { kieu: 'chinh' }))];
+}
+/** Bảng điểm và chỗ lệch. khiBam: có hai phim để nhảy tới; không có thì danh sách chỉ để đọc. */
+function khoiCham(khiBam) {
+  const c = ct.cham ?? {}, lech = c.lech ?? [], cham = (chu, kieu) => nut(chu, (e) => lamXong(() => may.lam(ma, 'cham'), e.currentTarget), { kieu: `${kieu} can-mang`, hinh: 'lai' });
+  if (c.trang_thai !== 'xong') return el('div', { class: 'cv-cot cv-cham' }, el('section', {}, el('h2', {}, 'Bảng điểm'), c.trang_thai === 'dang' ? [el('p', { class: 'mo', role: 'status' }, 'App đang so từng cú máy của hai phim.'), el('div', { class: 'go cv-go' })] : [el('p', { class: 'mo cv-ta' }, c.loi ?? 'App so nhịp cắt, góc máy, động tác và lời của hai phim rồi chỉ ra chỗ lệch.'), cham(c.trang_thai === 'loi' ? 'Chấm lại' : 'Chấm điểm', 'chinh')]));
+  const trong = (l) => [el('span', { class: 'cv-giay' }, giayLe(l.tu)), el('span', {}, el('b', {}, l.ten), el('small', {}, l.ta)), l.nang >= 3 && el('i', {}, 'Lệch nhiều')];
+  const nSua = lech.length > 0 && nut('Nhờ Claude sửa chỗ lệch', () => hoi({ ten: `Nhờ Claude sửa ${lech.length} chỗ lệch?`, than: el('p', {}, 'Claude chỉnh cảnh cho sát video gốc hơn rồi app vẽ lại. Tốn thêm lượt Claude.'), nut: 'Nhờ sửa', lam: async () => { const r = await lenh(() => may.lam(ma, 'sua-lech')); location.hash = `#dang-ve/${r.id}`; } }), { kieu: 'can-mang', hinh: 'but' });
+  return el('div', { class: 'cv-cot cv-cham' }, el('section', {}, el('h2', {}, 'Bảng điểm'), c.chua_do && el('p', { class: 'cv-nhac' }, 'Mới chấm trên bảng phân cảnh. Vẽ xong phim app chấm lại cho chắc.'), el('p', { class: 'cv-tong-diem' }, el('b', {}, Math.round(c.tong)), el('span', {}, 'trên 100', el('small', {}, NHAN_DIEM(c.tong)))), el('ul', { class: 'cv-diem' }, c.muc.map((m) => el('li', {}, el('div', {}, el('b', {}, m.ten), el('span', {}, Math.round(m.diem))), el('div', { class: 'thanh', style: { '--p': m.diem } }, el('i')), m.ta && el('small', { class: 'mo' }, m.ta)))), khiBam && cham('Chấm lại', '')),
+    el('section', {}, el('h2', {}, 'Chỗ lệch', lech.length > 0 && el('small', {}, `${lech.length} chỗ${khiBam ? ', bấm để xem' : ''}`)), lech.length ? el('ul', { class: 'cv-lech' }, lech.map((l) => el('li', {}, khiBam ? el('button', { type: 'button', onclick: () => khiBam(l) }, trong(l)) : el('div', {}, trong(l))))) : el('p', { class: 'mo' }, 'Không thấy chỗ nào lệch đáng kể.'), khiBam && nSua));
+}
+function capSo() { const o = $('#cv-ve-so'), v = o && layViec(ct.phim); if (!v) return; const p = phanTram(v); o.textContent = giaiDoan(v) === 've' ? `Đã vẽ ${p}%` : v.buoc ?? { cho: 'Đang chờ tới lượt', viet: 'Claude đang viết cảnh' }[giaiDoan(v)] ?? ''; $('#cv-ve-thanh').style.setProperty('--p', p); }
