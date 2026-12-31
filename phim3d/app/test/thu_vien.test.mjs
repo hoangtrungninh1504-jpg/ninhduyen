@@ -76,9 +76,34 @@ test('Thùng rác: ẩn, hoàn tác, xóa hẳn; phim chờ thành hủy; không
   for (const ids of [undefined, [], ['..'], ['../../x'], 'abc', [null], [{}]]) assert.ok([400, 404].includes((await goi('/api/thu-vien/bo', { ids })).ma), JSON.stringify(ids));
 });
 
-test('mở app thì dọn phim ở Thùng rác quá 30 ngày, không đụng phim khác', () => {
-  const d = path.join(GOC, 'don'), nay = Date.now(), N = 86400e3; ghi(d, { id: 'quahan', tao_luc: 1, xoa_luc: nay - 31 * N }); ghi(d, { id: 'conhan', tao_luc: 1, xoa_luc: nay - 29 * N }); ghi(d, { id: 'binhthuong', tao_luc: 1 }); ghi(d, { id: 'saikieu', tao_luc: 1, xoa_luc: '1' }); mkdirSync(path.join(d, 'thu-muc-la'));
-  const h = new HangDoi({ thuMuc: d }); new ThuVien(h); assert.deepEqual(readdirSync(d).sort(), ['binhthuong', 'conhan', 'saikieu', 'thu-muc-la']); assert.equal(h.ds.size, 3);
+test('Thùng rác quá 30 ngày thì dọn, nhưng đồng hồ máy nhảy không làm mất phim', () => {
+  const d = path.join(GOC, 'don'), nay = Date.now(), N = 86400e3; ghi(d, { id: 'quahan', tao_luc: 1, xoa_luc: nay - 31 * N }); ghi(d, { id: 'conhan', tao_luc: 1, xoa_luc: nay - 20 * N }); ghi(d, { id: 'binhthuong', tao_luc: 1 }); ghi(d, { id: 'saikieu', tao_luc: 1, xoa_luc: '1' }); ghi(d, { id: 'giosai', tao_luc: nay - N, xoa_luc: nay - 4000 * N }); ghi(d, { id: 'tuonglai', tao_luc: 1, xoa_luc: nay + 90 * N }); mkdirSync(path.join(d, 'thu-muc-la'));
+  const h = new HangDoi({ thuMuc: d }), t = new ThuVien(h); assert.equal(h.ds.size, 6, 'lần đầu chỉ đánh dấu'); assert.ok(doc(h, 'giosai').xoa_luc >= nay && doc(h, 'tuonglai').xoa_luc < nay + N, 'giờ vô lý thì tính lại từ hôm nay');
+  t.donRac(nay + 400 * N); assert.ok(!h.ds.has('quahan') && existsSync(h.d('conhan')) && existsSync(h.d('giosai')), 'đồng hồ nhảy xa: chỉ phim đã đánh dấu từ trước bị dọn');
+  t.donRac(nay + 2 * N); assert.ok(!doc(h, 'conhan').sap_don, 'đồng hồ đúng lại thì bỏ dấu'); assert.equal(h.ds.size, 5);
+});
+
+test('ghi đĩa lỗi giữa chừng: bộ nhớ và đĩa vẫn khớp, không phim nào mất', () => {
+  const d = path.join(GOC, 'loighi'); for (const id of ['phimmot', 'phimhai', 'phimba']) ghi(d, { id, tao_luc: 1 });
+  const h = new HangDoi({ thuMuc: d }), t = new ThuVien(h), luu = h.luu.bind(h), khop = () => { for (const v of h.ds.values()) assert.equal(!!v.xoa_luc, !!doc(h, v.id).xoa_luc, v.id); }; h.keTiep = () => {};
+  h.luu = (v) => { if (v.id === 'phimhai') throw new Error('EPERM'); luu(v); };
+  assert.throws(() => t.bo({ ids: ['phimmot', 'phimhai', 'phimba'] })); khop(); assert.ok([...h.ds.values()].every((v) => !v.xoa_luc));
+  h.luu = luu; t.bo({ ids: ['phimhai'] }); h.luu = () => { throw new Error('EPERM'); }; assert.throws(() => t.khoiPhuc({ ids: ['phimhai'] })); khop(); h.luu = luu; assert.deepEqual(t.khoiPhuc({ ids: ['phimhai'] }), ['phimhai']); khop();
+});
+
+test('Hoàn tác trả phim đang chờ về hàng chờ; tập ghép xong mà chưa kịp ghi vẫn là xong; viec.json thiếu tên không chặn app', async () => {
+  const lau = await tao({ prompt: 'LAM_LAU' }), a = await tao(); await cho(() => viec(lau).trang_thai === 'claude', 'đang chạy'); assert.match((await goi('/api/thu-vien/bo', { ids: [lau] })).j.loi, /LAM_LAU.*Hủy/);
+  await goi('/api/thu-vien/bo', { ids: [a] }); await goi('/api/thu-vien/khoi-phuc', { ids: [a], hoan_tac: true }); assert.equal(doc(srv.hang, a).trang_thai, 'cho'); await lam(lau, 'huy', {}, 200); await toi(a, 'xong');
+  const d = path.join(GOC, 'la'); ghi(d, { id: 'tapghep', tao_luc: 1, trang_thai: 'render', ghep: [], nhom: 'tapghep', ban: 1 }); writeFileSync(path.join(d, 'tapghep', 'phim.mp4'), 'x'); ghi(d, { id: 'thieuten', tao_luc: 1, goc: 'khongcon', tieu_de: undefined });
+  ghi(d, { id: 'gocphim', tao_luc: 1, tieu_de: 'Đại chiến ở Sa Pa' }); ghi(d, { id: 'banhai', tao_luc: 2, goc: 'gocphim', yeu_cau: 'x', tieu_de: `${YC.prompt} (1080p) (sửa: gầm to)` });
+  const h = new HangDoi({ thuMuc: d }); assert.equal(h.ds.get('tapghep').trang_thai, 'xong'); assert.equal(h.ds.get('thieuten').tieu_de, YC.prompt); assert.deepEqual([h.ds.get('gocphim').tieu_de, h.ds.get('banhai').tieu_de, h.ds.get('banhai').tieu_de_cu], ['Đại chiến ở Sa Pa', 'Đại chiến ở Sa Pa', `${YC.prompt} (1080p) (sửa: gầm to)`]);
+});
+
+test('gửi gần nghìn mã phim một lần; tên có emoji vẫn tải được; dữ liệu sai kiểu không gây lỗi 500', async () => {
+  const a = await tao(); await toi(a, 'xong'); assert.equal(a.length, 20); const nhieu = Array(3000).fill(a);
+  assert.equal((await goi('/api/thu-vien/bo', { ids: nhieu })).ma, 200); assert.equal((await goi('/api/thu-vien/khoi-phuc', { ids: nhieu })).ma, 200); assert.equal((await goi('/api/thu-vien/sao', { ids: Array(20001).fill(a), sao: true })).ma, 400);
+  for (const ten of [`${'a'.repeat(99)}😀 đuôi`, `a${'😀'.repeat(60)}`, 'a\ud83d', '\ude00b']) { await lam(a, 'doi-ten', { ten }, 200); assert.equal((await goi(`/api/viec/${a}/tai`)).ma, 200, ten); }
+  for (const [u, t] of [['thu-vien/sao', null], ['thu-vien/bo', { ids: [{ toString: 1 }] }], [`viec/${a}/dat-bia`, null], [`viec/${a}/doi-ten`, null], [`viec/${a}/doi-ten`, { ten: { toString: 1 } }], [`viec/${a}/sua`, { yeu_cau: { toString: 1 } }], ['thu-vien/ghep', { ids: [a, a], chuyen: 'mo', ten: { toString: 1 } }]]) assert.ok((await goi(`/api/${u}`, t)).ma < 500, `${u} ${JSON.stringify(t)}`);
 });
 
 test('sửa một đoạn: kiểm khoảng, lời nhắc, đổi độ dài, mặc định là nháp', async () => {
@@ -98,6 +123,8 @@ test('mất tệp: vẽ lại không gọi Claude, kể cả khi cảnh lỗi; d
   truncateSync(srv.hang.d(a, 'phim.mp4')); assert.ok((await goi('/api/thu-vien')).j.mat_tep.includes(a), 'tệp rỗng cũng là mất'); rmSync(srv.hang.d(a, 'phim.mp4')); assert.ok((await goi('/api/thu-vien')).j.mat_tep.includes(a));
   const n = claudeGoi(); await lam(a, 've-lai', {}, 200); await toi(a, 'xong'); assert.ok(existsSync(srv.hang.d(a, 'phim.mp4'))); assert.ok(!(await goi('/api/thu-vien')).j.mat_tep.includes(a));
   rmSync(srv.hang.d(a, 'phim.mp4')); writeFileSync(srv.hang.d(a, 'canh.py'), '# LOI\n'); await lam(a, 've-lai', {}, 200); assert.equal((await toi(a, 'loi', 'xong')).trang_thai, 'loi'); assert.equal(claudeGoi(), n);
+  writeFileSync(srv.hang.d(a, 'canh.py'), '# LOI cảnh gốc\n'); await lam(a, 'lam-lai', {}, 200); await toi(a, 'xong'); assert.equal(readFileSync(srv.hang.d(a, 'canh_goc.py'), 'utf8'), '# LOI cảnh gốc\n', 'làm lại thì Claude được sửa, cảnh gốc vẫn còn bản lưu');
+  writeFileSync(srv.hang.d(a, 'bia.png'), 'bìa tự chọn'); viec(a).bia_luc = 1; rmSync(srv.hang.d(a, 'phim.mp4')); await lam(a, 've-lai', {}, 200); await toi(a, 'xong'); assert.equal(readFileSync(srv.hang.d(a, 'bia.png'), 'utf8'), 'bìa tự chọn');
   const b = await tao(); await toi(b, 'xong'); rmSync(srv.hang.d(b, 'phim.mp4')); rmSync(srv.hang.d(b, 'canh.py')); assert.match((await goi(`/api/viec/${b}/ve-lai`, {})).j.loi, /cảnh/);
   await lam(b, 'mo-thu-muc', {}, 200); assert.deepEqual(daMo, [srv.hang.d(b)]); assert.equal((await goi('/api/viec/khongcophim/mo-thu-muc', {})).ma, 404); assert.equal((await goi('/api/viec/..%2f../mo-thu-muc', {})).ma, 404); assert.equal(daMo.length, 1);
   const { id: c } = await lam(a, 'sua', { yeu_cau: 'x' }); await toi(c, 'xong'); await goi('/api/thu-vien/sao', { ids: [c], sao: true }); assert.ok(viec(a).sao && viec(c).sao); await goi('/api/thu-vien/sao', { ids: [a], sao: false }); assert.ok(!viec(a).sao && !doc(srv.hang, c).sao);
@@ -121,6 +148,7 @@ test('ghép phim: đúng thứ tự, đúng số khung, phim câm có rãnh im, 
   const mau = ([r, g, b]) => (r > 200 ? 'đỏ' : g > 200 ? 'lục' : b > 200 ? 'lam' : 'tối');
   const [v, x] = await ghep(['gheph3', 'gheph2', 'gheph1'], 'thang'); assert.equal(v.dai, 7); assert.equal(v.khung, 168); assert.equal(x.khung.length, 168);
   assert.deepEqual([0, 71, 72, 119, 120, 167].map((i) => mau(x.khung[i])), ['lam', 'lam', 'lục', 'lục', 'đỏ', 'đỏ']);
+  assert.match((await hoi(timFfmpeg(), ['-hide_banner', '-nostdin', '-i', srv.hang.d(v.id, 'phim.mp4')])).ra, /Video: h264.*yuv420p\(tv, bt709[,)].*24 fps/, 'đủ thẻ màu, 24 hình một giây');
   assert.ok(Math.abs(x.giayTieng - 7) < .1, `tiếng dài ${x.giayTieng}`); assert.ok(x.am.slice(0, 5).every((m) => m > 1000) && x.am.slice(7, 9).every((m) => m < 50) && x.am[10] > 1000 && x.am[13] < 50, x.am.join());
   const [, y] = await ghep(['gheph1', 'gheph2', 'gheph1'], 'mo'); assert.equal(y.khung.length, 144); assert.deepEqual([0, 24, 47, 48, 72, 95, 96, 143].map((i) => mau(y.khung[i])), ['đỏ', 'đỏ', 'tối', 'tối', 'lục', 'tối', 'tối', 'đỏ'], 'mờ ở chỗ nối, đầu và cuối tập giữ nguyên');
   const [, z] = await ghep([v.id, 'gheph2'], 'thang'); assert.equal(z.khung.length, 216, 'ghép tiếp một tập đã ghép');

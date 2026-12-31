@@ -8,7 +8,7 @@ import { APP, DU_AN, PHIM3D, coNhanh, envClaude, envDung, kieuVe, mayVe, pythonM
 import { chuanBiCanh } from './canh_nhanh.mjs';
 import { laHetDia, veNhanh } from './ve_nhanh.mjs';
 import { CHAT_LUONG, SaiYeuCau, chonModel, docModel, docSua, docTen, docYeuCau, loiNhac, monNhacTen, tieuDe } from './kho.mjs';
-import { banMoi, caNhom, docDoan, ghepPhim, nhomCua, suyBan } from './thu_vien.mjs';
+import { banMoi, caNhom, docDoan, ghepPhim, nhomCua, suyBan, traBia } from './thu_vien.mjs';
 
 export const MA = /^[a-z0-9]{6,40}$/;
 const DANG = new Set(['claude', 'render']);
@@ -41,7 +41,7 @@ export class HangDoi {
         this.ds.set(id, v);
       } catch { /* thư mục lạ hoặc hỏng: bỏ qua, không xóa */ }
     }
-    suyBan(this);
+    try { suyBan(this); } catch (e) { console.error('Không suy được số bản:', e); }
   }
 
   d(id, ...ten) { return path.join(this.goc, id, ...ten); }
@@ -51,7 +51,7 @@ export class HangDoi {
     writeFileSync(`${f}.tam`, JSON.stringify(v, null, 1)); renameSync(`${f}.tam`, f);
   }
 
-  lay(id) { const v = MA.test(id) && this.ds.get(id); if (!v) throw Object.assign(new SaiYeuCau('Không tìm thấy phim này.'), { ma: 404 }); return v; }
+  lay(id) { const v = typeof id === 'string' && MA.test(id) && this.ds.get(id); if (!v) throw Object.assign(new SaiYeuCau('Không tìm thấy phim này.'), { ma: 404 }); return v; }
 
   danhSach() {
     const cho = [...this.ds.values()].filter((v) => v.trang_thai === 'cho').sort((a, b) => a.xep_luc - b.xep_luc).map((v) => v.id);
@@ -105,7 +105,9 @@ export class HangDoi {
     const v = this.lay(id);
     if (v.xoa_luc) throw new SaiYeuCau('Phim đang ở Thùng rác. Khôi phục rồi làm tiếp.');
     if (!['loi', 'huy', 'gian_doan'].includes(v.trang_thai)) throw new SaiYeuCau('Phim này không cần làm lại.');
-    Object.assign(v, { trang_thai: 'cho', buoc: 'Đang chờ tới lượt', xep_luc: Date.now(), loi: undefined, con_lai: undefined, ve_lai: undefined });
+    // Vẽ lại mà cảnh lỗi thì lần này Claude được sửa cảnh: giữ một bản cảnh gốc. Dừng dở thì vẫn chỉ vẽ lại.
+    const suaCanh = v.ve_lai && v.trang_thai === 'loi'; if (suaCanh && existsSync(this.d(id, 'canh.py'))) copyFileSync(this.d(id, 'canh.py'), this.d(id, 'canh_goc.py'));
+    Object.assign(v, { trang_thai: 'cho', buoc: 'Đang chờ tới lượt', xep_luc: Date.now(), loi: undefined, con_lai: undefined, ve_lai: suaCanh ? undefined : v.ve_lai });
     this.luu(v); this.keTiep(); return v;
   }
 
@@ -138,7 +140,7 @@ export class HangDoi {
     if (!v) return;
     const lan = this.dang = { v, huy: false, t: null };
     this.lam(v, lan).then(
-      () => Object.assign(v, { trang_thai: 'xong', buoc: 'Xong', xong_luc: Date.now(), con_lai: undefined }),
+      () => traBia(this, v) ?? Object.assign(v, { ve_lai: undefined, trang_thai: 'xong', buoc: 'Xong', xong_luc: Date.now(), con_lai: undefined }),
       (e) => {
         if (this.tatHan) Object.assign(v, { trang_thai: 'gian_doan', buoc: 'App đã tắt khi đang làm. Bấm Làm tiếp để chạy tiếp từ chỗ dở.' });
         else if (lan.huy) Object.assign(v, { trang_thai: 'huy', buoc: 'Đã hủy' });

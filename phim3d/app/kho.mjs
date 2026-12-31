@@ -61,7 +61,7 @@ export const NHIEU_NHAT = 4;
 const tenCua = (m, v) => (v?.rieng?.[m] ?? THU[m] ?? XE[m] ?? RIENG.get(m)).ten;
 
 export class SaiYeuCau extends Error {}
-const chu = (s, dai) => String(s ?? '').normalize('NFC').replace(/[\u0000-\u0008\u000b-\u001f\u007f]/g, ' ').trim().slice(0, dai);
+const chu = (s, dai) => String(['string', 'number'].includes(typeof s) ? s : '').toWellFormed().normalize('NFC').replace(/[\u0000-\u0008\u000b-\u001f\u007f]/g, ' ').trim().slice(0, dai).replace(/[\ud800-\udbff]$/, '');
 
 /** Chỉ nhận WAV PCM 16-bit vì noi_theo_tieng() đọc đúng loại đó. */
 export function laWav16(b) {

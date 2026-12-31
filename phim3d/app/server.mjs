@@ -81,9 +81,10 @@ export function taoServer({ hang = new HangDoi(), xuong = new Xuong(), xemMoiTru
       if (req.method !== 'POST') return json({ loi: 'Không hỗ trợ' }, 405);
       // Bắt buộc JSON: trang web khác không gửi được loại này nếu app không cho phép.
       if (!/^application\/json\b/.test(req.headers['content-type'] ?? '')) return json({ loi: 'Cần JSON' }, 415);
-      const max = url === '/api/viec' ? 40e6 : 20e3, khuc = []; let n = 0;
-      for await (const c of req) { if ((n += c.length) > max) { json({ loi: 'Tệp giọng nói quá lớn' }, 413); return void req.destroy(); } khuc.push(c); }
+      const max = url === '/api/viec' ? 40e6 : url.startsWith('/api/thu-vien/') ? 1e6 : 20e3, khuc = []; let n = 0;
+      for await (const c of req) { if ((n += c.length) > max) { json({ loi: url === '/api/viec' ? 'Tệp giọng nói quá lớn' : 'Gửi quá nhiều dữ liệu một lần' }, 413); return void req.destroy(); } khuc.push(c); }
       let d; try { d = JSON.parse(Buffer.concat(khuc).toString('utf8') || '{}'); } catch { return json({ loi: 'JSON không hợp lệ' }, 400); }
+      if (d === null || typeof d !== 'object') return json({ loi: 'JSON không hợp lệ' }, 400);
       if (url === '/api/viec') return json({ id: hang.tao(d).id }, 201);
       if ((m = /^\/api\/tu-tao\/(xem|goi-y|luu)$/.exec(url))) {
         const a = new AbortController(); res.on('close', () => a.abort()); // đóng trang thì dừng luôn việc đang chạy

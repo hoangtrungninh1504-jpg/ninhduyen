@@ -20,7 +20,7 @@ async function goi(duong, than, tinHieu) {
   return d;
 }
 let henBao;
-const bao = (s) => { $('#bao').textContent = s; clearTimeout(henBao); henBao = setTimeout(() => { $('#bao').textContent = ''; }, 5000); };
+const bao = (s) => { ($$('dialog[open]').at(-1) ?? document.body).append($('#bao')); $('#bao').textContent = s; clearTimeout(henBao); henBao = setTimeout(() => { $('#bao').textContent = ''; }, 5000); };
 const lam = async (f) => { try { await f(); } catch (e) { bao(e.message); } finally { capNhat(); } };
 
 let KHO = null, TT = { viec: [], moi_truong: null };
@@ -268,7 +268,7 @@ function moSua(x, goc) {
 function hop(tieuDe, than, dong, chay, lop = 'chinh') {
   const h = $('#hop'), loi = el('p', { class: 'loi', role: 'alert', hidden: true }), g = el('button', { class: `nut ${lop}`, value: 'ok' }, dong);
   $('#hop-form').replaceChildren(el('h2', { id: 'hop-ten' }, tieuDe), ...[than].flat(), loi, el('div', { class: 'cuoi-hop' }, nut('Thôi', () => h.close()), g));
-  $('#hop-form').onsubmit = async (e) => { e.preventDefault(); g.disabled = true; try { const sau = await chay(); h.close(); if (typeof sau === 'function') sau(); } catch (x) { loi.textContent = x.message; loi.hidden = false; } finally { g.disabled = false; capNhat(); } };
+  $('#hop-form').onsubmit = async (e) => { e.preventDefault(); g.disabled = true; try { const sau = await chay(); h.close(); if (typeof sau === 'function') sau(); } catch (x) { loi.textContent = x.message; loi.hidden = false; } finally { g.disabled = false; if (h.open && !loi.hidden) ($('textarea,input[type=text]', h) ?? g).focus(); capNhat(); } };
   h.showModal(); $('textarea,input', h)?.focus();
 }
 
