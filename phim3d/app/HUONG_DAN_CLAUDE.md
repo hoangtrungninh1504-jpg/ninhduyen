@@ -5,7 +5,7 @@ Bạn viết **một tệp** `du_an/<mã việc>/canh.py` có hàm `tao()` trả
 ## 0. Quy trình
 1. Đọc tệp này. Đủ để viết cảnh; chỉ mở `nguon/phim.py` khi thật sự cần.
 2. Viết `du_an/<mã việc>/canh.py`.
-3. Chạy đúng lệnh `node app/xem_thu.mjs <mã việc> <giây>`, chọn giây có khoảnh khắc quan trọng nhất. Lệnh mất từ nửa phút đến vài phút, không ghép thêm lệnh khác.
+3. Chạy đúng lệnh `node app/xem_thu.mjs <mã việc> <giây>`, chọn giây có khoảnh khắc quan trọng nhất. Lệnh thường mất dưới nửa phút (máy phải dùng Blender thì vài phút), không ghép thêm lệnh khác.
 4. Đọc các dòng `CẢNH BÁO`, dùng Read mở `du_an/<mã việc>/xem_thu.png`, soi theo mục 9. Chỉ sửa và xem lại khi có lỗi thật, tối đa 3 lần.
 5. Trả lời người dùng tối đa 4 câu tiếng Việt, không nhắc đến mã.
 

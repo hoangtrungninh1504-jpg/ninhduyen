@@ -107,10 +107,12 @@ async function sangWav(tep) {
 /* ── Gửi yêu cầu ── */
 const thoiGian = (s) => (s < 60 ? `${Math.max(1, Math.round(s))} giây` : s < 3600 ? `${Math.round(s / 60)} phút` : `${Math.floor(s / 3600)} giờ ${Math.round((s % 3600) / 60)} phút`);
 const veDai = () => {
-  const d = +$('#dai').value, cl = $('[name=chat_luong]:checked').value, nang = (m) => KHO.chat_luong[m].rong * KHO.chat_luong[m].cao * KHO.chat_luong[m].mau,
-    x = TT.viec.find((v) => v.chat_luong === cl && v.giay_khung), y = x ?? TT.viec.find((v) => v.giay_khung && KHO?.chat_luong[v.chat_luong]);
+  // Chỉ so với phim cùng kiểu vẽ: hai máy vẽ chênh nhau hàng chục lần.
+  const mt = TT.moi_truong, nhanh = mt ? mt.kieu_ve !== 'ky' && mt.ve_nhanh !== false : true, cung = TT.viec.filter((v) => v.giay_khung && (v.may === 'NHANH') === nhanh && KHO.chat_luong[v.chat_luong]), them = (v) => v.giay_dung ?? 0;
+  const d = +$('#dai').value, cl = $('[name=chat_luong]:checked').value, nang = (m) => KHO.chat_luong[m].rong * KHO.chat_luong[m].cao * (nhanh ? 1 : KHO.chat_luong[m].mau),
+    x = cung.find((v) => v.chat_luong === cl), y = x ?? cung[0];
   $('#dai-chu').textContent = `${d} giây`;
-  $('#nhac-dai').textContent = `${d * 24} khung hình. ${x ? `Theo phim gần nhất trên máy này, dựng mất khoảng ${thoiGian(d * 24 * x.giay_khung)}.` : y ? `Ước chừng tối đa ${thoiGian(d * 24 * y.giay_khung * Math.max(1, nang(cl) / nang(y.chat_luong)))} trên máy này.` : ''} ${cl === 'nhap' ? 'Bản nháp hình nhỏ để duyệt, ưng rồi xuất 1080p, 2K hoặc 4K từ Thư viện.' : 'Nên làm bản nháp trước, ưng rồi mới xuất độ phân giải này.'}`;
+  $('#nhac-dai').textContent = `${d * 24} khung hình. ${x ? `Theo phim gần nhất trên máy này, dựng mất khoảng ${thoiGian(them(x) + d * 24 * x.giay_khung)}.` : y ? `Ước chừng tối đa ${thoiGian(them(y) + d * 24 * y.giay_khung * Math.max(1, nang(cl) / nang(y.chat_luong)))} trên máy này.` : ''} ${cl === 'nhap' ? 'Bản nháp hình nhỏ để duyệt, ưng rồi xuất 1080p, 2K hoặc 4K từ Thư viện.' : 'Nên làm bản nháp trước, ưng rồi mới xuất độ phân giải này.'}`;
 };
 $('#dai').oninput = veDai; for (const r of $$('[name=chat_luong]')) r.onchange = veDai;
 $('#prompt').onkeydown = (e) => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) $('#form').requestSubmit(); };
@@ -152,7 +154,7 @@ async function xemKichBan(v) {
 const dauHop = (t) => el('div', { class: 'dau-hop' }, el('h2', { id: 'xem-ten' }, t), el('button', { type: 'button', class: 'nut tron', 'aria-label': 'Đóng', onclick: () => $('#hop-xem').close() }, ic('x')));
 const nutPhim = (v) => [el('a', { class: 'nut', href: `/api/viec/${v.id}/tai`, download: '' }, ic('luu'), 'Tải về'), nut('Sửa cảnh này', () => sua(v)), ...Object.entries(KHO.chat_luong).filter(([, c]) => c.cao >= 1080 && c.cao > (KHO.chat_luong[v.chat_luong]?.cao ?? 0)).map(([m, c]) => nut(`Xuất ${c.ten}`, () => banDep(v, m))), nut('Kịch bản', () => xemKichBan(v)), nut('Đổi tên', () => doiTen(v)), nut('Xóa', () => xoa(v), 'xoa')];
 function xemPhim(v) {
-  $('#xem').replaceChildren(dauHop(v.tieu_de), el('video', { src: `/api/viec/${v.id}/phim`, controls: true, autoplay: true, playsinline: true, poster: `/api/viec/${v.id}/bia` }), v.ghi_chu ? el('p', { class: 'doan-chu' }, v.ghi_chu) : '', el('div', { class: 'nut-ds' }, nutPhim(v)));
+  $('#xem').replaceChildren(dauHop(v.tieu_de), el('video', { src: `/api/viec/${v.id}/phim`, controls: true, autoplay: true, playsinline: true, poster: `/api/viec/${v.id}/bia` }), v.ghi_chu ? el('p', { class: 'doan-chu' }, v.ghi_chu) : '', v.nhac_ve || v.giay_lam ? el('p', { class: 'nho' }, v.nhac_ve ?? `Dựng và vẽ trong ${thoiGian(v.giay_lam)} bằng ${v.card ?? 'máy vẽ nhanh'}.`) : '', el('div', { class: 'nut-ds' }, nutPhim(v)));
   $('#hop-xem').showModal();
 }
 
@@ -168,6 +170,7 @@ const viecMoi = (v) => {
     o.append(el('ol', { class: 'chang', style: 'list-style:none;margin:0;padding:0' }, ['Viết cảnh', 'Dựng hình', 'Ghép video'].map((t, i) => el('li', { class: i < n ? 'qua' : i === n ? 'nay' : '', 'aria-current': i === n ? 'step' : null }, t))));
     o.append(el('p', { class: 'buoc' }, v.buoc), thanh(n === 1 && v.khung ? v.khung / v.tong : null, 'Tiến độ'));
     if (n === 1) o.append(el('p', { class: 'so-lieu' }, el('span', {}, el('b', {}, `${v.khung}/${v.tong}`), ' khung hình'), el('span', {}, v.con_lai ? `còn khoảng ${thoiGian(v.con_lai)}` : 'đang đo thời gian')));
+    if (v.trang_thai === 'render' && v.nhac_ve) o.append(el('p', { class: 'nho' }, v.nhac_ve)); else if (n && v.card) o.append(el('p', { class: 'nho' }, `Vẽ bằng ${v.card}`));
     o.append(el('div', { class: 'nut-ds' }, nut('Hủy', () => api('huy'), 'nhe', { disabled: v.buoc === 'Đang dừng' })));
   } else if (v.trang_thai === 'cho') o.append(el('p', { class: 'mo' }, `Đang chờ, thứ ${v.cho_thu} trong hàng`), el('div', { class: 'nut-ds' }, nut('Hủy', () => api('huy'), 'nhe')));
   else o.append(v.trang_thai === 'loi' ? el('p', { class: 'loi' }, v.loi) : el('p', { class: 'mo' }, v.buoc), el('div', { class: 'nut-ds' }, nut(v.trang_thai === 'gian_doan' ? 'Làm tiếp' : 'Làm lại', () => api('lam-lai'), 'nhe chinh'), v.co_canh && nut('Kịch bản', () => xemKichBan(v), 'nhe'), nut('Xóa', () => xoa(v), 'nhe xoa')));
@@ -194,6 +197,7 @@ function veCai() {
   const n = $('#nhac-cai'); n.hidden = !m || m.san; n.textContent = c.chay ? 'Đang cài bộ dựng hình. Xem tiến độ trong Cài đặt.' : `App chưa sẵn sàng, còn thiếu: ${thieu.map((x) => x.ten).join(', ')}. Mở Cài đặt.`;
   $('#tong-cai').textContent = !m ? 'Đang kiểm tra máy…' : m.loi ?? (c.chay ? 'Đang cài. Bạn có thể để cửa sổ này mở và làm việc khác.' : m.san ? 'Máy đã sẵn sàng làm phim.' : tu ? 'Bấm Cài đặt, app sẽ tự tải những phần còn thiếu.' : 'Còn mục phải tự làm theo hướng dẫn bên dưới.');
   $('#cai').hidden = !tu && !c.chay; $('#cai').disabled = c.chay; $('#cai').textContent = c.chay ? 'Đang cài' : 'Cài đặt'; $('#kiem').disabled = c.chay || TT.dang_kiem; $('#kiem').textContent = TT.dang_kiem ? 'Đang kiểm tra' : 'Kiểm tra lại';
+  if (m?.kieu_ve && !$('#kieu-ve').contains(document.activeElement)) $(`[name=kieu_ve][value=${m.kieu_ve}]`).checked = true;
   const t = c.tien_do;
   $('#cai-tien-do').replaceChildren(...(c.chay && t ? [el('p', { class: 'buoc' }, t.phan ? `${t.buoc}: ${Math.round(t.phan * 100)}%` : t.buoc), thanh(t.phan ?? null, t.buoc), t.chu ? el('p', { class: 'nho' }, t.chu) : ''] : c.loi ? [el('p', { class: 'loi doan-chu' }, c.loi)] : []));
   $('#muc').replaceChildren(...(m?.muc ?? []).map((x) => el('li', {}, el('span', { class: `dau-muc${x.tot ? ' tot' : ''}` }, ic(x.tot ? 'dung' : 'than')), el('div', { class: 'than' }, el('b', {}, x.ten, el('span', { class: 'an' }, x.tot ? ', đã xong' : ', cần làm')), el('p', { class: 'mo' }, x.chu),
@@ -217,5 +221,6 @@ async function capNhat() {
     truoc = new Map(m.viec.map((v) => [v.id, v.trang_thai])); TT = m; $('#mat-ket-noi').hidden = true; ve();
   } catch (e) { if (/đã dừng/.test(e.message)) $('#mat-ket-noi').hidden = false; else console.error(e); } finally { dangHoi = false; }
 }
+for (const r of $$('[name=kieu_ve]')) r.onchange = () => lam(async () => { await goi('/api/kieu-ve', { kieu: r.value }); bao(r.value === 'ky' ? 'Phim sau sẽ vẽ kiểu Tả kỹ, lâu hơn nhiều.' : 'Phim sau sẽ dùng máy vẽ nhanh.'); });
 $('#cai').onclick = () => lam(() => goi('/api/cai-dat', {})); $('#kiem').onclick = () => lam(() => goi('/api/kiem-tra', {}));
 (async () => { try { KHO = await goi('/api/kho'); } catch (e) { $('#mat-ket-noi').hidden = false; return; } $('#dai').min = KHO.dai.min; $('#dai').max = KHO.dai.max; veKho(); veChon(); await capNhat(); setInterval(capNhat, 1000); })();

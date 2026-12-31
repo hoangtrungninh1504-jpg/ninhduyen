@@ -4,7 +4,9 @@ import { copyFileSync, existsSync, mkdirSync, openSync, readSync, closeSync, fst
 import path from 'node:path';
 import { chay, hoi } from './tien_trinh.mjs';
 import { docSuKien, giaiThichLoi, thamSoClaude, timClaude } from './claude.mjs';
-import { APP, DU_AN, PHIM3D, envClaude, envDung, mayVe, pythonMoiTruong } from './moi_truong.mjs';
+import { APP, DU_AN, PHIM3D, coNhanh, envClaude, envDung, kieuVe, mayVe, pythonMoiTruong, thieuNhanh, thuMayVe, timFfmpeg } from './moi_truong.mjs';
+import { chuanBiCanh } from './canh_nhanh.mjs';
+import { laHetDia, veNhanh } from './ve_nhanh.mjs';
 import { CHAT_LUONG, SaiYeuCau, docSua, docTen, docYeuCau, loiNhac, tieuDe } from './kho.mjs';
 
 export const MA = /^[a-z0-9]{6,40}$/;
@@ -196,8 +198,56 @@ export class HangDoi {
 
   dauVanTay(f) { try { return createHash('sha256').update(readFileSync(f)).digest('hex'); } catch { return null; } }
 
+  /** Máy vẽ nhanh trước; không chạy được thì nói rõ lý do rồi dựng bằng Blender. Lỗi nằm trong cảnh thì để Claude sửa. */
   async render(v, lan) {
     const q = process.env.NTV_DO_PHAN_GIAI?.split('x').map(Number) ?? [CHAT_LUONG[v.chat_luong].rong, CHAT_LUONG[v.chat_luong].cao, CHAT_LUONG[v.chat_luong].mau];
+    v.nhac_ve = undefined; v.card = undefined; v.giay_dung = undefined;
+    if (coNhanh()) {
+      try { return await this.renderNhanh(v, lan, q); } catch (e) {
+        if (e.taiCanh || lan.huy || this.tatHan) throw e;
+        if (e.hetDia || laHetDia(e.message)) throw e.hetDia ? e : new Error('Ổ đĩa đã đầy nên không làm tiếp được. Dọn bớt chỗ trống rồi bấm Làm lại.');
+        console.error('Máy vẽ nhanh lỗi:', e.message);
+        v.nhac_ve = `Máy vẽ nhanh không chạy được nên app chuyển sang Blender, sẽ lâu hơn nhiều. Lý do: ${e.message.slice(0, 400)}`;
+      }
+    } else if (kieuVe() === 'nhanh') v.nhac_ve = `${thieuNhanh()} nên app dùng Blender, sẽ lâu hơn nhiều.`;
+    if (!mayVe()) { Object.assign(v, { trang_thai: 'render', buoc: 'Đang thử Blender bằng card đồ họa', khung: 0, tong: v.dai * FPS }); await thuMayVe((...ts) => this.chayCho(lan, ...ts)); }
+    return this.renderKy(v, lan, q);
+  }
+
+  async renderNhanh(v, lan, [rong, cao]) {
+    const canh = this.d(v.id, 'canh.py'), tong = Math.round(v.dai * FPS), tam = this.d(v.id, 'phim.mp4'), t0 = Date.now();
+    Object.assign(v, { trang_thai: 'render', buoc: 'Đang dựng nhân vật và bối cảnh', tong, khung: 0, may: 'NHANH', con_lai: undefined });
+    this.luu(v);
+    let tDung = 0; const c = await chuanBiCanh({ canh, dai: v.dai, rong, cao, chayPy: (...ts) => this.chayCho(lan, ...ts), bao: (e) => { if (lan.huy) return; if (e.buoc === 'xuat') v.buoc = 'Đang chuyển cảnh sang máy vẽ nhanh'; else if (e.xuat > 0) v.buoc = `Đang chuyển cảnh sang máy vẽ nhanh, ${Math.round(e.xuat * 100)}%`; } })
+      .catch((e) => { if (!e.taiCanh) e.message = `Không chuyển được cảnh: ${e.message}`; throw e; });
+    if (lan.huy || this.tatHan) throw new Error('Đã hủy');
+    v.buoc = 'Đang mở máy vẽ nhanh'; tDung = Date.now() - t0;
+    const dung = new AbortController(), moc = []; lan.t = { huy: () => dung.abort() };
+    try {
+      const r = await veNhanh({
+        thuMucCanh: c.thuMuc, tepRa: tam, rong, cao, tong, tieng: c.tieng, ffmpeg: timFfmpeg(), tinHieu: dung.signal,
+        baoMay: (m) => { v.card = m.phanMem ? 'bộ xử lý (chưa dùng được card đồ họa)' : m.mayVe; },
+        baoKhung: (n) => {
+          if (lan.huy) return;
+          if (n === 1) { v.giay_dung = Math.round((Date.now() - t0) / 1000); moc.length = 0; } // vẽ lại từ đầu thì đo lại từ đầu
+          v.khung = n; moc.push([Date.now(), n]);
+          const g = moc.length > 1 ? (moc.at(-1)[0] - moc[0][0]) / 1000 / (n - 1) : null;
+          if (g) { v.giay_khung = +g.toFixed(3); v.con_lai = Math.round(g * (tong - n)); }
+          v.buoc = n < tong ? 'Đang vẽ từng khung hình' : 'Đang ghép video';
+        },
+      });
+      Object.assign(v, { giay_lam: Math.round((Date.now() - t0) / 1000), phan_mem: r.phanMem,
+        // số đo từng chặng, để biết chậm ở đâu khi người dùng gửi viec.json
+        do_ve: { dung_canh_s: +(tDung / 1000).toFixed(1), canh_co_san: c.coSan, ve_s: +r.giayVe.toFixed(1), ms_moi_khung: r.soDo.msMoiKhung, cho_card_ms: r.soDo.choCard, doc_ms: r.soDo.docMs, js_ms: r.soDo.cpuMoiKhung, tam_giac: r.soDo.tamGiacTB, tam_giac_bong: r.soDo.tamGiacBongTB, lenh_ve: r.soDo.lenhVe, nap_ms: r.soDo.nap_ms, che_do_nhe: r.soDo.nhe, msaa: r.soDo.msaa, bo_nho_mb: r.soDo.boNhoMB, ma_hoa: r.maHoa, trinh_duyet: r.trinhDuyet } });
+    } finally { lan.t = null; }
+    v.con_lai = undefined; v.buoc = 'Đang ghép video';
+    const bia = this.d(v.id, 'bia.png');
+    const b = await this.chayCho(lan, timFfmpeg(), ['-y', '-nostdin', '-loglevel', 'error', '-ss', String(Math.floor(tong / 2) / FPS), '-i', tam, '-frames:v', '1', '-update', '1', ...(rong > 1280 ? ['-vf', 'scale=1280:-2'] : []), bia], { hanGiay: 60 });
+    if (b.ma !== 0) rmSync(bia, { force: true }); // thiếu bìa thì thư viện dùng ảnh xem thử
+    rmSync(this.d(v.id, 'phim'), { recursive: true, force: true }); rmSync(this.d(v.id, 'khung.txt'), { force: true });
+  }
+
+  async renderKy(v, lan, q) {
     const canh = this.d(v.id, 'canh.py'), kho = this.d(v.id, 'phim'), tong = v.dai * FPS;
     Object.assign(v, { trang_thai: 'render', buoc: 'Đang dựng nhân vật và bối cảnh', tong, khung: 0, may: mayVe() ?? 'CYCLES' });
     this.luu(v);

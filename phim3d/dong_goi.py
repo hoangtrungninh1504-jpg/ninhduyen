@@ -5,9 +5,13 @@
     python dong_goi.py --bo_chay <thư mục> [--ra <tệp .zip>]  gói đầy đủ cho Windows, kèm Node, Python,
                                                             Blender, ffmpeg do gop_bo_chay.py tạo ra
 
+Thêm --dung_san <python có bpy> để dựng sẵn bối cảnh và nhân vật vào .kho_dem/, lần làm phim đầu tiên trên
+máy người dùng khỏi phải dựng lại từ đầu.
+
 Chỉ dùng thư viện chuẩn. Thoát 0 khi gói đạt, 1 khi có lỗi (không để lại gói hỏng).
 """
 import argparse
+import json
 import os
 import posixpath
 import re
@@ -25,9 +29,10 @@ THU_MUC = ["app", "nguon", "anh"]
 BAT_BUOC = [
     BAT, "DOC_TRUOC.txt",
     "app/server.mjs", "app/viec.mjs", "app/claude.mjs", "app/kho.mjs", "app/moi_truong.mjs",
-    "app/tien_trinh.mjs", "app/xem_thu.mjs", "app/chay_canh.py", "app/thu_eevee.py",
+    "app/tien_trinh.mjs", "app/xem_thu.mjs", "app/ve_nhanh.mjs", "app/canh_nhanh.mjs", "app/chay_canh.py", "app/thu_eevee.py",
     "app/HUONG_DAN_CLAUDE.md", "app/chay.sh",
     "app/web/index.html", "app/web/app.js", "app/web/app.css", "app/web/logo.png",
+    "app/web3d/ve.html", "app/web3d/ve.js", "nguon/xuat_nhanh.py",
     "nguon/chung.py", "nguon/thu.py", "nguon/phim.py", "nguon/duong_rung.py",
     "nguon/thanh_pho.py", "nguon/xe_song.py",
     "anh/ho.png", "anh/te.png",
@@ -110,6 +115,25 @@ def gom_bo_chay(bo_chay):
     return lay
 
 
+def dung_kho_dem(goc, tep, python, tam):
+    """Dựng sẵn kho đệm từ đúng mã nguồn sẽ nằm trong gói (khoá của kho băm từ mã đó): {đường dẫn trong gói: tệp thật}."""
+    for rel in tep:
+        if rel.startswith("nguon/"):
+            (tam / rel).parent.mkdir(parents=True, exist_ok=True)
+            (tam / rel).write_bytes(chuan_hoa(rel, (goc / rel).read_bytes()))
+    if not (tam / "nguon/kho_dem.py").is_file():
+        raise LoiDongGoi(["Không có nguon/kho_dem.py để dựng sẵn"])
+    kho = tam / ".kho_dem"
+    kq = subprocess.run([str(python), str(tam / "nguon/kho_dem.py"), "tat_ca"], cwd=tam,
+                        env={**os.environ, "NTV_KHO_DEM": str(kho), "PYTHONUTF8": "1", "PYTHONHASHSEED": "0", "PYTHONDONTWRITEBYTECODE": "1"},
+                        capture_output=True, text=True, encoding="utf-8", errors="replace")
+    lay = {f".kho_dem/{p.name}": p for p in sorted(kho.glob("*.blend"))} if kho.is_dir() else {}
+    if kq.returncode or not lay:
+        raise LoiDongGoi(["Dựng sẵn bối cảnh và nhân vật không thành công: " + " | ".join((kq.stdout + kq.stderr).strip().splitlines()[-6:])])
+    print("\n".join(d for d in kq.stdout.splitlines() if "MB" in d))
+    return lay
+
+
 def bo_chu_png(d):
     """Bỏ phần chữ trong ảnh PNG: Blender ghi vào đó đường dẫn tệp trên máy dựng."""
     if not d.startswith(b"\x89PNG\r\n\x1a\n"):
@@ -149,8 +173,11 @@ def ghi_goi(goc, dich, tep, bo_chay):
             tt.external_attr = (0o100755 if rel.endswith(".sh") else 0o100644) << 16
             tt.compress_type = zipfile.ZIP_DEFLATED
             z.writestr(tt, chuan_hoa(rel, p.read_bytes()))
-        for rel, p in bo_chay.items():  # hơn 1 GB nên chỉ nén nhẹ cho nhanh
-            z.write(p, f"{TEN}/{rel}", zipfile.ZIP_DEFLATED, 9)
+        for rel, p in bo_chay.items():
+            if rel.startswith(".kho_dem/"):  # .blend đã nén sẵn
+                z.write(p, f"{TEN}/{rel}", zipfile.ZIP_STORED)
+            else:
+                z.write(p, f"{TEN}/{rel}", zipfile.ZIP_DEFLATED, 9)
 
 
 def kiem_js(node, tep):
@@ -170,6 +197,14 @@ def kiem_js(node, tep):
     return next((d for d in dong if "Error" in d), dong[0] if dong else "không rõ lỗi")
 
 
+def co_trong_ban_do(z, co, ten):
+    """Trang web3d được gọi thư viện theo tên nếu ve.html chỉ tên đó tới một tệp có trong gói."""
+    m = re.search(r"""<script[^>]*type=["']importmap["'][^>]*>(.*?)</script>""", z.read(f"{TEN}/app/web3d/ve.html").decode("utf-8"), re.S)
+    ban_do = json.loads(m.group(1)).get("imports", {}) if m else {}
+    khop = [(k, v) for k, v in ban_do.items() if ten == k or (k.endswith("/") and ten.startswith(k))]
+    return any(posixpath.normpath(posixpath.join("app/web3d", v.lstrip("/"), ten[len(k):])) in co for k, v in khop)
+
+
 def kiem_goi(dich, bo_chay):
     """Mở lại gói và kiểm từng tệp. Trả về (danh sách lỗi, số liệu)."""
     goi_ngoai = {}
@@ -185,7 +220,7 @@ def kiem_goi(dich, bo_chay):
                 loi.append(f"Tệp nằm ngoài thư mục {TEN}: {tt.filename}")
                 continue
             rel = tt.filename[len(TEN) + 1:]
-            if rel.startswith("bo_chay/"):
+            if rel.startswith(("bo_chay/", ".kho_dem/")):
                 co_chay.add(rel)  # phần mềm của bên khác, chỉ kiểm đủ tệp và tên
                 continue
             co.add(rel)
@@ -218,8 +253,8 @@ def kiem_goi(dich, bo_chay):
             if duoi in DUOI_CHU:
                 for m in MA_BI_MAT.finditer(d):
                     bao("Có mã bí mật", m.start())
-                # Giấy phép phông phải giữ nguyên văn, kể cả thư của tác giả.
-                if tep.name != "OFL.txt":
+                # Giấy phép phải giữ nguyên văn, kể cả thư của tác giả.
+                if tep.name != "OFL.txt" and not tep.name.upper().startswith("LICENSE"):
                     for m in THU_DIEN_TU.finditer(d):
                         if m.group(1).lower() not in DUOI_KHONG_PHAI_THU:
                             bao("Có địa chỉ thư điện tử", m.start())
@@ -262,7 +297,8 @@ def kiem_goi(dich, bo_chay):
                         loi.append(f"{rel} nhập tệp không có: {t}")
                 for m in NHAP_GOI.finditer(d.decode("utf-8", "replace")):
                     if node and not m.group(1).startswith("node:"):
-                        goi_ngoai.setdefault(m.group(1), rel)
+                        if not (rel.startswith("app/web3d/") and co_trong_ban_do(z, co, m.group(1))):
+                            goi_ngoai.setdefault(m.group(1), rel)
     if goi_ngoai:  # gói không kèm node_modules, nên chỉ được nhập mô-đun có sẵn của Node
         kq = subprocess.run([node, "-p", "require('module').builtinModules.join()"],
                             capture_output=True, text=True, encoding="utf-8")
@@ -273,7 +309,7 @@ def kiem_goi(dich, bo_chay):
     return list(dict.fromkeys(loi)), dem
 
 
-def dong_goi(goc, ra, bo_chay=None):
+def dong_goi(goc, ra, bo_chay=None, dung_san=None):
     thieu = [t for t in BAT_BUOC if not (goc / t).is_file()]
     thieu += [f"{t} (tệp rỗng)" for t in BAT_BUOC if (goc / t).is_file() and not (goc / t).stat().st_size]
     if thieu:
@@ -282,7 +318,10 @@ def dong_goi(goc, ra, bo_chay=None):
     chay = gom_bo_chay(bo_chay) if bo_chay else {}
     ra.parent.mkdir(parents=True, exist_ok=True)
     tam = ra.with_name(ra.name + ".part")
+    tam_kho = tempfile.TemporaryDirectory(prefix="ntv_kho_")
     try:
+        if dung_san:
+            chay |= dung_kho_dem(goc, tep, dung_san, Path(tam_kho.name))
         ghi_goi(goc, tam, tep, chay)
         loi, dem = kiem_goi(tam, chay)
         if loi:
@@ -290,6 +329,9 @@ def dong_goi(goc, ra, bo_chay=None):
         os.replace(tam, ra)
     finally:
         tam.unlink(missing_ok=True)
+        tam_kho.cleanup()
+    dem["kho_dem"] = sum(t.startswith(".kho_dem/") for t in chay)
+    dem["bo_chay"] -= dem["kho_dem"]
     return bo, dem
 
 
@@ -300,11 +342,12 @@ def main():
     ts.add_argument("--goc", type=Path, default=Path(__file__).resolve().parent)
     ts.add_argument("--ra", type=Path, help="tệp .zip tạo ra")
     ts.add_argument("--bo_chay", type=Path, help="thư mục bo_chay của Windows, để làm gói đầy đủ")
+    ts.add_argument("--dung_san", type=Path, help="python có bpy, để dựng sẵn bối cảnh và nhân vật vào gói")
     a = ts.parse_args()
     goc = a.goc.resolve()
     ra = (a.ra or goc / (f"{TEN}-day-du.zip" if a.bo_chay else f"{TEN}.zip")).resolve()
     try:
-        bo, dem = dong_goi(goc, ra, a.bo_chay and a.bo_chay.resolve())
+        bo, dem = dong_goi(goc, ra, a.bo_chay and a.bo_chay.resolve(), a.dung_san and a.dung_san.absolute())
     except LoiDongGoi as e:
         print(f"KHÔNG ĐÓNG GÓI ĐƯỢC, có {len(e.cac_loi)} lỗi:", file=sys.stderr)
         for d in e.cac_loi:
@@ -325,6 +368,7 @@ def main():
         print("CẢNH BÁO: máy này không có Node nên chưa kiểm cú pháp JavaScript.")
     print(f"Đạt: {dem['tep']} tệp, đã kiểm {dem['py']} tệp Python và {dem['js']} tệp JavaScript.")
     print(f"Bộ chạy kèm theo: {dem['bo_chay']} tệp." if a.bo_chay else "Gói nhẹ, không kèm bộ chạy.")
+    print(f"Bối cảnh và nhân vật dựng sẵn: {dem['kho_dem']} tệp." if a.dung_san else "Chưa dựng sẵn bối cảnh và nhân vật (thêm --dung_san), lần làm phim đầu sẽ lâu hơn.")
     print(f"Gói: {ra} ({ra.stat().st_size / 1e6:.1f} MB)")
     return 0
 

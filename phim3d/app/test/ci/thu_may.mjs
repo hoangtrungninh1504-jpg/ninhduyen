@@ -1,7 +1,7 @@
-// Thử app thật trên máy CI: node app/test/ci/thu_may.mjs <bpy|khung|phim|eevee|chep|mo> [thư mục]
+// Thử app thật trên máy CI: node app/test/ci/thu_may.mjs <bpy|khung|phim|nhanh|eevee|chep|mo> [thư mục]
 // Mọi đường dẫn tính theo chỗ đặt tệp này, nên chạy từ bản chép ở thư mục khác thì thử đúng bản chép đó.
 import { spawn, spawnSync, execFileSync } from 'node:child_process';
-import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, statSync } from 'node:fs';
+import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs';
 import { cp } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
@@ -33,7 +33,8 @@ const VIEC = {
     if (!existsSync(f) || !laPng(f)) hong('f_0001.png không phải ảnh 320x180 hợp lệ');
     giu(f, 'khung.png');
   },
-  async phim() {   // đúng hàm app dùng khi dựng phim cho người xem
+  async phim() {   // đường lùi bằng Blender, đúng hàm app dùng
+    process.env.NTV_KIEU_VE = 'ky';
     const { HangDoi } = await import('../../viec.mjs');
     const h = new HangDoi(), v = { id: 'thumayci01', dai: DAI, chat_luong: 'nhap' };
     mkdirSync(h.d(v.id), { recursive: true }); copyFileSync(path.join(CI, 'canh_thu.py'), h.d(v.id, 'canh.py'));
@@ -44,6 +45,31 @@ const VIEC = {
     if (!laPng(h.d(v.id, 'bia.png')) || !laMp4(mp4)) hong('ảnh bìa hoặc phim.mp4 không hợp lệ');
     giu(h.d(v.id, 'bia.png'), 'bia.png'); giu(mp4, 'phim.mp4');
     console.log(`Phim ${statSync(mp4).size} byte, ${v.khung} khung, ${v.may}, ${((Date.now() - t0) / 1000).toFixed(1)} giây`);
+  },
+  async nhanh() {   // máy vẽ nhanh thật: trình duyệt của máy (máy CI không có card nên nó vẽ bằng phần mềm), không được lùi về Blender
+    process.env.NTV_KIEU_VE = 'nhanh';
+    const { mayNhanh, thieuNhanh, timFfmpeg } = await import('../../moi_truong.mjs'), { hoi, heThong } = await import('../../tien_trinh.mjs'); if (thieuNhanh()) hong(thieuNhanh());
+    const hoSo = () => readdirSync(tmpdir()).filter((t) => t.startsWith('ntv_ve_')), cu = new Set(hoSo());
+    const may = await mayNhanh({ lai: true }); console.log('Trình duyệt và card:', JSON.stringify(may)); if (may.loi) hong(may.loi);
+    const { HangDoi } = await import('../../viec.mjs'), h = new HangDoi(), dai = 1, tong = dai * 24, v = { id: 'thumayci02', dai, chat_luong: 'nhap' };
+    mkdirSync(h.d(v.id), { recursive: true });
+    const n = 12000, wav = Buffer.alloc(44 + n * 2); wav.write('RIFF', 0); wav.writeUInt32LE(36 + n * 2, 4); wav.write('WAVEfmt ', 8); wav.writeUInt32LE(16, 16); wav.writeUInt16LE(1, 20); wav.writeUInt16LE(1, 22); wav.writeUInt32LE(24000, 24); wav.writeUInt32LE(48000, 28); wav.writeUInt16LE(2, 32); wav.writeUInt16LE(16, 34); wav.write('data', 36); wav.writeUInt32LE(n * 2, 40);
+    for (let i = 0; i < n; i++) wav.writeInt16LE(Math.round(9000 * Math.sin(i * .115)), 44 + i * 2);
+    writeFileSync(h.d(v.id, 'giong_1.wav'), wav);
+    writeFileSync(h.d(v.id, 'canh.py'), readFileSync(path.join(CI, 'canh_thu.py'), 'utf8').replaceAll('.125', String(dai)).replace("    ho.cam_xuc(0, 'cuoi')", "    ho.cam_xuc(0, 'cuoi')\n    ho.noi_theo_tieng(.25, 'giong_1.wav')"));
+    const t0 = Date.now(); try { await h.render(v, {}); } catch (e) { hong(e.stack); }
+    if (v.may !== 'NHANH') hong(v.nhac_ve);
+    const mp4 = h.d(v.id, 'phim.mp4'), bia = h.d(v.id, 'bia.png'); if (v.khung !== tong || !laMp4(mp4) || !laPng(bia)) hong(`phim hoặc ảnh bìa không hợp lệ, ${v.khung}/${tong} khung`);
+    giu(bia, 'nhanh.png'); giu(mp4, 'nhanh.mp4'); console.log(`${v.khung} khung, ${v.card}, ${((Date.now() - t0) / 1000).toFixed(1)} giây`, JSON.stringify(v.do_ve));
+    // Đọc lại phim: đủ khung, có tiếng, hình có sáng tối thật và có chuyển động.
+    const tho = path.join(TAM, 'tho.gray'), r = await hoi(timFfmpeg(), ['-y', '-nostdin', '-loglevel', 'error', '-i', mp4, '-map', '0:v', '-pix_fmt', 'gray', '-f', 'rawvideo', tho, '-map', '0:a', '-f', 'null', '-'], { hanGiay: 60 });
+    if (r.ma !== 0) hong(`không đọc lại được phim: ${r.duoi.join(' ')}`);
+    const b = readFileSync(tho), co = 320 * 180; if (b.length !== co * tong) hong(`phim có ${b.length / co} khung, cần ${tong}`);
+    for (let k = 0; k < tong; k += 6) { let t = 0, t2 = 0; for (let i = k * co; i < (k + 1) * co; i++) { t += b[i]; t2 += b[i] ** 2; } const tb = t / co, lech = Math.sqrt(t2 / co - tb ** 2); console.log(`khung ${k}: sáng ${tb.toFixed(0)}, lệch ${lech.toFixed(0)}`); if (tb < 30 || tb > 235 || lech < 15) hong(`khung ${k} gần như một màu`); }
+    let khac = 0; for (let i = 0; i < co; i++) khac += Math.abs(b[i] - b[(tong - 1) * co + i]); if (khac / co < 2) hong('hình đứng yên');
+    // Không để lại hồ sơ tạm hay trình duyệt chạy ngầm.
+    const sot = hoSo().filter((t) => !cu.has(t)); if (sot.length) hong(`còn sót hồ sơ trình duyệt: ${sot.join(', ')}`);
+    if (WIN) { const c = await hoi(heThong('WindowsPowerShell', 'v1.0', 'powershell.exe'), ['-NoProfile', '-NonInteractive', '-Command', "@(Get-CimInstance Win32_Process | Where-Object { $_.ProcessId -ne $PID -and $_.CommandLine -like '*ntv_ve_*' }).Count"], { hanGiay: 60 }); if (c.ma !== 0 || c.ra.trim() !== '0') hong(`còn tiến trình trình duyệt chạy ngầm: ${c.ra} ${c.duoi.join(' ')}`); }
   },
   async eevee() { console.log('Kiểu dựng app sẽ chọn trên máy này:', await thuMayVe()); },
   async chep() {   // chép như người dùng giải nén vào thư mục có dấu

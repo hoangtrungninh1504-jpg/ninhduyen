@@ -2,6 +2,7 @@
 
     python chay_canh.py xem  <canh.py> <giay xem> <giay phim>        -> xem_thu.png cạnh canh.py
     python chay_canh.py xuat <canh.py> <rong> <cao> <mau> <giay phim> -> phim/f_0001.png..., phim.mp4
+    python chay_canh.py nhanh <canh.py> <rong> <cao> <giay phim> <thu muc> -> canh.json, canh.bin, them.json cho máy vẽ nhanh
 
 Dòng bắt đầu bằng @@NTV là JSON cho app đọc; các dòng khác là nhật ký của Blender.
 """
@@ -54,7 +55,7 @@ def kiem_ma(ma):
     return cay
 
 
-def nap(tep, giay):
+def nap(tep, giay, nhe=False):
     with open(tep, encoding='utf-8') as f:
         ma = f.read()
     kiem_ma(ma)
@@ -62,6 +63,9 @@ def nap(tep, giay):
     os.chdir(os.path.dirname(os.path.abspath(tep)))      # để 'giong_1.wav' trong cảnh trỏ đúng thư mục việc
     bao(buoc='dung')
     import phim
+    if nhe:                       # máy vẽ nhanh tự mọc lông từ số liệu trên lưới da, khỏi sinh hàng trăm nghìn sợi
+        import xuat_nhanh
+        xuat_nhanh.che_do_nhe()
     kg = {'__name__': 'canh', '__file__': tep}
     exec(compile(ma, tep, 'exec'), kg)
     p = kg['tao']()
@@ -121,6 +125,20 @@ def main(a):
         p = nap(tep, giay)
         bao(buoc='render', tong=int(p.giay * 24))
         p.xuat('phim', rong=rong, cao=cao, mau=mau, thu_muc=d)
+        bao(buoc='xong')
+    elif viec == 'nhanh':
+        rong, cao, giay, ra = int(a[2]), int(a[3]), float(a[4]), os.path.abspath(a[5])
+        p = nap(tep, giay, nhe=True)
+        loi_nhac = nhac(p, 595)
+        for s in loi_nhac:
+            print('CẢNH BÁO:', s, flush=True)
+        import xuat_nhanh
+        p.hoan_tat()
+        bao(buoc='xuat')
+        os.makedirs(ra, exist_ok=True)
+        xuat_nhanh.xuat_canh(p, ra, rong, cao, lambda k: bao(xuat=round(float(k), 3)))
+        with open(os.path.join(ra, 'them.json'), 'w', encoding='utf-8') as f:
+            json.dump({'tieng': [[t, os.path.abspath(w)] for t, w in p.tieng], 'nhac': loi_nhac, 'dai_bin': os.path.getsize(os.path.join(ra, 'canh.bin'))}, f, ensure_ascii=False)
         bao(buoc='xong')
     else:
         raise LoiCanh('Lệnh không hợp lệ')

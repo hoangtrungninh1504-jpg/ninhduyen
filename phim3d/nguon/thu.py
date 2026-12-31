@@ -322,6 +322,17 @@ def vl_da(s):
     return m
 
 # ---------- lông ----------
+BO_LONG = False      # True: không sinh sợi lông (máy vẽ nhanh tự vẽ từ độ dài và hướng ghi trên da)
+
+def ghi_long(m, v, t, dai, hat=1):
+    """Ghi độ dài và hướng chải lông lên từng đỉnh của lưới da, cùng công thức với moc_long."""
+    j = t.ravel(); N = np.cross(v[t[:, 1]]-v[t[:, 0]], v[t[:, 2]]-v[t[:, 0]]).repeat(3, 0)
+    N = np.stack([np.bincount(j, N[:, i], len(v)) for i in range(3)], 1); N /= np.maximum(np.linalg.norm(N, axis=1), 1e-12)[:, None]
+    chai = np.stack([.25*np.sign(v[:, 0])+.5*nhieu(v, 6, hat+4), np.ones(len(v)), -.45+.5*nhieu(v, 6, hat+9)], 1)
+    T = chai-N*np.einsum('ij,ij->i', chai, N)[:, None]; T /= np.maximum(np.linalg.norm(T, axis=1), .2)[:, None]
+    m.attributes.new('dai_long', 'FLOAT', 'POINT').data.foreach_set('value', np.asarray(dai, 'f'))
+    m.attributes.new('huong_long', 'FLOAT_VECTOR', 'POINT').data.foreach_set('vector', T.astype('f').ravel())
+
 def moc_long(ten, v, t, mau, chieu_dai, n, vl, col, cha, hat=1):
     r = np.random.RandomState(hat)
     a, b, c = v[t[:, 0]], v[t[:, 1]], v[t[:, 2]]
@@ -467,7 +478,8 @@ def dung_thu(ten, col, mat_do=1.):
             dl = np.where(s.H(v) < -.05, 0, dl)*buoc(.0, .03, abs(abs(v[:, 2]-mz(v))-ho)+.6*(v[:, 1] > bl))
             hm = np.linalg.norm(doi(v)-tam_mat, axis=1); dl = np.where(hm < e['r']*1.16, 0, dl*(.45+.55*buoc(e['r']*1.16, e['r']*1.5, hm)))
             if s.mui: dl = np.where(ell(v, s.mui[0], A(s.mui[1])*1.35) < 0, 0, dl)
-            o = moc_long(T(tn), v, t, k, dl, int(n*mat_do), vl, c, cha); o.location = vt
+            ghi_long((dau if tn == 'long_dau' else hd).data, v, t, dl)
+            if not BO_LONG: o = moc_long(T(tn), v, t, k, dl, int(n*mat_do), vl, c, cha); o.location = vt
     # ria
     if ten == 'ho':
         ds = []; rr = np.random.RandomState(1)

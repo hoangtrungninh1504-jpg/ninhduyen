@@ -656,6 +656,7 @@ class MatBang:
     O = 2.
 
     def __init__(s):
+        s.bang = {}      # bản list của các trường, dùng khi đã tính xong
         x0, x1, y0, y1 = _X.min() - 300, _X.max() + 280, _Y.min() - 220, _Y.max() + 150
         s.x = np.arange(x0 // 2 * 2, x1, s.O); s.y = np.arange(y0 // 2 * 2, y1, s.O); s.x0, s.y0, s.nx, s.ny = float(s.x[0]), float(s.y[0]), len(s.x) - 1.001, len(s.y) - 1.001; s.X, s.Y = np.meshgrid(s.x, s.y); X, Y = s.X, s.Y
         i = np.arange(0, len(_S), 16); px, py, ph, ps = _X[i], _Y[i], _H[i], _S[i]; d2 = np.full(X.shape, 1e12); J = np.zeros(X.shape, 'i')
@@ -706,9 +707,10 @@ class MatBang:
                 d = np.where((mx > 0) & (my > 0), np.hypot(np.maximum(mx, 0), np.maximum(my, 0)), np.maximum(mx, my)); d = np.where(s.ben[sl] == (khu == 'B'), d, 99); T = s.V if l == 'd' else s.NG; T[sl] = np.minimum(T[sl], d); s.duong_phu.append((l, khu, q))
 
     def lay(s, x, y, ten='duong'):
-        if np.ndim(x) == 0:
-            T = getattr(s, ten); fx = min(max((x - s.x0) / s.O, 0), s.nx); fy = min(max((y - s.y0) / s.O, 0), s.ny); i, j = int(fx), int(fy); u, v = fx - i, fy - j
-            return float((T[j, i] * (1 - u) + T[j, i + 1] * u) * (1 - v) + (T[j + 1, i] * (1 - u) + T[j + 1, i + 1] * u) * v)
+        if isinstance(x, (float, int)):      # gọi hàng trăm nghìn lần cho từng điểm: đọc list nhanh hơn mảng nhiều
+            T = s.bang.get(ten) or s.bang.setdefault(ten, getattr(s, ten).tolist())
+            fx = min(max((float(x) - s.x0) / s.O, 0), s.nx); fy = min(max((float(y) - s.y0) / s.O, 0), s.ny); i, j = int(fx), int(fy); u, v = fx - i, fy - j; A, B = T[j], T[j + 1]
+            return (A[i] * (1 - u) + A[i + 1] * u) * (1 - v) + (B[i] * (1 - u) + B[i + 1] * u) * v
         T = getattr(s, ten); fx = np.clip((np.asarray(x) - s.x[0]) / s.O, 0, len(s.x) - 1.001); fy = np.clip((np.asarray(y) - s.y[0]) / s.O, 0, len(s.y) - 1.001); i, j = fx.astype(int), fy.astype(int); u, v = fx - i, fy - j
         return (T[j, i] * (1 - u) + T[j, i + 1] * u) * (1 - v) + (T[j + 1, i] * (1 - u) + T[j + 1, i + 1] * u) * v
 
@@ -719,10 +721,14 @@ class MatBang:
         return T, (np.abs(dx * r[0] + dy * r[1]) < w / 2 - lui) & (np.abs(dx * f[0] + dy * f[1]) < d / 2 - lui)
 
     def trong(s, tam, f, w, d, le=2.4, lui=.55):
-        fx, fy = float(f[0]), float(f[1])
+        fx, fy = float(f[0]), float(f[1]); tam = (float(tam[0]), float(tam[1])); ba = [(s.bang.get(k) or s.bang.setdefault(k, getattr(s, k).tolist()), n) for k, n in (('duong', le), ('bo', 3), ('thanh_pho', 4))]
         for a, b in ((0, 0), (-w / 2, 0), (w / 2, 0), (0, -d), (0, -d / 2), (-w / 2, -d), (w / 2, -d)):
             x, y = tam[0] - a * fy + b * fx, tam[1] + a * fx + b * fy
-            if s.lay(x, y) < le or s.lay(x, y, 'bo') < 3 or s.lay(x, y, 'thanh_pho') < 4: return False
+            # như lay() cho cả ba trường, tính ô một lần
+            gx = min(max((x - s.x0) / s.O, 0), s.nx); gy = min(max((y - s.y0) / s.O, 0), s.ny); i, j = int(gx), int(gy); u, v = gx - i, gy - j
+            for T, nguong in ba:
+                A, B = T[j], T[j + 1]
+                if (A[i] * (1 - u) + A[i + 1] * u) * (1 - v) + (B[i] * (1 - u) + B[i + 1] * u) * v < nguong: return False
         if s.chiem[int(tam[1] - fy * d / 2 - s.y0), int(tam[0] - fx * d / 2 - s.x0)]: return False
         f = np.array(f[:2]); r = np.array([-f[1], f[0]]); a, b = np.meshgrid(np.linspace(-w / 2, w / 2, 4), np.linspace(0, -d, 5)); x = tam[0] + a * r[0] + b * f[0]; y = tam[1] + a * r[1] + b * f[1]
         if s.lay(x, y).min() < le or s.lay(x, y, 'bo').min() < 3 or s.lay(x, y, 'thanh_pho').min() < 4: return False
@@ -866,9 +872,12 @@ def dung(col):
     def mot_nha(p, f, goc, le, cho=None):
         """Thử đặt một căn có mặt tiền giữa tại p, nhìn hướng f. Trả bề rộng nếu đặt được."""
         ds = [kgoc[(tgoc[0] + i) % 5] for i in range(2)] if goc else R.sample([x for x in kho if x[2] not in truoc and x[0].name not in truoc], 5)
+        hong = set()
         for me, w, h in ds:
+            if w in hong: continue       # cùng bề rộng thì cùng chỗ, vừa thử không vừa
             q = cho(w) if cho else p
-            if mb.trong(q, f, w, 14, le):
+            if not mb.trong(q, f, w, 14, le): hong.add(w)
+            else:
                 mb.giu(q, f, w, 14); c_ = R.choice([m for m in TUONG if m not in tmau[-3:]]); tmau.append(c_); truoc.append(h); truoc.append(me.name); del truoc[:-8]; tgoc[0] += bool(goc); dat(me, (q[0], q[1], CAO_VIA), huong_mat(f), c_, (1, 1, R.choice((1, 1, 1.05, .96)))); return w
         return 0
 
@@ -904,7 +913,7 @@ def dung(col):
     p, h = duong(745); khoi_lon(tm[2], p, (-math.sin(h), math.cos(h)), 1.35)
 
     # ── các ô phố
-    khoi = [khoi_nha(100 + i).luoi(f'KhoiPho{i}') for i in range(7)]; n_kh = 0
+    khoi = {}; n_kh = 0          # khối nhà dựng sẵn: chỉ tạo khi có ô phố dùng tới
     for khu, (g0, ex, ey, xs, ys) in mb.luoi_.items():
         for x0, x1 in zip(xs, xs[1:]):
             for y0, y1 in zip(ys, ys[1:]):
@@ -912,7 +921,7 @@ def dung(col):
                 if tp < -20 or bo(*c_)[1] != (khu == 'B') and mb.lay(c_[0], c_[1], 'bo') > 40: continue
                 if khu == 'A':
                     if x1 - x0 < 60 and mb.trong(c_ + ex * 16.5, ex, 65, 33, 2., 0) and mb.lay(c_[0], c_[1], 'tim') > 70:
-                        mb.giu(c_ + ex * 16.5, ex, 65, 33); n_kh += 1; dat(khoi[(n_kh * 3) % 7], (*c_, CAO_VIA), pi * R.randint(0, 1), None, (1, 1, R.uniform(.9, 1.2))); continue
+                        mb.giu(c_ + ex * 16.5, ex, 65, 33); n_kh += 1; j = (n_kh * 3) % 7; khoi[j] = khoi.get(j) or khoi_nha(100 + j).luoi(f'KhoiPho{j}'); dat(khoi[j], (*c_, CAO_VIA), pi * R.randint(0, 1), None, (1, 1, R.uniform(.9, 1.2))); continue
                     for s, x in ((1, x1 - 7), (-1, x0 + 7)):
                         y = y0 + 7
                         while y < y1 - 5:
@@ -928,9 +937,9 @@ def dung(col):
                             if R.random() < .1: continue
                             khoi_lon(tm[R.randrange(6)] if R.random() < .3 else vp[R.randrange(8)], q, f, R.uniform(.7, 1.15), 1.3, 24.)
     # lấp chỗ trống: khối nhà lẻ rồi tới cây
-    for x in np.arange(mb.x[0] + 10, mb.x[-1] - 10, 6.):
-        for y in np.arange(mb.y[0] + 10, mb.y[-1] - 10, 6.):
-            if mb.lay(x, y, 'thanh_pho') < 6 or mb.lay(x, y, 'bo') < 24 or mb.lay(x, y) < 4 or mb.lay(x, y, 'r') < 46: continue
+    xs, ys = np.arange(mb.x[0] + 10, mb.x[-1] - 10, 6.), np.arange(mb.y[0] + 10, mb.y[-1] - 10, 6.); X, Y = np.meshgrid(xs, ys, indexing='ij'); duoc = (mb.lay(X, Y, 'thanh_pho') >= 6) & (mb.lay(X, Y, 'bo') >= 24) & (mb.lay(X, Y) >= 4) & (mb.lay(X, Y, 'r') >= 46)
+    for x, ok in zip(xs, duoc):
+        for y in ys[ok]:
             j, i_ = int(y - mb.y[0]), int(x - mb.x[0])
             if mb.chiem[j - 4:j + 5, i_ - 4:i_ + 5].any(): continue
             gx, gy = mb.lay(x, y, 'gx'), mb.lay(x, y, 'gy'); n = math.hypot(gx, gy)
@@ -990,12 +999,12 @@ def dung(col):
             x, y = via(s, g * 10.4)
             if mb.lay(x, y) > 3.6: dat(dua_ if i % 2 else (hoa1 if i % 4 else ghe_), (x, y, CAO_VIA), duong(s)[1] + (pi if g < 0 else 0) + (pi / 2 if i % 2 == 0 else R.random()), None, .95)
     # đèn tín hiệu ở ngã tư
-    gt = [den_giao_thong(i).luoi(f'DenGT{i}') for i in (0, 2)]
+    gt = den_giao_thong(2).luoi('DenGT2')
     for s in (90, 170):
         for ds, t, r in ((-7.6, -7.3, pi), (7.6, 7.3, 0)):
             x, y = via(s + ds, t); j = 0
             while mb.lay(x, y) < .9 and j < 12: j += 1; x, y = via(s + ds + (.4 * j if ds > 0 else -.4 * j), t)
-            dat(gt[1], (x, y, CAO_VIA), duong(s)[1] + r)
+            dat(gt, (x, y, CAO_VIA), duong(s)[1] + r)
     # hai bên đường phụ: cây và xe đỗ
     for l, khu, q in mb.duong_phu:
         d = q[-1] - q[0]; L = np.linalg.norm(d); d = d / L; n = np.array([-d[1], d[0]]); gan_ = mb.lay(q[10][0], q[10][1], 'tim') < 110

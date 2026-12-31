@@ -1,0 +1,191 @@
+// Máy vẽ nhanh với trình duyệt giả và ffmpeg thật: thứ tự khung, chiều hình, tiếng, lỗi, hủy, và đường lùi về Blender.
+import test, { after } from 'node:test';
+import assert from 'node:assert/strict';
+import http from 'node:http';
+import { spawn } from 'node:child_process';
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, symlinkSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+
+const T = path.dirname(fileURLToPath(import.meta.url)), GOC = mkdtempSync(path.join(tmpdir(), 'ntv nhanh ')), GIA = path.join(T, 'trinh_duyet_gia.mjs');
+const LOG = path.join(GOC, 'trinh_duyet.jsonl'), WEB = path.join(GOC, 'web3d'), CANH = path.join(GOC, 'canh %d {x}');
+Object.assign(process.env, { NTV_DU_AN: path.join(GOC, 'du_an'), NTV_MOI_TRUONG: path.join(GOC, 'mt'), NTV_CLAUDE: path.join(T, 'claude_gia.mjs'), NTV_PYTHON: path.join(T, 've_gia.mjs'), PHIM_MAY_VE: 'CYCLES', NTV_TRINH_DUYET: GIA, NTV_WEB3D: WEB, NTV_GIA_LOG: LOG, NTV_DO_PHAN_GIAI: '32x18x1' });
+delete process.env.NTV_KIEU_VE;
+for (const d of [WEB, CANH]) mkdirSync(d); writeFileSync(path.join(WEB, 've.html'), '<!DOCTYPE html><html><head></head><body></body></html>');
+chmodSync(process.env.NTV_PYTHON, 0o755);
+const V = await import('../ve_nhanh.mjs'), { hoi, doiTen } = await import('../tien_trinh.mjs'), M = await import('../moi_truong.mjs'), { HangDoi } = await import('../viec.mjs'), { khoaCanh, chuanBiCanh } = await import('../canh_nhanh.mjs');
+const coFf = (await hoi('ffmpeg', ['-version'])).ma === 0, can = coFf ? {} : { skip: 'máy không có ffmpeg' };
+const canhJson = (khung) => ({ phien_ban: 1, fps: 24, khung, rong: 1, cao: 1, may: { vi_tri: 0, quat: 0, fov_doc: 0 }, dong: [] });
+writeFileSync(path.join(CANH, 'canh.json'), JSON.stringify(canhJson(48))); writeFileSync(path.join(CANH, 'canh.bin'), Buffer.alloc(64));
+const ve = (them = {}) => V.veNhanh({ thuMucCanh: CANH, tepRa: path.join(GOC, 'ra.mp4'), rong: 64, cao: 36, tong: 48, ...them });
+// Windows không chạy thẳng tệp .mjs giả: tiến trình con cũng cần lớp vỏ của bài thử.
+const VO = process.platform === 'win32' || process.env.NTV_THU_VO ? ['--import', pathToFileURL(path.join(T, 'ci', 'vo_mjs.mjs')).href] : [];
+const gia = async (k, f) => { process.env.NTV_GIA = k; try { return await f(); } finally { delete process.env.NTV_GIA; } };
+const cho = async (f, noi) => { for (let i = 0; i < 400; i++) { if (await f()) return; await new Promise((r) => setTimeout(r, 40)); } throw new Error(`Chờ quá lâu: ${noi}`); };
+const nhatKy = () => readFileSync(LOG, 'utf8').trim().split('\n').map((l) => JSON.parse(l)), song = (pid) => { try { process.kill(pid, 0); return true; } catch { return false; } };
+/** Lần mở cuối: tiến trình đã tắt và hồ sơ tạm đã xóa. */
+const sach = async () => { const x = nhatKy().at(-1), hs = x.ts.find((a) => a.startsWith('--user-data-dir=')).slice(16); assert.ok(x.coHoSo); await cho(() => !song(x.pid), 'trình duyệt tắt'); assert.ok(!existsSync(hs), 'xóa hồ sơ tạm'); assert.ok(!existsSync(path.join(GOC, 'ra_tam.mp4'))); };
+after(() => rmSync(GOC, { recursive: true, force: true }));
+
+test('đủ khung, đúng thứ tự, đúng chiều, có tiếng; trình duyệt tắt và hồ sơ được xóa', can, async () => {
+  const wav = path.join(GOC, 'a.wav'); assert.equal((await hoi('ffmpeg', ['-y', '-loglevel', 'error', '-f', 'lavfi', '-i', 'sine=d=0.5', wav])).ma, 0);
+  const n = [], r = await ve({ tieng: [[.5, wav], [1.2, wav]], baoKhung: (k, t) => n.push([k, t]) });
+  assert.deepEqual([r.mayVe, r.phanMem, r.maHoa], ['AMD Radeon 780M Graphics', false, 'libx264']);
+  assert.deepEqual(n, Array.from({ length: 48 }, (_, i) => [i + 1, 48]));
+  const tho = path.join(GOC, 'tho.rgb'); await hoi('ffmpeg', ['-y', '-loglevel', 'error', '-i', path.join(GOC, 'ra.mp4'), '-pix_fmt', 'rgb24', '-f', 'rawvideo', tho]);
+  const b = readFileSync(tho), co = 64 * 36 * 3; assert.equal(b.length, co * 48);
+  const o = (k, x, y) => [...b.subarray(k * co + (y * 64 + x) * 3, k * co + (y * 64 + x) * 3 + 3)];
+  for (const k of [0, 13, 30, 47]) assert.ok(Math.abs(o(k, 32, 4)[0] - k * 255 / 48) < 12, `khung ${k}: ${o(k, 32, 4)}`);
+  assert.ok(o(9, 32, 4)[1] > 150 && o(9, 32, 32)[2] > 150, 'dòng dưới gửi trước phải nằm dưới');
+  const tt = (await hoi('ffmpeg', ['-i', path.join(GOC, 'ra.mp4')])).duoi.join('\n'); assert.match(tt, /Audio: aac/); assert.match(tt, /bt709/); assert.match(tt, /Duration: 00:00:02\.0/);
+  await sach();
+});
+
+test('chụp một khung ra PNG đúng khung cần', can, async () => {
+  const f = path.join(GOC, 'anh.png'); await ve({ tepRa: f, anhTai: 24 });
+  const b = readFileSync(f); assert.deepEqual([b.readUInt32BE(16), b.readUInt32BE(20)], [64, 36]);
+  const tho = path.join(GOC, 'a.rgb'); await hoi('ffmpeg', ['-y', '-loglevel', 'error', '-i', f, '-pix_fmt', 'rgb24', '-f', 'rawvideo', tho]); assert.ok(Math.abs(readFileSync(tho)[0] - 127.5) < 3);
+});
+
+test('mọi kiểu hỏng đều báo rõ và dọn sạch', can, async () => {
+  for (const [k, re, them] of [['chet', /tự đóng \(mã 7\).*thiếu thư viện/], ['trang_sap', /Trang vẽ bị sập/], ['im', /không mở được trang vẽ/, { hanMoMs: 600 }], ['khong_webgl', /WebGL2/], ['loi_trang', /TypeError: hỏng/], ['ngan', /dài 100 byte/], ['dung_som', /dừng sớm ở khung 4\/48/], ['dung', /đứng ở khung 4\/48/, { hanKhungMs: 700 }]]) {
+    await gia(k, () => assert.rejects(ve(them), re, k)); await sach();
+  }
+  await assert.rejects(ve({ ffmpeg: path.join(GOC, 'khong_co') }), /Ghép video dừng/); await sach();
+  await assert.rejects(ve({ tong: 47 }), /48 khung, phim cần 47/);
+});
+
+test('card bị ngắt hoặc trình duyệt sập giữa phim: mở lại một lần rồi vẽ đủ từ đầu', can, async () => {
+  for (const k of ['mat_card', 'sap']) {
+    process.env.NTV_GIA_CO = path.join(GOC, `co_${k}`); const truoc = nhatKy().length, n = [];
+    const r = await gia(k, () => ve({ baoKhung: (x) => n.push(x) })); assert.equal(r.maHoa, 'libx264'); assert.equal(nhatKy().length, truoc + 2, k);
+    assert.deepEqual(n.slice(-48), Array.from({ length: 48 }, (_, i) => i + 1)); await sach();
+  }
+});
+
+test('độ dài lẻ: đủ khung, tiếng không làm phim dài hay ngắn đi', can, async () => {
+  const wav = path.join(GOC, 'dai.wav'), d = path.join(GOC, 'le'); mkdirSync(d); await hoi('ffmpeg', ['-y', '-loglevel', 'error', '-f', 'lavfi', '-i', 'sine=r=44100:d=9', wav]); writeFileSync(path.join(d, 'canh.bin'), Buffer.alloc(64));
+  for (const tong of [1, 7, 61, 175]) {
+    writeFileSync(path.join(d, 'canh.json'), JSON.stringify(canhJson(tong))); const f = path.join(d, 'x.mp4'); await ve({ thuMucCanh: d, tong, tepRa: f, tieng: [[0, wav], [1 / 3, wav]] });
+    const r = await hoi('ffmpeg', ['-nostdin', '-loglevel', 'error', '-i', f, '-map', '0:v', '-f', 'framecrc', '-']); assert.equal(r.ra.split('\n').filter((l) => /^\d/.test(l)).length, tong);
+  }
+});
+
+test('đổi tên chờ được khi Windows đang giữ tệp; dọn sót không tự giết mình; tham số đo máy', async () => {
+  let k = 0; await doiTen('a', 'b', { doi: () => { if (++k < 4) throw Object.assign(new Error('x'), { code: 'EPERM' }); } }); assert.equal(k, 4);
+  await assert.rejects(doiTen('a', 'b', { doi: () => { k++; throw Object.assign(new Error('x'), { code: 'ENOENT' }); } })); assert.equal(k, 5);
+  const l = V.lenhDonSot('C:\\Users\\Thủy\\AppData\\Local\\Temp\\ntv_ve_aB3dE9'); assert.match(l, /ProcessId -ne \$PID -and .*\*ntv_ve_aB3dE9\*/); assert.equal(V.lenhDonSot("C:\\x\\ntv_ve_a'; rm"), null); assert.equal(V.lenhDonSot('C:\\Users\\a'), null);
+  assert.deepEqual(['msaa=2&kv=0', 'mt=0', '', 'viec=1', 'ao=0&x=1'].map((s) => V.themVe(s)), ['&msaa=2&kv=0', '&mt=0', '', '', '']);
+});
+
+test('hồ sơ tạm của app đã tắt ngang được dọn, của app đang chạy thì giữ', async () => {
+  const g = mkdtempSync(path.join(GOC, 'tam ')), tao = (t, chu) => { const f = path.join(g, t); mkdirSync(f); if (chu) writeFileSync(path.join(f, 'ntv_chu.txt'), String(chu)); return f; };
+  const p = spawn(process.execPath, ['-e', '0']); await new Promise((r) => p.on('close', r));
+  const cu = tao('ntv_ve_aaaaaa', p.pid), dang = tao('ntv_ve_bbbbbb', process.pid), moi = tao('ntv_ve_cccccc'), la = tao('khac_dddddd', p.pid);
+  const ngam = process.platform === 'linux' ? spawn(process.execPath, ['-e', 'setInterval(()=>{},1e3)', '--', `--user-data-dir=${cu}`]) : null, het = ngam && new Promise((r) => ngam.on('close', r)); if (ngam) await new Promise((r) => ngam.on('spawn', r));
+  await V.donHoSoCu(g); await het; assert.deepEqual([cu, dang, moi, la].map((f) => existsSync(f)), [false, true, true, true]);
+});
+
+test('hủy giữa chừng', can, async () => {
+  const ac = new AbortController();
+  await gia('cham', () => assert.rejects(ve({ tinHieu: ac.signal, baoKhung: (n) => { if (n === 6) ac.abort(); } }), (e) => e.huy === true)); await sach();
+});
+
+test('máy chủ riêng chỉ nhận đúng mã, đúng Host, đúng Origin', can, async () => {
+  const truoc = nhatKy().length, ac = new AbortController(), chay = gia('dung', () => ve({ tinHieu: ac.signal }).catch((e) => e));
+  await cho(() => nhatKy().length > truoc, 'mở trình duyệt'); const url = new URL(nhatKy().at(-1).ts.at(-1)), ma = url.searchParams.get('viec');
+  assert.equal(url.hostname, '127.0.0.1'); assert.ok(ma.length >= 32);
+  const goi = (d, headers, method = 'GET') => new Promise((r, h) => http.request({ host: '127.0.0.1', port: url.port, path: d, method, headers }, (s) => { s.resume(); r(s.statusCode); }).on('error', h).end());
+  assert.equal(await goi('/canh.json', {}), 403); assert.equal(await goi('/canh.json', { 'x-viec': 'sai' }), 403); assert.equal(await goi('/canh.json', { 'x-viec': ma }), 200); assert.equal(await goi('/canh.json', { cookie: `a=1; ntv=${ma}` }), 200);
+  assert.equal(await goi('/canh.json', { 'x-viec': ma, host: 'evil.com' }), 403); assert.equal(await goi('/xong', { 'x-viec': ma, origin: 'http://evil.com' }, 'POST'), 403);
+  for (const u of ['/../server.mjs', '/%2e%2e/a', '/..%2f..%2fetc/passwd', '/C:%5Cx', '/.env']) assert.equal(await goi(u, { 'x-viec': ma }), 404, u);
+  ac.abort(); assert.equal((await chay).huy, true);
+  writeFileSync(path.join(GOC, 'ngoai.txt'), 'x'); if (process.platform !== 'win32') { symlinkSync(path.join(GOC, 'ngoai.txt'), path.join(WEB, 'lien.js')); assert.equal(V.tepTrong(WEB, '/lien.js'), null); }
+  assert.equal(path.basename(V.tepTrong(WEB, '/ve.html')), 've.html');
+});
+
+test('tìm trình duyệt, tên card, tham số mở trình duyệt', () => {
+  const co = (...ds) => (f) => ds.includes(f), env = { 'ProgramFiles(x86)': 'C:\\Program Files (x86)', ProgramFiles: 'C:\\Program Files', LOCALAPPDATA: 'C:\\Users\\a\\AppData\\Local' };
+  const ed = 'C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe', ed2 = 'C:\\Program Files\\Microsoft\\Edge\\Application\\msedge.exe', ch = 'C:\\Users\\a\\AppData\\Local\\Google\\Chrome\\Application\\chrome.exe', br = 'C:\\Program Files\\BraveSoftware\\Brave-Browser\\Application\\brave.exe';
+  assert.deepEqual(V.dsTrinhDuyet({ nen: 'win32', env, co: co(ed2, ed, ch, br) }), [ed, ed2, ch, br]);
+  assert.equal(V.timTrinhDuyet({ nen: 'win32', env, co: co(br) }), br); assert.equal(V.timTrinhDuyet({ nen: 'win32', env, co: () => false }), null);
+  assert.equal(V.timTrinhDuyet({ nen: 'linux', env: { PATH: '.:/x', HOME: '/h' }, co: co('/x/google-chrome', '/usr/bin/microsoft-edge', './chromium') }), '/x/google-chrome');
+  assert.deepEqual(V.dsTrinhDuyet({ nen: 'win32', env: { ...env, NTV_TRINH_DUYET: 'D:\\t.exe' }, co: co(ed) }), []);
+  assert.equal(V.tenTrinhDuyet(ed), 'Microsoft Edge');
+  assert.equal(V.tenCard('ANGLE (Intel, Intel(R) Iris(R) Xe Graphics (0x00009A49) Direct3D11 vs_5_0 ps_5_0, D3D11)'), 'Intel(R) Iris(R) Xe Graphics');
+  assert.equal(V.tenCard('ANGLE (NVIDIA, NVIDIA GeForce RTX 4060 (0x2882) Direct3D11 vs_5_0 ps_5_0, D3D11-31.0.15.1)'), 'NVIDIA GeForce RTX 4060'); assert.equal(V.tenCard('ANGLE (AMD, AMD Radeon Graphics (radeonsi, phoenix), OpenGL 4.6)'), 'AMD Radeon Graphics (radeonsi, phoenix)');
+  assert.ok(V.laPhanMem('ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)') && V.laPhanMem('ANGLE (Microsoft, Microsoft Basic Render Driver (0x8C) Direct3D11)') && !V.laPhanMem('AMD Radeon 780M Graphics'));
+  const w = V.thamSoTrinhDuyet({ tep: ed, hoSo: 'C:\\t', url: 'u', nen: 'win32', goc: false }); assert.ok(w.includes('--use-angle=d3d11') && w.includes('--edge-skip-compat-layer-relaunch') && w.includes('--headless=new') && !w.includes('--no-sandbox') && w.at(-1) === 'u');
+  assert.ok(!V.thamSoTrinhDuyet({ tep: '/usr/bin/chromium', hoSo: '/t', url: 'u', nen: 'linux', goc: false }).includes('--no-sandbox'));
+});
+
+test('bộ mã hóa của card chỉ dùng khi thử thật được', can, async () => {
+  assert.equal((await V.chonMaHoa({ ffmpeg: 'ffmpeg', rong: 1920, cao: 1080 }))[1], 'libx264');
+  // ffmpeg giả: "mã hóa" xong nhưng tệp ra là rác, app phải bỏ qua.
+  if (process.platform !== 'win32') {
+    const cham = path.join(GOC, 'ff_cham'), ac = new AbortController(), t0 = Date.now(); writeFileSync(cham, '#!/bin/sh\nexec sleep 20\n', { mode: 0o755 }); setTimeout(() => ac.abort(), 200);
+    await assert.rejects(ve({ ffmpeg: cham, rong: 3840, cao: 2160, tinHieu: ac.signal }), (e) => e.huy === true); assert.ok(Date.now() - t0 < 5000, 'hủy được lúc đang thử bộ mã hóa');
+  }
+  if (process.platform !== 'win32') { const f = path.join(GOC, 'ff_gia'); writeFileSync(f, '#!/bin/sh\nfor a; do t="$a"; done\ncase "$t" in *.mp4) head -c 5000 /dev/zero > "$t";; esac\nexit 0\n'); chmodSync(f, 0o755); assert.equal((await V.chonMaHoa({ ffmpeg: f, rong: 64, cao: 36, nen: 'win32', epThu: true }))[1], 'libx264'); }
+});
+
+/* Cả hàng đợi: cần nguon/xuat_nhanh.py vì app kiểm tệp đó trước khi chọn máy vẽ nhanh. */
+const coXuat = existsSync(path.join(M.PHIM3D, 'nguon', 'xuat_nhanh.py')), hangCan = coFf && coXuat ? {} : { skip: 'thiếu ffmpeg hoặc nguon/xuat_nhanh.py' };
+const viec = (h, id, ma = '# cảnh\n', them = {}) => { const v = { id, dai: 2, chat_luong: 'nhap', trang_thai: 'cho', canh_xong: true, xep_luc: 1, tao_luc: 1, nhan_vat: [], loi_thoai: [], prompt: 'x', boi_canh: 'rung', tieu_de: 'x', ...them }; mkdirSync(h.d(id), { recursive: true }); writeFileSync(h.d(id, 'canh.py'), ma); h.ds.set(id, v); return v; };
+const ketThuc = async (h, v) => { h.keTiep(); await cho(() => ['xong', 'loi', 'huy'].includes(v.trang_thai) && !h.dang, `việc ${v.id}: ${v.buoc}`); return v; };
+const lanDung = (h, id) => { try { return readFileSync(h.d(id, 'nhanh.log'), 'utf8').trim().split('\n').length; } catch { return 0; } };
+
+test('hàng đợi dùng máy vẽ nhanh mặc định, bản đẹp dùng lại cảnh đã dựng', hangCan, async () => {
+  const h = new HangDoi(), v = await ketThuc(h, viec(h, 'nhanh0001'));
+  assert.equal(v.trang_thai, 'xong', v.loi); assert.deepEqual([v.may, v.khung, v.card, v.nhac_ve], ['NHANH', 48, 'AMD Radeon 780M Graphics', undefined]);
+  assert.ok(statSync(h.d(v.id, 'phim.mp4')).size > 1000 && readFileSync(h.d(v.id, 'bia.png')).length > 60); assert.equal(lanDung(h, v.id), 1);
+  const d = await ketThuc(h, viec(h, 'nhanh0002')); assert.equal(d.trang_thai, 'xong'); assert.equal(lanDung(h, d.id), 0, 'cảnh giống nhau không dựng lại');
+  assert.notEqual(khoaCanh(h.d(v.id, 'canh.py'), 2), khoaCanh(h.d(v.id, 'canh.py'), 3));
+  for (let i = 3; i < 8; i++) await ketThuc(h, viec(h, `nhanh000${i}`, `# cảnh ${i}\n`)); assert.ok(readdirSync(path.join(process.env.NTV_MOI_TRUONG, 'canh_nhanh')).length <= 3, 'kho cảnh có giới hạn');
+});
+
+test('máy vẽ nhanh hỏng thì nói lý do và dựng bằng Blender; lỗi trong cảnh thì không lùi', hangCan, async () => {
+  const h = new HangDoi(), v = await gia('khong_webgl', () => ketThuc(h, viec(h, 'lui00001', '# lùi\n')));
+  assert.equal(v.trang_thai, 'xong', v.loi); assert.equal(v.may, 'CYCLES'); assert.match(v.nhac_ve, /chuyển sang Blender.*WebGL2/);
+  await assert.rejects(h.render(viec(h, 'lui00002', '# LOI\n'), { huy: false }), (e) => e.taiCanh === true && /Dòng 3/.test(e.message)); assert.ok(!existsSync(h.d('lui00002', 've.log')));
+  M.datKieuVe('ky'); try { const k = await ketThuc(h, viec(h, 'lui00003')); assert.deepEqual([k.may, k.nhac_ve], ['CYCLES', undefined]); } finally { M.datKieuVe('nhanh'); }
+});
+
+test('ổ đĩa đầy thì báo rõ, không dựng lại bằng Blender', hangCan, async () => {
+  if (process.platform === 'win32') return;
+  const f = path.join(GOC, 'ff_day'); writeFileSync(f, '#!/bin/sh\nhead -c 20000 >/dev/null\necho "Error writing trailer: No space left on device" >&2\nexit 228\n', { mode: 0o755 });
+  const cu = process.env.PHIM_FFMPEG; process.env.PHIM_FFMPEG = f;
+  try { const h = new HangDoi(), v = await ketThuc(h, viec(h, 'diaday01', '# đầy\n')); assert.equal(v.trang_thai, 'loi'); assert.match(v.loi, /Ổ đĩa đã đầy/); assert.ok(!existsSync(h.d(v.id, 've.log'))); } finally { if (cu === undefined) delete process.env.PHIM_FFMPEG; else process.env.PHIM_FFMPEG = cu; }
+});
+
+test('kho cảnh: tệp cụt sau khi mất điện thì dựng lại, hai lượt cùng lúc không phá nhau', hangCan, async () => {
+  const h = new HangDoi(), v = viec(h, 'khocanh1', '# kho\n'), g = { canh: h.d(v.id, 'canh.py'), dai: 2, rong: 640, cao: 360 };
+  const [a, b] = await Promise.all([chuanBiCanh(g), chuanBiCanh(g)]); assert.equal(a.thuMuc, b.thuMuc); assert.ok(existsSync(path.join(a.thuMuc, 'canh.bin')));
+  assert.equal((await chuanBiCanh(g)).coSan, true); writeFileSync(path.join(a.thuMuc, 'canh.json'), ''); assert.equal((await chuanBiCanh(g)).coSan, false); assert.equal((await chuanBiCanh(g)).coSan, true);
+});
+
+test('hủy khi máy vẽ nhanh đang chạy thì không lùi về Blender', hangCan, async () => {
+  const h = new HangDoi(), v = viec(h, 'huy000001', '# hủy\n');
+  await gia('cham', async () => { h.keTiep(); await cho(() => v.khung >= 4, 'vài khung'); h.huy(v.id); await cho(() => v.trang_thai === 'huy', 'hủy'); }); assert.ok(!existsSync(h.d(v.id, 've.log')) && !existsSync(h.d(v.id, 'phim.mp4')));
+});
+
+test('xem thử của Claude dùng máy vẽ nhanh', hangCan, async () => {
+  const h = new HangDoi(), v = viec(h, 'xemthu01', '# xem\n'); h.luu(v);
+  const r = await hoi(process.execPath, [...VO, path.join(T, '..', 'xem_thu.mjs'), v.id, '1.5']); assert.equal(r.ma, 0, r.duoi.join('\n')); assert.match(r.ra, /CẢNH BÁO: thử nhắc/); assert.ok(readFileSync(h.d(v.id, 'xem_thu.png')).length > 100);
+  await hoi(process.execPath, [...VO, path.join(T, '..', 'xem_thu.mjs'), v.id, '0.5']); assert.equal(lanDung(h, v.id), 1, 'xem giây khác không dựng lại');
+  writeFileSync(h.d(v.id, 'canh.py'), '# LOI\n'); const l = await hoi(process.execPath, [...VO, path.join(T, '..', 'xem_thu.mjs'), v.id, '1']); assert.equal(l.ma, 2); assert.match(l.ra, /LỖI: Dòng 3/);
+});
+
+test('Cài đặt cho biết kiểu vẽ và card, không gọi EEVEE là nhanh', hangCan, async () => {
+  const t = await M.mayNhanh({ lai: true }); assert.deepEqual([t.may, t.phan_mem], ['AMD Radeon 780M Graphics', false]);
+  // Trình duyệt đầu hỏng thì thử cái thứ hai, giống lúc vẽ thật.
+  if (process.platform !== 'win32') {
+    const bin = path.join(GOC, 'bin'), cu = { PATH: process.env.PATH, t: process.env.NTV_TRINH_DUYET }; mkdirSync(bin);
+    writeFileSync(path.join(bin, 'chromium'), '#!/bin/sh\nexit 7\n', { mode: 0o755 }); writeFileSync(path.join(bin, 'chromium-browser'), `#!/bin/sh\nexec '${process.execPath}' '${GIA}' "$@"\n`, { mode: 0o755 });
+    delete process.env.NTV_TRINH_DUYET; process.env.PATH = `${bin}:${cu.PATH}`;
+    try { assert.equal((await M.mayNhanh({ lai: true })).may, 'AMD Radeon 780M Graphics'); } finally { process.env.PATH = cu.PATH; process.env.NTV_TRINH_DUYET = cu.t; }
+  }
+  const xem = async () => (await M.kiemTra()).muc.find((m) => m.ma === 'may_ve').chu; assert.match(await xem(), /máy vẽ nhanh.*AMD Radeon 780M/);
+  process.env.PHIM_MAY_VE = 'EEVEE'; M.datKieuVe('ky'); try { const c = await xem(); assert.match(c, /EEVEE.*Rất chậm/); } finally { process.env.PHIM_MAY_VE = 'CYCLES'; M.datKieuVe('nhanh'); }
+});
