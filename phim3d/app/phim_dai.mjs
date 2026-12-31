@@ -37,10 +37,10 @@ export function chiaDai(ds, tong, giu = () => false, it = () => NGAN) {
   if (!du) return r;
   // Phim cover có chương lẻ khung: dồn phần lẻ vào một chương được đổi, còn lại chia từng giây như thường.
   const le = du - Math.trunc(du); if (le) { const i = doi.find((k) => r[k] + le <= CANH_DAI && r[k] + le >= it(k)); if (i === undefined) return null; r[i] += le; du = Math.trunc(du); if (!du) return r; }
-  const cho = doi.reduce((n, i) => n + (du > 0 ? CANH_DAI - r[i] : r[i] - it(i)), 0); if (cho < Math.abs(du)) return null;
+  const cho = doi.reduce((n, i) => n + Math.max(0, Math.trunc((du > 0 ? CANH_DAI - r[i] : r[i] - it(i)) + 1e-6)), 0); if (cho < Math.abs(du)) return null;
   // Chương nào còn nhiều chỗ thì nhận nhiều, rồi rải nốt phần lẻ từng giây.
-  const goc = du; for (const i of doi) { const c = Math.trunc(goc * (goc > 0 ? CANH_DAI - r[i] : r[i] - it(i)) / cho); r[i] += c; du -= c; }
-  for (let k = 0; du; k = (k + 1) % doi.length) { const i = doi[k], b = Math.sign(du); if (r[i] + b <= CANH_DAI && r[i] + b >= it(i)) { r[i] += b; du -= b; } }
+  const goc = du; for (const i of doi) { const c = Math.trunc(goc * Math.max(0, Math.trunc((goc > 0 ? CANH_DAI - r[i] : r[i] - it(i)) + 1e-6)) / cho); r[i] += c; du -= c; }
+  for (let k = 0; du; k = (k + 1) % doi.length) { const i = doi[k], b = Math.sign(du); if (r[i] + b <= CANH_DAI + 1e-6 && r[i] + b >= it(i) - 1e-6) { r[i] += b; du -= b; } }
   return r;
 }
 

@@ -28,7 +28,8 @@ export function layJson(s) {
 }
 
 /* ── So lời: chống chép nguyên ── */
-const tach = (s) => (/[\u3040-\u30ff\u3400-\u9fff]/.test(s) ? [...s.replace(/[^\p{L}\p{N}]/gu, '')] : s.normalize('NFC').toLowerCase().match(/[\p{L}\p{M}\p{N}]+/gu) ?? []);
+const nhoTach = new Map(), tach = (s) => { let x = nhoTach.get(s); if (!x) { if (nhoTach.size > 20000) nhoTach.clear(); nhoTach.set(s, x = tachThat(s)); } return x; };
+const tachThat = (s) => (/[\u3040-\u30ff\u3400-\u9fff]/.test(s) ? [...s.replace(/[^\p{L}\p{N}]/gu, '')] : s.normalize('NFC').toLowerCase().match(/[\p{L}\p{M}\p{N}]+/gu) ?? []);
 /** 0..1: phần dài nhất của a trùng thứ tự với b. Câu ngắn dưới 3 tiếng (Ơ!, Chào!) là lời thường, không tính là chép. */
 export function giongLoi(a, b) {
   const x = tach(a), y = tach(b); if (x.length < 3 || y.length < 3) return 0;
@@ -40,8 +41,8 @@ export function giongLoi(a, b) {
 function lienNhau(x, y) { let truoc = new Array(y.length + 1).fill(0), to = 0; for (const c of x) { const nay = [0]; for (let j = 1; j <= y.length; j++) { nay.push(c === y[j - 1] ? truoc[j - 1] + 1 : 0); if (nay[j] > to) to = nay[j]; } truoc = nay; } return to; }
 /** Chữ này có chép câu nào của mẫu không: giống gần hết câu, hoặc chứa nguyên một khúc dài của câu đó. goc: [chữ]. */
 export function chepTu(s, goc) {
-  const x = tach(s), han = /[\u3040-\u30ff\u3400-\u9fff]/.test(s) ? 7 : 5;
-  return goc.some((g) => { const y = tach(g); if (!y.length || !x.length) return false; if (giongLoi(s, g) > .6) return true; const r = lienNhau(x, y); return r >= han || (y.length >= 3 && r >= 3 && r / y.length >= .75); });
+  const x = tach(s), co = new Set(x), han = /[\u3040-\u30ff\u3400-\u9fff]/.test(s) ? 7 : 5;
+  return goc.some((g) => { const y = tach(g); if (y.length < 3 || x.length < 3) return false; /* dưới ba tiếng chung thì không thể là chép: bỏ qua ngay cho nhanh, video dài có cả triệu cặp */ let chung = 0; for (const t of y) if (co.has(t) && ++chung >= 3) break; if (chung < 3) return false; if (giongLoi(s, g) > .6) return true; const r = lienNhau(x, y); return r >= han || (y.length >= 3 && r >= 3 && r / y.length >= .75); });
 }
 /** Chữ trên hình ngắn (tên hãng, khẩu hiệu) thì chỉ cần trùng nguyên là chép. */
 export const chepHinh = (s, goc) => { const g = tach(s).join(''); return !!g && (goc.some((y) => tach(y).join('') === g) || chepTu(s, goc)); };
@@ -98,8 +99,8 @@ export function docPhanTich(x, { sl, loi, kho, da = null }) {
   if (!chu(x.tom_tat, 10) || ds.size < sl.cu.length / 2) throw new SaiYeuCau('Claude trả lời chưa đúng mẫu. Bấm Để Claude xem lại.');
   let nay = da?.nay ?? noi[0].ma;
   const cu = sl.cu.map((c) => { const y = ds.get(c.so) ?? {}; nay = mn(y.noi) ?? nay; return { so: c.so, co: chon(y.co, CO, 'trung'), huong: ['trai', 'phai', 'vao', 'ra'].includes(y.huong) ? y.huong : 'khong', may: chu(y.may, 120) || c.ten_may, ke: chu(y.ke, 240), vai: [...new Set(mang(y.vai, 4).map(mv).filter(Boolean))], noi: nay, chu: chu(y.chu, 80) }; });
-  const la = mang(x.loi_ai, 200);
-  return { tom_tat: chu(x.tom_tat, 900), the_loai: chu(x.the_loai, 80), khong_khi: chu(x.khong_khi, 120), kich_ban: mang(x.kich_ban, 12).map(vat).map((k) => ({ tu: +Number(k.tu || 0).toFixed(1), den: +Number(k.den || 0).toFixed(1), y: chu(k.y, 300) })).filter((k) => k.y), cach_dung: chu(x.cach_dung, 700), vai: vai.map(({ cu: _, ...v }) => v), noi: noi.map(({ cu: _, ...v }) => v), cu, loi_ai: loi.map((_, i) => mv(la[i]) ?? null), sua_loi: mang(x.sua_loi, 200).map(vat).map((s) => { const tach = mang(s.tach, 4).map(vat).map((t) => ({ chu: chu(t.chu, 400), nguoi: mv(t.ai) ?? null })).filter((t) => t.chu); return { i: Number(s.so) - 1, chu: tach.length > 1 ? tach.map((t) => t.chu).join(' ') : chu(s.chu, 400), ...(tach.length > 1 ? { tach } : {}) }; }).filter((s) => loi[s.i] && s.chu && (s.tach || s.chu !== loi[s.i].chu) && s.chu.length < loi[s.i].chu.length * 2.5 + 12 && s.chu.length > loi[s.i].chu.length * .35) };
+  const la = mang(x.loi_ai, 2000);
+  return { tom_tat: chu(x.tom_tat, 900), the_loai: chu(x.the_loai, 80), khong_khi: chu(x.khong_khi, 120), kich_ban: mang(x.kich_ban, 12).map(vat).map((k) => ({ tu: +Number(k.tu || 0).toFixed(1), den: +Number(k.den || 0).toFixed(1), y: chu(k.y, 300) })).filter((k) => k.y), cach_dung: chu(x.cach_dung, 700), vai: vai.map(({ cu: _, ...v }) => v), noi: noi.map(({ cu: _, ...v }) => v), cu, loi_ai: loi.map((_, i) => mv(la[i]) ?? null), sua_loi: mang(x.sua_loi, 2000).map(vat).map((s) => { const tach = mang(s.tach, 4).map(vat).map((t) => ({ chu: chu(t.chu, 400), nguoi: mv(t.ai) ?? null })).filter((t) => t.chu); return { i: Number(s.so) - 1, chu: tach.length > 1 ? tach.map((t) => t.chu).join(' ') : chu(s.chu, 400), ...(tach.length > 1 ? { tach } : {}) }; }).filter((s) => loi[s.i] && s.chu && (s.tach || s.chu !== loi[s.i].chu) && s.chu.length < loi[s.i].chu.length * 2.5 + 12 && s.chu.length > loi[s.i].chu.length * .35) };
 }
 
 /* ── Bước 2: viết kịch bản và bảng dựng ── */
@@ -142,10 +143,10 @@ Bối cảnh: ${[...new Set(Object.values(noiBc))].map((m) => `${m} (${kho.boi_c
 ${coXe ? 'Thú ngồi trên xe và xe biết nói: chạy, phanh, nhảy dốc, đổi làn, đổi nét mặt, nói chuyện; không cầm nắm, không đi bộ, không chạy lùi.' : ''}${coDV ? ` Diễn viên có tay chân (${Object.keys(tenNv).filter((m) => laDV(m)).join(', ')}): đi, chạy, nhảy múa, hát, ngồi, vẫy, chỉ, ôm, bắt tay, cầm đồ nhỏ, đủ nét mặt; ở ngoài đường, vỉa hè, bãi cỏ, không vào trong nhà. Mẫu làm động tác gì thì tả lại đúng động tác đó.` : ''} Trong hình chỉ có nhân vật, bối cảnh, chữ lớn, biểu tượng trên đầu và hiệu ứng khói, bụi, tia lửa, pháo giấy: đừng đặt chuyện quanh một món đồ phải nhìn thấy, như lá cờ, chiếc bánh. Người trong mẫu làm việc gì mà xe không làm được thì đổi sang việc tương đương. Cú nào cũng phải thấy ít nhất một nhân vật: cú tả cảnh của mẫu thì cho nhân vật nhỏ trong khung, đang làm việc gì đó đúng chuyện.
 Kiểu máy quay (kieu): ${Object.entries(KIEU).map(([k, t]) => `${k}: ${t}`).join('; ')}
 hai_nguoi, qua_vai, lia_nhanh, doi_net cần hai nhân vật. Cú có người nói thì kiểu phải thấy mặt: day_vao, ngang_mat, cam_tay, gan_xe, nghieng, hai_nguoi.
-Lời thoại viết bằng ${T}, tối đa ${phan ? CAU_CHUONG : CAU_NHIEU} câu, câu ngắn vừa đủ thời gian của nó (${tieng === 'vi' ? 'khoảng 4 tiếng mỗi giây' : 'khoảng 2,5 từ mỗi giây'}), không ai nói chồng, câu cuối xong trước khi hết ${phan ? 'phần này' : 'phim'} 0,5 giây. Mọi thứ khác viết tiếng Việt.
+Lời thoại viết bằng ${T}, tối đa ${phan ? CAU_CHUONG : CAU_NHIEU} câu, câu ngắn vừa đủ thời gian của nó (${tieng === 'vi' ? 'khoảng 4 tiếng mỗi giây' : 'khoảng 2,5 từ mỗi giây'}), không ai nói chồng, câu cuối xong trước khi hết ${phan ? 'phần này' : 'phim'} 0,5 giây. Mọi thứ khác viết tiếng Việt.${phan?.nhac?.length ? `\nNhạc nền chọn một mã: ${phan.nhac.map((n) => `${n.ma} (${n.ten})`).join(', ')}.${phan.nhacTruoc ? ` Phần trước dùng ${phan.nhacTruoc}: giữ nguyên, chỉ đổi khi không khí đổi hẳn.` : ''}` : ''}
 
 Chỉ trả lời đúng một khối JSON:
-{"ten":"tên phim ngắn","tom_tat":"2 đến 3 câu kể ${phan ? 'phần này' : 'phim mới'}",${phan && phan.k === 1 ? `"mach":"mạch cả phim, ${Math.min(12, phan.n)} đến ${Math.min(24, phan.n + 4)} câu, chia đều cho ${phan.n} phần",` : ''}"cu":[{"so":1,${co ? '' : '"tu":0,"den":2,'}"co":"${Object.keys(CO).join('|')}","kieu":"","nv":["mã"],"noi":"mã bối cảnh","huong":"trai|phai|vao|ra|khong","ke":"ai làm gì, nét mặt ra sao","chu":"chữ lớn trên hình nếu cần"}],"loi":[{"tu":0,"den":1,"ai":"mã nhân vật","chu":""}],"am":"nhạc và tiếng động: không khí, chỗ nào cần tiếng gì"}`;
+{"ten":"tên phim ngắn","tom_tat":"2 đến 3 câu kể ${phan ? 'phần này' : 'phim mới'}",${phan && phan.k === 1 ? `"mach":"mạch cả phim, ${Math.min(12, phan.n)} đến ${Math.min(24, phan.n + 4)} câu, chia đều cho ${phan.n} phần",` : ''}${phan ? '"nhac":"mã nhạc nền của phần này",' : ''}"cu":[{"so":1,${co ? '' : '"tu":0,"den":2,'}"co":"${Object.keys(CO).join('|')}","kieu":"","nv":["mã"],"noi":"mã bối cảnh","huong":"trai|phai|vao|ra|khong","ke":"ai làm gì, nét mặt ra sao","chu":"chữ lớn trên hình nếu cần"}],"loi":[{"tu":0,"den":1,"ai":"mã nhân vật","chu":""}],"am":"nhạc và tiếng động: không khí, chỗ nào cần tiếng gì"}`;
 }
 
 /** Đưa câu trả lời của Claude, hoặc bảng người dùng vừa sửa, về một bản dựng chạy được. */
@@ -170,7 +171,7 @@ export function docBanDung(x, { sl, co, dai, them = 0, nv, bc, noiCu }) {
   if (cu.some((c) => c.den - c.tu < 1.5 / FPS)) throw new SaiYeuCau('Có cú máy ngắn hơn hai khung hình. Chọn đoạn khác hoặc bấm Viết lại.');
   const loi = mang(x.loi, 9000).map(vat).map((l) => ({ tu: so3(Math.max(0, Math.min(dai - .2, Number(l.tu) || 0))), den: Number(l.den) || 0, ai: ma.has(l.ai) ? l.ai : nv[0], chu: chu(l.chu, 390), ...(l.goc === true ? { goc: true } : {}) })).filter((l) => l.chu).sort((a, b) => a.tu - b.tu);
   loi.forEach((l, i) => { const sau = loi[i + 1]?.tu ?? dai; l.den = so3(Math.min(Math.max(l.den, l.tu + .3), Math.max(l.tu + .3, sau - .05), dai)); });
-  return { ten: chu(x.ten, 70) || 'Phim cover', tom_tat: chu(x.tom_tat, 2500), ...(x.mach ? { mach: chu(Array.isArray(x.mach) ? x.mach.join(' ') : x.mach, 3000) } : {}), cu, loi, am: chu(x.am, 500), dai };
+  return { ten: chu(x.ten, 70) || 'Phim cover', tom_tat: chu(x.tom_tat, 2500), ...(typeof x.nhac === 'string' && /^\w{1,40}$/.test(x.nhac) ? { nhac_nen: x.nhac } : {}), ...(x.mach ? { mach: chu(Array.isArray(x.mach) ? x.mach.join(' ') : x.mach, 3000) } : {}), cu, loi, am: chu(x.am, 500), dai };
 }
 
 /* ── Bản dựng <-> khuôn kịch bản của trang ── */
@@ -194,9 +195,9 @@ export function vaoKichBan(d, cu, { nv, bc }) {
 }
 
 /** Mỗi phim nhận 12 câu: gộp câu liền nhau của cùng một nhân vật, gần nhau nhất gộp trước. */
-export function gopLoi(loi, nhieu = CAU_NHIEU) {
+export function gopLoi(loi, nhieu = CAU_NHIEU, nhat = true) {
   const ds = loi.map((l) => ({ ...l }));
-  while (ds.length > nhieu) { let k = -1, gan = 1.2; for (let i = 1; i < ds.length; i++) if (ds[i].ai === ds[i - 1].ai && ds[i].tu - ds[i - 1].den < gan && ds[i].chu.length + ds[i - 1].chu.length < 385) { gan = ds[i].tu - ds[i - 1].den; k = i; } if (k < 0) throw new SaiYeuCau(`Đoạn này có ${loi.length} câu thoại, mỗi phim nhận tối đa ${nhieu} câu. Bỏ bớt câu, hoặc chọn đoạn ngắn hơn.`); const [b] = ds.splice(k, 1); ds[k - 1].chu = `${ds[k - 1].chu.replace(/([^.!?…。！？])$/u, '$1.')} ${b.chu}`; ds[k - 1].den = b.den; }
+  while (ds.length > nhieu) { let k = -1, gan = 1.2; for (let i = 1; i < ds.length; i++) if (ds[i].ai === ds[i - 1].ai && ds[i].tu - ds[i - 1].den < gan && ds[i].chu.length + ds[i - 1].chu.length < 385) { gan = ds[i].tu - ds[i - 1].den; k = i; } if (k < 0 && !nhat) break; if (k < 0) throw new SaiYeuCau(`Đoạn này có ${loi.length} câu thoại, mỗi phim nhận tối đa ${nhieu} câu. Bỏ bớt câu, hoặc chọn đoạn ngắn hơn.`); const [b] = ds.splice(k, 1); ds[k - 1].chu = `${ds[k - 1].chu.replace(/([^.!?…。！？])$/u, '$1.')} ${b.chu}`; ds[k - 1].den = b.den; }
   return ds;
 }
 
@@ -230,11 +231,12 @@ BẢNG DỰNG ĐÃ DUYỆT (app lập từ một video mẫu${trongPhimDai ? '; 
 ${cu.join('\n')}
 ${bd.loi.length ? `\nGIỜ CỦA TỪNG CÂU THOẠI (đúng thứ tự ở mục Lời thoại, theo giờ cả phim):\n${bd.loi.map((l, i) => `Câu ${i + 1}: ${tenN(l.ai)} bắt đầu ở giây ${s(l.tu)}, xong trước giây ${s(l.den)}`).join('\n')}\n${coWav ? 'Câu nào có tệp giọng thì dùng noi_theo_tieng đúng giây đó, không gọi thêm noi().' : ''}` : '\nBản dựng này không có lời thoại: đừng thêm câu nói, tiếng nói hay phụ đề nào.'}
 ${nhieu ? `\nPhim có ${doan.length} đoạn: ${doan.map((d, i) => `đoạn ${i + 1} ở ${tenBc(d.noi)} dài ${s(d.den - d.tu)} giây`).join(', ')}. Dùng đúng các số giây này cho Doan, kể cả khi lẻ, và chỗ nối hai đoạn dùng cách vào ghi ở cú mở đoạn sau, không ghi gì thì cắt thẳng. Độ dài đoạn lẻ thì viết phân số cho đúng khung: ${doan.map((d) => `${Math.round((d.den - d.tu) * FPS)}/24`).join(', ')}.` : ''}
-${sl?.nhip && sl.nhip.tin >= .45 && !nhac ? `Nhạc: tự soạn bằng p.tao_am loại 'nhac' với nhip=${Math.round(sl.nhip.nhip)}, hoặc chọn nhạc có sẵn hợp không khí.` : ''}${nhac ? `Nhạc: dùng đúng p.nhac('${nhac}', tu=0, to=.9), không thêm nhạc khác.` : ''} ${bd.am ? `Tiếng: ${bd.am}` : ''}
+${sl?.nhip && sl.nhip.tin >= .45 && !nhac ? `Nhạc: tự soạn bằng p.tao_am loại 'nhac' với nhip=${Math.round(sl.nhip.nhip)}, hoặc chọn nhạc có sẵn hợp không khí.` : ''}${nhac ? `Nhạc: dùng đúng p.nhac('${nhac}', tu=0, to=.9), không thêm nhạc khác.` : ''} ${bd.am ? `${trongPhimDai ? 'Tiếng động (nhạc nền app đã lo, chỉ làm tiếng động)' : 'Tiếng'}: ${bd.am}` : ''}
 ${mauSac ? `Tông màu cả phim: p.mau_sac(0, '${mauSac}').` : ''}${them ? `\n${them}` : ''}`.replace(/\n{3,}/g, '\n\n').trim();
-  if (r.length > (trongPhimDai ? 9000 : 5900) && !gon) return loiKe({ bd, doan, tenNv, sl, tieng, coWav, nhac, tenBc, mauSac, trongPhimDai, them, gon: true });
-  if (r.length > (trongPhimDai ? 9000 : 5900) && them) return loiKe({ bd, doan, tenNv, sl, tieng, coWav, nhac, tenBc, mauSac, trongPhimDai, gon: true }); // thà để Claude tự tả động tác còn hơn không làm được phim
-  if (r.length > (trongPhimDai ? 9000 : 5900)) throw new SaiYeuCau('Bản dựng dài quá sức một phim. Chọn đoạn ngắn hơn, hoặc rút gọn phần kể của từng cú.');
+  const tran = trongPhimDai ? 14000 : 5900; // phim dài: bảng của từng chương đi thẳng vào lời nhắc, không qua ô lời kể nên rộng hơn
+  if (r.length > tran && !gon) return loiKe({ bd, doan, tenNv, sl, tieng, coWav, nhac, tenBc, mauSac, trongPhimDai, them, gon: true });
+  if (r.length > tran && them) return loiKe({ bd, doan, tenNv, sl, tieng, coWav, nhac, tenBc, mauSac, trongPhimDai, gon: true }); // thà để Claude tự tả động tác còn hơn không làm được phim
+  if (r.length > tran && !trongPhimDai) throw new SaiYeuCau('Bản dựng dài quá sức một phim. Chọn đoạn ngắn hơn, hoặc rút gọn phần kể của từng cú.');
   return r;
 }
 
