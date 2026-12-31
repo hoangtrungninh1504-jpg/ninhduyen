@@ -149,12 +149,13 @@ export class HangDoi {
     writeFileSync(this.d(v.id, 'tai_nguyen.json'), JSON.stringify(v.tai_nguyen));
   }
 
-  tao(d) {
-    const { yc, giong } = docYeuCau(this.layGiongCu(d)), dat = d.logo === undefined ? null : docCachDat(d.logo), l = layLogo();
+  /** danY: phim cover dài đã có sẵn dàn ý chia theo chỗ cắt của mẫu; chuanBi: đặt thêm tệp vào thư mục phim trước khi tới lượt. */
+  tao(d, { danY, chuanBi } = {}) {
+    const { yc, giong } = docYeuCau(danY ? d : this.layGiongCu(d), { cover: !!danY }), dat = d.logo === undefined ? null : docCachDat(d.logo), l = layLogo();
     if (d.logo !== undefined && l) nhoCachDat(dat);
     if (dat && l) yc.logo = { ...dat, sang: l.sang };
     if (yc.chat_luong === 'nhap' && this.nhapNet()) yc.nhap_net = true;
-    return this.them({ ...yc, tieu_de: tieuDe(yc.prompt), ...(laDai(yc.dai) ? { chuong: { tong: 0, xong: 0 } } : {}) }, (v) => { this.ghiAm(v); this.ghiTn(v); this.ghiHieuUng(v); if (yc.logo) copyFileSync(tepLogo(), this.d(v.id, 'logo.png')); for (const g of giong) writeFileSync(this.d(v.id, g.tep), g.b); if (yc.rieng) writeFileSync(this.d(v.id, 'tu_tao.json'), JSON.stringify(yc.rieng)); });
+    return this.them({ ...yc, tieu_de: tieuDe(yc.prompt), ...(laDai(yc.dai) ? { chuong: { tong: 0, xong: 0 } } : {}) }, (v) => { this.ghiAm(v); this.ghiTn(v); this.ghiHieuUng(v); if (yc.logo) copyFileSync(tepLogo(), this.d(v.id, 'logo.png')); for (const g of giong) writeFileSync(this.d(v.id, g.tep), g.b); if (yc.rieng) writeFileSync(this.d(v.id, 'tu_tao.json'), JSON.stringify(yc.rieng)); if (danY) writeFileSync(this.d(v.id, 'dan_y.json'), JSON.stringify(danY)); chuanBi?.(v); });
   }
 
   /** Dùng lại lời kể của phim cũ: { tu_phim, tep } thay cho wav thì lấy tệp giọng ngay trong phim đó. */
@@ -226,7 +227,7 @@ export class HangDoi {
   /** Yêu cầu sửa chỉ rõ một chương (từ trang Phân cảnh): { id, chuong, gui, dai }. */
   docSuaDai(v, d) {
     if (d?.chuong === undefined) return null; const c = docDy(this, v.id)?.chuong.find((x) => x.ma === d.chuong); if (!c) throw new SaiYeuCau('Không tìm thấy chương này.');
-    const moi = d.dai_chuong ?? c.dai; if (!Number.isInteger(moi) || moi < 2 || laDai(moi)) throw new SaiYeuCau('Mỗi chương dài từ 2 đến 30 giây.');
+    const moi = d.dai_chuong ?? c.dai; if (moi !== c.dai && (!Number.isInteger(moi) || !Number.isInteger(c.dai) || moi < 2 || laDai(moi))) throw new SaiYeuCau('Mỗi chương dài từ 2 đến 30 giây.');
     return { id: `${v.id}c${String(c.ma).padStart(4, '0')}`, chuong: c.ma, gui: { chuong: c.ma, ...(moi !== c.dai ? { dai_chuong: moi } : {}) }, dai: moi !== c.dai ? { dai: v.dai - c.dai + moi } : {} };
   }
 
