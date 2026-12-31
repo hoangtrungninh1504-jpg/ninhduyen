@@ -1972,7 +1972,12 @@ def nhip_cua(ten, than='nguoi', **nut):
 
 def lay(ten, than=None, so_do=None, **nut):
     """Lấy động tác trong thư viện, hợp với số đo nhân vật. nut: bpm=..., hoặc núm của DI, DI4 cho dáng đi."""
-    sd = do_than(so_do, than); return lam(ten, so_do=sd, **nhip_cua(ten, sd.loai, **nut))
+    sd = do_than(so_do, than); q = nhip_cua(ten, sd.loai, **nut)
+    if q.get('nhip') is THU_VIEN['trồng chuối']['nhip'] and 'dau' in sd.bau:
+        c, b = sd.bau['dau']; dinh = sd.khop['dau'][2] + c[2] + b[2] - sd.khop['vai_T'][2]
+        if .93 * sd.tay < dinh + .02 * sd.cao:                                # tay ngắn hơn đầu: chống bằng đầu, hai tay xoè bên cạnh
+            q['nhip'] = [(t, {k: ('giơ cao, ra 0.4, xoè' if k == 'tay' else v) for k, v in kd.items()} | ({'ap': 1} if 'xoay' in kd and kd['xoay'][0] > 90 else {})) for t, kd in q['nhip']]
+    return lam(ten, so_do=sd, **q)
 
 
 def _lenh(a):
