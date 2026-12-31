@@ -84,28 +84,38 @@ def xem_tep(tep):
     t = re.search(r'Duration: (\d+):(\d+):([\d.]+)', s); f = re.search(r'([\d.]+)(k?) fps', d) or re.search(r'([\d.]+)(k?) tbr', d)
     return dict(loai=loai, luong=int(re.search(r'#0:(\d+)', d)[1]), rong=w, cao=h, xoay=xoay, dai=int(t[1])*3600+int(t[2])*60+float(t[3]) if t else None,
                 fps=float(f[1])*(1000 if f[2] else 1) if f else None, hdr=bool(re.search(r'smpte2084|arib-std-b67', d)), hlg='arib-std-b67' in d,
-                xen=bool(re.search(r'top first|bottom first|top coded|bottom coded', d)), co_tieng='Audio:' in s)
+                xen=bool(re.search(r'top first|bottom first|top coded|bottom coded', d)), co_tieng=bool(re.search(r'Stream #0:\d+[^\n]*?: Audio:', s)))
+
+
+def _hen_giet(c, giay):
+    """Tiến trình con quá giờ thì dừng, phòng tệp hỏng làm ffmpeg đứng im."""
+    t = threading.Timer(giay, c.kill); t.daemon = True; t.start(); return t
 
 
 def nhip_khung(tep, tt):
-    """Giờ của từng khung (không giải mã). Trả về (fps lưới dùng để tính, tốc độ có thay đổi không, giờ khung đầu, giờ hết)."""
-    ff = tim_ffmpeg(); c = subprocess.Popen([ff, '-v', 'error', *dau_vao(tep, tt['loai'])[1:], '-map', f'0:{tt["luong"]}', '-c', 'copy', '-f', 'framecrc', '-'],
-                                          stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, stdin=subprocess.DEVNULL, **_an())
-    tb, p = 0., []
+    """Giờ của từng khung (không giải mã). Trả về (fps lưới dùng để tính, tốc độ có thay đổi không, giờ khung đầu, giờ hết, giờ hết của tiếng)."""
+    ff = tim_ffmpeg(); c = subprocess.Popen([ff, '-v', 'error', *dau_vao(tep, tt['loai'])[1:], '-map', f'0:{tt["luong"]}', '-map', '0:a:0?', '-c', 'copy', '-f', 'framecrc', '-'],
+                                          stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, stdin=subprocess.DEVNULL, **_an()); hen = _hen_giet(c, 900)
+    tb, p, tieng = {}, [], 0
     for l in c.stdout:
-        if l.startswith(b'#tb'): a, b = l.split(b':')[1].split(b'/'); tb = int(a)/int(b)
+        if l.startswith(b'#tb'): k, v = l[3:].split(b':'); a, b = v.split(b'/'); tb[int(k)] = int(a)/int(b)
         elif not l.startswith(b'#'):
             k = l.split(b',')
-            try: p.append(int(k[2]))
+            try:
+                if int(k[0]): tieng = max(tieng, int(k[2]))
+                else: p.append(int(k[2]))
             except (IndexError, ValueError): pass
-    c.wait(); p = np.unique(np.array(p, float))*tb
-    if len(p) < 2: return (tt['fps'] or 25.), True, 0., tt['dai'] or 0.
+    c.stdout.close(); c.wait(); hen.cancel(); tieng *= tb.get(1, 0.); tb = tb.get(0, 0.); so = len(p); p = np.unique(np.array([x for x in p if x > -1 << 60], float))*tb
+    if tt['loai'] == 'avi' and tt['fps'] and so > 1:      # avi không ghi giờ từng khung và luôn đều
+        f = min(CHUAN_FPS, key=lambda x: abs(x-tt['fps'])); f = f if abs(f-tt['fps']) < .005*f else tt['fps']; return (float(f), False, 0., so/f, tieng) if 5 <= f <= TOI_DA_FPS*1.01 else (float(max(5, min(f, TOI_DA_FPS))), True, 0., so/f, tieng)
+    if len(p) < 2: return float(tt['fps'] or 25.), True, 0., float(tt['dai'] or 0.), tieng
     d = np.diff(p); d = d[d > 0]; giua = float(np.median(d))
     deu = np.mean(np.abs(d-giua) < max(.1*giua, 1.6*tb)) > .995 and d.max() < 1.6*giua
     f = (len(p)-1)/(p[-1]-p[0]) if deu else 1/max(1e-3, float(np.percentile(d, 20 if np.mean(np.abs(d-giua) < .1*giua) < .6 else 50)))
-    gan = min(CHUAN_FPS, key=lambda x: abs(x-f)); f = gan if abs(gan-f) < (.0004 if deu and len(p) > 200 else .02)*f else f
+    gan = min(CHUAN_FPS, key=lambda x: abs(x-f)); f = gan if abs(gan-f) < (.5/len(p) if deu else .02)*f else f; het = float(p[-1])+1/f
     if f > TOI_DA_FPS*1.01: deu = False; f = f/math.ceil(f/TOI_DA_FPS/1.01)      # quay chậm 120, 240 hình: tính ở 60 là đủ
-    return max(5., f), not deu, max(0., float(p[0])), float(p[-1])+1/f
+    if f < 5: deu = False; f = 5.      # hình thưa như trình chiếu: trải ra cho đủ khung để đo
+    return float(f), not deu, max(0., float(p[0])), het, tieng
 
 
 def cat_co(w, h, dai, boi):
@@ -245,17 +255,21 @@ class SoLieu:
             f.close(); setattr(s, t, np.memmap(f.name, d, 'r', shape=(s.n, *c)))
         s.do = np.array(s.do); s.P = np.array(s.P)
     def bo(s):
-        for t in s.f:
-            if hasattr(s, t): delattr(s, t)
+        """Buông mọi tệp tạm: Windows không cho xóa tệp còn mở."""
+        for t, (f, *_) in s.f.items():
+            f.close(); m = s.__dict__.pop(t, None)
+            if m is not None and getattr(m, '_mmap', None) is not None:
+                try: m._mmap.close()
+                except BufferError: pass
 
 
-def doc_so_lieu(tep, tam, mau=True, bao_phan=lambda p: None, dem_them=None):
+def doc_so_lieu(tep, tam, mau=True, bao_phan=lambda p: None, dem_them=None, so_lieu=None):
     tt = xem_tep(tep)
     if tt['dai'] and tt['dai'] > TOI_DA_GIAY: raise LoiVideo(f'Video dài {tt["dai"]/3600:.1f} giờ, app nhận tới {TOI_DA_GIAY//3600} giờ. Cắt lấy đoạn cần làm rồi thử lại.')
-    fps, thay, dau, het = nhip_khung(tep, tt)
+    fps, thay, dau, het, het_tieng = nhip_khung(tep, tt)
     if het > TOI_DA_GIAY: raise LoiVideo(f'Video dài hơn {TOI_DA_GIAY//3600} giờ. Cắt lấy đoạn cần làm rồi thử lại.')
     w, h = cat_co(tt['rong'], tt['cao'], DAI, 2*O); cm = cat_co(tt['rong'], tt['cao'], min(MAU_DAI, max(tt['rong'], tt['cao'])), 2); tep_mau = os.path.join(tam, 'mau.mkv') if mau else None
-    d = DocKhung(tep, tt, fps, thay, dau, w, h, tep_mau, cm); cd = ChuyenDong(w//2, h//2); sl = SoLieu(tam); truoc = None; tong = max(1, het*fps); trong_so = np.array([.299, .587, .114], np.float32)
+    d = DocKhung(tep, tt, fps, thay, dau, w, h, tep_mau, cm); cd = ChuyenDong(w//2, h//2); sl = SoLieu(tam) if so_lieu is None else so_lieu; truoc = None; tong = max(1, het*fps); trong_so = np.array([.299, .587, .114], np.float32)
     def tinh(K, k0):      # một khúc khung, k0 là khung ngay trước khúc
         F = K.astype(np.float32); Y = F @ trong_so; T = _gop(F, O); N = _gop(Y, 2); Y0 = Y[:1] if k0 is None else (k0.astype(np.float32) @ trong_so)[None]; Yt = np.concatenate([Y0, Y[:-1]]); Nt = np.concatenate([_gop(Y0, 2), N[:-1]])
         P, r, e = cd.tinh(Nt, N); dx, dy = np.abs(np.diff(Y, axis=2, append=Y[:, :, -1:])), np.abs(np.diff(Y, axis=1, append=Y[:, -1:])); D = _gop(np.abs(Y-Yt), O)
@@ -274,11 +288,13 @@ def doc_so_lieu(tep, tam, mau=True, bao_phan=lambda p: None, dem_them=None):
                 if K is None: break
     finally: ma, duoi = d.dong()
     if d.treo: raise LoiVideo('Đọc video bị đứng quá lâu, có thể tệp hỏng nặng.')
+    if sl.n == 1 and 'rror' not in duoi: raise LoiVideo('Video chỉ có một hình, không có gì để mổ. Dùng video dài hơn.')
     if sl.n < 2:
         if 'No space left' in duoi: raise LoiVideo('Ổ đĩa đã đầy. Dọn bớt chỗ trống rồi làm lại.')
         raise LoiVideo('Không giải được hình nào trong video. Tệp có thể hỏng hoặc dùng kiểu nén lạ.')
     sl.xong(); ghi = list(d.loi)
-    if het and sl.n < .9*tong-2: ghi.append(f'tệp hỏng một phần: chỉ đọc được {sl.n/fps:.1f} trên {het:.1f} giây')
+    if tt['dai'] and max(het, het_tieng) < .93*tt['dai']-.5: ghi.append(f'tệp bị cắt cụt: chỉ còn {max(het, het_tieng):.1f} trên {tt["dai"]:.1f} giây')
+    elif het and sl.n < .9*tong-2: ghi.append(f'tệp hỏng một phần: chỉ đọc được {sl.n/fps:.1f} trên {het:.1f} giây')
     elif 'rror' in duoi and re.search(r'decod|corrupt|Invalid', duoi): ghi.append('tệp có vài khung hỏng, chỗ đó có thể đo sai')
     if thay: ghi.append(f'tốc độ khung của video thay đổi, đã trải đều về {fps:.4g} hình mỗi giây')
     sl.tt, sl.fps, sl.thay, sl.dau, sl.mau, sl.ghi, sl.w, sl.h = tt, fps, thay, 0. if thay else dau, tep_mau, ghi, w, h
@@ -350,13 +366,13 @@ def _don(sl, a, b):
 
 
 def _cung_canh(sl, a, b):
-    """Đem hình a dời đi theo chuyển động đo được có ra đúng hình b không (phần còn nhìn thấy chung)."""
+    """Đem hình a dời đi theo chuyển động đo được có ra đúng hình b không (phần còn nhìn thấy chung). None: hai hình không còn phần chung để so."""
     if sl.do[a+1:b+1, 0].min() < .85: return False
     z, t = _don(sl, a, b)
     from scipy.ndimage import map_coordinates
     A, B = sl.T[a].astype(np.float32), sl.T[b].astype(np.float32); h, w = A.shape[:2]; L = max(h, w)/2; y, x = np.mgrid[:h, :w]; q = ((x-(w-1)/2)/L+1j*(y-(h-1)/2)/L-t)/z; x, y = q.real*L+(w-1)/2, q.imag*L+(h-1)/2
     tr = (x > 0) & (x < w-1) & (y > 0) & (y < h-1)
-    if tr.mean() < .2: return False
+    if tr.mean() < .2: return None
     A = np.stack([map_coordinates(A[..., c], (y, x), order=1, mode='nearest') for c in range(3)], 2); return np.abs(A-B)[tr].mean() < .4*np.abs(sl.T[a].astype(np.float32)-B)[tr].mean()
 
 
@@ -451,7 +467,7 @@ def tim_cat(sl):
             lan = [q.get(a+i, 0) for i in range(-max(2, L//4), max(2, L//4)+1)]
             if d < max(lan): continue
             ngoai = np.median([_khac(T[max(0, a-L)], T[a]), _khac(T[min(n-1, a+L)], T[min(n-1, a+2*L)])]) if a >= L//2 and a+1.5*L < n else 0
-            if d > 1.1*ngoai+3: diem[a, L] = d/(4+ngoai)
+            if d > (.75 if L >= .45*fps else 1.1)*ngoai+3: diem[a, L] = d/(4+ngoai)
     # đẩy hình: một quãng ngắn cả hình cùng trượt nhanh, hai bên thì không
     nhanh = np.hypot(P[:, 0], P[:, 1]) > max(.03, .8/fps); i = 0
     while i < n:
@@ -500,6 +516,7 @@ def tim_cat(sl):
 
 def _xet_dan(sl, a, b):
     """Cửa sổ [a, b] có phải một lần chuyển cảnh từ từ không."""
+    if b-a < 3: return None
     T, P, do, n, fps = sl.T, sl.P, sl.do, sl.n, sl.fps
     if _tq(T[a], T[b]) > .86 and _khac(T[a], T[b]) < 25: return None
     x = soi_kieu(sl, a, b, 9, 5)      # soi thô trước cho nhanh
@@ -510,11 +527,15 @@ def _xet_dan(sl, a, b):
         L = b-a; a2, b2 = max(0, a-max(1, L//4)), min(n-1, b+max(1, L//4)); u = soi_kieu(sl, a2, b2)
         if u[0] == kieu and u[1] == huong and u[3] <= sai*1.05+.01 and _khac(T[a2], T[b2]) > 1.04*_khac(T[a], T[b]): a, b = a2, b2; kieu, huong, s, sai, cat = u
         else: break
-    G = np.arange(a+1, b); G = G[np.linspace(0, len(G)-1, 16).round().astype(int)] if len(G) > 16 else G
+    chon = lambda a, b: (lambda G: G[np.linspace(0, len(G)-1, 16).round().astype(int)] if len(G) > 16 else G)(np.arange(a+1, b)); G = chon(a, b)
+    # rồi co lại sát quãng đang chuyển: phần đứng hai đầu chỉ thêm sai số vì hình trong cú vẫn cử động
+    a2, b2 = int(max(G[s < .05], default=a)), int(min(G[s > .95], default=b))
+    if kieu != 'day' and b2-a2 >= 4 and b2-a2 < .85*(b-a):
+        u = soi_kieu(sl, a2, b2)
+        if u[:2] == (kieu, huong): a, b, G = a2, b2, chon(a2, b2); kieu, huong, s, sai, cat = u
     giua = (s > .08) & (s < .92)
-    if giua.sum() < 2 or sai > max(.3, .4*cat): return None
-    on = lambda a, b: .4*_dong_ngoai(sl, a, b, 2)/(_khac(T[a], T[b])+1e-6); o = on(a, b)      # máy rung, người cử động làm mọi kiểu đều sai thêm chừng này
-    if sai-o > .68*(cat-o)+.02: return None
+    on = lambda a, b: min(.13, .4*_dong_ngoai(sl, a, b, 2)/(_khac(T[a], T[b])+1e-6)); o = on(a, b)      # máy rung, người cử động làm mọi kiểu đều sai thêm chừng này
+    if giua.sum() < 2 or sai-o > max(.3, .4*cat) or sai-o > .68*(cat-o)+.02: return None
     lui = float(np.maximum(0, -np.diff(s)).sum())
     if lui > .25: return None
     # máy lia, tiến trong một cú cũng làm hình đổi dần: nếu dời khung a theo chuyển động đo được mà ra khung b thì không phải chuyển cảnh
@@ -523,24 +544,26 @@ def _xet_dan(sl, a, b):
     if kieu in ('day', 'de', 'keo'):
         day = abs(x)/2 if huong in ('trai', 'phai') else abs(y)/2*(max(sl.w, sl.h)/min(sl.w, sl.h) if sl.w > sl.h else 1)
         day /= max(.3, (s[-1]-s[0])*(b-a)/max(1, G[-1]-G[0]))      # đẩy thật thì đi đúng một khung hình
-        if kieu == 'day' and ok.min() > .93 and not .88 < day < 1.12: return None
+        vao = math.hypot(x, y)/(b-a); ra = max(math.hypot(*_nhip(sl, a, -4)[:2]), math.hypot(*_nhip(sl, b, 4)[:2]))      # và hai bên thì đứng, không phải máy đang lia đều
+        if kieu == 'day' and ok.min() > .93 and (not .8 < day < 1.25 or ra > .5*vao or sai > .55*cat or a < 4 or b+4 >= n): return None
         if (b-a)/fps > 1.6: return None
     if kieu != 'hoa':      # người chạy ngang qua cũng giống quét: quét thật thì gần như cả hình đổi, và hai bên hình đứng hơn hẳn
         ngoai = _dong_ngoai(sl, a, b, max(2, (b-a)//2))
         if (np.abs(T[a].astype(np.float32)-T[b]).mean(2) > 8).mean() < .55 or (kieu != 'day' and ngoai > .55*_khac(T[a], T[b])): return None
     if kieu in ('hoa', 'quet', 'tron') and sai > .42*cat:
-        if ok.min() > .9 and (dai > .35 or abs(ph) > .3): return None      # cả hình trôi đều, khớp tốt suốt: máy đang đi
+        if ok.min() > .9 and (dai > .35 or abs(ph) > .3) and _cung_canh(sl, a, b) is None: return None      # cả hình trôi đều, khớp tốt suốt: máy đang đi
     if kieu == 'hoa':
         # hòa thật thì nhịp đổi nhanh hơn hẳn hai bên, sau khi đã trừ máy đi
         k = max(3, (b-a)//2)
-        if sai > .22 or (sai > .3*cat and _khac(T[a], T[b])/(b-a) < 1.6*_dong_ngoai(sl, a, b, k)/k): return None
+        if sai-o > .19 or (sai-o > .55*(cat-o) and _khac(T[a], T[b])/(b-a) < 1.6*_dong_ngoai(sl, a, b, k)/k): return None
         if _tq(T[a], T[b]) > .7: return None
     i = np.interp(.5, np.maximum.accumulate(s)+np.arange(len(s))*1e-6, G); t0, t1 = (np.interp(v, np.maximum.accumulate(s)+np.arange(len(s))*1e-6, G) for v in (.12, .88)); dai = max(2., (t1-t0)/.76)
     a, b = int(max(0, round(i-dai/2))), int(min(n-1, round(i+dai/2)))
-    if b-a > 2:      # soi lại trên đúng quãng chuyển: chuyển thật thì càng khớp, trùng hợp thì lộ ra
-        u = soi_kieu(sl, a, b); o = on(a, b)
-        if u[3]-o > .62*(u[4]-o)+.01 or np.ptp(u[2]) < .5: return None
-        kieu, huong, sai, cat = u[0], u[1], u[3], u[4]
+    if b-a < 3: return None      # gói trong hai khung thì là giật hay cắt, không phải chuyển từ từ
+    # soi lại trên đúng quãng chuyển: chuyển thật thì càng khớp, trùng hợp thì lộ ra
+    u = soi_kieu(sl, a, b); o = on(a, b)
+    if u[3]-o > .62*(u[4]-o)+.01 or np.ptp(u[2]) < .5: return None
+    kieu, huong, sai, cat = u[0], u[1], u[3], u[4]
     ten = {'hoa': 'hoa', 'quet': 'quet', 'tron': 'tron', 'day': 'lia', 'de': 'quet', 'keo': 'quet'}[kieu]
     return dict(khung=int(math.ceil(i-1e-3)), kieu=ten, huong=huong, dau=a, cuoi=b, tin=round(max(.3, 1-sai/max(.05, cat)), 2), loai=kieu)
 
@@ -558,14 +581,15 @@ def may_cua_cu(sl, a, b):
     rung = float(np.sqrt((du[:, 0]**2+(du[:, 1]*sl.h/sl.w)**2).mean())); dao = np.diff(du[:, :2], axis=0); hay = float((np.sign(dao[1:])*np.sign(dao[:-1]) < 0).mean()) if len(dao) > 4 else 0
     dx, dy, z, x = duong[-1]; q = dict(dx=round(float(dx), 4), dy=round(float(dy), 4), zoom=round(math.exp(float(z)), 4), xoay=round(float(x), 2), rung=round(rung, 4), tin=round(float(np.clip((np.median(ok)-.5)*2, 0, 1)), 2))
     nang = {'lia': max(abs(dx)*sl.w, abs(dy)*sl.h)/L, 'phong': abs(z)*.5, 'xoay': abs(x)/57.3*.6}; k = max(nang, key=nang.get)
-    if nang[k] < max(.012, .006*T):
-        q['kieu'] = 'rung' if rung > .0035 and hay > .12 else 'dung_yen'
+    rung_that = rung > .0035 and hay > .12
+    if nang[k] < max(.012, .006*T, 4*rung if rung_that and k == 'lia' else 0):
+        q['kieu'] = 'rung' if rung_that else 'dung_yen'
     elif k == 'lia': q['kieu'] = 'lia'; q['huong'] = ('phai' if dx > 0 else 'trai') if abs(dx)*sl.w >= abs(dy)*sl.h else ('len' if dy > 0 else 'xuong')
     elif k == 'phong': q['kieu'] = 'tien' if z > 0 else 'lui'
     else: q['kieu'] = 'xoay'; q['huong'] = 'thuan' if x > 0 else 'nguoc'
     kem = [t for t, v in nang.items() if t != k and v > max(.02, .4*nang[k])]
     if kem and q['kieu'] not in ('dung_yen', 'rung'): q['kem'] = [{'phong': 'tien' if z > 0 else 'lui'}.get(t, t) for t in kem]
-    if rung > .0035 and hay > .12: q['may_rung'] = True
+    if rung_that: q['may_rung'] = True
     return q
 
 
@@ -786,28 +810,33 @@ def chia_cu(sl):
     return cu, chop, dau, ket
 
 
+def don_sot(ra):
+    """Thư mục tạm của lượt trước bị tắt ngang để lại."""
+    for t in os.listdir(ra):
+        if re.fullmatch(r'ntv_(hinh|cham)_\w+', t) and time.time()-os.path.getmtime(os.path.join(ra, t)) > 3600: shutil.rmtree(os.path.join(ra, t), ignore_errors=True)
+
+
 def mo_hinh_video(tep, ra, anh=True, chu=True, bao_=bao, dem_them=None, xem_so_lieu=None):
     """dem_them, xem_so_lieu: cover_cham.py móc vào để soi lỗi hoạt ảnh trong cùng một lượt đọc."""
     os.makedirs(ra, exist_ok=True)
-    for t in os.listdir(ra):      # lượt trước bị tắt ngang để lại
-        if t.startswith('ntv_hinh_') and time.time()-os.path.getmtime(os.path.join(ra, t)) > 3600: shutil.rmtree(os.path.join(ra, t), ignore_errors=True)
-    tam = tempfile.mkdtemp(prefix='ntv_hinh_', dir=ra); t0 = time.time()
+    don_sot(ra)
+    tam = tempfile.mkdtemp(prefix='ntv_hinh_', dir=ra); t0 = time.time(); sl = SoLieu(tam)
     try:
         truoc = [0.]
         def phan(p):
             if time.time()-truoc[0] > .5: truoc[0] = time.time(); bao_(buoc='doc_hinh', phan=round(p*.6, 3))
-        bao_(buoc='doc_hinh', phan=0); sl = doc_so_lieu(tep, tam, anh or chu, phan, dem_them); fps = sl.fps; giay = lambda f: round(f/fps+sl.dau, 3)
+        bao_(buoc='doc_hinh', phan=0); sl = doc_so_lieu(tep, tam, anh or chu, phan, dem_them, sl); fps = sl.fps; giay = lambda f: round(f/fps+sl.dau, 3)
         bao_(buoc='tim_cu', phan=.62); cu, chop, dau, ket = chia_cu(sl); xem_so_lieu and xem_so_lieu(sl, cu, chop); ghi = sl.ghi; cm = cat_co(sl.tt['rong'], sl.tt['cao'], min(MAU_DAI, max(sl.tt['rong'], sl.tt['cao'])), 2); mau = HinhMau(sl.mau, *cm) if sl.mau else None
         ds = []
         for i, c in enumerate(cu):
-            a, b, s0, s1 = c['f0'], c['f1'], c['s0'], c['s1']; T = sl.T[s0:s1:max(1, (s1-s0)//12)]; m, tong = mau_cua_cu(np.asarray(T)); v = c['vao']
+            a, b, s0, s1 = c['f0'], c['f1'], c['s0'], c['s1']; m, tong = mau_cua_cu(np.array(sl.T[s0:s1:max(1, (s1-s0)//12)])); v = c['vao']
             d = dict(so=i+1, tu=giay(a), den=giay(b), khung_tu=a, khung_den=b, anh=[], co_canh=None, may=may_cua_cu(sl, s0, s1), chuyen=v['kieu'] if v else 'cat', mau=m, tong_mau=tong, chu=[], so_nguoi=None)
             if v and v['kieu'] != 'cat': d['chuyen_ct'] = dict(tu=giay(v['dau']), den=giay(v['cuoi']), dai=round((v['cuoi']-v['dau'])/fps, 3), huong=v['huong'], tin=v['tin'], **({'mau': v['mau']} if 'mau' in v else {}))
             if c['trong']: d['trong'] = True
             q = [giay(x) for x in chop if a <= x < b]
             if q: d['chop'] = q
             # lúc có hành động: phần hình đổi ngoài chuyển động của máy
-            e = np.asarray(sl.lech[s0:s1]).reshape(s1-s0, -1).astype(np.float32).mean(1); k = max(1, round(.2*fps)); e = np.convolve(e, np.ones(k)/k, 'same') if len(e) > 2*k else e; d['dong'] = round(float(e.mean())/4, 2)
+            e = np.array(sl.lech[s0:s1]).reshape(s1-s0, -1).astype(np.float32).mean(1); k = max(1, round(.2*fps)); e = np.convolve(e, np.ones(k)/k, 'same') if len(e) > 2*k else e; d['dong'] = round(float(e.mean())/4, 2)
             t = [s0+min(2, (s1-s0)//4), (s0+s1)//2, max(s0, s1-1-min(2, (s1-s0)//4))]
             for _ in range(2 if (s1-s0)/fps > 2.2 else 0):
                 g = e.copy()
@@ -822,7 +851,7 @@ def mo_hinh_video(tep, ra, anh=True, chu=True, bao_=bao, dem_them=None, xem_so_l
                 if re.fullmatch(r'\d{2,4}(_\d+)?\.jpg|chu_\d+\.jpg', f): os.remove(os.path.join(ra, 'cu', f))      # ảnh của lần mổ trước
             for i, c in enumerate(cu):
                 lo, hi = math.ceil(so(c['s0'])-1e-6), math.floor(so(c['s1']-1)+1e-6)      # chỉ lấy hình mẫu nằm gọn trong cú
-                if hi < lo: lo = hi = min(max(0, round(so((c['s0']+c['s1'])/2))), int(so(sl.n))); ds[i]['anh_lech'] = True
+                if hi < lo: lo = hi = min(max(0, round(so((c['s0']+c['s1'])/2))), int(so(sl.n-1)+1e-6)); ds[i]['anh_lech'] = True
                 j = sorted({min(hi, max(lo, round(so(f)))) for f in c['anh']})
                 for k, x in enumerate(j): viec.setdefault(x, []).append((i, f'cu/{i+1:02d}{f"_{k+1}" if k else ""}.jpg'))
             tm = TimMat(*cm); mat = {}
@@ -858,8 +887,8 @@ def mo_hinh_video(tep, ra, anh=True, chu=True, bao_=bao, dem_them=None, xem_so_l
         if sl.thay: kq['toc_do_thay_doi'] = True
         kq['giay_lam'] = round(time.time()-t0, 1); f = os.path.join(ra, 'hinh.json')
         with open(f+'.tam', 'w', encoding='utf-8') as g: json.dump(kq, g, ensure_ascii=False, indent=1)
-        os.replace(f+'.tam', f); sl.bo(); return kq
-    finally: shutil.rmtree(tam, ignore_errors=True)
+        os.replace(f+'.tam', f); return kq
+    finally: sl.bo(); shutil.rmtree(tam, ignore_errors=True)
 
 
 def main():
