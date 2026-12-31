@@ -103,12 +103,12 @@ def soi_loi(sl, cu, chop=()):
     r_may = {round(r['den']*fps) for r in ra if r['loai'] == 'may_giat'}; nhay = np.zeros(n, np.float32); o_nhay = {}; nhac = []
     for c in cu:
         for a in range(c['s0'], c['s1']-1, 240):
-            b = min(c['s1'], a+244); M = np.asarray(B[a:b]).astype(np.float32); V = M @ np.array([.299, .587, .114], np.float32); m = len(V)
+            b = min(c['s1'], a+244); M = np.asarray(B[a:b]).astype(np.float32); V = M@np.array([.299, .587, .114], np.float32); m = len(V)
             if m < 4: continue
             P = sl.P[a:b]; D, X = np.zeros_like(V), np.zeros_like(V)      # D[t]: khung t sáng hơn khung t-1 đã dời theo máy bao nhiêu; X: đổi bao nhiêu kể cả màu
             net = np.stack([nd.maximum_filter(v, 3)-nd.minimum_filter(v, 3) for v in V])
             for t in range(1, m):      # chỉ dời khi máy có đi; ở mép vật, lệch nhỏ cũng ra khác lớn nên trừ bớt
-                L = M[t]-(H._troi(M[t-1], P[t], 1) if np.abs(P[t, :4]).max() > .004 else M[t-1]); D[t] = L @ np.array([.299, .587, .114], np.float32); X[t] = np.abs(L).max(2)-.35*np.minimum(net[t], net[t-1])
+                L = M[t]-(H._troi(M[t-1], P[t], 1) if np.abs(P[t, :4]).max() > .004 else M[t-1]); D[t] = L@np.array([.299, .587, .114], np.float32); X[t] = np.abs(L).max(2)-.35*np.minimum(net[t], net[t-1])
             for t in range(1, m-1):
                 f = a+t
                 if che[f] or che[f+1] or f in r_may or f-1 in r_may: continue
@@ -188,7 +188,7 @@ def ghep_cu(A, B, tran=.6):
 
 
 def _lab(m):
-    c = np.array([int(m[i:i+2], 16) for i in (1, 3, 5)])/255; c = np.where(c > .04045, ((c+.055)/1.055)**2.4, c/12.92); x = np.array([[.4124, .3576, .1805], [.2126, .7152, .0722], [.0193, .1192, .9505]]) @ c/np.array([.9505, 1, 1.089]); f = np.where(x > .008856, np.cbrt(x), 7.787*x+16/116); return np.array([116*f[1]-16, 500*(f[0]-f[1]), 200*(f[1]-f[2])])
+    c = np.array([int(m[i:i+2], 16) for i in (1, 3, 5)])/255; c = np.where(c > .04045, ((c+.055)/1.055)**2.4, c/12.92); x = np.array([[.4124, .3576, .1805], [.2126, .7152, .0722], [.0193, .1192, .9505]])@c/np.array([.9505, 1, 1.089]); f = np.where(x > .008856, np.cbrt(x), 7.787*x+16/116); return np.array([116*f[1]-16, 500*(f[0]-f[1]), 200*(f[1]-f[2])])
 
 
 def so_mau(a, b):
@@ -204,7 +204,7 @@ def so_may(a, b):
     v = lambda m: np.array([m['dx'], m['dy']*.7, math.log(max(.05, m['zoom']))*.6, m['xoay']/57.3*.6]); x, y = v(a), v(b); l, k = np.linalg.norm(x), np.linalg.norm(y); yen = lambda m, q: m['kieu'] in ('dung_yen', 'rung') or q < .03
     if yen(a, l) and yen(b, k): return 1.-.25*(bool(a.get('may_rung')) != bool(b.get('may_rung')))
     if yen(a, l) or yen(b, k): return max(0., .5-2*abs(l-k))
-    c = float(x @ y/(l*k)); return max(0., c)**.7*(.7+.3*min(l, k)/max(l, k))
+    c = float(x@y/(l*k)); return max(0., c)**.7*(.7+.3*min(l, k)/max(l, k))
 
 
 def so_hai_phim(ma, co, tieng_a=None, tieng_b=None, phan=None):
