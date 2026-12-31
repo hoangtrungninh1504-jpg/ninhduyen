@@ -3,9 +3,9 @@ import { createHash, randomBytes } from 'node:crypto';
 import { copyFileSync, existsSync, mkdirSync, openSync, readSync, closeSync, fstatSync, readFileSync, readdirSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { chay, hoi } from './tien_trinh.mjs';
-import { docSuKien, giaiThichLoi, thamSoClaude, timClaude } from './claude.mjs';
+import { docSuKien, giaiThichLoi, khongCoModel, thamSoClaude, timClaude } from './claude.mjs';
 import { APP, DU_AN, PHIM3D, envClaude, envDung, mayVe, pythonMoiTruong } from './moi_truong.mjs';
-import { CHAT_LUONG, SaiYeuCau, docSua, docTen, docYeuCau, loiNhac, tieuDe } from './kho.mjs';
+import { CHAT_LUONG, SaiYeuCau, chonModel, docModel, docSua, docTen, docYeuCau, loiNhac, tieuDe } from './kho.mjs';
 
 export const MA = /^[a-z0-9]{6,40}$/;
 const DANG = new Set(['claude', 'render']);
@@ -76,15 +76,15 @@ export class HangDoi {
     const c = this.lay(id);
     if (['cho', 'claude'].includes(c.trang_thai)) throw new SaiYeuCau('Chờ Claude viết xong cảnh này đã.');
     if (!existsSync(this.d(id, 'canh.py'))) throw new SaiYeuCau('Phim này chưa có cảnh để dùng lại.');
-    const { prompt, boi_canh, dai, nhan_vat, loi_thoai, phien } = c;
-    return this.them({ prompt, boi_canh, dai, nhan_vat, loi_thoai, phien, chat_luong: c.chat_luong, goc: id, dau_goc: this.dauVanTay(this.d(id, 'canh.py')), ...doi }, (v) => {
+    const { prompt, boi_canh, dai, nhan_vat, loi_thoai, phien, model, model_that } = c;
+    return this.them({ prompt, boi_canh, dai, nhan_vat, loi_thoai, phien, model, model_that, chat_luong: c.chat_luong, goc: id, dau_goc: this.dauVanTay(this.d(id, 'canh.py')), ...doi }, (v) => {
       for (const f of ['canh.py', 'xem_thu.png', ...loi_thoai.map((t) => t.tep).filter(Boolean)]) if (existsSync(this.d(id, f))) copyFileSync(this.d(id, f), this.d(v.id, f));
     });
   }
 
   sua(id, d) {
-    const yeu_cau = docSua(d?.yeu_cau);
-    return this.noiTiep(id, { yeu_cau, tieu_de: tieuDe(`${this.lay(id).tieu_de.replace(/ \(sửa.*$/, '')} (sửa: ${yeu_cau})`), ...(Object.hasOwn(CHAT_LUONG, d?.chat_luong) ? { chat_luong: d.chat_luong } : {}) });
+    const yeu_cau = docSua(d?.yeu_cau), model = d?.model === undefined ? {} : { model: docModel(d.model) };
+    return this.noiTiep(id, { yeu_cau, tieu_de: tieuDe(`${this.lay(id).tieu_de.replace(/ \(sửa.*$/, '')} (sửa: ${yeu_cau})`), ...model, ...(Object.hasOwn(CHAT_LUONG, d?.chat_luong) ? { chat_luong: d.chat_luong } : {}) });
   }
 
   banDep(id, d) {
@@ -167,14 +167,17 @@ export class HangDoi {
     if (!c) throw new Error('Chưa thấy Claude Code trên máy này. Mở mục Cài đặt để xem cách cài.');
     this.help ??= (await hoi(c.lenh, [...c.truoc, '--help'], { env: envClaude() })).ra;
     const canh = this.d(v.id, 'canh.py'), dauCu = loi ? this.dauVanTay(canh) : v.dau_goc;
-    const goi = async (phien) => {
+    const chon = chonModel(v, { loi, truoc: v.model_dung });
+    v.model_dung = chon.model; v.model_vi = chon.vi;
+    const goi = async (phien, model = v.model_dung) => {
       let kq = null, moi = null;
-      const r = await this.chayCho(lan, c.lenh, [...c.truoc, ...thamSoClaude(v.id, { phien, help: this.help })], {
+      const r = await this.chayCho(lan, c.lenh, [...c.truoc, ...thamSoClaude(v.id, { phien, help: this.help, model })], {
         cwd: PHIM3D, env: envClaude(), vao: loiNhac(v, { loi }), hanGiay: 3600,
         dong: (d, tu) => {
           const e = tu === 'ra' && docSuKien(d);
           if (!e) return;
           if (e.phien) v.phien = moi = e.phien; // giữ ngay, để hủy rồi làm lại vẫn tiếp tục cùng phiên
+          if (e.model) v.model_that = e.model;
           if (e.buoc && !lan.huy) v.buoc = e.buoc;
           if (e.ketQua) kq = e.ketQua;
         },
@@ -184,6 +187,8 @@ export class HangDoi {
     let { r, kq, moi } = await goi(v.phien);
     // Phiên cũ có thể đã bị dọn khỏi máy: cảnh vẫn còn trong tệp nên mở phiên mới làm tiếp.
     if (v.phien && !(kq && !kq.loi) && /no conversation found|session id/i.test(`${kq?.chu ?? ''} ${r.duoi.join(' ')}`)) ({ r, kq, moi } = await goi(null));
+    // Tự động mà tài khoản không có model đó: dùng model đặt sẵn trên máy, không bắt người dùng làm lại.
+    if (v.model === 'tu_dong' && kq?.loi && khongCoModel(kq.chu)) { v.model_dung = 'mac_dinh'; v.model_vi = 'tài khoản chưa có model phù hợp nên dùng model đặt trên máy'; ({ r, kq, moi } = await goi(v.dau_goc ? v.phien : null)); }
     if (moi) v.phien = moi;
     if (r.hetGio) throw new Error('Claude làm quá một giờ chưa xong nên app đã dừng. Thử rút gọn yêu cầu rồi bấm Làm lại.');
     if (!kq || kq.loi || r.ma !== 0) throw new Error(giaiThichLoi(kq?.chu || r.loi || r.duoi.filter((d) => !d.startsWith('{')).slice(-3).join(' ')));

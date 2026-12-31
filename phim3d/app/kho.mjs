@@ -21,6 +21,34 @@ export const CHAT_LUONG = {
   '2k': { ten: '2K', rong: 2560, cao: 1440, mau: 24 },
   '4k': { ten: '4K', rong: 3840, cao: 2160, mau: 16 },
 };
+/** Model viết cảnh. Tên gọi tắt luôn trỏ tới bản mới nhất mà tài khoản dùng được; mac_dinh thì không truyền --model. */
+export const MODEL = {
+  tu_dong: { ten: 'Tự động', ta: 'App xét độ khó của cảnh: đơn giản thì dùng model nhanh, nhiều chi tiết thì dùng Opus.' },
+  haiku: { ten: 'Haiku', ta: 'Nhanh và nhẹ, hợp cảnh ngắn, đơn giản.' },
+  sonnet: { ten: 'Sonnet', ta: 'Cân bằng, hợp phần lớn cảnh phim.' },
+  opus: { ten: 'Opus', ta: 'Kỹ nhất cho cảnh nhiều nhân vật, thường lâu hơn và tốn hạn mức hơn.' },
+  mac_dinh: { ten: 'Theo máy', ta: 'Dùng model đang đặt trong Claude Code trên máy.' },
+};
+export const docModel = (m) => { if (m === undefined || m === null || m === '') return 'tu_dong'; if (typeof m !== 'string' || !Object.hasOwn(MODEL, m)) throw new SaiYeuCau('Model không hợp lệ.'); return m; };
+
+const BAC = ['haiku', 'sonnet', 'opus'];
+/** Chế độ Tự động: chấm độ khó từ chính yêu cầu, không gọi thêm Claude. loi = cảnh vừa hỏng thì lên một bậc so với lần trước. */
+export function chonModel(v, { loi, truoc } = {}) {
+  if (v.model !== 'tu_dong') return { model: v.model ?? 'mac_dinh', vi: '' };
+  if (loi) return { model: BAC[Math.min(2, Math.max(0, BAC.indexOf(truoc)) + 1)], vi: 'cảnh vừa gặp lỗi nên cần model kỹ hơn' };
+  const so = v.nhan_vat.reduce((n, x) => n + (x.cuoi ? 2 : 1), 0), chu = v.prompt.length + (v.yeu_cau?.length ?? 0), thoai = v.loi_thoai.length;
+  const diem = [
+    [so >= 4 ? 2 : so === 3 ? 1 : 0, `${so} nhân vật`],
+    [v.dai >= 20 ? 2 : v.dai >= 12 ? 1 : 0, `dài ${v.dai} giây`],
+    [thoai >= 5 ? 2 : thoai >= 3 ? 1 : 0, `${thoai} câu thoại`],
+    [chu >= 600 ? 2 : chu >= 300 ? 1 : 0, 'lời kể nhiều chi tiết'],
+  ];
+  const tong = diem.reduce((s, [d]) => s + d, 0), co = diem.filter(([d]) => d).map(([, t]) => t).join(', ');
+  if (tong >= 2) return { model: 'opus', vi: co };
+  // Sửa cảnh có sẵn phải hiểu đúng mã cũ nên không dùng model nhẹ nhất.
+  if (tong === 0 && !v.yeu_cau && v.dai <= 6 && so === 1 && thoai <= 1 && chu <= 160) return { model: 'haiku', vi: 'cảnh ngắn, đơn giản' };
+  return { model: 'sonnet', vi: co || 'cảnh vừa phải' };
+}
 export const DAI = { min: 2, max: 30 };
 export const NHIEU_NHAT = 4;
 const tenCua = (m) => (THU[m] ?? XE[m]).ten;
@@ -44,7 +72,7 @@ export function docYeuCau(d) {
   if (!prompt) throw new SaiYeuCau('Hãy viết vài dòng kể cảnh phim bạn muốn.');
   if (!Object.hasOwn(BOI_CANH, d.boi_canh)) throw new SaiYeuCau('Bối cảnh không hợp lệ.');
   if (!Object.hasOwn(CHAT_LUONG, d.chat_luong)) throw new SaiYeuCau('Chất lượng không hợp lệ.');
-  const dai = Number(d.dai);
+  const model = docModel(d.model), dai = Number(d.dai);
   if (!Number.isInteger(dai) || dai < DAI.min || dai > DAI.max) throw new SaiYeuCau(`Độ dài phải từ ${DAI.min} đến ${DAI.max} giây.`);
   const nv = Array.isArray(d.nhan_vat) ? d.nhan_vat : [], dung = new Set();
   if (nv.length > NHIEU_NHAT) throw new SaiYeuCau(`Mỗi cảnh tối đa ${NHIEU_NHAT} nhân vật để máy dựng nổi.`);
@@ -66,7 +94,7 @@ export function docYeuCau(d) {
     }
     return r;
   }).filter((r) => r.loi || r.tep);
-  return { yc: { prompt, boi_canh: d.boi_canh, chat_luong: d.chat_luong, dai, nhan_vat, loi_thoai }, giong };
+  return { yc: { prompt, boi_canh: d.boi_canh, chat_luong: d.chat_luong, model, dai, nhan_vat, loi_thoai }, giong };
 }
 
 export const tieuDe = (s) => { const c = chu(s, 400).replace(/\s+/g, ' '); return c.length > 70 ? `${c.slice(0, 70).replace(/\s\S*$/, '')}…` : c; };

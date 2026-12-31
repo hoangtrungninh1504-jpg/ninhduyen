@@ -62,6 +62,12 @@
           <fieldset><legend><label for="dai">Độ dài</label> <output id="dai-chu" for="dai">6 giây</output></legend>
             <input type="range" id="dai" min="2" max="30" value="6"></fieldset>
         </div>
+        <fieldset class="chon-model"><legend>Model viết cảnh</legend><div class="doan">
+            <label><input type="radio" name="model" value="tu_dong" checked><span>Tự động</span></label>
+            <label><input type="radio" name="model" value="haiku"><span>Haiku</span></label>
+            <label><input type="radio" name="model" value="sonnet"><span>Sonnet</span></label>
+            <label><input type="radio" name="model" value="opus"><span>Opus</span></label></div>
+          <p class="nho" id="nhac-model"></p></fieldset>
         <p class="nho" id="nhac-dai"></p>
         <p class="loi" id="loi-form" role="alert" hidden></p>
         <button class="nut chinh to" id="gui" type="submit">Làm phim</button>
