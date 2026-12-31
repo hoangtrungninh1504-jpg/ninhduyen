@@ -32,7 +32,7 @@ BAT_BUOC = [
     "app/tien_trinh.mjs", "app/xem_thu.mjs", "app/ve_nhanh.mjs", "app/canh_nhanh.mjs", "app/tu_tao.mjs", "app/chay_canh.py", "app/thu_eevee.py",
     "app/HUONG_DAN_CLAUDE.md", "app/chay.sh",
     "app/web/index.html", "app/web/app.js", "app/web/app.css", "app/web/logo.png",
-    "app/web3d/ve.html", "app/web3d/ve.js", "nguon/xuat_nhanh.py",
+    "app/web3d/ve.html", "app/web3d/ve.js", "app/web3d/hieu_ung.js", "nguon/hieu_ung.py", "nguon/xuat_nhanh.py",
     "nguon/chung.py", "nguon/thu.py", "nguon/phim.py", "nguon/duong_rung.py",
     "nguon/thanh_pho.py", "nguon/xe_song.py", "nguon/kho_dem.py", "nguon/phong.py",
     "nguon/tu_tao_nv.py", "nguon/tu_tao_bc.py", "nguon/tuy_chon_nv.json", "nguon/tuy_chon_bc.json",

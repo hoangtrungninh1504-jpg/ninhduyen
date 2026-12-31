@@ -146,7 +146,7 @@ $('#form').onsubmit = async (e) => {
   if (!$('#prompt').value.trim()) { loi.textContent = 'Hãy viết vài dòng kể cảnh phim bạn muốn.'; loi.hidden = false; return $('#prompt').focus(); }
   g.disabled = true;
   try {
-    await goi('/api/viec', { prompt: $('#prompt').value, boi_canh: $('#bc-chon').value || $('[name=boi_canh]:checked').value, chat_luong: $('[name=chat_luong]:checked').value, model: $('#model').value, dai: +$('#dai').value, nhan_vat: chon, loi_thoai: $$('.cau').map((c) => ({ ai: $('select', c).value || null, loi: $('input[type=text]', c).value, wav: c.wav || undefined })) });
+    await goi('/api/viec', { prompt: $('#prompt').value, boi_canh: $('#bc-chon').value || $('[name=boi_canh]:checked').value, chat_luong: $('[name=chat_luong]:checked').value, hieu_ung: $('[name=hieu_ung]:checked').value, model: $('#model').value, dai: +$('#dai').value, nhan_vat: chon, loi_thoai: $$('.cau').map((c) => ({ ai: $('select', c).value || null, loi: $('input[type=text]', c).value, wav: c.wav || undefined })) });
     $('#prompt').value = ''; $('#thoai').replaceChildren(); nhacTieng(); chon.length = 0; veChon(); $('[name=boi_canh][value=tu_chon]').checked = true; $('#bc-chon').value = ''; moBc();
     await capNhat(); $('aside').scrollIntoView({ block: 'nearest', behavior: 'smooth' }); bao('Đã nhận. Phim sẽ hiện trong Thư viện khi xong.');
   } catch (x) { loi.textContent = x.message; loi.hidden = false; } finally { g.disabled = false; }
@@ -275,8 +275,8 @@ const doiTen = (v) => { const i = el('input', { type: 'text', maxlength: 120, va
 const xoa = (v) => hop('Xóa phim này?', el('p', {}, `“${v.tieu_de}” sẽ bị xóa khỏi máy, không lấy lại được.`), 'Xóa phim', async () => { await goi(`/api/viec/${v.id}/xoa`, {}); $('#hop-xem').close(); bao('Đã xóa phim.'); }, 'do');
 const sua = (v) => {
   const t = el('textarea', { rows: 4, maxlength: 4000, 'aria-labelledby': 'hop-ten', placeholder: 'Ví dụ: cho Hổ gầm to hơn, máy quay lại gần mặt lúc cuối.' });
-  const m = el('select', { 'aria-label': 'Model viết cảnh' }); dsModel(m, v.model);
-  hop('Muốn sửa điều gì?', [t, el('label', {}, 'Model viết cảnh ', m), el('p', { class: 'nho' }, 'Claude sửa tiếp từ cảnh này. Phim cũ vẫn được giữ. Muốn thêm món tự tạo thì viết hoa đúng tên của nó.')], 'Sửa cảnh', async () => { await goi(`/api/viec/${v.id}/sua`, { yeu_cau: t.value, model: m.value }); $('#hop-xem').close(); location.hash = 'tao'; });
+  const m = el('select', { 'aria-label': 'Model viết cảnh' }); dsModel(m, v.model); const hu = el('select', { 'aria-label': 'Hiệu ứng' }, ...Object.entries(KHO.hieu_ung).map(([k, x]) => el('option', { value: k }, x.ten))); hu.value = Object.hasOwn(KHO.hieu_ung, v.hieu_ung ?? '') ? v.hieu_ung : 'vua';
+  hop('Muốn sửa điều gì?', [t, el('label', {}, 'Model viết cảnh ', m), el('label', {}, 'Hiệu ứng ', hu), el('p', { class: 'nho' }, 'Claude sửa tiếp từ cảnh này. Phim cũ vẫn được giữ. Muốn thêm món tự tạo thì viết hoa đúng tên của nó.')], 'Sửa cảnh', async () => { await goi(`/api/viec/${v.id}/sua`, { yeu_cau: t.value, model: m.value, hieu_ung: hu.value }); $('#hop-xem').close(); location.hash = 'tao'; });
 };
 const banDep = (v, cl) => lam(async () => { await goi(`/api/viec/${v.id}/ban-dep`, { chat_luong: cl }); $('#hop-xem').close(); location.hash = 'tao'; bao(`Đang xuất bản ${KHO.chat_luong[cl].ten}, bản cũ vẫn được giữ.`); });
 

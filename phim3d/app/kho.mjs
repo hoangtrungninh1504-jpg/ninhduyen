@@ -25,6 +25,12 @@ export const CHAT_LUONG = {
   '2k': { ten: '2K', rong: 2560, cao: 1440, mau: 24 },
   '4k': { ten: '4K', rong: 3840, cao: 2160, mau: 16 },
 };
+/** Mức hiệu ứng của máy vẽ (nguon/hieu_ung.py). 'tat' chỉ dành cho phim cũ làm từ trước khi có hiệu ứng. */
+export const HIEU_UNG = {
+  nhe: { ten: 'Nhẹ', ta: 'ít khói bụi, ít nhòe; chỉ 1 hoặc 2 pha hành động, không quá 1 chữ lớn' },
+  vua: { ten: 'Vừa', ta: 'cân bằng, theo đúng công thức dàn dựng ở mục 10' },
+  ruc_ro: { ten: 'Rực rỡ', ta: 'nhiều khói lửa, màu mạnh; mỗi cú máy nên có một pha hành động hoặc hiệu ứng' },
+};
 /** Model viết cảnh, khóa là mã model truyền cho --model. Có bản mới thì thêm một dòng ở đây; mac_dinh thì không truyền --model. */
 export const MODEL = {
   tu_dong: { ten: 'Tự động', nhom: '', ta: 'App xét độ khó của cảnh: đơn giản dùng Haiku 5.5, vừa phải dùng Sonnet 5.6, nhiều chi tiết dùng Opus 5.6.' },
@@ -90,6 +96,7 @@ export function docYeuCau(d) {
   if (!prompt) throw new SaiYeuCau('Hãy viết vài dòng kể cảnh phim bạn muốn.');
   if (typeof d.boi_canh !== 'string' || !(Object.hasOwn(BOI_CANH, d.boi_canh) || rieng(d.boi_canh, 'boi_canh'))) throw new SaiYeuCau('Bối cảnh không hợp lệ.');
   if (!Object.hasOwn(CHAT_LUONG, d.chat_luong)) throw new SaiYeuCau('Chất lượng không hợp lệ.');
+  const hieu_ung = d.hieu_ung ?? 'vua'; if (typeof hieu_ung !== 'string' || !Object.hasOwn(HIEU_UNG, hieu_ung)) throw new SaiYeuCau('Mức hiệu ứng không hợp lệ.');
   const model = docModel(d.model), dai = Number(d.dai);
   if (!Number.isInteger(dai) || dai < DAI.min || dai > DAI.max) throw new SaiYeuCau(`Độ dài phải từ ${DAI.min} đến ${DAI.max} giây.`);
   const nv = Array.isArray(d.nhan_vat) ? d.nhan_vat : [], dung = new Set();
@@ -118,7 +125,7 @@ export function docYeuCau(d) {
   for (const c of monNhacTen(prompt)) {
     if (c.nhom === 'boi_canh' ? d.boi_canh === 'tu_chon' : !nhan_vat.length && Object.values(r).filter((x) => x.nhom === 'nhan_vat').length < NHIEU_NHAT) them(c);
   }
-  return { yc: { prompt, boi_canh: d.boi_canh, chat_luong: d.chat_luong, model, dai, nhan_vat, loi_thoai, ...(Object.keys(r).length ? { rieng: r } : {}) }, giong };
+  return { yc: { prompt, boi_canh: d.boi_canh, chat_luong: d.chat_luong, hieu_ung, model, dai, nhan_vat, loi_thoai, ...(Object.keys(r).length ? { rieng: r } : {}) }, giong };
 }
 
 export const tieuDe = (s) => { const c = chu(s, 400).replace(/\s+/g, ' '); return c.length > 70 ? `${c.slice(0, 70).replace(/\s\S*$/, '')}…` : c; };
@@ -142,6 +149,7 @@ Xem thử một ảnh: node app/xem_thu.mjs ${v.id} <giây>
 Độ dài: đúng ${v.dai} giây
 Bối cảnh: ${v.boi_canh === 'tu_chon' ? `bạn tự chọn 'rung' hoặc 'pho' cho hợp câu chuyện${bcRieng.length ? `; nhưng nếu câu chuyện diễn ra ở ${bcRieng.map((c) => `"${c.ten}" thì bắt buộc dùng '${c.ma}'`).join(', ở ')}` : ''}` : `'${v.boi_canh}' (${bc ? bc.ten : BOI_CANH[v.boi_canh]})`}
 Nhân vật: ${nv.length ? `đúng những nhân vật sau\n${nv.join('\n')}` : `bạn tự chọn từ kho, từ 1 đến ${Math.max(3, nvRieng.length)} nhân vật${nvRieng.length ? '. Món riêng bên dưới được câu chuyện gọi đích danh thì bắt buộc dùng đúng mã của nó, không thay bằng nhân vật có sẵn' : ''}`}
+Hiệu ứng: người dùng chọn mức "${(HIEU_UNG[v.hieu_ung] ?? HIEU_UNG.vua).ten}" (${(HIEU_UNG[v.hieu_ung] ?? HIEU_UNG.vua).ta})
 Lời thoại: ${thoai.length ? `giữ nguyên từng chữ\n${thoai.join('\n')}` : 'người dùng không nhập riêng, theo câu chuyện bên dưới'}${mon.length ? `
 Món riêng do người dùng tự tạo, hợp lệ dù không có trong tài liệu. Món chưa được nêu ở mục Bối cảnh, Nhân vật thì chỉ dùng khi cảnh hiện tại đã có nó hoặc người dùng thật sự nói tới nó, không phải trùng một từ thường:\n${mon.join('\n')}` : ''}
 

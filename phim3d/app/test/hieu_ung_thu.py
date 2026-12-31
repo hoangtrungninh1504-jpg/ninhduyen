@@ -1,0 +1,113 @@
+"""Kiểm phần tính của hiệu ứng bằng bpy thật, trên nền trơn. hieu_ung.test.mjs gọi tệp này; chạy tay: python app/test/hieu_ung_thu.py"""
+import json, math, os, sys, tempfile
+import numpy as np
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'nguon'))
+import phim, hieu_ung as H, xuat_nhanh
+xuat_nhanh.che_do_nhe()
+
+
+def tao(muc='vua', muon=False):
+    os.chdir(tempfile.mkdtemp()); json.dump({'muc': muc}, open('hieu_ung.json', 'w'))
+    p = phim.Phim('phong', giay=8); a = p.them('ho', s=60, lan=-1.8, toc_do=13); b = p.them('dom_dom', s=60, lan=1.8, toc_do=13)
+    may = lambda: (p.may_theo(a, tu=0, den=4), p.may_theo(b, tieu_cu=40, tu=4, den=8))
+    if not muon: may()
+    a.tang_toc(.3, dai=.8, them=5); a.nhay(1.6, cao=1); b.truot(1, 'trai', dai=1);
+    p.cham_lai(2, .6); p.chu(.4, 'BÙM! Ấy Ữ', kieu='no'); p.hieu_ung(2, 'no', tai=b); p.hieu_ung(1, 'tuyet', dai=2); a.phanh(4.2, .6); b.nhay(5, doc=False); a.lac_lu(5.6, 7); b.xoay(6.2)
+    b.cam_xuc(3, 'so'); p.mau_sac(3, 'am')
+    if muon: may()
+    p.hoan_tat(); return p, a, b
+
+
+p, a, b = tao(); h = p.lam_hu()
+hat, nhom = h['hat'], h['nhom'].astype(int)
+assert np.isfinite(hat).all() and np.isfinite(h['man']).all() and np.isfinite(h['chu']).all()
+assert len(hat) > 300 and (nhom[:, 1::2] >= nhom[:, ::2]).all() and nhom.max() <= len(hat)
+for f in range(0, p.so_khung, 5):      # khoảng đọc mỗi khung phải gồm mọi hạt đang sống
+    u = h['man'][f, 19]; song = np.flatnonzero((hat[:, 3] <= u) & (hat[:, 3]+hat[:, 7] > u)); trong = np.zeros(len(hat), bool)
+    for g in range(3): trong[nhom[f, g*2]:nhom[f, g*2+1]] = True
+    assert trong[song].all(), f
+print('hat', len(hat), 'nhieu nhat', int((nhom[:, 1::2]-nhom[:, ::2]).sum(1).max()))
+
+# xe bay thật, không lún xuống đất, bánh chạm đất lúc không nhảy
+for n in (a, b):
+    K = n._do(); thap = []
+    for v in n.vet[1:p.so_khung+1]:
+        M = np.array(v['M']); thap.append(min((M @ [x, y, 0, 1])[2] for x, y, *_ in K['banh'])-v['z0'])
+    assert min(thap) > -.03, (n.ten, min(thap)); assert max(thap) > .8, (n.ten, max(thap)); assert max(thap[-6:]) < .1
+assert len([o for o in phim.bpy.data.objects if o.name.startswith('HU_Doc')]) == 1
+q = [a._s(t) for t in np.linspace(0, 8, 200)]; assert (np.diff(q) > -1e-6).all(), 'xe không được lùi'
+assert abs((a._s(2.4)-a._s(2.35))/.05) < .5*13, 'chậm lại phải chậm hẳn'
+assert abs(p.gio(8)-(8-.65*.6)) < .2
+# phanh xong đứng yên
+assert a._s(5.2)-a._s(5) < .05
+
+# dựng lại ra y hệt; lệnh máy quay viết trước hay sau cũng vậy
+p2, *_ = tao(muon=True); h2 = p2.lam_hu()
+for k in ('hat', 'nhom', 'man', 'neo', 'chu', 'chu_dau', 'sdf', 'khoi'): assert np.array_equal(h[k], h2[k]), k
+
+# mức: tắt thì không có gì tự động, rực rỡ nhiều hơn vừa, vừa nhiều hơn nhẹ
+so = {m: len(tao(m)[0].lam_hu()['hat']) for m in ('nhe', 'ruc_ro')}; assert so['nhe'] < len(hat) < so['ruc_ro'], (so, len(hat))
+os.chdir(tempfile.mkdtemp()); json.dump({'muc': 'tat'}, open('hieu_ung.json', 'w')); p = phim.Phim('phong', giay=1); n = p.them('gio', s=20); p.may_theo(n); p.hoan_tat()
+assert H.xuat(p, None) is None and not n.nhay_mat and p._co_phu() is False
+
+# chữ: đủ ký tự tiếng Việt, không tràn khung
+os.chdir(tempfile.mkdtemp()); p = phim.Phim('phong', giay=3); n = p.them('gio', s=20)
+for i, c in enumerate(H.CHO_CHU): p.chu(.1+i*.4, 'ĐƯỜNG RỪNG KỲ THÚ!', kieu='ten', cho=c, dai=.4)
+p.chu(1, 'Ằ Ẵ Ặ Ỡ Ử Ỵ', kieu='no', tai=n); p.may_theo(n); p.hoan_tat(); h = p.lam_hu(); c = h['chu']
+em = np.maximum(c[:, 4], c[:, 5]); x, y = c[:, 0]*.8889+c[:, 2], c[:, 1]*.5+c[:, 3]; on = (c[:, 10] > .3) & (c[:, 7] > .5)      # lúc tan đi được phép phóng ra
+assert (abs(x[on])+em[on]*.3 < .89).all() and (y[on] > -.5).all() and (y[on]+em[on]*.7 < .52).all(), 'chữ tràn khung'
+assert len(h['sdf']) == len(H.HINH_TEN)+len(set('ĐƯỜNGRỪNGKỲTHÚ!ẰẴẶỠỬỴ'))
+
+# lệnh sai báo bằng tiếng Việt
+for f, chu in ((lambda: p.hieu_ung(0, 'bum', tai=n), 'không có hiệu ứng'), (lambda: p.hieu_ung(0, 'no'), 'cần tai'), (lambda: p.chu(0, ''), 'trống'), (lambda: n.truot(0, 'len'), 'trai'), (lambda: n.bieu_tuong(0, 'x'), 'biểu tượng'), (lambda: p.mau_sac(0, 'x'), 'tông màu'), (lambda: n.cham_ve(n, 1), 'nhân vật khác'), (lambda: n.nhay('a'), 'phải là một số')):
+    try: f()
+    except ValueError as e: assert chu in str(e), e
+    else: raise AssertionError(chu)
+
+# đâm nhau, máy chui vào xe thì nhắc; cụng vè đúng cách thì không
+def nhac(f):
+    os.chdir(tempfile.mkdtemp()); p = phim.Phim('phong', giay=2); a = p.them('cuu_hoa', s=60, lan=-1.7, toc_do=10); b = p.them('lam_lam', s=60, lan=1.7, toc_do=10); f(p, a, b); p.hoan_tat(); return ' '.join(p.nhac_hu)
+assert nhac(lambda p, a, b: (a.cham_ve(b, 1), p.may_theo(a))) == ''
+assert 'đâm vào nhau' in nhac(lambda p, a, b: (a.truot(.3, 'trai', goc=.9), b.doi_lan(.8, -.8), p.may_theo(a)))
+assert 'chui vào' in nhac(lambda p, a, b: p.may_theo(a, lech=(3.4, 0, 1)))
+assert 'quẹt vào' in nhac(lambda p, a, b: (a.nhay(.5), b.doi_lan(.4, .6), p.may_theo(a)))
+
+# đang bay thì không phanh, không đứng khựng trên trời; chạy đà rồi nhảy không lún bánh; hai xe hai dốc gần nhau dùng chung
+def chay(f, giay=6, hai=False, muc='vua'):
+    os.chdir(tempfile.mkdtemp()); json.dump({'muc': muc}, open('hieu_ung.json', 'w')); p = phim.Phim('phong', giay=giay); a = p.them('ho', s=60, toc_do=14); b = p.them('dom_dom' if not hai else 'soi', s=45, lan=0 if hai else 2.6, toc_do=14); q = f(p, a, b); p.may_theo(a, lech=(5, -8, 2)); p.hoan_tat(); return p, a, b, q
+def banh(n, p):
+    K = n._do(); return np.array([[(np.array(v['M']) @ [x, y, 0, 1])[2]-v['z0'] for x, y, *_ in K['banh']] for v in n.vet[1:p.so_khung+1]])
+for f in (lambda p, a, b: (a.nhay(2), a.phanh(2.8, .5))[0], lambda p, a, b: (a.nhay(2), a.toc(2.2, 14), a.toc(3, 0))[0], lambda p, a, b: (a.toc(2.6, 14), a.toc(2.9, 2), a.nhay(2))[2]):
+    p, a, _, dap = chay(f); z = banh(a, p); assert abs(z[-1]).max() < .05, z[-1]; assert z.max() > 1
+    that = next(t for t, k, n, _ in p.su_kien if k == 'dap_dat' and n is a); assert abs(that-dap) < .15, (that, dap); assert not any('treo' in x for x in p.nhac_hu)
+p, a, _, dap = chay(lambda p, a, b: (a.tang_toc(.5), a.nhay(1))[1]); assert banh(a, p).min() > -.03, banh(a, p).min()
+p, a, b, _ = chay(lambda p, a, b: (a.nhay(1), b.nhay(2.2)), hai=True); z = max(banh(a, p).max(), banh(b, p).max()); assert z < 2.7, z; assert len([o for o in phim.bpy.data.objects if o.name.startswith('HU_Doc')]) == 1
+p, a, *_ = chay(lambda p, a, b: (a.phanh(4, .5), a.toc(2, 20))); assert abs(a._toc_goc(3.9)-20) < .01 and a._toc_goc(4.6) < .01      # phanh viết trước hay sau đều vậy
+
+# mọi pha ở ngoài phim: chỉ nhắc, không sập
+for t in (-3, -.2, 7, 99):
+    for f in (lambda a, b: a.tang_toc(t), lambda a, b: a.phanh(t), lambda a, b: a.truot(t), lambda a, b: a.nhay(t), lambda a, b: a.xoay(t), lambda a, b: a.lac_lu(t), lambda a, b: a.giat_minh(t), lambda a, b: a.cham_ve(b, t), lambda a, b: a.bieu_tuong(t, 'tim')): p, *_ = chay(lambda p, a, b: f(a, b), giay=1); p.lam_hu()
+
+# nổ sát bên thì hất xe, nổ xa thì không
+p, a, b, _ = chay(lambda p, a, b: p.hieu_ung(1, 'no', tai=a, lech=(2, 0, 1.4), to=1.5)); z = banh(a, p); assert z[24:36].max() > .5 and abs(z[-1]).max() < .05 and z.min() > -.03, (z.max(), z.min())
+p, a, b, _ = chay(lambda p, a, b: p.hieu_ung(1, 'no', tai=(40, 0, 1))); assert abs(banh(a, p)).max() < .05
+
+# chiếu ra màn hình khớp với máy quay thật của Blender, kể cả lúc rung, nhảy, đổi góc rộng
+from bpy_extras.object_utils import world_to_camera_view as W
+p, a, b, _ = chay(lambda p, a, b: (a.tang_toc(.3), a.nhay(2.6, cao=2.3))); sc = phim.bpy.context.scene; sc.render.resolution_x, sc.render.resolution_y = 1920, 1080
+for f in (3, 14, 30, 70, 78, 90, 100):
+    sc.frame_set(f+1); sc.camera = p.may[0]; X = np.array(a.vet[f+1]['P'])+[0, 0, 3]; q = W(sc, p.may[0], phim.Vector(X)); m = p._chieu(f, X); assert abs(m[0]-(q.x-.5)*16/9) < .004 and abs(m[1]-(q.y-.5)) < .004, (f, m, tuple(q))
+
+# chữ không đè mặt; ký tự không vẽ được thì nói
+p, a, b, _ = chay(lambda p, a, b: [p.chu(t, 'KÉTTT!', cho=c, dai=.8) for t, c in ((.2, 'tren_trai'), (1.4, 'tren'), (2.6, 'giua'), (3.8, (0, .3)))])
+h = p.lam_hu(); sai = []
+for f in range(6, p.so_khung, 6):
+    i, k = h['chu_dau'][f].astype(int); c = h['chu'][i:i+k]
+    for n, x0, y0, x1, y1 in p._mat_man(f):
+        for ax, ay, ox, oy, sx, sy, *_ in c: X, Y = ax*.8889+ox, ay*.5+oy; sai += [f] if x0 < X < x1 and y0 < Y+.1*sy < y1 else []
+assert not sai, sai
+p.chu(0, '100.000₫ → vui')
+try: p.chu(0, '❤ 🎉')
+except ValueError as e: assert '❤' in str(e)
+else: raise AssertionError('phải báo ký tự lạ')
+print('TỐT')

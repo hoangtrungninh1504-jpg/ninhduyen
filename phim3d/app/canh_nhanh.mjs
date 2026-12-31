@@ -23,7 +23,7 @@ export function tepMaDung() {
 /** Đổi khi cảnh, giọng nói, độ dài hoặc bộ dựng hình đổi. */
 export function khoaCanh(canh, dai, cao = 1080) {
   const h = createHash('sha256').update(`1|${dai}|${cao}|`), d = path.dirname(canh);
-  for (const f of [canh, ...readdirSync(d).filter((f) => /^(giong_\d+\.wav|tu_tao\.json)$/.test(f)).sort().map((f) => path.join(d, f)), ...tepMaDung()]) h.update(`${path.basename(f)}\0`).update(readFileSync(f));
+  for (const f of [canh, ...readdirSync(d).filter((f) => /^(giong_\d+\.wav|tu_tao\.json|hieu_ung\.json)$/.test(f)).sort().map((f) => path.join(d, f)), ...tepMaDung()]) h.update(`${path.basename(f)}\0`).update(readFileSync(f));
   return h.digest('hex').slice(0, 24);
 }
 

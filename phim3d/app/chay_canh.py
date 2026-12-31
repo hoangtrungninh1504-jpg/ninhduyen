@@ -83,6 +83,7 @@ def nap(tep, giay, nhe=False):
 def nhac(p, boi_canh_dai):
     """Những lỗi hay gặp mà nhìn một ảnh không thấy được."""
     import bpy
+    p.hoan_tat()      # tốc độ khi phanh, pha hành động, dốc, cụng vè chỉ dò được khi đã tính xong chuyển động
     ra, buoc = [], [i * .5 for i in range(int(p.giay * 2) + 1)]
     cho = []
     for n in p.nv:
@@ -97,11 +98,11 @@ def nhac(p, boi_canh_dai):
     for i in range(len(cho)):
         for j in range(i + 1, len(cho)):
             gan = min((a - b).length for a, b in zip(cho[i][1], cho[j][1]))
-            if gan < 3.2:
+            if gan < 2.6:
                 ra.append(f'{cho[i][0]} và {cho[j][0]} có lúc chỉ cách nhau {gan:.1f} m, dễ đâm xuyên nhau')
     if not any(int(m.frame) <= 1 for m in bpy.context.scene.timeline_markers):
         ra.append('Không có máy quay nào bắt đầu từ giây 0')
-    return ra
+    return ra + p.nhac_hu
 
 
 def main(a):

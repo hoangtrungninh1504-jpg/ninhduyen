@@ -7,7 +7,7 @@ import { docHelp, docSuKien, giaiThichLoi, khongCoModel, thamSoClaude, timClaude
 import { APP, DU_AN, PHIM3D, coNhanh, envClaude, envDung, kieuVe, mayVe, pythonMoiTruong, thieuNhanh, thuMayVe, timFfmpeg } from './moi_truong.mjs';
 import { chuanBiCanh } from './canh_nhanh.mjs';
 import { laHetDia, veNhanh } from './ve_nhanh.mjs';
-import { CHAT_LUONG, SaiYeuCau, chonModel, docModel, docSua, docTen, docYeuCau, loiNhac, monNhacTen, tieuDe } from './kho.mjs';
+import { CHAT_LUONG, HIEU_UNG, SaiYeuCau, chonModel, docModel, docSua, docTen, docYeuCau, loiNhac, monNhacTen, tieuDe } from './kho.mjs';
 
 export const MA = /^[a-z0-9]{6,40}$/;
 const DANG = new Set(['claude', 'render']);
@@ -70,8 +70,10 @@ export class HangDoi {
 
   tao(d) {
     const { yc, giong } = docYeuCau(d);
-    return this.them({ ...yc, tieu_de: tieuDe(yc.prompt) }, (v) => { for (const g of giong) writeFileSync(this.d(v.id, g.tep), g.b); if (yc.rieng) writeFileSync(this.d(v.id, 'tu_tao.json'), JSON.stringify(yc.rieng)); });
+    return this.them({ ...yc, tieu_de: tieuDe(yc.prompt) }, (v) => { for (const g of giong) writeFileSync(this.d(v.id, g.tep), g.b); if (yc.rieng) writeFileSync(this.d(v.id, 'tu_tao.json'), JSON.stringify(yc.rieng)); this.ghiHieuUng(v); });
   }
+
+  ghiHieuUng(v) { writeFileSync(this.d(v.id, 'hieu_ung.json'), JSON.stringify({ muc: v.hieu_ung })); }
 
   /** Bản mới nối tiếp từ cảnh đã có; bản cũ giữ nguyên trong thư viện. */
   noiTiep(id, doi) {
@@ -79,9 +81,10 @@ export class HangDoi {
     if (['cho', 'claude'].includes(c.trang_thai)) throw new SaiYeuCau('Chờ Claude viết xong cảnh này đã.');
     if (!existsSync(this.d(id, 'canh.py'))) throw new SaiYeuCau('Phim này chưa có cảnh để dùng lại.');
     const { prompt, boi_canh, dai, nhan_vat, loi_thoai, phien, model, model_that, rieng } = c;
-    return this.them({ prompt, boi_canh, dai, nhan_vat, loi_thoai, phien, model, model_that, rieng, chat_luong: c.chat_luong, goc: id, dau_goc: this.dauVanTay(this.d(id, 'canh.py')), ...doi }, (v) => {
+    return this.them({ prompt, boi_canh, dai, nhan_vat, loi_thoai, phien, model, model_that, rieng, chat_luong: c.chat_luong, hieu_ung: c.hieu_ung ?? 'vua', goc: id, dau_goc: this.dauVanTay(this.d(id, 'canh.py')), ...doi }, (v) => {
       for (const f of ['canh.py', 'xem_thu.png', 'tu_tao.json', ...loi_thoai.map((t) => t.tep).filter(Boolean)]) if (existsSync(this.d(id, f))) copyFileSync(this.d(id, f), this.d(v.id, f));
       if (doi.rieng) writeFileSync(this.d(v.id, 'tu_tao.json'), JSON.stringify(doi.rieng));
+      this.ghiHieuUng(v);
     });
   }
 
@@ -89,13 +92,14 @@ export class HangDoi {
     const yeu_cau = docSua(d?.yeu_cau), model = d?.model === undefined ? {} : { model: docModel(d.model) };
     // Món tự tạo được nhắc tên trong lời sửa thì chép thêm vào phim; món phim đã có giữ nguyên bản cũ.
     const cu = this.lay(id).rieng ?? {}, moi = monNhacTen(yeu_cau).filter((c) => !Object.hasOwn(cu, c.ma)), rieng = moi.length ? { rieng: { ...cu, ...Object.fromEntries(moi.map((c) => [c.ma, c])) } } : {};
-    return this.noiTiep(id, { yeu_cau, ...rieng, tieu_de: tieuDe(`${this.lay(id).tieu_de.replace(/ \(sửa.*$/, '')} (sửa: ${yeu_cau})`), ...model, ...(Object.hasOwn(CHAT_LUONG, d?.chat_luong) ? { chat_luong: d.chat_luong } : {}) });
+    const muc = d?.hieu_ung ?? this.lay(id).hieu_ung ?? 'vua'; if (muc !== 'tat' && !(typeof muc === 'string' && Object.hasOwn(HIEU_UNG, muc))) throw new SaiYeuCau('Mức hiệu ứng không hợp lệ.');
+    return this.noiTiep(id, { yeu_cau, hieu_ung: muc === 'tat' ? 'vua' : muc, ...rieng, tieu_de: tieuDe(`${this.lay(id).tieu_de.replace(/ \(sửa.*$/, '')} (sửa: ${yeu_cau})`), ...model, ...(Object.hasOwn(CHAT_LUONG, d?.chat_luong) ? { chat_luong: d.chat_luong } : {}) });
   }
 
   banDep(id, d) {
     const v = this.lay(id), cl = d?.chat_luong ?? 'dep';
     if (!Object.hasOwn(CHAT_LUONG, cl) || cl === 'nhap') throw new SaiYeuCau('Độ phân giải không hợp lệ.');
-    return this.noiTiep(id, { chat_luong: cl, canh_xong: true, ghi_chu: v.ghi_chu, tieu_de: tieuDe(`${v.tieu_de.replace(/ \((?:bản đẹp|1080p|2K|4K)\)$/, '')} (${CHAT_LUONG[cl].ten})`) });
+    return this.noiTiep(id, { chat_luong: cl, canh_xong: true, hieu_ung: v.hieu_ung ?? 'tat', ghi_chu: v.ghi_chu, tieu_de: tieuDe(`${v.tieu_de.replace(/ \((?:bản đẹp|1080p|2K|4K)\)$/, '')} (${CHAT_LUONG[cl].ten})`) });
   }
 
   lamLai(id) {
@@ -249,6 +253,7 @@ export class HangDoi {
           v.buoc = n < tong ? 'Đang vẽ từng khung hình' : 'Đang ghép video';
         },
       });
+      if (r.soDo.matHieuUng) v.nhac_ve = `Card đồ họa không vẽ được phần hiệu ứng nên phim này không có khói lửa, chữ nổi. Cập nhật trình điều khiển card rồi bấm Làm lại. Lý do: ${r.soDo.matHieuUng}`;
       Object.assign(v, { giay_lam: Math.round((Date.now() - t0) / 1000), phan_mem: r.phanMem,
         // số đo từng chặng, để biết chậm ở đâu khi người dùng gửi viec.json
         do_ve: { dung_canh_s: +(tDung / 1000).toFixed(1), canh_co_san: c.coSan, ve_s: +r.giayVe.toFixed(1), ms_moi_khung: r.soDo.msMoiKhung, cho_card_ms: r.soDo.choCard, doc_ms: r.soDo.docMs, js_ms: r.soDo.cpuMoiKhung, tam_giac: r.soDo.tamGiacTB, tam_giac_bong: r.soDo.tamGiacBongTB, lenh_ve: r.soDo.lenhVe, nap_ms: r.soDo.nap_ms, che_do_nhe: r.soDo.nhe, msaa: r.soDo.msaa, bo_nho_mb: r.soDo.boNhoMB, ma_hoa: r.maHoa, trinh_duyet: r.trinhDuyet } });
@@ -284,6 +289,7 @@ export class HangDoi {
       const r = await this.chayCho(lan, pythonMoiTruong(), [path.join(APP, 'chay_canh.py'), 'xuat', canh, ...q.map(String), String(v.dai)], {
         cwd: this.d(v.id), env: envDung(),
         dong: (d) => {
+          if (d.startsWith('Đang dán chữ') && !lan.huy) v.buoc = d.slice(0, 80);
           if (!d.startsWith('@@NTV ')) return;
           let e; try { e = JSON.parse(d.slice(6)); } catch { return; }
           if (e.loi) { loi = e.loi; taiCanh = e.tai_canh === true; }

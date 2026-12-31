@@ -33,6 +33,8 @@ Gõ một câu mô tả, app dựng thành video hoạt hình 3D trên máy củ
        đuổi theo phía sau, cả hai cười vui.
 
    - Để "Nháp" cho lần đầu, chọn độ dài ngắn, khoảng 6 giây.
+   - Ô "Hiệu ứng": Nhẹ, Vừa hoặc Rực rỡ, để phim nhiều hay ít khói
+     bụi, lửa, chữ nảy. Vừa là hợp phần lớn phim.
    - Chưa ưng thì bấm "Sửa cảnh này" và viết điều cần đổi.
    - Ưng rồi mới bấm "Xuất 1080p" (hoặc 2K, 4K), vì bản đẹp lâu hơn nhiều.
 
