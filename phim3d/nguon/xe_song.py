@@ -698,7 +698,7 @@ def dom_dom(col):
     p = s.truoc(.55, .52, 0.); s.den_nho(p + A(0, .01, 0), .032, xn)
     p = tia(f0, A((.52, 2, .55)), (0, -1, 0), 2.); s.den_nho(p[0], .04, dh, sg=1)
     s.bien_so(.985, .235, 'ĐÓM 01', rong=.13, cao=.04) if False else None
-    s.ghe((0, .03, ghe_z + .062), .48)
+    s.ghe((0, .40, .93), .36)
     s.vo(LX, .0135, 40000, bui=(.18, .42)); return s
 
 # ═════════════════════════ 2. LAM LAM ═════════════════════════
@@ -762,7 +762,7 @@ def lam_lam(col):
     # biển tên trên trán cabin
     p = s.truoc(0., 1.765); G.them(bien(hop((.30, .02, .05), .018), quay(x=-.35), p - A(0, .01, 0)), s.M('bien2', mau=(.82, .16, .12), nham=.3, phu_bong=1))
     s.chu('TEN', 'LAM LAM', .085, p - A(0, .034, -.002), (pi / 2 - .35, 0, 0), s.M('chu', mau=KEM, nham=.4))
-    s.ghe((0, .69, zr + .040), .72)
+    s.ghe((0, .69, zr + .14), .60)
     s.vo(NG, .0195, 44000, bui=(.25, .6)); return s
 
 # ═════════════════════════ 3. BÁC BUÝT ═════════════════════════
