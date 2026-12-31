@@ -407,7 +407,7 @@ def _tinh(g, sd, B, d, vong, cao_nam=None):
             for j in ((-1, 0, 1) if vong else (0,)): X[:, 2] -= L*min(.13, h*sau_+.02)*np.exp(-((B-tamb-j*dai)/(r_*.55))**2)
     # thân
     T = {k: duong(m, .05 if k == 'dau' else 0) for k, m in g['than'].items()}; kh = lambda k: T.get(k, np.zeros((n, 3))).copy(); song = 0 if d.get('cung') else 1
-    H = kh('hong'); H[:, 1] += -lac*d['lac']*180*song; ng = kh('nguc'); ng[:, 1] += lac*d['lac']*150*song; ng[:, 0] += vao*song*d['nhun']*(60 if not bon else 25)*np.cos(2*math.pi*B/d['nhip_nhun']-.5); da = kh('dau'); da[:, 0] += vao*song*d['nhun']*(70 if not bon else 160)*np.cos(2*math.pi*B/d['nhip_nhun']-.9); da[:, 1] += -lac*d['lac']*90*song
+    H = kh('hong'); H[:, 1] += -lac*d['lac']*180*song; ng = kh('nguc'); ng[:, 1] += lac*d['lac']*150*song; ng[:, 0] += vao*song*d['nhun']*(60 if not bon else 25)*np.cos(2*math.pi*B/d['nhip_nhun']-.5); da = kh('dau'); da[:, 0] += vao*song*d['nhun']*(70 if not bon else 105)*np.cos(2*math.pi*B/d['nhip_nhun']-.9); da[:, 1] += -lac*d['lac']*90*song
     ng[:, 0] += .9*song*np.sin(2*math.pi*B/max(4, round(dai/round(dai/4)))+.7)      # hơi thở
     R['hong'] = _truc(2, yaw*DO)@ma_tran(H); R['lung'] = ma_tran(ng*.42); R['nguc'] = ma_tran(ng*.58); R['co'] = ma_tran(da*.38+kh('co')); R['dau'] = ma_tran(da*.62); CO = {}
     CO['hong'] = X; W['hong'] = R['hong']
@@ -592,7 +592,7 @@ def bat_nhip(tep, bpm_tu=60, bpm_toi=190):
     tang = np.maximum(0, lg[2:]-lg[:-2]); tang = np.pad(tang, ((1, 1), (0, 0))); on = tang.mean(1); on = on-uniform_filter1d(on, int(fk*1.5)); on = np.maximum(on, 0); on = gaussian_filter1d(on, 1.); on /= on.std()+1e-9; tram = tang[:, :6].mean(1); n = len(on)
     # nhịp chung: tự tương quan có cộng bội số, ưu tiên quãng 80 tới 160
     m = min(n, int(fk*180)); q = np.fft.rfft(on[:m]-on[:m].mean(), 2*m); ac = np.fft.irfft(np.abs(q)**2)[:m]; ac /= ac[0]+1e-9; ac *= m/np.maximum(m-np.arange(m), m*.25)
-    ung = np.arange(bpm_tu, bpm_toi+.01, .25); lag = 60*fk/ung; lay_ = lambda l: np.interp(l, np.arange(m), ac, right=0); gop = lay_(lag)+.7*lay_(2*lag)+.45*lay_(4*lag)+.25*lay_(3*lag); uu = np.exp(-.5*(np.log2(ung/116)/.62)**2); diem = gop*uu; bp = float(ung[int(diem.argmax())])
+    ung = np.arange(bpm_tu, bpm_toi+.01, .25); lag = 60*fk/ung; lay_ = lambda l: np.interp(l, np.arange(m), ac, right=0); gop = lay_(lag)+.7*lay_(2*lag)+.45*lay_(4*lag)+.25*lay_(3*lag); uu = np.exp(-.5*(np.log2(ung/116)/.68)**2); diem = gop*uu; bp = float(ung[int(diem.argmax())])
     # chỉnh kỹ bằng lược thưa trên cả bài
     def luoc(T, ph): t = np.arange(ph, n-1, T); return np.interp(t, np.arange(n), on).mean()
     def do_kheo(bs): return max((max(luoc(60*fk/v, p) for p in np.linspace(0, 60*fk/v, 24, endpoint=False)), v) for v in bs)
@@ -615,7 +615,7 @@ def bat_nhip(tep, bpm_tu=60, bpm_toi=190):
         for _ in range(6): A = np.polyfit(k, nh, 1, w=w+1e-3); e = np.abs(nh-np.polyval(A, k)); w = co*np.exp(-(e/(fk*.035))**2)
         if (e[co] < fk*.045).mean() > .72: nh = np.polyval(A, k); deu = True; bp = 60*fk/A[0]
     if len(nh) < 3: return trong
-    T = np.diff(nh).mean(); them = np.arange(nh[0]-T, -.12*T, -T)[::-1] if nh[0] > T*.88 else []; nh = np.concatenate([them, nh]); sau = np.arange(nh[-1]+T, n-1, T); nh = np.concatenate([nh, sau]); nh = nh[nh >= -.12*T]
+    T = np.diff(nh).mean(); them = np.arange(nh[0]-T, -.12*T, -T)[::-1] if nh[0] > T*.88 else []; nh = np.concatenate([them, nh]); sau = np.arange(nh[-1]+T, n-1, T); nh = np.concatenate([nh, sau]); nh = nh[(nh >= -.12*T) & (nh < min(n-2, len(x)/b-1))]
     # phách mạnh: tiếng trầm và chỗ đổi hòa âm rơi vào đâu trong ô ba hoặc bốn
     lay2 = lambda y, t: maximum_filter1d(y, 5)[np.clip(np.round(t).astype(int), 0, n-1)]; nc = np.round(69+12*np.log2(np.maximum(f, 1)/440)).astype(int) % 12; dung = (f > 80) & (f < 2000); hs = np.stack([S[:, dung & (nc == i)].sum(1) for i in range(12)], 1)
     ch = np.stack([hs[int(max(0, a)):max(int(max(0, a))+1, int(c))].mean(0) for a, c in zip(nh, [*nh[1:], nh[-1]+T])]); ch = ch/(np.linalg.norm(ch, axis=1, keepdims=True)+1e-9); ch0 = ch.copy(); doi_hoa = np.concatenate([[0.], 1-(ch0[1:]*ch0[:-1]).sum(1)]); z = lambda v: (v-v.mean())/(v.std()+1e-6); bas = np.stack([bang[int(max(0, a)):int(max(0, a))+max(2, int(T*.5)), :7].mean(0).sum() for a in nh])

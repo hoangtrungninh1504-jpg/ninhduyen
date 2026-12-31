@@ -1,0 +1,12 @@
+// Nhảy múa, bắt nhịp, ca hát.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { execFile, spawnSync } from 'node:child_process';
+import path from 'node:path';
+import { APP, pythonMoiTruong } from '../moi_truong.mjs';
+
+const py = process.env.NTV_PYTHON_BPY || process.env.NTV_PYTHON || pythonMoiTruong(), co = spawnSync(py, ['-c', 'import numpy, scipy']).status === 0;
+const BAI = [['nhay', 'mọi điệu: chân trụ không trượt, không giật, lặp khép, cặp đôi nắm tay'], ['nhac', 'bắt nhịp đúng tốc độ và phách đầu, bám nhạc nhanh dần'], ['hat', 'nhép miệng theo lời, tự hát đúng nốt']];
+test('nhảy múa, ca hát', { concurrency: 3, skip: !co && 'máy này chưa có numpy, scipy' }, (cha) => Promise.all(BAI.map(([ma, ten]) => cha.test(ten, (t) => new Promise((xong, hong) => {
+  execFile(py, [path.join(APP, 'test', 'kiem_nhay_hat.py'), ma], { encoding: 'utf8', timeout: 300e3, env: { ...process.env, PYTHONIOENCODING: 'utf-8' } }, (loi, ra, ghi) => { t.diagnostic(ra.trim()); try { assert.equal(loi, null, ghi.slice(-900)); xong(); } catch (e) { hong(e); } });
+})))));

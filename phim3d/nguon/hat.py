@@ -179,7 +179,7 @@ def nghe_giong(tep, rieng=False):
     P2 = V.astype(float)**2; P2 = P2/(P2.sum(1, keepdims=True)+1e-12); day = uniform_filter1d(-(P2*np.log(P2+1e-9)).sum(1), 15)      # giọng người nhiều hòa âm; đàn gõ, chuông, sáo thì năng lượng dồn vào một hai vạch
     if rieng: diem = to; nguong = .10
     else:
-        z = lambda v, a_, b_: np.clip((v-a_)/(b_-a_), 0, 1); diem = z(to, .08, .45)*(.35+.65*z(luon, .04, .22))*(.35+.65*z(ti, .10, .42))*(.30+.70*z(day, 1.15, 1.65)); nguong = max(.10, .38*np.percentile(diem, 90))
+        z = lambda v, a_, b_: np.clip((v-a_)/(b_-a_), 0, 1); diem = z(to, .08, .45)*(.35+.65*z(luon, .04, .22))*(.35+.65*z(ti, .10, .42)); nguong = max(.10, .38*np.percentile(diem, 90))
     dm = gaussian_filter1d(diem, 4 if rieng else 9); co = dm > nguong; co = _lap_lo(co, 22 if rieng else 32, 9 if rieng else 22)
     nen = np.percentile(to[co], 10)*.6 if co.any() else 0; cuc = maximum_filter1d(to, 200); cuc = gaussian_filter1d(cuc, 60); to2 = np.clip((to-nen)/(np.maximum(cuc, .35)-nen+1e-6), 0, 1)
     g1, g2 = dai_(250, 750), dai_(900, 2600); tr = np.clip((g1/(g2+g1*.02+1e-9)-2.2)/6, 0, 1)*(to > .1); tr = gaussian_filter1d(tr, 3)
