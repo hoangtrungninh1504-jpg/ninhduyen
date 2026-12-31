@@ -37,7 +37,7 @@ test('cover', can, async (t) => {
     }),
     t.test('lời thoại: sửa chữ và mốc giây tự lưu, mốc sai bị trả lại', async () => {
       const p = await mo('#cover/mauxong1@goc'), o = '.cv-loi li:nth-child(1)'; await p.fill(`${o} textarea`, 'Cà rốt đâu?'); await p.fill(`${o} [aria-label="Câu 1 hết lúc"]`, '0:02,4'); await p.keyboard.press('Tab'); await p.waitForSelector('#cv-luu:has-text("Đã lưu")');
-      const d = nhan('mauxong1/loi').at(-1)[1].loi; assert.deepEqual(d[0], { tu: .5, den: 2.4, chu: 'Cà rốt đâu?', nguoi: 'n1' }); assert.equal(d.length, 6);
+      const d = nhan('mauxong1/loi').at(-1)[1].loi; assert.deepEqual(d[0], { tu: .5, den: 2.4, chu: 'Cà rốt đâu?', nguoi: 'n1' }); assert.equal(d.length, 6); await p.click('.h-hinh button:nth-child(5)'); await p.click('text=Thêm câu ở chỗ đang xem'); await p.keyboard.type('Suỵt!'); await cho(() => nhan('mauxong1/loi').at(-1)[1].loi.length === 7, 'lưu câu mới'); assert.equal(nhan('mauxong1/loi').at(-1)[1].loi[4].chu, 'Suỵt!');
       await p.fill(`${o} [aria-label="Câu 1 hết lúc"]`, '0:00,1'); await p.keyboard.press('Tab'); await p.waitForSelector('#bao.xau'); assert.equal(await p.inputValue(`${o} [aria-label="Câu 1 hết lúc"]`), '0:02,4'); await p.context().close();
     }),
     t.test('công thức: lưu, dùng lại, xóa; xóa video; tệp lạ bị từ chối', async () => {
