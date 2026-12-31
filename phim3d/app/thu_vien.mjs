@@ -55,7 +55,7 @@ export function suyBan(hang) {
     const chon = (rieng.at(-1) ?? ten.find(Boolean)) || tieuDe(ds[0].prompt ?? '') || 'Phim';
     for (const v of ds) if (v.tieu_de !== chon) { if (v.tieu_de) v.tieu_de_cu = v.tieu_de; v.tieu_de = chon; }
   }
-  for (const v of cu) try { hang.luu(v); } catch (e) { console.error('Không ghi được số bản:', e.message); }
+  for (const v of cu) if (!v.dangBiGiu) try { hang.luu(v); } catch (e) { console.error('Không ghi được số bản:', e.message); }
   return cu.length;
 }
 

@@ -61,7 +61,7 @@ export function chay(lenh, thamSo, { cwd, env, vao, dong, hanGiay, tinHieu } = {
     if (tinHieu.aborted) huy();
     else { tinHieu.addEventListener('abort', huy, { once: true }); xong.then(() => tinHieu.removeEventListener('abort', huy)); }
   }
-  return { xong, huy };
+  return { xong, huy, pid: con?.pid };
 }
 
 /** Chạy lệnh ngắn, gom kết quả. */

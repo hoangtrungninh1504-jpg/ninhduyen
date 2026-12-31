@@ -511,15 +511,18 @@ function ve() {
   const d = lamDo.find((v) => v.trang_thai === 'claude' || v.trang_thai === 'render'), noi = d ? d.buoc : ''; if (noi !== docTruoc) { docTruoc = noi; $('#doc-tien-do').textContent = noi; }
   veCai(); veDai(); veModel(); boPhim.capNhat(); boSua?.capNhat(); nhacTieng();
 }
-let truoc = null, dangHoi = false;
+let truoc = null, dangHoi = false, hoiLuc = 0, THU_VIEN = { phien_ban: null, viec: [] };
 async function capNhat() {
-  if (dangHoi) return; dangHoi = true;
+  if (dangHoi) return; dangHoi = true; hoiLuc = Date.now();
   try {
-    const m = await goi('/api/trang-thai');
+    const m = await goi('/api/trang-thai?nhe=1');
+    if (THU_VIEN.phien_ban !== m.thu_vien) THU_VIEN = await goi('/api/thu-vien');   // phim đã xong chỉ tải lại khi thư viện đổi
+    const daXong = new Set(THU_VIEN.viec.map((v) => v.id)); m.viec = [...m.viec.filter((v) => !daXong.has(v.id)), ...THU_VIEN.viec];
     if (truoc) for (const v of m.viec) if (v.trang_thai === 'xong' && truoc.has(v.id) && truoc.get(v.id) !== 'xong') bao(`Đã xong phim “${v.tieu_de}”.`);
     truoc = new Map(m.viec.map((v) => [v.id, v.trang_thai])); TT = m; $('#mat-ket-noi').hidden = true; ve();
   } catch (e) { if (/đã dừng/.test(e.message)) $('#mat-ket-noi').hidden = false; else console.error(e); } finally { dangHoi = false; }
 }
 for (const r of $$('[name=kieu_ve]')) r.onchange = () => lam(async () => { await goi('/api/kieu-ve', { kieu: r.value }); bao(r.value === 'ky' ? 'Phim sau sẽ vẽ kiểu Tả kỹ, lâu hơn nhiều.' : 'Phim sau sẽ dùng máy vẽ nhanh.'); });
 $('#cai').onclick = () => lam(() => goi('/api/cai-dat', {})); $('#kiem').onclick = () => lam(() => goi('/api/kiem-tra', {}));
-(async () => { try { KHO = await goi('/api/kho'); } catch (e) { $('#mat-ket-noi').hidden = false; return; } $('#dai').min = KHO.dai.min; $('#dai').max = KHO.dai.max; dungBoPhim(); dungTaoAm(); veKho(); veChon(); veTuTao(); veAm(); await capNhat(); setInterval(capNhat, 1000); })();
+(async () => { try { KHO = await goi('/api/kho'); } catch (e) { $('#mat-ket-noi').hidden = false; return; } $('#dai').min = KHO.dai.min; $('#dai').max = KHO.dai.max; dungBoPhim(); dungTaoAm(); veKho(); veChon(); veTuTao(); veAm(); await capNhat(); $('#phien-ban').textContent = KHO.phien_ban.chu;
+  setInterval(() => { if (!document.hidden || Date.now() - hoiLuc >= 15000) capNhat(); }, 1000); document.addEventListener('visibilitychange', () => { if (!document.hidden) capNhat(); }); })();

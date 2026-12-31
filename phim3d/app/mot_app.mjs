@@ -1,0 +1,29 @@
+// Bảo đảm mỗi thư mục chỉ có một app chạy, kể cả khi người dùng bấm mở hai lần liền.
+import { readFileSync, rmSync, writeFileSync, mkdirSync } from 'node:fs';
+import path from 'node:path';
+import { MOI_TRUONG } from './moi_truong.mjs';
+
+const TEP = path.join(MOI_TRUONG, 'dang_mo.json'); // app đang mở: { pid, cong }; app đóng êm thì tệp này được xóa
+const conSong = (pid) => { try { process.kill(pid, 0); return true; } catch (e) { return e.code === 'EPERM'; } };
+
+/** { cong, song } của app mở gần nhất chưa đóng êm; null khi không có. */
+export function docDangMo() {
+  try { const { pid, cong } = JSON.parse(readFileSync(TEP, 'utf8')); return Number.isInteger(pid) && pid > 1 && Number.isInteger(cong) && cong > 0 && cong < 65536 ? { cong, song: pid !== process.pid && conSong(pid) } : null; } catch { return null; }
+}
+
+/** Giữ cổng ngay từ lúc dò được. Trong khi app còn đọc kho phim, chỉ trả lời "tôi đang mở" và bắt các yêu cầu khác chờ.
+ *  Trả về hàm thả, gọi sau khi máy chủ thật đã gắn vào cùng cổng này. */
+export function giuCho(may, dau) {
+  const cho = [];
+  const som = (q, s) => { if (q.url === '/api/song') { s.writeHead(200, { 'content-type': 'application/json' }); s.end(JSON.stringify({ app: 'ntv-render-video-game', dau })); } else cho.push([q, s]); };
+  may.on('request', som);
+  return () => { may.off('request', som); for (const x of cho.splice(0)) may.emit('request', ...x); };
+}
+
+/** Ghi lại app này đang mở ở cổng nào; đóng êm thì xóa. Trả về true khi lần trước app bị tắt ngang. */
+export function ghiDangMo(cong) {
+  const cu = docDangMo();
+  try { mkdirSync(MOI_TRUONG, { recursive: true }); writeFileSync(TEP, JSON.stringify({ pid: process.pid, cong })); } catch (e) { console.error('Chưa ghi được dang_mo.json:', e.message); }
+  process.on('exit', () => { try { if (JSON.parse(readFileSync(TEP, 'utf8')).pid === process.pid) rmSync(TEP, { force: true }); } catch { /* đã mất */ } });
+  return cu !== null && !cu.song;
+}

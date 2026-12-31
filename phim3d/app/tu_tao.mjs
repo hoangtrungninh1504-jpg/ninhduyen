@@ -8,6 +8,7 @@ import { APP, MOI_TRUONG, PHIM3D, coNhanh, envClaude, envDung, pythonMoiTruong, 
 import { chuanBiCanh, docBao, tepMaDung } from './canh_nhanh.mjs';
 import { veNhanh } from './ve_nhanh.mjs';
 import { BOI_CANH, RIENG, SaiYeuCau, THU, XE, docModel } from './kho.mjs';
+import { docBen, ghiBen, thayHong } from './ben_vung.mjs';
 
 export const TU_TAO = process.env.NTV_TU_TAO || path.join(PHIM3D, 'tu_tao');
 const NHOM = { nhan_vat: ['nv_', 'tuy_chon_nv.json'], boi_canh: ['bc_', 'tuy_chon_bc.json'] };
@@ -67,7 +68,9 @@ export class Xuong {
     mkdirSync(thuMuc, { recursive: true });
     for (const ma of readdirSync(thuMuc)) {
       if (!MA_RIENG.test(ma)) continue;
-      try { const c = JSON.parse(readFileSync(this.d(ma, 'cong_thuc.json'), 'utf8')); if (c.ma === ma) this.ds.set(ma, { ...docCongThuc(c), ma, luc: c.luc ?? 0 }); } catch { /* thư mục hỏng: bỏ qua, không xóa */ }
+      const f = this.d(ma, 'cong_thuc.json'), k = docBen(f, (c) => c.ma === ma && !!docCongThuc(c)), c = k.du;
+      if (c) this.ds.set(ma, { ...docCongThuc(c), ma, luc: c.luc ?? 0 }); // thư mục hỏng: bỏ qua, không xóa
+      if (k.cu && !k.giu) thayHong(f, c, k.hong);
     }
     this.donTam(); this.dangKy();
   }
@@ -180,8 +183,7 @@ export class Xuong {
   async ghi(ct, maCu, khoa) {
     let ma = maCu; while (!ma) { const m = NHOM[ct.nhom][0] + randomBytes(3).toString('hex'); if (!this.ds.has(m) && !existsSync(this.d(m))) ma = m; }
     const c = { ...ct, ma, luc: Date.now() }, f = this.d(ma, 'cong_thuc.json'), anh = this.d(ma, 'anh.png'); mkdirSync(this.d(ma), { recursive: true });
-    copyFileSync(this.tepThu(khoa), `${anh}.tam`); writeFileSync(`${f}.tam`, JSON.stringify(c, null, 1));
-    await doiTen(`${f}.tam`, f);
+    copyFileSync(this.tepThu(khoa), `${anh}.tam`); await ghiBen(f, JSON.stringify(c, null, 1));
     this.ds.set(ma, c); this.dangKy();
     try { await doiTen(`${anh}.tam`, anh); } catch (e) { console.error('Chưa thay được ảnh của món vừa lưu:', e.message); }
     return { ma };

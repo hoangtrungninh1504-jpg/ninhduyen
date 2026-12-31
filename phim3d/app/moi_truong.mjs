@@ -6,6 +6,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { chay, heThong, hoi } from './tien_trinh.mjs';
 import { timClaude } from './claude.mjs';
+import { canTrong } from './o_dia.mjs';
 import { WEB3D, dsTrinhDuyet, tenTrinhDuyet, thuTrinhDuyet, timTrinhDuyet } from './ve_nhanh.mjs';
 
 export const APP = path.dirname(fileURLToPath(import.meta.url));
@@ -91,7 +92,7 @@ export function envDung() {
   const e = themPath(process.env, ...[FF_KEM, CONG_CU].filter((d) => existsSync(d)));
   for (const k of ['PYTHONPATH', 'PYTHONHOME', 'PYTHONSTARTUP']) delete e[k];
   const g = thuMucGiong(); if (g) e.NTV_GIONG = g;
-  return { ...e, PHIM_MAY_VE: mayVe() ?? 'CYCLES', PYTHONUTF8: '1', PYTHONIOENCODING: 'utf-8', PYTHONUNBUFFERED: '1', PYTHONHASHSEED: '0', PYTHONDONTWRITEBYTECODE: '1' };
+  return { ...e, PHIM_MAY_VE: mayVe() ?? 'CYCLES', PYTHONUTF8: '1', PYTHONIOENCODING: 'utf-8', PYTHONUNBUFFERED: '1', PYTHONHASHSEED: '0', PYTHONDONTWRITEBYTECODE: '1', NTV_CHA: String(process.pid) };
 }
 
 /** Môi trường cho Claude: lệnh `node` xem thử phải thấy, và ảnh xem thử được phép chạy lâu. */
@@ -170,7 +171,8 @@ export async function caiDat(bao, giuViec) {
     return t.xong;
   };
   const loi = (chu, kq) => new Error(chu + (kq?.duoi?.length ? `\nChi tiết: ${kq.duoi.slice(-4).join(' | ')}` : kq?.loi ? `\nChi tiết: ${kq.loi}` : ''));
-  const py = pythonMoiTruong();
+  const py = pythonMoiTruong(), duCho = () => canTrong(3, MOI_TRUONG, 'cài bộ dựng hình', 'bấm Cài đặt lại');
+  if (!existsSync(py)) duCho();
   mkdirSync(MOI_TRUONG, { recursive: true });
   bao({ buoc: 'Tìm Python 3.13', phan: null });
   if (!existsSync(py) || (await hoi(py, ['-c', 'import sys;sys.exit(sys.version_info[:2]!=(3,13))'])).ma !== 0) {
@@ -200,6 +202,7 @@ export async function caiDat(bao, giuViec) {
     if (r.ma !== 0) throw loi('Tải thư viện không thành công. Kiểm tra mạng và dung lượng đĩa (cần khoảng 3 GB) rồi bấm Cài đặt lại.', r);
   };
   const duGoi = (await hoi(py, ['-c', KIEM_GOI], { env: envDung(), hanGiay: 60 })).ra, thieu = GOI.some((g) => { const [t, b] = g.split('=='); return !new RegExp(`^GOI ${t} ${b ?? '\\d'}`, 'm').test(duGoi); });
+  if (thieu) duCho();
   if (thieu) bao({ buoc: 'Cài bộ dựng hình Blender', chu: 'Bước này lâu nhất, khoảng 250 đến 450 MB.', phan: null });
   if (thieu) await pip('Cài bộ dựng hình Blender', GOI);
   bao({ buoc: 'Mở thử bộ dựng hình', phan: null });

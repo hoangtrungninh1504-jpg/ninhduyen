@@ -9,6 +9,7 @@ import { homedir, tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { chay, doiTen, heThong, hoi } from './tien_trinh.mjs';
+import { chac } from './ben_vung.mjs';
 
 const WIN = process.platform === 'win32', FPS = 24;
 export const WEB3D = process.env.NTV_WEB3D || path.join(path.dirname(fileURLToPath(import.meta.url)), 'web3d');
@@ -319,6 +320,7 @@ async function veMotLuot({ canhJson, thuMucCanh, tepRa, rong, cao, tong, tieng, 
     const r = await ff.xong; await dong;
     if (tinHieu?.aborted) throw new LoiVeNhanh('Đã hủy', { huy: true });
     if (r.ma !== 0 || !existsSync(tam) || !statSync(tam).size) throw loiFf(r);
+    if (!anh) chac(tam);
     await doiTen(tam, tepRa);
     return { mayVe: tenCard(may), phanMem: laPhanMem(may), trinhDuyet: tenTrinhDuyet(trinhDuyet), maHoa: anh ? null : maHoa[1], giayVe, soDo };
   } catch (e) {

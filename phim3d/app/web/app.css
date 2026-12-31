@@ -112,3 +112,4 @@ input[type=color]{width:100%;height:42px;padding:4px;border:1.5px solid var(--vi
 #hop-am-than{display:grid;gap:14px}.am-ds-chon{max-height:46dvh;overflow:auto;padding:4px}.am-ds-chon li{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;align-items:center;padding:8px 0;border-bottom:1.5px solid var(--vien)}.am-ds-chon label{display:flex;gap:12px;align-items:center;min-height:44px;cursor:pointer;overflow-wrap:anywhere;min-width:0}.am-ds-chon input{width:20px;height:20px;flex:none;accent-color:var(--xanh)}.am-ds-chon label span{min-width:0}.am-ds-chon small{display:block}
 @media(max-width:980px){.am-hai{grid-template-columns:minmax(0,1fr)}}
 @media(max-width:680px){.am-phan{padding:16px}#am-tao .doan span{padding:0 5px;font-size:13.5px}.am-dong{grid-template-columns:auto minmax(0,1fr)}.am-dong select{grid-column:2}}
+.ho-tro{display:grid;gap:12px;justify-items:start;margin-top:30px}.ho-tro h2{font-size:19px}

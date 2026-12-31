@@ -166,6 +166,8 @@ def main(a):
 if __name__ == '__main__':
     for o in (sys.stdout, sys.stderr):
         o.reconfigure(encoding='utf-8', errors='replace')
+    sys.path.insert(0, APP); import canh_cha       # Python kèm bản Windows không tự tìm tệp cạnh nó
+    sys.path.remove(APP); canh_cha.theo()
     try:
         main(sys.argv[1:])
     except LoiCanh as e:
