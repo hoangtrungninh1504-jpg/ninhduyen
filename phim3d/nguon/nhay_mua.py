@@ -520,6 +520,44 @@ def vi_tri_khop(so_do, dang):
     return P, W
 
 
+# ───────────────────────── đổi sang kênh tư thế của xuong.py, dong_tac.DongTac ─────────────────────────
+def so_do_xuong(X):
+    """Số đo từ bộ xương xuong.Xuong (đọc X.D, X.C, X.chi, X.vai_tro). Tay được duỗi ngang thành chữ T vì bài nhảy tính từ dáng đó."""
+    v, D, C = X.vai_tro, X.D, X.C; bon = X.kieu == 'bon_chan'; ds = [v['hong'], *v['lung'], v['nguc']]; co = v['co']; kh = {'hong': D[ds[0]], 'lung': D[ds[len(ds)//2]], 'nguc': D[ds[-1]], 'co': D[co[0]] if co else D[v['dau']], 'dau': D[v['dau']]}
+    for c in X.chi.values():
+        b = c.ten[-1]; sau = c.loai == 'chan' and c.goc == v['hong']
+        if sau or c.loai == 'chan' or bon: ten = ('hang', 'goi', 'co_chan', 'mui_chan') if sau else ('vai', 'khuyu', 'co_tay', 'ban_tay'); m = getattr(c, 'mui_diem', None); kh |= {f'{t}_{b}': q for t, q in zip(ten, (D[c.tren], D[c.duoi], D[c.ban], np.array(m, float) if m is not None else C[c.ban]))}
+        else: h = np.array([c.ben, 0., 0.]); a = D[c.tren]; kh |= {f'vai_{b}': a, f'khuyu_{b}': a+h*c.d1, f'co_tay_{b}': a+h*c.dai, f'ban_tay_{b}': a+h*(c.dai+.15*c.ban_dai)}
+    sd = so_do_tu(kh, 'bon_chan' if bon else 'hai_chan'); sd['co'] = None; return sd
+
+
+class KenhNhay:
+    """Bài nhảy dưới dạng một DongTac: có duong, mocs, lay(kênh, nhịp) như dong_tac.DongTac, nên đặt thẳng vào dong_tac.Lop. Bàn chân đã tính sẵn chỗ đặt, truot = False.
+        X = nv.X; dt = nhay_theo_nhac('hip_hop', 'nhac.mp3', so_do_xuong(X)); lop = Lop(kenh(dt), t0, t1, bpm=dt['bpm'], pha=lambda t: nhip_tai(dt, t-t0))"""
+    kieu, truot, can, mem, mocs, nhom = 'muot', False, False, 0., {}, 'nhay'
+    def __init__(s, ten, bpm, lap, nhip, b, K): s.ten, s.ta, s.bpm, s.lap, s.nhip, s.b, s.duong, s.kieu_moc = ten, ten, float(bpm), lap, float(nhip), b, K, []
+    def lay(s, k, x, thay=None):
+        x = np.asarray(x, float); x = np.mod(x, s.nhip) if s.lap else np.clip(x, 0, s.nhip); V = s.duong[k]; return np.stack([np.interp(x, s.b, V[:, i]) for i in range(V.shape[1])], 1)
+
+
+def kenh(dt):
+    """Kết quả nhay() -> KenhNhay. Các kênh ghi đúng nghĩa ở đầu xuong.py."""
+    q = dt['_tinh']; sd, K = q['sd'], q['sd']['K']; L = sd['L']; bon = sd['loai'] == 'bon_chan'; b = np.array([m[0] for m in dt['moc']]); n = len(b); R, X, CO, W, _, _ = _tinh(q['g'], sd, b, q['d'], dt['lap'], q['cao']); G = lambda M: goc_xyz(M)
+    T = {'hong': (X-K['hong'])/L*[1, -1, 1], 'hong_x': G(R['hong']), 'lung': G(R['lung']@R['nguc']), 'dau': G(R['co']@R['dau']), 'giu_dau': np.zeros((n, 1))}
+    for bo in sd['chan']:
+        for ben, s in (('T', 1), ('P', -1)):
+            sau = bo[0] == 'hang'; c, mu = K[f'{bo[2]}_{ben}'], K[f'{bo[3]}_{ben}']; xo = W[f'{bo[2]}_{ben}']; g = G(xo); quay = _truc(2, g[:, 2]*DO); m = mu-c; P = CO[f'{bo[2]}_{ben}']-_nhan(quay, m)+_nhan(xo, m); d = (P-c)/L
+            T[('chan_' if sau else 'truoc_')+ben] = np.stack([s*d[:, 0], -d[:, 1], d[:, 2]], 1); T[('ban_' if sau else 'ban_truoc_')+ben] = np.stack([g[:, 0], s*g[:, 2]], 1)
+    if bon: T['duoi'] = np.stack([0*b, np.sin(b*math.pi)], 1); T['tai'] = np.stack([.12+.12*np.cos(2*math.pi*b-1.3)]*2, 1)
+    else:
+        for ben, s in (('T', 1), ('P', -1)):
+            N = W['nguc']; Ni = _chuyen(N); H = np.array([s, -1., 1.]); v = W['vai_'+ben]; o = K['khuyu_'+ben]-K['vai_'+ben]; e = K['co_tay_'+ben]-K['khuyu_'+ben]; Wk = v@R['khuyu_'+ben]; a = _nhan(v, o); w = a+_nhan(Wk, e); T['tay_'+ben] = _nhan(Ni, w)*H/(np.linalg.norm(o)+np.linalg.norm(e))/.995
+            u = _dv(w); vg = lambda q: _dv(q-u*(q*u).sum(1, keepdims=True)); chinh = vg(_nhan(N, np.array([s*.42, .62, -.62]))); that = vg(a); T['khuyu_'+ben] = np.unwrap(-s*np.arctan2((np.cross(chinh, that)*u).sum(1), (chinh*that).sum(1)))[:, None]/DO; T['khuyu_'+ben] -= 360*np.round(np.median(T['khuyu_'+ben])/360)
+            Wb = Wk@R['co_tay_'+ben]; T['long_'+ben] = _nhan(Ni, _nhan(Wb, np.array([0, 0, -1.])))*H; T['gap_'+ben] = np.stack([s*G(R['co_tay_'+ben])[:, 1], 0*b], 1)
+            g = np.stack([np.degrees(np.arccos(np.clip((np.trace(R[f'{t}_{ben}_1'], axis1=1, axis2=2)-1)/2, -1, 1))) for t in NGON], 1)/80; xoe = np.clip(1-g[:, 1:].max(1)*4, 0, 1)*.35; T['ngon_'+ben] = np.stack([g[:, 0]*1.3, g[:, 1], g[:, 2], (g[:, 2]+g[:, 3])/2, g[:, 3], xoe], 1)
+    return KenhNhay(dt['ten'], dt['bpm'], dt['lap'], dt['dai'], b, T)
+
+
 # ───────────────────────── nghe nhạc: nhịp, phách đầu, cao trào ─────────────────────────
 HZ_NGHE = 22050
 

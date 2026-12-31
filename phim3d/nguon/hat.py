@@ -176,15 +176,17 @@ def nghe_giong(tep, rieng=False):
     chuan = np.percentile(lon, 95)+1e-9; to = np.clip(lon/chuan, 0, 1.2)
     # hòa âm của giọng rung và lượn nên năng lượng nhảy qua lại giữa các vạch tần số gần nhau; đàn thì đứng yên
     p = V/(np.linalg.norm(V, axis=1, keepdims=True)+1e-6); luon = np.zeros(m); luon[4:] = 1-(p[4:]*p[:-4]).sum(1); luon = uniform_filter1d(luon, 25); ti = lon/(tong+1e-9)
+    P2 = V.astype(float)**2; P2 = P2/(P2.sum(1, keepdims=True)+1e-12); day = uniform_filter1d(-(P2*np.log(P2+1e-9)).sum(1), 15)      # giọng người nhiều hòa âm; đàn gõ, chuông, sáo thì năng lượng dồn vào một hai vạch
     if rieng: diem = to; nguong = .10
     else:
-        z = lambda v, a_, b_: np.clip((v-a_)/(b_-a_), 0, 1); diem = z(to, .08, .45)*(.35+.65*z(luon, .04, .22))*(.35+.65*z(ti, .10, .42)); nguong = max(.10, .38*np.percentile(diem, 90))
+        z = lambda v, a_, b_: np.clip((v-a_)/(b_-a_), 0, 1); diem = z(to, .08, .45)*(.35+.65*z(luon, .04, .22))*(.35+.65*z(ti, .10, .42))*(.30+.70*z(day, 1.15, 1.65)); nguong = max(.10, .38*np.percentile(diem, 90))
     dm = gaussian_filter1d(diem, 4 if rieng else 9); co = dm > nguong; co = _lap_lo(co, 22 if rieng else 32, 9 if rieng else 22)
     nen = np.percentile(to[co], 10)*.6 if co.any() else 0; cuc = maximum_filter1d(to, 200); cuc = gaussian_filter1d(cuc, 60); to2 = np.clip((to-nen)/(np.maximum(cuc, .35)-nen+1e-6), 0, 1)
     g1, g2 = dai_(250, 750), dai_(900, 2600); tr = np.clip((g1/(g2+g1*.02+1e-9)-2.2)/6, 0, 1)*(to > .1); tr = gaussian_filter1d(tr, 3)
     lg = np.log1p(40*np.stack([dai_(x, y) for x, y in ((180, 400), (400, 800), (800, 1500), (1500, 2600), (2600, 5000))], 1)/chuan); bat = np.zeros(m); bat[3:] = np.maximum(0, lg[3:]-lg[:-3]).sum(1); bat = gaussian_filter1d(bat, 1.2); bat = np.where(bat >= maximum_filter1d(bat, 7), bat, bat*.35); bat = np.clip(bat/(np.percentile(bat[co], 97) if co.any() else 1+bat.max()), 0, 1)
     d = np.diff(np.concatenate([[0], co.astype(int), [0]])); q = [(round(float(t[i]), 3), round(float(t[min(m-1, j)]), 3)) for i, j in zip(np.flatnonzero(d > 0), np.flatnonzero(d < 0))]
     tin = float(np.clip((dm[co].mean()-(dm[~co].mean() if (~co).any() else 0))/.45, 0, 1)) if co.any() else 0.
+    if co.any() and not rieng: tin *= float(np.clip((np.median(day[co & (to > .3)] if (co & (to > .3)).any() else 0.)-1.2)/.5, 0, 1))
     return dict(t=t, co=gaussian_filter1d(co.astype(float), 3), to=to2, tron=tr, bat=bat, quang=q, tin=round(tin, 3), dai=n/HZ_NGHE)
 
 
