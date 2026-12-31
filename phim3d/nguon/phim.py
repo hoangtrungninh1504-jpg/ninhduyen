@@ -659,6 +659,28 @@ class Phim(_AmThanh, mq.MayQuay, hieu_ung.CuaPhim):
             if cuoi: t = tu_tao_nv.thu(r_cuoi, self.cot, mat_do) if r_cuoi else kho_dem.thu(cuoi, self.cot, mat_do); thu.gan_ngoi(t, x, next(o for o in x.children_recursive if '_GHE' in o.name))
         n = NhanVat(self, x, t, s, lan, toc_do); n.ten = ' trên '.join(ten) if cuoi else ten; n.ma = (cuoi, xe); n.xe_cam = la_thu(xe); self.nv.append(n); return n
 
+    def dien_vien(self, ma, s=40, ngang=0., quay=0., co=1., ten=None):
+        """Nhân vật có tay chân: người, thú, robot... ma: tên trong kho (xem DONG_TAC.md) hoặc công thức dict. quay: độ, 0 nhìn theo chiều đường, 180 quay lại."""
+        import kho_nv; return kho_nv.them(self, ma, _so(s, 's'), _so(ngang, 'ngang'), _so(quay, 'quay'), _so(co, 'co'), ten)
+
+    def nhay(self, dieu, ds, t=0., den=None, nhac=None, lech=0.):
+        """Diễn viên (một hoặc danh sách) nhảy cùng điệu, đúng nhịp bài nhạc nhac. lech: mỗi người trễ mấy nhịp."""
+        import dien_vien; return dien_vien.nhay(self, dieu, ds, t, den, nhac, lech)
+
+    def doi_hinh(self, cac_ma, s, ngang=0., kieu='chu_v', cach=1.7, quay=0.):
+        """Xếp nhiều nhân vật thành đội hình quanh mét s. Trả về danh sách diễn viên."""
+        import nhay_mua; ds = []; g = math.radians(quay)
+        for ma, (x, y, h) in zip(cac_ma, nhay_mua.doi_hinh(len(cac_ma), kieu, _so(cach, 'cach'))): ds.append(self.dien_vien(ma, s=s-(y*math.cos(g)+x*math.sin(g))*1., ngang=ngang+x*math.cos(g)-y*math.sin(g), quay=quay+h))
+        return ds
+
+    def hat(self, nv, t, tep=None, loi=None, bai=None, giong='be'):
+        """Hát nhép theo tệp giọng hát, hoặc app tự hát lời bai. Trả về giây xong."""
+        import dien_vien; return dien_vien.hat(self, nv, t, tep, loi, bai, giong)[0]
+
+    def tuong_tac(self, ten, t, a, b=None, **ts):
+        """Động tác làm chung: bat_tay, dap_tay, om, khoac_vai, khieu_vu... a đứng tại chỗ, b tự đi tới. Trả về giây xong."""
+        import dien_vien; return dien_vien.tuong_tac(self, ten, t, a, b, **ts)
+
     def do_vat(self, ma, s, ngang, cao=0., co=1., xoay=0., theo=None):
         """Đặt đồ vật trong kho người dùng, mã dv_... Trả về toạ độ giữa vật, dùng làm nhin cho máy quay.
         Bên đường: s mét dọc đường, ngang mét lệch tim đường (cùng chiều với lan), cao mét trên mặt đất, xoay độ (0: mặt trước quay theo chiều chạy).
@@ -684,8 +706,9 @@ class Phim(_AmThanh, mq.MayQuay, hieu_ung.CuaPhim):
     def _may(s, ten, tieu_cu):
         o = may_quay((0, 0, 0), (0, 1, 0), tieu_cu, ten); s.may.append(o); return o
 
-    def may_theo(s, nv, lech=(3.5, -7, 1.8), nhin=(0, -.3, 1.9), tieu_cu=32, tu=0., den=None, lech2=None, rung=.012):
+    def may_theo(s, nv, lech=None, nhin=None, tieu_cu=32, tu=0., den=None, lech2=None, rung=.012):
         """Máy chạy cùng nhân vật. lech tính theo xe (-Y là phía trước); lech2 = lệch lúc kết thúc để máy trượt dần."""
+        nguoi = getattr(nv, 'la_nguoi', False); c = nv._cao if nguoi else 0; lech = lech or ((1.1*c, -2.2*c, .75*c) if nguoi else (3.5, -7, 1.8)); nhin = nhin or ((0, 0, .62*c) if nguoi else (0, -.3, 1.9))      # người nhỏ hơn xe: máy đứng gần theo cỡ người
         o = s._may('May_theo', tieu_cu); s._tt_may[o.name] = dict(nv=nv, theo=True, tieu_cu=tieu_cu, tu=tu, den=den); viet = den; den = den or s.giay
         def dat(t, het=None):
             k = muot01((t-tu)/max((het or den)-tu, .01))
@@ -698,7 +721,7 @@ class Phim(_AmThanh, mq.MayQuay, hieu_ung.CuaPhim):
     def may_dung(s, vi_tri, nhin, tieu_cu=35, tu=0., den=None):
         """Máy đặt cố định. nhin: toạ độ, hoặc nhân vật thì máy lia theo."""
         o = s._may('May_dung', tieu_cu); s._tt_may[o.name] = dict(nv=nhin if isinstance(nhin, NhanVat) else None, nhin=None if isinstance(nhin, NhanVat) else nhin, tieu_cu=tieu_cu, tu=tu, den=den)
-        def dat(t, het=None): o.location = vi_tri; nhin_vao(o, nhin._vi_tri(t)[0]+Vector((0, 0, 1.6)) if isinstance(nhin, NhanVat) else nhin)
+        def dat(t, het=None): o.location = vi_tri; nhin_vao(o, nhin._vi_tri(t)[0]+Vector((0, 0, .62*nhin._cao if getattr(nhin, 'la_nguoi', False) else 1.6)) if isinstance(nhin, NhanVat) else nhin)
         return s._dat_may(o, tu, den, dat, nhin if isinstance(nhin, NhanVat) else None, False)
 
     def _dat_may(s, o, tu, den, dat, nv, truot):

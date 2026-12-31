@@ -597,6 +597,7 @@ class CuaPhim:
             K = n._do(); lo, hi = K['lo'], K['hi']; c, d = math.cos(v['h']), math.sin(v['h']); return np.array([[v['P'].x+x*c-y*d, v['P'].y+x*d+y*c] for x, y in ((lo[0], lo[1]), (hi[0], lo[1]), (hi[0], hi[1]), (lo[0], hi[1]))])
         for i, a in enumerate(s.nv):
             for b in s.nv[i+1:]:
+                if getattr(a, 'la_nguoi', False) and getattr(b, 'la_nguoi', False): continue      # hai người được bắt tay, ôm nhau
                 for f in range(0, s.so_khung, 2):
                     A, B = goc(a, a.vet[f+1]), goc(b, b.vet[f+1]); lon = 9.
                     if abs(a.vet[f+1]['P'].z-b.vet[f+1]['P'].z) > 3: continue
@@ -671,11 +672,11 @@ class Dung:
             d.them(m, C+(kh-.5)*[.35, .35, .1], u-kh[:, 0]*tre, V, .55+.45*kh[:, 1]+.45*manh, -.25, 1.6, (.20+.06*manh)*to, (.62+1.0*manh)*to, mau, (.42 if cung else .36 if rung else .24)+.25*manh, np.array(duong)*.5+.5*mau, quay=(kh[:, 2]-.5)*2.2, hinh=rg.integers(0, 4, m), san=z, rg=rg)
         day = lambda v: (1.15 if rung else .62)*min(1, max(0, (v-6)/7))*k*(.6 if k < 1 else 1)      # số hạt bụi mỗi mét
         nhip = 0; v = vet[1]['v']
-        for b in r_sau[:4] if vet[1]['khong'] < .3 else ():      # đầu phim xe đang chạy thì sau xe đã có bụi
+        for b in r_sau[:4] if vet[1]['khong'] < .3 and not getattr(n, 'la_nguoi', False) else ():      # đầu phim xe đang chạy thì sau xe đã có bụi
             for x in rg.random(round(v*day(v))):
                 q = n.s0-v*x-b[1]-b[2]*.25
                 if q > 0: P, h = p.duong(q); C = np.array(P)+np.array([math.cos(h), math.sin(h), 0])*(n._lan(0)+b[0]); bui(1, C+[0, 0, .05], -x, 0, np.array([math.sin(h), -math.cos(h), 0]), v, 0, C[2])
-        for f in range(d.N):
+        for f in range(0 if getattr(n, 'la_nguoi', False) else d.N):      # người đi bộ không có bánh xe, khói xả
             v0, v1 = vet[f+1], vet[f+2]; t = f/24; u = d.gio[f]; v = v0['v']; a = (v1['v']-v0['v'])*24; tr = v0['khong'] > .3; huong = np.array([math.sin(v0['h0']), -math.cos(v0['h0']), 0])      # chiều chạy
             truot = max([bao(u-e, .15, w['dai'], .25) for w, e in viec if w['loai'] in ('truot', 'xoay')], default=0.); chay = max([bao(u-e, .1, .55, .2) for w, e in viec if w['loai'] == 'tang_toc'], default=0.)
             phanh = max([bao(u-e, .06, p.gio(w['t']+w['dai'])-e, .1) for w, e in viec if w['loai'] == 'phanh'], default=0.); du_u = d.gio[f]-d.gio[f-1] if f else 1/24

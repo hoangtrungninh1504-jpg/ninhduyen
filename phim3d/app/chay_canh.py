@@ -284,7 +284,7 @@ def nhac(p, boi_canh_dai):
         q = [n.s0 + n._s(t) for t in buoc]
         if min(q) < 5 or max(q) > boi_canh_dai:
             ra.append(f'{ten} chạy từ mét {min(q):.0f} đến {max(q):.0f}, ngoài đoạn đường 5..{boi_canh_dai}: đổi s hoặc giảm toc_do')
-        if any(abs(a) > 3.01 for _, a in n.moc_lan):
+        if not getattr(n, 'la_nguoi', False) and any(abs(a) > 3.01 for _, a in n.moc_lan):      # người đi bộ được lên vỉa hè
             ra.append(f'{ten} ra khỏi làn trống (|lan| phải <= 3)')
     if not any(int(m.frame) <= 1 for m in bpy.context.scene.timeline_markers):
         ra.append('Không có máy quay nào bắt đầu từ giây 0')

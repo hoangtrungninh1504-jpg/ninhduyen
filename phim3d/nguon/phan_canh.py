@@ -51,7 +51,7 @@ def bang_viet(ma):
 class _Nhin:
     """Chiếu nhân vật lên khung hình ở một giây bất kỳ."""
     def __init__(s, p, ti_le):
-        s.p, s.sc, s.ti_le, s.bo = p, bpy.context.scene, ti_le, {}
+        s.p, s.sc, s.ti_le, s.bo = p, bpy.context.scene, ti_le, {}; s.dv = {n.mat.name: n for n in p.nv if getattr(n, 'la_nguoi', False)}; s.dv.update({n.xe.name: n for n in s.dv.values()})      # diễn viên có tay chân tự cho biết mắt ở đâu
         so = lambda ten: re.sub(r'\.\d+$', '', ten); s.goc_thu = set()      # hai nhân vật cùng loại: Blender thêm đuôi .001
         for n in p.nv:
             m = [o for o in n.xe.children_recursive if o.type == 'MESH']
@@ -74,12 +74,15 @@ class _Nhin:
 
     def mat(s, goc):
         """Ô chữ nhật quanh mặt (trái, dưới, phải, trên; 0..1) và mặt có quay về máy không. None khi ở sau máy."""
-        m = [o.matrix_world.translation for o in s.bo[goc.name]]
-        if len(m) < 2: return None
-        c = (m[0]+m[1])/2; r = (m[0]-m[1]).length; ngang = (m[1]-m[0])/max(r, 1e-6); len_ = goc.matrix_world.col[2].to_3d().normalized()
-        q = [s.diem(c+ngang*(a*r)+len_*(b*r)) for a in (-1, 1) for b in (-1.3 if goc.name in s.goc_thu else -.72, .7)]
+        if goc.name in s.dv:
+            m, len_, truoc = s.dv[goc.name].truc_mat(s.sc.frame_current); thap = -1.15
+        else:
+            m = [o.matrix_world.translation for o in s.bo[goc.name]]
+            if len(m) < 2: return None
+            len_, truoc, thap = goc.matrix_world.col[2].to_3d().normalized(), -goc.matrix_world.col[1].to_3d().normalized(), -1.3 if goc.name in s.goc_thu else -.72
+        c = (m[0]+m[1])/2; r = (m[0]-m[1]).length; ngang = (m[1]-m[0])/max(r, 1e-6)
+        q = [s.diem(c+ngang*(a*r)+len_*(b*r)) for a in (-1, 1) for b in (thap, .7)]
         if any(x is None for x in q): return None
-        truoc = -goc.matrix_world.col[1].to_3d().normalized()
         return min(x for x, _ in q), min(y for _, y in q), max(x for x, _ in q), max(y for _, y in q), truoc.dot((s.mat_may-c).normalized())
 
     def than(s, n):

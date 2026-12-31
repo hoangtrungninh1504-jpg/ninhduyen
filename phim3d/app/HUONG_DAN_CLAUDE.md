@@ -59,6 +59,8 @@ def tao():
 
 **Thú cưỡi xe**: `doi = p.them(('soi', 'cuu_hoa'), s=20)`. Mặc định là mặt thú, thêm `_xe=True` là mặt xe, kể cả trong `p.quay`. Đẹp nhất trên `cuu_hoa`, `dom_dom`. Tránh `ben_ut`, cabin che mặt.
 
+**Người, thú, robot, đồ vật có tay chân** biết đi, chạy, nhảy múa, ôm, bắt tay, cầm đồ, hát: `na = p.dien_vien('be_na', s=200, ngang=.8)`. Chuyện nào cần thì đọc `app/DIEN_VIEN.md` (tên mẫu, động tác, cách đặt máy) trước khi viết.
+
 Không dùng nhân vật, câu cửa miệng, thương hiệu của phim, game, đồ chơi có thật. Người dùng xin thì chọn nhân vật của app hợp tính nhất và nói rõ một câu.
 
 ## 3. Bối cảnh và đường
@@ -244,10 +246,10 @@ Nói thật trong một câu và làm ngay bản gần nhất. Không tự dựn
 
 | Xin | Làm thay |
 |---|---|
-| người, con vật không có trong mẫu | nhân vật hợp tính nhất; hoặc nhờ người dùng tạo ở Kho tài nguyên |
+| người, con vật không có trong mẫu | mẫu gần nhất trong `app/DIEN_VIEN.md`, đổi màu, tuổi; hoặc nhờ người dùng tạo ở Kho tài nguyên |
 | biển, mưa, vũ trụ | `mau_dao_dua` hoặc `mau_pho_bien` (không có nước biển); mưa chỉ có tiếng; `mau_pha_le` |
 | đâm xe, lật xe, cháy nhà | suýt đâm, phanh cháy lốp, nổ khói hoạt hình; không ai đau |
-| đi bộ, cầm nắm, ôm, đồ vật tự bay | ánh mắt, `cham_ve`, lời; đồ vật đứng yên hoặc gắn trên xe |
+| đồ vật tự bay | đồ vật đứng yên hoặc gắn trên xe |
 | chạy lùi, quay đầu, rẽ, chạy ngược chiều | cùng chiều, đứng yên, lời nói; hoặc cắt sang `Doan` mới |
 | phụ đề, logo, màn mở đầu | app tự ghép theo lựa chọn trên màn hình, không viết trong cảnh |
 | bài hát, giọng người có thật | nhạc app, giọng nhân vật |
