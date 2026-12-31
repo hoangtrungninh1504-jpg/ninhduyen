@@ -33,6 +33,8 @@ let cong = 4300;
 const envChay = (them = {}) => { const e = { ...process.env, NTV_CONG: String(++cong), ...them }; delete e.NTV_KHONG_MO; Object.assign(e, them); return e; };
 const goi = async (c, d, than) => { const r = await fetch(`http://127.0.0.1:${c}${d}`, { signal: AbortSignal.timeout(120000), ...(than === undefined ? {} : { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(than) }) }); return { ma: r.status, j: await r.json() }; };
 const song = (c) => fetch(`http://127.0.0.1:${c}/api/song`, { signal: AbortSignal.timeout(2000) }).then((r) => r.json(), () => null);
+/** Mở như bấm đúp trong Explorer (ShellExecute). */
+const bamDup = (tep, env) => spawnSync(PS, ['-NoProfile', '-Command', 'Start-Process -FilePath $env:L'], { env: { ...env, L: tep } });
 const cho = async (f, giay, noi) => { for (const h = Date.now() + giay * 1000; Date.now() < h; await ngu(300)) { const x = await f(); if (x) return x; } hong(`Chờ quá ${giay} giây: ${noi}`); };
 /** Chạy .bat trong cửa sổ đen ẩn, lấy nguyên chữ nó in ra. Lệnh dựng đúng như Explorer: cmd /c ""đường dẫn" " */
 const chayBat = (bat, env, cwd = 'C:\\') => { const r = spawnSync('cmd.exe', ['/d', '/s', '/c', `""${bat}" "`], { cwd, env, windowsVerbatimArguments: true, timeout: 120000, input: '\r\n' }); return { ma: r.status, chu: Buffer.concat([r.stdout ?? Buffer.alloc(0), r.stderr ?? Buffer.alloc(0)]).toString('utf8'), loi: r.error?.message }; };
@@ -44,7 +46,7 @@ const VIEC = {
     const dai = readdirSync(PHIM3D, { recursive: true }).filter((f) => !/__pycache__|^\.git/.test(f)).reduce((a, b) => (b.length > a.length ? b : a), ''); console.log(`Tệp có đường dẫn dài nhất: ${dai.length} ký tự, ${dai}`);
     console.log('LongPathsEnabled:', ps("(Get-ItemProperty 'HKLM:\\SYSTEM\\CurrentControlSet\\Control\\FileSystem').LongPathsEnabled"));
     const goc = path.join(TAM, 'thử bat'); rmSync(goc, { recursive: true, force: true });
-    for (const ten of ['Phim hoạt hình của Thủy', '100% phim & (thử) ^ !a! %TEMP% \'x\'', 'a;b=c,d @#$ [1]', path.basename(goc).padEnd(136 - goc.length, 'd')]) {
+    for (const ten of ['Phim hoạt hình của Thủy', '100% phim & (thử) ^ !a! 50% \'x\'', 'a;b=c,d @#$ [1]', path.basename(goc).padEnd(119 - goc.length, 'd')]) {
       const d = banChep(path.join(goc, ten)); console.log(`\n--- ${d} (${d.length} ký tự)`);
       const env = envChay({ NTV_KHONG_MO: '1' }), c = cong, r = chayBat(path.join(d, BAT), env); console.log(`mã ${r.ma} ${r.loi ?? ''}\n${r.chu.trim()}`);
       can(r.ma === 0 && /Đang mở NTV Render Video Game, chờ một chút/.test(r.chu), `.bat không mở được app từ ${d}\n${r.chu}`); can((await song(c))?.app === 'ntv-render-video-game', 'app không trả lời');
@@ -54,13 +56,13 @@ const VIEC = {
     const z = path.join(tmpdir(), 'abc_NTV.zip.123'); mkdirSync(z, { recursive: true }); cpSync(path.join(PHIM3D, BAT), path.join(z, BAT)); let r = chayBat(path.join(z, BAT), envChay()); console.log(r.chu); can(r.ma === 1 && /CHUA GIAI NEN/.test(r.chu) && /Extract All/.test(r.chu), `không báo giải nén: ${r.ma} ${r.chu}`); rmSync(z, { recursive: true });
     // WinRAR, 7-Zip bung cả gói vào thư mục tạm.
     const w = banChep(path.join(tmpdir(), 'Rar$DIa1.234', 'NTV')); r = chayBat(path.join(w, BAT), envChay()); console.log(r.chu); can(r.ma === 1 && /App đang nằm trong thư mục tạm/.test(r.chu) && !/App chưa mở được/.test(r.chu), `không nhận ra thư mục tạm: ${r.chu}`);
-    const s = banChep(path.join(goc, 'x'.repeat(145 - goc.length))); r = chayBat(path.join(s, BAT), envChay()); console.log(r.chu); can(r.ma === 1 && /nằm quá sâu/.test(r.chu), `không báo đường dẫn dài: ${r.chu}`);
+    const s = banChep(path.join(goc, 'x'.repeat(121 - goc.length))); r = chayBat(path.join(s, BAT), envChay()); console.log(r.chu); can(r.ma === 1 && /nằm quá sâu/.test(r.chu), `không báo đường dẫn dài: ${r.chu}`);
     // Thư mục mạng, và Node trên máy quá cũ hoặc hỏng.
     const m = `\\\\localhost\\${path.join(goc, 'Phim hoạt hình của Thủy').replace(':', '$')}`; const env = envChay({ NTV_KHONG_MO: '1' }), c = cong; r = chayBat(path.join(m, BAT), env); console.log('Thư mục mạng:', r.ma, r.chu.trim()); if (r.ma === 0) await tatHan(c); else hong('không mở được từ thư mục mạng');
     const k = path.join(goc, 'thiếu node'); banChep(k); rmSync(path.join(k, 'bo_chay')); mkdirSync(path.join(k, 'gia')); writeFileSync(path.join(k, 'gia', 'node.cmd'), '@exit 1\r\n'); r = chayBat(path.join(k, BAT), { ...envChay(), PATH: `${path.join(k, 'gia')};${process.env.PATH}` }); console.log(r.chu); can(r.ma === 1 && /Node\.js trên máy đã cũ/.test(r.chu), `không báo Node cũ: ${r.ma} ${r.chu}`);
   },
   async man_hinh() {   // chữ có dấu trên cửa sổ đen thật, nhìn bằng ảnh
-    const d = banChep(path.join(TAM, 'Thử chữ', 'z'.repeat(130))); spawn('cmd.exe', ['/d', '/s', '/c', `start "" "${path.join(d, BAT)}"`], { windowsVerbatimArguments: true, env: envChay(), stdio: 'ignore' });
+    const d = banChep(path.join(TAM, 'Thử chữ', 'z'.repeat(130))); bamDup(path.join(d, BAT), envChay());
     await ngu(5000); console.log(cuaSo().join('\n')); chup('bat_co_dau');
     for (const t of tienTrinh(`*${'z'.repeat(130)}*`)) try { execFileSync('taskkill', ['/pid', t.split('|')[1], '/t', '/f']); } catch { /* đã đóng */ }
   },
@@ -69,10 +71,10 @@ const VIEC = {
     const pf = process.env['ProgramFiles(x86)'], tb = { edge: path.join(pf, 'Microsoft/Edge/Application/msedge.exe'), chrome: path.join(process.env.ProgramFiles, 'Google/Chrome/Application/chrome.exe') };
     for (const [ten, tep] of Object.entries(tb)) {
       can(existsSync(tep), `máy thử không có ${ten}`); const env = envChay({ NTV_TRINH_DUYET: tep, NTV_CUA_SO: kho }), c = cong, t0 = Date.now();
-      spawn('cmd.exe', ['/d', '/s', '/c', `start "" "${path.join(d, BAT)}"`], { windowsVerbatimArguments: true, env, stdio: 'ignore' });
+      bamDup(path.join(d, BAT), env);
       await cho(async () => await song(c) && await dem(c) === 1, 60, `${ten} mở cửa sổ và nối về app`); console.log(`${ten}: ${Date.now() - t0} ms từ lúc bấm .bat tới lúc cửa sổ nối về app`);
       await ngu(3000); const ds = cuaSo(); console.log(ds.join('\n')); chup(`cua_so_${ten}`);
-      can(ds.filter((x) => /NTV Render Video Game/.test(x) && /Chrome_WidgetWin/.test(x)).length === 1, 'cần đúng một cửa sổ app');
+      can(ds.filter((x) => /NTV Render Video Game/.test(x) && /Chrome_WidgetWin/.test(x)).length === 1, 'cần đúng một cửa sổ app'); can(!ds.some((x) => /Translate/.test(x)), 'trình duyệt hỏi dịch trang');
       can(!ds.some((x) => /ConsoleWindowClass|CASCADIA/.test(x) && /NTV Render/.test(x)), 'cửa sổ đen vẫn còn');
       if (ten === 'edge') {   // bấm dấu X: máy chủ tự tắt sau khoảng một phút
         const pid = tienTrinh('*--app=http*').find((x) => !/--type=/.test(x)).split('|')[1]; execFileSync('taskkill', ['/pid', pid]); await cho(async () => await dem(c).catch(() => 0) === 0, 15, 'luồng đứt khi đóng cửa sổ');
@@ -92,7 +94,7 @@ const VIEC = {
     const xem = JSON.parse(ps("$o=New-Object -ComObject Shell.Application; $l=$o.NameSpace((Split-Path $env:L)).ParseName((Split-Path $env:L -Leaf)).GetLink; $i=''; [void]$l.GetIconLocation([ref]$i); @{dich=$l.Path;thuMuc=$l.WorkingDirectory;ts=$l.Arguments;nho=$l.ShowCommand;hinh=$i}|ConvertTo-Json", { L: nen })); console.log(xem);
     can(xem.dich === path.join(d, BAT) && xem.thuMuc === d && xem.ts === 'nho' && xem.nho === 7, 'lối tắt trỏ sai chỗ');
     if (dich) { mkdirSync(dich, { recursive: true }); ps("Add-Type -AssemblyName System.Drawing; [Drawing.Icon]::ExtractAssociatedIcon($env:L).ToBitmap().Save($env:F)", { L: nen, F: path.join(dich, 'bieu_tuong.png') }); }
-    await tatHan(c); delete env.NTV_KHONG_MO; const t0 = Date.now(); spawnSync(PS, ['-NoProfile', '-Command', 'Start-Process -FilePath $env:L'], { env: { ...env, L: nen } });
+    await tatHan(c); delete env.NTV_KHONG_MO; const t0 = Date.now(); bamDup(nen, env);
     await ngu(700); console.log('Lúc đang mở:', cuaSo().filter((x) => /Console|CASCADIA/.test(x)).join('\n')); await cho(async () => await song(c) && await dem(c) === 1, 60, 'mở app bằng lối tắt'); console.log(`Mở bằng lối tắt: ${Date.now() - t0} ms`); await ngu(2000); chup('mo_bang_loi_tat');
     // App hỏng thì lối tắt thu nhỏ phải mở lại cửa sổ thường để đọc được lỗi.
     l = (await goi(c, '/api/loi-tat/go', {})).j; can(l.nen === null && l.start === null && !existsSync(nen) && !existsSync(start), 'chưa gỡ được lối tắt'); await tatHan(c);

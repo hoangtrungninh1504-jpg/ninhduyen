@@ -1,6 +1,6 @@
 // Mở app trong cửa sổ riêng bằng Edge hoặc Chrome, đếm cửa sổ đang mở, và biết lúc nào được tắt máy chủ chạy ẩn.
 import { spawn } from 'node:child_process';
-import { existsSync, mkdirSync } from 'node:fs';
+import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import path from 'node:path';
 import { chay, heThong } from './tien_trinh.mjs';
@@ -24,6 +24,9 @@ export function thamSoCuaSo({ tep, hoSo, url, lanDau, nen = process.platform, go
     ...(nen === 'linux' && goc ? ['--no-sandbox'] : []),
   ];
 }
+
+/** Hồ sơ mới: tắt sẵn bảng hỏi dịch trang, nếu không Edge che mất góc app khi Windows dùng tiếng khác. */
+function taoHoSo(d) { mkdirSync(path.join(d, 'Default'), { recursive: true }); writeFileSync(path.join(d, 'Default', 'Preferences'), JSON.stringify({ translate: { enabled: false } })); }
 
 let con = null; // trình duyệt do chính app này mở, để lúc tắt app đóng luôn cửa sổ
 
@@ -49,7 +52,7 @@ export async function moCuaSo(u, dem, { ds = dsTrinhDuyet(), chayTep = spawn, ch
   };
   for (const tep of ds) {
     try {
-      const hoSo = hoSoCuaSo(tep), lanDau = !existsSync(hoSo); mkdirSync(hoSo, { recursive: true });
+      const hoSo = hoSoCuaSo(tep), lanDau = !existsSync(hoSo); if (lanDau) taoHoSo(hoSo);
       const p = mo(tep, thamSoCuaSo({ tep, hoSo, url: u, lanDau }));
       if (await thay(p)) { con = p.con; return true; }
       console.error(`${tenTrinhDuyet(tep)} chưa mở được cửa sổ app, thử cách khác.`);

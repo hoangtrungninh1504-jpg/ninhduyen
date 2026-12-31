@@ -5,8 +5,9 @@ chcp 65001 >nul
 
 rem Khong can quyen quan tri. App chi chay tren may nay.
 rem Tep nay phai la ASCII va CRLF: cmd doc sai tep .bat co dau. Chu co dau nam trong app\chu_mo.
+rem Tep dai nhat trong goi la 138 ky tu, Windows mac dinh chi mo duoc duong dan duoi 260.
 set "GOC=%~dp0"
-if not "%GOC:~140,1%"=="" goto dai
+if not "%GOC:~121,1%"=="" goto dai
 if not exist "%~dp0app\mo_app.mjs" goto giainen
 cd /d "%~dp0" 2>nul
 
@@ -65,5 +66,7 @@ if not "%~1"=="nho" goto cho
 start "NTV Render Video Game" "%ComSpec%" /d /c "%~nx0"
 exit /b 1
 :cho
-pause
+type "%~dp0app\chu_mo\nhan_phim.txt" 2>nul
+if errorlevel 1 echo   Nhan phim bat ky de dong cua so nay.
+pause >nul
 exit /b 1

@@ -4,7 +4,7 @@ import { spawn } from 'node:child_process';
 import { homedir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { chay, hoi } from './tien_trinh.mjs';
+import { chay, heThong, hoi } from './tien_trinh.mjs';
 import { timClaude } from './claude.mjs';
 import { WEB3D, dsTrinhDuyet, tenTrinhDuyet, thuTrinhDuyet, timTrinhDuyet } from './ve_nhanh.mjs';
 
@@ -226,7 +226,7 @@ export async function thuMayVe(goi = (l, t, c) => chay(l, t, c).xong) {
 /** Mở một cửa sổ lệnh thật để người dùng thấy và tự làm: cài bằng bộ cài chính thức, hoặc đăng nhập trong trình duyệt. */
 export function moCuaSoClaude(viec) {
   let lenh;
-  if (viec === 'cai') lenh = WIN ? ['powershell.exe', '-NoProfile', '-ExecutionPolicy', 'Bypass', '-NoExit', '-Command', 'irm https://claude.ai/install.ps1 | iex'] : ['bash', '-c', 'curl -fsSL https://claude.ai/install.sh | bash; echo; read -p "Xong. Nhấn Enter để đóng."'];
+  if (viec === 'cai') lenh = WIN ? [heThong('WindowsPowerShell', 'v1.0', 'powershell.exe'), '-NoProfile', '-ExecutionPolicy', 'Bypass', '-NoExit', '-Command', 'irm https://claude.ai/install.ps1 | iex'] : ['bash', '-c', 'curl -fsSL https://claude.ai/install.sh | bash; echo; read -p "Xong. Nhấn Enter để đóng."'];
   else {
     const c = timClaude();
     if (!c) throw new Error('Chưa cài Claude Code.');

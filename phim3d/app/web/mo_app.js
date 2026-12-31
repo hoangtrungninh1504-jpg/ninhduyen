@@ -1,7 +1,6 @@
 /* Khung chào, tắt app, lối tắt, lấy phim từ bản cũ, cập nhật Claude Code. Nạp sau app.js và dùng lại $, el, nut, goi, hop, lam, bao, TT của nó. */
 {
   let MO = null, cho = false, cheo = '', giuLoiKe = '', daTat = false;
-  document.documentElement.translate = false; // cửa sổ app không cần thanh hỏi dịch trang
   const TAT = 'M12 3v9M6.300 6.800a8 8 0 1 0 11.400 0';
   const icTat = () => { const i = ic('x'); i.firstChild.setAttribute('d', TAT); return i; };
   const layMo = async () => { if (cho || daTat) return; cho = true; try { MO = await goi('/api/mo-app'); } catch { /* app.js đã báo mất kết nối */ } finally { cho = false; } };
