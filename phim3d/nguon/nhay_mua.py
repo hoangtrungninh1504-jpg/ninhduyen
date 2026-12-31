@@ -554,7 +554,7 @@ def bat_nhip(tep, bpm_tu=60, bpm_toi=190):
     tang = np.maximum(0, lg[2:]-lg[:-2]); tang = np.pad(tang, ((1, 1), (0, 0))); on = tang.mean(1); on = on-uniform_filter1d(on, int(fk*1.5)); on = np.maximum(on, 0); on = gaussian_filter1d(on, 1.); on /= on.std()+1e-9; tram = tang[:, :6].mean(1); n = len(on)
     # nhịp chung: tự tương quan có cộng bội số, ưu tiên quãng 80 tới 160
     m = min(n, int(fk*180)); q = np.fft.rfft(on[:m]-on[:m].mean(), 2*m); ac = np.fft.irfft(np.abs(q)**2)[:m]; ac /= ac[0]+1e-9; ac *= m/np.maximum(m-np.arange(m), m*.25)
-    ung = np.arange(bpm_tu, bpm_toi+.01, .25); lag = 60*fk/ung; lay_ = lambda l: np.interp(l, np.arange(m), ac, right=0); gop = lay_(lag)+.7*lay_(2*lag)+.45*lay_(4*lag)+.25*lay_(3*lag); uu = np.exp(-.5*(np.log2(ung/116)/.75)**2); diem = gop*uu; bp = float(ung[int(diem.argmax())])
+    ung = np.arange(bpm_tu, bpm_toi+.01, .25); lag = 60*fk/ung; lay_ = lambda l: np.interp(l, np.arange(m), ac, right=0); gop = lay_(lag)+.7*lay_(2*lag)+.45*lay_(4*lag)+.25*lay_(3*lag); uu = np.exp(-.5*(np.log2(ung/116)/.62)**2); diem = gop*uu; bp = float(ung[int(diem.argmax())])
     # chỉnh kỹ bằng lược thưa trên cả bài
     def luoc(T, ph): t = np.arange(ph, n-1, T); return np.interp(t, np.arange(n), on).mean()
     def do_kheo(bs): return max((max(luoc(60*fk/v, p) for p in np.linspace(0, 60*fk/v, 24, endpoint=False)), v) for v in bs)
@@ -580,7 +580,7 @@ def bat_nhip(tep, bpm_tu=60, bpm_toi=190):
     T = np.diff(nh).mean(); them = np.arange(nh[0]-T, -.12*T, -T)[::-1] if nh[0] > T*.88 else []; nh = np.concatenate([them, nh]); sau = np.arange(nh[-1]+T, n-1, T); nh = np.concatenate([nh, sau]); nh = nh[nh >= -.12*T]
     # phách mạnh: tiếng trầm và chỗ đổi hòa âm rơi vào đâu trong ô ba hoặc bốn
     lay2 = lambda y, t: maximum_filter1d(y, 5)[np.clip(np.round(t).astype(int), 0, n-1)]; nc = np.round(69+12*np.log2(np.maximum(f, 1)/440)).astype(int) % 12; dung = (f > 80) & (f < 2000); hs = np.stack([S[:, dung & (nc == i)].sum(1) for i in range(12)], 1)
-    ch = np.stack([hs[int(max(0, a)):max(int(max(0, a))+1, int(c))].mean(0) for a, c in zip(nh, np.append(nh[1:], nh[-1]+T))]); ch = ch/(np.linalg.norm(ch, axis=1, keepdims=True)+1e-9); ch0 = ch.copy(); doi_hoa = np.append(0, 1-(ch0[1:]*ch0[:-1]).sum(1)); z = lambda v: (v-v.mean())/(v.std()+1e-6); bas = np.stack([bang[int(max(0, a)):int(max(0, a))+max(2, int(T*.5)), :7].mean(0).sum() for a in nh])
+    ch = np.stack([hs[int(max(0, a)):max(int(max(0, a))+1, int(c))].mean(0) for a, c in zip(nh, [*nh[1:], nh[-1]+T])]); ch = ch/(np.linalg.norm(ch, axis=1, keepdims=True)+1e-9); ch0 = ch.copy(); doi_hoa = np.concatenate([[0.], 1-(ch0[1:]*ch0[:-1]).sum(1)]); z = lambda v: (v-v.mean())/(v.std()+1e-6); bas = np.stack([bang[int(max(0, a)):int(max(0, a))+max(2, int(T*.5)), :7].mean(0).sum() for a in nh])
     dau = z(lay2(tram, nh))*.7+z(doi_hoa)*1.0+z(bas)*.7+z(lay2(on, nh))*.4; N = len(nh); kq = []
     for P in (3, 4):
         tb = np.array([dau[p::P].mean() for p in range(P)]); lech = tb-tb.mean(); p = int(tb.argmax()); tq = lambda k: float(np.mean(z(dau)[k:]*z(dau)[:-k])) if N > k+4 else 0.; kq.append((tq(P)+.5*tq(2*P)+.25*lech[p]*math.sqrt(P/4), P, p))
@@ -595,7 +595,7 @@ def bat_nhip(tep, bpm_tu=60, bpm_toi=190):
                 u, v = nh[a]/fk, min(dai, (nh[e_-1]+T)/fk)
                 if ct and u-ct[-1][1] < .05: ct[-1] = (ct[-1][0], v)
                 else: ct.append((u, v))
-    trung = np.interp(nh, np.arange(n), maximum_filter1d(on, 5)).mean(); nen = maximum_filter1d(on, 5).mean(); tin = float(np.clip((trung/(nen+1e-9)-1)/1.4, 0, 1)*np.clip(lay_(np.array([T]))[0]*2.2, .1, 1))
+    trung = np.interp(nh, np.arange(n), maximum_filter1d(on, 5)).mean(); nen = maximum_filter1d(on, 5).mean(); tin = float(np.clip((trung/(nen+1e-9)-1)/1.4, 0, 1)*np.clip(max(lay_(np.array([T, 2*T, 4*T])))*2.2, .1, 1))
     return dict(bpm=round(bp, 3), nhip=[round(float(t/fk), 4) for t in np.maximum(nh, 0)], nhip_dau=round(float(max(0, nh[p])/fk), 4), i_dau=p, phach=P, cao_trao=[(round(float(a), 3), round(float(v), 3)) for a, v in ct], nang=[round(float(v), 3) for v in nang], tin=round(tin, 3), dai=round(dai, 3), deu=deu)
 
 
