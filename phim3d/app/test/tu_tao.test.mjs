@@ -7,6 +7,7 @@ import { fileURLToPath } from 'node:url';
 
 const T = path.dirname(fileURLToPath(import.meta.url)), GOC = mkdtempSync(path.join(tmpdir(), 'ntv tu tao '));
 Object.assign(process.env, { NTV_DU_AN: path.join(GOC, 'du_an'), NTV_TU_TAO: path.join(GOC, 'tu_tao'), NTV_KHO_AM: path.join(GOC, 'kho_am'), NTV_KHO_TN: path.join(GOC, 'kho_tn'), NTV_MOI_TRUONG: path.join(GOC, 'mt'), NTV_CLAUDE: path.join(T, 'claude_gia.mjs'), NTV_PYTHON: path.join(GOC, 'chua_co'), NTV_KIEU_VE: 'ky' });
+const { MAU: MON_MAU, mauTrongCanh } = await import('../mau_san.mjs');
 const { BANG, Xuong, canhThu, docCongThuc, docGoiY } = await import('../tu_tao.mjs'), { docYeuCau, loiNhac } = await import('../kho.mjs'), { HangDoi } = await import('../viec.mjs');
 after(() => rmSync(GOC, { recursive: true, force: true }));
 let ve = 0;
@@ -50,6 +51,20 @@ test('lưu, mở lại app, dùng trong phim, xóa mà phim cũ vẫn giữ', as
   const h = new HangDoi(); h.keTiep = () => {}; const v = h.tao({ ...YC, nhan_vat: [{ ten: ma }] });
   assert.equal(JSON.parse(readFileSync(h.d(v.id, 'tu_tao.json'), 'utf8'))[ma].ten, 'Gấu Mật Ong'); assert.ok(!('rieng' in h.danhSach()[0]));
   y.xoa(ma); assert.ok(loiNhac(v).includes('Gấu Mật Ong')); assert.throws(() => docYeuCau({ ...YC, nhan_vat: [{ ten: ma }] })); assert.throws(() => y.xoa('nv_khongc'));
+});
+
+test('mẫu có sẵn gọi thẳng bằng mã mau_..., phim giữ bản chép công thức', () => {
+  const ds = [...MON_MAU.values()], dem = (n) => ds.filter((c) => c.nhom === n).length; assert.deepEqual([dem('nhan_vat'), dem('boi_canh')], [26, 18]);
+  for (const c of ds) { assert.match(c.ma, /^mau_[a-z_]+$/); assert.ok(c.ten && c.tinh && !/undefined/.test(c.ten + c.tinh)); }
+  const hd = readFileSync(path.join(T, '..', 'HUONG_DAN_CLAUDE.md'), 'utf8'); for (const c of ds) assert.ok(hd.includes(`\`${c.ma}\``), c.ma);
+  for (const [, m] of ['HUONG_DAN_CLAUDE.md', 'TRA_CUU.md', ...readdirSync(path.join(T, '..', 'mau')).map((f) => `mau/${f}`)].map((f) => readFileSync(path.join(T, '..', f), 'utf8')).join('\n').matchAll(/['`](mau_(?!sac)[a-z_]+)['`]/g)) assert.ok(MON_MAU.has(m), m);
+  const { yc } = docYeuCau({ ...YC, boi_canh: 'mau_dem_trang', boi_canh_them: ['mau_pho_dem'], nhan_vat: [{ ten: 'mau_xe_kem', cuoi: 'mau_vit' }], loi_thoai: [{ ai: 'mau_vit', loi: 'Quạc!' }] }), n = loiNhac({ id: 'abc123', ...yc });
+  assert.ok(n.includes("p.them(('mau_vit', 'mau_xe_kem')") && n.includes("'mau_dem_trang' (Đêm trăng đèn lồng), rồi 'mau_pho_dem'") && !n.includes('undefined') && !n.includes('MẪU CÓ SẴN'), n);
+  assert.throws(() => docYeuCau({ ...YC, boi_canh: 'mau_vit' })); assert.throws(() => docYeuCau({ ...YC, nhan_vat: [{ ten: 'mau_khong_co' }] })); assert.throws(() => docYeuCau({ ...YC, nhan_vat: [{ ten: 'mau_vit', cuoi: 'ho' }] }));
+  assert.match(loiNhac({ id: 'abc123', ...docYeuCau({ ...YC, boi_canh: 'tu_chon' }).yc }), /MẪU CÓ SẴN\nBối cảnh mẫu.*\n- 'mau_rung_dao'[\s\S]*Nhân vật mẫu.*\n- 'mau_gau_nau' Gấu nâu \(ho\)/);
+  assert.deepEqual(Object.keys(mauTrongCanh("Phim('mau_pho_tet'); p.them((\"mau_vit\", 'mau_xe_kem')); p.mau_sac(0, 'am'); 'mau_la'")), ['mau_pho_tet', 'mau_vit', 'mau_xe_kem']);
+  const h = new HangDoi(); h.keTiep = () => {}; const v = h.tao({ ...YC, nhan_vat: [{ ten: 'mau_vit' }] }); v.rieng.mau_vit = { ...v.rieng.mau_vit, ten: 'Vịt cũ' };
+  writeFileSync(h.d(v.id, 'canh.py'), "p = Phim('mau_pho_tet', giay=2); p.them('mau_vit')"); h.ghiMau(v); const tep = JSON.parse(readFileSync(h.d(v.id, 'tu_tao.json'), 'utf8')); assert.equal(tep.mau_vit.ten, 'Vịt cũ', 'bản chép trong phim thắng'); assert.equal(tep.mau_pho_tet.loai, 'pho');
 });
 
 test('Claude gợi ý: điền đủ bảng, lỗi nói dễ hiểu', async () => {
@@ -137,4 +152,10 @@ test('Windows giữ tệp thoáng qua: vẫn ra hình, vẫn lưu, dọn lỗi k
     fs.renameSync = (a, b) => { if (b.endsWith('cong_thuc.json')) throw giu('EIO'); return that.renameSync(a, b); }; syncBuiltinESMExports();
     writeFileSync(x.d(ma, 'anh.png'), 'cũ'); await assert.rejects(x.luu({ ...mau('#900002'), ma, ten: 'Lì' }), /EIO/); assert.equal(readFileSync(x.d(ma, 'anh.png'), 'utf8'), 'cũ', 'công thức chưa lưu thì ảnh giữ bản cũ'); assert.equal(x.lay(ma).gia_tri[MAU[0]], '#900001');
   } finally { Object.assign(fs, that); syncBuiltinESMExports(); for (const f of readdirSync(x.anhThu)) if (f.startsWith('lam_')) rmSync(path.join(x.anhThu, f), { recursive: true, force: true }); }
+});
+
+test('hai cửa sổ cùng xem thử hai món: cửa sổ bị chen tự dựng lại sau, không báo "Đã dừng"', async () => {
+  const x = cham('haicuaso'), a = new AbortController(), b = new AbortController(), mot = x.xem(mau('#710001'), a.signal); await ngu(20);
+  const hai = x.xem(mau('#710002'), b.signal); assert.deepEqual([(await hai).khoa, (await mot).khoa], ['#710002', '#710001'].map((m) => x.khoa(docCongThuc(mau(m)))));
+  const c = new AbortController(), ba = x.xem(mau('#710003'), c.signal); await ngu(20); const bon = x.xem(mau('#710004'), b.signal); await ngu(5); c.abort(); await assert.rejects(ba, /Đã dừng/); await bon; assert.equal(x.hinh, null); // trang tự bỏ thì thôi hẳn
 });

@@ -1,4 +1,6 @@
 // Kho nhân vật gốc và cách kiểm tra yêu cầu người dùng gửi lên.
+import { MAU, nhacMau } from './mau_san.mjs';
+
 export const THU = {
   ho: { ten: 'Hổ Vằn Lửa', tinh: 'Gầm gừ, thích thể hiện' },
   soi: { ten: 'Sói Khói', tinh: 'Ranh mãnh, hay cười nham hiểm' },
@@ -18,7 +20,9 @@ export const RIENG = new Map();
 /** Đồ vật và hình ảnh người dùng thêm vào, mã -> thẻ. AN: món có sẵn đang ẩn. Kho tài nguyên (kho_tai_nguyen.mjs) giữ cả hai luôn mới. */
 export const TN = new Map(), AN = new Set();
 export const TN_MOI_LAN = 8, TN_MOI_PHIM = 12;
-const rieng = (m, nhom, loai) => { const c = typeof m === 'string' ? RIENG.get(m) : null; return c && c.nhom === nhom && (!loai || c.loai === loai) ? c : null; };
+/** Món tự tạo hoặc mẫu có sẵn (mã mau_...): cả hai đều là công thức. */
+const monCua = (m) => RIENG.get(m) ?? MAU.get(m);
+const rieng = (m, nhom, loai) => { const c = typeof m === 'string' ? monCua(m) : null; return c && c.nhom === nhom && (!loai || c.loai === loai) ? c : null; };
 const laThu = (m) => typeof m === 'string' && (Object.hasOwn(THU, m) || !!rieng(m, 'nhan_vat', 'thu')), laXe = (m) => typeof m === 'string' && (Object.hasOwn(XE, m) || !!rieng(m, 'nhan_vat', 'xe'));
 /** Âm trong kho, mã -> { ma, ten, loai, dai }. Kho âm (am_thanh.mjs) giữ bảng này luôn mới. */
 export const AM = new Map();
@@ -29,7 +33,7 @@ export const AM_MOI_LAN = 12, AM_MOI_PHIM = 24;
 export const BOI_CANH = { rung: 'đường rừng', pho: 'thành phố', tu_chon: 'để Claude chọn' };
 /** Ô "Chuyển cảnh" trong Làm phim; nhac là câu đưa vào lời nhắc cho Claude. */
 export const CHUYEN_CANH = {
-  tu_chon: { ten: 'Claude chọn', nhac: 'bạn tự chọn theo mục 6b của hướng dẫn; trong một hành động liền mạch vẫn cắt thẳng' },
+  tu_chon: { ten: 'Claude chọn', nhac: 'bạn tự chọn theo mục 7 của hướng dẫn; trong một hành động liền mạch vẫn cắt thẳng' },
   cat: { ten: 'Cắt thẳng', nhac: "chỉ cắt thẳng: không gọi p.chuyen, không ghi vao, trừ khi câu chuyện hoặc yêu cầu sửa nói rõ một kiểu khác" },
   mo: { ten: 'Mờ dần', nhac: "êm và mờ dần: chỉ dùng 'hoa', 'den', 'trang' ở chỗ đổi nơi, qua thời gian, mở phim và kết phim; trong một hành động liền mạch vẫn cắt thẳng" },
   vui: { ten: 'Vui nhộn', nhac: "vui nhộn kiểu hoạt hình: dùng 'son', 'sao', 'soc', 'tron', 'lia' ở chỗ đổi nơi, đổi nhịp, mở phim và kết phim; mỗi phim 1 đến 3 kiểu, trong một hành động liền mạch vẫn cắt thẳng" },
@@ -60,7 +64,7 @@ export const KIEU_QUAY = {
 /** Mức hiệu ứng của máy vẽ (nguon/hieu_ung.py). 'tat' chỉ dành cho phim cũ làm từ trước khi có hiệu ứng. */
 export const HIEU_UNG = {
   nhe: { ten: 'Nhẹ', ta: 'ít khói bụi, ít nhòe; chỉ 1 hoặc 2 pha hành động, không quá 1 chữ lớn' },
-  vua: { ten: 'Vừa', ta: 'cân bằng, theo đúng công thức dàn dựng ở mục 11' },
+  vua: { ten: 'Vừa', ta: 'cân bằng, theo đúng nhịp ở mục 5 của hướng dẫn' },
   ruc_ro: { ten: 'Rực rỡ', ta: 'nhiều khói lửa, màu mạnh; mỗi cú máy nên có một pha hành động hoặc hiệu ứng' },
 };
 /** Model viết cảnh, khóa là mã model truyền cho --model. Có bản mới thì thêm một dòng ở đây; mac_dinh thì không truyền --model. */
@@ -97,7 +101,7 @@ export function chonModel(v, { loi } = {}) {
 export const DAI = { min: 2, max: 30 };
 export const NHIEU_NHAT = 4;
 /** Phim giữ bản chép công thức (v.rieng), nên vẫn đọc được tên sau khi món gốc bị xóa. */
-export const tenCua = (m, v) => (v?.rieng?.[m] ?? THU[m] ?? XE[m] ?? RIENG.get(m)).ten;
+export const tenCua = (m, v) => (v?.rieng?.[m] ?? THU[m] ?? XE[m] ?? monCua(m)).ten;
 
 export class SaiYeuCau extends Error {}
 /** Cắt chữ mà không chẻ đôi biểu tượng cảm xúc nằm đúng chỗ cắt. */
@@ -115,12 +119,18 @@ export function laWav16(b) {
   return false;
 }
 
+/** Tên dùng để dò trong lời kể: bỏ biểu tượng cảm xúc, vì tệp tên "Biển hội chợ 🎪.png" thì người ta vẫn kể là "Biển hội chợ". Tên chỉ có biểu tượng thì giữ nguyên. */
+const HINH_CHU = '\\p{Extended_Pictographic}\\p{Emoji_Modifier}\\p{Regional_Indicator}\\u200d\\ufe0f\\u20e3';
+const tenGoi = (ten) => { const n = ten.normalize('NFC'), g = n.replace(new RegExp(`[${HINH_CHU}]+`, 'gu'), ' ').replace(/\s+/g, ' ').trim(); return /[\p{L}\p{N}]/u.test(g) ? g : n; };
+/** Mẫu tìm một tên; giữa hai chữ có thể xen biểu tượng. */
+const mauTen = (ten) => ten.split(/\s+/).map((x) => x.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join(`[\\s${HINH_CHU}]+`);
+
 /** Món tự tạo được gọi tên trong lời kể. Tên một tiếng (Bông, Đêm) dễ trùng từ thường nên chỉ nhận khi viết hoa. */
 export function monNhacTen(s) {
   const ke = String(s).normalize('NFC');
   return [...RIENG.values()].filter((c) => {
-    const mau = c.ten.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), mot = !/\s/.test(c.ten);
-    return [...ke.matchAll(new RegExp(`(?<![\\p{L}\\p{N}])${mau}(?![\\p{L}\\p{N}])`, 'giu'))].some(([m]) => !mot || !/^\p{Ll}/u.test(m));
+    const ten = tenGoi(c.ten), mot = !/\s/.test(ten);
+    return [...ke.matchAll(new RegExp(`(?<![\\p{L}\\p{N}])${mauTen(ten)}(?![\\p{L}\\p{N}])`, 'giu'))].some(([m]) => !mot || !/^\p{Ll}/u.test(m));
   });
 }
 
@@ -231,9 +241,9 @@ const boDauDai = (s) => s.replace(/[^\u0000-\u007f]/g, (c) => { const x = c.norm
 export function tnNhacTen(s) {
   let ke = String(s).normalize('NFC');
   return [...TN.values()].sort((a, b) => b.ten.length - a.ten.length).filter((c) => {
-    const ten = c.ten.normalize('NFC'), khongDau = boDauDai(ten) === ten, mau = new RegExp(`(?<![\\p{L}\\p{N}_])${ten.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?![\\p{L}\\p{N}_])`, 'giu'), mot = !/\s/.test(ten); let co = false;
+    const ten = tenGoi(c.ten), khongDau = boDauDai(ten) === ten, mau = new RegExp(`(?<![\\p{L}\\p{N}_])${mauTen(ten)}(?![\\p{L}\\p{N}_])`, 'giu'), mot = !/\s/.test(ten); let co = false;
     for (const { 0: m, index: i } of [...(khongDau ? boDauDai(ke) : ke).matchAll(mau)]) {
-      const that = ke.slice(i, i + m.length), truoc = ke.slice(0, i), ngoac = /["“'‘]$/.test(truoc), hoa = !/^\p{Ll}/u.test(that), khacDau = that.toLowerCase() !== ten.toLowerCase();
+      const that = ke.slice(i, i + m.length), truoc = ke.slice(0, i), ngoac = /["“'‘]$/.test(truoc), hoa = !/^\p{Ll}/u.test(that), khacDau = tenGoi(that).toLowerCase() !== ten.toLowerCase();
       if (mot && !ngoac && !(hoa && !(khacDau && /(^|[.!?…:\n])\s*$/.test(truoc)))) continue;
       co = true; ke = truoc + '\u0000'.repeat(m.length) + ke.slice(i + m.length);
     }
@@ -301,7 +311,7 @@ export function docYeuCau(d) {
   }).filter((r) => r.loi || r.tep);
   // Món tự tạo được chọn, cùng món được nhắc tên trong câu chuyện khi người dùng để Claude chọn.
   const r = {}, them = (c) => { r[c.ma] = c; };
-  for (const m of [...dung, d.boi_canh, ...noi]) if (RIENG.has(m)) them(RIENG.get(m));
+  for (const m of [...dung, d.boi_canh, ...noi]) if (monCua(m)) them(monCua(m));
   for (const c of monNhacTen(prompt)) {
     if (c.nhom === 'boi_canh' ? d.boi_canh === 'tu_chon' || Object.values(r).filter((x) => x.nhom === 'boi_canh').length < NHIEU_BOI_CANH : !nhan_vat.length && Object.values(r).filter((x) => x.nhom === 'nhan_vat').length < NHIEU_NHAT) them(c);
   }
@@ -329,7 +339,7 @@ Tiếng tự động: ${a.tu_dong ? 'BẬT. App tự thêm tiếng động cơ, 
 Người dùng có nói tới âm trong kho nhưng không khớp hẳn tên nào. Dưới đây là các âm tên gần giống: âm nào đúng ý thì dùng, không có âm nào đúng thì tự tạo và nói rõ trong câu trả lời:\n${gan.map(mot).join('\n')}` : ''}
 Chia làm hai trường hợp:
 1. Câu chuyện gọi đúng tên một âm trong danh sách trên: dùng đúng mã của nó, không thay bằng âm khác. Âm không ghi bắt buộc mà chỉ trùng một từ thường thì bỏ qua.
-2. Người dùng xin một tiếng không có trong danh sách (tiếng bíp còi, tiếng nổ, tiếng xe rú, nhạc vui...): tự tạo, không hỏi lại. Tiếng có sẵn đúng ý thì gọi thẳng bằng mã: p.am('mã', giây) cho tiếng động, p.nen('mã') cho tiếng nền, p.nhac('mã') cho nhạc. Không có thì p.tao_am('ten_ngan', công thức) rồi gọi bằng tên đó; cách viết công thức ở mục 10 của app/HUONG_DAN_CLAUDE.md, loại 'tu_do' ghép được mọi thứ tiếng.${Object.entries(AM_SAN).map(([l, m]) => `\n   ${LOAI_AM[l] ?? 'Tiếng lạ'} có sẵn: ${m.map((x) => `${x.ma} (${x.ten})`).join(', ')}.`).join('')}
+2. Người dùng xin một tiếng không có trong danh sách (tiếng bíp còi, tiếng nổ, tiếng xe rú, nhạc vui...): tự tạo, không hỏi lại. Tiếng có sẵn đúng ý thì gọi thẳng bằng mã: p.am('mã', giây) cho tiếng động, p.nen('mã') cho tiếng nền, p.nhac('mã') cho nhạc. Không có thì p.tao_am('ten_ngan', công thức) rồi gọi bằng tên đó; cách viết công thức ở app/TRA_CUU.md, loại 'tu_do' ghép được mọi thứ tiếng.${Object.entries(AM_SAN).map(([l, m]) => `\n   ${LOAI_AM[l] ?? 'Tiếng lạ'} có sẵn: ${m.map((x) => `${x.ma} (${x.ten})`).join(', ')}.`).join('')}
 Mỗi tiếng đặt đúng giây việc đó xảy ra trong hình: phanh thì đúng lúc giảm tốc, nổ đúng lúc giật mình, vút đúng lúc xe qua máy. Tiếng của nhân vật nào thì thêm nv=nhân vật đó. Không bắt chước giọng người thật, không chép giai điệu có chủ.
 `;
 }
@@ -351,7 +361,7 @@ ${vat.length ? `Đặt đồ vật: p.do_vat('${vat[0].ma}', s, ngang, cao=0, co
 function nhacQuay(v) {
   const cu = v.dai < 5 ? '1 đến 2' : `${Math.max(2, Math.round(v.dai / 3))} đến ${Math.max(3, Math.round(v.dai / 1.9))}`, k = KIEU_QUAY[v.kieu_quay]?.nhac;
   return `Khung hình: ${v.ti_le === 'doc' ? 'DỌC 9:16 cho điện thoại. Bề rộng thấy được ở khoảng cách d chỉ là 20/tieu_cu x d, bề cao là 36/tieu_cu x d. Mỗi cú một nhân vật chính ở giữa khung, hai nhân vật thì xếp trước sau chứ không dàn ngang; mặt nằm ở nửa trên, chừa trống một phần năm dưới cùng' : v.ti_le === 'vuong' ? 'VUÔNG 1:1. Bề rộng và bề cao thấy được ở khoảng cách d đều là 36/tieu_cu x d, nên tăng tieu_cu khoảng 1,4 lần so với công thức trong tài liệu để nhân vật không bị nhỏ. Chừa trống một phần tám dưới cùng' : 'ngang 16:9'}${v.phu_de ? '. App tự in phụ đề từ lời nói, không cần viết chữ' : ''}
-Nhịp dựng: ${cu} cú máy cho ${v.dai} giây${v.dai < 5 ? '' : ', dài ngắn khác nhau, ít nhất 3 cỡ cảnh và 3 cách máy chuyển động, hai cú liền nhau phải khác cỡ hoặc khác góc rõ rệt'}. 1,5 giây đầu phải có chuyển động hoặc biểu cảm mạnh. Đặt máy bằng p.quay(kiểu, nhân vật, tu=...) ở mục 6 của tài liệu; may_theo chỉ dùng khi người dùng tả một góc mà p.quay không có. Người dùng tả rõ số cú hay góc máy thì theo người dùng${k ? `
+Nhịp dựng: ${cu} cú máy cho ${v.dai} giây${v.dai < 5 ? '' : ', dài ngắn khác nhau, ít nhất 3 cỡ cảnh và 3 cách máy chuyển động, hai cú liền nhau phải khác cỡ hoặc khác góc rõ rệt'}. 1,5 giây đầu phải có chuyển động hoặc biểu cảm mạnh. Đặt máy bằng p.quay(kiểu, nhân vật, tu=...) ở mục 6 của tài liệu; may_theo, may_dung chỉ dùng khi người dùng tả một góc mà p.quay không có, hoặc cho các pha hành động ghi trong app/TRA_CUU.md. Người dùng tả rõ số cú hay góc máy thì theo người dùng${k ? `
 Kiểu quay người dùng chọn, ${KIEU_QUAY[v.kieu_quay].ten}: ${k}. Đoạn nào không chắc thì để p.dao_dien('${v.kieu_quay}', tu=...) tự dựng` : ''}
 Bảng phân cảnh: lập trước khi viết mã và ghi ở đầu tệp, mỗi cú một dòng đúng khuôn này. App đọc các dòng này để cho người dùng xem, nên cột cuối viết tiếng Việt dễ hiểu, không từ chuyên môn:
 # CÚ 1 | 0-2.2 | toàn cảnh | bay vòng quanh | Hổ gầm, lao tới đuổi Đom Đóm`;
@@ -363,7 +373,8 @@ export function loiNhac(v, { loi } = {}) {
   const thoai = v.loi_thoai.map((t, i) => `${i + 1}. ${t.ai ? tenCua(t.ai, v) : 'Nhân vật phù hợp'}: ${t.loi ? `"${t.loi}"` : '(chỉ có tiếng)'}${t.tep ? ` [có giọng thu sẵn, dùng noi_theo_tieng(t, '${t.tep}')]` : ''}`);
   const tep = `du_an/${v.id}/canh.py`, ds = Object.values(v.rieng ?? {}), bcRieng = ds.filter((c) => c.nhom === 'boi_canh'), nvRieng = ds.filter((c) => c.nhom === 'nhan_vat');
   // Món đang ẩn thì Claude không tự chọn. Phim để người dùng chọn đích danh thì vẫn dùng như thường.
-  const an = [...AN].filter((m) => (THU[m] ?? XE[m]) && !v.nhan_vat.some((n) => n.ten === m || n.cuoi === m)), nen = ['rung', 'pho'].filter((m) => !AN.has(m));
+  const laBc = (m) => ['rung', 'pho'].includes(m) || MAU.get(m)?.nhom === 'boi_canh', an = [...AN].filter((m) => !laBc(m) && !v.nhan_vat.some((n) => n.ten === m || n.cuoi === m)), anBc = [...AN].filter((m) => laBc(m) && m !== v.boi_canh && !v.boi_canh_them?.includes(m)), sua = !!v.yeu_cau;
+  const nen = [...['rung', 'pho'].filter((m) => !AN.has(m)).map((m) => `'${m}' (${BOI_CANH[m]})`), ...([...MAU.values()].some((c) => c.nhom === 'boi_canh' && !AN.has(c.ma)) ? ['một bối cảnh mẫu bên dưới'] : [])];
   const mon = ds.map((c) => c.nhom === 'boi_canh' ? `- Bối cảnh "${c.ten}"${c.tinh ? `, ${c.tinh}` : ''}: Phim('${c.ma}', ...). Đường, làn, địa danh và góc máy y như '${c.loai}'.`
     : c.loai === 'thu' ? `- "${c.ten}"${c.tinh ? `, tính: ${c.tinh}` : ''}: mã '${c.ma}', dùng y như 'ho' (thú trên xe bánh lớn, cùng cỡ, cùng công thức máy quay).`
       : `- "${c.ten}"${c.tinh ? `, tính: ${c.tinh}` : ''}: mã '${c.ma}', xe biết nói, dùng y như '${c.gia_tri.kieu}' (cùng cỡ, cùng công thức máy quay).`);
@@ -377,21 +388,22 @@ Xem thử một ảnh: node app/xem_thu.mjs ${v.id} <giây>
 Xem thử cả phim, mỗi cú ba ảnh ghép chung: node app/xem_thu.mjs ${v.id} dai
 Độ dài: đúng ${v.dai} giây
 ${nhacQuay(v)}
-Bối cảnh: ${v.boi_canh === 'tu_chon' ? `${nen.length === 1 ? `dùng '${nen[0]}' (${BOI_CANH[nen[0]]}), vì người dùng đã ẩn bối cảnh kia; chỉ dùng bối cảnh kia khi câu chuyện gọi đích danh` : "bạn tự chọn 'rung' hoặc 'pho' cho hợp câu chuyện"}${bcRieng.length ? `; nhưng nếu câu chuyện diễn ra ở ${bcRieng.map((c) => `"${c.ten}" thì bắt buộc dùng '${c.ma}'`).join(', ở ')}` : ''}. Câu chuyện đi qua nhiều nơi thì làm nhiều đoạn (mục 6b), mỗi nơi một Doan` : v.boi_canh_them?.length ? `phim đi qua đúng các nơi sau theo thứ tự, mỗi nơi một Doan (mục 6b): ${[v.boi_canh, ...v.boi_canh_them].map(tenBc).join(', rồi ')}` : `${tenBc(v.boi_canh)}; chỉ thêm nơi khác khi câu chuyện nói rõ là sang nơi đó`}
+Bối cảnh: ${v.boi_canh === 'tu_chon' ? `bạn tự chọn ${nen.join(' hoặc ')} cho hợp câu chuyện${bcRieng.length ? `; nhưng nếu câu chuyện diễn ra ở ${bcRieng.map((c) => `"${c.ten}" thì bắt buộc dùng '${c.ma}'`).join(', ở ')}` : ''}. Câu chuyện đi qua nhiều nơi thì làm nhiều đoạn (mục 7), mỗi nơi một Doan` : v.boi_canh_them?.length ? `phim đi qua đúng các nơi sau theo thứ tự, mỗi nơi một Doan (mục 7): ${[v.boi_canh, ...v.boi_canh_them].map(tenBc).join(', rồi ')}` : `${tenBc(v.boi_canh)}; chỉ thêm nơi khác khi câu chuyện nói rõ là sang nơi đó`}${anBc.length ? `
+Bối cảnh người dùng đã ẩn, không tự chọn dù tài liệu có ghi, chỉ dùng khi câu chuyện gọi đích danh hoặc cảnh hiện tại đã có: ${anBc.map((m) => `'${m}' (${BOI_CANH[m] ?? tenCua(m)})`).join(', ')}` : ''}
 Chuyển cảnh: ${(CHUYEN_CANH[v.chuyen_canh] ?? CHUYEN_CANH.tu_chon).nhac}. Người dùng tả cách chuyển trong câu chuyện thì theo lời họ: "mờ dần", "chuyển cảnh mờ" là 'hoa'; "tối dần", "màn hình đen" là 'den'; "sang phố", "về rừng" là thêm một Doan ở nơi đó; "một lúc sau", "hôm sau", "cuối cùng cũng tới nơi" là một Doan mới, kể cả cùng bối cảnh; "lia máy" là 'lia'; "vòng tròn khép lại" là 'tron'
 Nhân vật: ${nv.length ? `đúng những nhân vật sau\n${nv.join('\n')}` : `bạn tự chọn từ kho, từ 1 đến ${Math.max(3, nvRieng.length)} nhân vật${nvRieng.length ? '. Món riêng bên dưới được câu chuyện gọi đích danh thì bắt buộc dùng đúng mã của nó, không thay bằng nhân vật có sẵn' : ''}`}${an.length ? `
 Nhân vật người dùng đã ẩn, không tự chọn, chỉ dùng khi câu chuyện gọi đích danh hoặc cảnh hiện tại đã có: ${an.map((m) => `'${m}' (${tenCua(m)})`).join(', ')}` : ''}
 Hiệu ứng: người dùng chọn mức "${(HIEU_UNG[v.hieu_ung] ?? HIEU_UNG.vua).ten}" (${(HIEU_UNG[v.hieu_ung] ?? HIEU_UNG.vua).ta})
 Lời thoại: ${thoai.length ? `giữ nguyên từng chữ\n${thoai.join('\n')}` : 'người dùng không nhập riêng, theo câu chuyện bên dưới'}${mon.length ? `
-Món riêng do người dùng tự tạo, hợp lệ dù không có trong tài liệu. Món chưa được nêu ở mục Bối cảnh, Nhân vật thì chỉ dùng khi cảnh hiện tại đã có nó hoặc người dùng thật sự nói tới nó, không phải trùng một từ thường:\n${mon.join('\n')}` : ''}
-${nhacAm(v)}
+Món người dùng tự tạo hoặc đã chọn, hợp lệ dù không có trong tài liệu. Món chưa được nêu ở mục Bối cảnh, Nhân vật thì chỉ dùng khi cảnh hiện tại đã có nó hoặc người dùng thật sự nói tới nó, không phải trùng một từ thường:\n${mon.join('\n')}` : ''}
+${nhacMau({ boi_canh: sua || v.boi_canh === 'tu_chon', nhan_vat: sua || !nv.length, an: AN })}${nhacAm(v)}
 ${nhacTn(v)}
 CÂU CHUYỆN NGƯỜI DÙNG VIẾT
 <cau_chuyen>
 ${v.prompt}
 </cau_chuyen>
 ${v.yeu_cau ? `
-ĐÂY LÀ LẦN SỬA. ${tep} đã có sẵn cảnh hiện tại. Đọc lại tệp đó (đường dẫn này thay cho mọi đường dẫn cũ), sửa đúng điều được yêu cầu và giữ nguyên phần còn lại. Nhân vật và bối cảnh đang có trong tệp là đúng, giữ nguyên dù khác mục Bối cảnh, Nhân vật ở trên. Yêu cầu sửa được ưu tiên hơn mục Bối cảnh và Nhân vật ở trên: nó bảo thêm, bớt hay đổi thì làm theo, kể cả với món riêng:
+ĐÂY LÀ LẦN SỬA. ${tep} đã có sẵn cảnh hiện tại. Đọc lại tệp đó (đường dẫn này thay cho mọi đường dẫn cũ). Góp ý về một chỗ (một câu nói, một lúc, một cú máy) thì chỉ sửa chỗ đó, giữ nguyên phần còn lại. Góp ý cho cả phim (nhạt quá, chậm quá, chưa hay, làm lại) thì phân cảnh lại theo app/DAO_DIEN.md, giữ nhân vật, bối cảnh, lời thoại và cốt chuyện. Nhân vật và bối cảnh đang có trong tệp là đúng, giữ nguyên dù khác mục Bối cảnh, Nhân vật ở trên. Yêu cầu sửa được ưu tiên hơn mục Bối cảnh và Nhân vật ở trên: nó bảo thêm, bớt hay đổi thì làm theo, kể cả với món riêng:
 <yeu_cau_sua>
 ${v.yeu_cau}
 </yeu_cau_sua>

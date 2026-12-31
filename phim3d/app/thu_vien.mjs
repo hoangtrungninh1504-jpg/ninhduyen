@@ -10,14 +10,16 @@ import { laHetDia } from './ve_nhanh.mjs';
 import { CHAT_LUONG, DAI, SaiYeuCau, coHinh, docTen, tieuDe } from './kho.mjs';
 import { doiTen } from './tien_trinh.mjs';
 import { chac } from './ben_vung.mjs';
-import { docMp4 } from './khoi_phuc.mjs';
+import { docMp4, mp4Cut } from './khoi_phuc.mjs';
 import { lechKet } from './hau_ky.mjs';
 
 const FPS = 24, NGAY = 86400e3, GHEP_NHIEU_NHAT = 40, MO_DAN = .5;
 export const GIU_NGAY = 30;
 
-/** Tệp video còn thật trên máy; tệp rỗng do mất điện coi như đã mất. */
-const coPhim = (hang, id) => { try { return statSync(hang.d(id, 'phim.mp4')).size > 0; } catch { return false; } };
+/** Tệp video còn lành trên máy; tệp rỗng hay bị cụt do mất điện coi như đã mất. Nhớ theo cỡ và giờ của tệp để kho nhiều phim không phải đọc lại. */
+const daSoi = new Map();
+const lanh = (f) => { try { const s = statSync(f); if (!s.size) return false; const k = `${s.size} ${s.mtimeMs}`, c = daSoi.get(f); if (c?.k === k) return c.tot; const tot = !mp4Cut(f); daSoi.set(f, { k, tot }); return tot; } catch { daSoi.delete(f); return false; } };
+const coPhim = (hang, id) => lanh(hang.d(id, 'phim.mp4'));
 
 /** Ảnh bìa người dùng tự chọn được giữ qua lần vẽ lại. */
 export function traBia(hang, v) { const f = hang.d(v.id, 'bia_giu.png'); try { if (existsSync(f)) renameSync(f, hang.d(v.id, 'bia.png')); } catch (e) { console.error('Không trả lại được ảnh bìa:', e.message); } }
@@ -218,6 +220,8 @@ export class ThuVien {
     if (coPhim(this.hang, id)) throw new SaiYeuCau('Phim vẫn còn tệp, không cần vẽ lại.');
     if (!v.ghep && !existsSync(this.hang.d(id, 'canh.py'))) throw new SaiYeuCau('Tệp cảnh của phim cũng đã mất nên không vẽ lại được. Hãy làm phim mới từ lời kể cũ.');
     mkdirSync(this.hang.d(id), { recursive: true });
+    // Bỏ tệp cụt trước, kẻo hàng đợi thấy còn tệp mà tưởng đã vẽ xong. Bản chưa chữ còn lành thì chỉ phải ghép lại, không vẽ lại.
+    for (const t of ['phim.mp4', 'phim_sach.mp4']) if (!lanh(this.hang.d(id, t))) rmSync(this.hang.d(id, t), { force: true });
     if (v.bia_luc && existsSync(this.hang.d(id, 'bia.png'))) copyFileSync(this.hang.d(id, 'bia.png'), this.hang.d(id, 'bia_giu.png'));
     this.hang.doiVaGhi(v, { trang_thai: 'cho', buoc: 'Đang chờ tới lượt', xep_luc: Date.now(), canh_xong: true, ve_lai: true, khung: undefined, loi: undefined, ma_loi: undefined, loi_ky_thuat: undefined });
     this.hang.keTiep();
@@ -262,7 +266,7 @@ export class ThuVien {
   async tongQuan() {
     const dung_luong = {}, mat_tep = [], ds = [...this.hang.ds.values()];
     await Promise.all(ds.map(async (v) => {
-      if (v.trang_thai === 'xong' && !(await stat(this.hang.d(v.id, 'phim.mp4')).catch(() => null))?.size) { mat_tep.push(v.id); this.nho.delete(v.id); }
+      if (v.trang_thai === 'xong' && !coPhim(this.hang, v.id)) { mat_tep.push(v.id); this.nho.delete(v.id); }
       dung_luong[v.id] = await this.dungLuong(v);
     }));
     const thung_rac = ds.filter((v) => v.xoa_luc).sort((a, b) => b.xoa_luc - a.xoa_luc || a.tao_luc - b.tao_luc).map(({ id, nhom, ban, xuat, tieu_de, chat_luong, dai, trang_thai, xoa_luc, bia_luc }) => ({ id, nhom, ban, xuat, tieu_de, chat_luong, dai, trang_thai, xoa_luc, bia_luc, co_bia: this.hang.bia(id) !== null }));

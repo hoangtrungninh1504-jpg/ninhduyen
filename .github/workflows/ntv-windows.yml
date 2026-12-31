@@ -43,6 +43,19 @@ jobs:
           $env:PATH = "$PWD\bo_chay\python;$PWD\bo_chay\ffmpeg;$env:PATH"   # bài thử gọi python và ffmpeg theo tên
           .\bo_chay\node\node.exe --import ./app/test/ci/vo_mjs.mjs --test --test-reporter=spec app/test/app.test.mjs app/test/ve_nhanh.test.mjs app/test/tu_tao.test.mjs app/test/am_thanh.test.mjs app/test/kho_tai_nguyen.test.mjs app/test/hau_ky.test.mjs app/test/may_quay.test.mjs app/test/hieu_ung.test.mjs app/test/chuyen_canh.test.mjs app/test/giao_dien.test.mjs app/test/thu_vien.test.mjs app/test/mo_app.test.mjs app/test/on_dinh.test.mjs app/test/mo_tat.test.mjs app/test/tu_song.test.mjs app/test/cho_noi.test.mjs
           exit $LASTEXITCODE
+      - name: Bài thử của mục Cover video
+        if: ${{ !cancelled() }}
+        run: |
+          $env:PATH = "$PWD\bo_chay\python;$PWD\bo_chay\ffmpeg;$env:SystemRoot\System32;$env:SystemRoot"
+          .\bo_chay\node\node.exe --import ./app/test/ci/vo_mjs.mjs --test --test-reporter=spec app/test/cover.test.mjs app/test/cover_hinh.test.mjs app/test/cover_giao_dien.test.mjs
+          exit $LASTEXITCODE
+      # Tải khoảng 855 MB nên chỉ chạy khi bấm tay.
+      - name: Tải và chạy thật bộ công cụ Cover
+        if: ${{ !cancelled() && github.event_name == 'workflow_dispatch' }}
+        run: |
+          $env:PATH = "$env:SystemRoot\System32;$env:SystemRoot"
+          .\bo_chay\node\node.exe app/test/ci/thu_cover.mjs
+          exit $LASTEXITCODE
       - name: Nạp bpy
         if: ${{ !cancelled() }}
         run: |
@@ -196,6 +209,8 @@ jobs:
           echo "NTV_PYTHON=$RUNNER_TEMP/v/bin/python" >> "$GITHUB_ENV"
       - name: Bài thử của máy vẽ nhanh
         run: node --test --test-reporter=spec app/test/ve_nhanh.test.mjs app/test/tu_tao.test.mjs app/test/am_thanh.test.mjs app/test/kho_tai_nguyen.test.mjs app/test/hau_ky.test.mjs app/test/may_quay.test.mjs app/test/hieu_ung.test.mjs app/test/chuyen_canh.test.mjs app/test/giao_dien.test.mjs app/test/thu_vien.test.mjs app/test/cho_noi.test.mjs app/test/tu_song.test.mjs
+      - name: Bài thử của mục Cover video
+        run: node --test --test-reporter=spec app/test/cover.test.mjs app/test/cover_hinh.test.mjs app/test/cover_giao_dien.test.mjs
       - name: Nạp bpy
         run: node app/test/ci/thu_may.mjs bpy
       - name: Dựng khung hình 320x180
@@ -236,6 +251,13 @@ jobs:
           "$RUNNER_TEMP/v/bin/pip" install -q bpy==5.3.1 numpy scipy scikit-image pillow
           python dong_goi.py --bo_chay "$RUNNER_TEMP/bo_chay" --dung_san "$RUNNER_TEMP/v/bin/python" --ra "$RUNNER_TEMP/day-du.zip"
           unzip -q "$RUNNER_TEMP/day-du.zip" -d "$RUNNER_TEMP/goi"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: NTVRenderVideoGame-Windows
+          path: ${{ runner.temp }}/goi
+          include-hidden-files: true
+          if-no-files-found: error
+          retention-days: 90
       # Blender, ffmpeg, espeak-ng theo giấy phép GPLv3: để mã nguồn đúng bản đang dùng cạnh gói cài.
       - name: Mã nguồn các phần theo GPL
         working-directory: phim3d
@@ -244,12 +266,5 @@ jobs:
         with:
           name: ma-nguon-gpl
           path: ${{ runner.temp }}/ma_nguon
-          if-no-files-found: error
-          retention-days: 90
-      - uses: actions/upload-artifact@v4
-        with:
-          name: NTVRenderVideoGame-Windows
-          path: ${{ runner.temp }}/goi
-          include-hidden-files: true
           if-no-files-found: error
           retention-days: 90

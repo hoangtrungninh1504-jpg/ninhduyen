@@ -8,10 +8,10 @@ App dựng bảng chỉnh, kiểm tra công thức và viết lời nhắc cho C
 ```json
 {"loai": {"thu": {"ten": "Thú trên xe bánh lớn", "ta": "một câu",
    "truong": [{"ma": "tai", "ten": "Kiểu tai", "nhom": "Đầu", "kieu": "chon", "chon": [{"ma":"tron","ten":"Tròn"}], "mac_dinh": "tron", "ta": "tuỳ chọn, ngắn"}],
-   "mau_san": [{"ten": "Gấu nâu", "gia_tri": {"tai": "tron"}}]}}}
+   "mau_san": [{"ma": "mau_gau_nau", "ten": "Gấu nâu", "tinh": "ấm áp, mê ăn", "gia_tri": {"tai": "tron"}}]}}}
 ```
 `kieu`: `chon` (có `chon`), `so` (`min`,`max`,`buoc`), `mau` (chuỗi `#rrggbb` sRGB), `bat` (true/false), `chu` (`dai` = số chữ tối đa).
-Loại: nhân vật `thu`, `xe`; bối cảnh `rung`, `pho`. `mau_san` là các mẫu bấm một cái là có, phải thật khác nhau. Chữ tiếng Việt có dấu, người không rành kỹ thuật đọc hiểu ngay.
+Loại: nhân vật `thu`, `xe`; bối cảnh `rung`, `pho`. `mau_san` là các mẫu bấm một cái là có, phải thật khác nhau. Cảnh gọi thẳng được bằng `ma` (`mau_...`, `app/mau_san.mjs`), nên đã đặt thì đừng đổi; `tinh` là câu cho Claude biết khi nào dùng. Chữ tiếng Việt có dấu, người không rành kỹ thuật đọc hiểu ngay.
 
 ## Công thức: `tu_tao/<ma>/cong_thuc.json`
 `{"ma":"nv_ab12cd","loai":"thu","ten":"Gấu Mật","tinh":"...","gia_tri":{...}}`; bối cảnh có mã `bc_...`. App đã kiểm tra kiểu và khoảng trước khi lưu, đã điền đủ mặc định; mã Python vẫn phải chịu được trường thiếu (lấy mặc định từ bảng).
