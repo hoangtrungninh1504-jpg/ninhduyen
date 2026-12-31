@@ -31,7 +31,7 @@ def tt(a):
     for i, (th, m) in enumerate(zip(k.nv, k.nuong_xuong(24))):
         for b in 'TP':
             p = m[f'co_tay_{b}'][0]; e = np.linalg.norm(np.diff(p, 2, axis=0), axis=1)/th.cao; j = int(e.argmax())
-            if e[j] > (.09 if ten in ('dap_tay', 'dau_vo') else .06):       # đấm, đập thì được nhanh hơn
+            if e[j] > k.muc_giat:       # đấm, đập thì được nhanh hơn
                 loi.append(f'nhân vật {i} tay {b} giật {e[j]:.3f} ở nhịp {(j+1)*k.bpm/1440:.2f}')
     return f"{ten} {c}: {loi}" if loi else None
 
