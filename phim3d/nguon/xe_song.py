@@ -315,9 +315,11 @@ THUOC_TINH = dict(  # tên: (mặc định, min, max, mô tả)
     tron=(0., 0., 1., 'miệng tròn O/U'), nham_mat=(0., 0., 1., 'chớp mắt'), may=(.1, -1., 1., 'mày giận..ngạc nhiên'),
     nhin_x=(0., -1., 1., 'nhìn ngang, + = +X'), nhin_z=(0., -1., 1., 'nhìn dọc'), sang=(.5, 0., 1., 'độ sáng đèn; >.5 bật đèn rọi'))
 
+TUY = None      # tu_tao_nv.py đặt khi dựng xe tự tạo: ma, vl, son, lop, vien, mat, chu, ria, rau, banh; None là xe có sẵn
+
 class Xe:
     def __init__(s, ten, col, them=None, nh=1., chui_=1., ngh=1., lai=1.):
-        s.ten = ten; s.col = bo_suu_tap(ten + '_XE', col)
+        s.tuy = TUY or {}; ten = s.tuy.get('ma', ten); s.ten = ten; s.col = bo_suu_tap(ten + '_XE', col)
         g = bpy.data.objects.new(ten + '_GOC', None); s.col.objects.link(g); g.empty_display_size = .5; s.goc = g
         for k, (d, a, b, mo) in {**THUOC_TINH, **(them or {})}.items():
             g[k] = float(d); g.id_properties_ui(k).update(default=d, min=a, max=b, soft_min=a, soft_max=b, description=mo)
@@ -348,7 +350,7 @@ class Xe:
             gam=dict(mau=(.03, .031, .034), nham=.7, kim_loai=.3, lem=.4), dong=dict(mau=(.80, .50, .16), nham=.2, kim_loai=1, lem=.15))
         if k == 'kinh': m = vl_kinh(t)
         elif k.startswith('den'): m = vl_den(t, *a); s.den_vl.append(m)
-        else: m = vat_lieu(t, **(kw or ban[k]))
+        else: kw = kw or ban[k]; m = vat_lieu(t, **({**kw, 'mau': s.tuy['vl'][k]} if k in s.tuy.get('vl', ()) else kw))
         s.vl[k] = m; return m
     # ---- vỏ SDF
     def khoi(s, t, f, lo, hi, vx, cha, vl, lop=(), dinh=None, goc=(0, 0, 0)):
@@ -487,8 +489,10 @@ class Xe:
     # ---- MẮT
     def mat(s, x, z, R, mong=(.1, .5, .8), xoe=.12, mo=62, duoi=58, vo=None, long_mi=False, ra=.0, may_day=.085, xam=0.):
         """R bán kính nhãn cầu; xoe: xoay hốc đèn ra ngoài; mo/duoi: góc mở mí; xam: nghiêng mí sẵn"""
+        x0, z0 = x, z
+        if 'mat' in s.tuy: x, z, R, mong, mo, may_day, long_mi, xam = s.tuy['mat'](x, z, R, mong, mo, may_day, long_mi, xam)
         vl_m = vl_mat(f'{s.ten}_MAT', mong); s.den_vl.append(vl_m); vo = vo or s.M('mi')
-        y = float(s.truoc(x, z)[1]) - R * (.12 + ra); s.mat_vt = (x, y, z, R)
+        y = float(s.truoc(x0, z0)[1]) - R * (.12 + ra); s.mat_vt = (x, y, z, R)
         v, f = cau(R, n=48); nc = mesh(f'{s.ten}_NHANCAU', v, f, [vl_m])
         # hốc đèn
         H_ = Gom(); a = np.linspace(-.5, 1, 9)
@@ -545,6 +549,7 @@ class Xe:
 
     # ---- BÁNH
     def banh(s, t, x, y, r, w, kieu, lai=False, mau=None):
+        kieu = s.tuy.get('banh') or kieu
         nm = f'{s.ten}_LOP_{r:.2f}_{w:.2f}_{kieu}'
         me = bpy.data.meshes.get(nm)
         if not me:
@@ -559,7 +564,8 @@ class Xe:
             V = np.stack([np.repeat(P[:, 1, None], n, 1), R_ * np.cos(a), R_ * np.sin(a)], -1)
             v, f = luoi_vong(V); G.them((v, [k[::-1] for k in f]), s.M('cao_su'))
             sm = s.M('mam', mau=mau or (.8, .8, .8), nham=.25, phu_bong=.8, lem=.15); cr = s.M('crom')
-            G.them(tien([(rm * 1.0, -h * .8), (rm * .93, -h * .6), (rm * .93, h * .55), (rm * 1.03, h * .78), (rm * 1.05, h * .90), (rm * 1.0, h * .93), (rm * .95, h * .82), (rm * .9, h * .5)], 48), cr)
+            vanh = tien([(rm * 1.0, -h * .8), (rm * .93, -h * .6), (rm * .93, h * .55), (rm * 1.03, h * .78), (rm * 1.05, h * .90), (rm * 1.0, h * .93), (rm * .95, h * .82), (rm * .9, h * .5)], 48)
+            G.them(vanh if not s.tuy else (vanh[0], [k for k in vanh[1] if len(k) < 5]), cr)      # xe tự tạo: bỏ nắp phẳng để thấy màu mâm
             if kieu == 'chup':     # chụp tròn cổ điển
                 G.them(tien([(rm * .93, h * .5), (rm * .9, h * .62), (rm * .72, h * .55), (rm * .62, h * .72), (rm * .4, h * .86)], 48), sm)
                 G.them(tien([(rm * .42, h * .80), (rm * .42, h * .92), (rm * .3, h * 1.06), (0.0001, h * 1.12)], 32), cr)
@@ -624,10 +630,15 @@ class Xe:
             k[:, i], k[:, j] = np.cos(t) * r * 1.08, np.sin(t) * r * 1.08
             s.g.them(quet(k + A(*p), tron_td(r * .14, 8), len_=dict(y=(0, 1, 0), x=(1, 0, 0), z=(0, 0, 1))[huong], kin=True), s.M('crom'), doi)
     def chu(s, t, noi, co, vt, xoay, vl, cha=None, day=.006):
+        dai = 0
+        if 'chu' in s.tuy:      # chữ của người dùng, dài quá thì bóp ngang cho vừa bảng
+            dai = co*{'TEN': 6.2, 'TUYEN': 7.2, 'CHU1': 8., 'CHU-1': 8.}.get(t, 3.9); noi = s.tuy['chu']
+            if not noi: return
         c = bpy.data.curves.new('chu', 'FONT'); c.body = noi; c.size = co; c.align_x = 'CENTER'; c.align_y = 'CENTER'; c.extrude = day; c.resolution_u = 4
         o = bpy.data.objects.new('chu', c); bpy.context.scene.collection.objects.link(o); bpy.context.view_layer.update()
         me = bpy.data.meshes.new_from_object(o.evaluated_get(bpy.context.evaluated_depsgraph_get())); bpy.data.objects.remove(o); bpy.data.curves.remove(c)
         me.name = f'{s.ten}_{t}'; me.materials.clear(); me.materials.append(vl)
+        if dai and len(me.vertices): v = np.empty(len(me.vertices) * 3, 'f4'); me.vertices.foreach_get('co', v); v = v.reshape(-1, 3); v[:, 0] *= min(1, dai / max(np.ptp(v[:, 0]), 1e-6)); me.vertices.foreach_set('co', v.ravel()); me.update()
         return vat_the(me.name, me, s.col, cha or s.than, A(*vt) - A(0, 0, s.tam), xoay)
     def bien_so(s, y, z, noi, mau=(.93, .92, .86), rong=.26, cao=.085, x=0.):
         s.g.them(hop((rong, .012, cao), .01, (x, y, z)), s.M('bien', mau=mau, nham=.4)); s.g.them(hop((rong + .018, .008, cao + .018), .008, (x, y - .008, z)), s.M('crom'))
@@ -637,6 +648,7 @@ class Xe:
         o['co'] = float(co); s.goc['co_ghe'] = float(co); return o
     def vo(s, mau, vx=.025, dinh=42000, **kw):
         """Đúc thân + hàm + gom chi tiết, nối đèn."""
+        mau = s.tuy.get('son', mau); s.lop = [{**L, **({'mau': s.tuy['lop'][i]} if i in s.tuy.get('lop', ()) else {}), **({'vien': (L['vien'][0], s.tuy['vien'][i], L['vien'][2])} if i in s.tuy.get('vien', ()) else {})} for i, L in enumerate(s.lop)]
         lop = s.lop; vl = son_xe(f'{s.ten}_SON', mau, lop, **kw); s.vl['son'] = vl
         s.vl_hoc.node_tree.nodes['Principled BSDF'].inputs['Base Color'].default_value = (*mau, 1)
         s.vl_hoc.node_tree.nodes['Principled BSDF'].inputs['Coat Weight'].default_value = 1
@@ -712,7 +724,7 @@ def dom_dom(col):
     # râu đom đóm
     db = s.M('den_duoi', (.80, 1., .18), 9.); p0 = s.tren(.11, -.60)
     R_ = cong([p0 - A(0, 0, .02), p0 + A(.03, -.04, .20), p0 + A(.12, -.17, .37), p0 + A(.25, -.33, .40)], 22)
-    G.them(ong(R_, .0125), s.M('nhua'), True); G.them(cau(.052, R_[-1], 20), db, True); G.them(tien([(.03, 0), (.035, .02), (.02, .05)], 14, 'z') and bien(tien([(.032, 0), (.034, .015), (.018, .04)], 14, 'z'), None, p0 - A(0, 0, .015)), s.M('crom'), True)
+    if s.tuy.get('rau', True): G.them(ong(R_, .0125), s.M('nhua'), True); G.them(cau(.052, R_[-1], 20), db, True); G.them(tien([(.03, 0), (.035, .02), (.02, .05)], 14, 'z') and bien(tien([(.032, 0), (.034, .015), (.018, .04)], 14, 'z'), None, p0 - A(0, 0, .015)), s.M('crom'), True)
     # đuôi phát sáng
     G.them(bien(cau((.20, .17, .16), n=28), None, (0, 1.16, .42)), db)
     for i, (y, q) in enumerate(((1.125, .212), (1.205, .196), (1.275, .148))):
@@ -834,7 +846,7 @@ def bac_buyt(col):
     for y in by: s.cau_xe(y, r, .9)
     G = s.g
     # ria mép = nan ga-lăng cong
-    for i in range(4):
+    for i in range(4 if s.tuy.get('ria', True) else 0):
         t = np.linspace(0, 1, 26); xx = .035 + t * (.43 - .035 * i); zz = 1.135 + .066 * (i - 1) * (1 - .35 * t) - .16 * np.sin(t * pi * .62) ** 2 * (1 - .12 * i) + .10 * t ** 4
         tl = np.sin(np.clip(t * .93 + .07, 0, 1) * pi) ** .6
         P = s.truoc(xx, zz, .075); td = tron_td(1., 10)
@@ -1018,7 +1030,7 @@ def ben_ut(col):
     da_giac_long = da_giac([(.42, 1.44), (.36, 2.8), (2.55, 2.8), (2.23, 1.44)], .08)      # lòng thùng: thép trần
     lopb = [dict(f=lambda x, y, z: np.maximum(z - 1.44, 1.0 - np.abs(x)), mau=DE, nham=.4, bong=.3),
             dict(f=lambda x, y, z: np.maximum(np.maximum(np.abs(x) - 1.01 - .10 * (z - 1.42), z - 2.16), da_giac_long(y, z)), mau=(.30, .29, .28), nham=.45, kim=.7, bong=0.)]
-    s.khoi('THUNG', ft, (-1.30, .15, 1.28), (1.30, 2.60, 2.40), .024, be, son_xe(f'{s.ten}_SONTHUNG', VA, lopb), lopb, 34000, goc=tuple(bl))
+    s.khoi('THUNG', ft, (-1.30, .15, 1.28), (1.30, 2.60, 2.40), .024, be, son_xe(f'{s.ten}_SONTHUNG', s.tuy.get('son', VA), lopb), lopb, 34000, goc=tuple(bl))
     # rơm bó chất cao trong thùng: khách ngồi trên, đầu gác qua nóc cabin
     Gt = Gom(); rom, day_ = s.M('rom', mau=(.93, .70, .26), nham=.85), s.M('day', mau=(.62, .14, .06), nham=.7)
     for z, hx, y0, y1 in ((1.69, .46, .50, 2.14), (2.13, .42, .62, 2.06), (2.57, .37, .80, 2.0)):

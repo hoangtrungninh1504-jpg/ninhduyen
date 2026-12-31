@@ -48,7 +48,7 @@ def _khoa(mo_dun):
 
 
 # Khoá tính ngay lúc nạp, trước khi các mô đun dựng được nhập; mã đổi giữa chừng thì không cất (xem lay).
-KHOA = {k: _khoa(k) for k in ('duong_rung', 'thanh_pho', 'thu', 'xe_song')}
+KHOA = {k: _khoa(k) for k in ('duong_rung', 'thanh_pho', 'thu', 'xe_song', 'tu_tao_nv')}
 
 
 def _tong(f):
@@ -203,12 +203,15 @@ def _ten_trung(truoc):
             if x.name not in cu and re.search(r'\.\d{3,}$', x.name) and x.name.rsplit('.', 1)[0] in cu: return x.name
 
 
-def lay(mon, mo_dun, col, dung_moi, the_gioi=False):
-    """dung_moi() -> (thông tin ghi được bằng json, [vật thể trả về]). Trả về đúng hai thứ đó, từ kho hoặc dựng mới."""
+def lay(mon, mo_dun, col, dung_moi, the_gioi=False, them=''):
+    """dung_moi() -> (thông tin ghi được bằng json, [vật thể trả về]). Trả về đúng hai thứ đó, từ kho hoặc dựng mới.
+    them: chuỗi quyết định thêm hình dáng món (công thức của món tự tạo), nằm trong khoá cùng mã nguồn."""
     if tat(): return dung_moi()
     f = None
     try:
-        khoa = KHOA[mo_dun]; f = _tim(mon, khoa)
+        khoa = goc_khoa = KHOA[mo_dun]
+        if them: khoa = hashlib.sha256(f'{khoa}\0{them}'.encode()).hexdigest()[:16]
+        f = _tim(mon, khoa)
         if f: t, vat = _nap(f, col); return t['tin'], [vat[k] for k in t['goc']]
     except Exception as e:
         _bao(f'không nạp được {mon}, dựng lại bằng mã ({type(e).__name__}: {e})')
@@ -217,7 +220,7 @@ def lay(mon, mo_dun, col, dung_moi, the_gioi=False):
     tru, vat_tru = set(col.children), set(col.objects); truoc = {k: {x.name for x in getattr(bpy.data, k)} for k in ('objects', 'collections', 'meshes', 'materials')}
     tin, goc = dung_moi(); tam = None
     try:
-        if _khoa(mo_dun) != khoa: raise RuntimeError('mã nguồn vừa đổi')
+        if _khoa(mo_dun) != goc_khoa: raise RuntimeError('mã nguồn vừa đổi')
         if t := _ten_trung(truoc): raise RuntimeError(f'cảnh đã có {t}')
         d = _kho(); os.makedirs(d, exist_ok=True); h, tam = tempfile.mkstemp('.blend', 'tam_', d); os.close(h)
         _cat(tam, col, tru, vat_tru, dict(tin=tin, goc=[o.name for o in goc]), bpy.context.scene.world if the_gioi else None)
