@@ -212,10 +212,18 @@ export class Cover {
     }
     if (!ra.length) throw new Error('không ghép được ảnh cho Claude'); return ra;
   }
-  /** Hình giữa mỗi câu nói, tám ô một ảnh, để Claude đọc phụ đề. Không ghép được thì thôi, bước này chỉ giúp thêm. */
+  /** Dòng có lời của hai người do Claude chẻ: app đo xem mỗi phần nằm ở giây nào. Không đo được thì để nguyên một dòng. */
+  async cheCau(x, tat, ds, th) {
+    if (!ds.length) return; const d = (f) => this.d(x.ma, f), wav = ['giong.wav', 'tieng.wav'].map(d).find((f) => existsSync(f)); if (!wav) return;
+    try {
+      writeFileSync(d('che.json'), JSON.stringify(ds.map(({ c, tach }) => ({ tu: c.tu, den: c.den, ds: tach.map((t) => t.chu) })))); await this.py('cover_ai.py', [this.cc.goc, 'che', wav, d('che.json'), d('che_ra.json')], th);
+      const kq = docJson(d('che_ra.json')) ?? []; ds.forEach(({ c, tach }, k) => { const m = kq[k], i = tat.cau.indexOf(c); if (Array.isArray(m) && m.length === tach.length && i >= 0) tat.cau.splice(i, 1, ...tach.map((t, j) => ({ ...c, ...m[j], chu: t.chu, nguoi: t.nguoi }))); });
+    } catch (e) { if (th.aborted) throw e; console.error('Chưa chẻ được câu:', e.message); } finally { for (const f of ['che.json', 'che_ra.json']) rmSync(d(f), { force: true }); }
+  }
+  /** Hình giữa mỗi câu nói (câu dài thì hai hình, có thể là lời của hai người), tám ô một ảnh, để Claude đọc phụ đề. Không ghép được thì thôi, bước này chỉ giúp thêm. */
   async ghepAnhLoi(x, loi, dau, th) {
-    const ra = []; for (let i = 0; i < Math.min(loi.length, 24); i += 8) {
-      const ds = loi.slice(i, i + 8).map((l, k) => ({ so: i + k + 1, kh: Math.max(0, Math.round((dau + (l.tu + l.den) / 2) * 24)) })).sort((a, b) => a.kh - b.kh); for (let k = 1; k < ds.length; k++) ds[k].kh = Math.max(ds[k].kh, ds[k - 1].kh + 1);
+    const ra = [], o = loi.flatMap((l, k) => (l.den - l.tu > 2.8 ? [.25, .8] : [.5]).map((p) => ({ so: k + 1, giay: l.tu + (l.den - l.tu) * p }))); for (let i = 0; i < Math.min(o.length, 24); i += 8) {
+      const ds = o.slice(i, i + 8).map((q) => ({ so: q.so, kh: Math.max(0, Math.round((dau + q.giay) * 24)) })).sort((a, b) => a.kh - b.kh); for (let k = 1; k < ds.length; k++) ds[k].kh = Math.max(ds[k].kh, ds[k - 1].kh + 1);
       const tep = `tam_loi_${i / 8 + 1}.jpg`, r = await this.chayTt(timFfmpeg(), [...KHOA, '-y', '-loglevel', 'error', '-i', this.d(x.ma, 'xem.mp4'), '-vf', `select='${ds.map((d) => `eq(n,${d.kh})`).join('+')}',scale='if(gt(iw,ih),640,-2)':'if(gt(iw,ih),-2,640)',tile=2x${Math.ceil(ds.length / 2)}:padding=6:color=white`, '-frames:v', '1', '-update', '1', '-q:v', '4', this.d(x.ma, 'anh', tep)], th);
       if (r.ma === 0 && existsSync(this.d(x.ma, 'anh', tep))) ra.push({ tep, cau: ds.map((d) => d.so) }); else console.error('Ghép ảnh phụ đề lỗi:', r.duoi.slice(-2).join(' '));
     }
@@ -257,7 +265,7 @@ export class Cover {
     return { tu, den, sl: { ...sl, cu, dai: so3(den - tu), nhip: sl.nhip && { ...sl.nhip, phach: undefined } }, loi };
   }
   /** Mọi chữ của mẫu để so chép lời: cả bản máy nghe được lẫn bản người dùng sửa, của cả video. */
-  chuGoc(x) { const l = [this.doc(x, 'loi_nghe.json'), this.doc(x, 'loi.json')].flatMap((y) => [...(y?.bo ?? []), ...(y?.cau ?? []).flatMap((c) => [c.chu, c.sua].filter(Boolean))]); return { loi: [...new Set([...l])], hinh: (this.doc(x, 'phan_tich.json')?.cu ?? []).map((c) => c.chu).filter(Boolean) }; }
+  chuGoc(x) { const l = [this.doc(x, 'loi_nghe.json'), this.doc(x, 'loi.json')].flatMap((y) => [...(y?.bo ?? []), ...(y?.cau ?? []).flatMap((c) => [c.chu, c.sua, ...(c.sua_tach ?? [])].filter(Boolean))]); return { loi: [...new Set([...l])], hinh: (this.doc(x, 'phan_tich.json')?.cu ?? []).map((c) => c.chu).filter(Boolean) }; }
 
   /* ── Gọi Claude ── */
   async hoiClaude(x, vao, th, { anh = false, model = 'tu_dong' } = {}) {
@@ -283,7 +291,8 @@ export class Cover {
       const cauNay = loi.map((l) => tat.cau.find((y) => y.tu === dau[l.i].tu && y.chu === dau[l.i].chu)); // người dùng có thể vừa thêm bớt câu trong lúc Claude xem
       cauNay.forEach((c, k) => { if (c) c.nguoi = pt.loi_ai[k]; });
       // Claude sửa chữ nghe sai theo phụ đề, chỉ ở câu người dùng chưa động tới. Bản nghe được vẫn giữ, kèm chữ đã sửa, để còn so chống chép.
-      const nghe = this.doc(x, 'loi_nghe.json'); for (const s of pt.sua_loi) { const c = cauNay[s.i], g = c && nghe?.cau.find((y) => y.chu === c.chu && Math.abs(y.tu - c.tu) < .3); if (g) { g.sua = s.chu; c.chu = s.chu; } } if (nghe) this.ghi(x, 'loi_nghe.json', nghe);
+      const canChe = [], nghe = this.doc(x, 'loi_nghe.json'); for (const s of pt.sua_loi) { const c = cauNay[s.i], g = c && nghe?.cau.find((y) => y.chu === c.chu && Math.abs(y.tu - c.tu) < .3); if (g) { g.sua = s.chu; c.chu = s.chu; if (s.tach) { g.sua_tach = s.tach.map((t) => t.chu); canChe.push({ c, tach: s.tach }); } } }
+      await this.cheCau(x, tat, canChe, th); if (nghe) this.ghi(x, 'loi_nghe.json', nghe);
       this.ghi(x, 'loi.json', tat); } delete pt.loi_ai; delete pt.sua_loi; this.ghi(x, 'phan_tich.json', pt); this.boTep(x, 'ban_dung.json'); x.kb = { trang_thai: 'chua' }; x.chon = undefined;
   }
 

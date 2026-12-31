@@ -134,9 +134,9 @@ r = c._noi_doan(np.concatenate([g(110), im, g(110), im, g(200), im, g(110), im])
 test('hai câu dính một khúc thì chẻ ở chỗ giọng lắng, một câu hay tiếng đệm thì để nguyên', can, () => {
   const ma = `import sys, json, numpy as np; sys.path.insert(0, ${JSON.stringify(path.dirname(T))}); import cover_ai as c
 hz = 16000; g = lambda f, s: sum(np.sin(2*np.pi*f*k*np.arange(int(s*hz))/hz) for k in range(1, 8)).astype(np.float32)*.05; x = np.concatenate([g(200, 2), np.zeros(int(.3*hz), np.float32), g(110, 1.7)]); x += .01*np.random.default_rng(1).standard_normal(len(x)).astype(np.float32)
-v = json.loads(sys.stdin.read()); print(json.dumps([[[t, round(a, 2), round(b, 2)] for t, a, b in c._che_cau(x, 0., 4., y)] for y in v]))`;
-  const r = spawnSync(PY, ['-c', ma], { encoding: 'utf8', input: JSON.stringify(['Bác ơi, chờ cháu với! Từ từ thôi cháu nhé.', 'Từ từ thôi cháu nhé, đường còn dài', 'Ừ. Đi nào các bạn ơi!']), env: { ...process.env, PYTHONUTF8: '1' } }), y = JSON.parse(r.stdout || 'null'); assert.ok(y, r.stderr);
-  assert.deepEqual(y[0].map((c) => c[0]), ['Bác ơi, chờ cháu với!', 'Từ từ thôi cháu nhé.']); assert.ok(Math.abs(y[0][0][2] - 2) < .1 && Math.abs(y[0][1][1] - 2.3) < .1, JSON.stringify(y[0])); assert.deepEqual([y[1].length, y[2].length], [1, 1]);
+v = json.loads(sys.stdin.read()); print(json.dumps([[[t, round(a, 2), round(b, 2)] for t, a, b in c._che_cau(x, 0., 4., y, viet=True)] for y in v]))`;
+  const r = spawnSync(PY, ['-c', ma], { encoding: 'utf8', input: JSON.stringify(['Bác ơi, chờ cháu với! Từ từ thôi cháu nhé.', 'Từ từ thôi cháu nhé, đường còn dài', 'Ừ. Đi nào các bạn ơi!', 'Bánh kia là của ta Yếu với yếu với']), env: { ...process.env, PYTHONUTF8: '1' } }), y = JSON.parse(r.stdout || 'null'); assert.ok(y, r.stderr);
+  assert.deepEqual(y[0].map((c) => c[0]), ['Bác ơi, chờ cháu với!', 'Từ từ thôi cháu nhé.']); assert.ok(Math.abs(y[0][0][2] - 2) < .1 && Math.abs(y[0][1][1] - 2.3) < .1, JSON.stringify(y[0])); assert.deepEqual([y[1].length, y[2].length], [1, 1]); assert.deepEqual(y[3].map((c) => c[0]), ['Bánh kia là của ta', 'Yếu với yếu với'], 'thiếu dấu câu thì chữ hoa giữa dòng là chỗ chẻ');
 });
 
 test('chữ nghe được: bỏ nhãn tiếng động, vòng lặp giữ một lần, lặp thật thì giữ, câu bịa thì nhận ra', can, () => {
@@ -147,8 +147,10 @@ v = json.loads(sys.stdin.read()); print(json.dumps([c._gon_chu(x) for x in v] + 
 });
 
 test('Claude sửa lời theo phụ đề: chỉ nhận câu có thật, bỏ câu viết dài thêm', () => {
-  const loi = [{ tu: 0, den: 1, chu: 'Bác Quýt ơi' }, { tu: 1, den: 2, chu: 'Đi thôi' }], pt = V.docPhanTich({ tom_tat: 'Hổ đuổi theo sói qua phố.', cu: SL.cu.map((c) => ({ so: c.so, co: 'can', vai: [] })), sua_loi: [{ so: 1, chu: 'Bác Buýt ơi' }, { so: 2, chu: 'Một câu rất dài do Claude tự nghĩ ra thêm cho hay hơn' }, { so: 9, chu: 'x' }, null] }, { sl: SL, loi, kho: { nhan_vat: [{ ma: 'ho' }], boi_canh: [{ ma: 'rung' }] } });
+  const loi = [{ tu: 0, den: 1, chu: 'Bác Quýt ơi' }, { tu: 1, den: 2, chu: 'Đi thôi' }], pt = V.docPhanTich({ tom_tat: 'Hổ đuổi theo sói qua phố.', cu: SL.cu.map((c) => ({ so: c.so, co: 'can', vai: [] })), sua_loi: [{ so: 1, chu: 'Bác Buýt ơi' }, { so: 2, chu: 'Một câu rất dài do Claude tự nghĩ ra thêm cho hay hơn' }, { so: 9, chu: 'x' }, null], vai: [{ ma: 'a', ten: 'Hổ' }, { ma: 'b', ten: 'Gió' }] }, { sl: SL, loi, kho: { nhan_vat: [{ ma: 'ho' }], boi_canh: [{ ma: 'rung' }] } });
   assert.deepEqual(pt.sua_loi, [{ i: 0, chu: 'Bác Buýt ơi' }]);
+  const p2 = V.docPhanTich({ tom_tat: 'Hổ đuổi theo sói qua phố.', cu: SL.cu.map((c) => ({ so: c.so, co: 'can', vai: [] })), vai: [{ ma: 'a', ten: 'Hổ' }, { ma: 'b', ten: 'Gió' }], sua_loi: [{ so: 1, chu: 'x', tach: [{ chu: 'Bánh của ta!', ai: 'a' }, { chu: 'Cứu với!', ai: 'b' }] }] }, { sl: SL, loi: [{ tu: 0, den: 4, chu: 'Bánh của ta Yếu với' }], kho: { nhan_vat: [{ ma: 'ho' }, { ma: 'gio' }], boi_canh: [{ ma: 'rung' }] } });
+  assert.deepEqual(p2.sua_loi, [{ i: 0, chu: 'Bánh của ta! Cứu với!', tach: [{ chu: 'Bánh của ta!', nguoi: 'n1' }, { chu: 'Cứu với!', nguoi: 'n2' }] }]);
 });
 
 test('công cụ đang tải thì chờ, dừng giữa chừng được; lời kể hiện ra không kèm bảng dựng', async () => {
