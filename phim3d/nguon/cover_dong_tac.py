@@ -148,7 +148,7 @@ def _neo_dang(n=224):
 
 
 # 146 trong 478 mốc mặt mà mạng nét mặt cần
-DIEM_NET = np.array([0, 1, 4, 5, 6, 7, 8, 10, 13, 14, 17, 21, 33, 37, 39, 40, 46, 52, 53, 54, 55, 58, 61, 63, 65, 66, 67, 70, 78, 80, 81, 82, 84, 87, 88, 91, 93, 95, 103, 105, 107, 109, 127, 132, 133, 136, 144, 145, 146, 148, 149, 150, 152, 153, 154, 155, 157, 158, 159, 160, 161, 162, 163, 168, 172, 173, 176, 178, 181, 185, 191, 195, 197, 234, 246, 249, 251, 263, 267, 269, 270, 271, 272, 276, 282, 283, 284, 285, 288, 291, 293, 295, 296, 297, 300, 308, 310, 311, 312, 314, 317, 318, 321, 323, 324, 332, 334, 336, 338, 356, 361, 362, 365, 373, 374, 375, 377, 378, 379, 380, 381, 382, 384, 385, 386, 387, 388, 389, 390, 397, 398, 400, 402, 405, 409, 415, 454, 466, 468, 469, 470, 471, 472, 473, 474, 475, 476, 477])
+DIEM_NET = np.array([0, 1, 4, 5, 6, 7, 8, 10, 13, 14, 17, 21, 33, 37, 39, 40, 46, 52, 53, 54, 55, 58, 61, 63, 65, 66, 67, 70, 78, 80, 81, 82, 84, 87, 88, 91, 93, 95, 103, 105, 107, 109, 127, 132, 133, 136, 144, 145, 146, 148, 149, 150, 152, 153, 154, 155, 157, 158, 159, 160, 161, 162, 163, 168, 172, 173, 176, 178, 181, 185, 191, 195, 197, 234, 246, 249, 251, 263, 267, 269, 270, 276, 282, 283, 284, 285, 288, 291, 293, 295, 296, 297, 300, 308, 310, 311, 312, 314, 317, 318, 321, 323, 324, 332, 334, 336, 338, 356, 361, 362, 365, 373, 374, 375, 377, 378, 379, 380, 381, 382, 384, 385, 386, 387, 388, 389, 390, 397, 398, 400, 402, 405, 409, 415, 454, 466, 468, 469, 470, 471, 472, 473, 474, 475, 476, 477])
 
 
 class BoDo:
@@ -288,11 +288,17 @@ def do_dai(tep):
 
 
 # ---------------------------------------------------------------- chỗ cắt và máy quay
+def lam_mo(a):
+    """Bỏ hạt nhiễu trước khi so nền; hạt đứng yên trên màn hình làm tưởng máy không quay."""
+    for t in (0, 0, 1, 1): a = (np.roll(a, 1, t) + 2 * a + np.roll(a, -1, t)) / 4
+    return a
+
+
 class NhinNen:
     """So khung liền nhau: chỗ cắt cú máy, và nền trôi bao nhiêu (dx, dy điểm ảnh, phóng, xoay)."""
     O = 48
 
-    def __init__(s): s.xam = s.bieu = None; s.gan = []; s.cs = np.hanning(s.O)[:, None] * np.hanning(s.O)[None]
+    def __init__(s): s.xam = s.bieu = None; s.gan, s.gan_e = [], []; s.cs = np.hanning(s.O)[:, None] * np.hanning(s.O)[None]
 
     def moi(s, anh, hop_nguoi):
         a = anh.bac[0]; k = max(1, round(max(a.shape[:2]) / 320)); h, w = a.shape[0] // k, a.shape[1] // k
@@ -302,8 +308,10 @@ class NhinNen:
         if s.xam is not None:
             d = float(np.abs(b - s.bieu).sum(1).mean() / 2); nen = float(np.median(s.gan[-12:])) if s.gan else 0.
             cat = d > .22 and d > 4 * nen + .08; s.gan.append(d)
-            if cat: s.gan = []
-            else: dich = s.troi(s.xam, g, k, hop_nguoi)
+            if not cat:
+                dich = s.troi(s.xam, g, k, hop_nguoi); m, n = h // 8, w // 8; e = float(np.abs((g - s.xam)[:m * 8, :n * 8].reshape(m, 8, n, 8).mean((1, 3))).mean())
+                cat = e > 5 and dich[4] < .35 and e > 4 * (float(np.median(s.gan_e[-12:])) if s.gan_e else 1.) + 2; s.gan_e.append(e)       # đổi góc máy trong cùng một phòng: màu gần như cũ mà hình không trôi về đâu cả
+            if cat: s.gan, s.gan_e, dich = [], [], (0., 0., 1., 0., 1.)
         s.xam, s.bieu = g, b
         return cat, dich
 
@@ -315,8 +323,8 @@ class NhinNen:
                 if any((min(o[2], q[2]) - max(o[0], q[0])) > 0 and (min(o[3], q[3]) - max(o[1], q[1])) > 0 and (min(o[2], q[2]) - max(o[0], q[0])) * (min(o[3], q[3]) - max(o[1], q[1])) > .12 * (n * k) ** 2 for q in hop): continue
                 if a[y:y + n, x:x + n].std() > 4: P.append((x, y))
         if len(P) < 3: return 0., 0., 1., 0., 0.
-        A, B = (np.stack([m[y:y + n, x:x + n] for x, y in P]) for m in (a, b)); A = (A - A.mean((1, 2), keepdims=True)) * s.cs; B = (B - B.mean((1, 2), keepdims=True)) * s.cs
-        F = np.conj(np.fft.rfft2(A)) * np.fft.rfft2(B); C = np.fft.irfft2(F / (np.abs(F) ** .7 + 1e-3), s=(n, n)); i = C.reshape(len(P), -1).argmax(1); y, x = i // n, i % n; j = np.arange(len(P)); dinh = C[j, y, x]
+        A, B = (np.stack([m[y:y + n, x:x + n] for x, y in P]) for m in (lam_mo(a), lam_mo(b))); A = (A - A.mean((1, 2), keepdims=True)) * s.cs; B = (B - B.mean((1, 2), keepdims=True)) * s.cs
+        F = np.conj(np.fft.rfft2(A)) * np.fft.rfft2(B); C = np.fft.irfft2(F / (np.abs(F) ** .4 + 1e-3), s=(n, n)); i = C.reshape(len(P), -1).argmax(1); y, x = i // n, i % n; j = np.arange(len(P)); dinh = C[j, y, x]
         phu = lambda l, m, r: np.clip((l - r) / (2 * (l - 2 * m + r) - 1e-9), -.5, .5)
         dx = x + phu(C[j, y, (x - 1) % n], dinh, C[j, y, (x + 1) % n]); dy = y + phu(C[j, (y - 1) % n, x], dinh, C[j, (y + 1) % n, x]); dx, dy = (dx + n / 2) % n - n / 2, (dy + n / 2) % n - n / 2
         q = np.array(P, float) + n / 2 - (w / 2, h / 2); d = np.stack([dx, dy], 1); W = np.ones(len(P)); W[dinh < 4 * C.std((1, 2))] = 0
@@ -359,7 +367,8 @@ class Vet:
     """Một người liền mạch trong một cú máy."""
     def __init__(s, cu, i, hop): s.cu, s.dau, s.hop, s.o, s.mat, s.k, s.mau, s.van = cu, i, np.array(hop, float), None, 0, {}, [], np.zeros(2); s.o_tay = [None, None]; s.sau = i
 
-    def mau_giua(s): return np.nanmedian(np.array(s.mau[:400]), 0) if s.mau and not np.isnan(np.array(s.mau)).all(0).all() else np.full(6, np.nan)
+    def mau_giua(s, bo_cuoi=0):
+        m = np.array(s.mau[:max(1, len(s.mau) - bo_cuoi)][-400:]).reshape(-1, 6); return np.array([np.median(c[~np.isnan(c)]) if (~np.isnan(c)).any() else np.nan for c in m.T])
 
 
 def theo_nguoi(khung, bo, tuy, tien=lambda i: None, cu_san=None):
@@ -411,7 +420,7 @@ def buoc_vet(v, i, anh, bo, rong, cao):
         kq = (q, p, w, t, sau, net, h); break
     if kq is None: v.mat += 1; return
     q, p, w, t, sau, net, h = kq
-    if v.k and v.sau == i - 1: v.van = .6 * v.van + .4 * ((h[:2] + h[2:]) - (v.k[i - 1]['hop'][:2] + v.k[i - 1]['hop'][2:])) / 2
+    if i - 1 in v.k: v.van = .6 * v.van + .4 * ((h[:2] + h[2:]) - (v.k[i - 1]['hop'][:2] + v.k[i - 1]['hop'][2:])) / 2
     else: v.van = np.zeros(2)
     v.hop, v.o, v.mat, v.sau = h, sau, 0, i; m = mau_ao(anh, p, t)
     v.k[i] = dict(q=q, p=p, w=w, t=t, net=net, hop=h, mau=m); v.mau.append(m)
@@ -425,7 +434,7 @@ def tach_trung(song, i):
             if i not in u.k or i not in v.k: continue
             ku, kv = u.k[i], v.k[i]; g = [11, 12, 23, 24]
             if np.hypot(*(ku['p'][g] - kv['p'][g]).T).mean() > .10 * max(ku['hop'][3] - ku['hop'][1], 1): continue
-            du, dv = khac_mau(np.nanmedian(np.array(u.mau[:max(1, len(u.mau) - 6)]), 0), ku['mau']), khac_mau(np.nanmedian(np.array(v.mau[:max(1, len(v.mau) - 6)]), 0), kv['mau'])
+            du, dv = khac_mau(u.mau_giua(6), ku['mau']), khac_mau(v.mau_giua(6), kv['mau'])
             thua = u if (du > dv if abs(du - dv) > 3 else len(u.k) < len(v.k)) else v
             for j in range(i, i - 3, -1): thua.k.pop(j, None)
             thua.mat, thua.o = 1, None
@@ -449,18 +458,36 @@ def chi_tiet(v, i, anh, bo, tuy):
 
 
 # ---------------------------------------------------------------- nối người qua chỗ cắt
+def tach_vet(vet):
+    """Cắt vết ở chỗ mất dấu và chỗ màu áo bỗng thành màu người khác (lúc đi ngang qua nhau), để nối lại cho đúng người."""
+    ra = []
+    for v in vet:
+        ks = sorted(v.k); cat = [j for j in range(1, len(ks)) if ks[j] - ks[j - 1] > 2]; khac = [u.k[i]['mau'] for u in vet if u is not v and u.cu == v.cu for i in list(u.k)[:24]]
+        if khac:
+            gom = lambda m, f: np.array([f(c[~np.isnan(c)]) if (~np.isnan(c)).any() else np.nan for c in np.array(m).T]); hai = lambda j, f: khac_mau(gom(M[max(0, j - 10):j], f), gom(M[j:j + 10], f)); M = [v.k[i]['mau'] for i in ks]; d = np.zeros(len(ks))
+            for j in range(6, len(ks) - 5): d[j] = hai(j, np.median)
+            while d.max() > 20: j = int(d.argmax()); j = max(range(max(1, j - 8), min(len(ks), j + 9)), key=lambda q: hai(q, np.mean)); cat.append(j); d[max(0, j - 12):j + 12] = 0
+        for a, b in zip([0, *sorted(set(cat))], [*sorted(set(cat)), len(ks)]):
+            u = Vet(v.cu, ks[a], v.k[ks[a]]['hop']); u.k = {i: v.k[i] for i in ks[a:b]}; u.mau = [k['mau'] for k in u.k.values()]; ra.append(u)
+    return ra
+
+
+def _noi_tiep(u, v):
+    """Hai vết cùng cú máy: đi tiếp theo đà cũ thì lệch bao nhiêu lần chiều cao người."""
+    a, b = (u, v) if max(u.k) < min(v.k) else (v, u); tam = lambda k: (k['hop'][:2] + k['hop'][2:]) / 2; ka, kb = sorted(a.k)[-9:], sorted(b.k)[:9]; g = kb[0] - ka[-1]; h = max(a.k[ka[-1]]['hop'][3] - a.k[ka[-1]]['hop'][1], 1); da = lambda x, ks: (tam(x.k[ks[-1]]) - tam(x.k[ks[0]])) / max(ks[-1] - ks[0], 1)
+    return float(np.hypot(*(tam(a.k[ka[-1]]) + (da(a, ka) + da(b, kb)) / 2 * min(g, 24) - tam(b.k[kb[0]])))) / h
+
+
 def noi_nguoi(vet, so, cu_khung):
     """Gộp các vết thành người. Trả [(danh sách vết, độ chắc)], người có mặt lâu nhất đứng đầu."""
-    vet = sorted((v for v in vet if len(v.k) >= 5), key=lambda v: -len(v.k)); nhom = []
+    vet = sorted((v for v in tach_vet(vet) if len(v.k) >= 5), key=lambda v: -len(v.k)); nhom = []
     for v in vet:
         m = v.mau_giua(); d = []
         for n in nhom:
             if any(set(u.k) & set(v.k) or (u.cu == v.cu and min(u.k) < max(v.k) and min(v.k) < max(u.k)) for u in n[0]): d.append(1e9); continue
             x = min(khac_mau(u.mau_giua(), m) for u in n[0])
             for u in n[0]:                                  # cùng cú máy: đứt đoạn ngắn ở cùng chỗ thì gần như chắc là một người
-                if u.cu == v.cu:
-                    a, b = (u, v) if max(u.k) < min(v.k) else (v, u); ka, kb = a.k[max(a.k)], b.k[min(b.k)]; h = max(ka['hop'][3] - ka['hop'][1], 1)
-                    x += 4 * min(4, np.hypot(*((ka['hop'][:2] + ka['hop'][2:] - kb['hop'][:2] - kb['hop'][2:]) / 2)) / h)
+                if u.cu == v.cu: x += 2.4 * min(4, _noi_tiep(u, v))
             d.append(x)
         j = int(np.argmin(d)) if d else -1
         if j >= 0 and d[j] < 16:
@@ -509,7 +536,7 @@ def dung_mot_vet(v, troi, co, tieu):
     t = np.linalg.solve(A + 1e-9 * np.eye(3), B[..., None])[..., 0]; xau = (t[:, 2] < .3) | (t[:, 2] > 80); co_mat &= ~xau
     if co_mat.any(): t[xau] = np.median(t[co_mat], 0)
     # trục ngang, dọc lấy từ mốc trên ảnh (chắc hơn), chiều sâu lấy từ dáng mét
-    sau = Q[..., 2] + t[:, 2:3]; tia = np.stack([X[..., 0] * sau - t[:, :1], X[..., 1] * sau - t[:, 1:2]], -1); k = (np.clip(T, 0, 1) * .5)[..., None]; k[:, 17:23] = 0; Q[..., :2] = Q[..., :2] * (1 - k) + tia * k
+    sau = Q[..., 2] + t[:, 2:3]; tia = np.stack([X[..., 0] * sau - t[:, :1], X[..., 1] * sau - t[:, 1:2]], -1); k = (np.clip(T, 0, 1) * .8)[..., None]; k[:, 17:23] = 0; Q[..., :2] = Q[..., :2] * (1 - k) + tia * k
     return dict(i0=i0, Q=Q, t=t, T=T * co_mat[:, None], H=H, net=net, co=co_mat, ngang=ngang, doc=doc, lan=lan, f=f, zoom=z, tin_nen=dich[:, 4], X=X)
 
 
@@ -521,7 +548,9 @@ def _chan_dung(Q, T):
 def ghep_nguoi(vet, troi, co, tieu, cu, N):
     """Các vết của một người -> khop (khung, 33, 3) hệ app, tin, goc, thông tin từng cú máy."""
     i0, i1 = min(min(v.k) for v in vet), max(max(v.k) for v in vet); n = i1 - i0 + 1; K, T, G = np.full((n, 33, 3), np.nan), np.zeros((n, 33)), np.full((n, 3), np.nan); H, net = np.zeros(n), np.zeros(n); tt = []; theo_cu = {}
-    for v in vet: theo_cu.setdefault(v.cu, []).append(dung_mot_vet(v, troi, co, tieu))
+    truoc, nhom = None, 0
+    for v in sorted(vet, key=lambda v: min(v.k)):           # cắt nhảy trong cùng khung cảnh: người bỗng ở chỗ khác thì coi như cú máy mới, không cho bay qua
+        nhom += truoc is not None and v.cu == truoc.cu and _noi_tiep(truoc, v) > .8; theo_cu.setdefault((v.cu, nhom), []).append(dung_mot_vet(v, troi, co, tieu)); truoc = v
     for c, ds in theo_cu.items():
         goc_chung = None
         for d in ds:
@@ -588,7 +617,7 @@ def do_tin(K, T, H, net, cao):
         for a, b in XUONG:
             l = np.linalg.norm(K[:, a] - K[:, b], axis=-1); m = np.nanmedian(l[co]); e = np.nan_to_num(np.abs(l - m) / max(m, .05)); lech += e; s += 1; T[:, b] *= np.exp(-(e / .45) ** 2) * .9 + .1
     lech /= max(s, 1); nho = H < 90; T[nho] *= np.clip(H[nho] / 90, .2, 1)[:, None]
-    m = np.median(net[co]) if co.any() else 1.; mo = co & (net < .5 * m); T[mo] *= .6
+    m = np.median(net[co]) if co.any() else 1.; mo = co & ((net < .5 * m) | (net < 2.5)); T[mo] *= .6
     T = np.where((T.max(1) > 0)[:, None], np.maximum(T, .01), T)      # khớp khuất vẫn ghi chỗ đoán, tin gần 0
     return np.clip(np.nan_to_num(T), 0, 1), dict(lech=lech, nho=nho & co, mo=mo)
 
@@ -665,11 +694,12 @@ def bat(video, thu_muc, **tuy):
         tep = os.path.join(ra, f'{so}.dongtac.json')
         with open(tep + '.tam', 'w', encoding='utf-8') as f: json.dump(d, f, ensure_ascii=False, separators=(',', ':'), allow_nan=False)
         os.replace(tep + '.tam', tep); lech = float(np.median(dau['lech'][T.max(1) > 0])) if (T.max(1) > 0).any() else 1.
-        nguoi.append(dict(so=so, tep=f'dong_tac/{so}.dongtac.json', bat_dau=g(0), dai=round(n / FPS, 3), tin=round(float(T[:, 11:].mean()), 2), chac_dung_nguoi=chac, dung_duoc=round(max(0., 1 - ty(xau)), 3), xuong_lech=round(lech, 3), khong_dung=xau, nua_tren=nua, cu=thong, ngon_tay='ngon' in d, net_mat='net_mat' in d))
+        nguoi.append(dict(so=so, tep=f'dong_tac/{so}.dongtac.json', bat_dau=g(0), dai=round(n / FPS, 3), tin=round(float(T[:, 11:].mean()), 2), chac_dung_nguoi=chac, dung_duoc=round(max(0., 1 - ty(xau)), 3), xuong_lech=round(lech, 3), nho=round(float(dau['nho'].mean()), 2), khong_dung=xau, nua_tren=nua, cu=thong, ngon_tay='ngon' in d, net_mat='net_mat' in d))
     ghi = []
     if not nguoi: ghi.append('Không tìm thấy người nào đủ rõ trong video. Với hình vẽ hoạt hình, bộ nhận dáng thường không nhận ra.')
     for p in nguoi:
         if p['tin'] < .45 or p['xuong_lech'] > .22: ghi.append(f"Người {p['so']}: dáng bắt được không chắc (có thể là hình vẽ, thú, hoặc bị che nhiều), nên chọn động tác có sẵn.")
+        elif p['nho'] > .5: ghi.append(f"Người {p['so']}: đứng quá xa máy nên dáng và quãng đi chỉ gần đúng.")
         if p['chac_dung_nguoi'] < .7: ghi.append(f"Người {p['so']}: có đoạn quần áo giống người khác nên có thể lẫn, hãy xem lại.")
     if N >= TOI_DA: ghi.append('Video dài hơn 5 phút, app chỉ bắt động tác 5 phút đầu.')
     kq = dict(loai='ntv_bao_cao_dong_tac', phien_ban=1, fps=FPS, so_khung=N, dai=round(N / FPS, 3), cu=[round(c / FPS + tuy['tu'], 3) for c in cu], nguoi=nguoi, ghi_chu=ghi, chat=tuy['chat'], mat_giay=round(time.time() - t0, 1))

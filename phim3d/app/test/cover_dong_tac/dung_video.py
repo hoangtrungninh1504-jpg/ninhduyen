@@ -92,15 +92,17 @@ def nam_tay(g, b, a):
 def dung_yen(t, D): return dict(XUOI), (0, 0, 0), 0
 
 
-def di(t, D, toc=1.1, huong=90, x0=None):
-    p = 2 * math.pi * t * .95; s = math.sin(p); g = dict(XUOI)
-    g['hang_T'], g['hang_P'] = (-27 * s, 0, 0), (27 * s, 0, 0)
-    g['goi_T'] = (8 + 46 * max(0, math.cos(p)) ** 1.5, 0, 0); g['goi_P'] = (8 + 46 * max(0, -math.cos(p)) ** 1.5, 0, 0)
-    g['vai_T'], g['vai_P'] = (0, 74, 26 * s), (0, -74, 26 * s)
-    g['khuyu_T'], g['khuyu_P'] = (0, 0, -28), (0, 0, 28)
-    g['nguc'] = (3, 0, 5 * s)
-    q = toc * (t - D / 2); h = R(huong)
-    return g, (math.sin(h) * q, -math.cos(h) * q, -.025 + .02 * math.cos(2 * p)), huong
+def di(t, D, toc=1.1, huong=90):
+    """Đi bộ: chân trụ đứng yên trên đất, chân kia co gối đưa lên."""
+    L, nua = .835, .526; bien = toc * nua / 2 / L; g = dict(XUOI); goc = {}
+    for b, lech in (('T', 0.), ('P', 1.)):
+        u = (t / nua + lech + 10) % 2
+        if u < 1: x, gap = bien * (1 - 2 * u), 0.                  # trụ: bàn chân lùi đều đúng bằng người tiến
+        else: x, gap = bien * (2 * em(u - 1) - 1), 52 * math.sin(math.pi * (u - 1)) ** 1.5
+        a = math.degrees(math.asin(x)); goc[b] = a, u < 1; g[f'hang_{b}'] = (-a - gap * .45, 0, 0); g[f'goi_{b}'] = (gap, 0, 0); g[f'co_chan_{b}'] = (a - gap * .3, 0, 0)
+    s = goc['T'][0] / 20; tru = goc['T'][0] if goc['T'][1] else goc['P'][0]
+    g['vai_T'], g['vai_P'], g['khuyu_T'], g['khuyu_P'], g['nguc'] = (0, 74, 22 * s), (0, -74, 22 * s), (0, 0, -28), (0, 0, 28), (3, 0, 4 * s)
+    q, h = toc * (t - D / 2), R(huong); return g, (math.sin(h) * q, -math.cos(h) * q, -L * (1 - math.cos(R(tru)))), huong
 
 
 def nhay(t, D):
@@ -156,9 +158,12 @@ def mua(t, D):
 def may_dung(vt, nhin=(0, 0, .95), f=32): return lambda t, D: (vt, nhin, f)
 
 
-def may_lia(t, D):
-    q = 1.1 * (t - D / 2)
-    return (0, -4.6, 1.5), (q * .92, 0, .95), 32
+def may_lia(t, D):                    # máy đứng một chỗ, xoay theo người
+    q = 1.1 * (t - D / 2); return (0, -4.6, 1.5), (q * .92, 0, .95), 32
+
+
+def may_theo(t, D):                   # máy chạy song song với người
+    q = 1.1 * (t - D / 2) * .95; return (q, -4.6, 1.5), (q, 0, .95), 32
 
 
 DO1 = dict(da=(.80, .55, .40), toc=(.10, .06, .04), ao=(.85, .16, .12), quan=(.08, .14, .38), giay=(.92, .92, .92))
@@ -172,6 +177,7 @@ DOAN = {
     'nua_nguoi': dict(giay=3, nguoi=[(vay, DO2)], cu=[(0, may_dung((0, -2.0, 1.5), (0, 0, 1.38), 34))]),
     'nhin_cao': dict(giay=3, nguoi=[(mua, DO1)], cu=[(0, may_dung((-1.2, -4.0, 3.4), (0, 0, .9)))]),
     'may_lia': dict(giay=3, nguoi=[(di, DO2)], cu=[(0, may_lia)]),
+    'may_theo': dict(giay=3, nguoi=[(di, DO2)], cu=[(0, may_theo)]),
     'hai_nguoi': dict(giay=5, nguoi=[(lambda t, D: di(t, 3.2, 1.0, 90), DO1), (lambda t, D: _doi(di(t, 3.2, 1.0, -90), 0, .8), DO2)],
                       cu=[(0, may_dung((0, -5.6, 1.5))), (3.2, may_dung((3.6, -4.6, 1.6), (1.0, .3, .95), 24))]),
 }
@@ -312,7 +318,7 @@ def lam(ten, ra, rong, mau):
             for o, V, ten_k, W in da:
                 T = np.stack([M[q][:3] for q in ten_k]); o.data.vertices.foreach_set('co', np.einsum('vj,jab,vb->va', W, T, V).astype('f').ravel()); o.data.update()
             for o, m in dau: o.matrix_world = Matrix(M['dau'].tolist()) @ m
-        sc.render.filepath = os.path.join(tam, f'{k:04d}.jpg'); bpy.ops.render.render(write_still=True)
+        sc.cycles.seed = k; sc.render.filepath = os.path.join(tam, f'{k:04d}.jpg'); bpy.ops.render.render(write_still=True)
     subprocess.run(['ffmpeg', '-v', 'error', '-y', '-framerate', str(FPS), '-i', os.path.join(tam, '%04d.jpg'), '-c:v', 'libx264', '-crf', '20', '-pix_fmt', 'yuv420p', os.path.join(ra, ten + '.mp4')], check=True)
     with open(os.path.join(ra, ten + '.that.json'), 'w') as fi:
         json.dump(dict(fps=FPS, rong=rong, cao=cao, may=may, cu=[a for a, _ in c['cu']], nguoi=[dict(khop=n[3], goc=n[4], anh=n[5]) for n in nguoi]), fi)
