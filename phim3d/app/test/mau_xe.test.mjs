@@ -17,3 +17,7 @@ test('hướng dẫn chỉ Claude sơn xe đúng màu, phim dài giữ một mà
   assert.match(dong, /p\.them\('bac_buyt', s=40, mau='#2f6fd6'\)/); for (const m of ['đỏ', 'vàng', 'xanh lá', 'xanh dương', 'trắng', 'đen']) assert.match(dong, new RegExp(`${m} \`#[0-9a-f]{6}\``), m);
   assert.match(doc('phim_dai.mjs'), /mau='#\.\.\.' vào p\.them/);
 });
+
+test('chớp mắt không lộ vệt đen trên mí, phần khác của xe vẫn có bóng', bo, () => {
+  const r = spawnSync(py, [path.join(APP, 'test', 'kiem_mi_mat.py')], { encoding: 'utf8', env: { ...process.env, PYTHONUTF8: '1' } }); assert.equal(r.status, 0, (r.stdout + r.stderr).slice(-1500));
+});
