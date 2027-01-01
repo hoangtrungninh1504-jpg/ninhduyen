@@ -110,6 +110,7 @@ def canh():
     K0 = dict(NTV_KHO_TINH_MB='0'); dung('dau', **K0); assert not tep(); khong = dung('khong_kho', **K0); trong = dung('kho_trong'); assert tep(); day = dung('kho_day')      # lần đầu dựng bối cảnh, người bằng mã nên trọng số da chưa làm tròn: không so
     for f in khong:
         if not khong[f] == trong[f] == day[f]:      # nói rõ cặp nào lệch, lệch bao nhiêu, và hai lần đều không dùng kho có giống nhau không: biết do kho hay do chính phép dựng
+            import numpy as np
             def lech(a, b):
                 if len(a) != len(b): return f'dài {len(a)} và {len(b)}'
                 w = np.nonzero(np.frombuffer(a, np.uint8) != np.frombuffer(b, np.uint8))[0]; return f'{len(w)} byte, từ {w[0]} tới {w[-1]} trên {len(a)}' if len(w) else 'giống'
