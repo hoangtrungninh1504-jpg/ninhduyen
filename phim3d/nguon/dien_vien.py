@@ -419,9 +419,10 @@ class DienVien(NhanVat):
             if l.t0 > .3 and l.vao <= .5 and (z := cao(l, l.t0)) < -.2: l.vao = min(1.1, .5-z, max(.35, (l.t1-l.t0)*.4))
             z = cao(l, l.t1)
             if z > -.2: continue
-            len_ = min(1.4, .6-z); ke = min([t for t in [*di, *(q.t0 for q in ra if q is not l and ca(q))] if t >= l.t1-l.ra-.15], default=None)
+            len_ = min(2.3, .6-z+1.6*max(0., -z-.7)); ke = min([t for t in [*di, *(q.t0 for q in ra if q is not l and ca(q))] if t >= l.t1-l.ra-.15], default=None)
             if getattr(l, 'tu_het', False) and getattr(l.dt, 'giu_cuoi', False):
-                xong = l.t1; l.t1 = 1e4 if ke is None else max(l.t1, ke+.45*len_); tho = np.maximum(tho, muot((T-xong)/.6)*(1-muot((T-l.t1+len_)/.4)))
+                xong = l.t1; l.t1 = 1e4 if ke is None else max(l.t1, ke+.45*len_-min(max(ke-xong, 0.), .45*len_));      # còn thì giờ thì đứng dậy trước rồi mới làm việc sau
+                tho = np.maximum(tho, muot((T-xong)/.6)*(1-muot((T-l.t1+len_)/.4)))
             l.ra = max(l.ra, min(len_, max(.4, (l.t1-l.t0)*.5))); quang.append((l.t1-.35*l.ra, l.t1+.65*l.ra))
             for q in ra:
                 if ke is not None and q.t0 == ke and ca(q): q.vao = max(q.vao, .8*len_); quang[-1] = (ke-.6*q.vao, ke+.4*q.vao)
@@ -463,6 +464,8 @@ class DienVien(NhanVat):
         K, M, truot, can = tron_lop(X, [nen, *sorted([*lenh, *di_lop], key=lambda l: (l not in di_lop, getattr(l, 'uu', 0), l.t0))], T)
         for a, b in dung_len:      # đứng lên: từng chân một nhấc đặt về chỗ, không lết cả hai
             i, k = (int(np.clip(round(x*F_)+1, 0, n-1)) for x in (a, b))
+            if X.kieu == 'hai_chan' and k-i >= 8 and (cao_ := float(K['hong'][k, 2]-K['hong'][i, 2])) > .15:      # lấy đà: gập người ra trước rồi mới duỗi chân, không dựng thẳng đơ
+                u = np.linspace(0, 1, k-i+1); g = np.sin(math.pi*u**.75)**1.5*min(1., cao_/.5); K['hong_x'][i:k+1, 0] += 13*g; K['lung'][i:k+1, 0] += 12*g; K['dau'][i:k+1, 0] -= 10*g
             for j, q in enumerate(('chan_T', 'chan_P')):
                 if q not in K or k-i < 8 or np.linalg.norm(K[q][k, :2]-K[q][i, :2]) < .04: continue
                 u = np.clip((np.arange(k-i+1)/(k-i)-(.08+.42*j))/.42, 0, 1); K[q][i:k+1, :2] = K[q][i, :2]+(K[q][k, :2]-K[q][i, :2])*muot(u)[:, None]; K[q][i:k+1, 2] = np.maximum(K[q][i:k+1, 2], .09*np.sin(math.pi*u))

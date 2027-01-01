@@ -100,11 +100,25 @@ Video không nằm trong kho mã. Nguồn đều ghi phạm vi công cộng ho�
 
 **Dùng được** (trượt chân trung bình 0 tới 0,75 cm mỗi khung, không lật tay chân): một người thấy trọn thân, đứng, đi, nhảy, nâng gối, vung tay; hai người ngồi nói, kể cả chân khuất sau bàn; cận nửa người vung tay nói; quỳ, hít đất; hai người không che nhau nhiều; máy yên hoặc lia êm.
 
-**Dùng được nhưng phải xem lại**: chạy (dáng đúng; chạy thẳng về phía máy thì quãng đường ngắn hơn bản gốc, app ưu tiên không trượt chân); gập bụng nhìn ngang (đúng dáng, có một lần chân giật); hai người lướt qua nhau; nhân vật ngồi vẫn cần đặt ghế trong cảnh.
+**Dùng được nhưng phải xem lại**: chạy (dáng đúng; chạy thẳng về phía máy thì quãng đường ngắn hơn bản gốc, app ưu tiên không trượt chân); gập bụng nhìn ngang (đúng dáng, chân bị che thì là đoán); hai người lướt qua nhau; nhân vật ngồi vẫn cần đặt ghế trong cảnh.
 
-**Chưa dùng được**: nằm ngửa (chân duỗi sai, lật vài lần); người bị người khác hay cây che phần lớn thời gian (người đi phía trong ở đoạn 1953, người sau hàng cây: nhầm trước với sau lưng, app có câu báo); cảnh cắt liên tục, người ra vào hình như đoạn quần vợt; cận chỉ thấy chân hoặc tay.
+**Chưa dùng được**: nằm ngửa hẳn (hết giật nhưng vẫn sai dáng: người thật nằm phẳng co gối, nhân vật nửa nằm nửa ngồi, chân gần duỗi; sai từ lúc bắt dáng); người bị người khác hay cây che phần lớn thời gian (người đi phía trong ở đoạn 1953, người sau hàng cây: nhầm trước với sau lưng, app có câu báo); cảnh cắt liên tục, người ra vào hình như đoạn quần vợt; cận chỉ thấy chân hoặc tay.
 
 Đo với phần đọc ở nhánh claude/ntv-nhan-vat-dong-tac, commit 675c381: 19 đoạn, 32 tệp người, 23 tệp không có lần lật tay chân nào (xoay trên 45 độ trong một khung), 9 tệp còn lại cộng 29 lần, nhiều nhất là đoạn nằm ngửa và người sau hàng cây.
+
+Đo lại sau khi sửa phần đọc động tác, cùng 34 tệp người, trước và sau:
+
+| Số đo | Trước | Sau |
+|---|---|---|
+| Chân trượt khi chạm sàn, trung bình 34 tệp | 4,2 cm/giây | 1,8 cm/giây |
+| Chạy, hai người ở cảnh có cắt máy | 9,2 và 5,5 | 1,5 và 0,4 |
+| Chạy về phía máy, hai người | 5,4 và 3,9 | 1,1 và 0,5 |
+| Người sau hàng cây | 16,8 | 2,2 |
+| Gập bụng: cú giật chân lớn nhất | 104 cm mỗi khung bình phương | 28 |
+| Lật tay chân, cộng 34 tệp | 29 | 21 |
+| Nằm rồi đứng dậy làm việc khác, hông nhanh nhất | 1,2 tới 1,4 m/giây | 0,8 tới 1,0 m/giây, có ngả người lấy đà |
+
+Còn lại: người bị che gần hết (đoạn 1953, người đi phía trong) vẫn trượt 13 cm/giây; lúc vào tư thế chống đẩy chân lết khoảng nửa giây.
 
 **Chưa thử**: điệu nhảy thật (nguồn CC0 ở Wikimedia không tải được lúc làm), video dọc quay điện thoại, đám đông trên 2 người, trẻ nhỏ.
 
@@ -125,5 +139,5 @@ Tốc độ trên video thật, 4 nhân không card: 1 giây video mất khoản
 - Tối đa 5 phút đầu video. Không bắt được thú bốn chân.
 
 ## Bài kiểm
-`node --test app/test/cover_dong_tac.test.mjs`: 17 bài không cần mô hình (ghép dáng, máy xoay, máy theo, phóng, che khuất, giật, mặt đất, che người bên cạnh, nhầm trước sau, nối người, cắt nhảy, báo lỗi), thêm 1 bài chạy trọn trên `di_ngang.mp4` khi máy có mô hình.
+`node --test app/test/cover_dong_tac.test.mjs`: 19 bài không cần mô hình (ghép dáng, máy xoay, máy theo, phóng, che khuất, giật, mặt đất, che người bên cạnh, nhầm trước sau, nối người, cắt nhảy, báo lỗi), thêm 2 bài diễn trên nhân vật theo tệp `mau_that/` khi có bpy, và 1 bài chạy trọn trên `di_ngang.mp4` khi máy có mô hình.
 Đo lại cả bảng: `dung_video.py <vid>` (cần bpy, scikit-image), chạy `cover_dong_tac.py` ra `<kq>/<tên đoạn>`, rồi `do_sai_so.py <vid> <kq>`.

@@ -117,6 +117,50 @@ class KhongMoHinh(unittest.TestCase):
             with s.assertRaises(c.Loi): next(c.doc_video(tep))
 
 
+class DocTep(unittest.TestCase):
+    """Phần đọc tệp động tác (dong_tac_ngoai.py), không cần bpy."""
+    def test_chan_tru_khong_lau_san(s):
+        import dong_tac_ngoai as N
+        rs = np.random.default_rng(4); n = 60; ch = np.ones(n, bool); ch[40:48] = False; x = np.zeros((n, 3)); x[:, :2] = rs.normal(0, .02, (n, 2)); x[40:48, 0] += np.linspace(.05, .45, 8); x[48:, 0] += .5; y = np.radians(rs.normal(0, 9, n))
+        a, g = N._ghim(x, ch, y); s.assertLess(np.ptp(a[:38, :2], axis=0).max(), 1e-6); s.assertLess(np.ptp(g[:38]), 1e-6); s.assertGreater(a[42:46, 2].min(), .03)
+        y = np.r_[np.zeros(30), np.full(30, 1.2)]; a, g = N._ghim(np.zeros((n, 3)), np.ones(n, bool), y); quay = np.abs(np.diff(g)) > .02; s.assertTrue(quay.any()); s.assertGreater(np.minimum(a[1:, 2], a[:-1, 2])[quay].min(), .03)      # xoay hẳn người thì nhấc chân mà xoay
+
+    def test_qua_cho_cat_khong_noi_do_cao_khong_noi_dang(s):
+        import dong_tac_ngoai as N
+        dang = lambda g: (lambda K: K - K[[23, 24]].mean(0))(dv.moc33(dv.fk(g, np.zeros(3)))); ngoi, dung = dang(dv.ngoi(1.7, 3.5)[0]), dang(dv.XUOI); cu = dict(cu=[dict(tu=0, den=2.), dict(tu=2., den=4.)], bat_dau=0.)
+        def doc(P2, z2, khuat=False):
+            P = np.repeat(ngoi[None], 96, 0); P[48:] = P2; t = np.ones((96, 33)); t[40:48, 25:33] = 0 if khuat else 1; return N.doc(N.ghi(P, goc=np.r_[np.tile((0., 0., .5), (48, 1)), np.tile((.0, 0., z2), (48, 1))], tin=t, **cu))
+        r = doc(dung, .9, True); s.assertLess(abs(r['goc'][20, 2] - .5), .01); s.assertLess(abs(r['goc'][80, 2] - .9), .01)      # cú sau đứng thì giữ tầm đứng, không bị kéo xuống tầm ngồi của cú trước
+        s.assertLess(np.linalg.norm(r['P'][46, 27] - r['P'][20, 27]), .03)      # khuất ngay trước chỗ cắt: giữ dáng cũ, không trôi dần sang dáng cú sau
+        r = doc(ngoi, .62); s.assertLess(abs(r['goc'][80, 2] - r['goc'][20, 2]), .01)      # hai cú cùng ngồi thì một tầm
+
+
+try: import bpy  # noqa: F401
+except Exception: bpy = None
+
+
+@unittest.skipIf(bpy is None, 'Python này không có bpy')
+class TrenNhanVat(unittest.TestCase):
+    """Nhân vật của app diễn theo tệp khớp bắt từ người quay thật."""
+    def dien(s, tep, sau=None, giay=12):
+        from phim import Phim
+        from xuong import A, LEN, nhan, quanh
+        p = Phim('phong', giay=giay); a = p.dien_vien('anh_tuan', s=90); het = a.lam(0, os.path.join(T, 'mau_that', tep)); sau and sau(a, het); k = a._dung_san(); R, X, pos = k['R'], a.X, k['pos']; Z = quanh(LEN, k['h']); tr = []; m = int(het * 24) - 2
+        for c_ in X.chi.values():
+            if c_.loai != 'chan': continue
+            W = [(pos + nhan(Z, R.diem(c_.ban, A(q))) * a.co)[10:m] for q in (c_.mui_diem, c_.got_diem)]; cao = np.minimum(W[0][:, 2], W[1][:, 2]); v = np.minimum(*[np.linalg.norm(np.diff(w[:, :2], axis=0), axis=1) for w in W]); tr += list(v[(cao[1:] < .03) & (cao[:-1] < .03)] * 2400)
+        return float(np.mean(tr)), (pos + nhan(Z, R.P[:, X.vai_tro['hong']]) * a.co)[:, 2], het
+
+    def test_chan_khong_truot(s):
+        for t in ('nhay_dang_1', 'chay_ngang_1', 'hai_nguoi_chay_cat_1', 'hai_nguoi_chay_cat_2', 'hai_nguoi_ngoi_cat_1', 'hai_nguoi_ngoi_cat_2'): s.assertLess(s.dien(t + '.dongtac.json')[0], 5, t)
+
+    def test_dang_ngoi_thi_dung_len_tu_ton(s):
+        for t in ('hai_nguoi_ngoi_cat_2', 'quy_va_hit_dat_1', 'quy_va_hit_dat_2'):
+            for ten, sau in (('đi', lambda a, h: a.di(h + .8, s=93)), ('vẫy', lambda a, h: a.lam(h + .1, 'vẫy', den=h + 2.5))):
+                _, H, het = s.dien(t + '.dongtac.json', sau); e = int(het * 24); s.assertLess(np.diff(H[e - 12:e + 80]).max() * 24, 1.1, f'{t} rồi {ten}')
+            _, H, het = s.dien(t + '.dongtac.json'); e = int(het * 24); s.assertLess(abs(H[e + 40] - H[e - 6]), .06, f'{t}: hết động tác thì phải ngồi nguyên')
+
+
 THIEU = c.thieu()
 
 
