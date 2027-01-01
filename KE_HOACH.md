@@ -32,9 +32,10 @@ Cập nhật 01/01/2027. Trạng thái: **Xong** (đã ở nhánh chính, đạt
 | Việc | Nhánh | Trạng thái | Thế nào là xong |
 |---|---|---|---|
 | 14 dáng bàn tay | claude/ntv-dong-tac | Chờ ghép (4c0cac5) | Xem lại hình mọi điệu nhảy, cầm đồ, ôm, bắt tay |
-| 21 đồ vật mới, hình xem thử trong xưởng to hơn | claude/ntv-may-moc | Đang làm | |
-| Con vật mới: cua, rùa biển, nhện, ốc sên, trâu, hươu cao cổ... | claude/ntv-may-moc | Đang làm | Xem hình từng con |
-| Claude nói rõ khi phải thay con vật, đồ vật | claude/ntv-may-moc | Đang làm | |
+| 21 đồ vật mới, hình xem thử trong xưởng to hơn | claude/ntv-may-moc | Chờ ghép | |
+| Con vật mới: cua, rùa biển, nhện, ốc sên, trâu, hươu cao cổ... | claude/ntv-may-moc | Chờ ghép | Xem hình từng con |
+| Claude nói rõ khi phải thay con vật, đồ vật; hiện khung báo ở Đang vẽ, Phân cảnh, Phòng chiếu | claude/ntv-may-moc | Chờ ghép | 6 phim Claude thật: gọi đúng con mới, báo đúng món thay |
+| Chim, dơi vỗ cánh đập thật; thú bốn chân vẫy đuôi | claude/ntv-may-moc | Chờ ghép | Bài kiểm kiem_dap_canh.py, xem hình |
 | Xe rẽ, lùi, quay đầu, ngược chiều, va chạm vui | claude/ntv-xe-re | Đang làm | Cảnh cũ không đổi |
 | Người, thú, robot lên xe lái, xuống xe | claude/ntv-them-xe | Đang làm | Tay đúng vô lăng, không lún |
 | Xe máy, xe đạp, cảnh sát, cứu thương, máy xúc, tàu hỏa, máy bay, thuyền | claude/ntv-them-xe | Đang làm | Chọn được trong Kho |
