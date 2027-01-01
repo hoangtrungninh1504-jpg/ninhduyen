@@ -1,8 +1,8 @@
 // Lệnh duy nhất Claude được chạy: node app/xem_thu.mjs <mã việc> <giây>. Dựng một ảnh xem_thu.png để tự kiểm tra.
 // node app/xem_thu.mjs <mã việc> dai: dựng xem_dai.png, mỗi hàng một cú máy gồm lúc vào, lúc giữa, lúc ra.
-import { existsSync, mkdtempSync, readFileSync, renameSync, rmSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
-import { chay } from './tien_trinh.mjs';
+import { TEP_XEM, chay } from './tien_trinh.mjs';
 import { DU_AN, APP, coNhanh, pythonMoiTruong, envDung, timFfmpeg } from './moi_truong.mjs';
 import { chuanBiCanh } from './canh_nhanh.mjs';
 import { coHinh } from './kho.mjs';
@@ -19,6 +19,7 @@ if (!existsSync(canh)) thoat(`Chưa có du_an/${cho}/canh.py`);
 const { dai, ti_le } = JSON.parse(readFileSync(path.join(d, 'viec.json'), 'utf8')), [rong, cao] = coHinh({ ti_le, chat_luong: 'nhap' });
 if (!ca && +giay > dai) thoat(`LỖI: Giây xem thử phải từ 0 đến ${dai}`);
 rmSync(anh, { force: true });
+const dau = path.join(d, TEP_XEM); writeFileSync(dau, String(process.pid)); process.on('exit', () => rmSync(dau, { force: true })); // để app không tính lúc này vào hạn của Claude
 let t = null; const dung = new AbortController();
 const chayPy = (...ts) => { t = chay(...ts); return t.xong; };
 for (const s of ['SIGTERM', 'SIGINT', 'SIGHUP']) process.on(s, async () => { t?.huy(); dung.abort(); setTimeout(() => process.exit(1), 1500); });

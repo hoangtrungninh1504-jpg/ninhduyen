@@ -2,7 +2,7 @@
 import { createHash, randomBytes } from 'node:crypto';
 import { copyFileSync, cpSync, existsSync, mkdirSync, openSync, readSync, closeSync, fstatSync, readFileSync, readdirSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
-import { chay, doiTen } from './tien_trinh.mjs';
+import { chay, dangXemThu, doiTen } from './tien_trinh.mjs';
 import { docHelp, docSuKien, giaiThichLoi, khongCoModel, maLoi, thamSoClaude, timClaude } from './claude.mjs';
 import { APP, DU_AN, MOI_TRUONG, PHIM3D, coNhanh, envClaude, envDung, kieuVe, mayVe, pythonMoiTruong, thieuNhanh, thuMayVe, timFfmpeg } from './moi_truong.mjs';
 import { chuanBiCanh, khoaCanh } from './canh_nhanh.mjs';
@@ -401,7 +401,7 @@ export class HangDoi {
       let kq = null, moi = null, ts;
       try { ts = thamSoClaude(v.id, { phien, help: this.help, model }); } catch (e) { this.help = null; throw Object.assign(e, { maLoi: 'chua_cai' }); } // cập nhật Claude xong thì lần sau hỏi lại
       const r = await this.chayCho(lan, c.lenh, [...c.truoc, ...ts], {
-        cwd: PHIM3D, env: envClaude(), vao: loiNhac(v, { loi }), hanGiay: 3600,
+        cwd: PHIM3D, env: envClaude(), vao: loiNhac(v, { loi }), hanGiay: 3600, tamDung: () => dangXemThu(this.d(v.id)), // giờ app vẽ ảnh xem thử không tính vào hạn của Claude
         dong: (d, tu) => {
           const e = tu === 'ra' && docSuKien(d);
           if (!e) return;
@@ -422,7 +422,7 @@ export class HangDoi {
       v.model_dung = m; v.model_vi = m === 'mac_dinh' ? 'tài khoản chưa có model phù hợp nên dùng model đặt trên máy' : 'tài khoản chưa có bản 5.6 nên dùng bản 5.5'; ({ r, kq, moi } = await goi(v.dau_goc ? v.phien : null));
     }
     if (moi) v.phien = moi;
-    if (r.hetGio) throw new Error('Claude làm quá một giờ chưa xong nên app đã dừng. Thử rút gọn yêu cầu rồi bấm Làm lại.');
+    if (r.hetGio) throw new Error('Claude làm quá một giờ chưa xong (không tính lúc app dựng ảnh xem thử) nên app đã dừng. Thử rút gọn yêu cầu rồi bấm Làm lại.');
     if (!kq || kq.loi || r.ma !== 0) { const chu = kq?.chu || r.loi || r.duoi.filter((d) => !d.startsWith('{')).slice(-3).join(' '); throw loiMa(maLoi(chu), giaiThichLoi(chu), chu || 'không rõ lý do'); }
     v.ghi_chu = kq.chu.slice(0, 3000);
     if (!existsSync(canh)) throw new Error(`Claude chưa viết được cảnh. Claude trả lời: ${v.ghi_chu.slice(0, 500)}`);
