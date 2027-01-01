@@ -29,6 +29,7 @@ for (const nhom of [...NHOM, []]) {
       assert.ok(d[`lech_ghe_${k}`] < .01, `${k}: lệch ghế`); assert.ok((d[`qua_tran_${k}`] ?? 0) < .05, `${k}: thủng trần ${d[`qua_tran_${k}`]} m`);
       assert.ok(d[`nhanh_nhat_${k}`] < 16, `${k}: nhảy cóc`); assert.ok(d[`cao_cuoi_${k}`] < .02 && d[`xa_dich_${k}`] < .15, `${k}: xuống xe xong đứng sai chỗ`);
       assert.ok(d[`chan_coc_${k}`] < .12, `${k}: lúc sắp nhảy lên, bàn chân nhảy cóc ${d[`chan_coc_${k}`]} m trong một khung`);
+      assert.ok(d[`nhun_${k}`] > .08, `${k}: chạm đất khựng cứng, không nhún gối (${d[`nhun_${k}`]} phần cỡ người)`);
       if (['may_bay', 'thuyen'].includes(k)) assert.ok(d[`xuyen_vo_${k}`] < .08, `${k}: lên xuống xe người chui xuyên vỏ ${d[`xuyen_vo_${k}`]}`);
     }
     if (!nhom.length) { assert.match(d.loi.het_cho, /đang có người/); assert.match(d.loi.cho_la, /các chỗ/); assert.match(d.loi.bon_chan, /hai tay hai chân/); assert.match(d.loi.xe_thu, /xe biết nói/); assert.match(d.loi.dang_ngoi, /xuong_xe/); assert.match(d.loi.chua_ngoi, /không ngồi/); }

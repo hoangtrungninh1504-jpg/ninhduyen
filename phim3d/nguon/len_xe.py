@@ -334,9 +334,9 @@ def tron(s, T, K, M, tron_lop, nen, truot, can):
         if r.cho and not {'xe_may', 'xe_dap'} & {_kieu(r.xe)}:      # qua thành xe, ngưỡng cửa: co hai chân lên
             co_ = np.sin(math.pi*np.clip((u-.12)/.80, 0, 1))**2*khung(s, r, T)*CO_CHAN
             for b in 'TP': K['chan_'+b] = K['chan_'+b]+np.stack([0*co_, 0*co_, co_], 1)
-        # lấy đà, chạm đất
+        # lấy đà; chạm đất thì gối nhún xuống ngay khi bàn chân tới đất, không khựng cứng
         for t_, a in ((r.t0, not r.san), (r.t3-.16*(r.t3-r.t2), r.t3 < VO_CUC)):
-            if a: q = np.clip((T-t_+.12)/.34, 0, 1); q = np.sin(math.pi*q)**2*(1-wt); K['hong'] = K['hong']-np.stack([0*q, 0*q, .17*q], 1); K['lung'] = K['lung']+np.stack([14*q, 0*q, 0*q], 1); K['tay_T'] = K['tay_T']+np.stack([0*q, -.35*q, .15*q], 1); K['tay_P'] = K['tay_P']+np.stack([0*q, -.35*q, .15*q], 1)
+            if a: qt = np.sin(math.pi*np.clip((T-t_+.12)/.34, 0, 1))**2*(1-wt); x_ = np.clip(T-t_, 0, 9)/.085; q = qt if t_ == r.t0 else 1.1*x_*np.exp(1-x_)*(1-wt); K['hong'] = K['hong']-np.stack([0*q, 0*q, .17*q], 1); K['lung'] = K['lung']+np.stack([14*qt, 0*q, 0*q], 1); K['tay_T'] = K['tay_T']+np.stack([0*q, -.35*qt, .15*qt], 1); K['tay_P'] = K['tay_P']+np.stack([0*q, -.35*qt, .15*qt], 1)
         truot[:] = np.maximum(truot, khung(s, r, T)); can *= 1-khung(s, r, T)
     return {k: (sum(P*g[:, None] for P, g in ds)/np.maximum(sum(g for _, g in ds), 1e-6)[:, None], np.clip(sum(g for _, g in ds), 0, 1)) for k, ds in dich.items()}
 

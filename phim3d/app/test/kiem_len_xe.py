@@ -46,6 +46,7 @@ if ds != ['--loi']:
         q = a._dung_san(); r = a.chuyen_xe[0]; i = np.flatnonzero((q['T'] > r.t0-.15) & (q['T'] < r.t0+.15))
         for v in (v for ten, v in q['dat'].items() if ten.startswith('chan')):
             W = q['pos']+nhan(quanh(LEN, q['h']), v[0]*a.co); lon('chan_coc_'+k, np.linalg.norm(np.diff(W[i, :2], axis=0), axis=1).max())
+        z = q['R'].P[:, a.X.vai_tro['hong'], 2]; t_ = r.t3-.16*(r.t3-r.t2); m = (q['T'] > t_) & (q['T'] < t_+.3); do['nhun_'+k] = round(float(np.interp(t_, q['T'], z)-z[m].min())/a.X.L, 3)      # lúc bàn chân tới đất người còn thẳng, chạm rồi mới nhún xuống
     for k, x, a, b, t0, d in nhom:      # lúc nhảy lên, nhảy xuống: phần người nằm sâu trong vỏ xe (cánh máy bay, mạn thuyền, vách buồng lái)
         if k not in ('may_bay', 'thuyen', 'tau_hoa'): continue
         r = a.chuyen_xe[0]; vo = next(o for o in x.xe.children_recursive if o.type == 'MESH' and o.name.split('.')[0].endswith('_VO')); cay = None
