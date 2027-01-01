@@ -52,3 +52,34 @@ test('gợi ý món trong kho khớp lời kể; chữ gần giống thì không
   const a = await tim('Hổ rủ gấu lên xe buýt đi qua rừng'); assert.deepEqual([a[0], a[2], a[3]], ['ho', 'bac_buyt', 'rung']); assert.deepEqual(await tim('Họ đứng bên hồ, cầm cúp'), []); assert.deepEqual(await tim('Hổ Vằn Lửa ngủ'), ['ho'], 'đã gọi đúng tên thì không mời con hổ khác');
   await p.fill('#loi-ke', 'Hổ đi chơi'); await p.click('#da-chon .goi button >> nth=0'); assert.equal(await p.$eval('#da-chon li:first-child span', (o) => o.textContent), 'Hổ Vằn Lửa'); assert.deepEqual(p.loi, []);
 });
+
+const baMon = (p) => p.evaluate(async () => { const { S: s } = await import('/js/lam_phim.js'); return [s.nv.map((n) => n.ten), s.bc, s.am, s.tn]; }), the = (p) => p.$$eval('#da-chon li:not(.goi):not(.goi-nhan)', (o) => o.map((l) => l.querySelector('span:not(.dt-hinh)').textContent));
+const layMau = (p) => p.evaluate(() => [...document.querySelectorAll('.mau')].find((b) => b.textContent.includes('Rượt đuổi trên phố')).click());
+
+test('cảnh mẫu chọn sẵn ai thì hiện rõ thành thẻ có ghi cảnh mẫu, bỏ được', bo, async () => {
+  const p = await trang(await moApp(CONG + 20)); await layMau(p); assert.deepEqual(await the(p), ['Hổ Vằn Lửa', 'Bến Út', await p.evaluate(async () => (await import('/js/trang_thai.js')).layBC('pho').ten)]); assert.equal(await p.$$eval('#da-chon .tu-mau', (o) => o.length), 3);
+  await p.click('#da-chon [aria-label="Bỏ Bến Út"]'); assert.deepEqual((await baMon(p))[0], ['ho']); assert.deepEqual(p.loi, []);
+});
+
+test('lấy cảnh mẫu rồi kể chuyện khác: món của cảnh mẫu được bỏ, món tự chọn ở lại, có báo và lấy lại được; sửa vài chữ thì giữ nguyên', bo, async () => {
+  const p = await trang(await moApp(CONG + 25)); await layMau(p); const ke = await p.inputValue('#loi-ke');
+  await p.fill('#loi-ke', ke.replace('ổ bánh mì', 'cây kem')); await p.waitForTimeout(1600); assert.deepEqual((await baMon(p)).slice(0, 2), [['ho', 'ben_ut'], ['pho']]);
+  await p.click('[data-chon=nv]'); await p.click('#to .chon:has(input[value=mau_gau_nau])'); await p.click('#to .to-chan .nut');
+  await p.fill('#loi-ke', 'Gấu nâu lái xe đua ra bãi cát xem mặt trời lặn'); await p.waitForFunction(() => /Bạn kể chuyện khác/.test(document.querySelector('#bao').textContent)); assert.match(await p.textContent('#bao'), /đã bỏ Hổ Vằn Lửa, Bến Út, .+ của cảnh mẫu/);
+  assert.deepEqual((await baMon(p)).slice(0, 2), [['mau_gau_nau'], []]); await p.click('#bao button:has-text("Giữ lại")'); assert.deepEqual((await baMon(p)).slice(0, 2), [['ho', 'ben_ut', 'mau_gau_nau'], ['pho']]);
+  // gõ xong bấm Làm phim ngay: không kịp chờ vẫn phải bỏ
+  await p.evaluate(async () => { const { dienForm } = await import('/js/lam_phim.js'); dienForm({ ke: '' }, { hoiTruoc: false }); }); await layMau(p);
+  const [q] = await Promise.all([p.waitForRequest((r) => r.url().endsWith('/api/viec') && r.method() === 'POST'), p.evaluate(() => { const o = document.querySelector('#loi-ke'); o.value = 'Hổ rủ mèo đi câu cá bên suối'; o.dispatchEvent(new Event('input')); document.querySelector('#lam').click(); })]), d = q.postDataJSON();
+  assert.deepEqual([d.nhan_vat, d.boi_canh], [[{ ten: 'ho' }], 'tu_chon'], 'hổ có trong lời kể mới nên ở lại'); assert.deepEqual(p.loi, []);
+});
+
+test('gửi phim xong thì phim sau không giữ ngầm nhân vật, bối cảnh, âm, đồ vật; mở lại app cũng không', bo, async () => {
+  const u = await moApp(CONG + 30), p = await trang(u); await layMau(p); await p.click('[data-chon=dt]'); await p.click('#to .chon:has(input[value=ds_nhay_len])'); await p.click('#to .to-chan .nut');
+  await Promise.all([p.waitForResponse((r) => r.url().endsWith('/api/viec') && r.request().method() === 'POST'), p.click('#lam')]); await p.waitForFunction(() => location.hash.startsWith('#dang-ve')); await p.waitForTimeout(700);
+  assert.deepEqual(await baMon(p), [[], [], [], []]); await p.goto(`${u}/?lai=1`); await p.waitForSelector('#chon-kho .nut'); assert.deepEqual(await baMon(p), [[], [], [], []]); assert.equal(await p.inputValue('#loi-ke'), '');
+});
+
+test('bản nháp của bản app cũ lấy từ cảnh mẫu rồi kể chuyện khác: nhận ra và bỏ khi sửa lời kể', bo, async () => {
+  const u = await moApp(CONG + 35), p = await trang(u); await p.evaluate(() => { localStorage.setItem('ntv-nhap', JSON.stringify({ ke: 'Gấu lái xe ra biển', nv: [{ ten: 'ho', cuoi: null }, { ten: 'ben_ut', cuoi: null }], bc: ['pho'], dai: 12 })); });
+  await p.goto(`${u}/?lai=1`); await p.waitForSelector('#da-chon .tu-mau'); assert.equal((await the(p)).length, 3, 'thấy rõ ba món đang chọn'); await p.fill('#loi-ke', 'Gấu lái xe ra biển chơi'); await p.waitForFunction(() => /Bạn kể chuyện khác/.test(document.querySelector('#bao').textContent)); assert.deepEqual((await baMon(p)).slice(0, 2), [[], []]);
+});
