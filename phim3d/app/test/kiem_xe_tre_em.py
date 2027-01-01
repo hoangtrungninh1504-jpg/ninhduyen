@@ -30,7 +30,7 @@ for j, k in enumerate(('xe_dap', 'xe_may')):
     for i, (c, sau) in enumerate(DS):
         x = p.them(k, s=60+12*i, lan=j, toc_do=0); n = p.dien_vien(c, s=60+12*i); n.len_xe(0, x, 'lai')
         if sau: p.dien_vien(sau, s=60+12*i).len_xe(0, x, 'sau')
-        if c == 'anh_tuan': do['nguoi_lon_'+k] = khac(goc, hinh(x))
+        if c == 'anh_tuan': do['nguoi_lon_'+k] = khac(goc, {t: v for t, v in hinh(x).items() if 'GAC_sau' not in t})      # be_na ngồi sau: chỉ được thêm đôi gác chân, mọi phần có sẵn của xe giữ nguyên từng đỉnh
         x.toc(0, 1.6); x.dat(0, lai=0); x.dat(.3, lai=0); x.dat(.9, lai=.5); x.dat(1.8, lai=-.5); x.dat(2.4, lai=0); ds.append((k, c, x, n))
     do['xe_trong_'+k] = khac(goc, hinh(trong))
 p.may_dung(p.ven_duong(50, 8, 4), p.ven_duong(70, 0, 1), 30); p.hoan_tat(); sc = bpy.context.scene
