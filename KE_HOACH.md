@@ -48,10 +48,10 @@ Cập nhật 01/01/2027. Trạng thái: **Xong** (đã ở nhánh chính, đạt
 | Nằm, gập bụng theo tệp động tác: chân có lúc giật | claude/ntv-nhan-vat-dong-tac | Chưa làm | Đo và xem hình trên video người thật |
 | Động tác kết thúc ở tư thế ngồi thì đứng lên đột ngột | claude/ntv-nhan-vat-dong-tac | Chưa làm | Đo và xem hình trên video người thật |
 | Người mặc váy, nhất là trẻ em: váy lật ở động tác ngồi, đá, nhảy | claude/ntv-nguoi | Xong ở claude/ntv-ghep đợt 4, chờ Windows và nhánh chính. Đo lại bằng hai bộ đo riêng: không thấy da hở ở nửa trên đùi, cả khi ngồi xe; váy còn phồng nhẹ khi trồng chuối, lăn, nhặt. Chưa quét mọi mẫu với mọi động tác ở phiên ghép | Bài kiểm quét mọi mẫu mặc váy; người khác đo lại bằng số và hình |
-| Hát khi cầm lồng đèn, muôi: đồ che mặt | claude/ntv-cam-xuc | Đang làm | Xem hình trước, sau |
-| Cô Lan ngồi ghế: tóc văng ra trước, quấn cằm | claude/ntv-cam-xuc | Đang làm | Xem hình trước, sau |
-| Tương tác dua: tay không chạm hông | claude/ntv-cam-xuc | Đang làm | Xem hình trước, sau |
-| Ôm: vành mũ đầu bếp cấn đầu người kia | claude/ntv-cam-xuc | Đang làm | Xem hình trước, sau |
+| Hát khi cầm lồng đèn, muôi: đồ che mặt | claude/ntv-cam-xuc | Đã gộp ở máy ghép cho bản sau, chờ kiểm | Xem hình trước, sau |
+| Cô Lan ngồi ghế: tóc văng ra trước, quấn cằm | claude/ntv-cam-xuc | Đã gộp ở máy ghép cho bản sau, chờ kiểm | Xem hình trước, sau |
+| Tương tác dua: tay không chạm hông | claude/ntv-cam-xuc | Đã gộp ở máy ghép cho bản sau, chờ kiểm | Xem hình trước, sau |
+| Ôm: vành mũ đầu bếp cấn đầu người kia | claude/ntv-cam-xuc | Đã gộp ở máy ghép cho bản sau, chờ kiểm | Xem hình trước, sau |
 | Soi lỗi độc lập | claude/ntv-soi-loi | Đã ghép tới f6e7d5e, còn Đang làm | |
 | Phim 3 phút bằng Claude thật | claude/ntv-thu-app-that | Đang làm | Xem hết chỗ nối, tiếng |
 | Ngăn Động tác trong Kho tài nguyên | claude/ntv-cam-xuc | Xong ở claude/ntv-ghep đợt 3, chờ Windows và nhánh chính | Xem thử, thêm, xóa, gọi được trong phim |

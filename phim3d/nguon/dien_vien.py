@@ -342,7 +342,7 @@ class DienVien(NhanVat):
                 if abs(v).max() > .003: day[k] = day.get(k, 0)+em(v*1.15, 2)
         if s.ghep: chan_phu.buoc_theo(X, R, s.t.r, dat)
         for ten in X.chuoi:
-            if ten.startswith(('toc', 'phu')) and not any('@'+X.ten[i] in K for i in X.chuoi[ten]): lo_xo_chuoi(X, R, ten, pos, h, F_, 55, 7.5, 1.0, lech=.7 if ten.startswith('phu_voi') else None)
+            if ten.startswith(('toc', 'phu')) and not any('@'+X.ten[i] in K for i in X.chuoi[ten]): lo_xo_chuoi(X, R, ten, pos, h, F_, 55, 7.5, 1.0, lech=.7 if ten.startswith('phu_voi') else None); s._giu_toc(R, ten)
             elif ten.startswith('tai'): lo_xo_chuoi(X, R, ten, pos, h, F_, 140, 13, 0., s._dang_tai(ten, K, T))
             elif ten == 'duoi' and not any('@'+X.ten[i] in K for i in X.chuoi[ten]): 
                 lo_xo_chuoi(X, R, ten, pos, h, F_, 75, 9, 0., s._dang_duoi(K, T)); he_d = float(((s.t.r.get('he_so') or {}) if s.ghep else {}).get('duoi', 1))
@@ -351,6 +351,19 @@ class DienVien(NhanVat):
                     for i, q in rieng_: R.dat(i, R.G[:, X.cha[i]]@tron_xoay(np.broadcast_to(np.eye(3), q.shape), q, np.full(n, he_d)))
         s._chan_them(R, buoc_, pos, h, Z, bay); s._theo(R); s._mat_xuong(R, T); s._do_kiem(R, dat, pos, Z, bao); return dict(R=R, pos=pos, h=h, K=K, T=T, dat=dat)
 
+    def _giu_toc(s, R, ten):
+        """Tóc dài bay, rủ theo đà nhưng không văng ra trước mặt, quấn cằm, và không chui vào lưng."""
+        if not ten.startswith(('phu_toc', 'toc')): return
+        X = s.X; ds = X.chuoi[ten]; cha = X.cha[ds[0]]; G = R.G[:, cha]; sg = {'_T': 1, '_P': -1}.get(ten[-2:], 0); chan_ = lambda v, m, e=.06: m+e*np.logaddexp(0, (v-m)/e)      # chặn dưới êm, không khựng
+        ng = X.vai_tro['nguc']; Gn = R.G[:, ng]
+        for i in ds:
+            do = X.C[i]-X.D[i]; l = np.linalg.norm(do); r = do/l; Gi = R.G[:, i].copy(); d = nhan(T_(G), nhan(Gi, np.broadcast_to(r, (R.T, 3))))
+            y = chan_(d[:, 1], r[1]-(.45 if sg else .12)); x = d[:, 0] if not sg else sg*chan_(sg*d[:, 0], sg*r[0]-.12)
+            if not sg:      # phần dưới vai: nằm ngoài lưng
+                q = nhan(T_(Gn), R.P[:, i]+nhan(G, d)*l-R.P[:, ng])-(X.C[i]-X.D[ng]); y = y+np.maximum(-q[:, 1]-.01, 0)/l*(q[:, 2]+X.C[i][2] < X.D[int(np.ravel(X.vai_tro['co'])[0])][2])*.9
+            y = np.clip(y, -.97, .97); xz = np.stack([x, d[:, 2]], 1); xz = xz/np.maximum(np.linalg.norm(xz, axis=1, keepdims=True), 1e-6)*np.sqrt(1-y**2)[:, None]; v = np.stack([xz[:, 0], y, xz[:, 1]], 1)
+            if sg: z = -chan_(-v[:, 2], min(.5, -r[2]), .08); x = v[:, 0]; v = np.stack([x+sg*(np.sqrt(x**2+np.maximum(1-(v[:, :2]**2).sum(1)-z**2, 0))-np.abs(x)), v[:, 1], z], 1)      # bím, chùm hai bên: bay lên vừa phải, không đâm ngang như que
+            m = nhan(G, chuan(v)); R.dat(i, huong_toi(nhan(Gi, np.broadcast_to(r, (R.T, 3))), m)@Gi)
     def _co_do(s, T, loai=None):
         """1 khi đồ cầm sẵn đang ở trong tay, 0 khi đã cất. Micro thì nhảy, diễn vẫn cầm, chỉ cất khi bắt tay, ôm (mục có thêm True)."""
         w = np.ones(len(T))
@@ -619,6 +632,9 @@ def hat(phim, x, t, tep=None, loi=None, bai=None, giong='be', to=1.):
     if x.ghep and x.X.kieu == 'hai_chan' and 'tay_T' in x.X.chi and not any(l.t0 <= t+.5 and l.t1 >= t+1 for l in x.lenh) and not any(d['t'] < het and d['den'] > t for d in x._xep_di()):      # chưa có động tác gì thì đung đưa, đưa tay theo câu hát
         nh = k.get('nhip') if isinstance(k.get('nhip'), dict) else None; giu = list(x.cat); so = len(x.lenh); nhay(phim, 'mua_mem', x, max(0., t-.05), het, nhac=nh); x.cat = giu
         for l in x.lenh[so:]: l.to = .5
+        for _, b, loai in x.cam_do:      # chỉ micro mới đưa lên miệng; tay cầm đồ khác buông thấp bên hông, ô thì che trên đầu, tay kia múa
+            if loai in ('mic', 'dan_ghita'): continue
+            d = DongTac('cam_thap', 4, {q: {'tay_'+b: (.30+c, .46, .02) if loai == 'o' else (.26+c, .16+c, -.86), 'long_'+b: (-1, .1, 0), 'khuyu_'+b: 0, 'gap_'+b: (0, 0), **({'huong_'+b: (0, 1, .05)} if loai == 'o' else {})} for q, c in ((0, 0), (2, .05))}, lap=True); x.lenh.append(Lop(d, max(0., t-.04), het, 60, .45, .5, chi=[k_+'_'+b for k_ in ('tay', 'khuyu', 'long', 'gap', 'huong', 'vai')]))
     if f: phim.tieng.append((max(0., t), f))
     if tep and dau > 1.5: canh_bao(f'bài hát dạo nhạc, tới giây {t+dau:.1f} mới có giọng: cú cận mặt đang hát nên đặt từ lúc đó')
     return round(het, 3), f
