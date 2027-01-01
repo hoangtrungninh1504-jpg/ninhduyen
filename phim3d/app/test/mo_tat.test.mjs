@@ -23,7 +23,11 @@ function mo(ten, cong, them = {}) {
 }
 const hoi = async (cong, duong, than) => (await fetch(`http://127.0.0.1:${cong}${duong}`, than === undefined ? {} : { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(than) })).json();
 const dangChay = (c) => /đang chạy tại http:\/\/127\.0\.0\.1:(\d+)/.exec(c.nk)?.[1];
-const GOC_CONG = 30000 + (process.pid % 9000);
+const GOC_CONG = Number(process.env.NTV_THU_CONG) || 20000 + (process.pid % 11000); // dưới 32768: từ đó trở lên Linux tự cấp cho các kết nối tạm
+/** App phải tránh cổng đang bị giữ và lấy một cổng ngay sau đó. Cổng liền kề có thể tình cờ cũng đang bận nên không đòi đúng số. */
+const quaCongBan = (a, cong) => { const c = Number(dangChay(a)); assert.ok(c > cong && c < cong + 20, `cổng ${cong} bị giữ mà app mở ở ${c}\n${a.nk}`); return c; };
+/** Cho máy chủ giả giữ một cổng, bắt đầu từ cổng muốn có. Cổng đó có thể đang bị tiến trình khác trên máy dùng, khi ấy lấy cổng kế. Trả về cổng giữ được. */
+async function giuCong(sv, tu) { for (let c = tu; ; c++) try { await new Promise((xong, hong) => { sv.once('error', hong); sv.listen(c, '127.0.0.1', () => { sv.off('error', hong); xong(); }); }); return c; } catch (e) { if (e.code !== 'EADDRINUSE' || c >= tu + 20) throw e; } }
 const YC = { prompt: 'CHAM', boi_canh: 'rung', chat_luong: 'nhap', dai: 20, nhan_vat: [{ ten: 'ho' }], loi_thoai: [] };
 
 test('mở đôi 10 lần: luôn đúng một app chạy, app kia nhường êm', async () => {
@@ -39,9 +43,9 @@ test('mở đôi 10 lần: luôn đúng một app chạy, app kia nhường êm'
 });
 
 test('app đang mở ở cổng khác vẫn nhận ra, dù cổng đầu vừa trống', async () => {
-  const cong = GOC_CONG + 500, la = http.createServer((q, s) => s.end('{}')); await new Promise((r) => la.listen(cong, '127.0.0.1', r));
-  const a = mo('khac', cong); await cho(() => dangChay(a), 'app đầu'); assert.equal(dangChay(a), String(cong + 1)); la.close(); la.closeAllConnections();
-  const b = mo('khac', cong); await b.het; assert.equal(b.ma, 0, b.nk); assert.match(b.nk, new RegExp(`đang mở sẵn tại http://127.0.0.1:${cong + 1}`)); a.kill(); await a.het;
+  const la = http.createServer((q, s) => s.end('{}')), cong = await giuCong(la, GOC_CONG + 500);
+  const a = mo('khac', cong); await cho(() => dangChay(a), 'app đầu'); const c = quaCongBan(a, cong); la.close(); la.closeAllConnections();
+  const b = mo('khac', cong); await b.het; assert.equal(b.ma, 0, b.nk); assert.match(b.nk, new RegExp(`đang mở sẵn tại http://127.0.0.1:${c}`)); a.kill(); await a.het;
 });
 
 test('app chết ngang: lần mở sau dừng đúng tiến trình vẽ còn sót rồi làm tiếp được', async () => {
@@ -69,9 +73,8 @@ test('app đang mở mà bị đứng: báo rõ, không mở app thứ hai', asy
 
 test('chương trình lạ giữ cổng rồi trả lời nhỏ giọt hoặc ngắt ngang: app vẫn mở ở cổng khác', async () => {
   await Promise.all([(s) => { s.writeHead(200); const h = setInterval(() => s.write('x'), 200); s.on('close', () => clearInterval(h)); }, (s) => { s.writeHead(200, { 'content-length': 100 }); s.write('x'); setTimeout(() => s.destroy(), 100); }].map(async (kieu, i) => {
-    const la = http.createServer((q, s) => kieu(s)), nghe = (m, c) => new Promise((r) => { m.once('error', () => r(false)); m.listen(c, '127.0.0.1', () => r(true)); });
-    let cong = GOC_CONG + 660 + i * 200; for (;; cong += 2) { const ke = http.createServer(); if (!await nghe(ke, cong + 1)) continue; const duoc = await nghe(la, cong); await new Promise((r) => ke.close(r)); if (duoc) break; } // cổng có thể đang bị bài kiểm chạy song song giữ
-    try { const a = mo(`la${i}`, cong); await cho(() => dangChay(a) || a.ma !== undefined, `kiểu ${i}`, 700); assert.equal(dangChay(a), String(cong + 1), a.nk); a.kill(); await a.het; } finally { la.close(); la.closeAllConnections(); }
+    const la = http.createServer((q, s) => kieu(s)), cong = await giuCong(la, GOC_CONG + 660 + i * 30);
+    try { const a = mo(`la${i}`, cong); await cho(() => dangChay(a) || a.ma !== undefined, `kiểu ${i}`, 700); quaCongBan(a, cong); a.kill(); await a.het; } finally { la.close(); la.closeAllConnections(); }
   }));
 });
 
