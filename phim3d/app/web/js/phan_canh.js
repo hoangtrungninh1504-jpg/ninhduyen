@@ -2,7 +2,7 @@
 import { api } from './api.js';
 import { $, $$, bao, docTo, el, giay, hoi, ic, itDong, khoiTrong, nho, veDau, lam, nut, nutHinh, oChon, oDoan, phutGiay, truong } from './chung.js';
 import { DANG, KHO, TT, giaiDoan, layNV, layViec, lenh, nhanBan, nhomCua, tenPhim, tiLe } from './trang_thai.js';
-import { hoiXuat } from './phong_chieu.js';
+import { hoiXuat, khungThay } from './phong_chieu.js';
 
 export const TEN = 'Phân cảnh';
 const GOC = ['Toàn cảnh', 'Trung cảnh', 'Cận cảnh', 'Từ trên cao'], QUAY = ['Máy đứng yên', 'Máy chạy theo', 'Lia ngang', 'Đẩy vào', 'Kéo ra', 'Vòng quanh'], VAO = [['', 'Giữ như cũ'], ['Cắt thẳng', 'Cắt thẳng'], ['Mờ dần', 'Mờ dần'], ['Tối dần', 'Tối dần'], ['Quét ngang', 'Quét ngang'], ['Phóng sao', 'Phóng sao']],
@@ -72,7 +72,7 @@ function dungTrang(v) {
   const n = N(); chon = Math.min(chon, n.cu.length - 1);
   khung.replaceChildren(el('div', { class: 'trang pc-trang' }, el('div', { class: 'tren' }, tieuDe(coBang(), v), nut('Phát thử', phatThu, { id: 'pc-phat' }), nut('Thêm cú máy', themCu, { hinh: 'them' }), nut('Vẽ cả phim', veCa, { kieu: 'chinh can-mang', id: 'pc-ve' })),
     v.chuong && el('div', { class: 'pc-chuong' }, truong(`Chương, phim có ${dsCh.ds.length} chương`, oChon(dsCh.ds.map((c, i) => [c.id, `${i + 1}. ${c.ten}, từ ${phutGiay(c.tu)}, dài ${giay(c.dai)}`]), ch, (m) => { location.hash = `#phan-canh/${m}`; }))),
-    v.sua_hong && el('p', { class: 'loi-khoi pc-hong', role: 'alert' }, v.buoc), el('p', { class: 'pc-nhac mo nho', id: 'pc-nhac', hidden: true }, el('span', { id: 'pc-chu' }), el('span', { id: 'pc-luu' }), el('button', { type: 'button', class: 'pc-them', id: 'pc-bo', onclick: boSua }, 'Bỏ các chỗ đã sửa')), el('div', { class: 'pc' }, el('div', { id: 'pc-xem' }), el('form', { class: 'sua', id: 'sua', 'aria-label': 'Sửa cú máy', onsubmit: (e) => e.preventDefault() })), el('div', { class: `cuon${tl() < 1 ? ' dung-doc' : ''}`, id: 'cuon', role: 'group', 'aria-label': 'Các cú máy theo thứ tự' })));
+    v.sua_hong && el('p', { class: 'loi-khoi pc-hong', role: 'alert' }, v.buoc), khungThay(v, 'loi-nhan'), el('p', { class: 'pc-nhac mo nho', id: 'pc-nhac', hidden: true }, el('span', { id: 'pc-chu' }), el('span', { id: 'pc-luu' }), el('button', { type: 'button', class: 'pc-them', id: 'pc-bo', onclick: boSua }, 'Bỏ các chỗ đã sửa')), el('div', { class: 'pc' }, el('div', { id: 'pc-xem' }), el('form', { class: 'sua', id: 'sua', 'aria-label': 'Sửa cú máy', onsubmit: (e) => e.preventDefault() })), el('div', { class: `cuon${tl() < 1 ? ' dung-doc' : ''}`, id: 'cuon', role: 'group', 'aria-label': 'Các cú máy theo thứ tự' })));
   veHet();
 }
 function veHet() { veXem(); veSua(); veCuon(); }

@@ -3,7 +3,7 @@ import { api } from './api.js';
 import { $, $$, bao, daiPhim, docTo, el, giay, hoi, icPhat, itDong, keGon, khoiTrong, lam, lau, nut, nutHinh, svg } from './chung.js';
 import { TT, dangLam, daXem, docLoi, giaiDoan, layBC, layNV, layViec, lenh, capNhat as hoiMay, tenNet, tenPhim, tiLe, uocViet } from './trang_thai.js';
 import { S, dienForm, tuPhim } from './lam_phim.js';
-import { moChieu, xemKichBan } from './phong_chieu.js';
+import { khungThay, moChieu, xemKichBan } from './phong_chieu.js';
 import { boVaoRac } from './thu_vien.js';
 import { lamBuoc } from './cai_dat.js';
 
@@ -19,7 +19,7 @@ export function capNhat(loai) {
   if (!goc || loai === 'kho') return; const v = viec();
   if (!v) { if (khoa !== 'trong') { khoa = 'trong'; goc.replaceChildren(el('div', { class: 'trang' }, khoiTrong('hinh/nv-dom_dom.webp', idNay ? 'Không thấy phim này' : 'Chưa có phim nào đang vẽ', idNay ? 'Có thể phim đã bị xóa.' : 'Kể một câu là máy bắt đầu làm.', el('a', { class: 'nut chinh', href: '#lam-phim' }, 'Kể chuyện mới')))); } return; }
   if (!idNay) idNay = v.id; // khóa vào phim này, để phim xong thì trang không tự nhảy sang phim khác
-  const gd = giaiDoan(v), k = [v.id, gd, v.trang_thai, v.loi, v.nhac_ve].join('|');
+  const gd = giaiDoan(v), k = [v.id, gd, v.trang_thai, v.loi, v.nhac_ve, JSON.stringify(v.da_thay ?? '')].join('|');
   taiBang(v, gd);
   if (k !== khoa) { const doiPhim = !khoa.startsWith(v.id); khoa = k; dungKhung(v, gd, doiPhim); }
   capChu(v); capTienDo(v, gd); capCho(v);
@@ -84,7 +84,7 @@ function dungKhung(v, gd, doiPhim) {
     huy: [lamLai, suaKe], gian_doan: [lamLai, suaKe],
   };
   chu.append(el('h1', { tabindex: -1 }, v.ghep && gd === 'ghep' ? 'Đang ghép phim' : CHU[gd]), el('p', { class: 'so-lon ten-phim' }, tenPhim(v)), el('p', { class: 'so-lon', id: 've-so' }), el('p', { class: 'mo nho', id: 've-phu' }),
-    l ? el('div', { class: 'khung-loi', role: 'alert' }, l.cau) : '',
+    l ? el('div', { class: 'khung-loi', role: 'alert' }, l.cau) : '', khungThay(v) ?? '',
     el('div', { class: 'hang' }, dang ? [el('a', { class: 'nut chinh', href: '#lam-phim', 'data-k': 'ke' }, el('span', {}, 'Kể chuyện khác', el('span', { class: 'rong' }, ' trong lúc chờ'))), nut(gd === 'cho' ? 'Bỏ khỏi hàng chờ' : 'Dừng vẽ', () => hoi({ ten: gd === 'cho' ? 'Bỏ phim này khỏi hàng chờ?' : 'Dừng vẽ phim này?', than: el('p', {}, giu), nut: gd === 'cho' ? 'Bỏ khỏi hàng chờ' : 'Dừng vẽ', dong: { cho: 'Để nguyên', viet: 'Để Claude viết tiếp' }[gd] ?? 'Vẽ tiếp', xau: true, lam: () => lenh(() => api.huy(v.id)) }), { kieu: 'can-mang', 'data-k': 'dung' })] : [...(NUT[gd] ?? []), !dang && v.co_canh && ['loi', 'huy', 'gian_doan'].includes(gd) && nut('Lời kể và ghi chú', () => xemKichBan(v)), ['loi', 'huy', 'gian_doan'].includes(gd) && nut('Xóa', () => boVaoRac([v.id], `Đã bỏ “${tenPhim(v)}” vào Thùng rác`).then(() => { location.hash = '#thu-vien'; }), { kieu: 'can-mang' })]),
     l?.chiTiet ? el('details', {}, el('summary', {}, 'Chi tiết để gửi người hỗ trợ'), el('p', { tabindex: 0 }, l.chiTiet)) : '',
     el('ul', { class: 'cho-ds', id: 've-cho', 'aria-label': 'Phim đang chờ' }));

@@ -115,6 +115,19 @@ export function docSuKien(dong) {
   return buoc ? { buoc } : null;
 }
 
+/** Những thứ trong lời kể mà app không có: Claude ghi ở cuối câu trả lời, mỗi thứ một dòng `THAY: thứ trong lời kể => thứ đã dùng` (hoặc `=> bỏ`).
+ *  Trả về { chu: câu trả lời đã bỏ các dòng đó, thay: [{ goc, dung }] }; dung trống là đã bỏ. */
+export function docThay(chu) {
+  const thay = [], con = [], sach = (x) => x.replace(/[`*_"“”]/g, '').replace(/\s+/g, ' ').replace(/^[\s:.-]+|[\s.;]+$/g, '').slice(0, 80);
+  for (const d of String(chu ?? '').split('\n')) {
+    const m = /^[\s>*`_-]*THAY[*`_]*\s*:\s*(.+?)\s*(?:=>|=&gt;|->|→)\s*(.*)$/u.exec(d);
+    if (!m) { con.push(d); continue; }
+    const goc = sach(m[1]), dung = sach(m[2]); if (!goc || thay.length >= 12 || thay.some((t) => t.goc.toLowerCase() === goc.toLowerCase())) continue;
+    thay.push({ goc, dung: /^(bỏ|bỏ qua|không có|khong|bo)?$/iu.test(dung) ? '' : dung });
+  }
+  return { chu: con.join('\n').trim(), thay };
+}
+
 export const khongCoModel = (chu) => /model/i.test(chu) && /not (exist|found|available|have access)|may not exist|unavailable|invalid model|no access/i.test(chu);
 
 /** Loại lỗi khi gọi Claude, để trang chọn đúng nút giúp người dùng: dang_nhap | het_luot | model | mang | dung. */
