@@ -1,0 +1,76 @@
+From 04c1f27b82eba7ce98c74598800d89f80a6ae76d Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Fri, 1 Jan 2027 04:44:43 +0000
+Subject: [PATCH 4/4] =?UTF-8?q?H=E1=BA=A1=20b=C3=B3=20v=E1=BB=89a=20ngang?=
+ =?UTF-8?q?=20m=E1=BA=B7t=20h=C3=A8,=20h=E1=BA=BFt=20l=C3=BAn=20ch=C3=A2n?=
+ =?UTF-8?q?=20=E1=BB=9F=20m=C3=A9p;=20v=C3=B2i=20voi=20l=E1=BB=99n=20nh?=
+ =?UTF-8?q?=C3=A0o=20kh=C3=B4ng=20xuy=C3=AAn=20m=E1=BA=B7t?=
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01L5JeYn4Ac1sbYeDtgV4zda
+---
+ phim3d/nguon/dien_vien.py | 2 +-
+ phim3d/nguon/thanh_pho.py | 2 +-
+ phim3d/nguon/xuong.py     | 9 ++++++---
+ 3 files changed, 8 insertions(+), 5 deletions(-)
+
+diff --git a/phim3d/nguon/dien_vien.py b/phim3d/nguon/dien_vien.py
+index db2d311..a7a8863 100644
+--- a/phim3d/nguon/dien_vien.py
++++ b/phim3d/nguon/dien_vien.py
+@@ -360,7 +360,7 @@ class DienVien(NhanVat):
+                 if abs(v).max() > .003: day[k] = day.get(k, 0)+em(v*1.15, 2)
+         if s.ghep: chan_phu.buoc_theo(X, R, s.t.r, dat, lambda q: cao_chan(pos+nhan(Z, q)*co)/co)
+         for ten in X.chuoi:
+-            if ten.startswith(('toc', 'phu')) and not any('@'+X.ten[i] in K for i in X.chuoi[ten]): lo_xo_chuoi(X, R, ten, pos, h, F_, 55, 7.5, 1.0)
++            if ten.startswith(('toc', 'phu')) and not any('@'+X.ten[i] in K for i in X.chuoi[ten]): lo_xo_chuoi(X, R, ten, pos, h, F_, 55, 7.5, 1.0, lech=.7 if ten.startswith('phu_voi') else None)
+             elif ten.startswith('tai'): lo_xo_chuoi(X, R, ten, pos, h, F_, 140, 13, 0., s._dang_tai(ten, K, T))
+             elif ten == 'duoi' and not any('@'+X.ten[i] in K for i in X.chuoi[ten]): 
+                 lo_xo_chuoi(X, R, ten, pos, h, F_, 75, 9, 0., s._dang_duoi(K, T)); he_d = float(((s.t.r.get('he_so') or {}) if s.ghep else {}).get('duoi', 1))
+diff --git a/phim3d/nguon/thanh_pho.py b/phim3d/nguon/thanh_pho.py
+index 30637a6..26d6d14 100644
+--- a/phim3d/nguon/thanh_pho.py
++++ b/phim3d/nguon/thanh_pho.py
+@@ -872,7 +872,7 @@ def mat_dat(mb, col):
+     f = np.minimum(tp, mb.duong); V, F, B = cat_muc(f, X, Y); k.them(z(V, CAO_VIA), up(V), F, M['via'], VIA_)
+     # bó vỉa: dải bo tròn chạy theo biên
+     gy, gx = np.gradient(f, 2.); mb.gx, mb.gy = gx, gy; p = B.reshape(-1, 2); g = np.c_[mb.lay(p[:, 0], p[:, 1], 'gx'), mb.lay(p[:, 0], p[:, 1], 'gy')]; g /= np.linalg.norm(g, axis=1, keepdims=True) + 1e-9
+-    mc = [(-.02, -.12, -1, 0), (-.02, .13, -1, 0), (.06, .21, 0, 1), (.42, .21, 0, 1), (.46, .14, 0, 1)]; q = len(mc); n = len(p); V = np.concatenate([np.c_[p + g * a, np.full(n, b)] for a, b, _, _ in mc]); N = np.concatenate([np.c_[g * c, np.full(n, d)] for _, _, c, d in mc])
++    mc = [(-.02, -.12, -1, 0), (-.02, .13, -1, 0), (.06, CAO_VIA+.005, 0, 1), (.42, CAO_VIA+.005, 0, 1), (.46, .14, 0, 1)]; q = len(mc); n = len(p); V = np.concatenate([np.c_[p + g * a, np.full(n, b)] for a, b, _, _ in mc]); N = np.concatenate([np.c_[g * c, np.full(n, d)] for _, _, c, d in mc])
+     i = np.arange(0, n, 2); k.them(V, N, [np.concatenate([np.stack([i + a * n, i + 1 + a * n, i + 1 + (a + 1) * n, i + (a + 1) * n], 1) for a in range(q - 1)])], M['be_via'])
+     # cỏ phía trong ô phố
+     lat = np.where((mb.r < 33) | ((mb.s > 500) & (mb.tim < 45)), -1, 9); f = np.minimum(np.minimum(tp - 1, mb.duong - 4.7), lat); V, F, _ = cat_muc(f, X, Y); k.them(z(V, CAO_VIA + .03), up(V), F, M['co'])
+diff --git a/phim3d/nguon/xuong.py b/phim3d/nguon/xuong.py
+index 69d06b4..9cc9f72 100644
+--- a/phim3d/nguon/xuong.py
++++ b/phim3d/nguon/xuong.py
+@@ -297,9 +297,10 @@ def _chan(X, R, c, k, b):
+ 
+ 
+ # ───────────────────────── đuôi, tai, tóc: lắc theo quán tính ─────────────────────────
+-def lo_xo_chuoi(X, R, ten, goc, huong, fps=24., cung=70., can=9., nang=0., dung=None):
++def lo_xo_chuoi(X, R, ten, goc, huong, fps=24., cung=70., can=9., nang=0., dung=None, lech=None):
+     """Chuỗi xương mềm kéo theo sau. goc, huong: chỗ và hướng quay thật của nhân vật ngoài đời để cảm được gió, đà.
+-    dung (T, m, 3, 3): dáng riêng của từng khúc (vẫy, cong) trước khi thêm quán tính."""
++    dung (T, m, 3, 3): dáng riêng của từng khúc (vẫy, cong) trước khi thêm quán tính.
++    lech: góc lệch lớn nhất (radian) so với dáng nghỉ; vòi voi lộn nhào không văng xuyên qua mặt."""
+     ds = X.chuoi[ten]; Z = quanh(LEN, huong); cha = X.cha[ds[0]]; n = len(ds); h = 1/fps/4
+     Gc = Z @ R.G[:, cha]; g0 = goc+nhan(Z, R.diem(cha, X.D[ds[0]])); do = A([X.C[i]-X.D[i] for i in ds]); dai = np.linalg.norm(do, axis=1); goc_, van = None, np.zeros((n, 3)); ra = np.empty((R.T, n, 3))
+     for t in range(R.T):
+@@ -310,7 +311,9 @@ def lo_xo_chuoi(X, R, ten, goc, huong, fps=24., cung=70., can=9., nang=0., dung=
+         for b in range(4):
+             g = truoc+(g0[t]-truoc)*(b+1)/4; p = g; moi = []
+             for j in range(n):
+-                dich = p+muon[j]*dai[j]; f = (dich-goc_[j])*cung-van[j]*can+A((0, 0, -nang)); vv = van[j]+f*h; q = goc_[j]+vv*h; q = p+chuan(q-p)*dai[j]; van[j] = (q-goc_[j])/h; moi.append(q); p = q
++                dich = p+muon[j]*dai[j]; f = (dich-goc_[j])*cung-van[j]*can+A((0, 0, -nang)); vv = van[j]+f*h; q = goc_[j]+vv*h; d = chuan(q-p); ham = 1.
++                if lech is not None and (c := float(d @ muon[j])) < math.cos(lech): v_ = d-c*muon[j]; d = muon[j]*math.cos(lech)+v_/max(float(np.linalg.norm(v_)), 1e-6)*math.sin(lech); ham = .2
++                q = p+d*dai[j]; van[j] = (q-goc_[j])/h*ham; moi.append(q); p = q
+             goc_ = A(moi)
+         truoc = g0[t]; p = g0[t]
+         for j in range(n): ra[t, j] = goc_[j]-p; p = goc_[j]
+-- 
+2.43.0
+

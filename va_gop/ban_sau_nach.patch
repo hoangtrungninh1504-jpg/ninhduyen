@@ -1,0 +1,13 @@
+diff --git a/phim3d/nguon/xuat_nhanh.py b/phim3d/nguon/xuat_nhanh.py
+index 741f988..f95dfcb 100644
+--- a/phim3d/nguon/xuat_nhanh.py
++++ b/phim3d/nguon/xuat_nhanh.py
+@@ -872,7 +872,7 @@ def xuat_canh(phim, thu_muc, rong, cao, bao=None):
+         def nuong(L, i, G):
+             o = dong[i]; q = xe_cua.get(o.name)
+             if q is None or not len(L.T) or any(s_['tham_so'].get('sang_dinh') for s_ in (X.vl[int(m)] for m in np.unique(L.M))): return
+-            L.C = L.C.copy(); L.cau = True; it_nhat = _lay(o.data.attributes['sang_min'].data, 'value', 1) if o.data.attributes.get('sang_min') else None; san = .62 if getattr(phim.nv[q], 'viec_dt', None) else 0.; quay = o.data.users >= 4 or 'banh' in o.name.lower()      # bánh lăn: chỉ tính phần nó tự che
++            L.C = L.C.copy(); L.cau = True; it_nhat = _lay(o.data.attributes['sang_min'].data, 'value', 1) if o.data.attributes.get('sang_min') else None; san = .62 if getattr(phim.nv[q], 'viec_dt', None) else .5 if o.name in da.vat and getattr(phim.nv[q], 'la_nguoi', False) else 0.; quay = o.data.users >= 4 or 'banh' in o.name.lower()      # bánh lăn: chỉ tính phần nó tự che
+             def xong(a): L.C[:, 3] = np.maximum(np.clip(.08 + 1.12 * _lang(a, L.T, 2), .08, 1), it_nhat[L.goc] if it_nhat is not None and L.goc is not None else san)      # bề mặt gần nhau còn hắt sáng cho nhau; san: cúi viết, ăn, đọc cả cảnh thì cằm không sạm như râu
+             if quay: viec.append(luong.submit(lambda: xong(CheTroi(L.P, L.T).tinh(L.P, L.N))))
+             else: f, c = che_cua(q); M = dat_o(f, i) @ G; n = L.N @ np.linalg.inv(M[:3, :3]); viec.append(luong.submit(lambda: xong(c.tinh(L.P @ M[:3, :3].T + M[:3, 3], n / np.maximum(np.linalg.norm(n, axis=1), 1e-9)[:, None]))))

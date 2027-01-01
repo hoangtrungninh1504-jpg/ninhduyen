@@ -1,0 +1,97 @@
+From 3bb8b0b2a359e3b07e53828c0b571d8dbee4f7ae Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Fri, 1 Jan 2027 04:02:13 +0000
+Subject: [PATCH 1/4] =?UTF-8?q?Chim=20v=E1=BB=97=20c=C3=A1nh=20th=C3=AC=20?=
+ =?UTF-8?q?c=C3=A1nh=20=C4=91=E1=BA=ADp=20th=E1=BA=ADt,=20l=C6=B0=E1=BB=A3?=
+ =?UTF-8?q?n=20th=C3=AC=20giang=20c=C3=A1nh;=20th=C3=AAm=20b=C3=A0i=20ki?=
+ =?UTF-8?q?=E1=BB=83m?=
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01L5JeYn4Ac1sbYeDtgV4zda
+---
+ phim3d/app/test/con_vat.test.mjs |  5 ++++-
+ phim3d/app/test/kiem_dap_canh.py | 16 ++++++++++++++++
+ phim3d/nguon/dien_vien.py        | 11 ++++++-----
+ 3 files changed, 26 insertions(+), 6 deletions(-)
+ create mode 100644 phim3d/app/test/kiem_dap_canh.py
+
+diff --git a/phim3d/app/test/con_vat.test.mjs b/phim3d/app/test/con_vat.test.mjs
+index 8331edf..a71f2ae 100644
+--- a/phim3d/app/test/con_vat.test.mjs
++++ b/phim3d/app/test/con_vat.test.mjs
+@@ -18,10 +18,13 @@ test('bảng tuỳ chọn con vật: đủ loại, đủ mẫu, giá trị nằm
+ });
+ 
+ const py = process.env.NTV_PYTHON_BPY || process.env.NTV_PYTHON || pythonMoiTruong(), coBpy = spawnSync(py, ['-c', 'import bpy']).status === 0;
+-const chay = (...ts) => new Promise((x) => { const p = spawn(py, [path.join(APP, 'test', 'kiem_con_vat.py'), ...ts]); let s = ''; for (const o of [p.stdout, p.stderr]) o.on('data', (d) => { s += d; }); p.on('close', (ma) => x([ma, s])); });
++const chayTep = (tep, ...ts) => new Promise((x) => { const p = spawn(py, [path.join(APP, 'test', tep), ...ts]); let s = ''; for (const o of [p.stdout, p.stderr]) o.on('data', (d) => { s += d; }); p.on('close', (ma) => x([ma, s])); }), chay = (...ts) => chayTep('kiem_con_vat.py', ...ts);
+ test('dựng mỗi loại một con: khớp đủ, trọng số đúng, miệng mở, gập khớp không rách, công thức hỏng vẫn dựng được', { skip: !coBpy && 'máy này chưa có bộ dựng hình (đặt NTV_PYTHON_BPY)', timeout: 300e3 }, async () => {
+   const [ma, s] = await chay('nhanh'); assert.equal(ma, 0, s.slice(-900));
+ });
++test('vẹt, dơi vỗ cánh thì cánh đập thật, lượn thì giang cánh', { skip: !coBpy && 'máy này chưa có bộ dựng hình (đặt NTV_PYTHON_BPY)', timeout: 300e3 }, async () => {
++  const [ma, s] = await chayTep('kiem_dap_canh.py'); assert.equal(ma, 0, s.slice(-900));
++});
+ // NTV_KIEM_HET=1: thêm mọi mẫu và mọi lựa chọn, mất chừng mười phút.
+ test('mọi mẫu, mọi lựa chọn trong bảng', { skip: !(coBpy && process.env.NTV_KIEM_HET) && 'chỉ chạy khi đặt NTV_KIEM_HET=1' }, async () => {
+   for (const [k, n] of [['mau', 4], ['chon', 4]]) for (const [ma, s] of await Promise.all([...Array(n).keys()].map((i) => chay(k, `${i}`, `${n}`)))) assert.equal(ma, 0, s.slice(-1500));
+diff --git a/phim3d/app/test/kiem_dap_canh.py b/phim3d/app/test/kiem_dap_canh.py
+new file mode 100644
+index 0000000..47731de
+--- /dev/null
++++ b/phim3d/app/test/kiem_dap_canh.py
+@@ -0,0 +1,16 @@
++"""Chim, dơi vỗ cánh thì cánh phải đập thật, lượn thì giang cánh gần như yên, đứng thở thì cánh khép."""
++import sys
++from pathlib import Path
++sys.path.insert(0, str(Path(__file__).resolve().parents[2]/'nguon'))
++import numpy as np
++from phim import Phim
++
++def canh(ten, dt):      # bàn cánh lên xuống bao nhiêu so với đầu, tính theo chiều dài con vật
++    p = Phim('phong', giay=3); a = p.dien_vien(ten, s=93, ngang=0)
++    if dt: a.lam(0, dt, den=3)
++    R = a._dung_san()['R']; c = a.X.chi['tay_T']; q = (R.P[24:60, c.ban]-R.P[24:60, a.X.vai_tro['dau']])[:, 2]
++    return float(np.ptp(q)/a.X.L)
++
++if __name__ == '__main__':
++    for ten in ('Vẹt Xanh', 'cv_doi'):
++        vo, luon, yen = (canh(ten, d) for d in ('chim vỗ cánh', 'chim lượn', None)); print(ten, round(vo, 2), round(luon, 2), round(yen, 2)); assert vo > .8, 'vỗ cánh mà cánh không đập'; assert luon < .6, 'lượn mà cánh đập'; assert yen < .2
+diff --git a/phim3d/nguon/dien_vien.py b/phim3d/nguon/dien_vien.py
+index 5814f87..fde1f85 100644
+--- a/phim3d/nguon/dien_vien.py
++++ b/phim3d/nguon/dien_vien.py
+@@ -110,7 +110,7 @@ class DienVien(NhanVat):
+             else:
+                 c = dong_tac.chuan(ten); rieng_ = s.t.r.get('goc_loai') or ('bon_chan' if s.X.kieu == 'bon_chan' else 'nguoi'); rieng_ = {'hai_chan': 'nguoi'}.get(rieng_, rieng_)
+                 loai = None if c in dong_tac._TT.get(rieng_, {}) else next((t for t, v in dong_tac.TEN.items() if any(dong_tac.chuan(x) == c for x in v)), None)      # côn trùng, chim, cá có động tác riêng
+-                try: kho[k] = nv_ghep.kenh_tu_dt(s.X, _lay_dt(dong_tac, ten, loai, s))
++                try: kho[k] = nv_ghep.kenh_tu_dt(s.X, _lay_dt(dong_tac, ten, loai, s)); kho[k].canh_bay = {'chim vỗ cánh': 1., 'chim lượn': .1}.get(ten.strip().lower())      # độ đập của cánh tay chim, dơi
+                 except ValueError as e: raise LoiDongTac(f"{e} Điệu nhảy: {', '.join(nhay_mua.DIEU)}. Việc đời thường: {', '.join(doi_thuong.TEN)}") from None
+         return kho[k]
+     def dt_nhip(s, nhip, bpm, den, lan, **bo):
+@@ -279,14 +279,15 @@ class DienVien(NhanVat):
+         dm = 8; dem = lambda x: np.concatenate([np.repeat(x[:1], dm, 0), x]); dd = DuongDi(X, np.r_[T[0]-np.arange(dm, 0, -1)/F_, T], dem(pos), dem(h), dem(kieu), co, [(a+dm, b+dm) for a, b in rieng]); D, w = dd.than(); D = {k: v[dm:] for k, v in D.items()}; w = w[dm:]      # vài khung đứng yên trước đầu phim: đi ngay từ giây 0 vẫn cất bước đàng hoàng
+         chiem = np.zeros(n)      # chiem: phần tay đã có động tác riêng thì không vung theo bước
+         for l in s.lenh:
+-            if any(k.startswith('tay') for k in l.dt.duong): chiem = np.maximum(chiem, l.nang(T))
++            if any(k.startswith('tay') for k in l.dt.duong) and not getattr(l.dt, 'canh_bay', None): chiem = np.maximum(chiem, l.nang(T))
+         for k, v in D.items():
+             if k.split('_')[0] in ('tay', 'long', 'ngon', 'gap', 'khuyu'): q = (w*(1-chiem))[:, None]; K[k] = K[k]*(1-q)+v*q
+             else: K[k] = K[k]+v
+-        if s.ghep and s.t.r.get('tay_dang'):      # dơi: lúc không bận gì thì cánh giang hé như áo choàng
+-            q = (1-chiem)[:, None]; by = np.max([0*T, *(l.nang(T) for l in di_lop)], 0)[:, None]; f = .12+.85*np.sin(T*2*math.pi*2.6); dap = np.stack([.93*np.cos(f), .93*np.sin(f), .10+0*f], 1)      # bay: hai cánh đập quanh dọc thân
++        vo = [l for l in (*s.lenh, *di_lop) if getattr(l.dt, 'canh_bay', None)] if s.ghep and 'tay_T' in X.chi else []; doi = s.ghep and s.t.r.get('tay_dang')
++        if doi or vo and s.t.r.get('goc_loai') == 'chim':      # bay: hai cánh đập quanh dọc thân; dơi lúc không bận gì thì cánh giang hé như áo choàng
++            by = np.max([0*T, *(l.nang(T) for l in vo)], 0)[:, None]; do_ = np.max([0*T, *(l.nang(T)*l.dt.canh_bay for l in vo)], 0); q = (1-chiem)[:, None]*(1 if doi else by); f = .12+.85*do_*np.sin(T*2*math.pi*2.6); dap = np.stack([.93*np.cos(f), .93*np.sin(f), .10+0*f], 1)
+             for b in 'TP':
+-                for k, v in (('tay_', (A((.74, .02, -.22))+np.stack([0*T, 0*T, .05*np.sin(T*2.4)], 1))*(1-by)+dap*by), ('long_', A((.1, 1., .1))*(1-by)+np.stack([-np.sin(f), np.cos(f), 0*f], 1)*by), ('khuyu_', 0.), ('ngon_', A((0., 0, 0, 0, 0, .3)))): K[k+b] = K[k+b]*(1-q)+v*q
++                for k, v in (('tay_', (A((.74, .02, -.22))+np.stack([0*T, 0*T, .05*np.sin(T*2.4)], 1))*(1-by)+dap*by if doi else dap), ('long_', A((.1, 1., .1))*(1-by)+np.stack([-np.sin(f), np.cos(f), 0*f], 1)*by if doi else np.stack([-np.sin(f), np.cos(f), 0*f], 1)), ('khuyu_', 0.), ('ngon_', A((0., 0, 0, 0, 0, .3)))): K[k+b] = K[k+b]*(1-q)+v*q
+         for (t0, ten, trong), sau in zip(getattr(s, 'nm', []), [*getattr(s, 'nm', [])[1:], (1e9, '', .3)]):
+             q = muot((T-t0)/max(trong*1.5, .01))*(1-muot((T-sau[0])/max(sau[2]*1.5, .01)))
+             for k, v in net_mat.mat_cua(ten)[1].items(): K[k] = K[k]+q[:, None]*A(v)*(.5 if X.kieu == 'bon_chan' else 1)
+-- 
+2.43.0
+

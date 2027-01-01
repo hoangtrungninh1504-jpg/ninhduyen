@@ -1,0 +1,27 @@
+diff --git a/phim3d/nguon/dien_vien.py b/phim3d/nguon/dien_vien.py
+index 5814f87..d6ff745 100644
+--- a/phim3d/nguon/dien_vien.py
++++ b/phim3d/nguon/dien_vien.py
+@@ -184,6 +184,13 @@ class DienVien(NhanVat):
+         for t0, v in s.lui: pos[:, :2] += muot((T-t0)/.8)[:, None]*v
+         return pos, h, kieu
+ 
++    def _dat_khi_nhao(s, R, pos, Z):
++        """Nhào lộn, nhảy xa... đưa cả thân đi xa chỗ gốc: nâng hạ theo mặt đất ở chỗ thân đang đứng thật, kẻo chân lún vào bó vỉa, lề cỏ dốc."""
++        if s.p._bc in ('phong',) or s.chuyen_xe or s.ke: return pos
++        d = nhan(Z, R.P[:, s.X.vai_tro['hong']])*s.co; roi = np.linalg.norm(d[:, :2], axis=1) > .15
++        if not roi.any(): return pos
++        o = pos.copy(); o[:, :2] += d[:, :2]; dz = np.where(roi, s._mat_dat(o, [(0., 0.)]*len(o), roi)-pos[:, 2], 0.); ra = pos.copy(); ra[:, 2] += em(np.where(abs(dz) < .6, dz, 0.), 3); return ra
++
+     def _mat_dat(s, pos, SN, roi):
+         """Độ cao mặt đất dưới chân khi ra khỏi lòng đường (vỉa hè, bãi cỏ)."""
+         from may_quay import can
+@@ -348,7 +355,7 @@ class DienVien(NhanVat):
+                 if he_d < 1:      # bụng nhện nặng, chỉ nhún nhẹ
+                     rieng_ = [(i, T_(R.G[:, X.cha[i]])@R.G[:, i]) for i in X.chuoi[ten]]
+                     for i, q in rieng_: R.dat(i, R.G[:, X.cha[i]]@tron_xoay(np.broadcast_to(np.eye(3), q.shape), q, np.full(n, he_d)))
+-        s._chan_them(R, buoc_, pos, h, Z, bay); s._theo(R); s._mat_xuong(R, T); s._do_kiem(R, dat, pos, Z, bao); return dict(R=R, pos=pos, h=h, K=K, T=T, dat=dat)
++        s._chan_them(R, buoc_, pos, h, Z, bay); s._theo(R); s._mat_xuong(R, T); s._do_kiem(R, dat, pos, Z, bao); pos = s._dat_khi_nhao(R, pos, Z); return dict(R=R, pos=pos, h=h, K=K, T=T, dat=dat)
+ 
+     def _co_do(s, T, loai=None):
+         """1 khi đồ cầm sẵn đang ở trong tay, 0 khi đã cất. Micro thì nhảy, diễn vẫn cầm, chỉ cất khi bắt tay, ôm (mục có thêm True)."""

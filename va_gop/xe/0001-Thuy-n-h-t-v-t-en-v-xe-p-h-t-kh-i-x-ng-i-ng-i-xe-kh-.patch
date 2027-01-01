@@ -1,0 +1,76 @@
+From 75720bc27e5ad8c289cd0d933dfa9eb6a67db51c Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Fri, 1 Jan 2027 04:46:30 +0000
+Subject: [PATCH] =?UTF-8?q?Thuy=E1=BB=81n=20h=E1=BA=BFt=20v=E1=BB=87t=20?=
+ =?UTF-8?q?=C4=91en=20=E1=BB=9F=20v=E1=BB=8F,=20xe=20=C4=91=E1=BA=A1p=20h?=
+ =?UTF-8?q?=E1=BA=BFt=20kh=C3=B3i=20x=E1=BA=A3,=20ng=C6=B0=E1=BB=9Di=20ng?=
+ =?UTF-8?q?=E1=BB=93i=20xe=20kh=C3=B4ng=20b=E1=BB=8B=20b=C3=A1o=20=C4=91?=
+ =?UTF-8?q?=C3=A2m=20nhau?=
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01L5JeYn4Ac1sbYeDtgV4zda
+---
+ phim3d/nguon/hieu_ung.py   | 8 +++++---
+ phim3d/nguon/xuat_nhanh.py | 3 ++-
+ 2 files changed, 7 insertions(+), 4 deletions(-)
+
+diff --git a/phim3d/nguon/hieu_ung.py b/phim3d/nguon/hieu_ung.py
+index d7ff87c..aa19ba1 100644
+--- a/phim3d/nguon/hieu_ung.py
++++ b/phim3d/nguon/hieu_ung.py
+@@ -600,12 +600,14 @@ class CuaPhim:
+ 
+     def _do_va(s):
+         """Hai xe chồng hộp lên nhau trong lúc làm trò thì nhắc."""
++        import len_xe
+         def goc(n, v):
+             K = n._do(); lo, hi = K['lo'], K['hi']; c, d = math.cos(v['h']), math.sin(v['h']); return np.array([[v['P'].x+x*c-y*d, v['P'].y+x*d+y*c] for x, y in ((lo[0], lo[1]), (hi[0], lo[1]), (hi[0], hi[1]), (lo[0], hi[1]))])
+         for i, a in enumerate(s.nv):
+             for b in s.nv[i+1:]:
+                 if getattr(a, 'la_nguoi', False) and getattr(b, 'la_nguoi', False): continue      # hai người được bắt tay, ôm nhau
+                 for f in range(0, s.so_khung, 2):
++                    if len_xe.cung_xe(a, b, f/24): continue      # người đang ngồi trong xe thì dĩ nhiên nằm trong hộp xe
+                     A, B = goc(a, a.vet[f+1]), goc(b, b.vet[f+1]); lon = 9.
+                     if abs(a.vet[f+1]['P'].z-b.vet[f+1]['P'].z) > 3: continue
+                     for Q in (A, B):
+@@ -680,7 +682,7 @@ class Dung:
+             V = -huong*(.06*v+(1.3 if cung else .5))+(kh-.5)*[1.6, 1.6, .6]+[0, 0, .75 if cung else .5]
+             d.them(m, C+(kh-.5)*[.35, .35, .1], u-kh[:, 0]*tre, V, .55+.45*kh[:, 1]+.45*manh, -.25, 1.6, (.20+.06*manh)*to, (.62+1.0*manh)*to, mau, (.42 if cung else .36 if rung else .24)+.25*manh, np.array(duong)*.5+.5*mau, quay=(kh[:, 2]-.5)*2.2, hinh=rg.integers(0, 4, m), san=z, rg=rg)
+         day = lambda v: (1.15 if rung else .62)*min(1, max(0, (v-6)/7))*k*(.6 if k < 1 else 1)      # số hạt bụi mỗi mét
+-        nhip = 0; v = vet[1]['v']
++        nhip = 0; v = vet[1]['v']; co_may = 0 if p._kieu_xe(n) == 'xe_dap' else 1
+         for b in r_sau[:4] if vet[1]['khong'] < .3 and not getattr(n, 'la_nguoi', False) else ():      # đầu phim xe đang chạy thì sau xe đã có bụi
+             for x in rg.random(round(v*day(v))):
+                 q = n.s0-v*x-b[1]-b[2]*.25
+@@ -703,8 +705,8 @@ class Dung:
+                     for c in ([b] if manh < 1.1 else []):
+                         A, B = d.diem(n, t, (c[0], c[1], 0)), d.diem(n, (f+1)/24, (c[0], c[1], 0)); D = B-A; A[2], B[2] = v0['z0'], v1['z0']; D[2] = 0; L = float(np.hypot(*D[:2]))
+                         if .02 < L < 3: P = (A+B)/2; P[2] += .025; d.them(1, P, u, D/L*(L+.03), 7., c0=c[3]*.78, c1=c[3]*.78, mau=(.07, .06, .07) if not rung else (.26, .17, .10), dam=.5*max(truot, phanh, chay), kieu=VET, rg=rg)
+-            # khói xả: phì phò lúc chậm, dày khi tăng ga
+-            nhip += du_u*(3.2+2.5*min(1, max(0, a/6)))*min(1, k+.2)
++            # khói xả: phì phò lúc chậm, dày khi tăng ga (xe đạp không có máy)
++            nhip += du_u*(3.2+2.5*min(1, max(0, a/6)))*min(1, k+.2)*co_may
+             if nhip >= 1 and v < 13+6*(a > 2):
+                 nhip -= 1; C = d.diem(n, t, (K['lo'][0]*.45, K['hi'][1]*.93, min(.55, .25*K['hi'][2]))); kh = rg.random(3); d.them(1, C, u, -huong*(.9-.35*v*.1)+(kh-.5)*.4+[0, 0, .55], .9, -.35, 1.5, .10*to, .42*to, (.83, .84, .88), .42, (.93, .94, .97), quay=1., hinh=int(kh[0]*4), rg=rg)
+             elif nhip >= 1: nhip -= 1
+diff --git a/phim3d/nguon/xuat_nhanh.py b/phim3d/nguon/xuat_nhanh.py
+index 07a2619..9550ccb 100644
+--- a/phim3d/nguon/xuat_nhanh.py
++++ b/phim3d/nguon/xuat_nhanh.py
+@@ -855,8 +855,9 @@ def xuat_canh(phim, thu_muc, rong, cao, bao=None):
+                 f = int(np.abs(Hm[:, q] - .6 * Hm[:, q].max()).argmin()); V, T, n = [], [], 0
+                 for i, o in enumerate(dong):
+                     if xe_cua.get(o.name) != q or any(m and m.name.startswith('MMKinh') for m in o.data.materials): continue      # mũ kính, nắp ly trong suốt không che sáng
++                    if '_SONG_GAM' in o.name or '_BOT_GAM' in o.name: continue      # con sóng ôm sát thuyền, sóng trong và sáng: không in vệt đen loang lổ lên vỏ
+                     me = o.data; me.calc_loop_triangles(); Md = dat_o(f, i); v = _lay(me.vertices, 'co', 3) @ Md[:3, :3].T + Md[:3, 3]; V.append(v); T.append(_lay(me.loop_triangles, 'vertices', 3, 'i') + n); n += len(v)
+-                troi_cua[q] = f, CheTroi(np.concatenate(V), np.concatenate(T), nv_goc[q][f], min(.05, max(.014, .014*phim.nv[q]._cao)) if getattr(phim.nv[q], 'la_nguoi', False) else None)
++                troi_cua[q] = f, CheTroi(np.concatenate(V), np.concatenate(T), nv_goc[q][f], min(.05, max(.014, .014*phim.nv[q]._cao)) if getattr(phim.nv[q], 'la_nguoi', False) else .025 if phim._kieu_xe(phim.nv[q]) in ('xe_may', 'xe_dap') else None)      # xe hai bánh mảnh, ô 5 cm làm giỏ, yếm loang tối
+             return troi_cua[q]
+         nv_goc = [np.array([n._vi_tri((a - 1) / 24)[0].z for a, _ in HINH]) for n in phim.nv]
+         def nuong(L, i, G):
+-- 
+2.43.0
+
