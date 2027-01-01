@@ -314,6 +314,14 @@ test('cú dài bẻ ở lúc không ai nói và nhớ chỗ của mình; chỗ t
   const L = Array.from({ length: 600 }, (_, i) => `câu số ${i} kể về con hổ chạy qua phố ${i * 7}`), t0 = Date.now(); V.chepBanDung({ ten: 'a', tom_tat: '', am: '', cu: L.map((k) => ({ ke: `ngày xưa ${k}`, chu: '' })), loi: [] }, { loi: L.map((x) => x.replace('kể về', 'nói tới').replace('chạy', 'nhảy')), hinh: [] }); assert.ok(Date.now() - t0 < 8000);
 });
 
+test('mẫu quay cận chân, cận tay: phim quay đúng phần đó, không thành cận mặt; không nhấc nhân vật để bù cho máy', () => {
+  const sl = { ...SL, cu: SL.cu.map((c, i) => ({ ...c, goc: i + 1, co: 'can', ...[{ phan: 'chan' }, { phan: 'tay' }, { mat: .5 }, { phan: 'chan' }][i] })) }, lam = (nv, co = 'can') => V.loiKe({ bd: V.docBanDung({ tom_tat: 'x', cu: cuBd(4).map((c) => ({ ...c, nv: [nv], co })) }, { sl, co: true, dai: 10, nv: [nv], bc: ['pho'] }), doan: [{ noi: 'pho', tu: 0, den: 10 }], tenNv: {}, sl, tenBc: (m) => m }).split('\n').filter((l) => /^Cú \d/.test(l));
+  const n = lam('anh_tuan'); assert.match(n[0], /may_theo\(.*quay cận bàn chân, không quay mặt/); assert.match(n[1], /may_theo\(.*cận bàn tay/); assert.match(n[2], /p\.quay\('ngang_mat'.*mat=0\.5/); const xe = lam('ho'); assert.match(xe[0], /sat_banh.*bánh xe/); assert.ok(!/may_theo/.test(xe.join()), 'xe không có tay'); assert.ok(!/may_theo/.test(lam('anh_tuan', 'toan').join()), 'người dùng đổi cỡ cảnh thì thôi');
+  const bd = V.docBanDung({ cu: cuBd(4) }, { sl, co: true, dai: 10, nv: ['ho'], bc: ['pho'] }), lech = (x) => chamDiem({ bd, pc: { cu: bd.cu.map((c) => ({ tu: c.tu, den: c.den, co: 'Toàn thân', ai: [] })), loi: [] }, sl: x }).muc.find((m) => m.ma === 'co').lech.length; assert.deepEqual([lech(sl), lech(SL)], [1, 4], 'cú cận chân không bị bắt lỗi cỡ mặt');
+  const pt = V.docPhanTich({ tom_tat: 'chuyện', vai: [{ ma: 'a', ten: 'A' }], cu: [{ so: 1, co: 'dac_ta', phan: 'chan' }, { so: 2, co: 'toan', phan: 'chan' }, { so: 3, co: 'can', phan: 'x' }, { so: 4, co: 'can', phan: 'tay' }] }, { sl: SL, loi: [], kho: { nhan_vat: [{ ma: 'ho' }], boi_canh: [{ ma: 'pho' }] } }); assert.deepEqual(pt.cu.map((c) => c.phan), ['chan', undefined, undefined, 'tay']);
+  assert.match(V.loiKe({ bd, doan: [{ noi: 'pho', tu: 0, den: 10 }], tenNv: {}, sl, tenBc: (m) => m }), /không nhấc, hạ hay phóng to nhân vật/);
+});
+
 test('tông màu: nhạt mà sáng thì không thành buồn', () => { assert.equal(V.tongMau({ sang: .75, tuoi: .12, am: .1 }), null); assert.equal(V.tongMau({ sang: .4, tuoi: .1, am: 0 }), 'buon'); });
 
 test('phim nói tiếng nào thì chữ lớn trên hình viết tiếng đó', () => {
