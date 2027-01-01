@@ -11,8 +11,8 @@ let pw; try { pw = createRequire(import.meta.url)('playwright'); } catch { /* kh
 const { taoServer, moCong } = await import('../server.mjs'), { KhoAm } = await import('../am_thanh.mjs'), bo = pw ? {} : { skip: 'không có playwright' };
 /** Một giây im lặng, WAV 16-bit một kênh. */
 const wav = () => { const n = 22050, b = Buffer.alloc(44 + n * 2); b.write('RIFF'); b.writeUInt32LE(36 + n * 2, 4); b.write('WAVEfmt ', 8); b.writeUInt32LE(16, 16); b.writeUInt16LE(1, 20); b.writeUInt16LE(1, 22); b.writeUInt32LE(22050, 24); b.writeUInt32LE(44100, 28); b.writeUInt16LE(2, 32); b.writeUInt16LE(16, 34); b.write('data', 36); b.writeUInt32LE(n * 2, 40); return b; };
-const mo = []; let td, san = true;
-async function moApp(cong) { const srv = taoServer({ xemMoiTruong: async () => (san ? { muc: [], san: true } : { san: false, muc: ['claude', 'dang_nhap', 'bo'].map((ma) => ({ ma, ok: false, san: false })) }), am: new KhoAm({ taoAm: async (_, ra) => { mkdirSync(path.dirname(ra), { recursive: true }); writeFileSync(ra, wav()); } }) }); mo.push(srv); return `http://127.0.0.1:${(await moCong(srv, cong)).cong}`; }
+const mo = []; let td, san = true, cham = 0;
+async function moApp(cong) { const srv = taoServer({ xemMoiTruong: async () => (san ? { muc: [], san: true } : { san: false, muc: ['claude', 'dang_nhap', 'bo'].map((ma) => ({ ma, ok: false, san: false })) }), am: new KhoAm({ taoAm: async (_, ra) => { if (cham) await new Promise((r) => setTimeout(r, Math.abs(cham))); if (cham < 0) throw new Error('máy bận'); mkdirSync(path.dirname(ra), { recursive: true }); writeFileSync(ra, wav()); } }) }); mo.push(srv); return `http://127.0.0.1:${(await moCong(srv, cong)).cong}`; }
 async function trang(u, width = 1366, height = 650) { const p = await (await td.newContext({ viewport: { width, height }, reducedMotion: 'reduce' })).newPage(); p.loi = []; p.on('pageerror', (e) => p.loi.push(e.message)); await p.goto(u); await p.waitForSelector('#chon-kho .nut'); await p.waitForFunction(() => document.querySelector('#man-ds .man')); await p.waitForTimeout(300); return p; }
 before(async () => { if (pw) td = await pw.chromium.launch(); });
 after(async () => { await td?.close(); for (const s of mo) { await s.hang.tat(); s.close(); s.closeAllConnections?.(); } try { rmSync(GOC, { recursive: true, force: true, maxRetries: 20, retryDelay: 250 }); } catch { /* Windows còn giữ tệp tạm */ } });
@@ -45,6 +45,17 @@ test('chọn từ từng ngăn: hiện thẻ nhỏ, đếm đúng, bỏ được
   await p.evaluate(() => scrollTo(0, 0)); const day = await p.evaluate(() => ({ nut: Math.max(...[...document.querySelectorAll('#chon-kho .nut')].map((o) => o.getBoundingClientRect().bottom)), cao: Math.max(...[...document.querySelectorAll('#dien-vien img')].map((o) => o.getBoundingClientRect().height)) })); assert.ok(day.nut <= 650, `chọn nhiều món rồi hàng nút vẫn trong màn, đang ở ${day.nut}`); assert.ok(day.cao <= 150, 'nhân vật dáng người không được che khung hướng dẫn');
   await p.click('#da-chon [aria-label="Bỏ Hổ Vằn Lửa"]'); assert.ok(!(await the()).includes('Hổ Vằn Lửa')); assert.deepEqual((await S()).nv, s.nv.slice(1)); await p.click('#da-chon [aria-label="Bỏ Nhảy lên"]'); assert.deepEqual((await S()).tn, []);
   await p.fill('#loi-ke', 'Đi dạo'); const [q] = await Promise.all([p.waitForRequest((r) => r.url().endsWith('/api/viec') && r.method() === 'POST'), p.click('#lam')]), d = q.postDataJSON(); assert.deepEqual([d.nhan_vat, d.boi_canh, d.am_thanh.chon, d.tai_nguyen], [s.nv.slice(1).map((ten) => ({ ten })), 'pho', s.am, []]); assert.deepEqual(p.loi, []);
+});
+
+test('chọn nhạc có sẵn rồi bấm Làm phim ngay: chờ nhạc vào phim mới gửi; không tạo được nhạc thì nói ra, không gửi thiếu', bo, async () => {
+  const u = await moApp(CONG + 12), p = await trang(u), chonRoiGui = async (k) => { await p.fill('#loi-ke', 'Cả nhà nhảy múa'); await p.click('[data-chon=am]'); await p.click(`#to input[name=am-san] >> nth=${k}`); await p.click('#to .to-chan .nut'); await p.click('#lam'); };
+  const goi = []; p.on('request', (r) => { if (r.url().endsWith('/api/viec') && r.method() === 'POST') goi.push(r.postDataJSON()); });
+  try {
+    cham = 1500; await chonRoiGui(0); assert.match(await p.textContent('#lam'), /Đang đưa nhạc vào phim/); assert.equal(goi.length, 0); await p.waitForFunction(() => location.hash.startsWith('#dang-ve')); assert.equal(goi.length, 1); assert.equal(goi[0].am_thanh.chon.length, 1, 'phim có đúng bản nhạc vừa chọn');
+    await p.evaluate(() => { location.hash = '#lam-phim'; }); await p.waitForSelector('#loi-ke'); await p.waitForTimeout(300); assert.equal(await p.evaluate(async () => (await import('/js/lam_phim.js')).S.am.length), 0, 'nhạc của phim trước không lẫn sang phim sau');
+    cham = -1500; await chonRoiGui(1); await p.waitForSelector('#loi-loi:not([hidden])'); assert.match(await p.textContent('#loi-loi'), /Chưa đưa được .* vào phim/); assert.equal(goi.length, 1); assert.equal(await p.isEnabled('#lam'), true);
+    await p.click('#lam'); await p.waitForFunction(() => location.hash.startsWith('#dang-ve')); assert.deepEqual([goi.length, goi[1].am_thanh.chon], [2, []]); assert.deepEqual(p.loi, []);
+  } finally { cham = 0; }
 });
 
 test('gợi ý món trong kho khớp lời kể; chữ gần giống thì không nhận nhầm', bo, async () => {
