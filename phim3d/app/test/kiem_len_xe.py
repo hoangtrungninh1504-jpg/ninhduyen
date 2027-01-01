@@ -6,6 +6,7 @@ import numpy as np
 import xuat_nhanh; xuat_nhanh.che_do_nhe()
 from mathutils.bvhtree import BVHTree
 from phim import *
+from xuong import LEN, nhan, quanh
 import len_xe as LX, khoang_xe as KX, xe_song
 
 ds = sys.argv[1:] or list(KX.CHO); do = {}; NGUOI = ('anh_tuan', 'be_na', 'Gấu Nâu Bự', 'cu_ti', 'rb_ti_tach', 'Hổ Lửa')
@@ -62,6 +63,21 @@ if ds != ['--loi']:
                 if r.c.get('tran'):
                     W = np.array(th.inverted()); z = max((dinh(o, dg)@W[:3, :3].T+W[:3, 3])[:, 2].max() for o in n.luoi)+.5; lon('qua_tran_'+k, z-r.c['tran'])
                 if n is a: lon('hut_'+k, N['hut']); do['co_'+k+'_'+n.ma] = round(N['f'], 2)
+    for k, x, *_ in nhom: z = LX._nut_theo_khung(x.xe, 72)('nhun')[24:]; lon('may_rung_'+k, abs(np.diff(z, 2)).max())      # đỗ nổ máy: rung êm, không giật lên xuống từng khung làm cú cận bị nháy
+    for k, x, a, b, t0, d in nhom:      # bước nốt rồi mới nhảy: bàn chân còn ở phía sau không được nhảy cóc về dưới thân
+        q = a._dung_san(); r = a.chuyen_xe[0]; i = np.flatnonzero((q['T'] > r.t0-.15) & (q['T'] < r.t0+.15))
+        for v in (v for ten, v in q['dat'].items() if ten.startswith('chan')):
+            W = q['pos']+nhan(quanh(LEN, q['h']), v[0]*a.co); lon('chan_coc_'+k, np.linalg.norm(np.diff(W[i, :2], axis=0), axis=1).max())
+        z = q['R'].P[:, a.X.vai_tro['hong'], 2]; t_ = r.t3-.16*(r.t3-r.t2); m = (q['T'] > t_) & (q['T'] < t_+.3); do['nhun_'+k] = round(float(np.interp(t_, q['T'], z)-z[m].min())/a.X.L, 3)      # lúc bàn chân tới đất người còn thẳng, chạm rồi mới nhún xuống
+    for k, x, a, b, t0, d in nhom:      # lúc nhảy lên, nhảy xuống: phần người nằm sâu trong vỏ xe (cánh máy bay, mạn thuyền, vách buồng lái)
+        if k not in ('may_bay', 'thuyen', 'tau_hoa'): continue
+        r = a.chuyen_xe[0]; vo = next(o for o in x.xe.children_recursive if o.type == 'MESH' and o.name.split('.')[0].endswith('_VO')); cay = None
+        for t in np.r_[np.arange(r.t0+.2, r.t1, 1/24), np.arange(r.t2+.15, r.t3, 1/24)]:
+            sc.frame_set(round(t*24)+1); dg = bpy.context.evaluated_depsgraph_get(); cay = cay or BVHTree.FromObject(vo, dg); I = np.array(vo.evaluated_get(dg).matrix_world.inverted()); V = np.concatenate([dinh(o, dg)[::9] for o in a.luoi])@I[:3, :3].T+I[:3, 3]
+            n = 0
+            for p_ in map(Vector, V):
+                P, N_, _, xa = cay.find_nearest(p_); n += xa > .04 and (p_-P).dot(N_) < 0
+            lon('xuyen_vo_'+k, n/len(V))
     for k, x, a, b, t0, d in nhom:      # liền mạch: gốc người không nhảy cóc, xuống xong đứng trên mặt đường
         P = a._dung_san()['pos']; X = np.array([q['P'][:] for q in x.vet])[:len(P)]; q = np.linalg.norm(np.diff(P-X[:len(P)], axis=0), axis=1)*24; lon('nhanh_nhat_'+k, q.max()); lon('cao_cuoi_'+k, abs(P[-1, 2])); goc = [p.duong(a._xep_di()[-1]['b'][0])[0]]; lon('xa_dich_'+k, abs(np.linalg.norm(P[-1, :2]-np.array(goc[0])[:2])-4.6))
     print(json.dumps(do)); raise SystemExit

@@ -91,9 +91,10 @@ if phan == 'tep':
     from scipy.ndimage import gaussian_filter1d
     a2 = p.dien_vien('anh_tuan', s=70); a2.di(0, s=76); k = a2._dung_san(); P0, g0 = N.tu_nhan_vat(a2.X, k['R'], k['pos'], k['h'], a2.co); P0, g0 = P0[:84], g0[:84]; nh = lambda *c: rg.normal(0, .012, c)+4*gaussian_filter1d(rg.normal(0, .03, c), 4, axis=0)
     F = g0[:, None]+P0[:, 29:33]; that = (np.linalg.norm(np.gradient(F[..., :2], axis=0), axis=2)*24 < .12) & (F[..., 2] < F[..., 2].min()+.03); that = np.stack([that[:, i] | that[:, i+2] for i in (0, 1)], 1)
-    c2 = p.dien_vien('chi_linh', s=70); c2.lam(0, N.kenh(N.doc(N.ghi(P0+nh(84, 33, 3), goc=g0+.5*nh(84, 3))), c2.X)); R = c2._dung_san()['R']; v = []
+    c2 = p.dien_vien('chi_linh', s=70); c2.lam(0, N.kenh(N.doc(N.ghi(P0+nh(84, 33, 3), goc=g0+.5*nh(84, 3))), c2.X)); k2 = c2._dung_san(); R = k2['R']; v = []; Z2 = quanh(LEN, k2['h'])      # đo ngoài đời: gốc vị trí cũng đi theo người
     for q, t_ in enumerate('TP'):
-        l = c2.X.chi['chan_'+t_]; F = np.stack([R.diem(l.ban, np.array(l.got_diem)), R.diem(l.ban, np.array(l.mui_diem))], 1)[:84]; v.append(np.linalg.norm(np.gradient(F[..., :2], axis=0), axis=2).min(1)[12:76][that[12:76, q]]*24)
+        l = c2.X.chi['chan_'+t_]; F = np.stack([R.diem(l.ban, np.array(l.got_diem)), R.diem(l.ban, np.array(l.mui_diem))], 1); F = (np.einsum('tij,tkj->tki', Z2, F)*c2.co+k2['pos'][:, None])[:84]; v.append(np.linalg.norm(np.gradient(F[..., :2], axis=0), axis=2).min(1)[12:76][that[12:76, q]]*24)
+    print(f'chân trụ lết {np.concatenate(v).mean()*100:.2f} cm/s', file=sys.stderr)
     if np.concatenate(v).mean() > .13: loi.append(f'đi bộ theo tệp động tác mà chân lết {np.concatenate(v).mean()*100:.0f} cm/s')
     # động tác hết lúc đang ngồi: ngồi nguyên tới việc sau, đứng lên từ từ
     a3 = p.dien_vien('anh_tuan', s=70); a3.lam(0, [(0, dict(dang='đứng')), (1.2, dict(dang='ngồi xổm')), (4, dict(dang='ngồi xổm'))], den=4, bpm=60); k = a3._dung_san(); P0, g0 = N.tu_nhan_vat(a3.X, k['R'], k['pos'], k['h'], a3.co); d = N.doc(N.ghi(P0[:48], goc=g0[:48]))

@@ -66,9 +66,9 @@ Cập nhật 01/01/2027. Trạng thái: **Xong** (đã ở nhánh chính, đạt
 | Soi lại 14 điệu nhảy, cầm đồ, ôm sau khi sửa hướng bàn tay phải | claude/ntv-nguoi, claude/ntv-nhay-hat | Đang làm | Người soi khác người làm |
 | Gói nhẹ cho Linux chưa có Python 3.13 | claude/ntv-nhay-hat | Xong | |
 | Nhép miệng đúng chỗ có giọng với bài hát của người dùng | claude/ntv-nhay-hat | Xong; chưa chạy bộ nghe Spleeter thật ở phiên ghép | Có số đo |
-| Thú mặc váy (ba mẫu có sẵn và thú người dùng tự chọn váy) tạm đổi sang yếm vì váy thú chưa có quần trong; ảnh trong Kho còn hiện váy | claude/ntv-nguoi | Chưa làm, làm ngay bản sau | Mặc lại váy kín, ảnh Kho khớp phim |
-| Soi lúc lên, xuống xe; phim chạy liền (giật, nhấp nháy) | claude/ntv-may-moc | Đang làm | Đo bằng số mọi khung và xem hình |
-| Bé lái xe đạp hụt tay lái; Khủng Long Ba Sừng thiếu một sừng; nhào lộn xong trượt lùi | claude/ntv-may-moc | Đang làm | Xem hình trước, sau; bài kiểm |
+| Lên, xuống xe hết nhảy cóc, xe đỗ hết nháy; trẻ lái xe đạp vừa tầm; ba sừng; lộn xong đứng lại | claude/ntv-may-moc | Đã gộp ở máy ghép cho bản sau, chờ kiểm. Còn: chân xuyên vách tàu hỏa 2 đến 3 khung, báo nhầm đâm nhau cạnh cửa xe | len_xe, xe_tre_em, con_vat; xem hình |
+| Xe buýt xanh ra màu cam; vạt váy Bé Na chĩa nhọn; nhắc phim dở ở trang chính | chưa thấy nhánh nào nhận | Cần người nhận, đã báo phiên chính | Xem hình trước, sau; bài kiểm |
+| Thú mặc váy: mặc lại váy kín, ảnh Kho khớp phim | claude/ntv-may-moc | Đã gộp ở máy ghép cho bản sau, chờ kiểm | vay_thu.test.mjs, xem hình |
 | Chim vỗ cánh, bốn con vẫy đuôi, bốn con thu mình | claude/ntv-may-moc | Đã gộp ở máy ghép cho bản sau, chờ kiểm | |
 | Tông màu nối giữa các chương | claude/ntv-thu-app-that | Đã gộp ở máy ghép cho bản sau, chờ kiểm | |
 | Xe thú chở hai khách | claude/ntv-nhan-vat-dong-tac | Đã gộp ở máy ghép cho bản sau, chờ kiểm | |

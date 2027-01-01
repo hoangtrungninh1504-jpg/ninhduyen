@@ -17,6 +17,9 @@ from dong_tac_chay import DongTac, Lop
 
 F_ = 24; LAI_MAX = .56      # góc lái lớn nhất của xe (rad), xem THUOC_TINH của xe_song
 VO_CUC = 1e6
+SOM = {'may_bay': 1.9, 'thuyen': 1.45, 'tau_hoa': 1.5}      # thành cao, có cánh: vọt lên trước rồi mới vào ghế, khỏi chui qua cánh, mạn thuyền, vách buồng lái
+CO_CHAN = .30      # co chân lúc nhảy qua thành xe, phần của cỡ người
+HAI_BANH = ('xe_dap', 'xe_may')      # xe chỉnh được yên, ghi đông theo người lái (chinh_xe.py)
 TEN_CHO = {'lai': 'ghế lái', 'ben': 'ghế cạnh người lái', 'sau': 'ghế sau'}
 
 
@@ -239,11 +242,17 @@ def len_xe(s, t, xe, cho=None):
     if cho == 'lai':
         for o in xe.xe.children_recursive:
             if o.name.split('.')[0].endswith('_RAU'): o.hide_render = True      # râu che mặt người lái
+        if c['tay'][0] == 'can' and _kieu(xe) in HAI_BANH:
+            import chinh_xe
+            goc = c; c = chinh_xe.vua(s, xe, c, lambda c: giai_ngoi(s, xe, cho, c))
+            for n in s.p.nv:      # người lái trước trên cùng xe ngồi theo cỡ mới
+                for r in getattr(n, 'chuyen_xe', ()):
+                    if r.xe is xe and r.cho == 'lai' and getattr(xe, '_chinh', None): r.c = chinh_xe.ghe(goc, xe._chinh['q'], chinh_xe.SoDo(n._than_tt, n.co)); r._ng = None; n._kq = None
     nv = s.p.nv
     if nv.index(xe) > nv.index(s): nv.remove(s); nv.insert(nv.index(xe)+1, s)      # xe phải chạy trước để người bám theo
     r = ChuyenXe(s, xe, cho, c, t, t); s._kq = None
     if t <= 0: s.chuyen_xe.append(r); s.cat.append(r); return 0.
-    a = s._xep_di(); den = max([t, *(d['den'] for d in a)]) if a and a[-1]['den'] > t else t; q = r.cua(den); o = a[-1]['b'] if a else (s.s0, s.lan); xa = math.dist(q, o)
+    a = s._xep_di(); den = max([t, *(d['den'] for d in a)]) if a and a[-1]['den'] > t else t; q = r.cua(den); o = s._cuoi_duong(); xa = math.dist(q, o)
     if xa > .2: den = s.di(den, s=q[0], ngang=q[1], toc=None if xa < 8 else 2.6, kieu='di' if xa < 8 else 'chay')
     r.t0 = den; r.t1 = round(den+.95+.12*max(0., c['ngoi'][2]-.6), 3); s.chuyen_xe.append(r); s.cat.append(r); s._kq = None; return r.t1
 
@@ -283,7 +292,7 @@ def dat_cho(s, T, pos, h):
             j = min(i[-1]+1, n-1) if xuong else max(i[0]-1, 0); dat = pos[j].copy(); hd = h[j]; q = r.c.get('qua')
             if q is not None: q = ve(A(q, float)-A((0, 0, N['cao']+.42*N['ngoi'])))
             else: q = (ghe+dat)/2; q[:, 2] = np.maximum(ghe[:, 2], dat[2])+.30
-            c = 2*q-(ghe+dat)/2; k = u[m][:, None]; k = k*.72+muot(k)*.28; P[m] = ((1-k)**2*dat+2*k*(1-k)*c[m]+k*k*ghe[m]); kh = muot(np.clip((u[m]-.1)/.7, 0, 1)); hq = hd+np.remainder(hx[m]-hd+math.pi, 2*math.pi)-math.pi
+            c = 2*q-(ghe+dat)/2; k = u[m][:, None]; k = k*.72+muot(k)*.28; k = np.concatenate([k, k, 1-(1-k)**SOM.get(_kieu(r.xe), 1.)], 1); P[m] = ((1-k)**2*dat+2*k*(1-k)*c[m]+k*k*ghe[m]); kh = muot(np.clip((u[m]-.1)/.7, 0, 1)); hq = hd+np.remainder(hx[m]-hd+math.pi, 2*math.pi)-math.pi
             H[m] = hd+(hq-hd)*kh; nga = G[m]@np.swapaxes(quanh(LEN, hx[m]), 1, 2); nga = np.eye(3)+(nga-np.eye(3))*muot(u[m])[:, None, None]; nga = nga/np.linalg.norm(nga, axis=1, keepdims=True); R[m] = nga@quanh(LEN, H[m])
         H = np.unwrap(H); H += 2*math.pi*round((h[max(i[0]-1, 0)]-H[0])/(2*math.pi)) if i[0] else 0; pos[i] = P; h[i] = H; s._nghieng[i] = R; uu = muot(u)[:, None]; bep = np.linalg.norm(W[:, :3, :3], axis=1); bep = bep[:, [1, 0, 2]] if abs(math.sin(N['quay'])) > .7 else bep; s._co_xe[i] = (1+(N['f']-1)*uu)*(1+(bep-1)*uu)      # xe bẹt, giãn lúc nhảy thì người co giãn theo
         if i[-1]+1 < n: h[i[-1]+1:] += 2*math.pi*round((h[i[-1]]-h[i[-1]+1])/(2*math.pi))
@@ -324,14 +333,17 @@ def tron(s, T, K, M, tron_lop, nen, truot, can):
             for b in 'TP': z = K['tay_'+b][:, 2]; K['tay_'+b] = np.stack([K['tay_'+b][:, 0], K['tay_'+b][:, 1], z-np.maximum(z-max(cao/th.dai_tay, -.2), 0)*wt], 1)
         if r.cho == 'lai' and _kieu(r.xe) == 'xe_dap':      # chân đạp theo đùi đĩa
             import xe_hai_banh as HB
-            a = HB.goc_dap(D.q); R_ = HB.BAN_DAP['dai']
+            a = HB.goc_dap(D.q); R_ = r.c.get('dai_dap', HB.BAN_DAP['dai'])
             for b, sg in (('T', 1), ('P', -1)): K['chan_'+b] = K['chan_'+b]+np.stack([0*a, sg*np.cos(a), -sg*np.sin(a)], 1)*R_/(N['f']*s.co*s.X.L)*wt[:, None]
         for k, ds in M.items():
             for a, _ in ds.values(): a *= 1-wt*(1-gi[k[-1]])
         for ten, V in N['dt'].dich.items(): P = np.stack([np.interp(x, N['dt'].b, V[:, j]) for j in range(3)], 1); g = np.clip(wt*1.6-.6, 0, 1)*(1-gi[ten[-1]]); dich.setdefault(ten, []).append((P, g))
-        # lấy đà, chạm đất
+        if r.cho and not {'xe_may', 'xe_dap'} & {_kieu(r.xe)}:      # qua thành xe, ngưỡng cửa: co hai chân lên
+            co_ = np.sin(math.pi*np.clip((u-.12)/.80, 0, 1))**2*khung(s, r, T)*CO_CHAN
+            for b in 'TP': K['chan_'+b] = K['chan_'+b]+np.stack([0*co_, 0*co_, co_], 1)
+        # lấy đà; chạm đất thì gối nhún xuống ngay khi bàn chân tới đất, không khựng cứng
         for t_, a in ((r.t0, not r.san), (r.t3-.16*(r.t3-r.t2), r.t3 < VO_CUC)):
-            if a: q = np.clip((T-t_+.12)/.34, 0, 1); q = np.sin(math.pi*q)**2*(1-wt); K['hong'] = K['hong']-np.stack([0*q, 0*q, .17*q], 1); K['lung'] = K['lung']+np.stack([14*q, 0*q, 0*q], 1); K['tay_T'] = K['tay_T']+np.stack([0*q, -.35*q, .15*q], 1); K['tay_P'] = K['tay_P']+np.stack([0*q, -.35*q, .15*q], 1)
+            if a: qt = np.sin(math.pi*np.clip((T-t_+.12)/.34, 0, 1))**2*(1-wt); x_ = np.clip(T-t_, 0, 9)/.085; q = qt if t_ == r.t0 else 1.1*x_*np.exp(1-x_)*(1-wt); K['hong'] = K['hong']-np.stack([0*q, 0*q, .17*q], 1); K['lung'] = K['lung']+np.stack([14*qt, 0*q, 0*q], 1); K['tay_T'] = K['tay_T']+np.stack([0*q, -.35*qt, .15*qt], 1); K['tay_P'] = K['tay_P']+np.stack([0*q, -.35*qt, .15*qt], 1)
         truot[:] = np.maximum(truot, khung(s, r, T)); can *= 1-khung(s, r, T)
     return {k: (sum(P*g[:, None] for P, g in ds)/np.maximum(sum(g for _, g in ds), 1e-6)[:, None], np.clip(sum(g for _, g in ds), 0, 1)) for k, ds in dich.items()}
 
@@ -342,6 +354,8 @@ def dam_bao(s, loi):
         x = r.xe; v = lambda t: abs(x._s(t+.1)-x._s(t))*10
         if not r.san and max(v(r.t0), v(r.t1)) > .6: loi.append(f'{s.ten} lên {x.ten} lúc xe đang chạy (giây {r.t0:g} đến {r.t1:g}): cho xe đứng yên, sau giây {r.t1:g} hãy nv.toc')
         if r.t3 < VO_CUC and max(v(r.t2), v(r.t3)) > .6: loi.append(f'{s.ten} xuống {x.ten} lúc xe đang chạy (giây {r.t2:g}): phanh cho xe dừng hẳn trước đó')
+        q = getattr(x, '_chinh', None)
+        if q and r.cho == 'lai' and q['q']['nguoi'] is not s: loi.append(f"{x.ten} đã hạ yên, kéo ghi đông cho {q['q']['nguoi'].ten} cả phim, nên {s.ten} lái trông chật: cho {s.ten} ngồi sau, lái xe khác, hoặc tách sang cảnh khác")
         if r._ng and r._ng['hut'] > .03: loi.append(f'{s.ten} tay ngắn, với chưa tới tay lái của {x.ten} ({r._ng["hut"]*100:.0f} cm): cho ngồi ghế khác hoặc đổi xe')
     return loi
 
