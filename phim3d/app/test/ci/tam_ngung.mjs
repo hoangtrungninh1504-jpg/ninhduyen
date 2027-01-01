@@ -1,5 +1,5 @@
 // Cho một tiến trình đứng hẳn rồi chạy tiếp, để thử lúc app bị treo. Windows không có SIGSTOP nên gọi thẳng hàm của hệ điều hành qua Python.
-import { execFileSync } from 'node:child_process';
+import { execFileSync, spawnSync } from 'node:child_process';
 import { symlinkSync } from 'node:fs';
 
 const WIN = process.platform === 'win32', PY = process.env.NTV_PY_THAT || process.env.NTV_PYTHON || 'python';
@@ -12,3 +12,12 @@ export const dungHinh = (c) => goi(c, 'NtSuspendProcess', 'SIGSTOP'), chayTiep =
 
 /** Tạo lối tắt tới tệp. Windows đòi quyền riêng: máy kiểm có quyền nên phải tạo được, máy cá nhân thiếu quyền thì trả về false. */
 export function loiTat(dich, tep) { try { symlinkSync(dich, tep, 'file'); return true; } catch (e) { if (WIN && e.code === 'EPERM' && !process.env.CI) return false; throw e; } }
+
+/** Windows: còn ai đang mở tệp này không. Thử mở độc quyền, bị từ chối vì đang có người giữ (lỗi 32) thì là còn. */
+export function dangMo(tep) {
+  const r = spawnSync(PY, ['-c', `import ctypes,sys
+k=ctypes.WinDLL('kernel32',use_last_error=True); k.CreateFileW.restype=ctypes.c_void_p
+h=k.CreateFileW(sys.argv[1],0x80000000,0,None,3,0,None); e=ctypes.get_last_error() if h==ctypes.c_void_p(-1).value else 0
+assert e in (0,32),e; print(int(e==32))`, tep], { encoding: 'utf8', timeout: 30e3 });
+  if (r.status !== 0) throw new Error(r.stderr); return Number(r.stdout);
+}

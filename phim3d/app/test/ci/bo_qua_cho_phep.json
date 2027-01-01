@@ -3,7 +3,6 @@
   { "tep": "cover_tieng.test.mjs", "bai": "chạy thật: hai người nói tiếng Việt trên nền nhạc", "ly_do": "Cần bộ nghe và giọng đọc tải riêng, hàng trăm MB" },
   { "tep": "cover_tieng.test.mjs", "bai": "tách giọng: không có tiếng nổ ở mép cuối", "ly_do": "Cần bộ nghe tải riêng" },
   { "tep": "cover_tieng.test.mjs", "bai": "đọc câu khớp thời lượng", "he": "linux", "ly_do": "Máy Linux chưa tải giọng đọc ở bước này; Windows có sẵn giọng nên chạy thật" },
-  { "he": "windows", "tep": "hau_ky.test.mjs", "bai": "trình duyệt ngắt giữa chừng thì tệp phim được đóng", "ly_do": "Đọc danh sách tệp đang mở trong /proc, chỉ Linux có" },
   { "he": "windows", "tep": "on_dinh.test.mjs", "bai": "tắt app giữa lúc tạo thư mục riêng", "ly_do": "Python giả trong bài là tệp sh; Windows có bài riêng cho cùng việc này" },
   { "he": "linux", "tep": "on_dinh.test.mjs", "bai": "Windows: tắt app giữa lúc tạo thư mục riêng", "ly_do": "Bài của Windows, Linux có bài riêng cho cùng việc này" },
   { "he": "linux", "tep": "on_dinh.test.mjs", "bai": "Windows ghi nhận app giữ máy thức", "ly_do": "Lệnh powercfg chỉ có trên Windows" },
