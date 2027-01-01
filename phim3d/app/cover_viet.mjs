@@ -126,10 +126,23 @@ export function boChuLap(cu) {
   let truoc = '', cach = 0;
   return cu.map((c) => { if (!c.chu) { cach++; return c; } const lap = truoc && cach <= 3 && (tach(c.chu).join(' ') === tach(truoc).join(' ') || giongLoi(c.chu, truoc) > .7); truoc = c.chu; cach = 0; return lap ? { ...c, chu: '' } : c; });
 }
+/** Tiếng hát không lời: la la, đồ rê mi, na na. Máy nghe chép thành "Đo, đo, đo...", đưa vào thoại thì nhân vật đọc từng chữ. Từ có nghĩa lặp lại (không không, đi đi, ba ba) thì vẫn là lời. */
+const AM_HAT = new Set('la lá là na ná nà da đa dá do đo đô đồ dô re rê rế mi fa pha fà sol son sôn xon si xi ti tí du đu dù doo dum đum dam di dah dee bam bum bùm bom tra tum lala nana lalala tralala dooby doobie bop hm hmm mm mmm'.split(' ')), MOT_MINH = new Set('la lá là na do đo đô đồ dô doo dum hmm'.split(' ')), HAT_A_DONG = /^(?:[ラらナな]ー*|[라나랄룰루]|[啦拉呐])+$/u;
+export function laHat(t) {
+  const c = String(t ?? '').normalize('NFC').toLowerCase().replace(/[^\p{L}\p{M}\p{N}ー]+/gu, ' ').trim(); if (HAT_A_DONG.test(c.replace(/ /g, ''))) return c.replace(/[ ー]/g, '').length >= 3;
+  const w = c.split(' ').filter(Boolean), lien = (k) => /^(?:la|na|do|da){2,}$/.test(k); if (!w.length || !w.every((k) => AM_HAT.has(k) || lien(k))) return false;
+  if (w.length < 3) return w.some((k) => k.length >= 6); // "lalala" viết liền
+  return new Set(w).size > 1 || MOT_MINH.has(w[0]); // một âm lặp lại mà cũng là tiếng nói thường (mi, da, đa) thì giữ
+}
 /** Thứ tiếng của phim mới. Mẫu chỉ kêu vài tiếng như "Wow", "No" thì máy nghe không đoán chắc được: theo chữ trên hình. */
 export function tiengPhim(tieng, cau, tieng_chu) { return tieng_chu && new Set(cau.flatMap((l) => tach(l.chu))).size <= 5 ? tieng_chu : tieng ?? null; }
 /** Mẫu chỉ hơi nhìn xuống mà Claude ghi "từ trên cao" thì cả cú chỉ thấy đỉnh đầu: về góc thường, độ cúi lấy theo mẫu. */
 export function botTrenCao(cu, mau) { return cu.map((c) => { const g = mau.find((m) => m.goc === c.goc); return c.kieu === 'tren_cao' && g && (g.xuong ?? 0) < 45 ? { ...c, kieu: c.nv.length > 1 ? 'hai_nguoi' : 'ngang_mat' } : c; }); }
+/** Video dài xem nhiều phần: gộp bảng tên gọi, mỗi tên một vai, hai phần nói khác nhau thì theo vai được ghi nhiều hơn. */
+export function gopTenGoi(ds) {
+  const dem = new Map(); for (const t of ds) { const k = t.goi.toLowerCase(), c = dem.get(k) ?? { goi: t.goi, vai: new Map() }; c.vai.set(t.vai, (c.vai.get(t.vai) ?? 0) + 1); dem.set(k, c); }
+  return [...dem.values()].map((c) => ({ vai: [...c.vai].sort((a, b) => b[1] - a[1])[0][0], goi: c.goi }));
+}
 /** Cover cả kịch bản thì lời mới thay đúng từng câu của mẫu; câu thừa bỏ, để mẫu ít lời không thành phim nói suốt. */
 export function giuSoCau(loi, mau) {
   const con = new Set(loi.keys()), giu = new Set(), cap = loi.flatMap((l, i) => mau.map((m, j) => ({ i, j, d: Math.abs(l.tu - m.tu) }))).filter((c) => c.d <= 2).sort((a, b) => a.d - b.d), da = new Set();

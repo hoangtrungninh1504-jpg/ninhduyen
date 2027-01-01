@@ -37,13 +37,13 @@ Cập nhật 01/01/2027. Trạng thái: **Xong** (đã ở nhánh chính, đạt
 | Cover: máy quăng đầu cú khi diễn viên đổi sang động tác bắt được | claude/ntv-cover-hinh, đã gộp ở claude/ntv-cover-video | Chờ ghép, bản sau | Máy dời 0 m; vẽ lại phim thật 28 lên 100 điểm máy quay |
 | Gộp trang Cover mới (49ad63f), cận mặt cả nhóm (de976ee) và nhánh ghép 18ec1ba vào một commit sẵn cho phiên ghép | claude/ntv-cover-video | Xong ở 53d29ca, phiên ghép đã lấy | Trọn bộ trên Linux và GitHub đạt, phiên Giao diện đồng ý cách giữ cover.js (đã đồng ý) |
 | Cover, lỗi lộ ra khi chạy thật: bấm Vẽ lúc đang bắt động tác bị từ chối; mẫu chỉ kêu vài tiếng bị đoán sai thứ tiếng; góc hơi cao thành nhìn thẳng đỉnh đầu; bảng dựng cắt nhanh bị báo quá dài; vai cả nhóm chỉ ra một con | claude/ntv-cover-video | Đang kiểm | Có bài kiểm cho từng lỗi, phim thật không còn |
-| Cover: video nhiều cú mất bảng tên gọi (ten_goi) lúc gộp các phần nên lời còn gọi tên của mẫu | claude/ntv-cover-video | Đang làm | Bài kiểm mẫu nhiều phần: tên còn đủ, không trùng |
-| Cover: đoạn dưới 30 giây nhận 8 vai thay vì 4 | Phiên Cover dài sửa cover_viet.mjs; claude/ntv-cover-video sửa suaNguoi và nút Thêm người nói | Chờ hằng số của phiên Cover dài | Mẫu 6 con làm thử 15 giây đủ 6 |
+| Cover: video nhiều cú mất bảng tên gọi (ten_goi) lúc gộp các phần nên lời còn gọi tên của mẫu | claude/ntv-cover-video | Xong, đang kiểm trọn bộ | Bài kiểm mẫu nhiều phần: tên còn đủ, không trùng |
+| Cover: đoạn dưới 30 giây nhận 8 vai thay vì 4 | Phiên Cover dài sửa cover_viet.mjs; claude/ntv-cover-video sửa suaNguoi và nút Thêm người nói | Xong, đang kiểm trọn bộ | Mẫu 6 con làm thử 15 giây đủ 6 |
 | Cover: bấm Vẽ phim lúc còn bắt động tác thì xếp hàng rồi tự vẽ | claude/ntv-cover-video | Xong ở e87568c, chờ ghép | Có bài kiểm |
-| Cover: tiếng hát la la, đồ rê không chép thành lời thoại | claude/ntv-cover-video | Đang làm | Bài kiểm nhiều kiểu hát và câu nói thật không bị bỏ nhầm |
-| Cover: làm thử 15 giây xong phải chỉ cách làm cả video | claude/ntv-cover-video | Đang làm | Bài kiểm trang: có nút, bấm là đổi đoạn |
-| Cover: nút Hoàn tác sau khi xóa cú rồi sang màn khác phải có tác dụng | claude/ntv-cover-video | Đang làm | Bài kiểm trang |
-| Cover: app tắt giữa lúc viết kịch bản thì có nút Viết tiếp, nói rõ đã xong mấy phần | claude/ntv-cover-video | Đang làm | Bài kiểm: gửi lại đúng lựa chọn cũ, phần cất dở dùng lại |
+| Cover: tiếng hát la la, đồ rê không chép thành lời thoại | claude/ntv-cover-video | Xong, đang kiểm trọn bộ | Bài kiểm nhiều kiểu hát và câu nói thật không bị bỏ nhầm |
+| Cover: làm thử 15 giây xong phải chỉ cách làm cả video | claude/ntv-cover-video | Xong, đang kiểm trọn bộ | Bài kiểm trang: có nút, bấm là đổi đoạn |
+| Cover: nút Hoàn tác sau khi xóa cú rồi sang màn khác phải có tác dụng | claude/ntv-cover-video | Xong, đang kiểm trọn bộ | Bài kiểm trang |
+| Cover: app tắt giữa lúc viết kịch bản thì có nút Viết tiếp, nói rõ đã xong mấy phần | claude/ntv-cover-video | Xong, đang kiểm trọn bộ | Bài kiểm: gửi lại đúng lựa chọn cũ, phần cất dở dùng lại |
 | App chết đột ngột thì tiến trình Claude còn chạy tiếp | Chưa giao, phiên chính quyết | Chưa làm | Tắt ngang app thì không còn tiến trình Claude nào của app |
 | Cover: nghe đủ câu khi nhạc nền to | claude/ntv-cover-tieng | Xong; chưa thử phim thật | Số trước, sau ở COVER.md; chưa thử phim thật, chưa chạy Windows |
 | Claude viết cảnh nhanh hơn: xem thử ít lần hơn | claude/ntv-thu-app-that | Xong; chưa đo lại bằng Claude thật sau khi gộp | So 2 phim mỗi bên, chất lượng không giảm |

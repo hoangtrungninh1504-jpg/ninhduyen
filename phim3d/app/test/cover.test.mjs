@@ -281,7 +281,9 @@ test('cover cả video dài: xem từng phần, viết từng phần, dừng r�
   assert.equal(x.phan_tich.nguoi.length, 2, 'vai cũ gặp lại thì không thành vai mới'); assert.match(x.phan_tich.tom_tat, /nhiều hiệp/); assert.ok(!existsSync(kho(ma, 'ban_dung_do.json')));
   const L = Array.from({ length: 8 }, (_, k) => LOI.map((l, i) => ({ tu: l.tu + k * 10, den: l.den + k * 10, chu: `${l.chu} Lần ${k}`, nguoi: `n${i + 1}` }))).flat(); await lenh(ma, 'loi', { loi: L }); const chon = { chon: ['toan_bo'], vai: { n1: 'ho', n2: 'soi' }, noi: { b1: 'pho', b2: 'rung' } };
   // Dừng khi mới viết xong một phần: phần đó không phải viết lại.
-  await goi(`/api/cover/${ma}/viet`, chon); for (let i = 0; i < 24000 && !existsSync(kho(ma, 'ban_dung_do.json')); i++) await new Promise((r) => setTimeout(r, 5)); /* nhìn thẳng tệp: hỏi qua mạng thì có lúc phần hai đã viết xong mới kịp dừng */ await srv.cover.dungHet(ma, 'viet'); const da = JSON.parse(readFileSync(kho(ma, 'ban_dung_do.json'), 'utf8')).phan.length, n1 = cacLan().length; x = await lenh(ma, 'viet', chon); assert.equal(x.kich_ban, 'xong', x.kich_ban_ct.loi); const lan = cacLan().slice(n1).length; assert.ok(da >= 1 && lan >= 2 && !cacLan().slice(n1).some((g) => /riêng phần 1,/.test(g.p)), `đã có ${da}, viết thêm ${lan}`);
+  await goi(`/api/cover/${ma}/viet`, chon); for (let i = 0; i < 24000 && !existsSync(kho(ma, 'ban_dung_do.json')); i++) await new Promise((r) => setTimeout(r, 5)); /* nhìn thẳng tệp: hỏi qua mạng thì có lúc phần hai đã viết xong mới kịp dừng */ await srv.cover.dungHet(ma, 'viet'); const da = JSON.parse(readFileSync(kho(ma, 'ban_dung_do.json'), 'utf8')).phan.length, n1 = cacLan().length;
+  { const X = srv.cover.lay(ma), nhoKb = X.kb, nhoChon = X.chon, that = srv.cover.viet; if (!X.chon) X.chon = srv.cover.docChon(X, chon, srv.cover.doc(X, 'phan_tich.json')); X.kb = { trang_thai: 'loi', loi: 'App bị tắt lúc Claude đang viết.' }; const t = (await xem(ma)).kich_ban_ct.tiep; assert.ok(t.xong === da && t.tong > da, JSON.stringify(t)); let gui; srv.cover.viet = (_, d) => { gui = d; }; srv.cover.vietTiep(ma); srv.cover.viet = that; assert.deepEqual(srv.cover.docChon(X, gui, srv.cover.doc(X, 'phan_tich.json')), X.chon, 'Viết tiếp phải gửi đúng lựa chọn cũ thì phần đã viết mới dùng lại được'); X.kb = nhoKb; X.chon = nhoChon; }
+  x = await lenh(ma, 'viet', chon); assert.equal(x.kich_ban, 'xong', x.kich_ban_ct.loi); const lan = cacLan().slice(n1).length; assert.ok(da >= 1 && lan >= 2 && !cacLan().slice(n1).some((g) => /riêng phần 1,/.test(g.p)), `đã có ${da}, viết thêm ${lan}`);
   assert.equal(x.kich_ban_ct.cu.length, x.hinh.cu.length); assert.equal(x.kich_ban_ct.cu.flatMap((c) => c.loi).length, 16, 'video của mình thì giữ đủ lời'); x.kich_ban_ct.cu.slice(0, -1).forEach((c, i) => assert.ok(Math.abs(c.dai - (x.hinh.cu[i].den - x.hinh.cu[i].tu)) < .002, `cú ${i + 1}`));
   const r = await goi(`/api/cover/${ma}/ve`, {}); assert.equal(r.ma, 201, JSON.stringify(r.j)); const v = srv.hang.lay(r.j.id), dy = docDy(srv.hang, v.id); const T8 = Math.ceil(x.dai - .02); assert.ok(v.chuong); assert.deepEqual([v.dai, dy.den], [T8, T8]); assert.ok(dy.chuong.length >= 3 && dy.chuong.length <= 6, JSON.stringify(dy.chuong.map((c) => [c.dai, c.noi, c.noi_them]))); assert.equal(Math.round(dy.chuong.reduce((a, c) => a + c.dai, 0) * 24), T8 * 24); assert.equal(v.loi_thoai.length, 16);
   // Viết lại với vai khác rồi dừng: kịch bản và vai cũ còn nguyên; chọn lại đúng vai mới đó thì viết tiếp phần dở, không viết lại từ đầu.
@@ -411,6 +413,15 @@ test('đoạn 30 giây cắt nhanh 40 cú vẫn làm phim được; vai là cả
 test('con đang nằm đứng dậy giữa chừng thì tính hai lần nằm; xe không nằm được', () => {
   const n = ['cv_heo', 'cv_ech'], d = { kieu: 'dua_vai', nv: n }, c = (tu, den, nv, dang) => ({ tu, den, nv, dang }); assert.deepEqual(D.gopDang([c(0, 3, n, d), c(3, 6, n), c(6, 9, n, d)]).nam.map((g) => [g.tu, g.den, !!g.dut]), [[0, 3, true], [6, 9, false]]);
   assert.deepEqual(D.docDangDung({ dang: { kieu: 'goi_dau', nv: ['ho', 'gio'] } }, ['ho', 'gio'], null), {}); assert.deepEqual(D.docDangDung({ dang: { kieu: 'goi_dau', nv: ['cv_heo'] } }, n, null).dang, { kieu: 'nam', nv: ['cv_heo'] });
+});
+
+test('tiếng hát la la, đồ rê không thành lời thoại; câu nói lặp từ vẫn giữ', () => {
+  for (const c of ['Đo, đo, đo, đo...', 'La la la', 'lá la là la', 'Đồ rê mi fa son', 'na na na na', 'lalala', 'Do re mi', 'Tra la la la', 'ラララ', 'ラ・ラ・ラ', '라라라', '啦啦啦']) assert.ok(V.laHat(c), c);
+  for (const c of ['', 'la la la em ơi', 'Không không không', 'Đi đi đi!', 'Mì mì mì', 'Ba! Ba! Ba!', 'Wow!', 'No. No. No.', 'Dạ dạ dạ', 'Đó, đó, đó', 'Do đó là', 'Sol', 'La to lên', 'Ta đi la cà', 'ナナ', 'Hát đi, la la la']) assert.ok(!V.laHat(c), c);
+});
+
+test('video nhiều phần giữ bảng tên gọi: bỏ trùng, hai phần gán khác nhau thì theo vai nhiều hơn', () => {
+  assert.deepEqual(V.gopTenGoi([{ vai: 'n1', goi: 'Raja' }, { vai: 'n2', goi: 'raja' }, { vai: 'n2', goi: 'Mia' }, { vai: 'n1', goi: 'Raja' }]), [{ vai: 'n1', goi: 'Raja' }, { vai: 'n2', goi: 'Mia' }]); assert.deepEqual(V.gopTenGoi([]), []);
 });
 
 test('hàng đợi: viết kịch bản không chặn việc khác; bấm Hủy lần app tự sửa thì app thôi hẳn', async () => {
