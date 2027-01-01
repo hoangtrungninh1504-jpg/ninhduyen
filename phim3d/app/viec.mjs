@@ -155,7 +155,7 @@ export class HangDoi {
   chepMotLan(id, khoa, f) {
     const cu = this.dangChep.get(id); if (cu?.khoa === khoa) return cu.hua; this.khongChep(id);
     const m = { khoa, phan: 0 }; this.dangChep.set(id, m);
-    m.hua = f((p) => { if (this.tatHan) throw new Error('App đang tắt'); m.phan = Math.round(p * 100); }).finally(() => { this.dangChep.delete(id); this.keTiep(); }); return m.hua;
+    m.hua = f((p) => { if (this.tatHan) throw new Error('App đang tắt'); m.phan = Math.round(p * 100); }).finally(() => { this.dangChep.delete(id); this.keTiep(); }); m.hua.catch(() => {}); return m.hua; // nơi gọi không chờ thì lỗi đừng thành lỗi lạ của cả app
   }
   khongChep(id) { if (this.dangChep.has(id)) throw new SaiYeuCau('App đang chép phim này. Chờ chép xong rồi bấm lại.'); }
 
@@ -235,11 +235,12 @@ export class HangDoi {
     const moi = { prompt, boi_canh, boi_canh_them, chuyen_canh, dai, nhan_vat, loi_thoai, phien, model, model_that, rieng, hieu_ung: c.hieu_ung ?? 'tat', ti_le, kieu_quay, phu_de: phu_de ?? true, logo, duyet, ...(am_thanh ? { am_thanh: docAm(null, '', am_thanh) } : {}), ...(tai_nguyen ? { tai_nguyen: docTn(null, '', tai_nguyen) } : {}), chat_luong: c.chat_luong, nhap_net, tieu_de: c.tieu_de, sao: c.sao, nhom: nhomCua(c), ban: banMoi(this, c), goc: id, dau_goc: this.dauVanTay(this.d(id, 'canh.py')), ...(nhieu ? { chuong: { tong: c.chuong?.tong ?? 1, xong: 0 }, ...(doi.yeu_cau ? { sua_dai: { khoa: khoaSua() } } : {}) } : {}), ...doi };
     const kem = [...(nhieu ? [] : ['canh.py']), 'xem_thu.png', 'tu_tao.json', 'logo.png', ...loi_thoai.map((t) => t.tep).filter(Boolean)].filter((f) => existsSync(this.d(id, f))), cuoi = (v) => { if (doi.rieng) writeFileSync(this.d(v.id, 'tu_tao.json'), JSON.stringify(doi.rieng)); this.ghiHieuUng(v); };
     if (!nhieu) return this.them(moi, (v) => { this.ghiAm(v, id); this.ghiTn(v, id); for (const f of kem) copyFileSync(this.d(id, f), this.d(v.id, f)); cuoi(v); });
-    return this.chepMotLan(id, JSON.stringify([doi, doi.sua_dai && { ...doi.sua_dai, khoa: 0 }], (k, x) => (k === 'sua_dai' ? undefined : x)), (bao) => this.themDan(moi, async (v) => {
+    const hua = this.chepMotLan(id, JSON.stringify([doi, doi.sua_dai && { ...doi.sua_dai, khoa: 0 }], (k, x) => (k === 'sua_dai' ? undefined : x)), (bao) => this.themDan(moi, async (v) => {
       if (c.chuong) await chepChuong(this, c, v, bao); else ngansangDai(this, c, v);
       await this.ghiAmDan(v, id); await this.ghiTnDan(v, id); for (const f of kem) await chepTep(this.d(id, f), this.d(v.id, f)); cuoi(v); bao(1);
       Object.assign(v, { tieu_de: c.tieu_de, sao: c.sao, ...(doi.ban ? {} : { ban: banMoi(this, c) }) }); // trong lúc chép, phim gốc có thể đã được đổi tên hay có thêm bản khác
     }));
+    hua.id ??= moi.id; return hua; // mã đã đặt ngay từ đầu, cho nơi gọi không chờ (mục Cover)
   }
 
   sua(id, d) {
@@ -270,10 +271,10 @@ export class HangDoi {
         this.ghiAm(v0, id); this.ghiTn(v0, id); this.ghiHieuUng(v0); this.luu(v0);
       } catch (e) { this.traBanDuyet(v0, buocCu, hongCu); throw loiDia(e); }
       this.keTiep(); return v0; };
-      if (v0.chuong) return this.chepMotLan(id, JSON.stringify([yeu_cau, d]), async (bao) => {
+      if (v0.chuong) return Object.assign(this.chepMotLan(id, JSON.stringify([yeu_cau, d]), async (bao) => {
         try { await this.giuBanDuyetDan(v0, bao); if (v0.trang_thai !== 'duyet' || v0.xoa_luc) throw new SaiYeuCau('Phim vừa được đổi ở chỗ khác nên chưa sửa. Mở lại phim rồi gửi lần nữa.'); } catch (e) { v0.truoc_sua = undefined; await xoaDan(this.d(id, 'truoc_sua')).catch(() => {}); throw loiDia(e); }
         return lam();
-      });
+      }), { id });
       try { this.giuBanDuyet(v0); } catch (e) { throw loiDia(e); } return lam();
     }
     // canh_nguyen: chỉ đổi tiếng thì Claude được phép giữ nguyên cảnh.
@@ -706,7 +707,7 @@ export class HangDoi {
     this.luu(v);
     // Chỉ dùng lại khung cũ khi mọi thứ quyết định hình và tiếng không đổi: cảnh, tệp kèm, giọng đọc (miệng khớp theo giọng), mã dựng hình, cỡ hình, máy vẽ.
     const dau = [khoaCanh(canh, v.dai, q[1], q[0]), q.join('x'), v.may].join(' '), tepDau = this.d(v.id, 'khung.txt');
-    if (!existsSync(tepDau) || readFileSync(tepDau, 'utf8') !== dau) { rmSync(kho, { recursive: true, force: true }); writeFileSync(tepDau, dau); }
+    if (!existsSync(tepDau) || readFileSync(tepDau, 'utf8') !== dau) { await xoaDan(kho); writeFileSync(tepDau, dau); }
     mkdirSync(kho, { recursive: true });
     const khung = () => readdirSync(kho).filter((f) => /^f_\d{4}\.png$/.test(f));
     for (const f of khung()) if (!anhDu(path.join(kho, f))) rmSync(path.join(kho, f), { force: true });
@@ -742,7 +743,7 @@ export class HangDoi {
     if (ds.length < tong || !existsSync(this.d(v.id, 'phim.mp4'))) throw new Error(`Mới dựng được ${ds.length}/${tong} khung. Bấm Làm lại để dựng nốt.`);
     chac(this.d(v.id, 'phim.mp4')); // rồi mới được xóa khung
     copyFileSync(path.join(kho, ds[ds.length >> 1]), this.d(v.id, 'bia.png'));
-    rmSync(kho, { recursive: true, force: true }); rmSync(tepDau, { force: true });
+    await xoaDan(kho); rmSync(tepDau, { force: true }); // mấy trăm tệp ảnh
   }
 
   async tat() { this.tatHan = true; this.dang?.t?.huy(); for (const t of this.ngan) t.huy(); for (let i = 0; i < 40 && (this.dang || this.dangGhep.size || this.dangChep.size || this.dangXoa.size); i++) await new Promise((r) => setTimeout(r, 100)); }

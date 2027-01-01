@@ -114,3 +114,11 @@ test('tệp hỗ trợ: kho nhiều phim vẫn gom nhanh, trong lúc gom trang v
   const s = `Bông gặp đã ẩn ở rừng, Lan_x và Lan: "${BI}"\nClaude trả lời: ${BI}\nbông Bông (Bông)`, tc = { nha: '/home/lan', app: '/opt/ntv', ten: ['Lan'], rieng: ['Bông', 'đã ẩn', 'rừng', BI, 'Cuội'] };
   assert.equal(await cheRiengTuDan(s, tc), cheRiengTu(s, tc)); assert.equal(cheRiengTu(s, tc), '[đã ẩn] gặp [đã ẩn] ở [đã ẩn], <tên>_x và <tên>: "[[đã ẩn]]"\nClaude trả lời: [[đã ẩn]]\nbông [đã ẩn] ([đã ẩn])'); // đúng như bản làm một mạch trước đây
 });
+
+test('mục Cover gọi sửa mà không chờ: phim dài vẫn cho biết mã ngay, chép hỏng thì không thành lỗi lạ', async () => {
+  const id = phimDai(), h = srv.hang, la = []; const nghe = (e) => la.push(e); process.on('unhandledRejection', nghe);
+  try {
+    const r = h.sua(id, { yeu_cau: 'gầm to', chuong: 1 }); assert.match(r.id, /^20\d{12}[0-9a-f]{6}$/); assert.equal(h.sua(id, { yeu_cau: 'gầm to', chuong: 1 }).id, r.id); assert.equal((await r).id, r.id); await ranh();
+    await thay({ copyFile: () => async () => { throw Object.assign(new Error('ENOSPC'), { code: 'ENOSPC' }); } }, async () => { h.sua(id, { yeu_cau: 'khác', chuong: 1 }); await cho(() => !h.dangChep.size, 'chép hỏng'); await ngu(20); }); assert.deepEqual(la, []);
+  } finally { process.off('unhandledRejection', nghe); }
+});
