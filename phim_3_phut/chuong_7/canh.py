@@ -158,7 +158,7 @@ def ap_ma(p):
     p.nhay('an_mung', [*ban[1:], banh], t=0, den=2, nhac=NHIP); ech.lam(0, [(0, dict(tay='giơ cao, xoè')), (1, dict(tay='trước cao, nắm'))], bpm=120, den=2, vao=.1)
     p.hieu_ung(0, 'bong_bong', dai=4); phao_giay(p, 0, ((315.5, 4.8, .5), (315.5, -4.8, .5)), 2); phao_giay(p, 2, ((315.5, 4.6, .5), (315.5, -4.6, .5)), 2)
     g = trong_xe(p, 319, -.75)
-    p.may_theo(bo, lech=g(323, -3.3, 1.7), lech2=g(324, .7, 1.85), nhin=g(318.5, .1, 1.1), tieu_cu=30, tu=0, den=2); p.mo_nen(0, 2, 0)
+    p.may_theo(bo, lech=g(324, .9, 1.85), lech2=g(322.9, -3.4, 1.7), nhin=g(318.5, .1, 1.1), tieu_cu=30, tu=0, den=2); p.mo_nen(0, 2, 0)
     # 24 - 26: áp má; đúng 25 là dáng cuối
     for i, x in enumerate(ban): x.lam(2, [(0, dict(tay='giơ cao, 80%, nắm', hong=(0, 0, -.08))), (1, dict(tay='giơ cao, xoè', hong=(0, 0, 0))), (6, dict(tay='giơ cao, xoè', hong=(0, 0, 0)))], bpm=120, den=5, vao=.2); x.cam_xuc(2, 'vui')
     OM = dict(tay_P='ra sau', tay_T='buông', than='nghiêng phải 9', dau='nghiêng phải 7, ngửa 12')
