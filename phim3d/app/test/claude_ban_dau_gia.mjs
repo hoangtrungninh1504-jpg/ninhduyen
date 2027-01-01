@@ -8,7 +8,8 @@ if (ts.includes('--version')) { console.log('2.1.358 (Claude Code)'); process.ex
 if (ts.includes('--help')) { console.log('  --allowedTools <x>\n  --output-format <x>\n  --permission-mode <mode> "dontAsk"\n  --model <m>\n  --resume <x>\n  --tools <x>\n'); process.exit(0); }
 let p = ''; for await (const c of process.stdin) p += c;
 const id = /Mã việc: (\S+)/.exec(p)[1], d = path.join(process.env.NTV_DU_AN, id), canh = path.join(d, 'canh.py'), ke = p.split('<cau_chuyen>')[1], co = (t) => new RegExp(`\\b${t}\\b`).test(ke);
-const xem = () => spawnSync(process.execPath, [...process.execArgv, path.join(T, '..', 'xem_thu.mjs'), id, '0.5'], { stdio: 'ignore', env: process.env });
+const VO = process.platform === 'win32' || process.env.NTV_THU_VO ? ['--import', new URL('./ci/vo_mjs.mjs', import.meta.url).href] : []; // Windows không chạy thẳng python giả, trình duyệt giả (.mjs)
+const xem = () => spawnSync(process.execPath, [...VO, path.join(T, '..', 'xem_thu.mjs'), id, '0.5'], { stdio: 'ignore', env: process.env });
 ra({ type: 'system', subtype: 'init', session_id: '11111111-2222-4333-8444-555555555555', model: 'claude-gia' });
 const du = co('THIEU') ? '# ĐỦ: hổ = ho; 3 chiếc xe = gio, ben_ut' : '# ĐỦ: hổ = ho', than = (x) => `# ${id} ${x}\n${du}\nx = 'ho', 'gio', 'ben_ut', 'mau_pho_tet'\n`;
 writeFileSync(canh, than('')); xem();

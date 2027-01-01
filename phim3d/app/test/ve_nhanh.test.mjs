@@ -2,7 +2,7 @@
 import test, { after } from 'node:test';
 import assert from 'node:assert/strict';
 import http from 'node:http';
-import { spawn } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
 import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
@@ -82,11 +82,18 @@ test('vẽ bằng bộ xử lý: nhiều trình duyệt vẽ xen kẽ ra đúng 
   assert.deepEqual([[4, 12], [16, 12], [4, 4], [4, 2], [4, .5], [1, 12]].map(([nhan, trong]) => V.soTrinhDuyetCpu({ nhan, trong, moi: 1 })), [4, 6, 2, 1, 1, 1], 'máy 8 GB đang trống 4 GB chỉ mở hai cái');
 });
 
+/** Windows dùng lại số tiến trình rất nhanh: số còn sống chưa chắc là trình duyệt giả. Xem dòng lệnh rồi mới tính là sót và mới được tắt, kẻo tắt nhầm tiến trình của bài kiểm khác. */
+const laTrinhDuyetGia = (pid) => {
+  const d = process.platform === 'win32' ? spawnSync(path.join(process.env.SystemRoot, 'System32', 'WindowsPowerShell', 'v1.0', 'powershell.exe'), ['-NoProfile', '-Command', `(Get-CimInstance Win32_Process -Filter 'ProcessId=${Number(pid)}').CommandLine`], { encoding: 'utf8', timeout: 60e3 }) : null;
+  if (d) { assert.equal(d.status, 0, `không hỏi được Windows về tiến trình ${pid}: ${d.stderr}`); return d.stdout.includes('trinh_duyet_gia.mjs'); }
+  try { return readFileSync(`/proc/${pid}/cmdline`, 'utf8').includes('trinh_duyet_gia.mjs'); } catch { return false; }
+};
+
 test('nhiều trình duyệt sập sát nhau: cái đang mở lại lúc phần khác hỏng hẳn cũng phải tắt, không chạy ngầm', can, async () => {
   const truoc = existsSync(LOG) ? nhatKy().length : 0, ra = path.join(GOC, 'lech.mp4');
   try { for (let i = 0; i < 24; i++) { process.env.NTV_GIA_LECH = String(i % 8 * 100 + 50); await gia('sap_lech', () => ve({ tepRa: ra, soMay: 4 })); assert.ok(statSync(ra).size > 500, `lượt ${i}`); } } finally { delete process.env.NTV_GIA_LECH; }
   const mo = nhatKy().slice(truoc); assert.ok(mo.length >= 24 * 5, `chỉ mở ${mo.length} trình duyệt, chưa dựng đúng cảnh sập`); await new Promise((r) => setTimeout(r, 1500));
-  const sot = mo.filter((x) => song(x.pid)); for (const x of sot) process.kill(x.pid, 'SIGKILL'); assert.equal(sot.length, 0, `sót ${sot.length} trong ${mo.length} trình duyệt`);
+  const sot = mo.filter((x) => song(x.pid) && laTrinhDuyetGia(x.pid)); for (const x of sot) process.kill(x.pid, 'SIGKILL'); assert.equal(sot.length, 0, `sót ${sot.length} trong ${mo.length} trình duyệt`);
 });
 
 test('độ dài lẻ: đủ khung, tiếng không làm phim dài hay ngắn đi', can, async () => {

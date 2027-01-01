@@ -12,7 +12,9 @@ const can = { skip: !['win32', 'linux'].includes(process.platform) ? 'chỉ Wind
 const ngu = (ms) => new Promise((r) => { setTimeout(r, ms); }), cho = async (f, noi, giay = 20) => { for (const het = Date.now() + giay * 1000; Date.now() < het; await ngu(50)) { const x = await f(); if (x) return x; } throw new Error(`Chờ quá lâu: ${noi}`); };
 const song = (p) => { try { process.kill(p, 0); } catch { return false; } if (WIN) return true; try { return !/^State:\s+Z/m.test(readFileSync(`/proc/${p}/status`, 'utf8')); } catch { return false; } };
 const pids = new Set(), doc = (f) => (existsSync(f) ? readFileSync(f, 'utf8').trim().split('\n').filter(Boolean).map((d) => { const [ten, p] = d.split(' '); pids.add(+p); return [ten, +p]; }) : []);
-after(async () => { for (const p of pids) try { process.kill(p, 'SIGKILL'); } catch { /* đã dừng */ } await ngu(300); rmSync(GOC, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 }); });
+// Windows dùng lại số tiến trình rất nhanh: chỉ dọn số nào dòng lệnh đúng là đồ của bài này, kẻo tắt nhầm tiến trình của bài kiểm khác.
+const cuaBai = (p) => { if (!WIN) return true; try { const d = execFileSync(path.join(process.env.SystemRoot, 'System32', 'WindowsPowerShell', 'v1.0', 'powershell.exe'), ['-NoProfile', '-NonInteractive', '-Command', `(Get-CimInstance Win32_Process -Filter 'ProcessId=${Number(p)}').CommandLine`], { encoding: 'utf8', timeout: 30e3 }); return [GOC, APP, 'setInterval(() => {}, 1000)'].some((x) => d.includes(x)); } catch { return false; } };
+after(async () => { for (const p of pids) if (song(p) && cuaBai(p)) try { process.kill(p, 'SIGKILL'); } catch { /* đã dừng */ } await ngu(300); rmSync(GOC, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 }); });
 
 /* claude giả: tự ghi số tiến trình, mở một lệnh thường và một lệnh tách riêng như Claude Code vẫn làm, rồi ngồi chờ mãi. */
 const CLAUDE = path.join(GOC, 'claude.mjs'); writeFileSync(CLAUDE, `import { spawn } from 'node:child_process'; import { appendFileSync } from 'node:fs';
