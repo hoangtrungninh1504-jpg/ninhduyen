@@ -23,7 +23,7 @@ class LoiVideo(Exception):
 
 
 def bao(**k):
-    print('@@NTV '+json.dumps(k, ensure_ascii=False), flush=True)
+    print('@@NTV '+json.dumps(k, ensure_ascii=False, default=lambda x: x.item()), flush=True)
 
 
 def _an():
@@ -897,7 +897,7 @@ def mo_hinh_video(tep, ra, anh=True, chu=True, bao_=bao, dem_them=None, xem_so_l
             if sl.tt[t]: kq[t] = sl.tt[t]
         if sl.thay: kq['toc_do_thay_doi'] = True
         kq['giay_lam'] = round(time.time()-t0, 1); f = os.path.join(ra, 'hinh.json')
-        with open(f+'.tam', 'w', encoding='utf-8') as g: json.dump(kq, g, ensure_ascii=False, indent=1)
+        with open(f+'.tam', 'w', encoding='utf-8') as g: json.dump(kq, g, ensure_ascii=False, indent=1, default=lambda x: x.item())
         os.replace(f+'.tam', f); return kq
     finally: sl.bo(); shutil.rmtree(tam, ignore_errors=True)
 
