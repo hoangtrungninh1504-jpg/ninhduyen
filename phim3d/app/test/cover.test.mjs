@@ -356,6 +356,14 @@ test('mẫu quay cận chân, cận tay: phim quay đúng phần đó, không th
   assert.match(V.loiKe({ bd, doan: [{ noi: 'pho', tu: 0, den: 10 }], tenNv: {}, sl, tenBc: (m) => m }), /không nhấc, hạ hay phóng to nhân vật/);
 });
 
+test('đoạn thử ngắn giữ đủ cả đàn sáu con của mẫu; con đi xe vẫn tối đa bốn', () => {
+  const ten = ['Ếch 1', 'Ếch 2', 'Ếch 3', 'Heo', 'Mèo', 'Sói'], dv = ['anh_tuan', 'co_lan', 'be_na', 'ban_bin', 'ban_mai', 'cu_ti'], kho = { nhan_vat: ['ho', 'soi', 'te', 'sau', 'gio', 'lam_lam', ...dv].map((ma) => ({ ma })), boi_canh: [{ ma: 'pho' }] };
+  const doc = (goi) => V.docPhanTich({ tom_tat: 'Sáu con thú cùng chơi.', vai: ten.map((t, i) => ({ ma: `v${i}`, ten: t, goi_y: goi[i] })), cu: SL.cu.map((c) => ({ so: c.so, co: 'toan', vai: ten.map((_, i) => `v${i}`) })) }, { sl: SL, loi: [], kho });
+  const a = doc(dv); assert.deepEqual(a.vai.map((v) => v.goi_y), dv); assert.equal(a.cu[0].vai.length, 6, 'cú đông không mất con nào');
+  const b = doc(['ho', 'soi', 'te', 'sau', 'gio', 'lam_lam']).vai.map((v) => v.goi_y); assert.deepEqual(b.slice(0, 4), ['ho', 'soi', 'te', 'sau']); assert.deepEqual(b.slice(4), ['anh_tuan', 'co_lan'], 'cảnh ngắn không chở nổi xe thứ năm: gợi ý diễn viên'); assert.equal(new Set(b).size, 6);
+  assert.match(V.nhacPhanTich({ sl: { ...SL, cu: SL.cu.map((c) => ({ ten_may: 'đứng yên', mau: { sang: 1, tuoi: 1, am: 1 }, ...c })) }, loi: [], kho, anh: [], tu: 0, den: 10 }), /Tối đa 8 vai/);
+});
+
 test('khung khẩu hiệu hiện suốt chỉ tính một lần; mẫu ít câu thì phim không nói thêm; một cú đủ cả đàn', () => {
   const c = (...ds) => V.boChuLap(ds.map((chu) => ({ chu }))).map((x) => x.chu), K1 = 'LƯỜI MỘT HÔM CŨNG CHẲNG SAO';
   assert.deepEqual(c(K1, K1, 'Lười một hôm cũng chẳng sao!', '', 'LƯỜI MỘT HÔM CŨNG CHẲNG SAU', K1), [K1, '', '', '', '', '']); assert.deepEqual(c('VÒNG 1', 'VÒNG 2', '', 'BÙM!', 'BÙM!'), ['VÒNG 1', 'VÒNG 2', '', 'BÙM!', '']); assert.deepEqual(c('MỞ', '', '', '', '', 'MỞ'), ['MỞ', '', '', '', '', 'MỞ'], 'cách xa thì là chữ mới'); assert.deepEqual(c(), []);
