@@ -357,11 +357,21 @@ class Xe:
         else: kw = kw or ban[k]; m = vat_lieu(t, **({**kw, 'mau': s.tuy['vl'][k]} if k in s.tuy.get('vl', ()) else kw))
         s.vl[k] = m; return m
     # ---- vỏ SDF
-    def khoi(s, t, f, lo, hi, vx, cha, vl, lop=(), dinh=None, goc=(0, 0, 0)):
+    def _ve_mep(s, v, mep, vx):
+        v = np.asarray(v, float).copy(); k = np.flatnonzero((np.abs(mep[0](*v.T)) < .62 * vx) & (np.abs(mep[1](*v.T)) < .62 * vx)); e = vx * .25
+        for _ in range(4):
+            if not len(k): break
+            P = v[k]; F = np.stack([g(*P.T) for g in mep], 1); J = np.stack([np.stack([(g(*(P + d).T) - g(*(P - d).T)) / (2 * e) for d in np.eye(3) * e], 1) for g in mep], 1)
+            a, b, c = (J[:, 0]**2).sum(1) + 1e-6, (J[:, 0] * J[:, 1]).sum(1), (J[:, 1]**2).sum(1) + 1e-6; D = a * c - b * b; ok = D > .05 * a * c; D = np.where(ok, D, 1.)
+            x, y = (c * F[:, 0] - b * F[:, 1]) / D, (a * F[:, 1] - b * F[:, 0]) / D; d = -(x[:, None] * J[:, 0] + y[:, None] * J[:, 1]) * ok[:, None]; v[k] = P + d * np.minimum(1, vx / np.maximum(np.linalg.norm(d, axis=1), 1e-9))[:, None]
+        return v
+    def khoi(s, t, f, lo, hi, vx, cha, vl, lop=(), dinh=None, goc=(0, 0, 0), mep=None):
+        """mep: (fa, fb) khi f = max(fa, fb): kéo các đỉnh sát giao tuyến về đúng giao tuyến, mép cắt thẳng nét chứ không răng cưa."""
         ax = [np.arange(a - 2 * vx, b + 2.01 * vx, vx, dtype='f4') for a, b in zip(lo, hi)]
         V = luoi_sdf(f, ax, vx)
         v, m, _, _ = marching_cubes(V, 0., spacing=(vx,) * 3, gradient_direction='ascent')
         v = v + A(*[a[0] for a in ax])
+        if mep: v = s._ve_mep(v, mep, vx)
         me = mesh(f'{s.ten}_{t}', v, m[:0], [vl])
         me.clear_geometry(); me.from_pydata(v.tolist(), [], m.tolist())
         if dinh and len(v) > dinh:
@@ -375,6 +385,10 @@ class Xe:
         X_ = [p[:, i] for i in range(3)]; e = vx * .45; N = np.zeros((n, 3))
         for i in range(3):
             a, b = list(X_), list(X_); a[i] = a[i] + e; b[i] = b[i] - e; N[:, i] = f(*a) - f(*b)
+        if mep:      # đỉnh trên mép: pháp tuyến theo mặt ngoài, khỏi vệt sáng tối dọc khe
+            k = np.abs(mep[0](*X_) - mep[1](*X_)) < vx * .12; Y = [x[k] for x in X_]
+            for i in range(3) if k.any() else ():
+                a, b = list(Y), list(Y); a[i] = a[i] + e; b[i] = b[i] - e; N[k, i] = mep[0](*a) - mep[0](*b)
         N /= np.linalg.norm(N, axis=1)[:, None] + 1e-9
         q = me.polygons[len(me.polygons) // 3]; d = sum(np.dot(np.array(q.normal), N[k]) for k in q.vertices)
         if d < 0: me.flip_normals()
@@ -609,13 +623,16 @@ class Xe:
 
     # ---- phụ kiện
     def tay_nam(s, y, z, L=.09, vl='crom', doi=True, ben_=1):
-        if KHOANG and s.win: return      # cửa đã khoét thủng
+        if KHOANG and s.win:
+            import khoang_xe, cua_xe
+            if khoang_xe.KIEU not in cua_xe.CUA: return      # cửa đã khoét thủng
         p = s.hong_([y - L, y + L], [z, z]); P = cong([p[0], p[0] + A(.035, .01, 0), p[1] + A(.035, -.01, 0), p[1]], 14)
         g = quet(P, vuong_td(.011, .016, .008), bo=.01)
         s.g.them(g if ben_ > 0 else guong_x(g), s.M(vl), doi)
     def guong_chieu(s, p, d, h=(.03, .10, .13), vl='crom', canh=None):
         """p: gốc cần, d: vị trí mặt gương"""
-        p, d = A(*p), A(*d); s.g.them(ong(cong([p, (p + d) / 2 + A(.02, 0, .04), d], 12), .013), s.M('thep'), True)
+        p, d = A(*p), A(*d); n0 = len(s.g.v); s.neo_ = {**getattr(s, 'neo_', {}), **{n0 + i: p * A(-1 if i % 2 else 1, 1, 1) for i in range(6)}}      # gương gắn ở đâu thì đi theo chỗ đó
+        s.g.them(ong(cong([p, (p + d) / 2 + A(.02, 0, .04), d], 12), .013), s.M('thep'), True)
         hx, hw, hh = h[0], h[1], h[2]
         s.g.them(bien(hop((hw, hx, hh), min(h) * .95), quay(z=-.25), d + A(hw * .7, 0, 0)), s.M(vl), True)
         s.g.them(bien(hop((hw * .84, .006, hh * .84), .005), quay(z=-.25), d + A(hw * .7 + hx * .25, hx * .98, 0)), s.M('guong', mau=(.75, .82, .86), nham=.03, kim_loai=1), True)
@@ -672,14 +689,15 @@ class Xe:
     def vo(s, mau, vx=.025, dinh=42000, **kw):
         """Đúc thân + hàm + gom chi tiết, nối đèn."""
         if KHOANG:
-            import khoang_xe
+            import khoang_xe, cua_xe
             khoang_xe.mo(s)
         mau = s.tuy.get('son', mau); s.lop = [{**L, **({'mau': s.tuy['lop'][i]} if i in s.tuy.get('lop', ()) else {}), **({'vien': (L['vien'][0], s.tuy['vien'][i], L['vien'][2])} if i in s.tuy.get('vien', ()) else {})} for i, L in enumerate(s.lop)]
         lop = s.lop; vl = son_xe(f'{s.ten}_SON', mau, lop, **kw); s.vl['son'] = vl
         s.vl_hoc.node_tree.nodes['Principled BSDF'].inputs['Base Color'].default_value = (*mau, 1)
         s.vl_hoc.node_tree.nodes['Principled BSDF'].inputs['Coat Weight'].default_value = 1
-        f = lambda x, y, z: s.khoet_mieng(s.f1(x, y, z), x, y, z)
-        s.khoi('VO', f, s.lo, s.hi, vx, s.than, vl, lop, dinh).location = (0, 0, -s.tam)
+        f1 = cua_xe.tach(s, khoang_xe.KIEU, vx, vl, lop) if KHOANG else s.f1
+        f = lambda x, y, z: s.khoet_mieng(f1(x, y, z), x, y, z)
+        s.khoi('VO', f, s.lo, s.hi, vx, s.than, vl, lop, dinh, mep=getattr(s, 'mep_', None)).location = (0, 0, -s.tam)
         o = s.khoi('VOHAM', s.vo_ham, *s.ham_hop, .013 if s.mW < .5 else .017, s.ham_e, vl, lop, 9000, goc=tuple(s.ham_g))
         s.xong()
     def _san_dat(s):
@@ -693,6 +711,7 @@ class Xe:
         s.dk(s.than, 'location', f'{s.tam}+max(a*{nh:.2f},{g_}-{day[False] - .03:.3f},{g_}+{s.ha * 1.15:.3f}*h-{day[True] - .03:.3f})', 2, a='nhun', c='chui', n='nghieng', h='ham')
     def xong(s):
         s._dung_tay_lai()
+        if KHOANG: import cua_xe; cua_xe.chi_tiet(s)
         if s.cho_: s.goc['cho_ngoi'] = json.dumps(s.cho_)
         s.g.xong(f'{s.ten}_CHITIET', s.col, s.than, (0, 0, s.tam))
         if s.gh.v: s.gh.xong(f'{s.ten}_CAN', s.col, s.ham_e, tuple(s.ham_g))
@@ -857,7 +876,11 @@ def bac_buyt(col):
     kb = nhieu_min([lambda x, y, z, c=c: np.maximum(hop2(y, z, c, 2.05, .33, .28, .13), .6 - np.abs(x)) for c in ds] +
                    [lambda x, y, z: np.maximum(hop2(y, z, -1.70, 2.05, .30, .28, .13), .6 - np.abs(x)), lambda x, y, z: np.maximum(hop2(x, z, 0, 2.05, .70, .28, .14), 1.8 - y)])
     # cửa gấp bên phải (-X)
-    win = nhieu_min([kt, kb]); s.win = win; f0k = kinh_xe(f0, win)
+    win = nhieu_min([kt, kb])
+    if KHOANG:      # cửa mở được: kính nằm gọn trong từng cánh, không vắt ngang khe cửa
+        cu, ben_p = win, nhieu_min([lambda x, y, z, c=c, w=w: hop2(y, z, c, 2.05, w, .28, min(w * .9, .13)) for c, w in ((-.90, .33), (-.135, .115), (.235, .115), (.755, .275), (1.50, .33))])
+        win = lambda x, y, z: np.where((x < -.6) & (y > -.8) & (y < 1.4), ben_p(x, y, z), cu(x, y, z))
+    s.win = win; f0k = kinh_xe(f0, win)
     def f1(x, y, z):
         d = f0k(x, y, z)
         for b in by: d = smax(d, -np.maximum(tru_x(y, z, b, r, r + .12), (.47 if b < 0 else .62) - np.abs(x)), .025)

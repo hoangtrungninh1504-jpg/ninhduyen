@@ -942,10 +942,10 @@ def xuat_canh(phim, thu_muc, rong, cao, bao=None):
             return troi_cua[q]
         nv_goc = [np.array([n._vi_tri((a - 1) / 24)[0].z for a, _ in HINH]) for n in phim.nv]
         la_mi = lambda o: not getattr(phim.nv[xe_cua.get(o.name, 0)], 'la_nguoi', False) and re.search(r'mi_?(tren|duoi)', o.name.lower())
-        def nuong(L, i, G, mi=False):
+        def nuong(L, i, G, mi=False, cua=False):
             o = dong[i]; q = xe_cua.get(o.name)
             if q is None or not len(L.T) or any(s_['tham_so'].get('sang_dinh') for s_ in (X.vl[int(m)] for m in np.unique(L.M))): return
-            L.C = L.C.copy(); L.cau = True; it_nhat = _lay(o.data.attributes['sang_min'].data, 'value', 1) if o.data.attributes.get('sang_min') else None; san = .62 if getattr(phim.nv[q], 'viec_dt', None) else 0.; quay = o.data.users >= 4 or 'banh' in o.name.lower()      # bánh lăn: chỉ tính phần nó tự che
+            L.C = L.C.copy(); L.cau = True; it_nhat = _lay(o.data.attributes['sang_min'].data, 'value', 1) if o.data.attributes.get('sang_min') else None; san = .62 if getattr(phim.nv[q], 'viec_dt', None) else 0.; quay = o.data.users >= 4 or 'banh' in o.name.lower() or cua      # bánh lăn, cánh cửa mở: chỉ tính phần nó tự che
             def xong(a): L.C[:, 3] = np.maximum(np.clip(.08 + 1.12 * _lang(a, L.T, 2), .08, 1), it_nhat[L.goc] if it_nhat is not None and L.goc is not None else san)      # bề mặt gần nhau còn hắt sáng cho nhau; san: cúi viết, ăn, đọc cả cảnh thì cằm không sạm như râu
             if mi: xong(np.ones(len(L.P)))      # mí mắt xe, thú: tính lúc mắt mở thì chỗ giấu dưới mày in vệt đen, chớp mắt là lộ; mặt cầu lồi chẳng có gì tự che
             elif quay: viec.append(luong.submit(lambda: xong(CheTroiNho(L.P, L.T).tinh(L.P, L.N))))
@@ -961,7 +961,7 @@ def xuat_canh(phim, thu_muc, rong, cao, bao=None):
             else: k = None
             if k is None or k not in da_ghi:
                 L = [luoi_cua(dong[i]).doi(G @ H) if len(ds) > 1 or G[2, 2] < 0 else luoi_cua(dong[i]) for i, H in ds]
-                L = L[0] if len(L) == 1 else gop_luoi(L, o.name); nuong(L, i0, G, all(la_mi(dong[i]) for i, _ in ds))
+                L = L[0] if len(L) == 1 else gop_luoi(L, o.name); nuong(L, i0, G, all(la_mi(dong[i]) for i, _ in ds), all(dong[i].parent and '_CUA_' in dong[i].parent.name for i, _ in ds))
                 if getattr(next((phim.nv[q] for q in [xe_cua.get(o.name)] if q is not None), None), 'la_nguoi', False): L.M = X.vl_dien_vien(L.M)
                 L = [L, None]
                 if k: da_ghi[k] = L

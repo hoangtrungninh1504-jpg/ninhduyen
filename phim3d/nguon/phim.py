@@ -888,6 +888,7 @@ class Phim(_AmThanh, mq.MayQuay, hieu_ung.CuaPhim, thoi_tiet.CuaPhim):
         s._xong = True; s.khop_loi(); s._truoc_khi_chay()
         for n in s.nv:
             if isinstance(getattr(n, 'ke', None), list) and n.ke: n._cho, n._kq = (None,), None      # xe đã chốt đường chạy: tìm lại lối đi tránh xe
+        __import__('cua_xe').nhip(s)      # cửa mở, đóng theo lúc người đã chốt đường
         # chốt tốc độ, dốc nhảy trước, để máy quay theo đúng xe
         if not s.may: s.dao_dien() if s.nv else s.may_dung(s.ven_duong(10, 2, 2), s.ven_duong(40, 0, 1))
         if s.ct or s._tk: s._chuan_ke()
