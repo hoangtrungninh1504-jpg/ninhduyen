@@ -659,11 +659,11 @@ GON = dict(ao='ao_thun', quan='jean', giay='the_thao', mau_ao='#e4572e', mau_ao2
 NAN = [0, 45, 90, 135, 180, -135, -90, -45]      # góc của tám nan váy quanh hông, độ: 0 là phía trước, dương là bên trái (+x)
 
 def nan_vay(m, b, w, z1):
-    """Khung váy: tám nan quanh hông, váy quá gối có thêm tầng dưới gối. Trả về phần của từng nan cho mỗi đỉnh; góc nan do xoay_vay tính theo đùi lúc diễn."""
-    u = m.u; x, y, z = w.T; l = buoc(m.zh+.085*u, m.zh-.045*u, z+.75*np.clip(y, 0, .11*u)); dai_ = z1 < m.zg-.1*u; k = buoc(m.zg+.05*u, m.zg-.13*u, z)*dai_; g = np.degrees(np.arctan2(x, -(y-.006*u))) % 360/45; i0 = np.floor(g).astype(int) % 8; t = g-np.floor(g); t = t*t*(3-2*t); P = {}
+    """Khung váy: tám nan quanh hông, mỗi nan hai đoạn: váy dài gập ở gối, váy ngắn gập ở giữa đùi. Trả về phần của từng nan cho mỗi đỉnh; góc nan do xoay_vay tính theo đùi lúc diễn."""
+    u = m.u; x, y, z = w.T; l = buoc(m.zh+.085*u, m.zh-.045*u, z+.75*np.clip(y, 0, .11*u)); dai_ = z1 < m.zg-.1*u; zk = m.zg if dai_ else m.zh-.42*(m.zh-z1); k = buoc(m.zg+.05*u, m.zg-.13*u, z) if dai_ else buoc(zk+.055*u, zk-.055*u, z); co2 = 'vay_0_2' not in b.phu or dai_; k = k*co2; g = np.degrees(np.arctan2(x, -(y-.006*u))) % 360/45; i0 = np.floor(g).astype(int) % 8; t = g-np.floor(g); t = t*t*(3-2*t); P = {}
     for i, a in enumerate(NAN):
         s = (a > 0)-(a < 0) if abs(a) != 180 else 0; q = l*((i0 == i)*(1-t)+((i0+1) % 8 == i)*t); b.khop_phu(f'vay_{i}_1', (s*m.xh, 0, m.zh), 'hong'); P[f'vay_{i}_1'] = q*(1-k)
-        if dai_: b.khop_phu(f'vay_{i}_2', (s*m.xh, -.01*u, m.zg), f'vay_{i}_1'); P[f'vay_{i}_2'] = q*k
+        if co2: b.khop_phu(f'vay_{i}_2', (s*m.xh, -.01*u if dai_ else .0, zk), f'vay_{i}_1'); P[f'vay_{i}_2'] = q*k      # lớp váy phủ ngắn bên ngoài đầm dài thì dùng chung nan của đầm
     return P
 
 def xoay_vay(khop, G, P, ten):
@@ -679,14 +679,18 @@ def xoay_vay(khop, G, P, ten):
     ngang = np.arccos(np.clip((chuan_(d['T']*A((1, 1, .25)))*chuan_(d['P']*A((1, 1, .25)))).sum(-1), -1, 1)); nang = np.minimum(goc['T'], goc['P']); chung = (buoc(.35, 1.1, ngang)*buoc(.5, 1.1, nang))[..., None]      # hai đùi cùng nâng mà dạng ra: vải chùng xuống giữa hai gối như tấm rèm
     hai = (buoc(.6, 1.2, nang)*buoc(2.3, 1.8, nang))[..., None]      # cả hai đùi cùng nâng (ngồi): vải nằm xuống đùi, mép không vểnh
     def bot(h, h0, k): o = np.arccos(np.clip((h*h0).sum(-1, keepdims=True), -.999, 1)); q = np.maximum(np.sin(o), 1e-3); return np.where(o < .02, h, chuan_(np.sin((1-k)*o)/q*h+np.sin(k*o)/q*h0))      # hạ bớt về phía buông thẳng
+    g = ve(np.broadcast_to(A((0, 0, -1.)), P['hang_T'].shape)); ngan = khop['vay_0_2'][2] > khop['goi_T'][2]+.02; xoe = .08 if ngan else .24      # g: phương rơi; xoe: độ loe của váy, chân nằm ngang thì vải xẹp bớt chừng này
+    def xep(h, M, a):      # vải phía trên chân rơi sát xuống chân, phía dưới bị sàn hoặc ghế ép lại; hai bên vẫn xoè
+        o = np.einsum('...ij,j->...i', M, A((sin(rad(a)), -cos(rad(a)), 0.))); q = (o*g).sum(-1, keepdims=True); return chuan_(h-np.tan(xoe*np.where(q < 0, -q, .7*q))*o)
     for i, a in enumerate(NAN):
         if f'vay_{i}_1' not in ten: continue
         if a in (0, 180):      # nan giữa theo chân đưa xa hơn về phía nó, chân kia kéo lại một phần
             s = 1 if a == 0 else -1; wT = 1/(1+np.exp(np.clip(-4.5*s*(goc['T']-goc['P']), -30, 30)))[..., None]; h, h0 = chuan_(wT*d['T']+(1-wT)*d['P']), chuan_(d0['T']+d0['P']); e, e0 = chuan_(wT*c['T']+(1-wT)*c['P']), chuan_(c0['T']+c0['P'])
-            h = bot(h, h0, np.maximum(chung*.52, .20*hai) if a == 0 else np.maximum(chung*.45, .25*hai))
+            h = bot(h, h0, np.maximum(chung*(.20 if ngan else .52), .10*hai) if a == 0 else np.maximum(chung*.45, .25*hai))
         else: t = 'T' if a > 0 else 'P'; h, h0, e, e0 = d[t], d0[t], c[t], c0[t]; h = bot(h, h0, .05*hai if abs(a) == 45 else .15*(buoc(.8, 1.6, goc[t])*buoc(2.3, 1.8, goc[t]))[..., None] if abs(a) == 135 else 0*hai)
-        ra[f'vay_{i}_1'] = G@gap(h0, h)
-        if f'vay_{i}_2' in ten: ra[f'vay_{i}_2'] = G@gap(e0, e)
+        M = gap(h0, h); h2 = xep(h, M, a); M = xoay(h, h2)@M; ra[f'vay_{i}_1'] = G@M
+        if ngan: e = bot(h2, chuan_(g-.55*chuan_(h2-(h2*g).sum(-1, keepdims=True)*g)), {0: 1.}.get(a, 0)*chung); ra[f'vay_{i}_2'] = G@xoay(h2, e)@M      # đoạn ngoài buông xuống
+        else: N_ = gap(e0, e); ra[f'vay_{i}_2'] = G@xoay(e, xep(e, N_, a))@N_
     return ra
 
 def dung_do(b, ct, da):

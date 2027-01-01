@@ -155,7 +155,10 @@ test('thêm lại đúng món đã có thì báo, bấm Vẫn thêm mới thêm'
 test('tên không dấu vẫn nhận ra khi kể có dấu', async () => {
   const k = khoMoi(), them = async (t) => (await nhap(k, t, GLB())).mon[0], xe = await them('Xe_nuoc_mia.glb'), cho = await them('cho.glb'), dua = await them('Cây dừa.glb'), co = (prompt) => Object.keys(docYeuCau({ ...YC, prompt }).yc.tai_nguyen ?? {}).sort();
   for (const s of ['Bên đường có xe nước mía', 'có Xe Nước Mía ở đó', 'xe nuoc mia']) assert.deepEqual(co(s), [xe], s);
-  assert.deepEqual(co('Cho hổ chạy, chó sủa'), [cho]); assert.deepEqual(co('Chó sủa cho vui'), []); assert.deepEqual(co('có “chó” và Chó'), [cho]); assert.deepEqual(co('cay dua'), []); assert.deepEqual(co('Đêm 𝒳 cây dừa'), [dua]);
+  assert.deepEqual(co('Cho hổ chạy, chó sủa'), [cho]); assert.deepEqual(co('Chó sủa cho vui'), []); assert.deepEqual(co('có “chó” và Chó'), [cho]); assert.deepEqual(co('cay dua'), [dua]); assert.deepEqual(co('Đêm 𝒳 cây dừa'), [dua]);
+  assert.deepEqual(co('cây dứa to'), []); assert.deepEqual(co('Hổ mệt quá nên ngồi nghỉ dưới cay dua'), [], 'người gõ có dấu thì chữ không dấu không phải gõ tắt');
+  const dua2 = await them('Cây dứa.glb'); assert.deepEqual(co('ho ngoi duoi cay dua'), [], 'bỏ dấu thì trùng tên món khác: không đoán'); assert.deepEqual(co('hổ ngồi dưới cây dứa'), [dua2]);
+  const ghe = await them('Ghế.glb'); assert.deepEqual(co('ho ngoi len ghe'), []); assert.deepEqual(co('Hổ ngồi lên “ghế”'), [ghe]);
 });
 
 test('tắt app khi đang đọc mô hình: dừng việc và dọn tệp tạm', async () => {

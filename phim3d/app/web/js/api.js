@@ -97,6 +97,7 @@ class Api {
   uPhim(v) { return `/api/viec/${v.id}/phim?l=${v.phim_luc ?? v.xong_luc ?? 0}`; }
   uTai(v, gi = 'tai') { return `/api/viec/${v.id}/${gi}`; }        // tai | tai-bia | srt
   uCu(v, i, luc = 0) { return `/api/viec/${v.id}/cu/${String(i + 1).padStart(2, '0')}?l=${luc}`; }
+  uXemNay(v) { return `/api/viec/${v.id}/xem-nay?l=${v.xem_nay?.luc ?? 0}`; }   // ảnh Claude đang soi
   uKhungNay(v) { return `/api/viec/${v.id}/khung-nay?k=${v.khung ?? 0}`; }
   uAm(x) { return x.tieng ?? `/am/${x.ma}.wav?l=${x.luc ?? 0}`; }
   uAnhThu(k) { return `/anh-thu/${k}.png`; }

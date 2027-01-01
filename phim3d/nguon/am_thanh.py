@@ -10,11 +10,11 @@
 
 Công thức thiếu trường hoặc có giá trị lạ thì lấy mặc định hay kéo về trong khoảng; công thức không dùng được thì ném ValueError tiếng Việt.
 Môi trường và nhạc `ket = lap` được dựng thành vòng tròn: mẫu cuối nối liền mẫu đầu, phát lặp lại là liền tiếng."""
-import sys, os, json, struct, zlib
+import sys, os, json, math, struct, zlib
 import numpy as np
 from math import pi
 from functools import lru_cache
-from scipy.signal import butter, sosfilt, lfilter, oaconvolve
+from scipy.signal import butter, sosfilt, lfilter, oaconvolve, resample_poly
 from scipy.ndimage import minimum_filter1d, uniform_filter1d
 from scipy.fft import rfft, irfft, rfftfreq, next_fast_len
 
@@ -1093,6 +1093,8 @@ VANG_BE = {'giai': .28, 'hoa': .22, 'tram': .04, 'nen': .4, 'trong': .12}
 
 
 def nhac(g, hz, ct=None):
+    if g['khong_khi'].startswith('nhi_'):      # nhạc phim thiếu nhi có bộ dựng riêng, luôn dựng ở 48 kHz
+        import nhac_phim; a = nhac_phim.mot_bai(g); q = math.gcd(hz, 48000); return a if hz == 48000 else resample_poly(a, hz//q, 48000//q, axis=0).astype(F4)
     b = soan({'loai': 'nhac', 'gia_tri': g}); n = int(round(b['dai']*hz)); lap = b['lap']; k = Bo(hz, 'trong'); be = {}
     buf = lambda x: be.setdefault(x, np.zeros((n, 2), F4))
     for t, d, m, to, ten, nc in b['not']:

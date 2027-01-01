@@ -165,6 +165,8 @@ const coDau = (s) => boDau(s) + (s.normalize('NFD').match(/\p{M}|đ/giu) ?? []).
 const tachTieng = (s) => [...s.matchAll(/[\p{L}\p{M}\p{N}]+/gu)].map((m) => { const k = boDau(m[0]), d = coDau(m[0]); return { chu: m[0], k, d, tron: k === d, a: m.index, b: m.index + m[0].length }; });
 /** Hai tiếng đều có dấu mà khác dấu thì là hai chữ khác nhau: "mưa" không phải "mùa". */
 const giong = (x, y) => x.d === y.d || (x.k === y.k && (x.tron || y.tron));
+/** Người này gõ có dấu: từ ba phần mười số tiếng trở lên mang dấu. Khi đó một chữ không dấu là viết đúng như vậy ("ngồi coi xe cộ"), không phải gõ tắt của "còi xe". */
+const goCoDau = (T) => T.filter((t) => !t.tron).length >= Math.max(1, T.length * .3);
 /** Chữ trong lời kể có phải đúng tên đó không, tính cả khi gõ không dấu. */
 const cungTen = (chu, ten) => { const a = tachTieng(chu), b = tachTieng(ten); return a.length === b.length && a.every((x, i) => giong(x, b[i])); };
 const CHI_AM = 'am|tieng|nhac|bai|hat|tep|file|giong|thanh', CHI_AM_CO_DAU = /^(?:tiếng|tieng|âm|am|thanh|nhạc|nhac|bài|bai|hát|hat|tệp|tep|file|giọng|giong)$/iu, LAY = /^(?:lay|dung|them|mo|bat|phat|chon|chen|ghep)$/, NOI = /^(?:và|va|với|cùng|cung|hoặc|hoac|rồi|roi|cả|lẫn)$/iu;
@@ -172,7 +174,7 @@ const DUOI_AM = /^\.(?:mp[234]|mpga|m4[abrv]|wave?|w64|flac|og[ga]|opus|aac|aiff
 
 /** { dung: âm chắc chắn được gọi, gan: âm tên gần giống khi lời kể nói "trong kho" mà không khớp, thieu: những chữ không khớp âm nào }. */
 export function amGoiTen(s) {
-  const ke = String(s).normalize('NFC'), T = tachTieng(ke), chiem = new Uint8Array(T.length), dung = new Map(), giua = (i) => ke.slice(i > 0 ? T[i - 1].b : 0, i < T.length ? T[i].a : ke.length);
+  const ke = String(s).normalize('NFC'), T = tachTieng(ke), dauDu = goCoDau(T), giongKe = (y, t) => y.d === t.d || (y.k === t.k && (y.tep || (t.tron && !dauDu))), chiem = new Uint8Array(T.length), dung = new Map(), giua = (i) => ke.slice(i > 0 ? T[i - 1].b : 0, i < T.length ? T[i].a : ke.length);
   // Ranh giới câu: chấm, hỏi, than có dấu cách theo sau, hoặc xuống dòng. Dấu chấm trong "kèn.mp3" không tính.
   const cau = []; for (let i = 0, c = 0; i < T.length; i++) { if (i && /[.!?…](?:["”'’\s]|$)|\n/.test(giua(i))) c++; cau.push(c); }
   // Vùng "lấy ... trong kho": từ động từ gần nhất tới chữ kho, và danh sách ngay sau đó ("trong kho: mưa, gió").
@@ -187,15 +189,16 @@ export function amGoiTen(s) {
     if (cuoi > dau) khuc.push([dau, cuoi]);
   });
   // Mỗi tên có thêm vài cách gọi: bỏ chữ "Tiếng", "Nhạc" ở đầu; bỏ phần trong ngoặc và số ở cuối. Gọi tắt thì phải rõ hơn mới nhận.
+  // tep: cả tên không có dấu nào (tên tệp tải về) thì mới coi là viết thiếu dấu; "Ve" trong "Ve kêu" là viết đúng, không phải "về".
   const goi = [...AM.values()].flatMap((c) => {
-    const w = tachTieng(c.ten), ra = [{ c, w, tat: 0 }], k = w.map((x) => x.k);
+    const tep = tachTieng(c.ten).every((x) => x.tron), gan = (s) => tachTieng(s).map((x) => ({ ...x, tep })), w = gan(c.ten), ra = [{ c, w, tat: 0 }], k = w.map((x) => x.k);
     for (const n of [2, 1]) if (w.length > n && DAU_AM.test(k.slice(0, n).join(' '))) { ra.push({ c, w: w.slice(n), tat: 1 }); break; }
-    const g = tachTieng(c.ten.replace(/[([{].*?[)\]}]/g, ' ')); while (g.length > 1 && /^(?:v?\d+|final|copy|ban|moi)$/.test(g.at(-1).k)) g.pop();
+    const g = gan(c.ten.replace(/[([{].*?[)\]}]/g, ' ')); while (g.length > 1 && /^(?:v?\d+|final|copy|ban|moi)$/.test(g.at(-1).k)) g.pop();
     if (g.length > 1 && g.length < w.length) ra.push({ c, w: g, tat: 2 });
     return ra;
   }).filter((x) => x.w.length).sort((x, y) => y.w.length - x.w.length || x.tat - y.tat || y.c.ten.length - x.c.ten.length);
   const ranh = (i, n) => { for (let j = i + 1; j < i + n; j++) if (!/^[\s_.\-–()[\]{},&+'’]*$/.test(giua(j)) || cau[j] !== cau[i]) return false; return true; };
-  const khop = (x, i, so = giong) => i + x.w.length <= T.length && x.w.every((y, j) => so(y, T[i + j])) && ranh(i, x.w.length), y_het = (x, y) => x.d === y.d;
+  const khop = (x, i, so = giongKe) => i + x.w.length <= T.length && x.w.every((y, j) => so(y, T[i + j])) && ranh(i, x.w.length), y_het = (x, y) => x.d === y.d;
   const roRang = (x, i) => {
     const n = x.w.length, so = x.w.every((y) => /^\d+$/.test(y.k)), truoc = giua(i), sau = giua(i + n), lien = /^[\s:"“”'‘(]*$/.test(truoc) && i > 0 ? T[i - 1] : null;
     if (DUOI_AM.test(ke.slice(T[i + n - 1].b)) || (MO_NGOAC.test(truoc) && DONG_NGOAC.test(sau))) return true;
@@ -210,7 +213,7 @@ export function amGoiTen(s) {
   const trong = (x, i) => { for (let j = i; j < i + x.w.length; j++) if (chiem[j]) return false; return true; };
   // Tên dài xét trước, để "mưa rừng" không thành "Mưa"; cùng cỡ thì tên đúng cả dấu được ưu tiên.
   const nhom = new Map(); for (const x of goi) { const k = `${x.w.length} ${x.tat}`; (nhom.get(k) ?? nhom.set(k, []).get(k)).push(x); }
-  for (const ds of nhom.values()) for (const so of [y_het, giong]) for (const x of ds) if (!(x.tat && dung.has(x.c.ma))) for (let i = 0; i < T.length; i++) if (khop(x, i, so) && trong(x, i) && roRang(x, i)) nhan(x, i);
+  for (const ds of nhom.values()) for (const so of [y_het, giongKe]) for (const x of ds) if (!(x.tat && dung.has(x.c.ma))) for (let i = 0; i < T.length; i++) if (khop(x, i, so) && trong(x, i) && roRang(x, i)) nhan(x, i);
   // Kể một loạt "tiếng mưa, sấm và gió": sau một âm đã nhận, tên nối bằng dấu phẩy, "và", "với" cũng được nhận nếu nó đứng trọn một mục.
   const TEN_NV = new Set([...Object.values(THU), ...Object.values(XE), ...RIENG.values()].flatMap((c) => tachTieng(c.ten).map((t) => t.d)));
   for (let doi = true; doi;) {
@@ -262,13 +265,15 @@ export function docAm(d, ke, cu) {
 const boDauDai = (s) => s.replace(/[^\u0000-\u007f]/g, (c) => { const x = c.normalize('NFD').replace(/\p{M}/gu, '').replace('đ', 'd').replace('Đ', 'D'); return x.length === 1 ? x : c; });
 /** Đồ vật, hình ảnh được gọi tên. Tên một tiếng viết thường (cây, ghế) dễ trùng từ thường nên phải viết hoa hoặc trong ngoặc kép.
  *  Tên không dấu (lấy từ tên tệp tải về: "Xe nuoc mia") khớp cả khi người dùng viết có dấu; tên một tiếng thì chữ hoa đầu câu không tính, vì "Cho" khác "Chó".
+ *  Tên từ hai tiếng trở lên thì lời kể gõ không dấu cũng nhận, trừ khi bỏ dấu rồi trùng tên món khác (Cây dừa, Cây dứa) hoặc người đó vẫn gõ có dấu.
  *  Tên dài xét trước, để "Ghế đá" không kéo theo cả "Ghế". */
 export function tnNhacTen(s) {
-  let ke = String(s).normalize('NFC');
+  let ke = String(s).normalize('NFC'); const dauDu = goCoDau(tachTieng(ke)), dem = new Map(); for (const c of [...RIENG.values(), ...TN.values()]) { const k = boDau(tenGoi(c.ten)); dem.set(k, (dem.get(k) ?? 0) + 1); }
   return [...TN.values()].filter((c) => !c.san).sort((a, b) => b.ten.length - a.ten.length).filter((c) => { // động tác có sẵn tên là từ thường (vẫy, ngồi): chỉ tính khi tự tay chọn
-    const ten = tenGoi(c.ten), khongDau = boDauDai(ten) === ten, mau = new RegExp(`(?<![\\p{L}\\p{N}_])${mauTen(ten)}(?![\\p{L}\\p{N}_])`, 'giu'), mot = !/\s/.test(ten); let co = false;
-    for (const { 0: m, index: i } of [...(khongDau ? boDauDai(ke) : ke).matchAll(mau)]) {
+    const ten = tenGoi(c.ten), khongDau = boDauDai(ten) === ten, mot = !/\s/.test(ten), tat = !mot && !dauDu && dem.get(boDau(ten)) === 1, mau = new RegExp(`(?<![\\p{L}\\p{N}_])${mauTen(tat ? boDauDai(ten) : ten)}(?![\\p{L}\\p{N}_])`, 'giu'); let co = false;
+    for (const { 0: m, index: i } of [...(khongDau || tat ? boDauDai(ke) : ke).matchAll(mau)]) {
       const that = ke.slice(i, i + m.length), truoc = ke.slice(0, i), ngoac = /["“'‘]$/.test(truoc), hoa = !/^\p{Ll}/u.test(that), khacDau = tenGoi(that).toLowerCase() !== ten.toLowerCase();
+      if (tat && !cungTen(that, ten)) continue;
       if (mot && !ngoac && !(hoa && !(khacDau && /(^|[.!?…:\n])\s*$/.test(truoc)))) continue;
       co = true; ke = truoc + '\u0000'.repeat(m.length) + ke.slice(i + m.length);
     }
@@ -404,8 +409,27 @@ const tiengCua = (tu) => { // giống _tieng_cua trong nguon/phim.py
 };
 export const giayNoi = (s) => { const t = String(s ?? '').split(/\s+/).filter(Boolean).flatMap(tiengCua); return t.length ? t.filter((x) => /[\p{L}\p{N}]/u.test(x)).length / 4.6 + t.filter((x) => /[,.!?…:;]$/.test(x)).length * .28 + .1 : 0; };
 
-/** Lời nhắc gửi Claude qua stdin. */
-export function loiNhac(v, { loi } = {}) {
+/** Ai được kể thì phải có mặt: dùng chung cho phim ngắn và dàn ý phim dài. */
+export const DU_NGUOI = `Đủ người được kể: trước khi viết, kê ra từng người, từng con vật, từng chiếc xe mà câu chuyện nhắc tới, kèm số lượng, rồi tìm mã cho từng thứ. Tất cả phải có trong phim, đúng loài, đúng số: "hổ và gấu đuổi 3 chiếc xe" là một hổ, một gấu và ba xe khác nhau. Không gộp, không bớt cho gọn, không coi là đủ khi mới nhắc bằng lời. Một cảnh bày được tới 6 xe (tính cả thú lái xe) và 8 diễn viên; kể nhiều hơn mới được bớt. Ai không cần ở mọi cú thì cho vào vài cú, nhưng mỗi người phải được nhìn rõ ít nhất một lần. Chuyện không nói có những ai, bao nhiêu thì 1 đến 3 nhân vật là đẹp.`;
+/* ── Thứ người dùng kể có sẵn trong kho không ──
+   Claude đôi khi bớt người, bớt xe rồi ghi là app chưa có. App tự dò lại tên để không báo sai và để nhờ Claude thêm cho đủ. */
+const SO_DEM = { một: 1, hai: 2, ba: 3, bốn: 4, năm: 5, sáu: 6, bảy: 7, tám: 8, chín: 9, mười: 10 }, LOAI_TU = /^(?:con|chiếc|cái|chú|bạn|em|nàng|chàng|đứa|người|vài|mấy|những|các|cả|đàn|đôi|cặp|nhân|vật)$/, BO_NGHIA = /^(?:to|nhỏ|lớn|bé|béo|mập|già|trẻ|hung|dữ|đẹp|xinh|dễ|thương|khác|nữa|kia|đó|này|đang|chạy|đi|lái)$/;
+const CHUNG = /^(?:xe|xe hơi|ô tô|xe ô tô|xe cộ|xe cơ giới|người|người lớn|trẻ em|em bé|bé gái|bé trai|ông|bà|cô giáo|robot|rô bốt|quái vật|chim|cá)$/;
+const KIEU_XE = ['xe buýt', 'xe khách', 'xe ben', 'xe tải', 'xe cứu hỏa', 'xe cứu hộ', 'xe chữa cháy', 'xe thể thao', 'xe đua', 'xe lam', 'xe máy', 'xe đạp', 'xe cảnh sát', 'xe cứu thương', 'xe cấp cứu', 'máy xúc', 'xe cẩu', 'tàu hỏa', 'xe lửa', 'tàu lửa', 'máy bay', 'thuyền', 'tàu thuyền'];
+/** { co: kho có thứ này, so: số lượng được kể hoặc null }. Chỉ nhận khi chắc: "gấu" là có, "gấu bắc cực" là chưa có. */
+export function coTrongKho(goc) {
+  const w = String(goc).normalize('NFC').toLowerCase().match(/[\p{L}\p{N}]+/gu) ?? []; let so = null, i = 0;
+  for (; i < w.length; i++) { const n = /^\d+$/.test(w[i]) ? +w[i] : SO_DEM[w[i]]; if (n !== undefined && so === null && i < w.length - 1) so = n; else if (!(LOAI_TU.test(w[i]) && i < w.length - 1)) break; }
+  const con = w.slice(i); if (con.join(' ') === 'chó sói') con.shift(); while (con.length > 1 && BO_NGHIA.test(con.at(-1))) con.pop(); const ten = con.join(' '); if (!ten) return { co: false, so };
+  if (CHUNG.test(ten) || KIEU_XE.includes(ten)) return { co: true, so };
+  const ds = [...Object.values(THU), ...Object.values(XE), ...[...MAU.values(), ...RIENG.values()].filter((c) => c.nhom === 'nhan_vat')].map((c) => (c.ten.normalize('NFC').toLowerCase().match(/[\p{L}\p{N}]+/gu) ?? []));
+  return { co: ds.some((t) => { const k = t.length > con.length && /^(?:bé|bạn|chim|con|cá)$/.test(t[0]) && con[0] !== t[0] ? t.slice(1) : t; return con.every((x, j) => x === k[j]); }), so };
+}
+/** Nhiều nhất bao nhiêu xe (kể cả thú lái xe) trong một cảnh Claude tự bày; đã dựng thử 6 xe trên phố. */
+export const XE_MOT_CANH = 6;
+
+/** Lời nhắc gửi Claude qua stdin. thieu: [{ goc, dung }] những thứ kho có mà bản vừa viết còn thiếu. */
+export function loiNhac(v, { loi, thieu } = {}) {
   const nv = v.nhan_vat.map((n) => n.cuoi ? `- ${tenCua(n.cuoi, v)} ngồi trên ${tenCua(n.ten, v)}: p.them(('${n.cuoi}', '${n.ten}'), ...)` : `- ${tenCua(n.ten, v)}: ${laDV(n.ten, v) ? `p.dien_vien('${n.ten}', ...), diễn viên có tay chân, đọc app/DIEN_VIEN.md` : `p.them('${n.ten}', ...)`}`);
   const thoai = v.loi_thoai.map((t, i) => `${i + 1}. ${t.ai ? tenCua(t.ai, v) : 'Nhân vật phù hợp'}: ${t.loi ? `"${t.loi}"` : '(chỉ có tiếng)'}${t.tep ? ` [có giọng thu sẵn, dùng noi_theo_tieng(t, '${t.tep}')]` : ''}`);
   const canNoi = v.loi_thoai.reduce((n, t) => n + (t.tep ? 0 : giayNoi(t.loi)), 0), doanSua = v.den || /^Chỉ sửa cú máy số/.test(v.yeu_cau ?? '');
@@ -430,7 +454,8 @@ ${nhacQuay(v)}
 Bối cảnh: ${v.boi_canh === 'tu_chon' ? `bạn tự chọn ${nen.join(' hoặc ')} cho hợp câu chuyện${bcRieng.length ? `; nhưng nếu câu chuyện diễn ra ở ${bcRieng.map((c) => `"${c.ten}" thì bắt buộc dùng '${c.ma}'`).join(', ở ')}` : ''}. Câu chuyện đi qua nhiều nơi thì làm nhiều đoạn (mục 7), mỗi nơi một Doan` : v.boi_canh_them?.length ? `phim đi qua đúng các nơi sau theo thứ tự, mỗi nơi một Doan (mục 7): ${[v.boi_canh, ...v.boi_canh_them].map(tenBc).join(', rồi ')}` : `${tenBc(v.boi_canh)}; chỉ thêm nơi khác khi câu chuyện nói rõ là sang nơi đó`}${anBc.length ? `
 Bối cảnh người dùng đã ẩn, không tự chọn dù tài liệu có ghi, chỉ dùng khi câu chuyện gọi đích danh hoặc cảnh hiện tại đã có: ${anBc.map((m) => `'${m}' (${BOI_CANH[m] ?? tenCua(m)})`).join(', ')}` : ''}
 Chuyển cảnh: ${(CHUYEN_CANH[v.chuyen_canh] ?? CHUYEN_CANH.tu_chon).nhac}. Người dùng tả cách chuyển trong câu chuyện thì theo lời họ: "mờ dần", "chuyển cảnh mờ" là 'hoa'; "tối dần", "màn hình đen" là 'den'; "sang phố", "về rừng" là thêm một Doan ở nơi đó; "một lúc sau", "hôm sau", "cuối cùng cũng tới nơi" là một Doan mới, kể cả cùng bối cảnh; "lia máy" là 'lia'; "vòng tròn khép lại" là 'tron'
-Nhân vật: ${nv.length ? `đúng những nhân vật sau\n${nv.join('\n')}` : `bạn tự chọn từ kho, từ 1 đến ${Math.max(3, nvRieng.length)} nhân vật${nvRieng.length ? '. Món riêng bên dưới được câu chuyện gọi đích danh thì bắt buộc dùng đúng mã của nó, không thay bằng nhân vật có sẵn' : ''}. Câu chuyện có người, con vật đứng trên chân mình, robot, đồ vật biết đi, hay cần đi bộ, nhảy múa, hát, ôm, bắt tay, cầm đồ thì đọc app/DIEN_VIEN.md rồi dùng p.dien_vien; nhóm nhảy được tới 8 diễn viên`}${an.length ? `
+Nhân vật: ${nv.length ? v.cha ? `đúng những nhân vật sau\n${nv.join('\n')}` : `người dùng chọn sẵn những nhân vật sau, bắt buộc có mặt\n${nv.join('\n')}\nCâu chuyện còn kể ai khác, con gì khác, xe nào khác thì thêm vào cho đủ từ kho; danh sách trên không phải là lý do để bỏ họ` : `bạn tự chọn từ kho${nvRieng.length ? '. Món riêng bên dưới được câu chuyện gọi đích danh thì bắt buộc dùng đúng mã của nó, không thay bằng nhân vật có sẵn' : ''}. Câu chuyện có người, con vật đứng trên chân mình, robot, đồ vật biết đi, hay cần đi bộ, nhảy múa, hát, ôm, bắt tay, cầm đồ thì đọc app/DIEN_VIEN.md rồi dùng p.dien_vien; nhóm nhảy được tới 8 diễn viên`}
+${DU_NGUOI}${an.length ? `
 Nhân vật người dùng đã ẩn, không tự chọn, chỉ dùng khi câu chuyện gọi đích danh hoặc cảnh hiện tại đã có: ${an.map((m) => `'${m}' (${tenCua(m)})`).join(', ')}` : ''}
 Hiệu ứng: người dùng chọn mức "${(HIEU_UNG[v.hieu_ung] ?? HIEU_UNG.vua).ten}" (${(HIEU_UNG[v.hieu_ung] ?? HIEU_UNG.vua).ta})
 Lời thoại: ${thoai.length ? `giữ nguyên từng chữ\n${thoai.join('\n')}${canNoi > v.dai - .5 ? `\nLời thoại này cần khoảng ${Math.ceil(canNoi)} giây mà cảnh chỉ dài ${v.dai} giây. Làm lần lượt tới khi vừa: câu đầu nói ngay trong nửa giây đầu, các câu nối sát nhau; tăng toc của noi() tới 5.5; vẫn thừa thì bỏ trọn câu ít cần nhất cho câu chuyện, không cắt giữa câu, rồi nói rõ trong câu trả lời đã bỏ câu nào và cần bao nhiêu giây để đủ` : ''}` : 'người dùng không nhập riêng, theo câu chuyện bên dưới'}${mon.length ? `
@@ -454,8 +479,14 @@ App vừa chạy ${tep} và gặp lỗi sau. Sửa tệp cho chạy được, r�
 <loi>
 ${loi.slice(0, 1500)}
 </loi>
+` : ''}${thieu?.length ? `
+Bản vừa viết còn thiếu thứ người dùng kể đích danh mà kho CÓ SẴN. Sửa ${tep}: thêm vào cho đủ đúng loài, đúng số lượng, cho họ có việc trong câu chuyện và được máy quay nhìn rõ ít nhất một lần; giữ những gì đang hay. Rồi xem thử lại:
+<con_thieu>
+${thieu.map((t) => `- ${t.goc}${t.dung ? ` (bản vừa viết chỉ có: ${t.dung})` : ' (bản vừa viết đã bỏ)'}`).join('\n')}
+</con_thieu>
 ` : ''}
 Không cần liệt kê thư mục hay đọc mã của app.
 Xong thì trả lời người dùng bằng tiếng Việt, tối đa 4 câu, không nói về mã nguồn, ảnh xem thử hay cảnh báo: cảnh diễn ra thế nào, và nếu có điều gì phải đổi so với yêu cầu thì nói rõ. Con vật, đồ vật hay người nào trong câu chuyện mà app không có nên phải thay hoặc bỏ thì phải nói tên: app chưa có con gì, đã dùng con gì thay.
-Sau câu trả lời, mỗi thứ như vậy ghi thêm một dòng riêng đúng khuôn \`THAY: thứ trong lời kể => thứ đã dùng\`, bỏ hẳn thì \`THAY: thứ trong lời kể => bỏ\`. App đọc các dòng này để báo cho người dùng, nên cả tên lẫn thứ thay viết bằng chữ dễ hiểu, không viết mã. Ví dụ: \`THAY: thú mỏ vịt => vịt vàng\`. Chỉ ghi khi hình dáng trong phim khác thứ người dùng kể: có đúng con đó trong kho dù mang tên riêng khác thì không phải là thay. Không thay gì thì không ghi dòng nào.${v.da_thay?.length ? `\nBản trước đang thay: ${v.da_thay.map((t) => `${t.goc} => ${t.dung || 'bỏ'}`).join('; ')}. Thứ nào bản này vẫn thay thì ghi lại.` : ''}`;
+Sau câu trả lời, mỗi thứ như vậy ghi thêm một dòng riêng đúng khuôn \`THAY: thứ trong lời kể => thứ đã dùng\`, bỏ hẳn thì \`THAY: thứ trong lời kể => bỏ\`. App đọc các dòng này để báo cho người dùng, nên cả tên lẫn thứ thay viết bằng chữ dễ hiểu, không viết mã. Ví dụ: \`THAY: thú mỏ vịt => vịt vàng\`. Chỉ ghi khi hình dáng trong phim khác thứ người dùng kể: có đúng con đó trong kho dù mang tên riêng khác thì không phải là thay. Không thay gì thì không ghi dòng nào.
+Thứ app CÓ mà bạn phải bớt (không đủ số, hoặc bỏ hẳn) thì không được ghi là THAY, không được nói app chưa có. Chỉ bớt khi vượt giới hạn ở mục Nhân vật, và ghi một dòng \`BOT: thứ trong lời kể => phim đang có gì | lý do ngắn, dễ hiểu\`. Ví dụ: \`BOT: 20 chiếc xe => 6 chiếc xe | một cảnh chỉ đủ chỗ cho 6 xe\`.${v.da_thay?.length ? `\nBản trước đang thay: ${v.da_thay.map((t) => `${t.goc} => ${t.dung || 'bỏ'}`).join('; ')}. Thứ nào bản này vẫn thay thì ghi lại.` : ''}`;
 }

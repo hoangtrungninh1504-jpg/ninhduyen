@@ -69,6 +69,17 @@ def _tam_giu(C, cach):
     return cKDTree(A(giu))
 
 
+def ba_sung(s, c, than, V, T):
+    """Ba sừng của khủng long: hai sừng dài mọc trên mắt chĩa ra trước rồi vểnh lên, một sừng mũi ngắn trên sống mõm. Cả ba gắn vào nửa đầu trên nên há miệng không động tới."""
+    g = s.g; t = g['sung_to']; e, r = A(s.mat['c'], float), s.mat['r']; doi_mu = g['mu'] not in ('khong', 'no', 'hoa'); ds = []
+    def ong_(P, r0): n = (len(P)-1)*8+1; u = np.linspace(0, 1, n); return ong(P, r0*(1-u**1.5)**.85*(1+.05*np.sin(u*40)*buoc(.6, .3, u))+.010, 18)
+    a = .46+.12*doi_mu; d = A((sin(a), 0, cos(a))); q = cham(s.G, A((0, e[1]+r*.95, s.so_tam[2]))+4*d, -d)
+    if q is not None: o = ong_(q-d*.10+A([(0, 0, 0), (.07, -.12, .22), (.13, -.38, .48), (.15, -.66, .80)])*t, .150*sqrt(t)); ds += [o, guong(o)]
+    y = min(s.yf+.49*(e[1]-s.yf), e[1]-r-.08); q = cham(s.G, (0, y, 5), (0, 0, -1))
+    if q is not None: ds.append(ong_(q+A([(0, .02, -.07), (0, -.01, .10), (0, -.03, .27)])*A((1, 1, sqrt(t)*(1.7 if s.mui else 1))), .115*sqrt(t)))      # thú có mũi tròn nhô cao thì sừng dài hơn cho khỏi khuất
+    if ds: nhom(T('sung'), ds, [V('Sung', ma_mau(g['mau_sung']), .38, phu_bong=.35)], c, than)
+
+
 def sung_trau(s, c, than, V, T):
     """Sừng trâu: to gốc, vươn ngang ra sau rồi cong lên, chụm vào thành vành trăng, có ngấn."""
     g = s.g; t = g['sung_to']; a = .74; d = A((sin(a), 0, cos(a))); q = cham(s.G, A((0, -.52, s.so_tam[2]))+4*d, -d)-d*.14

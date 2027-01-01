@@ -9,7 +9,7 @@ import { doiTen } from './tien_trinh.mjs';
 import { docSuKien, giaiThichLoi, khongCoModel, maLoi, thamSoGoiY } from './claude.mjs';
 import { APP, PHIM3D, coNhanh, envClaude, envDung, pythonMoiTruong, timFfmpeg } from './moi_truong.mjs';
 import { MAU, nhacMau } from './mau_san.mjs';
-import { AM_SAN, AN, BOI_CANH, CANH_DAI, KIEU_QUAY, NHIEU_NHAT, SaiYeuCau, THU, XE, coHinh, laDV, laNhanVat, tenCua } from './kho.mjs';
+import { AM_SAN, AN, BOI_CANH, CANH_DAI, DU_NGUOI, KIEU_QUAY, XE_MOT_CANH, SaiYeuCau, THU, XE, coHinh, laDV, laNhanVat, tenCua } from './kho.mjs';
 import { caNhom } from './thu_vien.mjs';
 import { docBen, ghiBen } from './ben_vung.mjs';
 import { chacDan, chepTep, nhipNghi, noiTep } from './khong_dung.mjs';
@@ -66,7 +66,7 @@ function docChuong(x, v, i) {
   if (!viec) throw new SaiDanY(`${o} thiếu "viec".`);
   if (!noiCo(v).has(noi)) throw new SaiDanY(`${o}: "noi" phải là một trong ${[...noiCo(v).keys()].join(', ')}.`);
   const dien_vien = [...new Set([...tatNv.filter((m) => laDV(m.trim(), v)), ...(Array.isArray(x.dien_vien) ? x.dien_vien : [])].map((m) => gon(m, 40)).filter(Boolean))].slice(0, 8);
-  if ((!nv.length && !dien_vien.length) || nv.length > NHIEU_NHAT) throw new SaiDanY(`${o}: phải có người diễn: "nhan_vat" tối đa ${NHIEU_NHAT} mục, hoặc "dien_vien" tối đa 8 mục.`);
+  if ((!nv.length && !dien_vien.length) || nv.length > XE_MOT_CANH) throw new SaiDanY(`${o}: phải có người diễn: "nhan_vat" tối đa ${XE_MOT_CANH} mục, hoặc "dien_vien" tối đa 8 mục.`);
   const nhan_vat = nv.map((m) => {
     const [cuoi, ten] = m.includes('+') ? m.split('+').map((y) => y.trim()) : [null, m.trim()];
     if (!(laNhanVat(ten, v, 'xe') || (!cuoi && laNhanVat(ten, v, 'thu'))) || (cuoi && !laNhanVat(cuoi, v, 'thu'))) throw new SaiDanY(`${o}: không có nhân vật "${m}". Dùng đúng mã trong danh sách; thú cưỡi xe viết "mã thú+mã xe".`);
@@ -157,10 +157,11 @@ const CACH = (v) => `MÁY LÀM PHIM NÀY LÀM ĐƯỢC GÌ
 Phim hoạt hình 3D trên đường: có hai loại nhân vật. "nhan_vat" là thú lái xe và xe biết nói: chạy, dừng, phanh, vượt, rượt đuổi, nhảy dốc, đổi làn, quay sang nhìn nhau, nói chuyện, đủ nét mặt; không xuống xe đi bộ. "dien_vien" là người, thú, robot, đồ vật có tay chân: đi, chạy, nhảy múa, hát, ôm, bắt tay, cầm đồ, nói chuyện. Không vào trong nhà. Mỗi chương là một cảnh tại một nơi, một nhân vật có thể vắng mặt ở vài chương.
 
 MỖI CHƯƠNG LÀ MỘT KHỐI
-{"ten": tên ngắn, "dai": số giây chẵn từ ${NGAN} đến ${CANH_DAI}, nên 15 đến 28, "noi": mã nơi, "nhan_vat": [mã, tối đa ${NHIEU_NHAT}, để trống được nếu chỉ có diễn viên], "dien_vien": [mã, tối đa 8, để trống nếu không cần], "viec": 2 đến 5 câu kể đủ việc xảy ra theo thứ tự, ai làm gì, cảm xúc, lời thoại chính viết đúng từng chữ trong ngoặc kép, "ket": hình ảnh và tư thế cuối cùng của chương, "vao": cách nối từ chương trước sang chương này, "nhac": mã nhạc hoặc "", "thoai": [số câu thoại], "mon": [mã món]}
+{"ten": tên ngắn, "dai": số giây chẵn từ ${NGAN} đến ${CANH_DAI}, nên 15 đến 28, "noi": mã nơi, "nhan_vat": [mã, tối đa ${XE_MOT_CANH}, để trống được nếu chỉ có diễn viên], "dien_vien": [mã, tối đa 8, để trống nếu không cần], "viec": 2 đến 5 câu kể đủ việc xảy ra theo thứ tự, ai làm gì, cảm xúc, lời thoại chính viết đúng từng chữ trong ngoặc kép, "ket": hình ảnh và tư thế cuối cùng của chương, "vao": cách nối từ chương trước sang chương này, "nhac": mã nhạc hoặc "", "thoai": [số câu thoại], "mon": [mã món]}
 "vao" chọn một trong: ${vaoDuoc(v).map((k) => `"${k}" (${NOI[k]})`).join(', ')}. Việc chạy liền thì "cat"; đổi nơi, qua thời gian thì kiểu khác. Người dùng tả cách chuyển cảnh thì theo họ.
 
 NGUYÊN TẮC
+${DU_NGUOI} Với phim nhiều chương, "có mặt" là có trong "nhan_vat" hoặc "dien_vien" của ít nhất một chương, và những ai được kể là làm chung một việc thì ở chung chương đó.
 Phim có mở, diễn biến tăng dần, cao trào, kết. Mỗi chương có một việc mới, không lặp lại trò của chương trước, và kết ở một chỗ khiến người xem muốn xem tiếp. Chương sau bắt đầu đúng từ "ket" của chương trước. Lời thoại vừa giờ: mỗi giây nói được khoảng 3 đến 4 tiếng, chừa chỗ cho hành động. Câu chuyện người dùng kể tới đâu thì giữ đúng tới đó; phần còn thiếu thì bạn sáng tác cho hợp, không kéo dài lê thê.`;
 
 /** Dàn ý cho khúc [tu, den) của phim. dy: phần đã có. */
@@ -240,13 +241,14 @@ export function docSuaDanY(chu, v, dy) {
   const d = { ...dy, chuong: kq, den: v.dai, ma_cuoi: moi }; lapThieu(kq, v); return { dy: d, sua };
 }
 
+/** Xe hết chương trước đang chạy khác thường thì chương sau viết s, lan, nguoc thế nào cho khớp. */
+const noiChieu = (cuoi) => `${cuoi.some((x) => x.chieu === 'ngược chiều') ? ' Xe ngược chiều: p.them(..., nguoc=True) với đúng số làn đã ghi (lan dương là bên phải của xe chạy ngược), s đủ lớn vì s giảm dần.' : ''}${cuoi.some((x) => x.chieu === 'đang ở đường nhánh') ? ' Xe đang ở đường nhánh: chương này coi đường đó là đường chính, chạy xuôi bình thường (không nguoc), giữ đúng số làn đã ghi.' : ''}${cuoi.some((x) => x.toc < -.3) ? ' Xe đang lùi: bắt đầu với toc_do=0 rồi cho chạy tiếp.' : ''}`;
+
 /** Tông màu còn lại ở cuối một chương, lấy lệnh p.mau_sac muộn nhất; không đọc chắc được thì null. */
 export function mauCuoi(canh) {
   let m; try { m = [...readFileSync(canh, 'utf8').matchAll(/^[^#\n]*\.mau_sac\(\s*([^,]+),\s*['"](\w+)['"]/gm)]; } catch { return null; }
   if (!m.length) return null; const t = m.map((x) => Number(x[1])); if (t.some(Number.isNaN)) return m.length === 1 ? m[0][2] : null; return m[t.lastIndexOf(Math.max(...t))][2];
 }
-/** Xe hết chương trước đang chạy khác thường thì chương sau viết s, lan, nguoc thế nào cho khớp. */
-const noiChieu = (cuoi) => `${cuoi.some((x) => x.chieu === 'ngược chiều') ? ' Xe ngược chiều: p.them(..., nguoc=True) với đúng số làn đã ghi (lan dương là bên phải của xe chạy ngược), s đủ lớn vì s giảm dần.' : ''}${cuoi.some((x) => x.chieu === 'đang ở đường nhánh') ? ' Xe đang ở đường nhánh: chương này coi đường đó là đường chính, chạy xuôi bình thường (không nguoc), giữ đúng số làn đã ghi.' : ''}${cuoi.some((x) => x.toc < -.3) ? ' Xe đang lùi: bắt đầu với toc_do=0 rồi cho chạy tiếp.' : ''}`;
 
 /** Phần "phim dài" trong lời nhắc viết một chương. */
 function phanDai(hang, v, dy, i) {
@@ -270,6 +272,7 @@ Không gọi p.chuyen ở giây 0${tr ? '' : ' trừ khi muốn mở phim bằng
 Nhạc: ${c.nhac ? `app đã đặt "${nhac.get(c.nhac)?.ten}" chạy liền qua các chương, đừng gọi p.nhac` : 'chương này không có nhạc nền, đừng gọi p.nhac'}.
 Đường ở mỗi chương lại tính từ đầu, dài 595 mét: chọn s và toc_do sao cho cả chương vẫn nằm trong 5 đến 595. Không cần nối số mét với chương trước.
 ${c.dien_vien?.length ? `Diễn viên của chương này: ${c.dien_vien.join(', ')}. Đọc app/DIEN_VIEN.md rồi gọi p.dien_vien đúng các mã đó. Câu chuyện tả tuổi, màu tóc, màu áo của ai thì lấy mã đó làm mẫu rồi đổi cho đúng lời tả: p.dien_vien({'mau': mã, 'mau_ao': '#...'}, ...); đã có chương trước thì chép y công thức ở đó để không ai đổi áo giữa phim.${c.nhan_vat.length ? '' : ' Không thêm xe hay thú lái xe.'}
+` : ''}${c.nhan_vat.length ? `Câu chuyện tả xe màu gì thì thêm mau='#...' vào p.them theo bảng mã ở app/HUONG_DAN_CLAUDE.md, chương nào xe đó cũng ghi cùng một mã.
 ` : ''}Phần <cau_chuyen> bên dưới là việc của riêng chương này.
 `;
 }
@@ -557,7 +560,7 @@ function docCanh(ma, v) {
 export function ngansangDai(hang, c, v) {
   const canh = hang.d(c.id, 'canh.py'), that = docCanh(readFileSync(canh, 'utf8'), v), noi = hang.docPhanCanh(c.id)?.cu?.[0]?.boi_canh, d = hang.d(maChuong(v.id, 1)); mkdirSync(d, { recursive: true });
   const ch = { ma: 1, ten: gon(c.tieu_de, 80) || 'Mở đầu', dai: c.dai, noi: c.boi_canh !== 'tu_chon' ? c.boi_canh : noi ?? 'rung', nhan_vat: that.nhan_vat.length ? that.nhan_vat : c.nhan_vat, viec: gon(c.prompt, 3000), ket: '', vao: 'cat', nhac: that.nhac, thoai: c.loi_thoai.map((_, i) => i + 1), mon: [...Object.keys(c.am_thanh?.mon ?? {}), ...Object.keys(c.tai_nguyen ?? {})] };
-  const ma = readFileSync(canh, 'utf8'); if (!ch.nhan_vat.length || /\.(dien_vien|doi_hinh)\(/.test(ma)) ch.canh = ma.slice(0, 8000); // cảnh có người đi bộ, áo tả riêng, hay gọi nhân vật theo cách lạ: để Claude tự đọc
+  const ma = readFileSync(canh, 'utf8'); if (!ch.nhan_vat.length || /\.(dien_vien|doi_hinh)\(|\bmau\s*=/.test(ma)) ch.canh = ma.slice(0, 8000); // cảnh có người đi bộ, áo hay xe tả màu riêng, hay gọi nhân vật theo cách lạ: để Claude tự đọc
   writeFileSync(hang.d(v.id, 'dan_y.json'), JSON.stringify({ mach: [], chuong: [ch], den: c.dai })); copyFileSync(canh, path.join(d, 'canh.py')); writeFileSync(path.join(d, 'viec.json'), JSON.stringify({ canh_xong: true, phien: c.phien }));
 }
 /** Bản đang làm dở của cùng phim còn cần hình đã vẽ của v (ổ không cho dùng chung tệp nên chưa kịp chép sang); null khi không có. */
