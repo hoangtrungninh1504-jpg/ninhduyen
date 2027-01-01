@@ -117,7 +117,7 @@ uniform sampler2D uVL, uLUT; uniform sampler2DShadow uB0, uB1, uB2;
 uniform samplerCube uMT; uniform float uCoMT;
 uniform vec3 uMat, uNang, uNangMau; uniform vec4 uBv[3]; uniform vec2 uBz[3]; uniform vec3 uLx, uLy;
 uniform vec4 uSuong; uniform vec2 uSuongXa; uniform float uGiay; uniform int uSoDen; uniform vec4 uDen[24]; uniform int uSoXe; uniform vec4 uXe[24];   // mỗi đèn: (vị trí, cos ngoài), (hướng, cos trong), (màu*cường độ)
-const float PI=3.14159265,BU_MUC=.86,BU_MANH=.85;      // mức sáng tối thiểu (so với chỗ nắng), phần được bù
+const float PI=3.14159265;
 struct Vl { vec3 mau; float nham, kim, phu, px, che; vec3 sang; };
 vec3 troi(float z, float hang){ return textureLod(uLUT,vec2((z*.5+.5)*${((LUT_W - 1) / LUT_W).toFixed(6)}+${(.5 / LUT_W).toFixed(6)},(hang+.5)/${LUT_H}.),0.).rgb; }     // Lod tường minh: hàm này nằm trong nhánh rẽ, bộ dịch của Direct3D không phải tính đạo hàm
 // nhân vật phản chiếu cảnh thật quanh nó; vật tĩnh dùng dải màu trời là đủ
@@ -152,11 +152,6 @@ float gamXe(vec3 W, vec3 N){ float o=0.; if(N.z<.5) return 1.;
   for(int i=0;i<uSoXe;i++){ vec4 a=uXe[i*3],b=uXe[i*3+1],c=uXe[i*3+2]; vec3 p=W-a.xyz; float h=-dot(p,cross(b.xyz,c.xyz)); if(h<-.05||h>4.) continue;
     vec2 q=abs(vec2(dot(p,b.xyz),dot(p,c.xyz)))-vec2(a.w,b.w); float t=length(max(q,0.))-min(max(-max(q.x,q.y),0.),.5); o=max(o,.86*exp(-1.5*max(t+.3,0.))*exp(-.45*max(h,0.))); }
   return 1.-o; }
-// Ánh sáng bù cho nhân vật: đứng trong bóng nhà thì mặt vẫn đọc rõ. Chỉ bù phần thiếu so với mức sáng chung của cảnh (nắng + trời), nên chỗ đang nắng giữ nguyên,
-// bóng vẫn còn nhưng nông hơn, cảnh đêm tự có mức thấp. Bù mạnh ở mặt quay về máy, tắt dần trong hốc (miệng, gầm xe). co: ánh sáng đã có trên mặt này.
-vec3 bu(Vl m, vec3 N, vec3 V, vec3 co){ if(vTinh>.5) return vec3(0.); const vec3 Y=vec3(.3,.6,.1); float nang=dot(uNangMau,Y);
-  float muc=BU_MUC*(nang*.6/PI+dot(troi(0.,8.),Y)),thieu=max(muc-dot(co,Y)/max(dot(m.mau,Y),.02),0.);
-  return m.mau*(1.-m.kim)*mix(vec3(1.),uNangMau/max(nang,1e-3),.5)*thieu*BU_MANH*(.45+.55*max(dot(N,V),0.))*smoothstep(.1,.7,m.che); }
 uniform sampler3D uKV; uniform vec4 uKVg; uniform vec3 uKVz, uTroiE, uDoi;     // (góc x, góc y, 1/cạnh, bật), (z đáy, 1/cao, cạnh), trời trung bình, ánh dội từ vật che
 // phần trời thấy được tại điểm này, dạng cầu hài bậc 1: (tổng, xyz)
 vec4 troiThay(vec3 N){ const vec4 mo=vec4(6.28319,0.,0.,3.14159); if(uKVg.w<.5) return mo; vec3 p=vW+N*1.5,q=vec3((p.xy-uKVg.xy)*uKVg.z,(p.z-uKVz.x)*uKVz.y); vec2 e=abs(q.xy-.5); float k=clamp((.5-max(e.x,e.y))*14.,0.,1.);
@@ -169,7 +164,6 @@ vec4 chieu(Vl m, vec3 N, vec3 V){
   float mo=1.; if(uKVg.w>.5){ vec3 p=vW+N*1.5,q=vec3((p.xy-uKVg.xy)*uKVg.z,(p.z-uKVz.x)*uKVz.y); vec4 k=textureLod(uKV,q,0.); mo=clamp((k.a*1.5708+dot(k.rgb*2.-1.,N)*1.5708)/PI/max((1.+N.z)*.5,.2),0.,1.); vec2 e=abs(q.xy-.5); mo=mix(1.,mix(.4,1.,mo),clamp((.5-max(e.x,e.y))*14.,0.,1.)*clamp((1.6-q.z)*2.,0.,1.)); }
   vec3 nen=(kt*troi(N.z,8.)*che+(F+(.04+.6*f)*m.phu)*troi(R.z,(m.phu>0.?.06:r)*7.)*mix(.4,1.,che)*(vTinh>.5?.5:1.))*mo;
   float g=max(dot(R,L),0.),e=2./max(r*r*r*r,.002); vec3 tt=(kt/PI+F0*min(e*.1,6.)*exp2((g-1.)*e*.7))*uNangMau*s;
-  nen+=bu(m,N,V,nen+tt);
   return raMau(nen+tt+m.sang,nen); }
 #else
 vec4 chieu(Vl m, vec3 N, vec3 V){
@@ -195,7 +189,6 @@ vec4 chieu(Vl m, vec3 N, vec3 V){
     tt+=kt*uDen[i*3+2].rgb*smoothstep(p.w,h.w,dot(-l,h.xyz))*max(dot(N,l),0.)/(d2*PI); }
   if(m.phu>0.){ float f=(.04+.96*pow(1.-nv,5.))*m.phu; nen=nen*(1.-f)+f*mix(uDoi,moiTruong(R,.06),che_)*duoi; tt=tt*(1.-f)+(.04+.96*pow(1.-vh,5.))*m.phu*ggx(nh,nl,nv,.022)*uNangMau*s; }
   if(!nv_) nen*=gamXe(vW,N);
-  nen+=bu(m,N,V,nen+tt);
   return raMau(nen+tt+m.sang,nen); }
 #endif
 Vl docVl(){ int i=int(vM); vec4 a=texelFetch(uVL,ivec2(0,i),0),b=texelFetch(uVL,ivec2(1,i),0),c=texelFetch(uVL,ivec2(2,i),0);
