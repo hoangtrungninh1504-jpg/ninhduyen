@@ -6,12 +6,18 @@ import numpy as np
 from xuong import A, LEN, chuan, khung, nhan, quanh, hai_doan, T_
 
 
+def _bot_nghieng(x, c):
+    """Nghiêng ít thì bớt còn c phần; lộn trọn vòng 360 độ thì vẫn trọn vòng, kẻo tiếp đất xong còn dở vòng rồi giật về."""
+    v = 360*np.floor(x/360); return v+np.interp(x-v, (0, 60, 300, 360), (0, 60*c, 360-60*c, 360))
+
+
 def hop_dang(K, r):
     """Đổi kênh tay, chân cho con thân thấp: tay buông thành càng giơ trước ngực, vẫn vẫy, nhảy theo cùng động tác."""
     if r.get('chan_phu'):      # chân đã xoè rộng: thế đứng của người không được kéo chân vào giữa, kẻo vướng các chân khác
-        for t in 'TP': K['chan_'+t] = np.asarray(K['chan_'+t])*(.3, .3, 1.)
+        toi = (np.asarray(K['chan_T'])[:, 1]+np.asarray(K['chan_P'])[:, 1])/2*.7      # cả thân đi tới (lộn nhào, nhảy xa) thì chân đi theo đủ, không tụt lại
+        for t in 'TP': K['chan_'+t] = np.asarray(K['chan_'+t])*(.3, .3, 1.)+np.stack([0*toi, toi, 0*toi], 1)
         z = np.asarray(K['hong'])[:, 2]; K['hong'] = np.c_[np.asarray(K['hong'])[:, :2], np.where(z < 0, -.17*np.tanh(-z/.17), z)]      # ngồi, nhún sâu: bụng sát đất là vừa
-        for q in ('hong_x', 'lung'): K[q] = np.asarray(K[q])*(.3, .6, .35)      # thân bẹt cúi nhiều là miệng chúi xuống đất
+        for q in ('hong_x', 'lung'): K[q] = np.stack([_bot_nghieng(np.asarray(K[q])[:, i], c) for i, c in enumerate((.3, .6, .35))], 1)      # thân bẹt cúi nhiều là miệng chúi xuống đất
     k = r.get('tay_nang')
     if not k: return
     for t in 'TP':
