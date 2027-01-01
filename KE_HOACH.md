@@ -92,6 +92,9 @@ Cập nhật 01/01/2027. Trạng thái: **Xong** (đã ở nhánh chính, đạt
 | Hát cầm ô quét qua mặt; dựa tường còn cách tường | claude/ntv-cam-xuc | Chờ ghép, bài kiểm và khung chạy liền đã xem | Xem hình trước, sau |
 | Hai người đều đội mũ ôm nhau: tay không vòng ra lưng | claude/ntv-cam-xuc | Chờ ghép, bài kiểm và khung chạy liền đã xem | Phép đo hai_mu, xem phim chạy liền |
 | Cõng khi cả hai đội nón lá thì bé lơ lửng (lỗi mới của e328faa) | claude/ntv-cam-xuc | Đã gộp ở máy ghép cho bản sau (c2056e1), chờ kiểm | Xem hình, dang_nguoi.test |
+| Tương tác đặt ở giây 0: người thứ hai ngồi thụp, bật dậy, tóc văng xuyên nón | claude/ntv-cam-xuc | Xong ở nhánh, chờ ghép | dang_nguoi.test phần toi, xem khung chạy liền |
+| Người thứ nhất quay lưng: người thứ hai đi xuyên qua, app không báo | claude/ntv-cam-xuc | Xong ở nhánh, chờ ghép | Đi vòng; không kịp giờ thì báo Claude; đo khoảng cách hai người |
+| Ô biến mất, hiện lại đột ngột quanh động tác toàn thân | claude/ntv-cam-xuc | Xong ở nhánh, chờ ghép | Cụp tán, thu cán; xem khung chạy liền |
 | Kho chừng 40 đồ vật 3D có sẵn (nguon/do_san.py) | claude/ntv-con-vat | Bản kế | Xem hình từng món, giấy phép |
 | Bắt chuyển động dừng hẳn với "max() iterable argument is empty" (cover_dong_tac.py dòng 550, 565); người chạy về phía máy bị xoay lưng dần | claude/ntv-cover-dong-tac | Bản kế, ưu tiên 1 | Đoạn video tái hiện của phiên Mổ hình chạy hết, hướng người không trôi |
 | Hướng người, góc máy theo mẫu cover | claude/ntv-cover-hinh | Xong ở nhánh (5f38f1c), ghép vào bản kế | Đo trên video người thật |
