@@ -609,13 +609,16 @@ class Xe:
 
     # ---- phụ kiện
     def tay_nam(s, y, z, L=.09, vl='crom', doi=True, ben_=1):
-        if KHOANG and s.win: return      # cửa đã khoét thủng
+        if KHOANG and s.win:
+            import khoang_xe, cua_xe
+            if khoang_xe.KIEU not in cua_xe.CUA: return      # cửa đã khoét thủng
         p = s.hong_([y - L, y + L], [z, z]); P = cong([p[0], p[0] + A(.035, .01, 0), p[1] + A(.035, -.01, 0), p[1]], 14)
         g = quet(P, vuong_td(.011, .016, .008), bo=.01)
         s.g.them(g if ben_ > 0 else guong_x(g), s.M(vl), doi)
     def guong_chieu(s, p, d, h=(.03, .10, .13), vl='crom', canh=None):
         """p: gốc cần, d: vị trí mặt gương"""
-        p, d = A(*p), A(*d); s.g.them(ong(cong([p, (p + d) / 2 + A(.02, 0, .04), d], 12), .013), s.M('thep'), True)
+        p, d = A(*p), A(*d); n0 = len(s.g.v); s.neo_ = {**getattr(s, 'neo_', {}), **{n0 + i: p * A(-1 if i % 2 else 1, 1, 1) for i in range(6)}}      # gương gắn ở đâu thì đi theo chỗ đó
+        s.g.them(ong(cong([p, (p + d) / 2 + A(.02, 0, .04), d], 12), .013), s.M('thep'), True)
         hx, hw, hh = h[0], h[1], h[2]
         s.g.them(bien(hop((hw, hx, hh), min(h) * .95), quay(z=-.25), d + A(hw * .7, 0, 0)), s.M(vl), True)
         s.g.them(bien(hop((hw * .84, .006, hh * .84), .005), quay(z=-.25), d + A(hw * .7 + hx * .25, hx * .98, 0)), s.M('guong', mau=(.75, .82, .86), nham=.03, kim_loai=1), True)
@@ -672,13 +675,14 @@ class Xe:
     def vo(s, mau, vx=.025, dinh=42000, **kw):
         """Đúc thân + hàm + gom chi tiết, nối đèn."""
         if KHOANG:
-            import khoang_xe
+            import khoang_xe, cua_xe
             khoang_xe.mo(s)
         mau = s.tuy.get('son', mau); s.lop = [{**L, **({'mau': s.tuy['lop'][i]} if i in s.tuy.get('lop', ()) else {}), **({'vien': (L['vien'][0], s.tuy['vien'][i], L['vien'][2])} if i in s.tuy.get('vien', ()) else {})} for i, L in enumerate(s.lop)]
         lop = s.lop; vl = son_xe(f'{s.ten}_SON', mau, lop, **kw); s.vl['son'] = vl
         s.vl_hoc.node_tree.nodes['Principled BSDF'].inputs['Base Color'].default_value = (*mau, 1)
         s.vl_hoc.node_tree.nodes['Principled BSDF'].inputs['Coat Weight'].default_value = 1
-        f = lambda x, y, z: s.khoet_mieng(s.f1(x, y, z), x, y, z)
+        f1 = cua_xe.tach(s, khoang_xe.KIEU, vx, vl, lop) if KHOANG else s.f1
+        f = lambda x, y, z: s.khoet_mieng(f1(x, y, z), x, y, z)
         s.khoi('VO', f, s.lo, s.hi, vx, s.than, vl, lop, dinh).location = (0, 0, -s.tam)
         o = s.khoi('VOHAM', s.vo_ham, *s.ham_hop, .013 if s.mW < .5 else .017, s.ham_e, vl, lop, 9000, goc=tuple(s.ham_g))
         s.xong()
@@ -693,6 +697,7 @@ class Xe:
         s.dk(s.than, 'location', f'{s.tam}+max(a*{nh:.2f},{g_}-{day[False] - .03:.3f},{g_}+{s.ha * 1.15:.3f}*h-{day[True] - .03:.3f})', 2, a='nhun', c='chui', n='nghieng', h='ham')
     def xong(s):
         s._dung_tay_lai()
+        if KHOANG: import cua_xe; cua_xe.chi_tiet(s)
         if s.cho_: s.goc['cho_ngoi'] = json.dumps(s.cho_)
         s.g.xong(f'{s.ten}_CHITIET', s.col, s.than, (0, 0, s.tam))
         if s.gh.v: s.gh.xong(f'{s.ten}_CAN', s.col, s.ham_e, tuple(s.ham_g))
@@ -857,7 +862,11 @@ def bac_buyt(col):
     kb = nhieu_min([lambda x, y, z, c=c: np.maximum(hop2(y, z, c, 2.05, .33, .28, .13), .6 - np.abs(x)) for c in ds] +
                    [lambda x, y, z: np.maximum(hop2(y, z, -1.70, 2.05, .30, .28, .13), .6 - np.abs(x)), lambda x, y, z: np.maximum(hop2(x, z, 0, 2.05, .70, .28, .14), 1.8 - y)])
     # cửa gấp bên phải (-X)
-    win = nhieu_min([kt, kb]); s.win = win; f0k = kinh_xe(f0, win)
+    win = nhieu_min([kt, kb])
+    if KHOANG:      # cửa mở được: kính nằm gọn trong từng cánh, không vắt ngang khe cửa
+        cu, ben_p = win, nhieu_min([lambda x, y, z, c=c, w=w: hop2(y, z, c, 2.05, w, .28, min(w * .9, .13)) for c, w in ((-.90, .33), (-.135, .115), (.235, .115), (.755, .275), (1.50, .33))])
+        win = lambda x, y, z: np.where((x < -.6) & (y > -.8) & (y < 1.4), ben_p(x, y, z), cu(x, y, z))
+    s.win = win; f0k = kinh_xe(f0, win)
     def f1(x, y, z):
         d = f0k(x, y, z)
         for b in by: d = smax(d, -np.maximum(tru_x(y, z, b, r, r + .12), (.47 if b < 0 else .62) - np.abs(x)), .025)

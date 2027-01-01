@@ -74,15 +74,20 @@ def mo_khoang(xe):
         for i, m in enumerate(me.materials):      # đèn của xe phải theo nút sang của chính xe này
             q = goc_vl.get(m.name.split('.')[0].replace('_khoang', ''))
             if q is not None and d == 'CHITIET': me.materials[i] = q
-    giu = []
+    import cua_xe; giu = cua_xe.lap(g1, g2, cu); co_lai = any('TRUCLAI' in o.name for o in g1.children_recursive)
+    for o in giu:
+        if 'CUACT' in o.name or '_CUA' not in o.name:
+            for i, m in enumerate(o.data.materials):
+                if (q := goc_vl.get(m.name.split('.')[0].replace('_khoang', ''))) is not None: o.data.materials[i] = q
     for o in list(g2.children_recursive):
         t = duoi(o) or ''
-        if t.startswith('TRUCLAI'): o.parent = cu['THAN']; giu.append(o); giu += list(o.children_recursive)
+        if t.startswith('TRUCLAI') and not co_lai: o.parent = cu['THAN']; giu.append(o); giu += list(o.children_recursive)
     for o in giu:
         for c in list(o.users_collection): c.objects.unlink(o)
         cu['VO'].users_collection[0].objects.link(o)
         for f in (o.animation_data.drivers if o.animation_data else ()):
             for v in f.driver.variables: v.targets[0].id = g1
+            f.driver.expression = f.driver.expression
     for o in [*g2.children_recursive, g2]: o not in giu and bpy.data.objects.remove(o)
     def don(c):
         for x in list(c.children): don(x)

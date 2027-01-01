@@ -42,14 +42,14 @@ def _lam_lam(s):
     from xe_song import smax, tru_x, hop2
     f0 = s.f0; om = lambda x, y, z: np.maximum(tru_x(y, z, -.98, .33, .47), np.abs(x)-.36)
     long_ = lambda x, y, z: smax(_lon(f0(x, y, z)+.075, .52-z, y+.44, -1.36-y), -om(x, y, z), .03)
-    _khoet(s, long_, lambda x, y, z: np.maximum(np.minimum(hop2(y, z, -.83, 1.19, .36, .53, .10), hop2(y, z, .68, 1.38, .90, .375, .09)), .30-np.abs(x)), .50); ghe_don(s, 0, -.62, .74, .83, .44, .16, .30); vanh_lai(s, 0, -1.0, 1.20, .15)
+    _khoet(s, long_, lambda x, y, z: np.maximum(np.minimum(hop2(y, z, -.83, 1.40, .34, .31, .10), hop2(y, z, .68, 1.38, .90, .375, .09)), .30-np.abs(x)), .50); ghe_don(s, 0, -.62, .74, .83, .44, .16, .30); vanh_lai(s, 0, -1.0, 1.20, .15)
 
 
 def _bac_buyt(s):
     from xe_song import smax, tru_x, hop2
     f0 = s.f0; om = lambda x, y, z: np.maximum(np.minimum(tru_x(y, z, -1.38, .60, .80), tru_x(y, z, 1.48, .60, .80)), .40-np.abs(x)); be = lambda x, y, z: np.maximum(z-1.43, y+.62)
     long_ = lambda x, y, z: smax(_lon(f0(x, y, z)+.10, 1.06-z, -2.06-y, y-2.40), -np.minimum(om(x, y, z), be(x, y, z)), .03)
-    cua = lambda x, y, z: np.minimum(np.where(x < 0, hop2(y, z, .05, 1.66, .33, .72, .10), 9.), np.where(x > 0, hop2(y, z, -1.68, 1.94, .34, .46, .12), 9.))
+    cua = lambda x, y, z: np.where(x > 0, hop2(y, z, -1.68, 1.94, .34, .46, .12), 9.)
     _khoet(s, long_, lambda x, y, z: np.maximum(cua(x, y, z), .6-np.abs(x)), 1.04)
     for x, y in ((.52, -1.22), (-.52, -1.22)): ghe_don(s, x, y, 1.43, 1.53, .26, .18, .34)
     for x, y in ((.55, -.22), (.55, .60), (-.55, .98), (.55, 1.42), (-.55, 1.78)): ghe_don(s, x, y, 1.06, 1.50, .27, .20, .34)
@@ -58,9 +58,9 @@ def _bac_buyt(s):
 
 def _cuu_hoa(s):
     from xe_song import smax, hop2, da_giac
-    f0 = s.f0; truoc = da_giac([(-2.20, 1.45), (-2.02, 2.32), (-1.42, 2.32), (-1.42, 1.45)], .1)
+    f0 = s.f0; truoc = da_giac([(-2.16, 1.64), (-2.02, 2.31), (-1.43, 2.31), (-1.43, 1.64)], .1)
     long_ = lambda x, y, z: _lon(f0(x, y, z)+.085, 1.40-z, -2.08-y, y+.42)
-    _khoet(s, long_, lambda x, y, z: np.maximum(np.minimum(truoc(y, z), hop2(y, z, -.87, 1.885, .40, .435, .1)), .6-np.abs(x)), 1.38)
+    _khoet(s, long_, lambda x, y, z: np.maximum(np.minimum(truoc(y, z), hop2(y, z, -.88, 1.975, .40, .335, .1)), .6-np.abs(x)), 1.38)
     for x in (.50, -.50): ghe_don(s, x, -1.42, 1.40, 1.47, .27, .18, .36); ghe_don(s, x, -.66, 1.40, 1.47, .27, .18, 0)
     vanh_lai(s, .50, -1.82, 1.80)
 
@@ -83,20 +83,20 @@ def mo(s):
 
 
 KIEU = None      # kiểu gốc của xe tự tạo đang dựng (len_xe.py đặt)
-_MO = dict(lam_lam=_lam_lam, bac_buyt=_bac_buyt, cuu_hoa=_cuu_hoa, ben_ut=_ben_ut, gio=_gio)
+_MO = dict(lam_lam=_lam_lam, bac_buyt=_bac_buyt, cuu_hoa=_cuu_hoa, ben_ut=_ben_ut, gio=_gio, **dict.fromkeys(('canh_sat', 'cuu_thuong', 'may_xuc'), lambda s: None))      # ba xe sau vốn đã rỗng, chỉ tách cửa (cua_xe.py)
 # Chỗ ngồi: khoá như Xe.cho_ngoi. dich: vô lăng được dời tối đa mấy mét cho vừa người lái.
 _v = lambda x, y, z, r=.17, nga=30: ('vanh', x, y, z, r, nga, 1.1)
-def _buyt(x, y): return dict(ngoi=(x, y, 1.50), san=1.06, cua=(-1.75, .05), qua=(-1.0, .05, 1.75), tran=2.66, mat=2.10, ke=.35, truoc=y-.62)
+def _buyt(x, y): return dict(ngoi=(x, y, 1.50), san=1.06, cua=(-1.75, .22), qua=(-1.0, .34, 1.75), tran=2.66, mat=2.10, ke=.35, truoc=y-.62)
 CHO = {
     'dom_dom': {'lai': dict(ngoi=(0, .10, .655), san=.60, cua=(1.15, .05), tay=('can', .19, -.455, .935, (0, -.46, .9), 90, 0.), truot=(-.10, .22), truoc=-.38),
                 'sau': dict(ngoi=(0, .66, .99), san=.62, cua=(1.15, .45), chan=(.36, .34, .62), yen=.20, truot=(0., .1))},
-    'lam_lam': {'lai': dict(ngoi=(0, -.60, .83), san=.52, cua=(1.15, -.80), qua=(.62, -.82, 1.25), tay=_v(0, -1.0, 1.20, .15), dich=.16, chan=(.45, -1.02, .55), truot=(-.02, .03), tran=1.775, mat=1.46, ke=.22, truoc=-1.36),
+    'lam_lam': {'lai': dict(ngoi=(0, -.60, .83), san=.52, cua=(1.15, -.64), qua=(.62, -.60, 1.25), tay=_v(0, -1.0, 1.20, .15), dich=.16, chan=(.45, -1.02, .55), truot=(-.02, .03), tran=1.775, mat=1.46, ke=.22, truoc=-1.36),
                 **{k: dict(ngoi=(.42*g, y, .945), san=.68, cua=(0, 2.30), qua=(0, 1.55, 1.30), quay=-90*g, truoc=-.55, tran=1.77) for k, g, y in (('sau', 1, .20), ('sau_2', -1, .60), ('sau_3', 1, 1.05), ('sau_4', -1, 1.25))}},
     'bac_buyt': {'lai': dict(ngoi=(.52, -1.20, 1.53), san=1.43, cua=(1.75, -1.68), qua=(1.05, -1.68, 1.95), tay=_v(.52, -1.66, 1.86), dich=.14, truot=(-.03, .06), tran=2.70, mat=2.12, ke=.28, truoc=-2.05),
-                 'ben': dict(ngoi=(-.52, -1.20, 1.53), san=1.43, cua=(-1.75, .05), qua=(-1.0, .05, 1.75), tran=2.70, mat=2.12, ke=.28, truoc=-2.05), 'sau': _buyt(.55, -.22), 'sau_2': _buyt(.55, .60), 'sau_3': _buyt(-.55, .98), 'sau_4': _buyt(.55, 1.42)},
-    'cuu_hoa': {'lai': dict(ngoi=(.50, -1.40, 1.47), san=1.40, cua=(1.65, -1.78), qua=(1.05, -1.78, 1.90), tay=_v(.50, -1.82, 1.80), dich=.14, truot=(-.03, .06), tran=2.43, mat=2.0, ke=.25, truoc=-2.07),
-                'ben': dict(ngoi=(-.50, -1.40, 1.47), san=1.40, cua=(-1.65, -1.78), qua=(-1.05, -1.78, 1.90), tran=2.43, mat=2.0, ke=.25, truoc=-2.07),
-                'sau': dict(ngoi=(-.50, -.66, 1.47), san=1.40, cua=(-1.65, -.87), qua=(-1.05, -.87, 1.90), tran=2.43, mat=2.0, ke=.25, truoc=-1.16), 'sau_2': dict(ngoi=(.50, -.66, 1.47), san=1.40, cua=(1.65, -.87), qua=(1.05, -.87, 1.90), tran=2.43, mat=2.0, ke=.25, truoc=-1.16)},
+                 'ben': dict(ngoi=(-.52, -1.20, 1.53), san=1.43, cua=(-1.75, .22), qua=(-1.0, .34, 1.75), tran=2.70, mat=2.12, ke=.28, truoc=-2.05), 'sau': _buyt(.55, -.22), 'sau_2': _buyt(.55, .60), 'sau_3': _buyt(-.55, .98), 'sau_4': _buyt(.55, 1.42)},
+    'cuu_hoa': {'lai': dict(ngoi=(.50, -1.40, 1.47), san=1.40, cua=(1.65, -1.78), qua=(1.05, -1.66, 1.90), tay=_v(.50, -1.82, 1.80), dich=.14, truot=(-.03, .06), tran=2.43, mat=2.0, ke=.25, truoc=-2.07),
+                'ben': dict(ngoi=(-.50, -1.40, 1.47), san=1.40, cua=(-1.65, -1.78), qua=(-1.05, -1.66, 1.90), tran=2.43, mat=2.0, ke=.25, truoc=-2.07),
+                'sau': dict(ngoi=(-.50, -.66, 1.47), san=1.40, cua=(-1.65, -.87), qua=(-1.05, -.78, 1.90), tran=2.43, mat=2.0, ke=.25, truoc=-1.16), 'sau_2': dict(ngoi=(.50, -.66, 1.47), san=1.40, cua=(1.65, -.87), qua=(1.05, -.78, 1.90), tran=2.43, mat=2.0, ke=.25, truoc=-1.16)},
     'ben_ut': {'lai': dict(ngoi=(.44, -.34, 1.50), san=1.42, cua=(1.50, -.66), qua=(.95, -.66, 1.95), tay=_v(.44, -.80, 1.83), dich=.14, truot=(-.03, .04), tran=2.46, mat=2.08, ke=.25, truoc=-1.18),
                'ben': dict(ngoi=(-.44, -.34, 1.50), san=1.42, cua=(-1.50, -.66), qua=(-.95, -.66, 1.95), tran=2.46, mat=2.08, ke=.25, truoc=-1.18),
                'sau': dict(ngoi=(.30, 1.35, 2.80), san=2.80, cua=(-1.65, 1.35), qua=(-1.0, 1.35, 3.55)), 'sau_2': dict(ngoi=(-.34, 1.50, 2.80), san=2.80, cua=(-1.65, 1.35), qua=(-1.0, 1.35, 3.55))},

@@ -69,3 +69,7 @@ test('câu nhắc sai bên cửa hiện ra thật ở xem_thu.mjs, đúng bên t
     assert.equal(may.loi.length, 1, may.ra); assert.match(may.loi[0], /cửa chỗ đó ở bên trái/); assert.equal(dung.loi.length, 0, dung.ra); assert.equal(hai.loi.length, 1, hai.ra); assert.match(hai.loi[0], /Đoạn 2: /);
   } finally { rmSync(goc, { recursive: true, force: true }); }
 });
+for (const nhom of [['canh_sat'], ['cuu_thuong', 'may_xuc', 'lam_lam'], ['bac_buyt', 'ben_ut'], ['cuu_hoa']])
+  test(`cửa ${nhom.join(', ')}: mở trước khi người tới, xe chạy thì đóng kín, không quét qua người; không ai lên thì cửa không tách rời`, { ...bo, timeout: 300e3 }, () => {
+    const r = spawnSync(py, [path.join(APP, 'test', 'kiem_cua_mo.py'), ...nhom], { encoding: 'utf8', env: { ...process.env, PYTHONUTF8: '1' } }); assert.equal(r.status, 0, (r.stdout + r.stderr).slice(-2500));
+  });
