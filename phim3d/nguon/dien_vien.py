@@ -170,7 +170,7 @@ class DienVien(NhanVat):
         for i, (q, g) in enumerate(SN):
             if abs(g) < 2.6: continue
             k = (round(q*8), round(g*8))
-            if k not in nho: z = c.cao_dat(pos[i, 0], pos[i, 1], ra[i]+1.2); nho[k] = z if z > ra[i]-3 else ra[i]
+            if k not in nho: z = c.cao_dat(pos[i, 0], pos[i, 1], ra[i]+1.2); nho[k] = z if z > min(ra[i]-3, ra[i] if c.bien is None else c.bien-1.3) else ra[i]
             ra[i] = nho[k]
         return em(ra, 2)
 

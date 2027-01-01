@@ -11,7 +11,7 @@ import bpy, json, math, os, sys
 import numpy as np
 from mathutils import Vector
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-import chung as C, kho_dem, thanh_pho as T, bc_chung
+import chung as C, kho_dem, thanh_pho as T, bc_chung, bien as B
 from thanh_pho import K, hex_
 
 pi = math.pi
@@ -568,13 +568,9 @@ def _tau(g, col, ds, z, r):
     for i, (x, y) in enumerate(ds): C.vat_the(f'TT_ThuyenBien{i % 3}', me[i % 3], col, vi_tri=(x, y, z), xoay=(0, 0, r.uniform(0, 6)), ti_le=(1.5,) * 3)
 
 
-def _bot_bien(k, F, x, y, z, mau):
-    V, f, _ = T.cat_muc(F, x, y)
-    if len(V): k.them(np.c_[V, np.full(len(V), z)], np.tile((0., 0, 1), (len(V), 1)), f, mau)
-
-
 def _bien_rung(g, col, sc, D):
-    """Phía -X của đường hạ dần thành bãi cát rồi biển. Mặt đường, lề, hàng rào giữ nguyên; cây dưới nước thì bỏ, cây trên bãi hạ theo đất."""
+    """Phía -X của đường hạ dần thành bãi cát rồi biển. Mặt đường, lề, hàng rào giữ nguyên; cây dưới nước thì bỏ, cây trên bãi hạ theo đất.
+    Quanh mét 165-245 bãi rộng, thoải, nước nông cho nhân vật chơi: cát từ ngang -17 tới mép nước khoảng -48, lội được tới khoảng -60."""
     from scipy.interpolate import RegularGridInterpolator as RG
     BIEN = -3.; o = bpy.data.objects['DiaHinh']; me = o.data; n = len(me.vertices); V = np.empty(n * 3, 'f'); me.vertices.foreach_get('co', V); V = V.reshape(-1, 3).astype(float)
     xs, ys = np.unique(np.round(V[:, 0], 3)), np.unique(np.round(V[:, 1], 3)); X, Y = V[:, 0].reshape(len(ys), len(xs)), V[:, 1].reshape(len(ys), len(xs)); Z0 = V[:, 2].reshape(X.shape).copy(); j = np.argsort(D.TY)
@@ -583,22 +579,26 @@ def _bien_rung(g, col, sc, D):
     dl = vao(X, Y) + 7 * D.on(Y, 0 * Y + 40, 55, 12) - 22 * cua(Y); w = D.muot(dl, 10, 27)
     if g('moc_duong'): w = w * D.muot(np.min([np.hypot(X - a, Y - b) - c for a, b, c in D.VUNG_MOC], 0), 0, 12)      # đất quanh nhà gỗ, tháp canh giữ nguyên
     bai = np.interp(dl, [8, 27, 40, 50, 60, 85, 150], [BIEN + 5.5, BIEN + 3.4, BIEN + 1.5, BIEN + .3, BIEN - 1.1, BIEN - 3.5, BIEN - 6]); Z = Z0 * (1 - w) + bai * w
-    V[:, 2] = Z.ravel(); me.vertices.foreach_set('co', V.astype('f').ravel()); sac = np.empty(n, 'f'); a = me.attributes['sac'].data; a.foreach_get('value', sac); sac = np.maximum(sac, ((Z < BIEN + 3.) & (dl > 12)).ravel()); a.foreach_set('value', sac.astype('f')); me.update()
-    f0, f1, fd = (RG((ys, xs), q, bounds_error=False, fill_value=None) for q in (Z0, Z, dl)); bo = []
+    rong = vao(X, Y) + 2.2 * D.on(Y, 0 * Y + 9, 24, 5); yb = float(D.duong(205)[0].y); vung = D.muot(-abs(Y - yb), -58, -40); vung = vung * D.muot(np.min([np.hypot(X - a, Y - b) - c for a, b, c in D.VUNG_MOC], 0), 0, 12) if g('moc_duong') else vung; mat = np.interp(rong, [6, 13, 18, 30, 48, 60, 76, 92, 150], BIEN + np.array([3.4, 2.2, 1.15, .72, 0, -.42, -1.1, -3.5, -6.])); k = D.muot(rong, 7, 15); Z = Z * (1 - vung) + (Z0 * (1 - k) + mat * k) * vung
+    V[:, 2] = Z.ravel(); me.vertices.foreach_set('co', V.astype('f').ravel()); sac = np.empty(n, 'f'); a = me.attributes['sac'].data; a.foreach_get('value', sac); sac = np.maximum(sac, ((Z < BIEN + 3.) & (dl > 12) & (vung < .5) | (vung >= .5) & (rong > 14.5)).ravel()); a.foreach_set('value', sac.astype('f')); me.update()
+    f0, f1, fd, fb = (RG((ys, xs), q, bounds_error=False, fill_value=None) for q in (Z0, Z, dl, np.where(vung > .4, rong, 0))); bo = []
     for q in list(col.all_objects):
         t = q.name.split('.')[0]
         if q.type != 'MESH' or not t.startswith(('Thong', 'Tron', 'Bui', 'Co', 'Hoa', 'Lum', 'Da')) or t == 'CocTieu': continue
         p = np.array([[q.location.y, q.location.x]]); xa = float(fd(p)[0])
+        if float(fb(p)[0]) > 12: bo.append(q); continue      # bãi chơi để trống
         if xa < 10: continue
         z = float(f1(p)[0]); q.location.z += z - float(f0(p)[0])
         if z < BIEN + (.9 if t.startswith('Lum') is False else 2.2) or t.startswith('Lum') and xa > 25 or t.startswith(('Co', 'Hoa')) and z < BIEN + 2.4 or t.startswith(('Thong', 'Tron')) and hash_(q.location) < .55: bo.append(q)
     sc['ha'] = lambda x, y: float((f1((y, x)) - f0((y, x))).item()); sc['bo'] += bo; nuoc = bpy.data.objects['Nuoc'].data; v = np.empty(len(nuoc.vertices) * 3, 'f'); nuoc.vertices.foreach_get('co', v); v = v.reshape(-1, 3); xa = fd(v[:, [1, 0]]); v[:, 2] = np.where(xa > 14, np.minimum(v[:, 2], f1(v[:, [1, 0]]) + .12), v[:, 2]); nuoc.vertices.foreach_set('co', v.ravel()); nuoc.update()
-    # mặt biển: xanh nhạt gần bờ, đậm dần ra khơi; dải bọt bám mép cát
-    mau = g('mau_nuoc'); xa_ = tron(sang(mau, .72), hex_('#1f6fd0'), .35); k = K(); gx, gy = np.r_[-2600, -1800, -1200, -800, -520, -340, np.arange(-240, 1, 8.)], np.r_[-2600, -1500, -900, np.arange(-640, 641, 8.), 900, 1500, 2600]; GX, GY = np.meshgrid(gx, gy)
-    sau = vao(GX, GY); GX = np.where(sau < 24, np.interp(GY, D.TY[j], D.TX[j]) - 24, GX); sau = vao(GX, GY); i = (np.arange(len(gy) - 1)[:, None] * len(gx) + np.arange(len(gx) - 1)).ravel(); F = np.stack([i, i + 1, i + 1 + len(gx), i + len(gx)], 1); k.them(np.c_[GX.ravel(), GY.ravel(), np.full(GX.size, BIEN)], np.tile((0., 0, 1), (GX.size, 1)), [F], mau, T.NUOC_)
-    t = np.clip((sau.ravel() - 45) / 260, 0, 1)[:, None] ** .6; k.C[-1][:, :3] = np.array(tron(mau, TRANG, .12)) * (1 - t) + np.array(xa_) * t; x, y = np.arange(-190., 30, 1.5), np.arange(-700., 701, 1.5); QX, QY = np.meshgrid(x, y); q = f1((QY, QX)) - BIEN; q = np.where(fd((QY, QX)) > 20, q, 9); gon = .16 * np.sin(QY * .35) + .1 * np.sin(QY * .83 + 1)
-    _bot_bien(k, np.minimum(q + .62 + gon, .12 - q), x, y, BIEN + .04, tron(mau, TRANG, .9)); _bot_bien(k, np.minimum(q + 1.5 + gon * 1.6, -1.22 - gon * 1.2 - q), x, y, BIEN + .03, tron(mau, TRANG, .6)); C.vat_the('TT_Bien', k.luoi('TT_Bien'), col)
-    r = np.random.default_rng(4); k = K(); la = g('mau_la1'); cat = diu(g('mau_dat'), .85)
+    # mặt biển: lưới theo bờ, dày ở chỗ nước nông để bọt bám đúng mép cát
+    gu, gy = np.r_[24, 30, np.arange(36, 85, 1.5), 88, 94, 102, 112, 126, 145, 170, 200, 240, 300, 380, 500, 700, 1000, 1500, 2000, 2600], np.r_[-2600, -1700, -1100, -800, -620, -500, np.arange(-420, 421, 2.), 500, 620, 800, 1100, 1700, 2600]; GU, GY = np.meshgrid(gu, gy); GX = np.interp(GY, D.TY[j], D.TX[j]) - GU
+    i = (np.arange(len(gy) - 1)[:, None] * len(gu) + np.arange(len(gu) - 1)).ravel(); w_ = len(gu); cat = diu(g('mau_dat'), .85); B.mat_nuoc(np.c_[GX.ravel(), GY.ravel(), np.full(GX.size, BIEN)], [np.stack([i, i + w_, i + w_ + 1, i + 1], 1)], np.clip(BIEN - f1((GY, GX)), -1, 4).ravel(), GU.ravel() - 50, g('mau_nuoc'), cat, col)
+    x, y = np.arange(-130., 30, 1.), np.arange(-420., 421, 1.5); QX, QY = np.meshgrid(x, y); q = np.where(fd((QY, QX)) > 18, f1((QY, QX)) - BIEN, 9); B.cat_uot(q, x, y, lambda a, b: f1((b, a)), diu(g('mau_dat')), col)
+    bpy.context.scene.world['NTV_BIEN'] = BIEN; bo_ = lambda y: np.interp(y, D.TY[j], D.TX[j]) - 48
+    def cho(u, v): y = yb - u; x = float(bo_(y)) + v; return x, y, float(f1((y, x)).item()) if v > 0 else BIEN + .02, 0.
+    B.do_bai(cho, cat, col, _luoi)
+    r = np.random.default_rng(4); k = K(); la = g('mau_la1')
     for s, u, R in ((262, 330, 34), (110, 460, 48), (480, 520, 60)): p = D.duong(s)[0]; _dao(k, p.x - u, p.y, BIEN, R, cat, la, r, 4)
     C.vat_the('TT_Dao', _luoi(k, 'TT_Dao'), col); _tau(g, col, [(D.duong(s)[0].x - u, D.duong(s)[0].y) for s, u in ((70, 105), (150, 180), (222, 120), (290, 210), (340, 130), (430, 170), (560, 150))], BIEN + .1, r)
 
@@ -610,7 +610,7 @@ def _bien_pho(g, col, sc):
     """Sông đổ ra biển ở phía tây: đất ngoài rìa thành phố thay bằng bãi cát, sóng, đảo, thuyền."""
     from scipy.spatial import cKDTree
     M = T.MAU; tim_ = cKDTree(np.c_[T._X, T._Y][::4]); x, y = np.arange(-700., 260, 5.), np.arange(-1000., 640, 5.); X, Y = np.meshgrid(x, y); d = tim_.query(np.c_[X.ravel(), Y.ravel()])[0].reshape(X.shape); bo_, _ = T.bo(X, Y)
-    U = lambda px, py: T.uv_song(px, py)[0]; meo = 6 * np.sin(Y / 31.) + 4 * np.sin(Y / 13. + 1); c = np.minimum(d - 262 + meo, -U(X, Y) - 50); NUOC = T.NUOC; cao = lambda q: np.interp(q, [-8, 0, 14, 24, 34], [-.06, -.12, NUOC + 1.1, NUOC - .1, NUOC - 1.4])
+    U = lambda px, py: T.uv_song(px, py)[0]; meo = 6 * np.sin(Y / 31.) + 4 * np.sin(Y / 13. + 1); c = np.minimum(d - 262 + meo, -U(X, Y) - 50); NUOC = T.NUOC; cao = lambda q: np.interp(q, [-8, 0, 10, 24, 40, 52, 62, 72], [-.06, -.12, NUOC + 1.4, NUOC + .6, NUOC, NUOC - .42, NUOC - 1., NUOC - 2.4])
     # bỏ đất, kè cũ phía tây
     me = bpy.data.objects['PHO_Dat'].data; n = len(me.polygons); tam, no = np.empty(n * 3, 'f'), np.empty(n * 3, 'f'); me.polygons.foreach_get('center', tam); me.polygons.foreach_get('normal', no); tam, no = tam.reshape(-1, 3), no.reshape(-1, 3); u = U(tam[:, 0], tam[:, 1]); cx = np.minimum(tim_.query(tam[:, :2])[0] - 262, -u - 50)
     dat = (np.abs(tam[:, 2] + .06) < .02) & (no[:, 2] > .9) & (u < -20); ke = (cx > -6) & (tam[:, 2] > NUOC + .1) & (u < -50)
@@ -618,10 +618,29 @@ def _bien_pho(g, col, sc):
     t = g('tuyet') / 100; co, cat, mau = tron(g('mau_co'), TUYET, .95 * t), tron(diu(tron(hex_('#f7deaa'), g('mau_via'), .3), .85), TUYET, .5 * t), g('mau_nuoc'); k = K(); tay = -20 - U(X, Y) + 2
     from scipy.interpolate import RegularGridInterpolator as RG
     fc = RG((y, x), c, bounds_error=False, fill_value=None)
-    for F, m in ((np.minimum(np.minimum(-6 - c, bo_), tay), co), (np.minimum(np.minimum(np.minimum(33 - c, c + 6), bo_), tay), cat)):
+    for F, m in ((np.minimum(np.minimum(-6 - c, bo_), tay), co), (np.minimum(np.minimum(np.minimum(71 - c, c + 6), bo_), tay), cat)):
         V, f, _ = T.cat_muc(F, x, y, False); k.them(np.c_[V, cao(fc(V[:, ::-1]))], np.tile((0., 0, 1), (len(V), 1)), f, m)
-    x2, y2 = np.arange(-700., 100, 2.), np.arange(-1000., 640, 2.); X2, Y2 = np.meshgrid(x2, y2); h = cao(fc((Y2, X2))) - NUOC; h = np.where((T.bo(X2, Y2)[0] > -2) & (U(X2, Y2) < -40), h, 9); gon = .14 * np.sin(Y2 * .3) + .08 * np.sin(Y2 * .77)
-    _bot_bien(k, np.minimum(h + .5 + gon, .1 - h), x2, y2, NUOC + .05, tron(mau, TRANG, .9)); _bot_bien(k, np.minimum(h + 1.2 + gon, -1. - gon - h), x2, y2, NUOC + .04, tron(mau, TRANG, .6)); C.vat_the('TT_BoBien', k.luoi('TT_BoBien'), col)
+    C.vat_the('TT_BoBien', k.luoi('TT_BoBien'), col)
+    # mặt nước của sông và biển: ô to ở ngoài, ô nhỏ ven bãi cát
+    me = bpy.data.objects['PHO_Dat'].data; v = np.empty(len(me.vertices) * 3, 'f'); me.vertices.foreach_get('co', v); v = v.reshape(-1, 3); rong = (np.abs(v[:, 2] - NUOC) < .002) & (np.abs(v[:, :2]).max(1) > 1500); v[rong, 2] -= .6; me.vertices.foreach_set('co', v.ravel()); me.update()
+    def tren_dat(a, b): q = fc((b, a)); return np.where((T.bo(a, b)[0] > -2) & (U(a, b) < -40), cao(q) - NUOC, -2.)      # cao hơn mặt nước bao nhiêu; lòng sông và ngoài khơi thì sâu
+    o_, P_, F_, n_ = 20., [], [], 0; X0, Y0 = np.meshgrid(np.arange(-2600., 2600, o_), np.arange(-2600., 2600, o_)); X0, Y0 = X0.ravel(), Y0.ravel(); trong = (X0 >= -700) & (X0 < 200) & (Y0 >= -1000) & (Y0 < 600)
+    mau_ = [tren_dat(X0 + a * o_, Y0 + b * o_) for a in (0, .5, 1) for b in (0, .5, 1)]; lo, hi = np.min(mau_, 0), np.max(mau_, 0); ven = trong & (hi > -1.4) & (lo < .3); can = trong & (lo >= .3)
+    xa_ = ~trong & (X0 % 100 == 0) & (Y0 % 100 == 0)      # ngoài khung thì mỗi ô 100 mét
+    for cho_, h0_, chia in ((xa_, 100., 1), (trong & ~ven & ~can, o_, 1), (ven, o_, 10)):
+        a, b = X0[cho_], Y0[cho_]; h_ = h0_ / chia; t_ = np.arange(chia) * h_; a, b = (q.ravel() for q in np.broadcast_arrays(a[:, None, None] + t_[None, :, None], b[:, None, None] + t_[None, None, :]))
+        P_.append(np.stack([np.c_[a, b], np.c_[a + h_, b], np.c_[a + h_, b + h_], np.c_[a, b + h_]], 1).reshape(-1, 2))
+    P_, i = np.unique(np.round(np.concatenate(P_), 2), axis=0, return_inverse=True); xa = np.clip(tim_.query(P_)[0] - 262 - 40, 0, 2000); B.mat_nuoc(np.c_[P_, np.full(len(P_), NUOC + .02)], [i.reshape(-1, 4)], np.clip(-tren_dat(P_[:, 0], P_[:, 1]), -1, 4), xa, mau, cat, col); bpy.context.scene.world['NTV_BIEN'] = float(NUOC + .02)
+    x2, y2 = np.arange(-560., 100, 2.), np.arange(-700., 560, 2.); X2, Y2 = np.meshgrid(x2, y2); q = tren_dat(X2, Y2); B.cat_uot(np.where(q > -1.9, q, 9), x2, y2, lambda a, b: cao(fc((b, a))), cat, col)
+    # bãi chơi ở cuối mét 200 phía tây, và hàng dừa dọc bờ
+    P0, h0 = T.P(200), T.duong(200)[1]; n_ = np.array([-math.cos(h0), -math.sin(h0)]); t_ = np.array([-n_[1], n_[0]])
+    def mep(u): q = np.arange(240., 360, .25); W_ = np.array([P0.x, P0.y]) + t_ * u + n_ * q[:, None]; return float(q[np.argmax(fc(W_[:, ::-1]) > 40)])
+    def cho(u, v): W_ = np.array([P0.x, P0.y]) + t_ * u + n_ * (mep(u) - v); return float(W_[0]), float(W_[1]), float(cao(fc((W_[1], W_[0])))) if v > 0 else NUOC + .04, math.atan2(-n_[1], -n_[0])
+    B.do_bai(cho, cat, col, _luoi); r = np.random.default_rng(8); dua_ = [bc_chung.gio(_luoi(T.dua(), f'TT_DuaBai{i}', t), 'la', .09, 2.5, 9., giay=3.) for i in range(2)]
+    for a in np.arange(-700., 200, 17.):      # quét theo hàng, dừng ở vạch cỏ giáp cát
+        for b in np.arange(-980., 620, 17.):
+            a_, b_ = a + r.uniform(-6, 6), b + r.uniform(-6, 6); q = float(fc((b_, a_)))
+            if -5 < q < 9 and T.bo(np.array([a_]), np.array([b_]))[0][0] > 4 and U(a_, b_) < -60: C.vat_the('TT_DuaBai', dua_[int(r.integers(2))], col, vi_tri=(a_, b_, cao(q) - .05), xoay=(0, 0, r.uniform(0, 6)), ti_le=(r.uniform(.85, 1.15),) * 3)
     # đồi, lùm cây nằm trong biển thì bỏ
     for o in [o for o in col.all_objects if o.name.startswith(('PHO_CayLum', 'PHO_CayXa', 'PHO_KhoiPho', 'PHO_Nha'))]:
         if min(float(tim_.query(o.location[:2])[0]) - 262, -float(U(o.location.x, o.location.y)) - 50) > (-34 if 'Lum' in o.name else -9): sc['bo'].append(o)

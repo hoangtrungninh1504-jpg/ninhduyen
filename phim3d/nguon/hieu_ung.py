@@ -646,6 +646,8 @@ class Dung:
         if d.k > 0:
             for i, n in enumerate(p.nv): d.xe(n, i)
             d.nen_san()
+        w = bpy.context.scene.world; bien = w.get('NTV_BIEN') if w else None
+        if bien is not None: [d.loi_nuoc(n, i, bien) for i, n in enumerate(p.nv) if getattr(n, 'la_nguoi', False)]
         d.goi()
         if p._tt_troi: d.troi(p._tt_troi)
         H = []; nhom = np.zeros((d.N, 6), 'f4'); dau = 0
@@ -791,6 +793,15 @@ class Dung:
         import thoi_tiet; a, b = thoi_tiet._vung(p); m = min(1600, round((b-a)*13*w['manh'])); q = rg.uniform(a, b, m); x = rg.uniform(-5.2, 5.2, m); C = np.empty((m, 3))
         for i in range(m): P, h = p.duong(float(q[i])); C[i] = P.x+math.cos(h)*x[i], P.y+math.sin(h)*x[i], P.z+.02-(.0025*x[i]**2 if p.loai_bc == 'rung' else 0)
         d.them(m, C, t0, 0, het-t0, 0, 0, .02, .09+.07*rg.random(m), mau, .55, kieu=VANH, goc=0., rg=rg, nhom=BAY)
+
+    def loi_nuoc(d, n, i, bien):
+        """Diễn viên lội biển: vòng nước loang quanh chân, bước nhanh hoặc nhảy thì bắn giọt."""
+        p = d.p; rg = _hat('loi', i, n.ten); K = n._do(); r = min(.5, max(.16, K['hi'][0]*.55)); nho = -9.; truoc = None; L = getattr(n, 'L', .8)
+        for f in range(0, d.N, 2):
+            a = n.vet[f+1]; P = a['P']; sau = bien-P.z; u = d.gio[f]; v = float(np.hypot(*(np.array(n.vet[min(f+3, len(n.vet)-1)]['P'])-np.array(P))[:2]))*12; uot = .05 < sau < 1.2*L
+            if uot and (truoc is False or v > 1.9*L and rg.random() < .35): to = .8 if truoc is False else .4+.25*min(2., v/L); m = round(14*to*min(1.3, .4+d.k)); g, e = rg.random(m)*6.283, rg.uniform(.3, 1, m); H = np.c_[np.cos(g), np.sin(g), 0*g]; d.them(m, np.array((P.x, P.y, bien))+H*r*.6, u, H*(.9*to)+[0, 0, 1]*(1.1+1.5*e[:, None])*to**.5, rg.uniform(.35, .6, m), 10, .3, .05*to+.012, .02, (.9, .98, 1), .95, (.6, .88, 1), 0., 0., HINH, d.ohinh('giot'), vien=.35, san=bien, rg=rg)
+            if uot and u-nho > (.28 if v > .4 else .9): nho = u; d.them(1, (P.x, P.y, bien+.05), u, 0, 1.5, 0, 0, r*.7, r*(2.6 if v > .4 else 2.1), (.95, 1, 1), .75, kieu=VONG)
+            truoc = uot
 
     def goi(d):
         """Hiệu ứng cảnh gọi thẳng, và biểu tượng trên đầu."""

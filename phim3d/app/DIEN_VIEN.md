@@ -56,3 +56,15 @@ p.tuong_tac('om', 4, bo, be)                               # người đầu đ�
 
 ## 6. Máy quay
 Người nhỏ hơn xe ba lần nên máy phải gần hơn: `p.may_theo(na, lech=(1.8, -3, 1.1), nhin=(0, 0, .8))`, `p.may_dung(p.ven_duong(206, 1.5, 1.2), na, 38)`. Mọi `p.quay('day_vao', na, ...)` tự tính theo cỡ người. Có xe và người chung hình thì đặt người gần máy.
+
+## 7. Chơi ở bãi biển
+Bãi cát thoáng, có dù, khăn, lâu đài cát, xô, bóng, phao bày sẵn. Chân tự đứng trên cát, xuống nước thì tự có vòng nước, giọt bắn; sóng, bọt tự chạy.
+
+| Nơi | `s` | Cát khô | Nước nông, tới mắt cá rồi tới gối | Đừng đi quá |
+|---|---|---|---|---|
+| `mau_dao_dua` | 185 đến 215 | `ngang` -18 đến -42 | -47 đến -56 | -60 |
+| `mau_pho_bien` | 175 đến 225 | `ngang` -285 đến -308 | -316 đến -323 | -326 |
+
+- `quay=-90` là nhìn ra biển, `quay=90` là nhìn vào bờ. Lâu đài cát (chiếm chừng 1 m, đừng đặt người trùng chỗ) của `mau_dao_dua` ở `s=204, ngang=-39`; của `mau_pho_bien` ở `s=183, ngang=-307`.
+- Biển làm nền, thấy mặt người đang nhìn vào bờ: `p.may_dung(p.ven_duong(208, -41, -1.2), p.ven_duong(204.5, -51, -2.6), 32)`. Nhìn vào bờ, thấy bãi và hàng dừa: `p.may_dung(p.ven_duong(207, -52, -1.6), p.ven_duong(204.5, -44, -2.3), 30)`. Mặt nước `mau_dao_dua` thấp hơn đường khoảng 3,8 m nên `cao` của máy là số âm; ở `mau_pho_bien` thấp hơn khoảng 3,6 m.
+- Từ đường xuống bãi xa, đừng bắt đi bộ cả quãng: đặt người ở bãi từ đầu cảnh. Xe không xuống bãi được.
