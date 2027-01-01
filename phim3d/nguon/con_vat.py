@@ -577,7 +577,7 @@ def hoa_van_than(B, g, S, d_dau, d_than):
 
 
 # ───────────────────────── áo quần ─────────────────────────
-VAY_DUOC = ('cv_tho', 'cv_kl', 'cv_buom', 'cv_cun', 'cv_meo', 'cv_bo', 'cv_truc')      # thân đã soi kỹ: đứng, ngồi, nhảy, lộn váy đều kín
+VAY_DUOC = ('cv_tho', 'cv_kl', 'cv_buom')      # thân đã soi kỹ: đứng, ngồi, nhảy, lộn váy đều kín
 
 
 def mac_vay_duoc(g):

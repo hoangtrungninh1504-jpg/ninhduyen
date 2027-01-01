@@ -23,6 +23,8 @@ function mo(ten, cong, them = {}) {
 const hoi = async (cong, duong, than) => (await fetch(`http://127.0.0.1:${cong}${duong}`, than === undefined ? {} : { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(than) })).json();
 const dangChay = (c) => /đang chạy tại http:\/\/127\.0\.0\.1:(\d+)/.exec(c.nk)?.[1];
 const GOC_CONG = 30000 + (process.pid % 9000);
+/** Cho máy chủ giả giữ một cổng, bắt đầu từ cổng muốn có. Cổng đó có thể đang bị tiến trình khác trên máy dùng, khi ấy lấy cổng kế. Trả về cổng giữ được. */
+async function giuCong(sv, tu) { for (let c = tu; ; c++) try { await new Promise((xong, hong) => { sv.once('error', hong); sv.listen(c, '127.0.0.1', () => { sv.off('error', hong); xong(); }); }); return c; } catch (e) { if (e.code !== 'EADDRINUSE' || c >= tu + 20) throw e; } }
 const YC = { prompt: 'CHAM', boi_canh: 'rung', chat_luong: 'nhap', dai: 20, nhan_vat: [{ ten: 'ho' }], loi_thoai: [] };
 
 test('mở đôi 10 lần: luôn đúng một app chạy, app kia nhường êm', async () => {
@@ -38,7 +40,7 @@ test('mở đôi 10 lần: luôn đúng một app chạy, app kia nhường êm'
 });
 
 test('app đang mở ở cổng khác vẫn nhận ra, dù cổng đầu vừa trống', async () => {
-  const cong = GOC_CONG + 500, la = http.createServer((q, s) => s.end('{}')); await new Promise((r) => la.listen(cong, '127.0.0.1', r));
+  const la = http.createServer((q, s) => s.end('{}')), cong = await giuCong(la, GOC_CONG + 500);
   const a = mo('khac', cong); await cho(() => dangChay(a), 'app đầu'); assert.equal(dangChay(a), String(cong + 1)); la.close(); la.closeAllConnections();
   const b = mo('khac', cong); await b.het; assert.equal(b.ma, 0, b.nk); assert.match(b.nk, new RegExp(`đang mở sẵn tại http://127.0.0.1:${cong + 1}`)); a.kill(); await a.het;
 });
@@ -68,7 +70,7 @@ test('app đang mở mà bị đứng: báo rõ, không mở app thứ hai', { s
 
 test('chương trình lạ giữ cổng rồi trả lời nhỏ giọt hoặc ngắt ngang: app vẫn mở ở cổng khác', async () => {
   await Promise.all([(s) => { s.writeHead(200); const h = setInterval(() => s.write('x'), 200); s.on('close', () => clearInterval(h)); }, (s) => { s.writeHead(200, { 'content-length': 100 }); s.write('x'); setTimeout(() => s.destroy(), 100); }].map(async (kieu, i) => {
-    const cong = GOC_CONG + 660 + i * 30, la = http.createServer((q, s) => kieu(s)); await new Promise((r) => la.listen(cong, '127.0.0.1', r));
+    const la = http.createServer((q, s) => kieu(s)), cong = await giuCong(la, GOC_CONG + 660 + i * 30);
     try { const a = mo(`la${i}`, cong); await cho(() => dangChay(a) || a.ma !== undefined, `kiểu ${i}`, 700); assert.equal(dangChay(a), String(cong + 1), a.nk); a.kill(); await a.het; } finally { la.close(); la.closeAllConnections(); }
   }));
 });
