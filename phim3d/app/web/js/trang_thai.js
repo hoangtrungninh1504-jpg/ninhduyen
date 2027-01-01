@@ -56,7 +56,7 @@ const hinhRieng = (x) => (x.anh_trong ? `/anh-rieng/${x.ma}.trong.png?l=${x.luc}
 const an = (ma) => !!KHO?.an?.includes(ma) || TN.mon.some((x) => x.ma === ma && x.an);
 export function dsNhanVat({ caAn = false } = {}) {
   if (!KHO) return [];
-  const m = (x, xe, nguon, dv = nganDV(x.loai)) => ({ ma: x.ma, ten: x.ten, tinh: x.tinh ?? '', xe, nguon, ngan: dv || (xe ? 'Xe biết nói' : 'Thú trên xe bánh lớn'), dv: !!dv, hinh: nguon === 'rieng' ? hinhRieng(x) : dv ? `hinh/nv-${x.ma}.webp` : hinhSan(x.ma) ?? (x.anh ? `/anh/${x.ma}.png` : null), dung: nguon === 'rieng' ? !!x.anh_trong : !!dv || !!hinhSan(x.ma) }); // dung: hình tách nền, đứng được trên kệ và mép ô
+  const m = (x, xe, nguon, dv = nganDV(x.loai)) => ({ ma: x.ma, ten: x.ten, tinh: x.tinh ?? '', xe, nguon, ngan: dv || (xe ? 'Xe biết nói' : 'Thú trên xe bánh lớn'), kieu: KHO.bang?.nhan_vat?.loai?.[x.loai]?.ten ?? '', dv: !!dv, hinh: nguon === 'rieng' ? hinhRieng(x) : dv ? `hinh/nv-${x.ma}.webp` : hinhSan(x.ma) ?? (x.anh ? `/anh/${x.ma}.png` : null), dung: nguon === 'rieng' ? !!x.anh_trong : !!dv || !!hinhSan(x.ma) }); // dung: hình tách nền, đứng được trên kệ và mép ô
   const mau = (KHO.mau ?? []).filter((x) => x.nhom === 'nhan_vat'), r = (KHO.rieng ?? []).filter((x) => x.nhom === 'nhan_vat');
   return [...r.map((x) => m(x, x.loai === 'xe', 'rieng')), ...KHO.thu.map((x) => m(x, false, 'san')), ...mau.filter((x) => x.loai === 'thu').map((x) => m(x, false, 'mau')), ...KHO.xe.map((x) => m(x, true, 'san')), ...mau.filter((x) => x.loai === 'xe').map((x) => m(x, true, 'mau')), ...mau.filter((x) => nganDV(x.loai)).map((x) => m(x, false, 'mau'))].filter((x) => caAn || !an(x.ma));
 }
@@ -81,7 +81,8 @@ export function monNgan(k) {
   return TN.mon.filter((x) => x.muc === k).map((x) => ({ ...x, hinh: x.anh })).sort((a, b) => (b.nguon === 'rieng') - (a.nguon === 'rieng')); // món của người dùng đứng trước món có sẵn
 }
 export const dsAm = () => KHO?.am.ds ?? [];
-export const timMon = (ds, q) => { const t = boDau(q); return t ? ds.filter((x) => boDau(`${x.ten} ${x.tinh ?? ''} ${x.ngan ?? ''}`).includes(t)) : ds; };
+/** Ngăn nhân vật gộp nhiều loại ("Robot, quái vật, khách vũ trụ") nên tên ngăn chỉ dùng khi không món nào khớp tên, tính cách hay đúng loại của nó. */
+export const timMon = (ds, q) => { const t = boDau(q); if (!t) return ds; const ra = ds.filter((x) => boDau(`${x.ten} ${x.tinh ?? ''} ${x.kieu || (x.ngan ?? '')}`).includes(t)); return ra.length ? ra : ds.filter((x) => boDau(x.ngan ?? '').includes(t)); };
 
 export async function taiKho() {
   [KHO, TN] = await Promise.all([api.kho(), api.khoTn()]); phat('kho');
