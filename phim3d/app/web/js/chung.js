@@ -78,7 +78,7 @@ export const docTo = (t) => { $('#doc').textContent = t; };
 export const conBao = (n) => n === lanBao && BAO.isConnected && !BAO.hidden;
 /** Câu báo nằm ở đáy. Chỗ đó đang có nút hay ô nhập thì nhích lên tới chỗ trống gần nhất; kín cả màn thì ở đáy. */
 function datBao() {
-  BAO.style.cssText = ''; if (BAO.hidden || $('#ke')) return;
+  BAO.style.cssText = ''; if (BAO.hidden || $('#ke') || $('.cv-thanh')) return;
   const { left, right } = BAO.getBoundingClientRect(), bottom = innerHeight - parseFloat(getComputedStyle(BAO).bottom), o = { left, right, bottom, top: bottom - BAO.offsetHeight }, de = (len) => { for (let y = o.top - len; y <= o.bottom - len; y += 10) for (let x = o.left; x <= o.right; x += 14) if (document.elementsFromPoint(x, y).some((e) => !BAO.contains(e) && e.closest('button,a,input,textarea,select,label,[tabindex="0"]'))) return true; return false; };
   for (let len = 0; len < o.top - 70; len += 12) if (!de(len)) { if (len) BAO.style.bottom = `${innerHeight - o.bottom + len}px`; return; }
 }

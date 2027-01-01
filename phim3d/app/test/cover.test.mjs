@@ -261,6 +261,19 @@ test('phim vẽ xong có lỗi hoạt ảnh: tự nhờ sửa và vẽ lại đ�
   const s = dung(3); s.datLech([{ giay: 3, ten: 'Lỗi hoạt ảnh', chu: 'nhẹ', nang: 3, hoat_anh: 30 }]); await s.c.xemPhim(); assert.equal(s.sua.length, 0, 'lỗi nhẹ thì không vẽ lại cả phim'); await s.c.tat();
 });
 
+test('Cover luôn ra phim: viết xong kịch bản tự lên phim; app sửa xong phân cảnh thì tự vẽ, người dùng đã tự sửa thì chờ duyệt', can, async () => {
+  const { ma } = (await nap(VIDEO(), 'Luôn.mov')).j; let x = await lenh(ma, 'cua-toi', { cua_toi: true }); assert.equal(x.trang_thai, 'xong', x.loi); const vai = Object.fromEntries(x.phan_tich.nguoi.map((n, i) => [n.ma, ['ho', 'gio', 'soi'][i]])), noi = Object.fromEntries(x.phan_tich.noi.map((n) => [n.ma, 'rung']));
+  x = await lenh(ma, 'viet', { chon: ['toan_bo'], vai, noi }); assert.equal(x.kich_ban, 'xong', x.kich_ban_ct.loi); assert.equal(x.phim, null, 'không bấm Cover luôn thì dừng ở kịch bản'); assert.equal(x.ve_luon, false);
+  await goi(`/api/cover/${ma}/viet`, { chon: ['toan_bo'], vai, noi, ve_luon: true }); x = await cho(ma, (y) => y.phim || y.loi_viec || y.kich_ban === 'loi', 'tự lên phim'); assert.ok(x.phim, x.loi_viec ?? x.kich_ban_ct.loi); assert.equal(x.ve_luon, true); const v = srv.hang.ds.get(x.phim); assert.equal(v.duyet, true, 'vẫn qua bảng phân cảnh để app chấm');
+  const c = srv.cover, h = c.lay(ma), p = h.phim.at(-1), ve = [], cu = { hang: c.hang }; assert.equal(p.ve_luon, true); assert.equal(h.ve_luon, false);
+  try {
+    const gia = (yeu_cau, tt = 'duyet') => ({ id: 'z', trang_thai: tt, yeu_cau }); c.hang = { ve: async (id) => { ve.push(id); } };
+    await c.tuDuyet(gia(undefined, 'cho'), p, h); assert.equal(ve.length, 0, 'Claude còn đang sửa thì chưa vẽ'); await c.tuDuyet(gia(undefined), p, h); assert.deepEqual(ve, ['z']); assert.equal(p.ve_luon, false, 'chỉ tự vẽ một lần'); await c.tuDuyet(gia(undefined), p, h); assert.equal(ve.length, 1);
+    Object.assign(p, { ve_luon: true, yeu_cau_app: 'app sửa' }); await c.tuDuyet(gia('app sửa'), p, h); assert.equal(ve.length, 2, 'bản app tự sửa thì vẽ'); p.ve_luon = true; await c.tuDuyet(gia('tôi muốn đổi màu'), p, h); assert.equal(ve.length, 2, 'người dùng đã tự sửa thì để họ duyệt'); assert.equal(p.ve_luon, false);
+    p.ve_luon = true; c.hang = { ve: async () => { throw new Error('hết đĩa'); } }; await c.tuDuyet(gia(undefined), p, h); assert.equal(h.loi_viec, 'hết đĩa'); assert.equal(p.ve_luon, true);
+  } finally { c.hang = cu.hang; p.ve_luon = false; }
+});
+
 test('Claude trả lời hỏng, dừng giữa chừng, tệp số liệu cụt, app tắt ngang: báo rõ và làm tiếp được', can, async () => {
   const { ma } = (await nap(VIDEO(), 'Hỏng.mov')).j; await goi(`/api/cover/${ma}/cua-toi`, { cua_toi: true }); await goi(`/api/cover/${ma}/huy`, {}); let x = await yen(ma); assert.equal(x.trang_thai, 'huy'); writeFileSync(kho(ma, 'so_lieu.json'), '{"cu":[{'); x = await lenh(ma, 'lam-lai'); assert.equal(x.trang_thai, 'xong', x.loi); assert.equal(x.hinh.cu.length, 6, 'tệp cụt thì đo lại');
   await lenh(ma, 'loi', { loi: [{ tu: 0, den: 1, chu: 'RAC' }] }); x = await lenh(ma, 'viet', { chon: ['toan_bo'] }); assert.equal(x.kich_ban, 'loi'); assert.match(x.kich_ban_ct.loi, /chưa đúng mẫu/); assert.equal(x.trang_thai, 'xong');
