@@ -90,6 +90,7 @@ export function hoi({ ten, than = [], nut: chuNut, lam: viec, xau = false, dong 
     e.preventDefault(); if (!viec) return h.close(); ok.disabled = true; loi.hidden = true;
     try { await viec(f); if (h.contains(f)) h.close(); } catch (x) { loi.textContent = x.message; loi.hidden = false; loi.scrollIntoView({ block: 'center' }); } finally { ok.disabled = false; }
   } }, el('h2', { id: 'hop-ten' }, ten), than, loi, el('div', { class: 'nut-hang' }, el('button', { type: 'button', class: 'nut', onclick: () => h.close() }, dong), ok));
+  f.addEventListener('invalid', (e) => { const g = e.target.closest('details'); if (g) g.open = true; }, true); // ô sai nằm trong phần đã gập thì trình duyệt im lặng, bấm nút không thấy gì
   h.replaceChildren(f); if (!h.open) h.showModal(); return h;
 }
 /** Hộp có ô chữ đã sửa thì lỡ bấm ra ngoài không làm mất chữ. */

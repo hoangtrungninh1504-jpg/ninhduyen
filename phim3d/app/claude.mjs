@@ -105,7 +105,7 @@ export function docSuKien(dong) {
     const f = ten(c.input?.file_path);
     if (c.name === 'Write') buoc = 'Claude đang viết cảnh';
     else if (c.name === 'Edit') buoc = 'Claude đang chỉnh cảnh';
-    else if (/(^|[;&|]\s*)(timeout\s+\d+\s+)?node\s+\S*app[\\/]xem_thu\.mjs\s+[a-z0-9]{1,40}\s/.test(c.input?.command ?? '')) buoc = /\sdai\s*$/.test(c.input.command) ? 'Đang dựng ảnh xem thử của mọi cú máy' : 'Đang dựng một ảnh xem thử';
+    else if (/(^|[;&|]\s*)(timeout\s+\d+\s+)?node\s+\S*app[\\/]xem_thu\.mjs\s+[a-z0-9]{1,40}\s/.test(c.input?.command ?? '')) buoc = /\sdai\b/.test(c.input.command) ? 'Đang dựng ảnh xem thử của mọi cú máy' : 'Đang dựng một ảnh xem thử';
     else if (f === 'xem_thu.png' || f === 'xem_dai.png' || f === 'cuoi.jpg') buoc = 'Claude đang soi ảnh xem thử';
     else if (['HUONG_DAN_CLAUDE.md', 'DAO_DIEN.md', 'TRA_CUU.md', 'DIEN_VIEN.md'].includes(f)) buoc = 'Claude đang đọc hướng dẫn làm phim';
     else if (f === 'canh.py') buoc = 'Claude đang đọc lại cảnh';
@@ -113,6 +113,19 @@ export function docSuKien(dong) {
     else buoc = 'Claude đang xem kho nhân vật và bối cảnh';
   }
   return buoc ? { buoc } : null;
+}
+
+/** Những thứ trong lời kể mà app không có: Claude ghi ở cuối câu trả lời, mỗi thứ một dòng `THAY: thứ trong lời kể => thứ đã dùng` (hoặc `=> bỏ`).
+ *  Trả về { chu: câu trả lời đã bỏ các dòng đó, thay: [{ goc, dung }] }; dung trống là đã bỏ. */
+export function docThay(chu) {
+  const thay = [], con = [], sach = (x) => x.replace(/[`*_"“”]/g, '').replace(/\s+/g, ' ').replace(/^[\s:.-]+|[\s.;]+$/g, '').slice(0, 80);
+  for (const d of String(chu ?? '').split('\n')) {
+    const m = /^[\s>*`_-]*THAY[*`_]*\s*:\s*(.+?)\s*(?:=>|=&gt;|->|→)\s*(.*)$/u.exec(d);
+    if (!m) { con.push(d); continue; }
+    const goc = sach(m[1]), dung = sach(m[2]); if (!goc || thay.length >= 12 || thay.some((t) => t.goc.toLowerCase() === goc.toLowerCase())) continue;
+    thay.push({ goc, dung: /^(bỏ|bỏ qua|không có|khong|bo)?$/iu.test(dung) ? '' : dung });
+  }
+  return { chu: con.join('\n').trim(), thay };
 }
 
 export const khongCoModel = (chu) => /model/i.test(chu) && /not (exist|found|available|have access)|may not exist|unavailable|invalid model|no access/i.test(chu);
@@ -130,7 +143,7 @@ export function giaiThichLoi(chu, lai = 'Làm lại') {
   return {
     dang_nhap: () => `Claude Code chưa đăng nhập hoặc phiên đăng nhập đã hết hạn. Mở mục Cài đặt, bấm Kiểm tra lại rồi bấm Đăng nhập Claude. Không thấy nút đó thì mở cửa sổ lệnh, gõ: claude auth login. Xong quay lại bấm ${lai}.`,
     het_luot: () => `Tài khoản Claude đã chạm giới hạn sử dụng. Chờ tới lúc được dùng lại rồi bấm ${lai}. (${chu.slice(0, 160)})`,
-    model: () => (lai === 'Làm lại' ? 'Tài khoản Claude của bạn chưa dùng được model đã chọn. Chọn model khác hoặc Tự động rồi làm lại phim.' : `Tài khoản Claude của bạn chưa dùng được model đang chọn. Sang mục Làm phim, đổi ô “Model viết cảnh” thành Tự động, rồi quay lại bấm ${lai}.`),
+    model: () => (lai === 'Làm lại' ? 'Tài khoản Claude của bạn chưa dùng được model đã chọn. Chọn model khác hoặc Tự động rồi làm lại phim.' : `Tài khoản Claude của bạn chưa dùng được model đang chọn. Mở mục Cài đặt, đổi ô “Claude nào viết cảnh” thành Tự động, rồi quay lại bấm ${lai}.`),
     mang: () => (/overloaded|529|50[023]/i.test(chu) ? `Máy chủ Claude đang quá tải. Chờ vài phút rồi bấm ${lai}.` : `Không kết nối được tới Claude. Kiểm tra mạng rồi bấm ${lai}.`),
     dung: () => `Claude dừng giữa chừng: ${chu.slice(0, 300) || 'không rõ lý do'}`,
   }[maLoi(chu)]();

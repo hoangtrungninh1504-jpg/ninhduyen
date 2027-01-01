@@ -262,6 +262,12 @@ def xe(ten, col):
     return lay(f'xe_{ten}', 'xe_song', col, lambda: (0, [X.dung(ten, col)]))[1][0]
 
 
+def khoang(ten, col):
+    """Xe cũ bản khoét rỗng cabin cho người ngồi (len_xe.py)."""
+    import len_xe as L
+    return lay(f'xe_{ten}_khoang', 'xe_song', col, lambda: (0, [L._dung_khoang(ten, None, col)]))[1][0]
+
+
 def nhan_vat(mo_dun, ct, col, them=''):
     """Như <mo_dun>.dung(ct, col) của người, con vật, robot và đồ vật: trọng số da cất thành nhóm đỉnh, lúc nạp thì đọc lại."""
     import importlib, thu as T
@@ -294,7 +300,7 @@ def nhan_vat(mo_dun, ct, col, them=''):
 
 def tat_ca():
     """Dựng sẵn mọi món còn thiếu. Trả về số món không cất được."""
-    import importlib, thu as T, xe_song as X
+    import importlib, thu as T, xe_song as X, khoang_xe as KX
     from chung import canh_moi, bo_suu_tap
     if tat(): _bao('NTV_KHO_DEM đang tắt kho'); return 1
     mon = [(k, m, lambda c, m=m: boi_canh(importlib.import_module(m), c)) for m, k in BOI_CANH.items()]
@@ -302,7 +308,7 @@ def tat_ca():
     for k in T.THU:
         mon += [(f'gam_{k}', 'thu', lambda c, k=k: xe_thu(k, c)), (f'thu_{k}_1', 'thu', lambda c, k=k: thu(k, c))]
         if T.THU[k]().long: mon.append((f'thu_{k}_1_khong_long', 'thu', lambda c, k=k: dat(True, lambda: thu(k, c))))
-    mon += [(f'xe_{k}', 'xe_song', lambda c, k=k: xe(k, c)) for k in X.XE]; tong = hong = 0
+    mon += [(f'xe_{k}', 'xe_song', lambda c, k=k: xe(k, c)) for k in X.XE]+[(f'xe_{k}_khoang', 'xe_song', lambda c, k=k: khoang(k, c)) for k in KX._MO]; tong = hong = 0
     for k, m, f in mon:
         t = time.time(); khoa = KHOA[m]; co = _tim(k, khoa)
         if not co: canh_moi(); T.BO_LONG = False; f(bo_suu_tap('KHO')); co = _tim(k, khoa)

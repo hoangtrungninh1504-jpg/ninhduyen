@@ -14,7 +14,9 @@ def xong(): print(json.dumps(dict(loi=loi), ensure_ascii=False)); sys.exit()
 
 if bc == 'rung':      # bối cảnh không có biển
     p = Phim('rung', giay=1); a = p.dien_vien('be_na', s=200, ngang=-20); p.may_dung(p.ven_duong(203, -18, 1.3), a, 34); xuat_nhanh.xuat_canh(p, os.path.join(tam, 'c'), 320, 180); J = json.load(open('c/canh.json', encoding='utf8'))
-    can('NTV_BIEN' not in bpy.context.scene.world, 'rừng thường mà có mức nước biển'); can(not any(v['loai'] == 'bien' for v in J['vat_lieu']), 'rừng thường mà có vật liệu biển'); can(abs(a.vet[1]['P'].z-p.ven_duong(200, -20, 0).z) < .02, 'cảnh cũ đổi chỗ đứng của diễn viên'); xong()
+    can('NTV_BIEN' not in bpy.context.scene.world, 'rừng thường mà có mức nước biển'); can(not any(v['loai'] == 'bien' for v in J['vat_lieu']), 'rừng thường mà có vật liệu biển');
+    D = bpy.data.objects['DiaHinh']; P = a.vet[1]['P']; ok, q, _, _ = D.evaluated_get(bpy.context.evaluated_depsgraph_get()).ray_cast(D.matrix_world.inverted() @ Vector((P.x, P.y, P.z+5)), (0, 0, -1))      # cỏ ở đây thấp hơn mặt đường 1,6 m
+    can(ok and abs(P.z-(D.matrix_world @ q).z) < .02, 'rừng thường mà diễn viên không đứng trên mặt cỏ'); xong()
 
 pho = bc == 'mau_pho_bien'; S = range(175, 226, 10) if pho else range(185, 216, 10); KHO, NONG, SAU = ((285, 308), (316, 323), 326) if pho else ((18, 38), (48, 56), 60)      # như bảng ở mục 7 của DIEN_VIEN.md
 p = Phim(bc, giay=4); w = bpy.context.scene.world; can('NTV_BIEN' in w, 'không ghi mức nước biển'); nuoc = w['NTV_BIEN']; c = may_quay.Can(p)

@@ -41,6 +41,20 @@ def canh_bao(loi): print('CẢNH BÁO:', loi, file=sys.stderr, flush=True)
 def muot01(k): k = min(1., max(0., k)); return k*k*(3-2*k)
 
 
+_DAU = ',.!?…:;、。！？'
+def _tieng_cua(loi):
+    """Lời -> từng tiếng để khớp miệng. Chữ Latinh thì mỗi từ một tiếng như cũ. Nhật, Trung, Hàn mỗi chữ một tiếng; Thái, Lào, Khmer, Nga, Ả Rập, Hindi... chừng ba chữ cái một tiếng, vì nhiều thứ viết liền không dấu cách. Sửa thì sửa cả giayNoi trong app/kho.mjs."""
+    la = lambda c: unicodedata.category(c)[0] == 'L' and ord(c) >= 0x370 and not 0x1E00 <= ord(c) < 0x1F00; ra = []
+    for tu in loi.split():
+        if not any(map(la, tu)): ra.append(tu); continue
+        for m in re.findall(f'[^{_DAU}]+[{_DAU}]*|[{_DAU}]+', tu):
+            chu = [c for c in m if la(c)]
+            if not chu: ra.append(m); continue
+            ra += [('ma', 'mo', 'me')[i % 3] for i in range(len(chu) if 0x3040 <= ord(chu[0]) < 0xE000 else -(-len(chu)//3))]
+            if m[-1] in _DAU: ra[-1] += '.'
+    return ra
+
+
 def _so(x, ten):
     if isinstance(x, bool) or not isinstance(x, (int, float, np.number)) or not math.isfinite(x): raise ValueError(f'{ten} phải là một số, đang là {x!r}')
     return float(x)
@@ -206,7 +220,7 @@ class NhanVat(hieu_ung.CuaNhanVat, lai_xe.CuaXe):
     def noi(s, t, loi, toc=4.6, luc=1., _xe=False):
         """Khớp miệng theo từng tiếng của lời thoại tiếng Việt; giọng đọc bật thì nói ra tiếng. Trả về thời điểm nói xong."""
         o = s._mat(_xe); t = t0 = _so(t, 'thời điểm'); H, T = [(t, 0.)], [(t, 0.)]
-        for tu in str(loi).split():
+        for tu in _tieng_cua(str(loi)):
             goc = ''.join(c for c in unicodedata.normalize('NFD', tu.lower()) if not unicodedata.combining(c))
             if any(c.isalnum() for c in goc):
                 na = [c for c in goc if c in NGUYEN_AM] or ['i']; d = 1/toc
@@ -294,7 +308,7 @@ class NhanVat(hieu_ung.CuaNhanVat, lai_xe.CuaXe):
     def cao(s):
         """Bề cao từ mặt đường tới đỉnh, đo từ lưới thật; cùng lúc đo khuôn mặt nhô ra trước bao xa."""
         if not hasattr(s, '_cao'):
-            bpy.context.view_layer.update(); goc = s.xe.matrix_world.inverted()
+            chung.cap_nhat(s.p.cot); goc = s.xe.matrix_world.inverted()
             hop = lambda ds: [goc @ o.matrix_world @ Vector(c) for o in ds if o.type == 'MESH' and len(o.data.vertices) for c in o.bound_box]
             s._cao = max((v.z for v in hop(s.xe.children_recursive)), default=2.); s._truoc = -.75*min((v.y for v in hop([s.mat, *s.mat.children_recursive])), default=-1.5)
         return s._cao
@@ -306,7 +320,7 @@ class NhanVat(hieu_ung.CuaNhanVat, lai_xe.CuaXe):
     def khuon_mat(s, t):
         """Các chỗ phải thấy của khuôn mặt ở giây t: [(điểm, bán kính)], hai mắt trước rồi tới các điểm rải trên miệng."""
         if not hasattr(s, '_mat_goc'):
-            bpy.context.view_layer.update(); goc = s.xe.matrix_world.inverted(); mat, mieng = [], []
+            chung.cap_nhat(s.p.cot); goc = s.xe.matrix_world.inverted(); mat, mieng = [], []
             for o in [s.mat, *s.mat.children_recursive]:
                 if o.type != 'MESH' or not len(o.data.vertices): continue
                 k = o.name.split('.')[0]; hop = [goc @ o.matrix_world @ Vector(c) for c in o.bound_box]; giua = sum(hop, Vector())/8
@@ -314,7 +328,7 @@ class NhanVat(hieu_ung.CuaNhanVat, lai_xe.CuaXe):
                 elif re.search(r'_(MIENG|rang_tren|rang_duoi)$', k): ds = o.data.vertices; G = goc @ o.matrix_world; mieng += [(G @ ds[i].co, 0.) for i in range(0, len(ds), len(ds)//40+1)]
             if len(mat) < 2: c = s.cao; mat = [(Vector((0, -s._truoc, c*(.66 if s.thu else .42))), c*.2)]      # mặt lạ: ước lượng theo cỡ người
             s._mat_goc = mat+mieng
-        P, h, _, _ = s._vi_tri(t); c, n = math.cos(h), math.sin(h)
+        P, h, _, _ = s._vi_tri(t); c, n = math.cos(h), math.sin(h); P = P+Vector((0, 0, s._bay(t)))
         return [(P+Vector((v.x*c-v.y*n, v.x*n+v.y*c, v.z)), r) for v, r in s._mat_goc]
 
     def _huong_toi(s, m, t):
@@ -390,7 +404,7 @@ class NhanVat(hieu_ung.CuaNhanVat, lai_xe.CuaXe):
 
 # ───────────────────────── ÂM THANH: lệnh cho cảnh, ghi lại thành kế hoạch rồi mới trộn ─────────────────────────
 NHANH_NHAT = 1.4        # giọng đọc được phép nhanh hơn bình thường tới mức này
-MAY_XE = dict(dom_dom='xe_may', lam_lam='xe_may', gio='xe_con')      # còn lại là xe to, máy trầm
+MAY_XE = dict(dom_dom='xe_may', lam_lam='xe_may', gio='xe_con', xe_may='xe_may', canh_sat='xe_con')      # còn lại là xe to, máy trầm
 MAY_CHON = dict(dong_co=None, dong_co_to='xe_to', xe_may='xe_may')      # tên âm -> kiểu máy; None: theo loại xe của nhân vật
 
 
@@ -594,7 +608,7 @@ class _AmThanh:
             if ten in CO: ra.append(dict(kieu='nen', ten=ten, t=0., den=s.giay, to=.4))
         for nv in s.nv:
             d, _, v, g = cho(nv)
-            if s._tu['dong_co'] and v.max() > .3 and not any(l['nv'] is nv and l['kieu'] == 'dong_co' for l in s._lop):
+            if s._tu['dong_co'] and v.max() > .3 and not (getattr(nv, 'chuyen_xe', None) or s._kieu_xe(nv) == 'xe_dap') and not any(l['nv'] is nv and l['kieu'] == 'dong_co' for l in s._lop):
                 ra.append(dict(kieu='dong_co', ten='dong_co', t=0., den=s.giay, to=.7/max(1, len(s.nv))**.5, nv=nv))
             if s._tu['phanh'] and 'phanh_gap' in CO and len(v) > 6:
                 a = -np.gradient(v)*KHUNG_GIAY; f = 0
@@ -688,7 +702,7 @@ class Phim(_AmThanh, mq.MayQuay, hieu_ung.CuaPhim, thoi_tiet.CuaPhim):
 
     def tuong_tac(self, ten, t, a, b=None, **ts):
         """Động tác làm chung: bat_tay, dap_tay, om, khoac_vai, khieu_vu... a đứng tại chỗ, b tự đi tới. Trả về giây xong."""
-        import dien_vien; return dien_vien.tuong_tac(self, ten, t, a, b, **ts)
+        import dien_vien; den = dien_vien.tuong_tac(self, ten, t, a, b, **ts); self.__dict__.setdefault('_gio_tt', []).append((ten, float(t), float(den), [x for x in (a, b) if x is not None])); return den
 
     def do_vat(self, ma, s, ngang, cao=0., co=1., xoay=0., theo=None):
         """Đặt đồ vật trong kho người dùng, mã dv_... Trả về toạ độ giữa vật, dùng làm nhin cho máy quay.
@@ -724,14 +738,14 @@ class Phim(_AmThanh, mq.MayQuay, hieu_ung.CuaPhim, thoi_tiet.CuaPhim):
             L = Vector(lech).lerp(Vector(lech2 or lech), k); P, h, _, _ = nv._vi_tri(t)
             if getattr(nv, 'viec_lai', ()): h = mq.huong_gia(nv, t, tu, den)
             R = lambda v: Vector((v.x*math.cos(h)-v.y*math.sin(h), v.x*math.sin(h)+v.y*math.cos(h), v.z))
-            o.location = P+R(L)+Vector((math.sin(t*23), math.sin(t*19+1), math.sin(t*27+2)))*rung
+            P = P+Vector((0, 0, nv._bay(t))); o.location = P+R(L)+Vector((math.sin(t*23), math.sin(t*19+1), math.sin(t*27+2)))*rung
             nhin_vao(o, P+R(Vector(nhin)))
         return s._dat_may(o, tu, viet, dat, nv, bool(lech2))
 
     def may_dung(s, vi_tri, nhin, tieu_cu=35, tu=0., den=None):
         """Máy đặt cố định. nhin: toạ độ, hoặc nhân vật thì máy lia theo."""
         o = s._may('May_dung', tieu_cu); s._tt_may[o.name] = dict(nv=nhin if isinstance(nhin, NhanVat) else None, nhin=None if isinstance(nhin, NhanVat) else nhin, tieu_cu=tieu_cu, tu=tu, den=den)
-        def dat(t, het=None): o.location = vi_tri; nhin_vao(o, nhin._vi_tri(t)[0]+Vector((0, 0, .62*nhin._cao if getattr(nhin, 'la_nguoi', False) else 1.6)) if isinstance(nhin, NhanVat) else nhin)
+        def dat(t, het=None): o.location = vi_tri; nhin_vao(o, nhin._vi_tri(t)[0]+Vector((0, 0, nhin._bay(t)+(.62*nhin._cao if getattr(nhin, 'la_nguoi', False) else 1.6))) if isinstance(nhin, NhanVat) else nhin)
         return s._dat_may(o, tu, den, dat, nhin if isinstance(nhin, NhanVat) else None, False)
 
     def may_khung(s, nv, huong=(3.4, -8.4, 2.), tieu_cu=40, day=.88, t=1., ti_le=16/9):

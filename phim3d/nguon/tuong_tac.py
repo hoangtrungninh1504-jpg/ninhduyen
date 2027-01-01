@@ -17,7 +17,7 @@ QUY ƯỚC
       tu: bắt đầu đưa tay; nam: chạm; tha: bắt đầu buông; den: tay về dáng thường. Từ nam tới tha điểm bám trùng khít đích.
   Vật của tương tác nằm trong k.vat: {tên: dict(loai, kich thước, duong=[(nhịp, CHỖ)])}; k.vat_tai(tên, nhịp) cho (vị trí, ma trận xoay).
 """
-import math
+import math, weakref
 import numpy as np
 
 A_ = lambda *x: np.array(x, float)
@@ -119,8 +119,12 @@ def _dinh_da(da):
 def _la_mu(m): return str(getattr(m, 'name', '')).split('.')[0].endswith('_mu')
 
 
+_TRAN = weakref.WeakKeyDictionary()      # để ngoài Than: kho nhớ kết quả băm mọi trường của Than, mà phần này suy ra được từ các trường kia
+
+
 class Than:
     """Số đo của một nhân vật. Nhận kết quả của dung() hoặc riêng khop, cha, da. diem: chỗ biết chắc trên mặt da, vd {'mieng': (x, y, z)}."""
+    tran = property(lambda s: _TRAN.get(s))      # chính người này lúc bỏ mũ; không đội mũ thì None
     def __init__(s, khop, cha=None, da=None, ten='', diem=None, rong=1., cao=None):
         cung = None; goc = (khop, cha, da, ten, diem, rong)
         if 'khop' in khop: d = khop; khop, cha, da, cung, cao, diem = d['khop'], d.get('cha'), d.get('da'), d.get('cung'), cao or d.get('cao'), {**(d.get('diem') or {}), **(diem or {})}
@@ -141,8 +145,8 @@ class Than:
         V, K = _dinh_da(da); co_da = set(K.tolist()); V2, K2 = _dinh_da([(m, k) for m, k in (cung or ()) if k == 'dau' or k not in co_da])      # đồ đang cầm, trang sức không tính vào cỡ tay chân
         if len(V2): V, K = np.concatenate([V, V2]), np.concatenate([K, K2])
         s.san = 0.; s.cao = float(cao) if cao else float(V[:, 2].max()) if len(V) else float(s.P['dau'][2]+max(.16*s.P['dau'][2], 1.1*(s.P['dau'][2]-s.P['nguc'][2])*.6)); s.do_that = bool(len(V))
-        s._khoi(V, K, rong); s._tay_(); s._diem(diem or {}); s._buong(); s.tran = s      # tran: chính người này lúc bỏ mũ
-        if len(s.mu): k_ = goc[0]; s.tran = Than({**k_, 'cung': cung} if 'khop' in k_ else k_, *goc[1:], cao=s.cao)
+        s._khoi(V, K, rong); s._tay_(); s._diem(diem or {}); s._buong()
+        if len(s.mu): k_ = goc[0]; _TRAN[s] = Than({**k_, 'cung': cung} if 'khop' in k_ else k_, *goc[1:], cao=s.cao)
 
     # khối: (khớp, a, b, bán kính 3 trục ở a, ở b); toạ độ trong trục khớp (tư thế gốc)
     def _khoi(s, V, K, rong):
@@ -199,7 +203,7 @@ class Than:
                 _, c, _, r, _ = s.khoi[i]; q = W[np.abs(W[:, 2]-c[2]) <= r[2]+1e-6]; a = np.arctan2(q[:, 1]-c[1], q[:, 0]-c[0]); d = np.hypot(q[:, 0]-c[0], q[:, 1]-c[1])
                 for ten, n in (('_mau_day', 32), ('_mau_thua', 24)):
                     o = ((a+math.pi)/(2*math.pi)*n).astype(int) % n; getattr(s, ten)[i] = np.stack([q[j][d[j].argmax()] for j in (np.flatnonzero(o == u) for u in range(n)) if len(j)])
-        s._cau = [((q[1]+q[2])/2, float(np.linalg.norm(q[2]-q[1])/2+max(q[3].max(), q[4].max()))) for q in s.khoi]      # cầu bao, để bỏ qua nhanh cặp khối ở xa nhau
+        s._cau = [((q[1]+q[2])/2, float(np.linalg.norm(q[2]-q[1])/2+max(q[3].max(), q[4].max())*1.001+1e-6)) for q in s.khoi]      # cầu bao, để bỏ qua nhanh cặp khối ở xa nhau
 
     def _tay_(s):
         """Trục bàn tay ở tư thế gốc: f hướng ngón, n hướng lòng bàn tay (xuống), và các điểm bám."""
@@ -236,11 +240,14 @@ class Than:
         """Cẳng, bàn tay đang lún vào thân mình thì xoay cả cánh tay ở khớp vai ra ngoài vừa đủ. k 0..1: phần được phép sửa. nhe: chỉ dạt nhẹ, lún quá sâu thì thôi, để khung này sang khung kia luôn liền."""
         v = f'vai_{ben}'; bo = [q for q in s.theo_khop if q not in (f'khuyu_{ben}', f'co_tay_{ben}')]
         for _ in range(3):
-            D = np.concatenate([q for _, q in mat_ngoai(s, the, bo)]); tot = None
-            for q in s.khoi:
+            D = np.concatenate([q for _, q in mat_ngoai(s, the, bo)]); tot = None; c = D.mean(0); x = D-c; r = math.sqrt(float((x*x).sum(1).max()))
+            for q, (o, ro) in zip(s.khoi, s._cau):
                 if q[0] in ('hong', 'lung', 'nguc', 'dau'):
-                    p, R = the[q[0]]; x = sdf_khoi(q, (D-p) @ R); j = int(x.argmin())
+                    p, R = the[q[0]]; x, y, z = (c-p-R @ o).tolist()
+                    if x*x+y*y+z*z >= (r+ro)**2: continue      # xa hẳn, không lún
+                    x = sdf_khoi(q, (D-p) @ R); j = int(x.argmin())
                     if tot is None or x[j] < tot[0]: tot = (float(x[j]), j, q, p, R)
+            if tot is None: return
             sau = -tot[0]-.004*s.cao
             if sau <= 0: return
             P = D[tot[1]]; q, p, R = tot[2:]; e = s.cao*1e-3; g = don(R @ A_(*[sdf_khoi(q, ((P-p) @ R+e*np.eye(3)[i])[None])[0]-sdf_khoi(q, ((P-p) @ R-e*np.eye(3)[i])[None])[0] for i in range(3)])); o, Rv = the[v]; t = P-o; tr = cheo(t, g); n = np.linalg.norm(tr)
@@ -1054,12 +1061,12 @@ def _om(A, B, nhip, cui, tre, dai, gon=False, ben=0.):
         for i, v in ((c, vc), (n, vn)): _giu(k, i, (0, *v), 0, t1, t2)
         return sat(k, t1, dat, xa=.6*C.cao, lan=7, khop=khop) if khop else sat(k, (0, t1, t2), dat, khe=khe)
     if len(C.mu) or len(N.mu):       # đội mũ: ngửa, nghiêng đầu, lệch người sang bên tới khi vành mũ không cấn mà vẫn đứng sát được
-        goc_, x0, tot, nv_ = (vc[0]['dau'], vn[0]['dau']), x, None, k.nv; k.nv = [t.tran for t in nv_]; d0 = do_xa(); k.nv = nv_      # d0: không mũ thì đứng cách bao xa; gần hơn nữa là ép tay vào người
+        goc_, x0, tot, nv_ = (vc[0]['dau'], vn[0]['dau']), x, None, k.nv; k.nv = [t.tran or t for t in nv_]; d0 = do_xa(); k.nv = nv_      # d0: không mũ thì đứng cách bao xa; gần hơn nữa là ép tay vào người
         for m in ((1., 1.5, 2.2) if not ben else (2., 3., 4.)):
             for p, r_, kia in ((0, 0, 0), (-16, 0, 0), (-30, 0, 0), (-10, 14, 0), (-12, 26, 0), (18, 6, 0), (0, -24, 0), (-40, 0, 0), (-30, 0, -16), (-12, 20, -16)):      # kia: người không mũ ngẩng lên
                 x = x0*m
                 for v, g_, th in zip((vc, vn), goc_, (C, N)): v[0]['dau'] = (g_[0]+p, g_[1]-r_, g_[2]) if len(th.mu) else (g_[0]+kia, *g_[1:])
-                u = do_xa(('hong', 'lung', 'nguc', 'co', 'dau')); gia = max(u, d0)+.10*abs(x-x0)+.35*max(0, ben*(C.tran.dau_r[0]+N.tran.dau_r[0])-x)+.0006*C.cao*(abs(p)+abs(r_)+abs(kia))
+                u = do_xa(('hong', 'lung', 'nguc', 'co', 'dau')); gia = max(u, d0)+.10*abs(x-x0)+.35*max(0, ben*((C.tran or C).dau_r[0]+(N.tran or N).dau_r[0])-x)+.0006*C.cao*(abs(p)+abs(r_)+abs(kia))
                 if tot is None or gia < tot[0]: tot = (gia, x, vc[0]['dau'], vn[0]['dau'])
         _, x, vc[0]['dau'], vn[0]['dau'] = tot
     d = do_xa()

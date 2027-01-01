@@ -24,9 +24,9 @@ Khi người dùng tả góc mà `p.quay` không có, hoặc cho các pha trên.
 | Thú, toàn thân | `(4.2, -8.2, 2.1)` | `(0, -.6, 1.9)` | 32 |
 | Thú, cận mặt | `(2.2, -7.2, 2.5)` | `(0, -1.2, 2.4)` | 40 |
 | Tê, cận mặt (sừng giữa mặt) | `(.6, -8.2, 2.2)` | `(0, -1, 2.3)` | 36 |
-| Xe thấp (`dom_dom`, `gio`) | `(2.6, -5, 1.3)` | `(0, 0, .8)` | 32 |
+| Xe thấp (`dom_dom`, `gio`, `xe_may`, `xe_dap`) | `(2.6, -5, 1.3)` | `(0, 0, .8)` | 32 |
 | `lam_lam` | `(1.4, -5.8, 1.3)` | `(0, -.8, 1.05)` | 35 |
-| Xe lớn (buýt, cứu hỏa, ben) | `(1.8, -9, 1.9)` | `(0, -2.5, 1.5)` | 35 |
+| Xe lớn (buýt, cứu hỏa, ben, cứu thương, tàu, thuyền, máy bay) | `(1.8, -9, 1.9)` | `(0, -2.5, 1.5)` | 35 |
 | Thú cưỡi xe lớn | `(4, -11, 2.8)` | `(0, -1, 2.5)` | 32 |
 | Hai xe song song, theo xe làn phải | `(1.9, -11, 2.2)` | `(1.9, 0, 1.4)` | 32 |
 | Xe vụt qua | `may_dung(p.ven_duong(q, 5.5, 1.2), nv, 28)`, `q` là chỗ xe tới giữa cú | | 28 |

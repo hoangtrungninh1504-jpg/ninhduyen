@@ -135,6 +135,9 @@ test('đang chờ duyệt, sửa rồi hủy thì về lại bảng phân cảnh
   assert.equal(readFileSync(f, 'utf8'), cu); assert.equal(viec(id).yeu_cau, undefined); assert.ok(existsSync(srv.hang.d(id, 'cu_01.png'))); assert.ok(!existsSync(srv.hang.d(id, 'truoc_sua'))); assert.ok(!viec(id).sua_hong, 'tự bỏ thì không phải lỗi');
   // Claude sửa không được: về bảng cũ kèm dấu báo lỗi, gửi lại hoặc bấm vẽ thì dấu đó mất
   await goi(`/api/viec/${id}/sua`, { yeu_cau: 'CHUA_DANG_NHAP' }); await toi(id, 'duyet'); assert.equal(viec(id).sua_hong, true); assert.match(viec(id).buoc, /^Chưa sửa được: .*trước đó vẫn còn/); assert.doesNotMatch(viec(id).buoc, /Làm lại/); assert.equal(readFileSync(f, 'utf8'), cu);
+  // cảnh Claude sửa không chạy được: nói bằng lời thường, không đưa lỗi của mã ra trang
+  const bang = srv.hang.bangPhanCanh; srv.hang.bangPhanCanh = async () => { writeFileSync(f, '# cảnh hỏng'); throw Object.assign(new Error('Dòng 9 của canh.py: NameError: x'), { taiCanh: true }); };
+  try { await goi(`/api/viec/${id}/sua`, { yeu_cau: 'khác nữa' }); await toi(id, 'duyet'); } finally { srv.hang.bangPhanCanh = bang; } assert.match(viec(id).buoc, /^Chưa sửa được: cảnh Claude sửa chưa chạy được/); assert.doesNotMatch(viec(id).buoc, /canh\.py|Error/); assert.equal(viec(id).sua_hong, true);
   assert.equal((await goi(`/api/viec/${id}/ve`, {})).ma, 200); assert.ok(!viec(id).sua_hong); await toi(id, 'xong');
   // tên bản xuất khác giữ được đuôi phân biệt
   await goi(`/api/viec/${id}/doi-ten`, { ten: 'Hổ Vằn Lửa đòi vượt Bác Buýt trên đường rừng, bị bác nhắc khéo nên ngượng ngùng chạy theo sau' });

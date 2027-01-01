@@ -592,6 +592,7 @@ KIEU = {
     'cuu_hoa': dict(vl=dict(mi='than', may='ke', son2='than', dem='ke'), lop={0: 'phu', 1: 'ke'}, vien={}, mu=(-1.70, None, .37), noc=(-.74, 2.735, .52, .42), co=(1.02, 2.40), tai=(.70, -1.62), bien=(.27, .080)),
     'ben_ut': dict(vl=dict(mi='than', may='phu', son2='than'), lop={0: 'phu', 2: 'ke'}, vien={}, mu=(-.52, None, .34), noc=None, co=(.80, -.06), tai=(.62, -.50), bien=(.25, .095)),
     'gio': dict(vl=dict(mi='than', may='than', son2='than', da='ke'), lop={0: 'phu', 1: 'ke'}, vien={}, mu=(-.64, 1.13, .22), noc=(1.02, 1.105, .36, .34), co=(.62, 1.62), tai=(.30, -1.02), bien=(.20, .050))}
+KIEU.update({k: v for m in (X_.xe_hai_banh, X_.xe_uu_tien, X_.xe_di_xa) for k, v in m.KIEU.items()})
 NET_XE = {'hien': (0, 0., .10, .5), 'vui': (10, -.06, .35, .95), 'cau_co': (-14, .14, -.6, -.5), 'tinh': (-6, .07, -.2, .7), 'buon_ngu': (-26, 0., 0., .2)}      # độ mở mí thêm, nghiêng mí, mày, cười
 
 

@@ -10,7 +10,7 @@ người hỏi c['dat']). Mỗi cú: công thức kiểu quay -> khoảng cách,
 tính (lò xo tắt dần tới hạn) -> xếp bố cục -> thử vài phương án (cao hơn, xoay đi, gần lại, đổi phía) lấy bản không bị che.
 Góc máy (goc): 0 là ngay trước mặt, 90 là ngang hông trái, 180 là sau lưng. Hệ của xe: -Y phía trước, +X bên trái.
 """
-import bpy, math, re, sys, zlib
+import bpy, chung, math, re, sys, zlib
 import numpy as np
 from mathutils import Matrix, Vector
 from mathutils.bvhtree import BVHTree
@@ -137,7 +137,7 @@ def _bao_loi(V):
 class Than:
     """Khối bao trong hệ của xe: than (cả con), tren (nửa trước, đầu), mat (mặt), nhin (vùng mắt); hop: hộp cả con."""
     def __init__(s, nv, xe):
-        bpy.context.view_layer.update(); goc = nv.xe.matrix_world.inverted(); g = nv.mat if not xe else nv.xe
+        chung.cap_nhat(nv.p.cot); goc = nv.xe.matrix_world.inverted(); g = nv.mat if not xe else nv.xe
         cua_mat = {g, *g.children_recursive} if g is not nv.xe else {o for o in nv.xe.children_recursive if not (nv.thu and (o == nv.thu or o in nv.thu.children_recursive))}
         tat, mat, nhin, dau = [], [], [], []
         for o in nv.xe.children_recursive:
@@ -188,7 +188,7 @@ def goc_ro(nv):
 class Vet:
     """Đường chạy thật của nhân vật theo khung: P (n,3), h (n,), v. Ngoài phim thì nối thẳng tiếp."""
     def __init__(s, p, nv):
-        s.dau, K = -60, p.so_khung+2+p._dau_duoi; F = np.arange(0, K+1); X = [nv._vi_tri(f/FPS) for f in F]
+        s.dau, K = -60, p.so_khung+2+p._dau_duoi; F = np.arange(0, K+1); X = [(lambda q, c: (q[0]+Vector((0, 0, c)), *q[1:]) if c else q)(nv._vi_tri(f/FPS), nv._bay(f/FPS)) for f in F]
         v0 = (X[1][3]-X[0][3])*FPS; ln = nv._lan(0); truoc = []; nguoc = chieu(nv, 0.) < 0
         for f in range(s.dau, 0):
             P, h = p.duong(max(nv.s0+v0*f/FPS, -20.) if not nguoc else nv.s0-v0*f/FPS); truoc.append((P+Vector((math.cos(h), math.sin(h), 0))*ln, h+math.pi if nguoc else h, 0, v0*f/FPS))
@@ -235,6 +235,9 @@ def huong_gia(nv, t, tu=0., den=None, lung=False):
 
 
 # ───────────────────────── vật cản của bối cảnh ─────────────────────────
+MAT_DAT = ('DiaHinh', 'PHO_Dat')      # cỏ, vỉa hè: một lưới trải tới chân trời nên to ngang núi
+
+
 class Can:
     """Nhà, cây, đất... để dò tia. Mỗi lưới dựng một cây BVH khi cần; mỗi bản sao chỉ đổi hệ toạ độ."""
     def __init__(s, p):
@@ -244,13 +247,13 @@ class Can:
             k = o.data.as_pointer()
             if k not in kho: b = np.array(o.bound_box); kho[k] = b.min(0)/2+b.max(0)/2, np.linalg.norm(b.max(0)-b.min(0))/2
             c, r = kho[k]; M = np.array(o.matrix_world); r = r*np.linalg.norm(M[:3, :3], axis=0).max()
-            if r > 3000: continue      # núi ở chân trời
+            if r > 3000 and not o.name.startswith(MAT_DAT): continue      # núi ở chân trời
             T.append(M[:3, :3] @ c+M[:3, 3]); R.append(r); s.o.append(o)
-        s.T, s.R = np.array(T).reshape(-1, 3), np.array(R); s.cay, s.nd = {}, {}; s.dat = np.flatnonzero(s.R > 60); s.gan_ = np.arange(len(s.R))
+        s.T, s.R = np.array(T).reshape(-1, 3), np.array(R); s.cay, s.nd = {}, {}; s.dat = np.flatnonzero(s.R > 60); s.het = np.flatnonzero(s.R <= 3000); s.gan_ = s.het      # mặt đất rộng chỉ để đo độ cao, không tính là vật chắn
 
     def quanh(s, X, xa=6.):
         """Chỉ giữ vật gần đường máy và nhân vật trong cú."""
-        X = np.asarray(X).reshape(-1, 3); lo, hi = X.min(0)-xa, X.max(0)+xa; s.gan_ = np.flatnonzero(np.linalg.norm(np.maximum(np.maximum(lo-s.T, s.T-hi), 0), axis=1) < s.R)
+        X = np.asarray(X).reshape(-1, 3); lo, hi = X.min(0)-xa, X.max(0)+xa; s.gan_ = s.het[np.linalg.norm(np.maximum(np.maximum(lo-s.T[s.het], s.T[s.het]-hi), 0), axis=1) < s.R[s.het]]
 
     def _cua(s, i):
         o = s.o[i]; k = o.data.as_pointer()
@@ -777,7 +780,7 @@ def than(nv, xe=False):
 
 
 def vet(p, nv):
-    k = (tuple(nv.moc_toc), tuple(nv.moc_lan), p.so_khung, p._dau_duoi, nv.s0, tuple(p._cham), str([(w['loai'], w['t']) for w in nv.viec_hd]), str([*lai(nv)]))
+    k = (tuple(nv.moc_toc), tuple(nv.moc_lan), p.so_khung, p._dau_duoi, nv.s0, tuple(p._cham), str([(w['loai'], w['t']) for w in nv.viec_hd]), str([*lai(nv)]), str(nv.nut[nv.xe.name, 'bay'][2].viec) if (nv.xe.name, 'bay') in nv.nut else '')
     if getattr(nv, '_vet', (None,))[0] != k: nv._vet = k, Vet(p, nv)
     return nv._vet[1]
 

@@ -27,5 +27,8 @@ thu('diễn', re.search(r': `([a-z_ ]+)`', m4[1])[1].split(), lambda x: x in cam
 dieu = re.search(r'- Điệu: `([a-z_ ]+)`.*?`(\w+)`', muc['5']); thu('điệu', dieu[1].split()+[dieu[2]], lambda x: x in nhay_mua.DIEU)
 thu('tương tác', ma(re.search(r'- Hai người: (.*)', muc['5'])[1]), lambda x: x in tuong_tac.TUONG_TAC)
 thu('đội hình', re.search(r"# (hang_ngang[a-z_ ]*)", muc['5'])[1].split(), lambda x: len(nhay_mua.doi_hinh(5, x, 1.4)) == 5)
+_b = kho_nv.bang()['loai']; _chon = lambda loai, o: next([c['ma'] for c in t['chon']] for t in _b[loai]['truong'] if t['ma'] == o)
+for o, loai, mau in (('toc', 'nguoi', r'`toc` \(([^)]+)\)'), ('ao', 'nguoi', r'`ao` \(([^)]+)\)'), ('trang_phuc', 'hai_chan', r'`trang_phuc`: (`[^`]+`)')):      # tả áo, tóc theo lời kể
+    c = re.search(mau, d); x = ' '.join(ma(c[1])).split() if c else ['chưa chỉ cách đổi']; thu(o, x, lambda v, o=o, loai=loai: v in _chon(loai, o))
 if json.load(open(os.path.join(G, 'nguon', 'tuy_chon_dv.json'), encoding='utf-8')) != json.loads(json.dumps(kho_nv.bang())): loi.append('tuy_chon_dv.json cũ: chạy lại python nguon/kho_nv.py')
 print(json.dumps(dict(loi=loi, so=so), ensure_ascii=False))

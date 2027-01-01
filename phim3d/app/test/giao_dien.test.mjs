@@ -147,9 +147,16 @@ test('Thư viện: bấm tên phim cũng mở phim; màn hẹp: chữ trên màn
   assert.match(doc('css/man_hep.css'), /\.man \.ten\{padding:34px 74px 10px 14px\}/);
 });
 
-test('ảnh sáu xe có sẵn: webp có nền trong, đủ nét, không nặng', () => {
-  for (const t of ['dom_dom', 'lam_lam', 'bac_buyt', 'cuu_hoa', 'ben_ut', 'gio']) {
+test('ảnh các xe có sẵn: webp có nền trong, đủ nét, không nặng', () => {
+  for (const t of ['dom_dom', 'lam_lam', 'bac_buyt', 'cuu_hoa', 'ben_ut', 'gio', 'xe_may', 'xe_dap', 'canh_sat', 'cuu_thuong', 'may_xuc', 'tau_hoa', 'may_bay', 'thuyen']) {
     const b = readFileSync(path.join(T, '../web/hinh', `nv-${t}.webp`)); assert.equal(b.toString('latin1', 0, 4) + b.toString('latin1', 8, 16), 'RIFFWEBPVP8X', t);
-    assert.ok(b[20] & 0x10, `${t} phải có nền trong`); assert.ok(b.readUIntLE(24, 3) + 1 >= 400 && b.readUIntLE(24, 3) + 1 <= 560, t); assert.ok(b.length < 70e3, t);
+    assert.ok(b[20] & 0x10, `${t} phải có nền trong`); assert.ok(b.readUIntLE(24, 3) + 1 >= (/^xe_/.test(t) ? 300 : 400) && b.readUIntLE(24, 3) + 1 <= 560, t); assert.ok(b.length < 70e3, t);
   }
+});
+
+test('thả tệp ở ngăn nào cũng vào đúng kho; câu báo lỗi gọi đúng tên ô có thật trên trang', async () => {
+  const doc = (f) => readFileSync(path.join(T, '../web/js', f), 'utf8'), m = /const laAm = (.+);\n/.exec(doc('kho.js')); assert.ok(m, 'kho.js có laAm');
+  const laAm = new Function(`return ${m[1]}`)();
+  for (const [ten, ngan, la] of [['Nhạc vui.MP3', 'do_vat', true], ['còi.wma', 'nhan_vat', true], ['quay.mp4', 'am_thanh', true], ['Biển.png', 'am_thanh', false], ['Xe.glb', 'am_thanh', false], ['gói.ntv', 'am_thanh', false], ['ghi chú.docx', 'do_vat', false]]) assert.equal(laAm(ten, ngan), la, ten);
+  const { giaiThichLoi } = await import('../claude.mjs'), o = /ô “([^”]+)”/.exec(giaiThichLoi('model not found', 'Để Claude tạo'))[1]; assert.ok(doc('tuy_chon.js').includes(`'${o}'`), o);
 });
