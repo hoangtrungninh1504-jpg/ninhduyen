@@ -102,3 +102,5 @@ CHO = {
                'sau': dict(ngoi=(.30, 1.35, 2.80), san=2.80, cua=(-1.65, 1.35), qua=(-1.0, 1.35, 3.55)), 'sau_2': dict(ngoi=(-.34, 1.50, 2.80), san=2.80, cua=(-1.65, 1.35), qua=(-1.0, 1.35, 3.55))},
     'gio': {'lai': dict(ngoi=(.32, .38, .71), san=.66, cua=(1.45, .10), tay=_v(.32, -.18, 1.02, .15, 24), dich=.14, truot=(-.10, .04), truoc=-.42), 'ben': dict(ngoi=(-.32, .38, .71), san=.66, cua=(-1.45, .10), truoc=-.42),
             'sau': dict(ngoi=(0, .88, 1.10), san=.76, cua=(-1.45, .75), truoc=.35)}}
+# Xe bánh lớn của thú (Hổ, Sói, Tê, Sấu, thú tự tạo): ngồi trên chắn bùn sau, quay mặt ra ngoài, chân buông xuống cạnh bánh. Lưng cách mình thú và ống xả ít nhất 5 cm.
+CHO_THU = {k: dict(ngoi=(1.60*g, 1.36, 2.04), san=1.52, cua=(2.55*g, 1.36), qua=(2.0*g, 1.36, 2.75), quay=90*g, truoc=-.56) for k, g in (('sau', 1), ('sau_2', -1))}

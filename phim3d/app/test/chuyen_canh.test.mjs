@@ -3,7 +3,7 @@ import test, { after } from 'node:test';
 import assert from 'node:assert/strict';
 import http from 'node:http';
 import { spawn } from 'node:child_process';
-import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { chmodSync, cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -143,6 +143,17 @@ def tao(): return [Doan('rung', 1, a), Doan('pho', 2.5, b, vao='hoa', trong=.5)]
   assert.deepEqual(p.hinh[24].slice(0, 2), [1, 0]); assert.deepEqual(p.hinh[24][2].a, [0, 24]); assert.equal(p.hinh[36].length, 2);
   if (coFf) { assert.equal(t.tieng.length, 1); assert.ok(Math.abs(t.tieng[0][0] - 1.25) < 1e-6); }
   assert.match(nhac, /Đoạn 1: .*quá ngắn/); assert.match(nhac, /Đoạn 1: .*quá giống/); assert.match(nhac, /Đoạn 2: .*bỗng chạy sang/); assert.match(nhac, /Đoạn 2: .*nói dở/); assert.ok(existsSync(path.join(ra, 'doan_1', 'canh.bin')));
+});
+
+/** Bản chép của cảnh hai đoạn, đổi danh sách hình để có bao nhiêu khung tùy ý mà không phải dựng lại. */
+function canhDai(ten, n) { const a = path.join(GOC, 'hai', 'ra'), b = path.join(GOC, ten); cpSync(a, b, { recursive: true }); const p = JSON.parse(readFileSync(path.join(b, 'phim.json'), 'utf8')); p.hinh = Array.from({ length: n }, (_, i) => p.hinh[i < 24 ? 12 + i : 36 + i % 40]); p.khung = n; writeFileSync(path.join(b, 'phim.json'), JSON.stringify(p)); return b; }
+test('dọn khung đã gửi: phim giống từng byte; phim nhiều đoạn dài thêm thì bộ nhớ trang vẽ không phình theo', coKho.skip || !trinhDuyet || !coFf || process.platform !== 'linux' ? { skip: 'cần Linux, bpy, trình duyệt và ffmpeg' } : {}, async (tt) => {
+  const ve = async (ten, n, rong, cao, them, baoKhung) => { process.env.NTV_VE_THEM = `ao=0&kv=0&mt=0&nhe=1${them}`; const ra = path.join(GOC, `${ten}.mp4`); try { await V.veNhanh({ thuMucCanh: canhDai(ten, n), tepRa: ra, rong, cao, tong: n, trinhDuyet, tietKiem: null, baoKhung }); } finally { delete process.env.NTV_VE_THEM; } return readFileSync(ra); };
+  const [a, b] = await Promise.all([ve('khong_don', 36, 320, 180, '&don=0'), ve('don_luon', 36, 320, 180, '&don=1')]); assert.ok(a.length > 10000 && a.equals(b), 'hai phim phải giống từng byte');
+  /** Bộ nhớ riêng của tiến trình vẽ trang nặng nhất do bài này mở, MB. */
+  const nho = () => { let m = 0; const cha = new Map(readdirSync('/proc').filter((x) => /^\d+$/.test(x)).map((p) => { try { return [+p, +readFileSync(`/proc/${p}/stat`, 'utf8').split(') ').at(-1).split(' ')[1]]; } catch { return [+p, 0]; } })), cua = (p) => { for (; p > 1; p = cha.get(p) ?? 0) if (p === process.pid) return true; return false; }; for (const p of cha.keys()) try { if (cua(p) && readFileSync(`/proc/${p}/cmdline`, 'utf8').includes('type=renderer')) m = Math.max(m, +/^Pss:\s+(\d+)/m.exec(readFileSync(`/proc/${p}/smaps_rollup`, 'utf8'))[1] / 1024); } catch { /* vừa tắt */ } return m; };
+  const do_ = []; await ve('dai', 130, 1280, 720, '', (n) => { if (n > 24 && n % 3 === 0) do_.push(Math.round(nho())); }); const phinh = Math.max(...do_) - Math.min(...do_); tt.diagnostic(`bộ nhớ trang vẽ ${Math.min(...do_)} đến ${Math.max(...do_)} MB; không dọn thì thêm ${Math.round(106 * 1280 * 720 * 4 / 2 ** 20)} MB`);
+  assert.ok(do_.length > 20 && phinh < 220, `phình ${phinh} MB: ${do_.join(' ')}`);
 });
 
 test('chỉ vẽ vài khung quanh chỗ hòa hai đoạn: đúng hình, và xem thử cả phim ra ảnh', coKho.skip || !trinhDuyet || !coFf ? { skip: 'thiếu bpy, trình duyệt hoặc ffmpeg' } : {}, async () => {
