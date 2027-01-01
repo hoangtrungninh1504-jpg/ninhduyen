@@ -84,13 +84,13 @@ test('lấy cảnh mẫu rồi kể chuyện khác: món của cảnh mẫu đư
   assert.deepEqual([d.nhan_vat, d.boi_canh], [[{ ten: 'ho' }], 'tu_chon'], 'hổ có trong lời kể mới nên ở lại'); assert.deepEqual(p.loi, []);
 });
 
-test('kể chuyện khác rồi bấm Làm phim bằng chuột thật: cú bấm đầu đã gửi, câu báo không đè lên nút, ở ba cỡ màn', bo, async () => {
+test('kể chuyện khác rồi bấm Làm phim bằng chuột thật: cú bấm đầu đã gửi, câu báo không đè lên nút, ở bốn cỡ màn, kể cả nhấn chậm', bo, async () => {
   const u = await moApp(CONG + 35), truot = []; let gui = 0;
-  for (const [w, h] of [[1366, 650], [1920, 950], [936, 1068]]) for (const ngung of [0, 1100, 2000]) {
+  for (const [w, h] of [[1366, 650], [1920, 950], [936, 1068], [390, 800]]) for (const [ngung, giu] of [[0, 90], [1100, 90], [2000, 90], [0, 400]]) { // giu: nhấn bao lâu mới nhả, có người nhấn chậm
     const p = await trang(u, w, h); await layMau(p); await p.route('**/api/viec', (r) => (r.request().method() === 'POST' ? (gui++, r.fulfill({ status: 400, contentType: 'application/json', body: '{"loi":"thử"}' })) : r.continue()));
     await p.click('#loi-ke'); await p.keyboard.press('ControlOrMeta+A'); await p.keyboard.type('Gấu nâu lái xe đua ra bãi cát xem mặt trời lặn cùng bạn thỏ', { delay: 12 }); await p.waitForTimeout(ngung);
-    const o = await p.locator('#lam').boundingBox(), x = o.x + o.width / 2, y = o.y + o.height / 2; gui = 0; const de = await p.evaluate(([a, b]) => !document.elementFromPoint(a, b)?.closest('#lam'), [x, y]);
-    await p.mouse.move(x, y); await p.mouse.down(); await p.waitForTimeout(90); await p.mouse.up(); await p.waitForTimeout(700); if (de || gui !== 1) truot.push(`${w}x${h} ngừng ${ngung} ms: ${de ? 'nút bị đè' : ''} gửi ${gui}`); assert.deepEqual(p.loi, []); await p.close();
+    await p.locator('#lam').scrollIntoViewIfNeeded(); const o = await p.locator('#lam').boundingBox(), x = o.x + o.width / 2, y = o.y + o.height / 2; gui = 0; const de = await p.evaluate(([a, b]) => !document.elementFromPoint(a, b)?.closest('#lam'), [x, y]);
+    await p.mouse.move(x, y); await p.mouse.down(); await p.waitForTimeout(giu); await p.mouse.up(); await p.waitForTimeout(700); if (de || gui !== 1) truot.push(`${w}x${h} ngừng ${ngung} ms, nhấn ${giu} ms: ${de ? 'nút bị đè' : ''} gửi ${gui}`); assert.deepEqual(p.loi, []); await p.close();
   }
   assert.deepEqual(truot, []);
 });

@@ -104,7 +104,7 @@ const tuMau = (m) => { const x = mauDung(m); return { ke: x.ke, nv: x.nv.map((te
 export function laChuyenKhac(mau, ke) { const cap = (t) => { const c = boDau(t).match(/[a-z0-9]+/g) ?? []; return new Set(c.slice(1).map((x, i) => `${c[i]} ${x}`)); }, a = cap(mau), b = cap(ke); return [...a].filter((x) => b.has(x)).length < a.size / 3; }
 let hMau, dangNhan = false;
 // Bỏ món của cảnh mẫu làm hàng thẻ co lại, nút bên dưới nhảy chỗ: không làm giữa lúc đang nhấn chuột, kẻo cú bấm rơi ra ngoài nút.
-for (const [k, v] of [['pointerdown', true], ['pointerup', false], ['pointercancel', false], ['blur', false]]) addEventListener(k, () => { dangNhan = v; }, true);
+for (const [k, v] of [['pointerdown', true], ['pointerup', false], ['pointercancel', false], ['blur', false]]) addEventListener(k, (e) => { if (k !== 'blur' || e.target === window) dangNhan = v; }, true); // ô kể mất con trỏ cũng phát blur: chỉ tính khi cả cửa sổ mất
 /** Kể chuyện khác thì bỏ những món cảnh mẫu đã điền; món người dùng tự chọn và món lời kể mới có nhắc tên thì giữ. */
 function boMonMau() {
   clearTimeout(hMau); if (!S.mau || !S.ke.trim() || !laChuyenKhac(S.mau.ke, S.ke)) return;
