@@ -74,7 +74,7 @@ if muc == 'dua':
             pt, Rt = st['the'][0]['co_tay_'+b]; P = pt+Rt@(th.bam['long_'+b]-0*th.P['co_tay_'+b]); d = min(abs(float(TT.sdf_khoi(q_, ((P-st['the'][0][q_[0]][0])@st['the'][0][q_[0]][1])[None])[0])) for q_ in th.khoi if q_[0] in ('hong', 'lung', 'nguc', 'hang_'+b)); bao(f'{m} dựa, lòng tay {b} cách hông', d/th.cao, .012)
         nguoi_ = m in nguoi.MAU; bao(f'{m} dựa, lún', q['lun']/th.cao, .016 if nguoi_ else .05); q['dat'] or not nguoi_ or loi.append(f"{m} dựa: {q['loi']}")      # thú bụng to, tay ngắn: khuỷu còn chìm vào lông, chỉ đòi bàn tay đặt đúng chỗ
 if muc == 'mu':
-    MU = ('non_la', 'rom', 'phot', 'tai_beo', 'bao_ho', 'dau_bep', 'luoi_trai', 'sinh_nhat', 'len')
+    MU = ('non_la', 'rom', 'phot', 'tai_beo', 'bao_ho', 'dau_bep', 'luoi_trai', 'sinh_nhat', 'len', 'mu_coi', 'mu_kepi', 'vong_hoa')
     for n, mu in enumerate(MU):
         if len(sys.argv) > 2 and n % int(sys.argv[3]) != int(sys.argv[2]): continue
         for a, b in (('chu_nam_nong_dan', 'chi_linh'), ('dau_bep_tam', 'chi_linh'), ('anh_tuan', 'be_na'), ('be_na', 'anh_tuan'), ('ba_ngoai', 'co_lan')):

@@ -48,18 +48,14 @@ Cập nhật 01/01/2027. Trạng thái: **Xong** (đã ở nhánh chính, đạt
 | Nằm, gập bụng theo tệp động tác: chân có lúc giật | claude/ntv-nhan-vat-dong-tac | Chưa làm | Đo và xem hình trên video người thật |
 | Động tác kết thúc ở tư thế ngồi thì đứng lên đột ngột | claude/ntv-nhan-vat-dong-tac | Chưa làm | Đo và xem hình trên video người thật |
 | Người mặc váy, nhất là trẻ em: váy lật ở động tác ngồi, đá, nhảy | claude/ntv-nguoi | Đang làm, CHẶN bản gửi người dùng | Bài kiểm quét mọi mẫu mặc váy; người khác đo lại bằng số và hình |
-| Hát khi cầm lồng đèn, muôi: đồ che mặt | claude/ntv-cam-xuc | Đang làm | Xem hình trước, sau |
-| Cô Lan ngồi ghế: tóc văng ra trước, quấn cằm | claude/ntv-cam-xuc | Đang làm | Xem hình trước, sau |
-| Tương tác dua: tay không chạm hông | claude/ntv-cam-xuc | Đang làm | Xem hình trước, sau |
-| Ôm: vành mũ đầu bếp cấn đầu người kia | claude/ntv-cam-xuc | Đang làm | Xem hình trước, sau |
+| Hát khi cầm lồng đèn, muôi: đồ che mặt | claude/ntv-cam-xuc | Chờ ghép, bài kiểm và hình trước sau đã xem | Xem hình trước, sau |
+| Cô Lan ngồi ghế: tóc văng ra trước, quấn cằm | claude/ntv-cam-xuc | Chờ ghép, bài kiểm và hình trước sau đã xem | Xem hình trước, sau |
+| Tương tác dua: tay không chạm hông | claude/ntv-cam-xuc | Chờ ghép, bài kiểm và hình trước sau đã xem | Xem hình trước, sau |
+| Ôm: vành mũ đầu bếp cấn đầu người kia | claude/ntv-cam-xuc | Chờ ghép, bài kiểm và hình trước sau đã xem | Xem hình trước, sau |
 | Soi lỗi độc lập | claude/ntv-soi-loi | Đang làm | |
 | Phim 3 phút bằng Claude thật | claude/ntv-thu-app-that | Đang làm | Xem hết chỗ nối, tiếng |
 
 | Ngăn Động tác trong Kho tài nguyên | claude/ntv-cam-xuc | Xong ở claude/ntv-ghep đợt 3, chờ Windows và nhánh chính | Xem thử, thêm, xóa, gọi được trong phim |
-| Hát khi tay cầm lồng đèn, muôi: đồ không được che mặt | claude/ntv-cam-xuc | Chờ ghép, bài kiểm và hình đạt | Chỉ micro đưa lên miệng; bài kiểm, hình trước sau |
-| Tóc dài không văng ra trước, quấn cằm khi ngồi, cúi, nhảy | claude/ntv-cam-xuc | Chờ ghép, bài kiểm và hình đạt | Kiểm mọi kiểu tóc dài; hình trước sau |
-| Tương tác dựa tường: tay chạm đúng chỗ | claude/ntv-cam-xuc | Chờ ghép, bài kiểm và hình đạt | Bài kiểm đo chỗ chạm; hình trước sau |
-| Ôm: vành mũ rộng không cấn đầu người kia | claude/ntv-cam-xuc | Chờ ghép, bài kiểm và hình đạt | Kiểm mọi mũ rộng vành; hình trước sau |
 | Xuất 2K, 4K phim nhiều chương | claude/ntv-con-vat | Đang làm | |
 | Nâng mức 100 câu thoại cho phim rất dài | claude/ntv-con-vat | Xong ở claude/ntv-ghep đợt 3, chờ Windows và nhánh chính | |
 | Ô chờ ở màn Đang vẽ hiện đúng bối cảnh của phim | claude/ntv-con-vat | Xong ở claude/ntv-ghep đợt 3, chờ Windows và nhánh chính | |
