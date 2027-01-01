@@ -194,6 +194,8 @@ class Vet:
         v0 = (X[1][3]-X[0][3])*FPS; ln = nv._lan(0); truoc = []; nguoc = chieu(nv, 0.) < 0
         for f in range(s.dau, 0):
             P, h = p.duong(max(nv.s0+v0*f/FPS, -20.) if not nguoc else nv.s0-v0*f/FPS); truoc.append((P+Vector((math.cos(h), math.sin(h), 0))*ln, h+math.pi if nguoc else h, 0, v0*f/FPS))
+        a, b, c = np.array(truoc[-1][0]), np.array(X[0][0]), np.array(X[1][0])      # người đứng quay lưng, đứng lệch đường, ngồi sẵn trên xe: trước giây 0 không ở chỗ đường nói
+        if abs(math.remainder(truoc[-1][1]-X[0][1], 2*math.pi)) > math.radians(2) or np.linalg.norm((b-a)-(c-b)) > .15: truoc = [(X[0][0]+(X[1][0]-X[0][0])*f, X[0][1], 0, x[3]) for f, x in zip(range(s.dau, 0), truoc)]
         X = truoc+X; P = np.array([tuple(x[0]) for x in X]); h = np.unwrap([x[1] for x in X]); q = np.array([x[3] for x in X])
         m = np.arange(1, 61)[:, None]; P = np.concatenate([P, P[-1]+(P[-1]-P[-2])*m]); s.h = np.r_[h, np.repeat(h[-1], 60)]; s.P = P; s.v = np.r_[np.gradient(q)*FPS, np.repeat((q[-1]-q[-2])*FPS, 60)]
 
