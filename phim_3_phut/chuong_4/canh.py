@@ -10,14 +10,15 @@
 # CÚ 8 | 11-12 | cận mặt | tiến vào | Bọ Tí ngơ ngác, dấu hỏi trên đầu
 # CÚ 9 | 12-13.5 | toàn thân | ngang đường | Một hàng người tuyết, có một bạn màu hồng đứng cứng đờ
 # CÚ 10 | 13.5-14.5 | cận mặt | đứng yên | Bánh nín thở, nến vẫn cháy, Bọ Tí lướt ngang
-# CÚ 11 | 14.5-16 | cận mặt | đứng yên | Cánh Cụt cuối hàng nháy mắt, ra dấu suỵt
+# CÚ 11 | 14.5-16 | cận mặt | đứng yên | Cánh Cụt biết bí mật: liếc Bánh, liếc theo Bọ Tí, rồi áp má cười khúc khích với ta
 # CÚ 12 | 16-17.5 | toàn thân | ngang đường | Bọ Tí khựng lại, rồi lùi từng chút
 # CÚ 13 | 17.5-19 | cận mặt | tiến vào | Nhìn kỹ, giây 18: Ồ! Bánh cười toe
 # CÚ 14 | 19-20 | toàn thân | trước mũi xe Gió | Bánh vọt đi, Bọ Tí quay đầu xe đuổi
 # CÚ 15 | 20-21.5 | trung cảnh | chạy trước mũi xe | Bọ Tí cười lớn, lao theo
-# CÚ 16 | 21.5-24 | trung cảnh | chạy trước xe Gió | Manh mối ba: Bánh vẫy rồi chỉ về phía trước
-# CÚ 17 | 24-25 | toàn cảnh | đứng yên | Hai xe vụt qua dưới hàng đèn
-# CÚ 18 | 25-28 | cận mặt | chạy trước mũi xe | Ếch và Robot nhìn nhau, gật đầu, suỵt; Bọ Tí không hay biết
+# CÚ 16 | 21.5-23 | trung cảnh | chạy trước xe Gió | Manh mối ba: Bánh vẫy gọi
+# CÚ 17 | 23-24 | trung cảnh | ngang hông | Bánh chỉ tay về phía trước
+# CÚ 18 | 24-25 | toàn cảnh | đứng yên | Hai xe vụt qua dưới hàng đèn
+# CÚ 19 | 25-28 | cận mặt | chạy trước mũi xe | Ếch và Robot nhìn nhau, gật đầu, suỵt; Bọ Tí không hay biết
 from phim import Phim, Doan
 
 NEN = [dict(hinh='tru', co=[.065, .065, .25], khop='dau', vi_tri=[0, 0, .64], mau='#ffffff', mem=True),
@@ -90,7 +91,12 @@ def nguoi_tuyet(p):
     for nv in (ech, rb): nv.cam_xuc(2, 'treu'); nv.dat(2.2, trong=.2, nhin_x=.9)
     # Bánh giả người tuyết
     dung_im(banh, 0, 7.9, dang='đứng', tay='dang chéo xuống, xoè'); banh.cam_xuc(0, {'phung_phiu': .7, 'ngac_nhien': .3}); banh.dat(3.5, trong=.1, nhin_x=0); banh.dat(3.9, trong=.2, nhin_x=-.9); banh.dat(4.5, trong=.3, nhin_x=.9)
-    cut.cam_xuc(0, 'vui'); cut.quay(4.2, goc=42, trong=.3); cut.quay(6.1, goc=90, trong=.3); cut.lam(4.7, [(0, dict(dang='đứng', tay_P='miệng', than='cúi 8'))], bpm=60, den=6.2); cut.cam_xuc(5.1, {'vui': .8, 'mi': 1}, trong=.08); cut.cam_xuc(5.3, 'vui', trong=.1)
+    cut.cam_xuc(0, 'vui'); cut.quay(4.2, goc=42, trong=.3); cut.quay(6.1, goc=90, trong=.3); cut.lam(4.5, [(0, dict(dang='đứng', tay_P='miệng', than='cúi 8'))], bpm=60, den=6.2, vao=.1);
+    # Cánh Cụt biết bí mật: liếc Bánh, liếc theo Bọ Tí, nhìn ta, hai cánh áp má cười khúc khích, gật một cái; giây 6 trở lại dáng cũ
+    rung = [(.78+j*.11, dict(tay='mắt', hong=(.03*(-1)**j, 0, -.05*(j % 2)), than=(6, 5*(-1)**j, 0), dau=(3, -5*(-1)**j, 0))) for j in range(5)]
+    cut.lam(4.5, [(0, dict(dang='đứng', dau='quay trái 24')), (.34, dict(dau='quay trái 28')), (.56, dict(dau='quay phải 26')), (.66, dict(dau='quay phải 26')), *rung, (1.31, dict(tay='mắt', hong=(0, 0, 0), than=(4, 0, 0), dau=(20, 0, 0))), (1.43, dict(tay='mắt', than=(0, 0, 0), dau=(0, 0, 0))), (1.5, dict(tay='mắt'))], bpm=60, den=6, vao=.1, ra=.03, tho=False)
+    for t, x in ((4.5, 1.2), (4.9, -1.2), (5.2, 0)): cut.dat(t, trong=.1, nhin_x=x)
+    cut.cam_xuc(4.52, {'vui': .5, 'ngac_nhien': .6}, trong=.1); cut.cam_xuc(5.25, {'vui': .8, 'ngac_nhien': .5, 'mi': -.35}, trong=.1); cut.cam_xuc(5.88, 'vui', trong=.1)
     # khựng, lùi lại, nhìn kỹ
     bo.cam_xuc(5.9, 'ngac_nhien', trong=.1); bo.dat(5.9, trong=.1, nhin_x=0); xong = bo.lui(6.4, met=3.6, trong=1)
     bo.dat(6.6, trong=.2, nhin_x=-1); bo.cam_xuc(7.2, 'nham_hiem'); bo.dat(7.4, trong=.2, chui=.06)
@@ -106,7 +112,7 @@ def nguoi_tuyet(p):
     p.may_theo(bo, lech=(1.3, -3.9, 1.4), lech2=(1.1, -3.2, 1.35), nhin=(0, 0, 1.05), tieu_cu=32, tu=1, den=2)
     p.may_dung(p.ven_duong(202.3, 3.6, 2.1), p.ven_duong(202.2, R, .95), 36, tu=2, den=3.5)
     p.may_dung(p.ven_duong(201.6, 2.7, 2.7), p.ven_duong(201.5, R, .98), 44, tu=3.5, den=4.5)
-    p.may_dung(p.ven_duong(205.9, -2.75, 1.1), p.ven_duong(204.3, R, .88), 27, tu=4.5, den=6)
+    p.may_dung(p.ven_duong(205.75, -2.8, 1), p.ven_duong(204.25, R, .8), 30, tu=4.5, den=6)
     p.may_dung(p.ven_duong(204.2, 3.9, 1.9), p.ven_duong(203.5, R, .9), 31, tu=6, den=7.5)
     p.may_dung(p.ven_duong(205.6, -.2, 1.6), p.ven_duong(201.8, -2.9, .95), 29, tu=7.5, den=9)
     p.may_dung(p.ven_duong(209.5, .6, 1.5), p.ven_duong(203.5, -2.9, .9), 26, tu=9, den=10)
@@ -119,7 +125,7 @@ def bi_mat(p):
     gio.cam_xuc(0, 'cuoi'); banh.cam_xuc(0, 'vui'); bo.cam_xuc(0, 'cuoi'); ech.cam_xuc(0, 'vui'); rb.cam_xuc(0, 'vui')
     bo.toc(1.5, 10); bo.toc(8, 9); gio.toc(4, 10); gio.toc(5, 13); bo.toc(4, 10); gio.toc(8, 13)
     bo.nhay(.3, cao=.3, doc=False); rb.lam(.2, 'reo mừng', den=1.5)
-    banh.lam(1.7, 'vẫy', den=2.9); banh.lam(3, 'chỉ', den=4.2); p.am('tinh_tang', 3)
+    banh.lam(1.7, 'vẫy', den=2.9); banh.lam(3, 'chỉ', den=4.2); banh.lam(3, [(0, dict(tay_P='ra trước, lên 0.35, chỉ', tay_T='gối', than='cúi 6')), (.5, dict(tay_P='ra trước, lên 0.5, chỉ', tay_T='gối', than='cúi 16')), (1, dict(tay_P='ra trước, lên 0.35, chỉ', tay_T='gối', than='cúi 6'))], bpm=120, den=4, vao=.2, ra=.04); p.am('tinh_tang', 3)
     # bí mật
     for nv in (ech, rb): nv.cam_xuc(5, 'treu')
     ech.lam(5.1, [(0, dict(dau='quay trái 18', than='quay trái 14')), (2, dict(dau='quay trái 18')), (2.5, dict(dau='quay trái 18, cúi 12')), (3, dict(dau='quay trái 18')), (3.5, dict(dau='quay trái 18, cúi 12')), (4, dict(dau='quay trái 14'))], bpm=150, den=6.6)
@@ -130,6 +136,7 @@ def bi_mat(p):
     p.am('coi_xe', .4, nv=bo, toc=1.5, to=.8); p.am('coi_vui', 4.2, nv=gio, to=.6); p.am('robot_noi', 6, nv=rb, to=.4); p.am('pop', 7, to=.5)
 
     p.may_theo(bo, lech=(1.8, -4.2, 1.5), nhin=(0, 0, 1), tieu_cu=28, tu=0, den=1.5)
-    p.may_theo(gio, lech=(1.6, -3.2, 1.9), nhin=(0, .5, 1.5), tieu_cu=30, tu=1.5, den=4)
+    p.may_theo(gio, lech=(1.6, -3.2, 1.9), nhin=(0, .5, 1.5), tieu_cu=30, tu=1.5, den=3)
+    p.may_theo(gio, lech=(3.1, -2.1, 1.9), nhin=(0, .1, 1.55), tieu_cu=36, tu=3, den=4)      # ngang hông: thấy rõ tay chỉ về phía trước
     p.may_dung(p.ven_duong(281, 3, 1.5), p.ven_duong(258, -1.5, 1.4), 30, tu=4, den=5)
     p.may_theo(bo, lech=(1.75, -3.2, 1.9), lech2=(1.6, -2.95, 1.85), nhin=(0, .1, 1.05), tieu_cu=32, tu=5, den=8)

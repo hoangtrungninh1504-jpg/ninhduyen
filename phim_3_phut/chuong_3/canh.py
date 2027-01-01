@@ -17,8 +17,9 @@
 # CÚ 15 | 20-21 | toàn thân | trước mũi, thấp | Cả nhóm chồm tới chụp
 # CÚ 16 | 21-23 | toàn cảnh | ngang hông | Bánh né nhẹ sang bên, giây 22 cả nhóm húc vui vào nhau, bánh kẹo văng
 # CÚ 17 | 23-24 | cận mặt | tiến vào | Ai cũng cười lăn
-# CÚ 18 | 24-26.5 | trung cảnh | chạy trước xe Gió | Bánh đã ngồi trên Gió, vẫy rồi chỉ về phía trước
-# CÚ 19 | 26.5-28 | trung cảnh | chạy trước mũi xe | Cả nhóm hớn hở đuổi theo
+# CÚ 18 | 24-26 | trung cảnh | chạy trước xe Gió | Bánh đã ngồi trên Gió, vẫy gọi cả nhóm
+# CÚ 19 | 26-27 | trung cảnh | ngang hông | Bánh chỉ tay về phía trước: theo tớ nhé
+# CÚ 20 | 27-28 | trung cảnh | chạy trước mũi xe | Cả nhóm hớn hở đuổi theo
 from phim import Phim, Doan
 
 NEN = [dict(hinh='tru', co=[.065, .065, .25], khop='dau', vi_tri=[0, 0, .64], mau='#ffffff', mem=True),
@@ -167,10 +168,11 @@ def manh_moi(p):
     ech = p.dien_vien(ECH, s=235, ngang=-4); ech.len_xe(0, bo, 'lai'); rb = p.dien_vien(ROBOT, s=234, ngang=-4); rb.len_xe(0, bo, 'sau')
     p.tao_am('tinh_tang', TINH_TANG); p.tu_dong(dong_co=True)
     gio.toc(0, 7); gio.toc(2, 8); gio.toc(4, 13); bo.toc(.1, 0); bo.toc(1.2, 8); bo.toc(4, 13)
-    banh.cam_xuc(0, 'vui'); banh.lam(.7, 'vẫy', den=1.9); banh.lam(2, 'chỉ', den=3.2); p.am('tinh_tang', 2)
+    banh.cam_xuc(0, 'vui'); banh.lam(.7, 'vẫy', den=1.9); banh.lam(2, 'chỉ', den=3.2); banh.lam(2, [(0, dict(tay_P='ra trước, lên 0.35, chỉ', tay_T='gối', than='cúi 6')), (.5, dict(tay_P='ra trước, lên 0.5, chỉ', tay_T='gối', than='cúi 16')), (1, dict(tay_P='ra trước, lên 0.35, chỉ', tay_T='gối', than='cúi 6'))], bpm=120, den=3, vao=.2, ra=.04); p.am('tinh_tang', 2)
     for nv in (ech, rb): nv.cam_xuc(0, 'vui')
     bo.cam_xuc(0, 'cuoi'); ech.lam(2.6, 'chỉ', den=3.9); rb.lam(2.5, 'reo mừng', den=4); bo.nhay(2.9, cao=.3, doc=False)
     p.am('coi_vui', .1, nv=gio, to=.6); p.am('coi_xe', 2.9, nv=bo, toc=1.5, to=.8)
 
-    p.may_theo(gio, lech=(1.6, -3.2, 1.9), nhin=(0, .5, 1.5), tieu_cu=30, tu=0, den=2.5)
-    p.may_theo(bo, lech=(1.8, -4.2, 1.5), nhin=(0, 0, 1), tieu_cu=28, tu=2.5, den=4)
+    p.may_theo(gio, lech=(1.6, -3.2, 1.9), nhin=(0, .5, 1.5), tieu_cu=30, tu=0, den=2)
+    p.may_theo(gio, lech=(3.1, -2.1, 1.9), nhin=(0, .1, 1.55), tieu_cu=36, tu=2, den=3)      # ngang hông: thấy rõ tay chỉ về phía trước
+    p.may_theo(bo, lech=(1.8, -4.2, 1.5), nhin=(0, 0, 1), tieu_cu=28, tu=3, den=4)
