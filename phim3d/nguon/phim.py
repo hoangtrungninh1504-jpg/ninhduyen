@@ -739,7 +739,7 @@ class Phim(_AmThanh, mq.MayQuay, hieu_ung.CuaPhim, thoi_tiet.CuaPhim):
             if not P: continue
             P = np.concatenate(P); h = nv._vi_tri(t)[1]; c, n = math.cos(h), math.sin(h); d = Vector((huong.x*c-huong.y*n, huong.x*n+huong.y*c, huong.z)).normalized(); quat = d.to_track_quat('Z', 'Y'); R = np.array(quat.to_matrix()); q = P@R; sau = -q[:, 2]      # trục máy: x phải, y lên, z ngược hướng nhìn
             tn = 18/tieu_cu*day; td = tn/ti_le; a, b = (q[:, 0]-tn*sau).max(), (-q[:, 0]-tn*sau).max(); e_, f_ = (q[:, 1]-td*sau).max(), (-q[:, 1]-td*sau).max()
-            lui = min(-(a+b)/(2*tn), -(e_+f_)/(2*td)); dat = Vector(R@np.array([(a-b)/2, (e_-f_)/2, -lui]))      # bốn mép khung chạm khung bao, phần thừa chia đều hai bên
+            lui = min(-(a+b)/(2*tn), -(e_+f_)/(2*td)); dat = Vector(R @ np.array([(a-b)/2, (e_-f_)/2, -lui]))      # bốn mép khung chạm khung bao, phần thừa chia đều hai bên
             o.animation_data_clear(); o.rotation_mode = 'QUATERNION'; o.location = dat; o.rotation_quaternion = quat
             o.delta_location = (0, 0, 0); o.delta_rotation_quaternion = (1, 0, 0, 0); o.keyframe_insert('location', frame=1); o.keyframe_insert('rotation_quaternion', frame=1)
             for k in [k for k in s._quay if k[0] == o.name]: s._quay[k] = dat.copy(), quat.copy()      # hiệu ứng ghi lại máy từ bảng này
