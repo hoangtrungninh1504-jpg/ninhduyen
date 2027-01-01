@@ -12,6 +12,27 @@ ds = sys.argv[1:] or list(KX.CHO); do = {}; NGUOI = ('anh_tuan', 'be_na', 'Gấu
 def lon(k, v): do[k] = round(max(do.get(k, 0), float(v)), 4)
 def dinh(o, dg): e = o.evaluated_get(dg); a = np.empty(len(e.data.vertices)*3, 'f'); e.data.vertices.foreach_get('co', a); M = np.array(e.matrix_world); return a.reshape(-1, 3)@M[:3, :3].T+M[:3, 3]
 
+if ds == ['--thu']:      # xe bánh lớn của thú: khách ngồi trên hai chắn bùn sau, bám xe khi chạy, nhảy; lưng không lún vào mình thú
+    import phim as PH; p = Phim('phong', giay=8); nhom = []
+    for i, k in enumerate(PH.THU_TEN):
+        x = p.them(k, s=50+16*i, lan=0, toc_do=0); a, b = p.dien_vien(NGUOI[i], s=49+16*i, ngang=3.6), p.dien_vien(NGUOI[(i+2) % 6], s=50+16*i); b.len_xe(0, x, 'sau_2'); t = a.len_xe(.1, x)
+        x.toc(max(t, 2.6)+.1, 0); x.toc(4, 7); x.toc(5.4, 7); x.toc(6, 0); x.dat(4, lai=.4); x.dat(5, lai=-.4); x.dat(5.6, lai=0); x.nhay(4.6, doc=False); d = a.xuong_xe(6.4); a.di(d+.1, s=None, ngang=4.4, den=7.8); nhom.append((k, x, a, b, t, d)); do['giay_ngoi_'+k] = t
+    p.may_dung(p.ven_duong(40, 8, 4), p.ven_duong(60, 0, 1), 30); p.hoan_tat(); sc = bpy.context.scene
+    for t in (3.2, 4.3, 4.75, 5.1, 5.7):
+        sc.frame_set(round(t*24)+1); dg = bpy.context.evaluated_depsgraph_get()
+        for k, x, a, b, t0, d in nhom:
+            goc_xe = x.xe.evaluated_get(dg).matrix_world.inverted(); cay = [(o, BVHTree.FromObject(o, dg), o.evaluated_get(dg).matrix_world.inverted()) for o in x.xe.children_recursive if o.type == 'MESH' and o.name.split('.')[0].endswith(('_mat', '_ong_xa', '_hai_tay'))]
+            for n in (a, b):
+                N = n.chuyen_xe[0].ngoi(); th = LX._than_xe(x).evaluated_get(dg).matrix_world; lon('lech_ghe_'+k, (th.inverted()@n.xe.evaluated_get(dg).matrix_world.translation-Vector(N['goc'])).length)
+                for o in n.luoi:
+                    V = dinh(o, dg); g = {q.index: q.name for q in o.vertex_groups}; i = [v.index for v in list(o.data.vertices)[::9] if v.groups and g[max(v.groups, key=lambda q: q.weight).group] in ('hong', 'lung', 'nguc', 'dau')]
+                    for _, c, I in cay:
+                        for j in i:
+                            q = I@Vector(V[j]); h = c.find_nearest(q, .4)
+                            if h[0] is not None and (q-h[0])@h[1] < 0: lon('lun_'+k, h[3])
+    for k, x, a, b, t0, d in nhom:
+        P = a._dung_san()['pos']; X = np.array([q['P'][:] for q in x.vet])[:len(P)]; lon('nhanh_nhat_'+k, np.linalg.norm(np.diff(P-X[:len(P)], axis=0), axis=1).max()*24); lon('cao_cuoi_'+k, abs(P[-1, 2]))
+    print(json.dumps(do)); raise SystemExit
 if ds != ['--loi']:
     p = Phim('phong', giay=11); nhom = []
     for i, k in enumerate(ds):
@@ -49,5 +70,5 @@ def bat(ten, f):
     try: f(); loi[ten] = ''
     except ValueError as e: loi[ten] = str(e)
 q = Phim('phong', giay=3); x = q.them('gio', s=100); n = q.dien_vien('be_na', s=100); cho = q.dien_vien('Chó Đốm', s=100); m = q.dien_vien('cu_ti', s=100); ho = q.them('ho', s=130)
-n.len_xe(0, x, 'lai'); bat('het_cho', lambda: m.len_xe(0, x, 'lai')); bat('cho_la', lambda: m.len_xe(0, x, 'noc')); bat('bon_chan', lambda: cho.len_xe(0, x)); bat('xe_thu', lambda: m.len_xe(0, ho)); bat('dang_ngoi', lambda: n.len_xe(1, x)); bat('chua_ngoi', lambda: m.xuong_xe(1)); do['loi'] = loi
+n.len_xe(0, x, 'lai'); bat('het_cho', lambda: m.len_xe(0, x, 'lai')); bat('cho_la', lambda: m.len_xe(0, x, 'noc')); bat('bon_chan', lambda: cho.len_xe(0, x)); bat('xe_thu', lambda: m.len_xe(0, ho, 'lai')); bat('dang_ngoi', lambda: n.len_xe(1, x)); bat('chua_ngoi', lambda: m.xuong_xe(1)); do['loi'] = loi
 print(json.dumps(do, ensure_ascii=False))

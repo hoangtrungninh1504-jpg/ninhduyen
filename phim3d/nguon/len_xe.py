@@ -27,7 +27,7 @@ def _kieu(xe): return xe.p._kieu_xe(xe)
 def cac_cho(xe):
     """{tên chỗ: số đo} của một xe biết nói."""
     if getattr(xe, 'la_nguoi', False): raise ValueError(f'{xe.ten} không phải là xe')
-    if xe.xe_cam: raise ValueError(f'xe bánh lớn của {xe.ten} không có chỗ cho người khác; lên được mọi xe biết nói')
+    if xe.xe_cam: return KX.CHO_THU      # xe bánh lớn của thú: thú ngồi choán giữa xe, khách ngồi trên hai chắn bùn sau
     return KX.CHO.get(_kieu(xe)) or json.loads(xe.xe.get('cho_ngoi') or '{}')
 
 
@@ -36,7 +36,7 @@ def _chon_cho(xe, cho):
     if not ds: raise ValueError(f'{xe.ten} không có chỗ ngồi')
     if cho is None: cho = next((k for k in ds if k not in ban), None)
     if cho not in ds: raise ValueError(f"{xe.ten} {'đã hết chỗ' if cho is None else f'không có chỗ {cho!r}'}; các chỗ: {', '.join(ds)}")
-    if cho in ban: raise ValueError(f"{TEN_CHO.get(cho, cho)} của {xe.ten} đang có người; còn trống: {', '.join(k for k in ds if k not in ban) or 'không chỗ nào'}")
+    if cho in ban: raise ValueError(f"{'chỗ trên chắn bùn' if xe.xe_cam else TEN_CHO.get(cho, cho)} của {xe.ten} đang có người; còn trống: {', '.join(k for k in ds if k not in ban) or 'không chỗ nào'}")
     return cho, ds[cho]
 
 
@@ -89,13 +89,13 @@ def mo_khoang(xe):
 
 
 def _than_xe(xe):
-    return next(o for o in xe.xe.children_recursive if o.name.split('.')[0].endswith('_THAN'))
+    return next(o for o in xe.xe.children_recursive if o.name.split('.')[0].endswith(('_THAN', '_than')))
 
 
 class DuongXe:
     """Ma trận gốc xe và thân xe theo khung. that=True: đọc từ mốc đã ghi (sau khi xe _chay), còn lại là ước theo đường chạy để máy quay ngắm trước."""
     def __init__(s, xe, T, that):
-        n = len(T); s.M = np.tile(np.eye(4), (n, 1, 1)); s.lai = np.zeros(n); s.v = A([xe._s(max(0., t)) for t in T]); th = _than_xe(xe); tam = .5; s.goc = A((0, 0, tam)); s.B = np.tile(np.eye(4), (n, 1, 1)); s.q = np.zeros(n)
+        n = len(T); s.M = np.tile(np.eye(4), (n, 1, 1)); s.lai = np.zeros(n); s.v = A([xe._s(max(0., t)) for t in T]); th = _than_xe(xe); tam = .5 if th.name.split('.')[0].endswith('_THAN') else 0.; s.goc = A((0, 0, tam)); s.B = np.tile(np.eye(4), (n, 1, 1)); s.q = np.zeros(n)
         if that:
             nut = _nut_theo_khung(xe.xe, n); s.lai = nut('lai'); s.q = nut('quang_duong')
             for i in range(n): s.M[i] = xe.vet[min(i, len(xe.vet)-1)]['M']
