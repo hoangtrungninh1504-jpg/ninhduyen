@@ -235,3 +235,13 @@ test('cài đặt: mọi bước không có phần trăm đều nói thường m
   assert.equal(gioBuoc({ buoc: 'Mở thử bộ dựng hình', phan: null }, a, 9000).tu, 1000); assert.equal(gioBuoc({ buoc: 'Xong', phan: 1 }, a, 9000).tu, 9000);
   const t = gioBuoc({ buoc: 'x', phan: .1 }, null, 1), g = gioBuoc({ buoc: 'x', chu: 'đang giải nén', phan: null }, gioBuoc({ buoc: 'x', phan: .9 }, t, 50), 70); assert.equal(g.tu, 70);
 });
+
+test('tắt app giữa lúc tạo thư mục riêng: lần cài sau làm lại bước đó, không kẹt vì thiếu pip', { skip: WIN }, async () => {
+  const d = path.join(GOC, 'cài dở'), mt = path.join(d, 'mt'), sh = (f, x) => { mkdirSync(path.dirname(f), { recursive: true }); writeFileSync(f, `#!/bin/sh\n${x}\n`); chmodSync(f, 0o755); };
+  sh(path.join(mt, 'bin', 'python'), 'case "$*" in *pip*) echo "No module named pip" >&2; exit 1;; esac; exit 0'); // đúng bản 3.13 nhưng chưa có pip
+  sh(path.join(d, 'bin', 'python3.13'), `case "$*" in *venv*) echo "$*" > "${d}/da_tao"; exit 1;; esac; echo PY 3 13 1`);
+  mkdirSync(path.join(mt, 'lib', 'python3.13', 'site-packages', 'pip'), { recursive: true });
+  const env = { ...process.env, NTV_MOI_TRUONG: mt, PATH: `${path.join(d, 'bin')}:${process.env.PATH}` }; delete env.NTV_PYTHON;
+  const r = await hoi(process.execPath, ['--input-type=module', '-e', `const { caiDat } = await import(${JSON.stringify(new URL('../moi_truong.mjs', import.meta.url).href)}); await caiDat(() => {}, () => {}).catch((e) => console.log(e.message));`], { env, hanGiay: 60 });
+  assert.match(r.ra, /Không tạo được môi trường Python/); assert.ok(existsSync(path.join(d, 'da_tao'))); assert.ok(!existsSync(path.join(mt, 'lib', 'python3.13', 'site-packages', 'pip')), 'phần pip chép dở phải bỏ');
+});
