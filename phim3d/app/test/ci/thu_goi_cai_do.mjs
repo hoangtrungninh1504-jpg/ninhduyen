@@ -1,8 +1,9 @@
 // Thử cài dở trên gói nhẹ: node app/test/ci/thu_goi_cai_do.mjs <thư mục đã giải nén> [thư mục giữ kết quả] [--bo-ban-sua]
 // Ca 1: giết app đúng lúc đang tạo thư mục riêng, mở lại, bấm cài, phải xong. Ca 2: cài được một phần mà mất pip, bấm cài lại, phải xong.
+// Ca 3: tệp Blender bị cụt (mất điện lúc chép), app không được báo sẵn sàng, bấm cài là tự vá.
 // --bo-ban-sua: gỡ phần dò pip khỏi bản giải nén rồi chờ ca 1 kẹt đúng kiểu cũ; không kẹt nghĩa là phép thử này không bắt được lỗi.
 import { spawn, spawnSync } from 'node:child_process';
-import { existsSync, mkdirSync, openSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, openSync, readFileSync, readdirSync, rmSync, statSync, truncateSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 
 const WIN = process.platform === 'win32', BO = process.argv.includes('--bo-ban-sua'), [goi, dich] = process.argv.slice(2).filter((x) => !x.startsWith('--'));
@@ -57,4 +58,11 @@ if (loi) await hong(`Ca 1 cài lại không xong: ${loi}`); ghi('Ca 1 cài lại
 ghi('Ca 2: cài được một phần, mất pip'); await giet();
 for (const t of readdirSync(KHO)) if (/^(pip|bpy)(-|$)/.test(t)) rmSync(path.join(KHO, t), { recursive: true, force: true, maxRetries: 10, retryDelay: 300 });
 if (coPip()) await hong('Chưa bỏ được pip'); await mo(); await bamCai(); loi = await choCai();
-if (loi) await hong(`Ca 2 cài lại không xong: ${loi}`); ghi('Ca 2 cài lại tới hết'); ghi('ĐẠT'); await xong(0);
+if (loi) await hong(`Ca 2 cài lại không xong: ${loi}`); ghi('Ca 2 cài lại tới hết');
+
+ghi('Ca 3: tệp Blender bị cụt'); await giet();
+const to = (d) => readdirSync(d, { withFileTypes: true }).flatMap((x) => (x.isDirectory() ? to(path.join(d, x.name)) : [path.join(d, x.name)])), tep = to(path.join(KHO, 'bpy')).map((f) => [statSync(f).size, f]).sort((a, b) => b[0] - a[0])[0];
+truncateSync(tep[1], 1000); ghi(`  Cắt cụt ${path.basename(tep[1])}, ${(tep[0] / 1e6).toFixed(0)} MB`); await mo();
+const luc = Date.now(); let g = null; while (!g) { g = (await trang()).moi_truong?.muc.find((x) => x.ma === 'goi'); if (Date.now() - luc > 180000) await hong('3 phút chưa kiểm tra máy xong'); await ngu(500); }
+ghi(`  App nói sau ${((Date.now() - luc) / 1000).toFixed(0)} giây: ${g.chu}`); if (g.tot) await hong('Tệp Blender cụt mà app vẫn báo sẵn sàng');
+await bamCai(); loi = await choCai(); if (loi) await hong(`Ca 3 cài lại không xong: ${loi}`); if (statSync(tep[1]).size !== tep[0]) await hong('Tệp Blender vẫn cụt'); ghi('Ca 3 cài lại tới hết'); ghi('ĐẠT'); await xong(0);
