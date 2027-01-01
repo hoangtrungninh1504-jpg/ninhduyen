@@ -622,6 +622,29 @@ class Cu:
         ngang = (di*R).sum(1)/(d*th); rong = np.ptp(X[:, 0])/(d*th).mean(); sau = (di*f).sum(1)/d
         giu = min(1., max(.3, 1.7-rong)/max(np.ptp((ngang-2*s.khop['ngang']*u)[t]), 1e-6), .6*d.mean()/max(np.ptp(sau[t]), 1e-6)); return _mem(di, 6)*(1-giu) if giu < 1 else 0*di
 
+    def _giu_dau(s, r):
+        """Diễn viên cúi, cõng, ngồi thì đầu không ở chỗ lúc đứng thẳng; đứng đông thì cuối cú con bên cạnh bị mép hình cắt ngang mắt. Có đầu bị cắt thật thì xoay và mở rộng ống kính vừa đủ; không thì để nguyên từng con số."""
+        t = s.trong
+        if s.khop or r.get('vut') is not None or r.get('the_gioi') or s.kieu in ('goc_nhin', 'qua_vai', 'lia_nhanh', 'doi_net') or not hasattr(s.nv, '_dung_san'): return r
+        chinh = [n for n in (s.nv, s.toi if s.kieu in DOI else None) if n and hasattr(n, '_dung_san')]
+        def hop(n, ten): P, h = s._cho(n, True, True); x, y, z = s.chieu(r, P[:, None]+xoay(h, np.repeat(getattr(s._than(n), ten)[None], len(h), 0))); return x.min(1), x.max(1), y.min(1), y.max(1), z.min(1)
+        def lan(v, k): i = np.clip(np.arange(len(v))[:, None]+np.arange(-k, k+1), 0, len(v)-1); return _mem(v[i].min(1), k/2)      # nhỏ nhất quanh đó rồi làm mềm: máy mở ra trước, không giật
+        H = [hop(n, 'nhin') for n in chinh]; cat = any((np.maximum(np.maximum(-a, b), np.maximum(-c, d))[t] > 1).any() for a, b, c, d, _ in H); f = np.ones(len(s.F))
+        if cat: a, b, c, d = [g([h[i] for h in H], 0) for i, g in enumerate((np.min, np.max, np.min, np.max))]; f = np.minimum(1, .84/np.maximum(np.maximum(b-a, d-c)/2, 1e-3)); f[~t] = 1
+        ben, khac, cu = lambda: [(n, hop(n, 'nhin')) for n in s.p.nv if n not in chinh and hasattr(n, '_dung_san')], 0, r
+        for n, (a, b, c, d, z) in ben():
+            xa = np.maximum(np.maximum(-a, b), np.maximum(-c, d)); vao = t & (z > .3) & (a < 1) & (b > -1) & (c < 1) & (d > -1) & (d-c > .08); xau = vao & (xa > 1) & (xa < 1.6); khac += int((vao & (xa > 1)).sum())
+            if xau[t][-round(.5*FPS):].sum() > 5 or xau.sum() > .5*t.sum(): f = np.where(xau, np.minimum(f, .95/np.maximum(xa, 1e-3)), f); cat = True
+        if not cat: return r
+        chi_ben = not any((np.maximum(np.maximum(-a, b), np.maximum(-c, d))[t] > 1).any() for a, b, c, d, _ in H)
+        f = np.maximum(lan(f, 8), .55); r = {**r, 'lens': r['lens']*f}; th, tv = tan_khung(r['lens'])
+        for _ in range(4):      # làm mềm xong còn hụt chút ở chỗ đầu đi nhanh thì chỉnh nốt
+            H, di = [hop(n, 'nhin') for n in chinh], []
+            for i in (0, 2): lo, hi = (-.9-np.min([h[i] for h in H], 0)), (.9-np.max([h[i+1] for h in H], 0)); o = np.where(lo < hi, np.clip(0., lo, hi), (lo+hi)/2); o[~t] = np.interp(np.flatnonzero(~t), np.flatnonzero(t), o[t]); di.append(_mem(o, 5))
+            r['yaw'] = r['yaw']+np.arctan(di[0]*th); r['pitch'] = r['pitch']-np.arctan(di[1]*tv)
+        if chi_ben and sum(int((t & (z > .3) & (a < 1) & (b > -1) & (c < 1) & (d > -1) & (d-c > .08) & (np.maximum(np.maximum(-a, b), np.maximum(-c, d)) > 1)).sum()) for _, (a, b, c, d, z) in ben()) >= khac: return cu      # mở rộng mà con bên cạnh vẫn bị cắt thì thôi
+        s._net(r); return r
+
     def _net(s, r):
         """Khoảng nét: mặt nhân vật chính, hoặc chuyển từ người này sang người kia."""
         d = lambda n: np.einsum('nk,nk->n', s._diem(n)[:, 0]-r['C'], truc_nhin(r)[0])
@@ -634,10 +657,10 @@ class Cu:
         """Cú theo số đo của mẫu mà toàn diễn viên tay chân: máy đứng một chỗ, không chạy theo người nhảy múa, đi lại. Xe thì vẫn bám."""
         return bool(s.khop) and all(hasattr(n, '_dung_san') for n in (s.nv, s.toi if s.kieu in DOI else None) if n)
 
-    def _cho(s, nv, dau):
+    def _cho(s, nv, dau, that=False):
         """(P, h) từng khung. Cú theo mẫu thì tính cả quãng hông (dau: đầu) dời đi trong động tác, chỗ mà vet không biết."""
         P, h, _ = vet(s.p, nv)[s.F]
-        if not s.khop or not hasattr(nv, '_dung_san'): return P, h
+        if not (s.khop or that) or not hasattr(nv, '_dung_san'): return P, h
         kho = s.__dict__.setdefault('_cho_nho', {}); k = id(nv), dau
         if k not in kho: q = nv._dung_san(); i = np.clip(s.F+1, 0, len(q['T'])-1); x = nv.X.vai_tro['dau' if dau else 'hong']; D = (q['R'].P[i, x]-nv.X.D[x])*nv.co; kho[k] = D if dau else D*[1, 1, 0]
         return P+xoay(h, kho[k]), h
@@ -765,7 +788,7 @@ class Cu:
 
     def giai(s):
         if s.xong: return s
-        s.xong = True; s._moc(); s.can = can(s.p); nv_ = s.nv; s._xet_cua()
+        thu = s.__dict__.pop('_thu_kieu', False); s.xong = True; s._moc(); s.can = can(s.p); nv_ = s.nv; s._xet_cua()
         if s.kieu in ('qua_vai', 'goc_nhin') and s.toi:
             q = s._lech_toi()
             if abs(q[0]) > 1.5 and abs(q[1]) < (s._than(s.nv).dai+s._than(s.toi).dai)/2+1: s._sang_toi(); s._xet_cua()
@@ -815,10 +838,13 @@ class Cu:
             for k in [k for k, _ in thay] if thay else (('hai_nguoi',) if s.kieu == 'qua_vai' else [k for k in THAY if not (noi and k == 'bam_ngang')]):
                 s.kieu, s.co, s.loi, s.xong, s.goc, s.toi = k, ((c := dict(thay)[k]) and (c,)) if thay else ('trung',) if k in ('cam_tay', 'gan_xe') else None, [], False, None, giu["toi"] if k == "hai_nguoi" else None
                 if thay: s.nv = nv0
-                s.o.pop('da_nhac', None); s.giai()
+                s.o.pop('da_nhac', None); s._thu_kieu = True; s.giai()
                 if s.diem_loi < giu['diem_loi']-.05: giu = {**s.__dict__}
                 if not s.loi: break
             s.__dict__.update(giu); s.o['kieu'] = TEN_VIET[s.kieu]; s.o['da_nhac'] = int(any('đang nói mà' in l for l in s.loi))
+        if not thu:      # kiểu quay đã chốt rồi mới chỉnh
+            r = s._giu_dau(s.r)
+            if r is not s.r: s.r = r; s.R = _ma_tran(r)
         return s
 
     def dat(s, t, het=None):
