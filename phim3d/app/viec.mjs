@@ -11,7 +11,7 @@ import { laHetDia, veNhanh } from './ve_nhanh.mjs';
 import { KHOA, cauCho } from './khoa_nang.mjs';
 import { chepAm, chepAmDan } from './am_thanh.mjs';
 import { mauTrongCanh } from './mau_san.mjs';
-import { AM, BOI_CANH, CHAT_LUONG, HIEU_UNG, SaiYeuCau, TI_LE, TN, XE_MOT_CANH, chonModel, coHinh, coTrongKho, docAm, docModel, docSua, docTen, docTn, docYeuCau, gioiHan, laDai, loiNhac, monNhacTen, tenCua, tieuDe } from './kho.mjs';
+import { AM, BOI_CANH, CHAT_LUONG, HIEU_UNG, canhCoHat, coHat, SaiYeuCau, TI_LE, TN, XE_MOT_CANH, chonModel, coHinh, coTrongKho, docAm, docModel, docSua, docTen, docTn, docYeuCau, gioiHan, laDai, loiNhac, monNhacTen, tenCua, tieuDe } from './kho.mjs';
 import { banMoi, caNhom, docDoan, ghepPhim, nhomCua, suyBan, traBia } from './thu_vien.mjs';
 import { chac, ghiBen, loiDia } from './ben_vung.mjs';
 import { chacDan, chepTep, xoaDan } from './khong_dung.mjs';
@@ -154,7 +154,7 @@ export class HangDoi {
 
   danhSach(loc = () => true) {
     const cho = [...this.ds.values()].filter((v) => v.trang_thai === 'cho').sort((a, b) => a.xep_luc - b.xep_luc).map((v) => v.id);
-    return [...this.ds.values()].filter((v) => !v.xoa_luc && !this.dangXoa.has(v.id) && loc(v)).sort((a, b) => b.tao_luc - a.tao_luc).map(({ phien, canh_xong, dau_goc, rieng, da_hoi_am, ve_xong, hau_xong, truoc_sua, loi_canh, sua_dai, tieng_xong, ...v }) => ({ ...v, ...catDai(v), noi_canh: v.chuong ? undefined : this.noiCanh(v.id), cho_thu: cho.indexOf(v.id) + 1 || undefined, co_canh: this.coCanh(v.id), co_bia: this.bia(v.id) !== null, co_phan_canh: v.chuong ? existsSync(this.d(v.id, 'phan_canh.json')) : existsSync(this.d(v.id, 'cu_01.png')), co_srt: existsSync(this.d(v.id, 'phim.srt')), co_khung_nay: this.anhNay?.id === v.id || undefined, xem_nay: this.xemNay(v) ?? undefined }));
+    return [...this.ds.values()].filter((v) => !v.xoa_luc && !this.dangXoa.has(v.id) && loc(v)).sort((a, b) => b.tao_luc - a.tao_luc).map(({ phien, canh_xong, dau_goc, rieng, da_hoi_am, da_hoi_hat, ve_xong, hau_xong, truoc_sua, loi_canh, sua_dai, tieng_xong, ...v }) => ({ ...v, ...catDai(v), noi_canh: v.chuong ? undefined : this.noiCanh(v.id), cho_thu: cho.indexOf(v.id) + 1 || undefined, co_canh: this.coCanh(v.id), co_bia: this.bia(v.id) !== null, co_phan_canh: v.chuong ? existsSync(this.d(v.id, 'phan_canh.json')) : existsSync(this.d(v.id, 'cu_01.png')), co_srt: existsSync(this.d(v.id, 'phim.srt')), co_khung_nay: this.anhNay?.id === v.id || undefined, xem_nay: this.xemNay(v) ?? undefined }));
   }
 
   bia(id) { return ['bia.png', 'xem_thu.png'].map((f) => this.d(id, f)).find((f) => existsSync(f)) ?? null; }
@@ -498,11 +498,11 @@ export class HangDoi {
     const canh = this.d(v.id, 'canh.py'), dauCu = loi ? v.loi_canh?.dau ?? this.dauVanTay(canh) : v.dau_goc;
     const chon = chonModel(v, { loi });
     v.model_dung = chon.model; v.model_vi = chon.vi;
-    let thieu; const goi = async (phien, model = v.model_dung) => {
+    let thieu, thieuHat = false; const goi = async (phien, model = v.model_dung) => {
       let kq = null, moi = null, ts;
       try { ts = thamSoClaude(v.id, { phien, help: this.help, model }); } catch (e) { this.help = null; throw Object.assign(e, { maLoi: 'chua_cai' }); } // cập nhật Claude xong thì lần sau hỏi lại
       const r = await this.chayCho(lan, c.lenh, [...c.truoc, ...ts], {
-        cwd: PHIM3D, env: envClaude(), vao: loiNhac(v, { loi, thieu }), hanGiay: 3600, tamDung: () => dangXemThu(this.d(v.id)), // giờ app vẽ ảnh xem thử không tính vào hạn của Claude
+        cwd: PHIM3D, env: envClaude(), vao: loiNhac(v, { loi, thieu, thieuHat }), hanGiay: 3600, tamDung: () => dangXemThu(this.d(v.id)), // giờ app vẽ ảnh xem thử không tính vào hạn của Claude
         dong: (d, tu) => {
           const e = tu === 'ra' && docSuKien(d);
           if (!e) return;
@@ -532,6 +532,12 @@ export class HangDoi {
     if (thieu.length) {
       const truoc = readFileSync(canh), ghi = v.ghi_chu, thay = v.da_thay; v.buoc = `Claude đang thêm cho đủ: ${thieu.map((t) => t.goc).join(', ')}`.slice(0, 160); this.luu(v);
       const l = await goi(v.phien); if (l.kq && !l.kq.loi && l.r.ma === 0 && existsSync(canh)) nhan(l.kq.chu); else { if (lan.huy || this.tatHan) throw new Error('Đã hủy'); console.error('Claude chưa thêm được cho đủ người:', l.kq?.chu ?? l.r.loi ?? ''); writeFileSync(canh, truoc); v.ghi_chu = ghi; v.da_thay = thay; }
+    }
+    // Kể có hát mà cảnh chỉ nói: nhờ Claude đổi sang lệnh hát, đúng một lần.
+    thieu = undefined; thieuHat = !loi && !v.da_hoi_hat && existsSync(canh) && coHat(v.yeu_cau || v.prompt) && !canhCoHat(readFileSync(canh, 'utf8'));
+    if (thieuHat) {
+      const truoc = readFileSync(canh), ghi = v.ghi_chu, thay = v.da_thay; v.da_hoi_hat = true; v.buoc = 'Claude đang đổi lời nói thành bài hát'; this.luu(v);
+      const l = await goi(v.phien); if (l.kq && !l.kq.loi && l.r.ma === 0 && existsSync(canh)) nhan(l.kq.chu); else { if (lan.huy || this.tatHan) throw new Error('Đã hủy'); console.error('Claude chưa thêm được bài hát:', l.kq?.chu ?? l.r.loi ?? ''); writeFileSync(canh, truoc); v.ghi_chu = ghi; v.da_thay = thay; }
     }
     if (!existsSync(canh)) throw new Error(`Claude chưa viết được cảnh. Claude trả lời: ${v.ghi_chu.slice(0, 500)}`);
     if (dauCu && (loi || !v.canh_nguyen) && this.dauVanTay(canh) === dauCu) throw new Error(`Claude chưa sửa gì trong cảnh. Claude trả lời: ${v.ghi_chu.slice(0, 500)}`);

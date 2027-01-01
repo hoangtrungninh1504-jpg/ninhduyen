@@ -96,7 +96,15 @@ def hat():
             for lech in (0, 80, -60, 1200, -1200):
                 ph = 2*np.pi*f*2**(lech/1200)*n+.0012*f*np.sin(2*np.pi*5.4*n); d = H.do_cao_do(sum(q*np.sin((i+1)*ph) for i, q in enumerate(ho)), [(0, 1., f, .1)])[0][1]; assert abs(d-lech) < 10, f'đo cao độ sai: {f} Hz, lệch thật {lech}, đo ra {d:.0f}'
     b = H.soan_bai('mua_roi'); assert b['not'][-1][2] == 0 and b == H.soan_bai('mua_roi') and all(abs(x[0]+x[1]) <= y[0]+1e-6 for x, y in zip(b['not'], b['not'][1:]))
+    # bài phải vừa số giây đã hẹn; thừa câu thì bỏ câu cuối chứ không hát nhanh tới mức nghe không ra
+    loi = ['Con cá vàng bơi lội', 'Trong hồ nước trong xanh', 'Chiếc đuôi dài mềm mại', 'Bơi vòng quanh vòng quanh']
+    for giay, so in ((8, 1), (12, 2), (15, 3), (22, 4), (40, 4)):
+        for h in range(4): q = H.soan_bai(loi, hat=h, nhip=106, giay=giay); assert len({n[4] for n in q['not']}) >= so and len(q['bo'])+len({n[4] for n in q['not']}) == 4 and q['het']*60/q['nhip'] <= giay and 80 <= q['nhip'] <= H.NHANH_NHAT, (giay, q['nhip'], q['bo'])
+    for h in range(12): c = [n[2] for n in H.soan_bai(loi, hat=h)['not']]; assert len(set(c)) >= 4 and max(c)-min(c) >= 7 and not any(x == y == z == w for x, y, z, w in zip(c, c[1:], c[2:], c[3:])), f'giai điệu đều đều: {c}'
+    assert [H.kieu_hop(x) for x in ('Ngủ ngon nhé bé ơi', 'Nhớ mẹ yêu thương', 'Cùng nhảy múa nào', 'Con gà trống')] == ['ru', 'em', 'soi_dong', 'vui']
+    for k in H.KIEU_DEM: be = H.nhac_dem(H.soan_bai(loi[:2], phach=3 if k == 'ru' else 4), 62, k); x = sum(be.values()); assert np.isfinite(x).all() and A.do_to(x) > -45, k
     import giong_noi as G
+    gh = lambda **v: G.giong_hop({'gia_tri': v}, 'x')['ten']; assert [gh(tuoi=6, gioi='nu'), gh(tuoi=27, gioi='nu'), gh(tuoi=30), gh(tuoi=78), gh(tuoi=74, gioi='nu')] == ['Em bé', 'Cô gái', 'Chàng trai', 'Ông già', 'Bà già'], 'giọng không hợp tuổi, giới'
     if not G.co_giong(): print('BỎ QUA phần tự hát: máy chưa có bộ giọng (NTV_GIONG)'); return
     import tempfile; goc, tam = tempfile.mkdtemp, []; tempfile.mkdtemp = lambda *a, **k: tam.append(goc(*a, **k)) or tam[-1]
     w = ['cùng', 'học', 'bài', 'chăm', 'ngoan']; T = H._goc_tieng([w])[0]; dai = [len(x)/G.HZ_GOC for x in T]; assert len(T) == 5 and min(dai) > .15 and .25 < np.median(dai) < .9, f'Piper đọc chậm không như mong đợi: {dai}'      # kéo giãn nhiều là lời lại khó nghe, xem cham_loi_hat.py

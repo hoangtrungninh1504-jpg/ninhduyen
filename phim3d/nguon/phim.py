@@ -420,7 +420,7 @@ class _AmThanh:
     def _bat_dau_am(s, boi_canh):
         d = s._cd = _doc_am_thanh(); m = d.get('mon')
         s._mon = {str(k): v for k, v in m.items() if isinstance(v, dict)} if isinstance(m, dict) else {}
-        s._lop, s._tao, s._loi, s._may_q, s._cat_may = [], {}, [], {}, []
+        s._lop, s._tao, s._loi, s._may_q, s._cat_may, s._hat = [], {}, [], {}, [], []      # _hat: các quãng đang hát có nhạc đệm, nhạc nền khác im đi
         s._tu = dict.fromkeys(('dong_co', 'phanh', 'vut', 'nen'), d.get('tu_dong') is True)
         s._bc = boi_canh; s._giong = None; s._da_tron = False; s.nhac_am = []
         s.thieu_tieng = False; s._am_hong = set()      # thieu_tieng: máy trục trặc nên phim thiếu tiếng, lần dựng sau phải thử lại
@@ -509,10 +509,17 @@ class _AmThanh:
         k = dai/v['uoc']; T = [(t+(x-t)*k, y) for x, y in v['tron'] if x-t <= v['uoc']]
         v['o_loi'][v['i_loi']] = (t, t+dai+.05, *(tuple(np.array(_moc(q)).T) for q in (H+[(t+dai+.05, 0.)], T+[(t+dai+.05, 0.)])))
 
+    def _giong_cua(s, nv, o=None):
+        """Giọng của nhân vật. o là thân xe thì lấy giọng xe."""
+        if getattr(nv, 'la_nguoi', False): return s._giong_dv(nv)
+        ma = nv.ma[1] if o is nv.xe or not nv.ma[0] else nv.ma[0]; return s.rieng.get(ma, ma)          # nhân vật tự tạo: đưa cả công thức, bộ giọng tự chọn giọng hợp
+
+    def _giong_dv(s, nv):
+        import giong_noi; return giong_noi.giong_hop(getattr(nv.t, 'ct', None), nv.ma)
+
     def _noi_ra_tieng(s, nv, o, t, chu, uoc, luc, tron):
         if not s._giong.chuan_chu(chu): return None      # "..." hay dấu câu trơ trọi: nhân vật im lặng, không có gì để đọc
-        ma = nv.ma[1] if o is nv.xe or not nv.ma[0] else nv.ma[0]
-        giong = s.rieng.get(ma, ma)          # nhân vật tự tạo: đưa cả công thức, bộ giọng tự chọn giọng hợp
+        giong = s._giong_cua(nv, o)
         ds = nv.loi[o.name]
         v = dict(nv=nv, t=t, chu=chu, giong=giong, toc=1., uoc=uoc, luc=luc, tron=list(tron), o_loi=ds, i_loi=len(ds)-1)
         try:
@@ -594,7 +601,7 @@ class _AmThanh:
             ra.append(l)
         for v in loi:
             l = dict(kieu='noi', t=v['t'], den=v['t']+v['dai'], bo=v['bo'], to=min(1.3, max(.6, .4+.6*v['luc'])), tep=v['tep']); vi_tri(l, v['nv'], True); ra.append(l)
-        return dict(phien_ban=1, giay=s.so_khung/KHUNG_GIAY, lop=ra, tao=s._tao, mon={k: os.path.basename(str(v.get('tep') or k+'.wav')) for k, v in s._mon.items()}, ten={k: str(v.get('ten') or k) for k, v in s._mon.items()})
+        return dict(phien_ban=1, giay=s.so_khung/KHUNG_GIAY, hat=[list(x) for x in s._hat], lop=ra, tao=s._tao, mon={k: os.path.basename(str(v.get('tep') or k+'.wav')) for k, v in s._mon.items()}, ten={k: str(v.get('ten') or k) for k, v in s._mon.items()})
 
     def _kieu_xe(s, nv):
         x = nv.ma[1]; ct = s.rieng.get(x); return ct.get('gia_tri', {}).get('kieu', x) if ct else x
@@ -700,9 +707,10 @@ class Phim(_AmThanh, mq.MayQuay, hieu_ung.CuaPhim, thoi_tiet.CuaPhim):
         for ma, (x, y, h) in zip(cac_ma, nhay_mua.doi_hinh(len(cac_ma), kieu, _so(cach, 'cach'))): ds.append(self.dien_vien(ma, s=s-(y*math.cos(g)+x*math.sin(g))*1., ngang=ngang+x*math.cos(g)-y*math.sin(g), quay=quay+h))
         return ds
 
-    def hat(self, nv, t, tep=None, loi=None, bai=None, giong='be'):
-        """Hát nhép theo tệp giọng hát, hoặc app tự hát lời bai. Trả về giây xong."""
-        import dien_vien; return dien_vien.hat(self, nv, t, tep, loi, bai, giong)[0]
+    def hat(self, nv, t, tep=None, loi=None, bai=None, giong=None, den=None, kieu=None):
+        """Hát thành bài có giai điệu, nhạc đệm, miệng khớp từng chữ. nv: một nhân vật (người, thú, xe đều được) hoặc danh sách để cùng hát. bai: lời, các câu cách nhau bằng '/'. den: bài phải xong trước giây này.
+        kieu: vui, em, ru, soi_dong, bỏ trống thì đoán theo lời. tep: hát nhép theo bài có sẵn thay cho bai. Trả về giây xong; .cau là [(từ, tới, câu)], .nhip đưa cho nhay(nhac=...)."""
+        import hat_phim; return hat_phim.hat(self, nv, t, tep, loi, bai, giong, den, kieu)
 
     def tuong_tac(self, ten, t, a, b=None, **ts):
         """Động tác làm chung: bat_tay, dap_tay, om, khoac_vai, khieu_vu... a đứng tại chỗ, b tự đi tới. Trả về giây xong."""
@@ -965,6 +973,7 @@ def ghep(thu_muc, mp4, tieng=(), giay=None):
 HZ = 48000
 DICH = dict(noi=-16., am=-17., nen=-19., nhac=-12., dong_co=-15.)       # độ to (LUFS) khi to=1; nhạc mặc định to=.3 nên nằm dưới lời nói khoảng 8 dB
 TO_HAN = {'tieng_no', 'va_cham', 'sam'}      # tiếng phải nổi hẳn lên: to hơn, và mọi tiếng nền lùi lại nửa giây quanh nó
+HAT_LUI = dict(nhac=1., nen=.75, dong_co=.75, am=.45)                 # lúc có người hát: nhạc khác tắt hẳn vì hai bản chồng nhau nghe lạc điệu, tiếng nền và tiếng động lùi cho rõ lời
 NHUONG = dict(am=.4, nen=.45, nhac=.6, dong_co=.55)                    # bớt đi bao nhiêu khi có người nói
 
 
@@ -1118,6 +1127,7 @@ def tron_lop(kh, ds_d, hong, duoi=0., ngoai=()):
         if y: g[-y:] *= np.linspace(1, 0, y)**(.5 if 'lo' in l else 1)
         if 'g' in l: g *= _theo_mau(l['g'], i0, n)
         if kieu in NHUONG: g *= 1-NHUONG[kieu]*noi[i0:i0+n]
+        if kieu in HAT_LUI and not to_han(l) and kh.get('hat'): u = np.arange(n)/HZ+i0/HZ; [np.multiply(g, 1-HAT_LUI[kieu]*np.clip(np.minimum((u-h0+.4)/.4, (h1+.5-u)/.5), 0, 1).astype('f4'), out=g) for h0, h1 in kh['hat']]
         if to_han(l): g *= 10**(5.5/20)
         elif lui is not None and kieu in ('nhac', 'nen', 'dong_co'): g *= 1-lui[i0:i0+n]
         b *= g[:, None]

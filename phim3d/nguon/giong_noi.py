@@ -65,6 +65,19 @@ def _mon(ma):
     except (OSError, ValueError): return {}
 
 
+def giong_hop(ct, ma=''):
+    """Giọng của diễn viên có tay chân: người thì theo tuổi và giới, mỗi người lệch nhau một chút; con khác thì suy từ công thức, mã."""
+    ct = ct if isinstance(ct, dict) else {}; v = {**ct, **(ct.get('gia_tri') or {})}; h = hashlib.sha256(str(ma or ct.get('ma') or ct.get('ten')).encode()).digest()
+    if isinstance(v.get('giong'), str) and v['giong'] in GIONG: return GIONG[v['giong']]
+    if ct.get('loai') not in (None, 'nguoi') or not ({'tuoi', 'gioi', 'toc', 'ao'} & set(v)): return chon_giong(ma or ct)
+    try: tuoi = float(v.get('tuoi', 25))
+    except (TypeError, ValueError): tuoi = 25.
+    nu = v.get('gioi') == 'nu'; g = dict(GIONG['ti_hon' if tuoi < 3 else 'be' if tuoi < 13 else ('ba' if nu else 'ong') if tuoi >= 60 else 'nu' if nu else 'nam'])
+    if 13 <= tuoi < 18: g['f0'] *= 1.1; g['co'] *= 1.03
+    if tuoi < 13 and not nu: g['f0'] *= .93; g['co'] *= .98
+    g['f0'] *= 2**((h[1]/255*2-1)*.9/12); g['co'] *= 1+(h[2]/255*2-1)*.02; return g
+
+
 def chon_giong(ma, ct=None):
     """Thông số giọng của một mã nhân vật. Nhân vật tự tạo: trường giong của công thức; thiếu thì suy từ mã, lần nào cũng ra một giọng."""
     if isinstance(ma, dict) and ('ma' in ma or 'gia_tri' in ma): ma, ct = ma.get('ma') or json.dumps(ma, sort_keys=True), ma      # cả công thức

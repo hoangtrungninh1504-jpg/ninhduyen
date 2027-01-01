@@ -15,6 +15,7 @@ import numpy as np
 from scipy.ndimage import gaussian_filter1d, maximum_filter1d, median_filter, minimum_filter1d, uniform_filter1d
 
 FPS = 24
+PHIEN_BAN = 4      # đổi số này khi tiếng hát hay cách soạn bài thay đổi, để không dùng lại tệp cũ
 HZ_NGHE = 22050
 
 # ───────────────────────── miệng của từng tiếng Việt ─────────────────────────
@@ -323,8 +324,14 @@ def _nhip_cau(tu, r, phach=4):
     return d, nghi, o
 
 
-def soan_bai(loi='nang_sang', hat=0, nhip=None, ten=None, phach=4, dao=2):
+NHANH_NHAT = 126.      # nhanh hơn nữa thì nghe không ra lời
+DANG_CAU = [      # đường đi của giai điệu trong một câu, nửa cung so với chủ âm ở 0, 1/3, 2/3 và cuối câu; mỗi bài một bộ: mở, đáp, lên cao, về
+    ((0, 5, 9, 7), (9, 7, 4, 2), (4, 9, 12, 9), (7, 4, 2, 0)), ((4, 9, 7, 4), (2, 5, 7, 7), (7, 12, 9, 7), (9, 5, 2, 0)), ((7, 4, 9, 7), (4, 0, 4, 2), (0, 7, 12, 9), (12, 7, 4, 0)), ((-3, 2, 7, 9), (7, 9, 4, 2), (5, 9, 12, 7), (4, 7, 2, 0))]
+
+
+def soan_bai(loi='nang_sang', hat=0, nhip=None, ten=None, phach=4, dao=2, giay=None, nhanh_nhat=None):
     """Soạn một bài hát ngắn nguyên bản. loi: tên trong BAI, danh sách câu, hoặc chuỗi các câu cách nhau bằng '/' hay xuống dòng.
+    giay: bài phải xong trong ngần ấy giây: bớt dạo đầu, rồi nhanh hơn, vẫn thừa thì bỏ câu cuối ('bo' là những câu đã bỏ).
     Trả về {'ten', 'nhip', 'phach', 'not': [(nhịp bắt đầu, số nhịp, cao độ nửa cung so với chủ âm, tiếng, câu thứ mấy)], 'hop_am': [mỗi ô một bậc], 'so_nhip'}."""
     from giong_noi import chuan_chu
     if isinstance(loi, str) and loi in BAI: ten, loi = ten or BAI[loi][0], BAI[loi][1]
@@ -337,16 +344,22 @@ def soan_bai(loi='nang_sang', hat=0, nhip=None, ten=None, phach=4, dao=2):
     if not cau: raise ValueError('lời bài hát chưa có chữ nào')
     if len(cau) > 40: raise ValueError('lời dài quá, mỗi bài tối đa 40 câu')
     if phach not in (3, 4): raise ValueError('phách phải là 3 hoặc 4')
+    bo_cau = []
+    if giay:      # cỡ bài tính bằng phách: dạo đầu, các câu, rồi hai phách hợp âm cuối
+        nn = float(nhanh_nhat or NHANH_NHAT); rr = np.random.default_rng(0); moi = [_nhip_cau(w, rr, phach)[2]/2 for w in cau]; muon = float(nhip or 106); nhanh = lambda d: (d*phach+sum(moi)+2)*60/max(1., float(giay)-.35)
+        while len(cau) > 1 and nhanh(1) > nn: moi.pop(); bo_cau.insert(0, ' '.join(cau.pop()))
+        dao = 2 if nhanh(2) <= muon*1.04 else 1; nhip = min(max(nn, nhanh(1)) if len(cau) == 1 else nn, max(min(muon, 84.), muon*.8, min(nhanh(dao), muon*1.2) if nhanh(dao) > muon else muon, nhanh(dao)))
     r = np.random.default_rng([sum(map(ord, ''.join(map(''.join, cau)))) % 65536, int(hat)]); nhip = float(nhip or r.integers(100, 117)); nhip = min(170., max(60., nhip)); vong = [(0, 5), (7, 0), (9, 5), (7, 0)] if r.random() < .5 else [(0, 9), (5, 7), (0, 5), (7, 0)]
     NOT, HA, b0, truoc = [], [], dao*phach, 4; cao = (-5, -3, 0, 2, 4, 7, 9, 12)
+    net = {}; dang = DANG_CAU[int(r.integers(len(DANG_CAU)))]
     HA += [0, 7][:dao] if dao <= 2 else [0]*(dao-1)+[7]
     for ci, w in enumerate(cau):
         cuoi_bai = ci == len(cau)-1; d, nghi, o = _nhip_cau(w, r, phach); so_o = o//(2*phach); h = list(vong[ci % 4]); h = [h[i*2//so_o] for i in range(so_o)]
         if cuoi_bai: h[-1] = 0
-        n = len(w); vt = np.concatenate([[0], np.cumsum(np.array(d)+nghi)])[:-1]; th = [CAO_THANH[_tach_tieng(x)[3]] for x in w]; dinh = [4, 2, 6, 3][ci % 4]; C = np.zeros((n, len(cao)))
+        n = len(w); vt = np.concatenate([[0], np.cumsum(np.array(d)+nghi)])[:-1]; th = [CAO_THANH[_tach_tieng(x)[3]] for x in w]; duong_ = dang[3 if cuoi_bai else min(ci % 4, 2) if ci % 4 < 3 else 3]; C = np.zeros((n, len(cao)))
         for i in range(n):
-            ha = HOP_AM[h[min(so_o-1, int(vt[i]//(2*phach)))]]; manh = vt[i] % (2*phach) == 0 or d[i] >= 3; uon = dinh+2.5*math.sin(math.pi*min(1, i/max(1, n-1)))-1
-            for j, c in enumerate(cao): C[i, j] = .10*abs(c-uon-th[i]*.8)+(0 if c % 12 in ha else 1.5 if manh else .35)+r.random()*.5+(.5 if c in (-5, 12) else 0)
+            ha = HOP_AM[h[min(so_o-1, int(vt[i]//(2*phach)))]]; manh = vt[i] % (2*phach) == 0 or d[i] >= 3; uon = float(np.interp(i/max(1, n-1), (0, 1/3, 2/3, 1), duong_))
+            for j, c in enumerate(cao): C[i, j] = .2*abs(c-uon-th[i]*.6)+(0 if c % 12 in ha else 1.5 if manh else .35)+r.random()*.5+(.5 if c in (-5, 12) else 0)+(.16*abs(c-np.interp(vt[i], *net[ci % 2])) if ci >= 2 and not cuoi_bai else 0)
         if cuoi_bai: C[-1] += [0 if c == 0 else 5 for c in cao]
         elif ci % 4 == 1: C[-1] += [0 if c % 12 in (2, 7) else 1.2 for c in cao]
         D = C[0]+[.12*abs(c-truoc) for c in cao]; ve = []
@@ -354,12 +367,15 @@ def soan_bai(loi='nang_sang', hat=0, nhip=None, ten=None, phach=4, dao=2):
             E = np.empty((len(cao), len(cao)))
             for j, c in enumerate(cao):
                 for k, e in enumerate(cao):
-                    q, mu = c-e, th[i]-th[i-1]; E[j, k] = D[k]+.10*max(0, abs(q)-2)**1.3+(.55 if q == 0 else 0)*(abs(mu) > 1)+(1.4 if mu > 1.4 and q < 0 or mu < -1.4 and q > 0 else 0)      # dấu sắc thì đi lên, dấu huyền dấu nặng thì đi xuống: hát mới nghe ra lời
+                    q, mu = c-e, th[i]-th[i-1]; E[j, k] = D[k]+.07*max(0, abs(q)-4)**1.3+(.42+.45*(abs(mu) > 1) if q == 0 else 0)+(1.4 if mu > 1.4 and q < 0 or mu < -1.4 and q > 0 else 0)      # dấu sắc thì đi lên, dấu huyền dấu nặng thì đi xuống: hát mới nghe ra lời
             ve.append(E.argmin(1)); D = C[i]+E.min(1)
         j = int(D.argmin()); ds = [j]
         for v in ve[::-1]: j = int(v[j]); ds.append(j)
-        ds = ds[::-1]; NOT += [(float(b0+vt[i]/2), d[i]/2, int(cao[ds[i]]), w[i].strip(',;'), ci) for i in range(n)]; truoc = cao[ds[-1]]; b0 += o/2; HA += h
-    return dict(ten=ten or ' '.join(cau[0][:4]).strip(','), nhip=nhip, phach=phach, hop_am=HA+[0], so_nhip=float(b0+phach), **{'not': NOT})
+        ds = ds[::-1]
+        net.setdefault(ci, (list(vt), [cao[q] for q in ds])); NOT += [(float(b0+vt[i]/2), d[i]/2, int(cao[ds[i]]), w[i].strip(',;'), ci) for i in range(n)]; truoc = cao[ds[-1]]; b0 += o/2; HA += h
+    for i in range(1, len(NOT)-2):      # ba nốt liền bằng nhau thì nghe đều đều: nhấc nốt giữa sang bậc kề, theo dấu thanh
+        if NOT[i-1][2] == NOT[i][2] == NOT[i+1][2]: d = [CAO_THANH[_tach_tieng(NOT[k][3])[3]] for k in (i-1, i, i+1)]; k = cao.index(NOT[i][2])+(1 if 2*d[1] >= d[0]+d[2] else -1); NOT[i] = (*NOT[i][:2], int(cao[min(len(cao)-1, max(0, k))]), *NOT[i][3:])
+    return dict(ten=ten or ' '.join(cau[0][:4]).strip(','), nhip=nhip, phach=phach, hop_am=HA+[0], so_nhip=float(b0+phach), het=float(b0+2), bo=bo_cau, giay=giay, **{'not': NOT})
 
 
 # ───────────────────────── hát ─────────────────────────
@@ -489,7 +505,7 @@ def _hat_tieng(p, dai, f_dich, g, rng):
 
 def _bac_giong(g):
     """Chủ âm hợp giọng (số MIDI): để giữa giai điệu nằm hơi cao hơn giọng nói thường."""
-    return int(round(69+12*math.log2(g['f0']*1.12/440)-3.5))
+    return int(round(69+12*math.log2(g['f0']*1.12/440)-3.5-3*(g['f0'] > 285)))      # giọng trẻ em hát thấp hơn chút thì lời rõ hơn hẳn
 
 
 def tieng_hat(bai, giong='be', chu_am=None, rung=.22, to_am=0.):
@@ -507,36 +523,42 @@ def tieng_hat(bai, giong='be', chu_am=None, rung=.22, to_am=0.):
     ra = G._ke(G._ke(ra[:dai], G.HZ, 220, g['tram'], True), G.HZ, 2800, g['sang'], False); return G._deu(ra, -17.), dict(chu_am=chu_am, cao=cao, chu=chu)
 
 
-def nhac_dem(bai, chu_am, hz=48000, soi_dong=.6):
-    """Nhạc đệm đi đúng nhịp, đúng hòa âm của bài: bè trầm, đàn, gõ, và đàn mộc cầm dạo đầu."""
-    import am_thanh as A
-    o = 60/bai['nhip']; P = bai['phach']; n = int((bai['so_nhip']*o+.6)*hz); k = A.Bo(hz, 'dem'); be = {x: np.zeros((n, 2), 'f4') for x in ('tram', 'hoa', 'trong', 'dao')}
-    def dat(ten, nc, midi, b, d, to, lech=0.):
-        if b*o*hz < n-100: A.dat(be[ten], A.hai_ben(A._nc(hz, nc, int(midi), round(d*o*50)/50), lech), b*o*hz, to)
-    goc = chu_am
-    while goc > 55: goc -= 12
-    while goc < 44: goc += 12
-    so = len(bai['hop_am']); r = np.random.default_rng(int(bai['nhip']*10)); mau = {x: A.hai_ben(A.TRONG[x](k), l) for x, l in (('cai', 0.), ('vo', .1), ('lac', -.3), ('phach', .3), ('chum', -.2))}; go = lambda x, b, to: b*o*hz < n-100 and A.dat(be['trong'], mau[x], b*o*hz, to)
+KIEU_DEM = {      # mỗi kiểu nhạc đệm: (nhịp thường, nhịp nhanh nhất, trống một ô 4 phách; 3 phách thì lấy 12 chữ đầu)
+    # số đầu: nhịp thường, số sau: nhanh nhất, bài êm mà ép nhanh thì mất tình cảm
+    'vui': (106, 126, {'cai': 'X.......X.......', 'vo': '....x.......x...', 'xoc': 'o.x.o.x.o.x.o.x.', 'lac': '......o.......o.'}), 'em': (88, 104, {'cai': 'x.......o.......', 'go': '....o.......o...', 'xoc': 'o.o.x.o.o.o.x.o.'}),
+    'ru': (76, 88, {}), 'soi_dong': (116, 130, {'cai': 'X...X...X...X...', 'con': '....x.......x...', 'vo': '....X.......X...', 'mu_mo': '..o...o...o...o.', 'xoc': 'o.x.o.x.o.x.o.x.'})}
+
+
+def kieu_hop(loi):
+    """Đoán kiểu nhạc đệm theo lời, khi cảnh không nói rõ."""
+    t = ' '.join(loi) if isinstance(loi, (list, tuple)) else str(loi); t = ''.join(c for c in unicodedata.normalize('NFD', t.lower()) if not unicodedata.combining(c)); co = lambda *w: any(re.search(rf'\b{x}\b', t) for x in w)
+    return 'ru' if co('ngu ngon', 'ngu di', 'ngu nao', 'ngu nhe', 'ru', 'a oi', 'ngu yen') else 'em' if co('nho', 'buon', 'xa', 'me oi', 'yeu', 'thuong', 'dem trang', 'lang le') else 'soi_dong' if co('nhay', 'quay', 'chien thang', 'vo tay', 'tiec', 'hoi he', 'reo') else 'vui'
+
+
+def nhac_dem(bai, chu_am, kieu='vui'):
+    """Nhạc đệm đi đúng nhịp, đúng hòa âm của bài, bằng nhạc cụ thật của nhac_phim. Trả về các bè riêng (n, 2) ở 48 kHz."""
+    import nhac_phim as N
+    o = 60/bai['nhip']; P = bai['phach']; goc = 72+(chu_am+5) % 12-5; so = len(bai['hop_am']); tong = so*P; p = N.Ban(tong); dau = int(bai['not'][0][0]) if bai['not'] else 0; trong = KIEU_DEM[kieu][2]; em = kieu in ('em', 'ru')
     for i, h in enumerate(bai['hop_am']):
-        b = i*P; het = i == so-1; V = sorted(((goc+x) % 12)+(60 if (goc+x) % 12 < 8 else 48) for x in HOP_AM[h]); tram = goc+h-(12 if goc+h > 52 else 0)
-        if het: dat('tram', 'tram', tram, b, 2.5, 1.); [dat('hoa', 'dan_guitar', v, b+.03*j, 3, .9, .2) for j, v in enumerate(V)]; go('cai', b, .9); go('chum', b, .4); break
-        dat('tram', 'tram', tram, b, 1.4, 1.); dat('tram', 'tram', tram+7 if tram < 46 else tram-5, b+(2 if P == 4 else 1.5), 1.1, .75)
-        for j in ([1, 1.5, 3, 3.5] if P == 4 else [1, 2]): [dat('hoa', 'dan_guitar', v, b+j+.012*q, .45, .85 if j % 1 == 0 else .5, .22) for q, v in enumerate(V)]
-        if soi_dong > .2:
-            go('cai', b, .9); go('vo' if P == 4 else 'lac', b+1, .55)
-            if P == 4: go('cai', b+2, .75); go('vo', b+3, .6)
-            for j in range(2*P): go('lac', b+j/2, .28 if j % 2 else .16)
-    dau = int(bai['not'][0][0]) if bai['not'] else 0; mel = bai['not'][:12]
-    if dau >= P and mel:      # dạo đầu bằng chính nét nhạc mở bài, để người nghe quen giai điệu
+        b = i*P; ns = HOP_AM[h]; V = N._the(ns, goc, 55, 67); tr = goc-36+h; tr += 12 if tr < 34 else 0; tr -= 12 if tr > 47 else 0; q = tr+7 if tr < 41 else tr-5      # đệm nằm dưới quãng giọng hát
+        if i == so-1:
+            [p.n(c, b+.03*j, 3.4, m, .8) for c in (('dan',) if em else ('uke', 'guitar')) for j, m in enumerate([*V, V[0]+12])]; p.n('tram' if not em else 'dan', b, 3, tr, .9); p.n('hop_nhac' if em else 'chuong', b, 2, goc+12, .6); em or [p.t(x, b, .8) for x in ('cai', 'vo', 'cham')]; break
+        if kieu == 'ru':
+            L = [*V, V[0]+12, V[2], V[1]]; [p.n('hop_nhac', b+j/2, .9, L[j % 6]+12, .42) for j in range(2*P)]; p.n('dan', b, P, tr, .5); [p.n('day', b, P, m, .5) for m in V[:2]]
+        elif kieu == 'em':
+            L = [tr+12, V[0], V[1], V[2], V[1], V[0]]; [p.n('guitar', b+j/2, 1., L[j % 6], .6 if j % 2 == 0 else .48) for j in range(2*P)]; p.n('tram', b, P*.55, tr, .6); [p.n('day', b, P, m, .5) for m in V]
+        else:
+            [p.n('tram', b+u, l, m, v) for u, l, m, v in ((0, .9, tr, 1.), (1.5, .4, tr, .7), (2, .9, q, .85), (3.5, .35, tr+12, .6)) if u < P]
+            [p.n('uke', b+u+.018*j, l, m, v) for u, l, v in ((0, .5, .8), (1, .3, .6), (1.5, .35, .75), (2.5, .35, .8), (3, .3, .6), (3.5, .3, .7)) if u < P for j, m in enumerate(V if u % 1 == 0 else V[::-1])]
+            if kieu == 'soi_dong': [p.n('sieu', b+u, .3, m, .7) for u in (.5, 1.5, 2.5, 3.5) if u < P for m in V]
+        if b >= dau or kieu == 'soi_dong': p.mau(b, {k: v[:4*P] for k, v in trong.items()}, .9)
+    mel = bai['not']
+    if dau >= 2:      # dạo đầu bằng chính nét nhạc mở bài, để người nghe quen giai điệu
         for b, d, c, *_ in mel:
-            if b-mel[0][0] < dau-.4: dat('dao', 'mo_go', chu_am+c+(12 if chu_am < 62 else 0), b-mel[0][0], d, .9, -.15)
-    for b, d, c, *_ in bai['not']:
-        if d >= 1.5 and b+d < bai['so_nhip']-P: dat('dao', 'mo_go', chu_am+c+12+(12 if chu_am < 58 else 0), b+d-.5, .4, .45, -.25)
-    a = np.zeros((n, 2), 'f4')
-    for ten, db in (('tram', -23.), ('hoa', -25.), ('trong', -24.), ('dao', -23.)):
-        d = A.do_to(be[ten], hz)
-        if d > -99: a += be[ten]*np.float32(10**((db-d)/20))
-    return a
+            if b-mel[0][0] < dau-.4: p.n('moc' if not em else 'hop_nhac', b-mel[0][0], d, goc+c+(12 if em else 0), .85)
+    for b, d, c, *_ in mel:
+        if d >= 1.5 and b+d < bai['so_nhip']-P: p.n('chuong' if not em else 'hop_nhac', b+d-.5, .4, goc+c+12, .5)      # đáp nhẹ ở cuối câu, lúc giọng đã dứt
+    be = N.tron({'not': [(t*o, max(.05, d*o), nc, m, v, 1.) for t, d, nc, m, v in p.not_], 'trong': [(t*o, x, v, 1.) for t, x, v in p.trong], 'dai': bai['so_nhip']*o}, .8); return be
 
 
 def thong_tin_nhip(bai):
@@ -545,25 +567,43 @@ def thong_tin_nhip(bai):
     return dict(bpm=bai['nhip'], nhip=[round(i*o, 4) for i in range(n)], nhip_dau=0., i_dau=0, phach=bai['phach'], cao_trao=ct, nang=[.7]*n, tin=1., dai=(n-1)*o, deu=True)
 
 
-def tu_hat(bai='nang_sang', giong='be', ra=None, dem=True, chu_am=None, to_nhac=0., **k):
+DEM_DUOI, DEM_LUI = 8., 7.      # nhạc đệm nhỏ hơn giọng mấy dB; đang hát thì lùi thêm mấy dB
+
+
+def tu_hat(bai='nang_sang', giong='be', ra=None, dem=True, chu_am=None, to_nhac=0., kieu=None, **k):
     """App tự hát. bai: kết quả soan_bai(), hoặc tên, lời (khi đó tự soạn, nhận thêm hat, nhip, phach). giong: một giọng trong giong_noi.GIONG, hoặc danh sách giọng để cùng hát.
-    ra: tệp WAV 48 kHz hai kênh (bỏ trống thì trả mảng trong 'tieng'). to_nhac: nhạc đệm to thêm mấy dB.
+    ra: tệp WAV 48 kHz hai kênh (bỏ trống thì trả mảng trong 'tieng'). to_nhac: nhạc đệm to thêm mấy dB. kieu: kiểu nhạc đệm trong KIEU_DEM, bỏ trống thì đoán theo lời.
     Trả về {'dai', 'nut': {'ham','tron'}, 'chu', 'nhip': dạng bat_nhip, 'cao': [(từ, tới, Hz, giây uốn vào)], 'bai'}. Chưa cài bộ giọng thì ném giong_noi.LoiGiong."""
     import am_thanh as A
     from giong_noi import chon_giong
-    bai = bai if isinstance(bai, dict) else soan_bai(bai, **k); ds = list(giong) if isinstance(giong, (list, tuple)) else [giong]
+    kieu = kieu or kieu_hop([q[3] for q in bai['not']] if isinstance(bai, dict) else BAI[bai][1] if isinstance(bai, str) and bai in BAI else bai)
+    if kieu not in KIEU_DEM: raise ValueError(f"không có kiểu nhạc đệm '{kieu}', chọn trong: {', '.join(KIEU_DEM)}")
+    bai = bai if isinstance(bai, dict) else soan_bai(bai, **{'nhip': KIEU_DEM[kieu][0], 'nhanh_nhat': KIEU_DEM[kieu][1], **k}); ds = list(giong) if isinstance(giong, (list, tuple)) else [giong]
     if not ds: raise ValueError('chưa chọn giọng hát')
     goc = int(chu_am if chu_am is not None else _bac_giong(chon_giong(ds[0]))); lop, tt = [], None
     for i, g in enumerate(ds):
-        can = _bac_giong(chon_giong(g)); c = goc+12*round((can-goc)/12) if i else goc; x, q = tieng_hat(bai, g, c, to_am=.04*((i % 3)-1)*(i > 0)); tt = tt or q; tre = int(48000*.013*i); lop.append((np.pad(x, (tre, 0))[:len(x)]*(1. if i == 0 else .8), 0. if len(ds) == 1 else (-.35, .35, -.6, .6, 0.)[(i-1) % 5] if i else 0.))
+        can = _bac_giong(chon_giong(g)); c = goc+12*round((can-goc)/12) if i else goc; x, q = tieng_hat(bai, g, c, to_am=.04*((i % 3)-1)*(i > 0)); tt = tt or q; tre = int(48000*.013*i); lop.append((np.pad(x, (tre, 0))[:len(x)]*(1. if i == 0 else .4), 0. if len(ds) == 1 else (-.35, .35, -.6, .6, 0.)[(i-1) % 5] if i else 0.))
     v = np.zeros((len(lop[0][0]), 2), 'f4')
     for x, l in lop: v += A.hai_ben(x.astype('f4'), l)[:len(v)]
-    v = v+.16*A.vang(v, 48000, 1., 1.1, 4500)[:len(v)]
-    if dem: m = nhac_dem(bai, tt['chu_am']); n = min(len(m), len(v)); v = v[:n]; dv, dm = A.do_to(v, 48000), A.do_to(m, 48000); v = v+m[:n]*np.float32(10**((dv-11.5+float(to_nhac)-dm)/20))      # giọng nổi hơn nhạc 11,5 dB để nghe rõ lời
-    v = A.ve_chuan(v, -16, 48000); kq = dict(dai=round(len(v)/48000, 3), nut=mieng_tu_chu(tt['chu']), chu=tt['chu'], nhip=thong_tin_nhip(bai), cao=tt['cao'], chu_am=tt['chu_am'], bai=bai)
+    v = v+.10*(A.vang(v, 48000, 1., 1.1, 4500)[:len(v)]-v)
+    if dem:
+        import nhac_phim as N
+        be = nhac_dem(bai, tt['chu_am'], kieu); m = sum(be.values()); n = min(len(m), len(v)); v, m = v[:n], m[:n]; m = N._ke(m, 2600, -5., .6)      # nhường dải phụ âm cho lời
+        e = np.sqrt(np.convolve((v.mean(1)**2)[::480], np.ones(12)/12, 'same')); co = np.clip(e/max(1e-6, np.percentile(e, 90))*2.5, 0, 1); co = np.convolve(co, np.hanning(21)/np.hanning(21).sum(), 'same'); lui = np.interp(np.arange(n)/480, np.arange(len(co)), co)[:, None]
+        dv, dm = A.do_to(v, 48000), A.do_to(m, 48000); v = v+m*(10**((dv-DEM_DUOI+float(to_nhac)-dm)/20)*10**(-DEM_LUI*lui/20)).astype('f4')      # lúc đang hát thì nhạc lùi thêm, hết câu lại đầy
+    if k.get('giay') or bai.get('giay'): v = v[:int(float(k.get('giay') or bai['giay'])*48000)]
+    m = min(len(v), int(.5*48000)); v[-m:] *= (np.linspace(1, 0, m)**1.5)[:, None].astype('f4'); v = A.ve_chuan(v, -16, 48000); kq = dict(kieu=kieu, dai=round(len(v)/48000, 3), nut=mieng_tu_chu(tt['chu']), chu=tt['chu'], nhip=thong_tin_nhip(bai), cao=tt['cao'], chu_am=tt['chu_am'], bai=bai)
     if ra: A.ghi_wav(ra, v, 48000); kq['tep'] = ra
     else: kq['tieng'] = v
     return kq
+
+
+def chi_nhac(bai, kieu, ra):
+    """Bài không có giọng: nhạc đệm và mộc cầm đánh giai điệu. Dùng khi máy chưa có bộ giọng đọc."""
+    import am_thanh as A, nhac_phim as N
+    o = 60/bai['nhip']; be = nhac_dem(bai, 60, kieu); x = sum(be.values()); g = N.tron({'not': [(b*o, d*o, 'moc' if kieu in ('vui', 'soi_dong') else 'sao', 72+c, .95, 1.) for b, d, c, *_ in bai['not']], 'trong': [], 'dai': bai['so_nhip']*o}, .8); y = sum(g.values()); x = x+y*np.float32(10**((A.do_to(x, 48000)+1-A.do_to(y, 48000))/20))
+    if bai.get('giay'): x = x[:int(bai['giay']*48000)]
+    m = min(len(x), 24000); x[-m:] *= np.linspace(1, 0, m, dtype='f4')[:, None]; return A.ghi_wav(ra, A.ve_chuan(x, -18, 48000), 48000)
 
 
 def do_cao_do(x, cao, hz=48000):

@@ -361,6 +361,22 @@ export const tenCoDuoi = (ten, duoi) => { const g = ten.replace(/[\s…]+$/u, ''
 export const docTen = (s) => { const t = chu(s, 120).replace(/\s+/g, ' '); if (!t) throw new SaiYeuCau('Tên không được để trống.'); return t; };
 export const docSua = (s) => { const t = chu(s, 4000); if (!t) throw new SaiYeuCau('Hãy viết điều bạn muốn sửa.'); return t; };
 
+/** Lời kể có ai hát không. Chữ có dấu thì chắc; không dấu thì chỉ nhận cụm rõ nghĩa ("bai hat", "ca si"). Nhà hát, rạp hát là chỗ chứ không phải đang hát. */
+export const coHat = (s) => { const t = String(s ?? '').normalize('NFC').toLowerCase().replace(/(?:nhà|rạp)\s+hát/gu, ' '), w = (x) => new RegExp(`(?<![\\p{L}\\p{N}])(?:${x})(?![\\p{L}\\p{N}])`, 'u'); return w('hát|ca hát|ca sĩ|ca sỹ|đồng ca|hợp ca|tốp ca|song ca|đơn ca|hợp xướng|ca khúc|karaoke|ngân nga').test(t) && !w('(?:không|đừng|chưa|chẳng) (?:có ai |ai |được )?hát').test(t) || w('ca hat|ca si|bai hat|hat bai|hat ca|cung hat|dong ca|hop ca|song ca|sing|sings|singing').test(t); };
+/** Cảnh đã có lệnh hát thật chưa, không tính dòng ghi chú. */
+export const canhCoHat = (ma) => /^[^#\n]*\.hat\s*\(/m.test(String(ma ?? ''));
+function nhacHat(v) {
+  if (!coHat(v.yeu_cau || v.prompt) && !coHat(v.prompt)) return '';
+  const vua = (g) => Math.max(1, Math.min(8, Math.floor((v.dai - 3) / g))), n = vua(4), em = vua(5.2), nhac = Object.entries(v.am_thanh?.mon ?? {}).filter(([, x]) => x.loai === 'nhac');
+  return `
+HÁT: câu chuyện có hát, nên phải là một bài hát thật: có giai điệu, nhạc đệm, miệng khớp từng chữ. Dùng xong = p.hat(ai, giây, bai='câu một / câu hai'), app tự soạn nhạc và hát. Không dùng nv.noi cho lời hát: đó chỉ là giọng nói, không có giai điệu.
+- ai: một nhân vật (người, thú, xe đều hát được), cả nhóm cùng hát thì đưa danh sách [a, b, c] trong MỘT lệnh. den=... nếu phải xong trước một giây nào đó. kieu: 'vui', 'em' (êm, tình cảm), 'ru', 'soi_dong'.
+- Lời: người dùng cho lời thì giữ nguyên. Không cho thì bạn tự viết lời mới, đúng chuyện đang kể, có vần, không chép bài hát có thật. Mỗi câu 5 đến 7 chữ, mỗi câu cần khoảng 4 giây, thêm khoảng 3 giây dạo đầu và kết: phim này vừa nhất ${n === 1 ? 'một câu' : `${n} câu`}${em < n ? `, bài 'em' hay 'ru' chậm hơn nên chỉ ${em === 1 ? 'một câu' : `${em} câu`}` : ''}. Cho hát từ giây 0 hoặc 1, hát là phần chính của phim thì đừng dồn về cuối.
+- Trong lúc hát: không đặt p.nhac (app đã có nhạc đệm), không cho ai nói chồng. Muốn vừa hát vừa nhảy thì p.nhay(điệu, ai, t=cùng giây hát, den=xong, nhac=xong.nhip). Máy quay phải thấy rõ miệng người hát ở phần lớn bài; xong.cau cho biết từng câu hát từ giây nào tới giây nào để cắt cú đúng câu.${nhac.length ? `
+- Người dùng có bài nhạc trong phim (${nhac.map(([m, x]) => `'${m}' "${x.ten}"`).join(', ')}): họ muốn nhân vật hát chính bài đó thì dùng p.hat(ai, giây, tep='${nhac[0][0]}') thay cho bai.` : ''}
+`;
+}
+
 /** Phần âm thanh của lời nhắc: âm có trong kho thì gọi bằng mã, âm khác người dùng xin thì Claude tạo. */
 function nhacAm(v) {
   const a = v.am_thanh ?? { giong: false, tu_dong: false, mon: {} }, tat = Object.entries(a.mon), ds = tat.filter(([, x]) => !x.gan), gan = tat.filter(([, x]) => x.gan);
@@ -430,7 +446,7 @@ export function coTrongKho(goc) {
 export const XE_MOT_CANH = 6;
 
 /** Lời nhắc gửi Claude qua stdin. thieu: [{ goc, dung }] những thứ kho có mà bản vừa viết còn thiếu. */
-export function loiNhac(v, { loi, thieu } = {}) {
+export function loiNhac(v, { loi, thieu, thieuHat } = {}) {
   const nv = v.nhan_vat.map((n) => n.cuoi ? `- ${tenCua(n.cuoi, v)} ngồi trên ${tenCua(n.ten, v)}: p.them(('${n.cuoi}', '${n.ten}'), ...)` : `- ${tenCua(n.ten, v)}: ${laDV(n.ten, v) ? `p.dien_vien('${n.ten}', ...), diễn viên có tay chân, đọc app/DIEN_VIEN.md` : `p.them('${n.ten}', ...)`}`);
   const thoai = v.loi_thoai.map((t, i) => `${i + 1}. ${t.ai ? tenCua(t.ai, v) : 'Nhân vật phù hợp'}: ${t.loi ? `"${t.loi}"` : '(chỉ có tiếng)'}${t.tep ? ` [có giọng thu sẵn, dùng noi_theo_tieng(t, '${t.tep}')]` : ''}`);
   const canNoi = v.loi_thoai.reduce((n, t) => n + (t.tep ? 0 : giayNoi(t.loi)), 0), doanSua = v.den || /^Chỉ sửa cú máy số/.test(v.yeu_cau ?? '');
@@ -461,7 +477,7 @@ Nhân vật người dùng đã ẩn, không tự chọn, chỉ dùng khi câu c
 Hiệu ứng: người dùng chọn mức "${(HIEU_UNG[v.hieu_ung] ?? HIEU_UNG.vua).ten}" (${(HIEU_UNG[v.hieu_ung] ?? HIEU_UNG.vua).ta})
 Lời thoại: ${thoai.length ? `giữ nguyên từng chữ\n${thoai.join('\n')}${canNoi > v.dai - .5 ? `\nLời thoại này cần khoảng ${Math.ceil(canNoi)} giây mà cảnh chỉ dài ${v.dai} giây. Làm lần lượt tới khi vừa: câu đầu nói ngay trong nửa giây đầu, các câu nối sát nhau; tăng toc của noi() tới 5.5; vẫn thừa thì bỏ trọn câu ít cần nhất cho câu chuyện, không cắt giữa câu, rồi nói rõ trong câu trả lời đã bỏ câu nào và cần bao nhiêu giây để đủ` : ''}` : 'người dùng không nhập riêng, theo câu chuyện bên dưới'}${mon.length ? `
 Món người dùng tự tạo hoặc đã chọn, hợp lệ dù không có trong tài liệu. Món chưa được nêu ở mục Bối cảnh, Nhân vật thì chỉ dùng khi cảnh hiện tại đã có nó hoặc người dùng thật sự nói tới nó, không phải trùng một từ thường:\n${mon.join('\n')}` : ''}
-${nhacMau({ boi_canh: sua || v.boi_canh === 'tu_chon', nhan_vat: sua || !nv.length, an: AN })}${nhacAm(v)}
+${nhacMau({ boi_canh: sua || v.boi_canh === 'tu_chon', nhan_vat: sua || !nv.length, an: AN })}${nhacAm(v)}${nhacHat(v)}
 ${nhacTn(v)}${nhacDoSan(AN, [v.prompt, v.yeu_cau].filter(Boolean).join('\n'))}${v.phan_dai ?? ''}
 CÂU CHUYỆN NGƯỜI DÙNG VIẾT
 <cau_chuyen>
@@ -485,6 +501,8 @@ Bản vừa viết còn thiếu thứ người dùng kể đích danh mà kho C�
 <con_thieu>
 ${thieu.map((t) => `- ${t.goc}${t.dung ? ` (bản vừa viết chỉ có: ${t.dung})` : ' (bản vừa viết đã bỏ)'}`).join('\n')}
 </con_thieu>
+` : ''}${thieuHat ? `
+Bản vừa viết chưa có ai hát thật: trong ${tep} không có lệnh p.hat nào, nên người xem chỉ nghe giọng nói. Sửa ${tep} theo mục HÁT ở trên: đổi phần hát sang p.hat, chỉnh giờ và cú máy cho khớp, giữ những gì đang hay. Rồi xem thử lại.
 ` : ''}
 Không cần liệt kê thư mục hay đọc mã của app.
 Xong thì trả lời người dùng bằng tiếng Việt, tối đa 4 câu, không nói về mã nguồn, ảnh xem thử hay cảnh báo: cảnh diễn ra thế nào, và nếu có điều gì phải đổi so với yêu cầu thì nói rõ. Con vật, đồ vật hay người nào trong câu chuyện mà app không có nên phải thay hoặc bỏ thì phải nói tên: app chưa có con gì, đã dùng con gì thay.

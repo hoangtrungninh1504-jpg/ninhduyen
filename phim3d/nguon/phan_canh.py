@@ -38,6 +38,11 @@ def theo_doi(phim):
     N.noi, N.noi_theo_tieng = boc(N.noi, 'chu'), boc(N.noi_theo_tieng, 'tep')
 
 
+def ghi_hat(nv, ai, tu, den, chu, ds=()):
+    """Một câu hát của p.hat: lên phụ đề như lời nói, và soi xem có thấy mặt người hát không."""
+    LOI.append({'tu': round(float(tu), 3), 'den': round(float(den), 3), 'ai': ai, 'chu': chu, 'hat': True, 'nv': nv, 'ds': list(ds)})
+
+
 def bang_viet(ma):
     """Các dòng '# CÚ 1 | 0-2.2 | cỡ cảnh | máy | kể gì' Claude ghi đầu tệp cảnh."""
     so = lambda x: float(x.replace(',', '.'))
@@ -146,9 +151,10 @@ def so_lieu(p, ma='', ti_le=16/9, dau=0., cuoi=True):
             v = next((v for v in p._loi if 'chu' in q and v.get('chu') == q['chu'] and v['nv'] is q['nv'] and round(float(v['t']), 3) == q['tu']), None)
             if v: q['den'] = round(v['t']+v['dai'], 3)
             nv = q['nv']; goc = nv.xe if q['ai'] == str(nv.ten).split(' trên ')[-1] and nv.thu and not nv.xe_cam else nv.mat
-            x = {k: v for k, v in q.items() if k != 'nv'}; giua = min((q['tu']+q['den'])/2, giay-1/24); loi.append(x)
+            x = {k: v for k, v in q.items() if k not in ('nv', 'ds')}; giua = min((q['tu']+q['den'])/2, giay-1/24); loi.append(x)
             if q['tu'] >= giay: nhac.append((0, f'giây {q["tu"]:.1f}: câu của {q["ai"]} bắt đầu sau khi phim hết')); continue
             N.den(max(0., giua)); m = N.mat(goc)
+            if len(q.get('ds') or ()) > 1: m = max((N.mat(x_.mat) for x_ in q['ds']), key=lambda w: w[4] if w and w[0] < .95 and w[2] > .05 and w[1] < .95 and w[3] > .05 else -2)      # cả nhóm hát: thấy rõ một người là được
             if not (m and m[0] < .95 and m[2] > .05 and m[1] < .95 and m[3] > .05): nhac.append((1, f'giây {giua:.1f}: {q["ai"]} đang nói nhưng mặt không ở trong hình, quay cú đó về {q["ai"]} hoặc dời câu nói'))
             elif m[4] < .1: nhac.append((2, f'giây {giua:.1f}: {q["ai"]} đang nói mà quay lưng về máy'))
             elif m[4] < .42 and not s_da_nhac(N): nhac.append((2, f'giây {giua:.1f}: {q["ai"]} đang nói mà mặt quay ngang gần hết, đưa máy ra chếch phía trước'))

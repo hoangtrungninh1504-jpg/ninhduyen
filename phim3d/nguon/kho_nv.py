@@ -34,7 +34,7 @@ def tim(ma):
 
 
 def _cam(t, ct):
-    v = {**ct, **(ct.get('gia_tri') or {})} if isinstance(ct, dict) else {}; t.cam = {b: v.get(k) for b, k in (('T', 'cam_trai'), ('P', 'cam_phai'))}; return t      # đang cầm gì
+    v = {**ct, **(ct.get('gia_tri') or {})} if isinstance(ct, dict) else {}; t.cam = {b: v.get(k) for b, k in (('T', 'cam_trai'), ('P', 'cam_phai'))}; t.ct = ct; return t      # đang cầm gì; ct: công thức, để chọn giọng hợp người
 
 
 def dung(ma, col):
