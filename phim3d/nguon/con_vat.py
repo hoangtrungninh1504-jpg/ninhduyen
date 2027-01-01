@@ -577,9 +577,21 @@ def hoa_van_than(B, g, S, d_dau, d_than):
 
 
 # ───────────────────────── áo quần ─────────────────────────
+VAY_DUOC = ('cv_tho', 'cv_kl', 'cv_buom', 'cv_cun', 'cv_meo', 'cv_bo', 'cv_truc')      # thân đã soi kỹ: đứng, ngồi, nhảy, lộn váy đều kín
+
+
+def mac_vay_duoc(g):
+    """Váy may theo thân: chỉ giữ cho con có đúng vóc và đuôi của một mẫu đã soi đạt. Thân khác váy còn thủng, lật nên mặc yếm cùng màu."""
+    for l in bang().values():
+        ma = [t['ma'] for t in l['truong'] if t['kieu'] != 'mau' and (t['nhom'] == 'Thân hình' or t['ma'] in ('duoi', 'duoi_to'))]
+        for m in l['mau_san']:
+            if m['ma'] in VAY_DUOC and all(g.get(k) == m['gia_tri'].get(k) for k in ma): return True
+    return False
+
+
 def mac_ao(B, g):
     """Áo quần phồng lên từ chính da nên không bao giờ thủng: (vùng âm bên trong, dày, màu)."""
-    k = g['trang_phuc']; K = B.kt
+    k = g['trang_phuc']; k = 'yem' if k == 'vay' and not mac_vay_duoc(g) else k; K = B.kt
     if k == 'khong' or not K: return
     a, q = ma_mau(g['mau_ao']), ma_mau(g['mau_quan']); zh, dt, xv, La, zn, zg, zc, to, zv = (K[x] for x in ('zh', 'dt', 'xv', 'La', 'zn', 'zg', 'zc', 'to', 'zv')); eo = zh+dt*.30; ax = lambda p: abs(p[:, 0]); M = np.maximum.reduce; tay_ = K['ct'][0] if B.kt.get('chim') else 9
     khong_duoi = (lambda p: .022-B.f_duoi(p)) if B.duoi and B.kieu_duoi != 'to' else (lambda p: -9.)

@@ -44,3 +44,6 @@ test('nhắc "đâm vào nhau": không nhắc nhầm lúc lên, xuống, đứng
   const { can_nguoi, dung_trong, len_xe_khac, ...nham } = JSON.parse(r.stdout.trim().split('\n').at(-1));
   assert.ok(can_nguoi && dung_trong && len_xe_khac, 'đâm thật mà không nhắc'); assert.ok(Object.keys(nham).length >= 15); assert.deepEqual(Object.entries(nham).filter(([, n]) => n), [], 'nhắc nhầm');
 });
+test('nhiều người lên, xuống một cửa không đứng chồng nhau; đứng sai bên cửa thì nhắc rõ', { ...bo, timeout: 600e3 }, () => {
+  const r = spawnSync(py, [path.join(APP, 'test', 'kiem_cua_xe.py')], { encoding: 'utf8', env: { ...process.env, PYTHONUTF8: '1' } }); assert.equal(r.status, 0, (r.stdout + r.stderr).slice(-2500));
+});
