@@ -238,12 +238,14 @@ def len_blender(t, ten, col, cha):
     """Tạo xương và lưới trong Blender. Trả về (vật thể xương, [vật thể lưới])."""
     import bpy
     from chung import vat_the, mesh
-    X = t.X; d = bpy.data.armatures.new(ten+'_xuong'); ox = vat_the(ten+'_xuong', d, col, cha); vl = bpy.context.view_layer; cu = vl.objects.active; vl.objects.active = ox; bpy.ops.object.mode_set(mode='EDIT')
+    X = t.X; d = bpy.data.armatures.new(ten+'_xuong'); ox = vat_the(ten+'_xuong', d, col, cha); vl = bpy.context.view_layer; cu = vl.objects.active; vl.objects.active = ox
+    with bpy.context.temp_override(active_object=ox, object=ox): bpy.ops.object.mode_set(mode='EDIT')
     for i in range(X.n):
         b = d.edit_bones.new(X.ten[i]); b.head, b.tail = X.D[i], X.C[i] if np.linalg.norm(X.C[i]-X.D[i]) > 1e-3 else X.D[i]+A((0, 0, .02))
         if X.cha[i] >= 0: b.parent = d.edit_bones[X.cha[i]]
         b.use_deform = True
-    bpy.ops.object.mode_set(mode='OBJECT'); vl.objects.active = cu; ox.hide_render = True; ra = []
+    with bpy.context.temp_override(active_object=ox, object=ox): bpy.ops.object.mode_set(mode='OBJECT')
+    vl.objects.active = cu; ox.hide_render = True; ra = []
     for nhom in dict.fromkeys(m['nhom'] for m in t.manh):
         ds = [m for m in t.manh if m['nhom'] == nhom]; vls = list(dict.fromkeys(m['vl'] for m in ds)); n = 0; F, M = [], []
         for m in ds: F += [[q+n for q in f] for f in m['t']]; M += [vls.index(m['vl'])]*len(m['t']); n += len(m['v'])

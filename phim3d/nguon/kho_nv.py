@@ -54,21 +54,23 @@ def dung(ma, col):
     g = tim(ma)
     if not g:
         import difflib; co = {_khoa(x): x for a, (_, _, t) in _ghep().items() for x in (a, t)}; co.update({k: k for k in d}); q = difflib.get_close_matches(_khoa(ma), co, 4, .45)
-        raise ValueError(f"không có nhân vật '{ma}'" + (f", gần giống: {', '.join(co[x] for x in q)}" if q else ''))
+        raise ValueError(f"không có nhân vật '{ma}'" + (f", tên gần giống: {', '.join(co[x] for x in q)}" if q else '') + '. Nếu thay bằng con khác hay món khác thì phải nói rõ cho người dùng biết')
     a, m, ct, ten = g; import nv_ghep
     import kho_dem; return _cam(nv_ghep.Ghep(kho_dem.nhan_vat(m.__name__, ct, col), _khoa(a)), ct), ten, _khoa(a)
 
 
 def them(phim, ma, s, ngang, quay, co, ten):
-    import dien_vien
+    import chung, dien_vien
     if not 0 <= s <= phim.dai: raise ValueError(f's={s:g} nằm ngoài đường, chọn từ 0 đến {phim.dai:.0f}')
-    t, ten0, goc = dung(ma, phim.cot); co_ten = {n.xe.name for n in phim.nv}; m = goc; i = 2
-    while m in co_ten: m = f'{goc}{i}'; i += 1
-    n = dien_vien.DienVien(phim, t, ten or ten0, m, s, ngang, quay, co); phim.nv.append(n); return n
+    with chung.canh_rieng(phim.cot):
+        t, ten0, goc = dung(ma, phim.cot); co_ten = {n.xe.name for n in phim.nv}; m = goc; i = 2
+        while m in co_ten: m = f'{goc}{i}'; i += 1
+        n = dien_vien.DienVien(phim, t, ten or ten0, m, s, ngang, quay, co)
+    phim.nv.append(n); return n
 
 
 # ───────── bảng cho app: ô chọn, xưởng tạo nhân vật ─────────
-NGAN_APP = {'nguoi': 'Người', 'hai_chan': 'Thú đi hai chân', 'bon_chan': 'Thú bốn chân', 'bo_sat': 'Thú bốn chân', 'ech': 'Thú bốn chân', 'chim': 'Chim, cá, côn trùng', 'ca': 'Chim, cá, côn trùng', 'ran': 'Chim, cá, côn trùng', 'con_trung': 'Chim, cá, côn trùng', 'con_trung_bo': 'Chim, cá, côn trùng',
+NGAN_APP = {'nguoi': 'Người', 'hai_chan': 'Thú đi hai chân', 'bon_chan': 'Thú bốn chân', 'bo_sat': 'Thú bốn chân', 'ech': 'Thú bốn chân', 'chim': 'Chim, cá, côn trùng', 'ca': 'Chim, cá, côn trùng', 'ran': 'Chim, cá, côn trùng', 'con_trung': 'Chim, cá, côn trùng', 'con_trung_bo': 'Chim, cá, côn trùng', 'nhen': 'Chim, cá, côn trùng', 'oc_sen': 'Chim, cá, côn trùng', 'chuon_chuon': 'Chim, cá, côn trùng', 'cua': 'Con vật biển', 'rua_bien': 'Con vật biển', 'sao_bien': 'Con vật biển',
             'robot': 'Robot, quái vật, khách vũ trụ', 'quai_vat': 'Robot, quái vật, khách vũ trụ', 'ngoai_hanh_tinh': 'Robot, quái vật, khách vũ trụ', 'do_vat': 'Đồ vật sống'}
 def bang():
     """Gộp ba bảng tùy chọn thành một: {'loai': {loại: {ten, ta, ngan, truong, mau_san: [{ma, ten, tinh, gia_tri}]}}}. Trường ảnh và loại ghép tự do không có ô chỉnh nên bỏ."""

@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html lang="vi" translate="no">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="google" content="notranslate">
+<title>NTV Render Video Game</title>
+<style>
+:root{color-scheme:light;--nen:#fff;--chu:#0b1a42;--mo:#46547c;--chim:#dfe8fb;--nhan:#123ea7;--dau:#123ea7}
+@media (prefers-color-scheme:dark){:root:not([data-nen=sang]){color-scheme:dark;--nen:#071131;--chu:#eef3ff;--mo:#afbee6;--chim:#1b3076;--nhan:#a6c0ff;--dau:#2d61e0}}
+:root[data-nen=toi]{color-scheme:dark;--nen:#071131;--chu:#eef3ff;--mo:#afbee6;--chim:#1b3076;--nhan:#a6c0ff;--dau:#2d61e0}
+*{box-sizing:border-box}[hidden]{display:none!important}
+body{margin:0;min-height:100vh;display:grid;place-items:center;padding:24px;background:var(--nen);color:var(--chu);font:400 16px/1.5 "Be Vietnam Pro","Segoe UI",system-ui,sans-serif;font-variant-numeric:tabular-nums}
+main{width:100%;max-width:440px}h1,p{margin:0}
+.hieu{display:flex;align-items:center;gap:12px;font-weight:500;margin-bottom:36px}
+.hieu b{background:var(--dau);color:#fff;font-weight:800;padding:5px 20px 5px 14px;clip-path:polygon(0 0,100% 0,calc(100% - 12px) 100%,0 100%)}
+h1{font-size:28px;line-height:1.2;font-weight:800;letter-spacing:-.022em;text-wrap:balance}
+#chu{margin-top:10px;text-wrap:pretty;color:var(--mo);min-height:3em}
+#thanh{height:9px;margin-top:20px;background:var(--chim);position:relative;overflow:hidden}
+#thanh i{position:absolute;inset:0 auto 0 0;width:40%;background:var(--nhan);transform:skewX(-45deg);animation:go 1.3s ease-in-out infinite}
+@keyframes go{from{left:-50%}to{left:110%}}
+#thanh.dem i{animation:none;transform:none;width:calc(var(--p)*1%);transition:width .5s linear}
+#so{margin-top:10px;font-size:15px;color:var(--mo);min-height:1.5em}
+@media (prefers-reduced-motion:reduce){#thanh i{animation:none;transform:none;width:100%;opacity:.45}#thanh.dem i{opacity:1;transition:none}}
+@media (max-width:480px){.hieu{margin-bottom:28px}h1{font-size:25px}}
+</style>
+<script src="js/dang_mo.js"></script>
+</head>
+<body>
+<main>
+  <p class="hieu"><b>NTV</b> Render Video Game</p>
+  <div role="status"><h1 id="ten">Đang mở app</h1><p id="chu">Đang đọc kho phim của bạn.</p></div>
+  <div id="thanh" role="progressbar" aria-label="Đang mở app"><i></i></div>
+  <p id="so"></p>
+  <noscript>App cần JavaScript. Hãy mở bằng Chrome, Edge hoặc Firefox bản mới.</noscript>
+</main>
+</body>
+</html>

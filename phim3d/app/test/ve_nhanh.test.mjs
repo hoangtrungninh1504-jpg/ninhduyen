@@ -164,6 +164,15 @@ test('ổ đĩa đầy thì báo rõ, không dựng lại bằng Blender', hangC
   try { const h = new HangDoi(), v = await ketThuc(h, viec(h, 'diaday01', '# đầy\n')); assert.equal(v.trang_thai, 'loi'); assert.match(v.loi, /Ổ đĩa đã đầy/); assert.ok(!existsSync(h.d(v.id, 've.log'))); } finally { if (cu === undefined) delete process.env.PHIM_FFMPEG; else process.env.PHIM_FFMPEG = cu; }
 });
 
+test('xuất nét: thiếu chỗ thì báo trước khi vẽ, đủ chỗ rồi bấm Làm lại là xong; giờ còn lại không tính mấy khung đầu gửi dồn', hangCan, async () => {
+  const { nhipVe, choPhim } = await import('../viec.mjs'); assert.ok(choPhim(3840, 2160, 60) >= .5 && choPhim(3840, 2160, 60) < 2 && choPhim(640, 360, 4) === .2);
+  const moc = [0, 5, 10, 15, 2000, 4000].map((t, i) => [t, i + 1]); assert.equal(nhipVe(moc), null, 'chưa đủ khung thì chưa nói'); moc.push([6000, 7], [8000, 8]); assert.equal(nhipVe(moc), 2);
+  const h = new HangDoi(), v = viec(h, 'xuatnet1', '# nét\n', { chat_luong: '4k' }), dem = () => (existsSync(LOG) ? nhatKy().length : 0), x = dem(), pg = process.env.NTV_DO_PHAN_GIAI; process.env.NTV_THU_TRONG_GB = '0.1'; delete process.env.NTV_DO_PHAN_GIAI;
+  try { await ketThuc(h, v); } finally { process.env.NTV_DO_PHAN_GIAI = pg; delete process.env.NTV_THU_TRONG_GB; }
+  assert.equal(v.trang_thai, 'loi'); assert.equal(v.ma_loi, 'het_dia'); assert.match(v.loi, /còn 0,1 GB.*0,\d GB để vẽ phim 3840x2160.*Làm lại/s); assert.equal(dem(), x, 'chưa mở trình duyệt'); assert.equal(lanDung(h, v.id), 0, 'chưa dựng cảnh');
+  h.lamLai(v.id); await cho(() => v.trang_thai === 'xong', 'làm lại');
+});
+
 test('kho cảnh: tệp cụt sau khi mất điện thì dựng lại, hai lượt cùng lúc không phá nhau', hangCan, async () => {
   const h = new HangDoi(), v = viec(h, 'khocanh1', '# kho\n'), g = { canh: h.d(v.id, 'canh.py'), dai: 2, rong: 640, cao: 360 };
   const [a, b] = await Promise.all([chuanBiCanh(g), chuanBiCanh(g)]); assert.equal(a.thuMuc, b.thuMuc); assert.ok(existsSync(path.join(a.thuMuc, 'canh.bin')));
@@ -180,6 +189,20 @@ test('xem thử của Claude dùng máy vẽ nhanh', hangCan, async () => {
   const r = await hoi(process.execPath, [...VO, path.join(T, '..', 'xem_thu.mjs'), v.id, '1.5']); assert.equal(r.ma, 0, r.duoi.join('\n')); assert.match(r.ra, /CẢNH BÁO: thử nhắc/); assert.ok(readFileSync(h.d(v.id, 'xem_thu.png')).length > 100);
   await hoi(process.execPath, [...VO, path.join(T, '..', 'xem_thu.mjs'), v.id, '0.5']); assert.equal(lanDung(h, v.id), 1, 'xem giây khác không dựng lại');
   writeFileSync(h.d(v.id, 'canh.py'), '# LOI\n'); const l = await hoi(process.execPath, [...VO, path.join(T, '..', 'xem_thu.mjs'), v.id, '1']); assert.equal(l.ma, 2); assert.match(l.ra, /LỖI: Dòng 3/);
+});
+
+test('xem thử: nhiều giây một lần, lệnh trùng xếp hàng, báo giờ thật, nhắc khi xem quá nhiều bản', hangCan, async () => {
+  const h = new HangDoi(), v = viec(h, 'xemthu02', '# xem nhiều\n'), xem = (...ts) => hoi(process.execPath, [...VO, path.join(T, '..', 'xem_thu.mjs'), v.id, ...ts]), K = h.d(v.id, '.xem_thu.khoa'); h.luu(v);
+  const co = (f) => { const b = readFileSync(h.d(v.id, f)); return [b.readUInt32BE(16), b.readUInt32BE(20)]; };
+  // hai lệnh cùng lúc: cảnh chỉ dựng một lần, cả hai đều có ảnh
+  const [a, b] = await Promise.all([xem('1.5'), xem('0.5', '1')]); for (const r of [a, b]) { assert.equal(r.ma, 0, r.duoi.join('\n')); assert.match(r.ra, /GIỜ THẬT: Bắt tay \(A, B\): giây 1\.0 đến 2\.0/); }
+  assert.equal(lanDung(h, v.id), 1, 'lệnh trùng không dựng đôi'); assert.ok(!existsSync(K), 'xong thì gỡ khóa');
+  const r = await xem('0', '0.5', '1', '1', '1.5', '2'); assert.match(r.ra, /5 ảnh soi kỹ.*3 cột.*giây 0, 0\.5, 1, 1\.5, 2/); assert.deepEqual(co('xem_thu.png'), [3 * 640 + 12, 2 * 360 + 6]); assert.equal(lanDung(h, v.id), 1);
+  for (const ts of [['1', 'x'], ['0', '1', '1.1', '1.2', '1.3', '1.4', '1.5'], ['99'], ['dai', '-1']]) assert.equal((await xem(...ts)).ma, 2, ts.join(' '));
+  // lệnh trước chết ngang để lại khóa: không được chờ mãi
+  const chet = spawn(process.execPath, ['-e', '']); await new Promise((x) => chet.on('close', x)); writeFileSync(K, String(chet.pid)); assert.equal((await xem('1')).ma, 0); assert.ok(!existsSync(K));
+  // đếm theo bản cảnh khác nhau, xem lại cùng bản không tính
+  assert.doesNotMatch((await xem('1')).ra, /bản cảnh thứ/); for (let i = 2; i <= 6; i++) { writeFileSync(h.d(v.id, 'canh.py'), `# xem nhiều ${i}\n`); const q = await xem('1'); assert.equal(/bản cảnh thứ 6/.test(q.ra), i === 6, `bản ${i}`); }
 });
 
 test('Cài đặt cho biết kiểu vẽ và card, không gọi EEVEE là nhanh', hangCan, async () => {

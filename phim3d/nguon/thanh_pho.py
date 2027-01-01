@@ -872,7 +872,7 @@ def mat_dat(mb, col):
     f = np.minimum(tp, mb.duong); V, F, B = cat_muc(f, X, Y); k.them(z(V, CAO_VIA), up(V), F, M['via'], VIA_)
     # bó vỉa: dải bo tròn chạy theo biên
     gy, gx = np.gradient(f, 2.); mb.gx, mb.gy = gx, gy; p = B.reshape(-1, 2); g = np.c_[mb.lay(p[:, 0], p[:, 1], 'gx'), mb.lay(p[:, 0], p[:, 1], 'gy')]; g /= np.linalg.norm(g, axis=1, keepdims=True) + 1e-9
-    mc = [(-.02, -.12, -1, 0), (-.02, .13, -1, 0), (.06, .21, 0, 1), (.42, .21, 0, 1), (.46, .14, 0, 1)]; q = len(mc); n = len(p); V = np.concatenate([np.c_[p + g * a, np.full(n, b)] for a, b, _, _ in mc]); N = np.concatenate([np.c_[g * c, np.full(n, d)] for _, _, c, d in mc])
+    mc = [(-.02, -.12, -1, 0), (-.02, .13, -1, 0), (.06, CAO_VIA+.005, 0, 1), (.42, CAO_VIA+.005, 0, 1), (.46, .14, 0, 1)]; q = len(mc); n = len(p); V = np.concatenate([np.c_[p + g * a, np.full(n, b)] for a, b, _, _ in mc]); N = np.concatenate([np.c_[g * c, np.full(n, d)] for _, _, c, d in mc])
     i = np.arange(0, n, 2); k.them(V, N, [np.concatenate([np.stack([i + a * n, i + 1 + a * n, i + 1 + (a + 1) * n, i + (a + 1) * n], 1) for a in range(q - 1)])], M['be_via'])
     # cỏ phía trong ô phố
     lat = np.where((mb.r < 33) | ((mb.s > 500) & (mb.tim < 45)), -1, 9); f = np.minimum(np.minimum(tp - 1, mb.duong - 4.7), lat); V, F, _ = cat_muc(f, X, Y); k.them(z(V, CAO_VIA + .03), up(V), F, M['co'])

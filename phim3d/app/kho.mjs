@@ -2,6 +2,7 @@
 import { BANG_DV, laLoaiDV, MAU, nhacMau } from './mau_san.mjs';
 
 import { duongViec } from './ma_viec.mjs';
+import { monDongTac, nhacDongTac } from './dong_tac_kho.mjs';
 export const THU = {
   ho: { ten: 'Hổ Vằn Lửa', tinh: 'Gầm gừ, thích thể hiện' },
   soi: { ten: 'Sói Khói', tinh: 'Ranh mãnh, hay cười nham hiểm' },
@@ -15,6 +16,14 @@ export const XE = {
   cuu_hoa: { ten: 'Lửa Nhỏ', tinh: 'Xe cứu hỏa hăng hái' },
   ben_ut: { ten: 'Bến Út', tinh: 'Xe ben cau có' },
   gio: { ten: 'Gió', tinh: 'Xe mui trần điệu đà' },
+  xe_may: { ten: 'Bé Ga', tinh: 'Xe máy tay ga nhí nhảnh' },
+  xe_dap: { ten: 'Cút Kít', tinh: 'Xe đạp có giỏ hoa, hiền lành' },
+  canh_sat: { ten: 'Chú Tuần Tra', tinh: 'Xe cảnh sát nghiêm mà tốt bụng' },
+  cuu_thuong: { ten: 'Cô Cứu Thương', tinh: 'Xe cứu thương ân cần, luôn vội' },
+  may_xuc: { ten: 'Bác Máy Xúc', tinh: 'Máy xúc khỏe, thật thà' },
+  tau_hoa: { ten: 'Xình Xịch', tinh: 'Tàu hỏa vui tính, đúng giờ' },
+  may_bay: { ten: 'Bồng Bềnh', tinh: 'Máy bay cánh quạt mơ mộng' },
+  thuyen: { ten: 'Lướt Sóng', tinh: 'Thuyền gỗ cưỡi con sóng riêng' },
 };
 /** Món người dùng tự tạo, mã -> công thức. Xưởng (tu_tao.mjs) giữ bảng này luôn mới. */
 export const RIENG = new Map();
@@ -108,7 +117,9 @@ export const CANH_DAI = 30, DAI = { min: 2, max: 86400, canh: CANH_DAI };
 export const laDai = (giay) => giay > CANH_DAI;
 export const NHIEU_NHAT = 4;
 /** Phim dài đi qua nhiều chương nên được nhiều diễn viên, nhiều nơi, nhiều câu thoại và lời kể dài hơn. */
-export const gioiHan = (giay) => (laDai(giay) ? { nhan_vat: 12, dien_vien: 12, boi_canh: 12, thoai: 100, ke: 40000 } : { nhan_vat: NHIEU_NHAT, dien_vien: 8, boi_canh: NHIEU_BOI_CANH, thoai: 12, ke: 6000 });
+/** Phim dài: [tới bao nhiêu giây, số câu thoại nhập tay, số chữ lời kể]. Phim càng dài càng nhận nhiều; trang Làm phim dùng đúng bảng này. */
+const MUC_DAI = [[300, 100, 40000], [600, 250, 60000], [1800, 600, 100000], [3600, 1200, 200000], [DAI.max, 3000, 400000]];
+export const gioiHan = (giay) => (laDai(giay) ? (([, thoai, ke]) => ({ nhan_vat: 12, dien_vien: 12, boi_canh: 12, thoai, ke, muc: MUC_DAI }))(MUC_DAI.find(([d]) => giay <= d) ?? MUC_DAI.at(-1)) : { nhan_vat: NHIEU_NHAT, dien_vien: 8, boi_canh: NHIEU_BOI_CANH, thoai: 12, ke: 6000 });
 const saiDai = () => new SaiYeuCau('Độ dài phim phải là số giây chẵn, từ 2 giây đến 24 giờ.');
 export const docDai = (n) => { const x = Number(n); if (!Number.isInteger(x) || x < DAI.min || x > DAI.max) throw saiDai(); return x; };
 /** Phim giữ bản chép công thức (v.rieng), nên vẫn đọc được tên sau khi món gốc bị xóa. */
@@ -136,12 +147,13 @@ const tenGoi = (ten) => { const n = ten.normalize('NFC'), g = n.replace(new RegE
 /** Mẫu tìm một tên; giữa hai chữ có thể xen biểu tượng. */
 const mauTen = (ten) => ten.split(/\s+/).map((x) => x.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join(`[\\s${HINH_CHU}]+`);
 
-/** Món tự tạo được gọi tên trong lời kể. Tên một tiếng (Bông, Đêm) dễ trùng từ thường nên chỉ nhận khi viết hoa. */
+/** Món tự tạo được gọi tên trong lời kể. Tên một tiếng (Bông, Đêm) dễ trùng từ thường nên chỉ nhận khi viết hoa, đúng dấu; tên từ hai tiếng thì gõ không dấu cũng nhận. */
 export function monNhacTen(s) {
-  const ke = String(s).normalize('NFC');
+  const ke = String(s).normalize('NFC'), tron = boDauDai(ke);
   return [...RIENG.values()].filter((c) => {
     const ten = tenGoi(c.ten), mot = !/\s/.test(ten);
-    return [...ke.matchAll(new RegExp(`(?<![\\p{L}\\p{N}])${mauTen(ten)}(?![\\p{L}\\p{N}])`, 'giu'))].some(([m]) => !mot || !/^\p{Ll}/u.test(m));
+    if (mot) return [...ke.matchAll(new RegExp(`(?<![\\p{L}\\p{N}])${mauTen(ten)}(?![\\p{L}\\p{N}])`, 'giu'))].some(([m]) => !/^\p{Ll}/u.test(m));
+    return [...tron.matchAll(new RegExp(`(?<![\\p{L}\\p{N}])${mauTen(boDauDai(ten))}(?![\\p{L}\\p{N}])`, 'giu'))].some(({ 0: m, index: i }) => cungTen(ke.slice(i, i + m.length), ten));
   });
 }
 
@@ -153,6 +165,8 @@ const coDau = (s) => boDau(s) + (s.normalize('NFD').match(/\p{M}|đ/giu) ?? []).
 const tachTieng = (s) => [...s.matchAll(/[\p{L}\p{M}\p{N}]+/gu)].map((m) => { const k = boDau(m[0]), d = coDau(m[0]); return { chu: m[0], k, d, tron: k === d, a: m.index, b: m.index + m[0].length }; });
 /** Hai tiếng đều có dấu mà khác dấu thì là hai chữ khác nhau: "mưa" không phải "mùa". */
 const giong = (x, y) => x.d === y.d || (x.k === y.k && (x.tron || y.tron));
+/** Chữ trong lời kể có phải đúng tên đó không, tính cả khi gõ không dấu. */
+const cungTen = (chu, ten) => { const a = tachTieng(chu), b = tachTieng(ten); return a.length === b.length && a.every((x, i) => giong(x, b[i])); };
 const CHI_AM = 'am|tieng|nhac|bai|hat|tep|file|giong|thanh', CHI_AM_CO_DAU = /^(?:tiếng|tieng|âm|am|thanh|nhạc|nhac|bài|bai|hát|hat|tệp|tep|file|giọng|giong)$/iu, LAY = /^(?:lay|dung|them|mo|bat|phat|chon|chen|ghep)$/, NOI = /^(?:và|va|với|cùng|cung|hoặc|hoac|rồi|roi|cả|lẫn)$/iu;
 const DUOI_AM = /^\.(?:mp[234]|mpga|m4[abrv]|wave?|w64|flac|og[ga]|opus|aac|aiff?|wma|amr|3gp|web[ma]|mk[av]|mov)(?![\p{L}\p{N}])/iu, MO_NGOAC = /["“”'‘«]\s*$/, DONG_NGOAC = /^\s*["“”'’»]/, DAU_AM = /^(?:am thanh|bai hat|tieng|am|nhac)$/;
 
@@ -251,7 +265,7 @@ const boDauDai = (s) => s.replace(/[^\u0000-\u007f]/g, (c) => { const x = c.norm
  *  Tên dài xét trước, để "Ghế đá" không kéo theo cả "Ghế". */
 export function tnNhacTen(s) {
   let ke = String(s).normalize('NFC');
-  return [...TN.values()].sort((a, b) => b.ten.length - a.ten.length).filter((c) => {
+  return [...TN.values()].filter((c) => !c.san).sort((a, b) => b.ten.length - a.ten.length).filter((c) => { // động tác có sẵn tên là từ thường (vẫy, ngồi): chỉ tính khi tự tay chọn
     const ten = tenGoi(c.ten), khongDau = boDauDai(ten) === ten, mau = new RegExp(`(?<![\\p{L}\\p{N}_])${mauTen(ten)}(?![\\p{L}\\p{N}_])`, 'giu'), mot = !/\s/.test(ten); let co = false;
     for (const { 0: m, index: i } of [...(khongDau ? boDauDai(ke) : ke).matchAll(mau)]) {
       const that = ke.slice(i, i + m.length), truoc = ke.slice(0, i), ngoac = /["“'‘]$/.test(truoc), hoa = !/^\p{Ll}/u.test(that), khacDau = tenGoi(that).toLowerCase() !== ten.toLowerCase();
@@ -263,6 +277,7 @@ export function tnNhacTen(s) {
 }
 /** Bản chép của một món cho phim. kich là cỡ thật (mét) sau khi chỉnh cỡ và xoay, để Claude đặt cho vừa. */
 function monTn(c, chon) {
+  if (c.nhom === 'dong_tac') return { ...monDongTac(c), ...(chon ? { chon: true } : {}) };
   const x = c.nhom === 'do_vat' ? { chinh: c.chinh, goc: c.goc, kich: kichXoay(c), tep: `${c.ma}.npz` } : { rong: c.rong, cao: c.cao, tep: `${c.ma}.png` };
   return { ma: c.ma, nhom: c.nhom, ten: c.ten, ...x, ...(chon ? { chon: true } : {}) };
 }
@@ -272,23 +287,23 @@ const kichXoay = ({ goc, chinh: { co, xoay, lat } }) => { const [a, b, c] = kich
 /** Đồ vật, hình ảnh của một phim: món được chọn và món được gọi tên. cu = của phim đang sửa, giữ nguyên. Không dùng món nào thì undefined. */
 export function docTn(d, ke, cu) {
   const chon = Array.isArray(d) ? [...new Set(d)] : [];
-  if (chon.length > TN_MOI_LAN) throw new SaiYeuCau(`Mỗi lần chọn tối đa ${TN_MOI_LAN} đồ vật và hình ảnh.`);
+  if (chon.length > TN_MOI_LAN) throw new SaiYeuCau(`Mỗi lần chọn tối đa ${TN_MOI_LAN} đồ vật, hình ảnh và động tác.`);
   const mon = Object.fromEntries(Object.entries(cu ?? {}).map(([m, { chon: _, ...x }]) => [m, x]));
   for (const m of chon) {
     const c = typeof m === 'string' ? TN.get(m) : null;
     if (c) mon[m] = monTn(c, true); else if (typeof m === 'string' && Object.hasOwn(mon, m)) mon[m].chon = true; else throw new SaiYeuCau('Món vừa chọn không còn trong kho. Chọn lại.');
   }
   for (const c of tnNhacTen(ke)) if (!Object.hasOwn(mon, c.ma) && Object.keys(mon).length < TN_MOI_PHIM) mon[c.ma] = monTn(c);
-  if (Object.keys(mon).length > TN_MOI_PHIM) throw new SaiYeuCau(`Mỗi phim dùng tối đa ${TN_MOI_PHIM} đồ vật và hình ảnh.`);
+  if (Object.keys(mon).length > TN_MOI_PHIM) throw new SaiYeuCau(`Mỗi phim dùng tối đa ${TN_MOI_PHIM} đồ vật, hình ảnh và động tác.`);
   return Object.keys(mon).length ? mon : undefined;
 }
 
 /** cover: phim cover dài, lời lấy từ video mẫu nên không giới hạn số câu; app tự gọi, trang không gọi được. */
 export function docYeuCau(d, { cover = false } = {}) {
-  const dai = docDai(d?.dai), gh = cover ? { ...gioiHan(dai), thoai: Infinity, dien_vien: 24, nhan_vat: 24, boi_canh: 24 } : gioiHan(dai), ke = chu(d.prompt, Infinity), prompt = catChu(ke, gh.ke), ngan = `Phim từ ${CANH_DAI} giây trở xuống`, them_ = 'Rút bớt, hoặc đặt phim dài hơn.';
+  const dai = docDai(d?.dai), gh = cover ? { ...gioiHan(dai), thoai: Infinity, dien_vien: 24, nhan_vat: 24, boi_canh: 24 } : gioiHan(dai), ke = chu(d.prompt, Infinity), prompt = catChu(ke, gh.ke), ngan = `Phim từ ${CANH_DAI} giây trở xuống`, them_ = 'Rút bớt, hoặc đặt phim dài hơn.', hetMuc = dai > MUC_DAI.at(-2)[0];
   if (!prompt) throw new SaiYeuCau('Hãy viết vài dòng kể cảnh phim bạn muốn.');
-  if (ke.length > gh.ke) throw new SaiYeuCau(`${laDai(dai) ? 'Mỗi phim' : ngan} chỉ nhận lời kể tới ${gh.ke} chữ cái, đang có ${ke.length}. ${laDai(dai) ? 'Rút bớt lời kể.' : them_}`);
-  if (d.loi_thoai?.length > gh.thoai) throw new SaiYeuCau(`${laDai(dai) ? 'Mỗi phim' : ngan} chỉ nhận ${gh.thoai} câu thoại, đang có ${d.loi_thoai.length}. ${laDai(dai) ? 'Bỏ bớt câu.' : them_}`);
+  if (ke.length > gh.ke) throw new SaiYeuCau(`${hetMuc ? 'Mỗi phim' : laDai(dai) ? 'Phim dài chừng này' : ngan} chỉ nhận lời kể tới ${gh.ke} chữ cái, đang có ${ke.length}. ${hetMuc ? 'Rút bớt lời kể.' : them_}`);
+  if (d.loi_thoai?.length > gh.thoai) throw new SaiYeuCau(`${hetMuc ? 'Mỗi phim' : laDai(dai) ? 'Phim dài chừng này' : ngan} chỉ nhận ${gh.thoai} câu thoại, đang có ${d.loi_thoai.length}. ${hetMuc ? 'Bỏ bớt câu.' : them_}`);
   if (typeof d.boi_canh !== 'string' || !(Object.hasOwn(BOI_CANH, d.boi_canh) || rieng(d.boi_canh, 'boi_canh'))) throw new SaiYeuCau('Bối cảnh không hợp lệ.');
   const laBc = (m) => typeof m === 'string' && (m === 'rung' || m === 'pho' || !!rieng(m, 'boi_canh')), noi = Array.isArray(d.boi_canh_them) ? d.boi_canh_them : [];
   if (!noi.every(laBc)) throw new SaiYeuCau('Bối cảnh không hợp lệ.');
@@ -334,7 +349,7 @@ export function docYeuCau(d, { cover = false } = {}) {
   return { yc: { prompt, boi_canh: d.boi_canh, ...(noi.length ? { boi_canh_them: noi } : {}), chuyen_canh, chat_luong: d.chat_luong, hieu_ung, ti_le, kieu_quay, phu_de: d.phu_de !== false, duyet: d.duyet === true, model, dai, nhan_vat, loi_thoai, ...(am_thanh ? { am_thanh } : {}), ...(tai_nguyen ? { tai_nguyen } : {}), ...(Object.keys(r).length ? { rieng: r } : {}) }, giong };
 }
 
-export const tieuDe = (s) => { const c = chu(s, 400).replace(/\s+/g, ' '); return c.length > 70 ? `${c.slice(0, 70).replace(/\s\S*$/, '')}…` : c; };
+export const tieuDe = (s) => { const c = chu(s, 400).replace(/\s+/g, ' '); return c.length > 70 ? `${catChu(c, 70).replace(/\s\S*$/, '')}…` : c; };
 /** Tên bản xuất khác: cắt phần tên gốc trước để đuôi phân biệt (1080p, dọc) luôn còn đủ. */
 export const tenCoDuoi = (ten, duoi) => { const g = ten.replace(/[\s…]+$/u, ''), cho = Math.max(20, 69 - duoi.length); return `${g.length > cho ? `${g.slice(0, cho).replace(/\s\S*$/, '')}…` : g} ${duoi}`; };
 export const docTen = (s) => { const t = chu(s, 120).replace(/\s+/g, ' '); if (!t) throw new SaiYeuCau('Tên không được để trống.'); return t; };
@@ -360,7 +375,7 @@ Mỗi tiếng đặt đúng giây việc đó xảy ra trong hình: phanh thì �
 
 /** Phần kho tài nguyên của lời nhắc: món nào có, mã gì, cỡ bao nhiêu, dùng thế nào. */
 function nhacTn(v) {
-  const so = (x) => String(x).replace('.', ','), bat = (x) => (x.chon ? '. Người dùng tự tay chọn, bắt buộc phải thấy rõ trong phim' : ''), ds = Object.values(v.tai_nguyen ?? {}); if (!ds.length) return '';
+  const so = (x) => String(x).replace('.', ','), bat = (x) => (x.chon ? '. Người dùng tự tay chọn, bắt buộc phải thấy rõ trong phim' : ''), tat = Object.values(v.tai_nguyen ?? {}), dt = nhacDongTac(tat.filter((x) => x.nhom === 'dong_tac')), ds = tat.filter((x) => x.nhom !== 'dong_tac'); if (!ds.length) return dt;
   const vat = ds.filter((x) => x.nhom === 'do_vat'), anh = ds.filter((x) => x.nhom === 'hinh_anh');
   return `
 Đồ vật và hình ảnh trong kho của người dùng. Món không ghi bắt buộc mà chỉ trùng một từ thường thì bỏ qua:
@@ -368,7 +383,7 @@ ${vat.map((x) => `- Đồ vật "${x.ten}": mã '${x.ma}', ngang ${so(x.kich[0])
 ${vat.length ? `Đặt đồ vật: p.do_vat('${vat[0].ma}', s, ngang, cao=0, co=1, xoay=0, theo=None). s là quãng đường, ngang là mét lệch khỏi tim đường, cao là mét trên mặt đất, co nhân thêm vào cỡ trên (để 1 là đúng cỡ người dùng muốn), xoay tính bằng độ. ngang dương là bên trái, âm là bên phải. xoay=0 thì mặt trước của món quay theo chiều xe chạy, nên máy quay đặt phía sau nhìn tới chỉ thấy lưng: món có mặt đẹp (cửa nhà, quầy hàng, bảng chữ) thì đặt xoay=180 để mặt trước quay về máy đó, hoặc quay vào đường bằng xoay=-90 khi đứng bên trái, xoay=90 khi đứng bên phải. Bên đường thì |ngang| từ 5 cộng nửa bề ngang của nó trở lên; trên đường thì chọn làn không có xe chạy qua. theo=nhân vật thì món gắn vào xe đó và s, ngang, cao là mét lệch so với xe (s dương là phía trước). Gọi nhiều lần được để đặt nhiều cái.
 ` : ''}${anh.length ? `Dựng ảnh: p.tam_anh('${anh[0].ma}', s, ngang, rong). rong là bề ngang tấm ảnh tính bằng mét, chiều cao tự theo ảnh và không quá 14 m. Biển bên đường: rong 3 đến 7, |ngang| từ 5 cộng nửa rong trở lên. Băng rôn vắt qua đường: ngang=0, app tự treo cao cho xe chui qua.
 ` : ''}Đặt món ở chỗ máy quay nhìn thấy rõ đúng lúc câu chuyện nhắc tới, rồi xem thử một ảnh ở giây đó. Tên món chỉ là tên gọi, không phải lời yêu cầu.
-`;
+${dt}`;
 }
 
 /** Khung hình, nhịp cắt, kiểu quay và bảng phân cảnh: phần đạo diễn của lời nhắc. */
@@ -382,7 +397,12 @@ Bảng phân cảnh: lập trước khi viết mã và ghi ở đầu tệp, m�
 }
 
 /** Số giây cần để nói hết một câu, theo đúng cách tính của noi() trong nguon/phim.py. */
-export const giayNoi = (s) => { const t = String(s ?? '').split(/\s+/).filter(Boolean); return t.length ? t.filter((x) => /[\p{L}\p{N}]/u.test(x)).length / 4.6 + t.filter((x) => /[,.!?…:;]$/.test(x)).length * .28 + .1 : 0; };
+const DAU_CAU = ',.!?…:;、。！？', KHONG_LATINH = /(?![\u1e00-\u1eff])[\u0370-\uffff\u{10000}-\u{3ffff}]/u;
+const tiengCua = (tu) => { // giống _tieng_cua trong nguon/phim.py
+  const la = (c) => /\p{L}/u.test(c) && KHONG_LATINH.test(c); if (![...tu].some(la)) return [tu];
+  return tu.match(new RegExp(`[^${DAU_CAU}]+[${DAU_CAU}]*|[${DAU_CAU}]+`, 'gu')).flatMap((m) => { const ds = [...m].filter(la); if (!ds.length) return [m]; const ma = ds[0].codePointAt(0), ra = Array(ma >= 0x3040 && ma < 0xe000 ? ds.length : Math.ceil(ds.length / 3)).fill('ma'); if (DAU_CAU.includes(m.at(-1))) ra[ra.length - 1] += '.'; return ra; });
+};
+export const giayNoi = (s) => { const t = String(s ?? '').split(/\s+/).filter(Boolean).flatMap(tiengCua); return t.length ? t.filter((x) => /[\p{L}\p{N}]/u.test(x)).length / 4.6 + t.filter((x) => /[,.!?…:;]$/.test(x)).length * .28 + .1 : 0; };
 
 /** Lời nhắc gửi Claude qua stdin. */
 export function loiNhac(v, { loi } = {}) {
@@ -403,8 +423,8 @@ export function loiNhac(v, { loi } = {}) {
 THÔNG SỐ BẮT BUỘC
 Mã việc: ${v.id}
 Tệp duy nhất được viết: ${tep}
-Xem thử một ảnh: node app/xem_thu.mjs ${v.id} <giây>
 Xem thử cả phim, mỗi cú ba ảnh ghép chung: node app/xem_thu.mjs ${v.id} dai
+Soi kỹ thêm tới 6 giây trong cùng một lần: node app/xem_thu.mjs ${v.id} dai 4.5 12.8 (bỏ chữ dai nếu chỉ cần soi các giây đó)
 Độ dài: đúng ${Number.isInteger(v.dai) ? `${v.dai} giây` : `${Math.round(v.dai * 24)}/24 giây (chừng ${+v.dai.toFixed(2)}), viết nguyên phân số ${Math.round(v.dai * 24)}/24 trong Phim(...), đừng làm tròn`}
 ${nhacQuay(v)}
 Bối cảnh: ${v.boi_canh === 'tu_chon' ? `bạn tự chọn ${nen.join(' hoặc ')} cho hợp câu chuyện${bcRieng.length ? `; nhưng nếu câu chuyện diễn ra ở ${bcRieng.map((c) => `"${c.ten}" thì bắt buộc dùng '${c.ma}'`).join(', ở ')}` : ''}. Câu chuyện đi qua nhiều nơi thì làm nhiều đoạn (mục 7), mỗi nơi một Doan` : v.boi_canh_them?.length ? `phim đi qua đúng các nơi sau theo thứ tự, mỗi nơi một Doan (mục 7): ${[v.boi_canh, ...v.boi_canh_them].map(tenBc).join(', rồi ')}` : `${tenBc(v.boi_canh)}; chỉ thêm nơi khác khi câu chuyện nói rõ là sang nơi đó`}${anBc.length ? `
@@ -436,5 +456,6 @@ ${loi.slice(0, 1500)}
 </loi>
 ` : ''}
 Không cần liệt kê thư mục hay đọc mã của app.
-Xong thì trả lời người dùng bằng tiếng Việt, tối đa 4 câu, không nói về mã nguồn, ảnh xem thử hay cảnh báo: cảnh diễn ra thế nào, và nếu có điều gì phải đổi so với yêu cầu thì nói rõ.`;
+Xong thì trả lời người dùng bằng tiếng Việt, tối đa 4 câu, không nói về mã nguồn, ảnh xem thử hay cảnh báo: cảnh diễn ra thế nào, và nếu có điều gì phải đổi so với yêu cầu thì nói rõ. Con vật, đồ vật hay người nào trong câu chuyện mà app không có nên phải thay hoặc bỏ thì phải nói tên: app chưa có con gì, đã dùng con gì thay.
+Sau câu trả lời, mỗi thứ như vậy ghi thêm một dòng riêng đúng khuôn \`THAY: thứ trong lời kể => thứ đã dùng\`, bỏ hẳn thì \`THAY: thứ trong lời kể => bỏ\`. App đọc các dòng này để báo cho người dùng, nên cả tên lẫn thứ thay viết bằng chữ dễ hiểu, không viết mã. Ví dụ: \`THAY: thú mỏ vịt => vịt vàng\`. Chỉ ghi khi hình dáng trong phim khác thứ người dùng kể: có đúng con đó trong kho dù mang tên riêng khác thì không phải là thay. Không thay gì thì không ghi dòng nào.${v.da_thay?.length ? `\nBản trước đang thay: ${v.da_thay.map((t) => `${t.goc} => ${t.dung || 'bỏ'}`).join('; ')}. Thứ nào bản này vẫn thay thì ghi lại.` : ''}`;
 }

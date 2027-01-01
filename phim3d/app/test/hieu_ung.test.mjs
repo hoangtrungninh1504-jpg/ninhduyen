@@ -34,16 +34,18 @@ test('làm tiếp phim cũ đã viết xong cảnh thì không tự thêm hiệu
 });
 
 test('tài liệu cho Claude khớp với mã', () => {
-  const muc = ['HUONG_DAN_CLAUDE.md', 'TRA_CUU.md', 'DAO_DIEN.md'].map((f) => doc('app', f)).join('\n'), m = doc('nguon', 'hieu_ung.py'), ham = new Set([...['hieu_ung.py', 'phim.py', 'may_quay.py'].map((f) => doc('nguon', f)).join('\n').matchAll(/^ {4}def ([a-z]\w*)\(/gm)].map((x) => x[1]));
+  const muc = ['HUONG_DAN_CLAUDE.md', 'TRA_CUU.md', 'DAO_DIEN.md'].map((f) => doc('app', f)).join('\n'), m = doc('nguon', 'hieu_ung.py'), ham = new Set([...['hieu_ung.py', 'phim.py', 'may_quay.py', 'thoi_tiet.py', 'lai_xe.py'].map((f) => doc('nguon', f)).join('\n').matchAll(/^ {4}def ([a-z]\w*)\(/gm)].map((x) => x[1]));
   const goi = [...muc.matchAll(/\b(?:p|nv|a|ho|x)\.(\w+)\(/g)].map((x) => x[1]); assert.ok(goi.length > 15); for (const g of goi) assert.ok(ham.has(g), g);
   const cac = (ten) => [...new RegExp(`^${ten} = \\((.*)\\)$`, 'm').exec(m)[1].matchAll(/'(\w+)'/g)].map((x) => x[1]);
   for (const t of [...cac('NO_TAI_CHO'), ...cac('QUANH_MAY'), ...cac('MAN_HINH')]) assert.match(muc, new RegExp(`\\b${t}\\b`), t);
+  for (const [, t] of /^KIEU = \((.*)\)$/m.exec(doc('nguon', 'thoi_tiet.py'))[1].matchAll(/'(\w+)'/g)) assert.match(muc, new RegExp(`thoi_tiet.*\`${t}\``), t);
+  assert.ok(!/chưa vẽ được mưa|mưa chỉ có tiếng/.test(muc + doc('app', 'phim_dai.mjs'))); assert.match(doc('app', 'phim_dai.mjs'), /p\.thoi_tiet\('mua'\)/);
   assert.ok(!/—/.test(muc));
 });
 
 test('trang vẽ nạp hiệu ứng trước máy vẽ, gói tải có đủ tệp', () => {
   const v = doc('app', 'web3d', 've.html'); assert.ok(v.indexOf('hieu_ung.js') > 0 && v.indexOf('hieu_ung.js') < v.indexOf('"ve.js"'));
-  const g = doc('dong_goi.py'); for (const f of ['app/web3d/hieu_ung.js', 'nguon/hieu_ung.py']) assert.ok(g.includes(`"${f}"`), f);
+  const g = doc('dong_goi.py'); for (const f of ['app/web3d/hieu_ung.js', 'nguon/hieu_ung.py', 'nguon/thoi_tiet.py']) assert.ok(g.includes(`"${f}"`), f);
 });
 
 test('mẫu cảnh qua được bộ lọc an toàn; số liệu hiệu ứng tính bằng bpy', { timeout: 300000 }, async (t) => {
@@ -52,4 +54,20 @@ test('mẫu cảnh qua được bộ lọc an toàn; số liệu hiệu ứng t�
   for (const m of ['g = (x for x in [1]); g.gi_frame.f_builtins', 'match random:\n        case object(_os=o): pass']) { const f = path.join(GOC, 'xau.py'); writeFileSync(f, `import random\ndef tao():\n    ${m}\n`); assert.notEqual((await hoi(PY, [path.join(T, '..', 'chay_canh.py'), 'kiem', f])).ma, 0, m); }
   const kho = process.env.NTV_KHO_DEM ?? path.join(GOC, 'kho'); mkdirSync(kho, { recursive: true });
   const r = await hoi(PY, [path.join(T, 'hieu_ung_thu.py')], { hanGiay: 280, env: { ...process.env, NTV_KHO_DEM: kho, PYTHONDONTWRITEBYTECODE: '1' } }); assert.equal(r.ma, 0, r.duoi.join('\n')); assert.match(r.ra, /TỐT/);
+});
+
+test('mưa, tuyết, trời u ám ở mọi nơi; hát giữ micro; mặt diễn viên trong bóng sáng hơn, mưa không che mặt', { timeout: 600000 }, async (t) => {
+  if (!PY || /\.mjs$/.test(PY)) return t.skip('đặt NTV_PYTHON_THAT trỏ tới Python có bpy để chạy bài này');
+  const d = mkdtempSync(path.join(GOC, 'troi ')), r = await hoi(PY, [path.join(T, 'kiem_thoi_tiet.py'), d], { hanGiay: 560, env: { ...process.env, PYTHONDONTWRITEBYTECODE: '1' } });
+  assert.equal(r.ma, 0, r.duoi.join('\n')); assert.deepEqual(JSON.parse(r.ra.trim().split('\n').at(-1)).loi, []);
+  const V = await import('../ve_nhanh.mjs'), trinhDuyet = V.dsTrinhDuyet({ env: process.env })[0]; if (!trinhDuyet || (await hoi('ffmpeg', ['-version'])).ma) return;      // phần xem hình cần trình duyệt và ffmpeg
+  const ve = async (ten) => { const f = path.join(d, `${ten}.png`), tho = path.join(d, `${ten}.raw`); await V.veNhanh({ thuMucCanh: path.join(d, ten), tepRa: f, rong: 320, cao: 180, anhTai: 48, trinhDuyet }); assert.equal((await hoi('ffmpeg', ['-y', '-loglevel', 'error', '-i', f, '-f', 'rawvideo', '-pix_fmt', 'rgb24', tho])).ma, 0); return readFileSync(tho); };
+  const tb = (a, y0, y1) => { let s = 0; for (let i = y0 * 960; i < y1 * 960; i++) s += a[i]; return s / ((y1 - y0) * 960); }, rao = await ve('kho_rao'), mua = await ve('mua');
+  const ruc = (a) => { let n = 0; for (let i = 0; i < a.length; i += 3) n += Math.max(a[i], a[i + 1], a[i + 2]) - Math.min(a[i], a[i + 1], a[i + 2]); return n / (a.length / 3); };
+  assert.ok(ruc(mua) < ruc(rao) * .7, `trời mưa phải xám hơn: ${ruc(mua)} ${ruc(rao)}`); assert.ok(tb(mua, 0, 180) > 45, 'trời mưa không được tối om');
+  const sang = await ve('bong'); process.env.NTV_VE_THEM = 'bu=0'; const toi = await ve('bong').finally(() => { delete process.env.NTV_VE_THEM; });
+  let hon = 0, kem = 0; for (let i = 0; i < sang.length; i++) { if (sang[i] > toi[i] + 6) hon++; if (sang[i] < toi[i] - 12) kem++; } assert.ok(hon > 300 && kem < hon / 10, `bù sáng: sáng hơn ${hon}, tối đi ${kem}`);
+  let n = 0, do_ = 0;      // áo hồng của bé đứng trong bóng nhà ở Phố Tết: không có ánh sáng bù thì chỉ còn khoảng 160
+  for (let y = 100; y < 150; y++) for (let x = 190; x < 250; x++) { const [r, g, b] = sang.subarray((y * 320 + x) * 3, (y * 320 + x) * 3 + 3); if (r > g * 1.5 && r > b * 1.05 && b > g) { n++; do_ += r; } }
+  assert.ok(n > 300 && do_ / n > 195, `nhân vật đứng trong bóng bị tối: ${n} điểm, ${do_ / n}`);
 });

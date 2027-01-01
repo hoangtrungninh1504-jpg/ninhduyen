@@ -14,7 +14,7 @@ const { taoServer, moCong, duocPhep } = await import('../server.mjs');
 const { HangDoi, giayKhung } = await import('../viec.mjs');
 const { giaiCmd, timClaude, thamSoClaude, docSuKien, giaiThichLoi } = await import('../claude.mjs');
 const { chonModel, docYeuCau, laWav16, loiNhac } = await import('../kho.mjs');
-const { themPath } = await import('../moi_truong.mjs');
+const { envClaude, themPath } = await import('../moi_truong.mjs');
 
 let srv, cong;
 const YC = { prompt: 'Hổ chạy trong rừng', boi_canh: 'rung', chat_luong: 'nhap', dai: 2, nhan_vat: [{ ten: 'ho' }], loi_thoai: [] };
@@ -44,6 +44,17 @@ test('sửa phim: góp ý chung thì cho dựng lại, chỉ một chỗ thì gi
 test('bản nháp nét hơn chỉ bật khi phim nháp gần nhất vẽ nhanh bằng card thật', async () => {
   const { HangDoi } = await import('../viec.mjs'), h = Object.create(HangDoi.prototype), v = (t) => { h.ds = new Map([['a', { trang_thai: 'xong', may: 'NHANH', chat_luong: 'nhap', xong_luc: 1, phan_mem: false, giay_khung: .03, ...t }]]); return h.nhapNet(); };
   assert.deepEqual([v(), v({ phan_mem: true }), v({ phan_mem: undefined }), v({ giay_khung: .1 }), v({ nhap_net: true, giay_khung: .1 }), v({ nhap_net: true, giay_khung: .3 }), v({ may: 'CYCLES' })], [true, false, false, false, true, false, false]);
+});
+
+test('thứ app không có: lời nhắc đòi Claude ghi ra, app đọc được và giữ theo phim', async () => {
+  const { docThay } = await import('../claude.mjs');
+  assert.deepEqual(docThay('Rùa bơi.\n\n- **THAY: “thú mỏ vịt” => vịt vàng.**\n`THAY: xe ngựa -> bỏ`\nTHAY: Xe ngựa => xe bò'), { chu: 'Rùa bơi.', thay: [{ goc: 'thú mỏ vịt', dung: 'vịt vàng' }, { goc: 'xe ngựa', dung: '' }] });
+  assert.deepEqual(docThay('Tôi thay áo: đỏ => xanh.'), { chu: 'Tôi thay áo: đỏ => xanh.', thay: [] }); assert.deepEqual(docThay(undefined), { chu: '', thay: [] });
+  const id = await tao({ prompt: 'CO_THAY thú mỏ vịt ngồi khinh khí cầu' }), v = await toi(id, 'xong', 'loi'), thay = [{ goc: 'thú mỏ vịt', dung: 'vịt vàng' }, { goc: 'khinh khí cầu', dung: '' }];
+  assert.equal(v.ghi_chu, 'Hổ chạy qua rừng.'); assert.deepEqual(v.da_thay, thay); assert.match(nhatKy(id)[0].p, /`THAY: thứ trong lời kể => thứ đã dùng`/);
+  assert.deepEqual((await goi('/api/trang-thai')).j.viec.find((x) => x.id === id).da_thay, thay, 'trang web nhận được');
+  const s = await goi(`/api/viec/${id}/sua`, { than: { yeu_cau: 'nhanh hơn' } }), moi = await toi(s.j.id, 'xong', 'loi');
+  assert.match(nhatKy(s.j.id).at(-1).p, /Bản trước đang thay: thú mỏ vịt => vịt vàng; khinh khí cầu => bỏ/); assert.equal(moi.da_thay, undefined, 'bản sửa không còn thay thì thôi báo');
 });
 
 test('luồng việc: Claude viết, app dựng, xem và tải được phim', async () => {
@@ -176,6 +187,8 @@ test('quyền của Claude hẹp, không bao giờ bỏ qua hỏi quyền', () =
   const t = thamSoClaude('abc123', { help: HELP, phien: '11111111-2222-4333-8444-555555555555' });
   assert.deepEqual(t.slice(0, 4), ['-p', '--output-format', 'stream-json', '--verbose']);
   assert.deepEqual(t.slice(t.indexOf('--allowedTools') + 1, t.indexOf('--resume')), ['Read(./**)', 'Edit(./du_an/abc123/canh.py)', 'Bash(node app/xem_thu.mjs abc123 *)', 'PowerShell(node app/xem_thu.mjs abc123 *)']);
+  // quyền './...' chỉ đúng khi lệnh chạy ở thư mục app: Claude gõ cd thì phải được đưa về, không thì canh.py bị từ chối ghi
+  assert.equal(envClaude().CLAUDE_BASH_MAINTAIN_PROJECT_WORKING_DIR, '1');
   assert.ok(!t.join(' ').includes('dangerously')); assert.equal(t[t.indexOf('--permission-mode') + 1], 'dontAsk');
   assert.ok(!thamSoClaude('abc123', { help: HELP, phien: '--x; rm' }).includes('--resume'));
   assert.ok(!thamSoClaude('abc123', { help: '--allowedTools x\n--output-format\n--permission-mode m' }).includes('--restricted'), 'bản cũ không có cờ thì không truyền');

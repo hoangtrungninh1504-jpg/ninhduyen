@@ -5,8 +5,9 @@ import { open } from 'node:fs/promises';
 import path from 'node:path';
 import { chay, doiTen } from './tien_trinh.mjs';
 import { docHelp, docSuKien, giaiThichLoi, khongCoModel, thamSoGoiY, timClaude } from './claude.mjs';
-import { MOI_TRUONG, PHIM3D, envClaude, envDung, pythonMoiTruong, timFfmpeg } from './moi_truong.mjs';
+import { MOI_TRUONG, PHIM3D, envClaude, envDung, pythonMoiTruong, thuMucGiong, timFfmpeg } from './moi_truong.mjs';
 import { AM, AM_SAN, LOAI_AM, SaiYeuCau, catChu, docModel } from './kho.mjs';
+import { chepTep } from './khong_dung.mjs';
 
 export const KHO_AM = process.env.NTV_KHO_AM || path.join(PHIM3D, 'kho_am');
 export const MA_AM = /^am_[a-z0-9]{6}$/;
@@ -44,6 +45,20 @@ export function chepAm(tu, den, dai = DAI_PHIM_DUNG) {
   const w = docWav(tu); if (!w) throw new SaiYeuCau('Một âm trong kho bị hỏng. Nghe thử trong mục Âm thanh rồi thêm lại.');
   if (w.dai <= dai + 1) { copyFileSync(tu, den); return w.dai; }
   chepDoan(tu, den, w, 0, Math.floor(dai * w.hz) * w.kenh * (w.bit / 8)); return dai;
+}
+/** Như chepAm nhưng không làm đứng máy chủ: nhạc của phim dài có thể nặng hàng trăm MB. */
+export async function chepAmDan(tu, den, dai = DAI_PHIM_DUNG) {
+  const w = docWav(tu); if (!w) throw new SaiYeuCau('Một âm trong kho bị hỏng. Nghe thử trong mục Âm thanh rồi thêm lại.');
+  if (w.dai <= dai + 1) { await chepTep(tu, den); return w.dai; }
+  const n = Math.floor(dai * w.hz) * w.kenh * (w.bit / 8), d = Buffer.alloc(w.dau), a = await open(tu, 'r');
+  try {
+    const b = await open(den, 'w');
+    try {
+      await a.read(d, 0, w.dau, 0); d.writeUInt32LE(w.dau - 8 + n, 4); d.writeUInt32LE(n, w.dau - 4); await b.writeFile(d);
+      const k = Buffer.alloc(1 << 20); for (let i = 0; i < n;) { const { bytesRead: m } = await a.read(k, 0, Math.min(k.length, n - i), w.dau + i); if (!m) break; await b.writeFile(k.subarray(0, m)); i += m; }
+    } finally { await b.close(); }
+  } finally { await a.close(); }
+  return dai;
 }
 function chepDoan(tu, den, w, bo, n) {
   const d = Buffer.alloc(w.dau), a = openSync(tu, 'r');
@@ -126,8 +141,8 @@ export async function kiemGiong() {
   if (!existsSync(path.join(NGUON, 'giong_noi.py'))) return { co: false, ly_do: LY_DO_GIONG.thieu };
   if (!existsSync(pythonMoiTruong())) return { co: false, ly_do: LY_DO_GIONG.python };
   let co = null;
-  await chay(pythonMoiTruong(), ['-c', 'import sys; sys.path.insert(0, sys.argv[1]); import giong_noi; print("@@GIONG", int(bool(giong_noi.co_giong())))', NGUON], { cwd: NGUON, env: envDung(), hanGiay: 60, dong: (d) => { const m = /^@@GIONG ([01])$/.exec(d); if (m) co = m[1] === '1'; } }).xong
-    .then((r) => { if (co === null) console.error('Không hỏi được bộ giọng đọc:', r.loi ?? r.duoi.slice(-2).join(' ')); });
+  await chay(pythonMoiTruong(), ['-c', 'import sys; sys.path.insert(0, sys.argv[1]); import giong_noi; print("@@GIONG", int(bool(giong_noi.co_giong())))', NGUON], { cwd: NGUON, env: envDung(), hanGiay: 120, dong: (d) => { const m = /^@@GIONG ([01])$/.exec(d); if (m) co = m[1] === '1'; } }).xong
+    .then((r) => { if (co === null && r.hetGio) co = !!thuMucGiong(); /* máy chậm chứ không phải thiếu: nhìn tệp giọng là biết */ if (co === null) console.error('Không hỏi được bộ giọng đọc:', r.loi ?? r.duoi.slice(-2).join(' ')); });
   return co ? { co: true, ly_do: '' } : { co: false, ly_do: LY_DO_GIONG.thieu };
 }
 

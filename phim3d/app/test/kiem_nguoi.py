@@ -6,7 +6,7 @@ from chung import *
 import nguoi, xem_nguoi
 
 BANG = json.load(open(os.path.join(G, 'nguon', 'tuy_chon_nguoi.json'), encoding='utf-8'))['loai']['nguoi']; TR = {t['ma']: t for t in BANG['truong']}
-CAN = [f'{a}_{b}' for b in 'TP' for a in ('vai', 'khuyu', 'co_tay', 'ban_tay', 'hang', 'goi', 'co_chan', 'mui_chan', *(f'{n}_{{}}' for n in ()))]+[f'ngon_{n}_{b}_{i}' for n in ('cai', 'tro', 'giua', 'ut') for b in 'TP' for i in (1, 2)]+['hong', 'lung', 'nguc', 'co', 'dau']
+CAN = [f'{a}_{b}' for b in 'TP' for a in ('vai', 'khuyu', 'co_tay', 'ban_tay', 'hang', 'goi', 'co_chan', 'mui_chan', *(f'{n}_{{}}' for n in ()))]+[f'ngon_{n}_{b}_{i}' for n in ('cai', 'tro', 'giua', 'nhan', 'ut') for b in 'TP' for i in (1, 2)]+['hong', 'lung', 'nguc', 'co', 'dau']
 loi = []
 def dung_(dk, *ghi):
     if not dk: loi.append(' '.join(map(str, ghi))); print('  LỖI', *ghi, flush=True)
@@ -15,7 +15,7 @@ def dinh(o): v = np.empty(len(o.data.vertices)*3); o.data.vertices.foreach_get('
 def kiem(ten, ct):
     t = time.time(); canh_moi(); c = bo_suu_tap('K'); nv = nguoi.dung(ct, c); t = time.time()-t; kh, cha = nv['khop'], nv['cha']
     for k in CAN: dung_(k in kh, ten, 'thiếu khớp', k)
-    for k in kh: dung_(k == 'hong' or cha.get(k) in kh, ten, 'khớp không có cha', k); dung_(k in CAN or k.startswith('phu_'), ten, 'tên khớp lạ', k)
+    for k in kh: dung_(k == 'hong' or cha.get(k) in kh, ten, 'khớp không có cha', k); dung_(k in CAN or k.startswith(('phu_', 'vay_')), ten, 'tên khớp lạ', k)
     V = None
     for o, w in nv['da']:
         V = dinh(o); W = np.array(list(w.values())); dung_(np.isfinite(V).all(), ten, 'đỉnh hỏng'); dung_(set(w) <= set(kh), ten, 'trọng số cho khớp không có', set(w)-set(kh)); dung_(all(len(x) == len(V) for x in w.values()), ten, 'thiếu trọng số'); dung_(abs(W.sum(0)-1).max() < 1e-3 and W.min() >= 0, ten, 'tổng trọng số', W.sum(0).min(), W.sum(0).max()); dung_((W > 0).sum(0).max() <= 4, ten, 'quá 4 khớp mỗi đỉnh')

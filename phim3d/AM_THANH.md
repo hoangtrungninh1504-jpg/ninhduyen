@@ -44,3 +44,20 @@ Lời nhắc gửi Claude phải tách hai trường hợp này: có tên trong 
 - `nguon/giong_can.json`: các tệp bộ giọng bắt buộc phải có, dùng chung cho Python và app. Thiếu một tệp thì coi như chưa có giọng.
 - `app/tai_giong.py`: tải và đối chiếu bộ giọng. Bản đầy đủ để ở `bo_chay/giong`; bản nhẹ tải về `.moi_truong/giong` khi bấm Cài đặt. `thuMucGiong()` trong `app/moi_truong.mjs` chọn chỗ và báo cho Python qua NTV_GIONG.
 - `node app/test/ci/thu_may.mjs am_thanh`: tạo âm, nhập mp3, đọc tiếng Việt, làm phim 4 giây bằng cả hai cách vẽ rồi đo lại tiếng trong phim. Chạy trên cả Windows và Linux ở GitHub.
+
+## Nghe giọng trong bài hát người dùng đưa vào (`nguon/hat.py`, `app/tach_giong.mjs`)
+
+- Bộ mặc định là Spleeter. Không nằm trong gói và không nằm trong "Cài phần còn thiếu": chỉ khi người dùng thêm một bài vào ngăn Nhạc của Kho, app mới hỏi, và chỉ tải khi họ bấm đồng ý. Không tải thì `hat.nhep()` đoán chỗ có người hát theo cách cũ.
+- UVR chỉ được dùng khi người dùng đã tự tải nó trong phần Cover. Có cả hai thì dùng UVR.
+- Tiếng đã tách chỉ để biết lúc nào mở miệng. Phim vẫn dùng bài gốc.
+- API: `GET /api/tach-giong`, `POST /api/tach-giong/tai`, `POST /api/tach-giong/dung`. Thư mục chung với Cover nên hai bên không tải cùng lúc.
+
+| Thành phần | Giấy phép | Chỗ còn chưa chắc |
+| --- | --- | --- |
+| Spleeter, mã nguồn và mô hình 2 phần (Deezer) | MIT | Học từ kho nhạc riêng của Deezer, không có danh sách bài. Giấy phép MIT không nói gì về các bài đó. |
+| Bản ONNX của Spleeter (dự án sherpa-onnx chuyển đổi) | Theo bản gốc, MIT | Gói tải về không kèm tờ giấy phép riêng cho mô hình. |
+| UVR-MDX-NET Inst HQ 4 | Trang của Ultimate Vocal Remover ghi MIT, yêu cầu ghi công | Không có tờ giấy phép riêng cho tệp mô hình, không rõ học từ nhạc nào. Vì vậy app không tự tải, người dùng chọn trong Cover. |
+| sherpa-onnx | Apache-2.0 | |
+| ONNX Runtime | MIT | |
+
+Tách giọng không cho thêm quyền gì với bài hát. Spleeter cũng nhắc: dùng với nhạc có bản quyền thì phải được chủ bài hát cho phép. Đây là điều đọc được trên trang của các dự án, chưa có luật sư xem.
