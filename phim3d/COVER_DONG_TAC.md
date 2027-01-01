@@ -106,6 +106,9 @@ Video không nằm trong kho mã. Nguồn đều ghi phạm vi công cộng ho�
 
 **Chưa thử**: điệu nhảy thật (nguồn CC0 ở Wikimedia không tải được lúc làm), video dọc quay điện thoại, đám đông trên 2 người, trẻ nhỏ.
 
+**Ai là ai qua chỗ cắt máy**: mỗi cú được xét một lượt, so dải màu áo, màu quần và giữ bên trái phải của hai người. Thử bốn đoạn thật có cắt máy (phim Bộ Tư pháp giây 479, 498, 536; phim không quân giây 359, hai người cùng đồng phục): đúng người ở mọi cú, kiểm bằng mắt. Trước khi sửa thì hai người cùng đồng phục bị tráo, và người mặc áo trắng bị tách làm hai. Cùng đồng phục thì chỉ còn dựa vào bên trái phải, `chac_dung_nguoi` khoảng 0,5 và có câu báo; máy quay vòng sang phía bên kia hai người mặc giống nhau thì vẫn có thể tráo.
+Tệp khớp mẫu từ video thật (chỉ toạ độ, không hình): `app/test/cover_dong_tac/mau_that/`.
+
 Chuyển cảnh mờ dần thì app không thấy chỗ cắt, nhưng vẫn tách đúng người theo màu áo; có `hinh.json` thì chắc hơn.
 Tốc độ trên video thật, 4 nhân không card: 1 giây video mất khoảng 2 giây với một người, 4 giây với hai người đi sát nhau.
 
@@ -119,5 +122,5 @@ Tốc độ trên video thật, 4 nhân không card: 1 giây video mất khoản
 - Tối đa 5 phút đầu video. Không bắt được thú bốn chân.
 
 ## Bài kiểm
-`node --test app/test/cover_dong_tac.test.mjs`: 14 bài không cần mô hình (ghép dáng, máy xoay, máy theo, phóng, che khuất, giật, mặt đất, che người bên cạnh, nhầm trước sau, nối người, cắt nhảy, báo lỗi), thêm 1 bài chạy trọn trên `di_ngang.mp4` khi máy có mô hình.
+`node --test app/test/cover_dong_tac.test.mjs`: 15 bài không cần mô hình (ghép dáng, máy xoay, máy theo, phóng, che khuất, giật, mặt đất, che người bên cạnh, nhầm trước sau, nối người, cắt nhảy, báo lỗi), thêm 1 bài chạy trọn trên `di_ngang.mp4` khi máy có mô hình.
 Đo lại cả bảng: `dung_video.py <vid>` (cần bpy, scikit-image), chạy `cover_dong_tac.py` ra `<kq>/<tên đoạn>`, rồi `do_sai_so.py <vid> <kq>`.

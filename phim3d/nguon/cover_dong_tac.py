@@ -356,18 +356,20 @@ class NhinNen:
 
 # ---------------------------------------------------------------- theo người
 def mau_ao(anh, p, tin):
-    """Màu áo, màu quần (sáng, hai kênh màu) lấy từ mấy chục điểm giữa thân và giữa đùi. Chỉ để phân biệt trong lúc chạy."""
-    a = anh.bac[0]; h, w = a.shape[:2]; ra = np.full(6, np.nan)
+    """Màu áo, màu quần (sáng, hai kênh màu) lấy từ mấy chục điểm giữa thân và giữa đùi, kèm cả dải màu áo (25 điểm) cho áo kẻ, áo hoa. Chỉ để phân biệt trong lúc chạy."""
+    a = anh.bac[0]; h, w = a.shape[:2]; ra = np.full(6, np.nan); dai = None
     def lay(q):
         q = q[(q[:, 0] >= 0) & (q[:, 0] < w) & (q[:, 1] >= 0) & (q[:, 1] < h)].astype(int)
         if len(q) < 6: return (np.nan,) * 3
         r, g, b = np.median(a[q[:, 1], q[:, 0]].astype(float), 0) + 8; t = r + g + b
         return 28 * math.log(t / 60), 300 * (r / t - 1 / 3), 300 * (b / t - 1 / 3)
     u, v = np.meshgrid((.3, .4, .5, .6, .7), (.2, .35, .5, .65, .8)); u, v = u.ravel()[:, None], v.ravel()[:, None]
-    if min(tin[[11, 12]]) > .4: ra[:3] = lay((p[11] * u + p[12] * (1 - u)) * (1 - v) + (p[23] * u + p[24] * (1 - u)) * v)
+    if min(tin[[11, 12]]) > .4:
+        q = (p[11] * u + p[12] * (1 - u)) * (1 - v) + (p[23] * u + p[24] * (1 - u)) * v; ra[:3] = lay(q); q = q[(q[:, 0] >= 0) & (q[:, 0] < w) & (q[:, 1] >= 0) & (q[:, 1] < h)].astype(int)
+        if len(q) >= 6: c = a[q[:, 1], q[:, 0]].astype(np.float32) + 8; t = c.sum(1); dai = np.stack([14 * np.log(t / 60), 300 * (c[:, 0] / t - 1 / 3), 300 * (c[:, 2] / t - 1 / 3)], 1).astype(np.float16)
     k = [lay(p[23 + b] * (1 - v) + p[25 + b] * v) for b in (0, 1) if min(tin[[23 + b, 25 + b]]) > .4]
     if k: ra[3:] = np.nanmean(np.array(k), 0) if not np.isnan(k).all() else np.nan
-    return ra
+    return ra, dai
 
 
 def khac_mau(a, b):
@@ -463,8 +465,8 @@ def buoc_vet(v, i, anh, bo, rong, cao, khac=()):
     q, p, w, t, sau, net, h = kq[1]
     if i - 1 in v.k: v.van = .6 * v.van + .4 * ((h[:2] + h[2:]) - (v.k[i - 1]['hop'][:2] + v.k[i - 1]['hop'][2:])) / 2
     else: v.van = np.zeros(2)
-    v.hop, v.o, v.mat, v.sau = h, sau, 0, i; m = mau_ao(anh, p, t)
-    v.k[i] = dict(q=q, p=p, w=w, t=t, net=net, hop=h, mau=m); v.mau.append(m)
+    v.hop, v.o, v.mat, v.sau = h, sau, 0, i; m, dai = mau_ao(anh, p, t)
+    v.k[i] = dict(q=q, p=p, w=w, t=t, net=net, hop=h, mau=m, dai=dai); v.mau.append(m)
 
 
 def tach_trung(song, i):
@@ -500,6 +502,15 @@ def chi_tiet(v, i, anh, bo, tuy):
 
 
 # ---------------------------------------------------------------- nối người qua chỗ cắt
+def khac_ao(a, b):
+    """Hai nhóm vết mặc áo khác nhau tới đâu: mỗi điểm màu của bên này tìm điểm gần nhất bên kia, rồi ngược lại. Góc máy đổi thì phần lộ ra khác đi nhưng các màu có mặt vẫn vậy."""
+    def lay(vs):
+        d = [k['dai'] for v in vs for k in list(v.k.values())[::max(1, len(v.k) // 24)] if k.get('dai') is not None]; d = np.concatenate(d).astype(np.float32) if d else np.zeros((0, 3), np.float32); return d[::max(1, len(d) // 400)]
+    x, y = lay(a), lay(b)
+    if len(x) < 20 or len(y) < 20: return None
+    d = np.linalg.norm(x[:, None] - y[None], axis=-1); return float((d.min(0).mean() + d.min(1).mean()) / 2)
+
+
 def tach_vet(vet):
     """Cắt vết ở chỗ mất dấu và chỗ màu áo bỗng thành màu người khác (lúc đi ngang qua nhau), để nối lại cho đúng người."""
     ra = []
@@ -520,8 +531,8 @@ def _noi_tiep(u, v):
     return float(np.hypot(*(tam(a.k[ka[-1]]) + (da(a, ka) + da(b, kb)) / 2 * min(g, 24) - tam(b.k[kb[0]])))) / h
 
 
-def noi_nguoi(vet, so, cu_khung):
-    """Gộp các vết thành người. Trả [(danh sách vết, độ chắc)], người có mặt lâu nhất đứng đầu."""
+def _noi_trong_cu(vet):
+    """Gộp các vết của cùng một người trong một cú máy, kể cả chỗ cắt nhảy không đổi khung cảnh. Trả [[vết], độ chắc]."""
     vet = sorted((v for v in tach_vet(vet) if len(v.k) >= 5), key=lambda v: -len(v.k)); nhom = []
     for v in vet:
         m = v.mau_giua(); d = []
@@ -553,7 +564,54 @@ def noi_nguoi(vet, so, cu_khung):
             for v in nhom[y][0]:
                 for i in set(u.k) & set(v.k): (u if len(u.k) < len(v.k) else v).k.pop(i)
         nhom[x] = [nhom[x][0] + nhom[y][0], min(nhom[x][1], nhom[y][1], 1. if m < 16 else .75)]; del nhom[y]
-    nhom = [n for n in nhom if sum(len(v.k) for v in n[0]) >= 12]
+    return nhom
+
+
+def _ben(vs, cuoi):
+    """Chỗ đứng ngang trên hình ở cuối (hoặc đầu) cú máy."""
+    k = {i: k['hop'] for v in vs for i, k in v.k.items()}; ks = sorted(k); return float(np.median([(k[i][0] + k[i][2]) / 2 for i in (ks[-12:] if cuoi else ks[:12])]))
+
+
+def _gan_cu(nhom, nguoi, rong, moi=30., bo_ben=7.):
+    """Xét cả cú máy một lượt: nhóm nào là người nào, hay là người mới. Giá = khác áo quần + phạt khi hai người đổi bên trái phải so với lần gần nhất họ đứng chung hình
+    (máy quay hai người nói chuyện hầu như luôn giữ bên). Trả (danh sách chỉ số người, -1 là mới; cách hơn thua cách kém sau đó)."""
+    def gia(g, p):
+        ra = 99.
+        for vs in p['cu'].values():
+            m = min((khac_mau(u.mau_giua(), v.mau_giua()) for u in g for v in vs), default=40.); a = khac_ao(g, vs); ra = min(ra, .35 * min(m, 60) + 2.2 * a if a is not None else m)
+        return ra
+    C = [[gia(g, p) for p in nguoi] for g in nhom]; X = [_ben(g, False) for g in nhom]; doi = {}
+    for a in range(len(nguoi)):
+        for b in range(a + 1, len(nguoi)):
+            chung = [k for k in nguoi[a]['cu'] if k in nguoi[b]['cu']]
+            if chung: d = _ben(nguoi[a]['cu'][chung[-1]], True) - _ben(nguoi[b]['cu'][chung[-1]], True); doi[a, b] = 0 if abs(d) < .06 * rong else math.copysign(1, d)
+    kq = []
+
+    def thu(i, gan, tong):
+        if len(kq) > 200000: return
+        if i == len(nhom): kq.append((tong, tuple(gan))); return
+        for p in range(len(nguoi)):
+            if p in gan or C[i][p] >= moi + bo_ben: continue
+            phat = 0.
+            for h, q in enumerate(gan):
+                if q >= 0 and abs(X[i] - X[h]) > .06 * rong: t = doi.get((min(p, q), max(p, q)), 0) * (1 if p < q else -1); phat += bo_ben * (t != 0 and t != math.copysign(1, X[i] - X[h]))
+            thu(i + 1, [*gan, p], tong + C[i][p] + phat)
+        thu(i + 1, [*gan, -1], tong + moi)
+    thu(0, [], 0.); kq.sort(key=lambda k: k[0]); return kq[0][1], [min((k[0] for k in kq if k[1][i] != kq[0][1][i]), default=kq[0][0] + 40) - kq[0][0] for i in range(len(nhom))]
+
+
+def noi_nguoi(vet, so, cu_khung, rong=640):
+    """Gộp các vết thành người. Trả [(danh sách vết, độ chắc)], người có mặt lâu nhất đứng đầu."""
+    nguoi = []
+    for c in sorted({v.cu for v in vet}):
+        nhom = [n for n in _noi_trong_cu([v for v in vet if v.cu == c]) if sum(len(v.k) for v in n[0]) >= 8]; nhom.sort(key=lambda n: -sum(len(v.k) for v in n[0])); nhom = nhom[:7]
+        if not nhom: continue
+        gan, hon = _gan_cu([n[0] for n in nhom], nguoi, rong) if nguoi else ([-1] * len(nhom), [40.] * len(nhom))
+        for n, p, h in zip(nhom, gan, hon):
+            chac = min(n[1], float(np.clip(.5 + h / 24, .3, 1)) if nguoi and (p >= 0 or h < 12) else 1.)
+            if p < 0: nguoi.append(dict(cu={c: n[0]}, chac=chac))
+            else: nguoi[p]['cu'][c] = n[0]; nguoi[p]['chac'] = min(nguoi[p]['chac'], chac)
+    nhom = [([v for vs in p['cu'].values() for v in vs], p['chac']) for p in nguoi]; nhom = [n for n in nhom if sum(len(v.k) for v in n[0]) >= 12]
     nhom.sort(key=lambda n: -sum(len(v.k) * (np.median([k['hop'][3] - k['hop'][1] for k in v.k.values()])) ** .5 for v in n[0]))
     return [(sorted(n[0], key=lambda v: v.dau), round(n[1], 2)) for n in nhom[:so]]
 
@@ -772,8 +830,10 @@ def bat(video, thu_muc, **tuy):
     for n in os.listdir(ra):
         if n.endswith('.dongtac.json') and n.split('.')[0].isdigit(): os.remove(os.path.join(ra, n))       # kết quả lần chạy trước của chính bước này
     nguoi = []
-    for so, (vs, chac) in enumerate(noi_nguoi(vet, tuy['nguoi'], cu), 1):
-        i0, K, T, G, H, net, tt, trong = ghep_nguoi(vs, troi, co, tieu, cu, N); T, dau = do_tin(K, T, H, net, co[1], trong); xau, nua, _ = nhan_xet(T, dau, i0, tuy['tu']); n = len(K); g = lambda k: round((k + i0) / FPS + tuy['tu'], 3)
+    for so, (vs, chac) in enumerate(noi_nguoi(vet, tuy['nguoi'], cu, co[0]), 1):
+        i0, K, T, G, H, net, tt, trong = ghep_nguoi(vs, troi, co, tieu, cu, N); T, dau = do_tin(K, T, H, net, co[1], trong)
+        for d in tt: dau['lat'][max(0, d['tu'] - 4):d['tu'] + 4] = False      # đổi góc máy thì hướng người đổi là đúng
+        xau, nua, _ = nhan_xet(T, dau, i0, tuy['tu']); n = len(K); g = lambda k: round((k + i0) / FPS + tuy['tu'], 3)
         kh = [[None if t < .005 or np.isnan(p[0]) else [*np.round(p, 3).tolist(), round(float(t), 2)] for p, t in zip(a, b)] for a, b in zip(K, T)]
         cho = {k: (q['hop'][0] + q['hop'][2]) / 2 / co[0] for v in vs for k, q in v.k.items()}; dau_cu = lambda d: [cho[k] for k in range(i0 + d['tu'], i0 + d['den']) if k in cho][:10]      # lúc mới vào cú đứng ở đâu trên hình, 0 mép trái, 1 mép phải: để biết ai là ai
         thong = [dict(tu=g(d['tu']), den=g(d['den']), may=d['may'], ngua=d['ngua'], chac_dung=d['chac_dung'], ngang_hinh=round(float(np.median(dau_cu(d) or [.5])), 3)) for d in sorted(tt, key=lambda d: d['tu'])]; ty = lambda ds: round(sum(d['den'] - d['tu'] for d in ds) * FPS / n, 3)
