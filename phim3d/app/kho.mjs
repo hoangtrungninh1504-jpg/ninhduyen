@@ -447,7 +447,7 @@ export function loiNhac(v, { loi, thieu } = {}) {
 
 THÔNG SỐ BẮT BUỘC
 Mã việc: ${v.id}
-Tệp duy nhất được viết: ${tep}
+Tệp duy nhất được viết: ${tep}. Ghi và sửa bằng công cụ Write, Edit. Bash chỉ chạy được lệnh xem thử và lệnh đọc; ghi tệp bằng cat, sed hay python đều bị từ chối, mất công viết lại cả tệp
 Trong du_an chỉ mở thư mục của chính phim này (du_an/${duongViec(v.id).split('/')[0]}). Các thư mục khác là phim khác của người dùng: không đọc, không chép cảnh từ đó; công thức đã đủ trong app/
 Xem thử cả phim, mỗi cú ba ảnh ghép chung: node app/xem_thu.mjs ${v.id} dai
 Soi kỹ thêm tới 6 giây trong cùng một lần: node app/xem_thu.mjs ${v.id} dai 4.5 12.8 (bỏ chữ dai nếu chỉ cần soi các giây đó)
