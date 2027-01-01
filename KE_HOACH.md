@@ -74,6 +74,7 @@ Cập nhật 01/01/2027. Trạng thái: **Xong** (đã ở nhánh chính, đạt
 | Lên, xuống xe hết nhảy cóc, xe đỗ hết nháy; trẻ lái xe đạp vừa tầm; ba sừng; lộn xong đứng lại | claude/ntv-may-moc | Đã gộp ở máy ghép cho bản sau, chờ kiểm. Thêm bcf187b: hết nhắc nhầm đâm nhau khi lên xuống xe, tàu hỏa có bậc lên | len_xe, xe_tre_em, con_vat; xem hình |
 | Màu xe theo lời kể (xe buýt xanh ra cam); nhắc phim dở ở trang chính | claude/ntv-soi-loi | Đang làm | Xem hình trước, sau; bài kiểm |
 | Người dùng kể "hổ và gấu đuổi theo 3 chiếc xe" mà phim bỏ gấu, chỉ có một xe, app báo "chưa có" (lỗi người dùng gặp trên 68d4e7d) | claude/ntv-soi-loi | Đang làm, CHẶN bản sau lên nhánh chính | Kể lại đúng câu đó: đủ hổ, gấu, ba xe; không báo nhầm; có bài kiểm |
+| Người dùng không tìm thấy chỗ chọn nhân vật, bối cảnh, âm thanh từ kho ở trang Làm phim | claude/ntv-cover-giao-dien | Đang làm, hạn 07:30 UTC, CHẶN bản sau lên nhánh chính | Nhìn vào trang thấy ngay chỗ chọn; gộp giữ cả phần nhắc phim dở efe9c6f; có bài kiểm, xem hình |
 | Vạt váy Bé Na chĩa nhọn | claude/ntv-nguoi | Đang làm | Xem hình trước, sau; bài kiểm |
 | Thú mặc váy: mặc lại váy kín, ảnh Kho khớp phim | claude/ntv-may-moc | Đã gộp ở máy ghép cho bản sau, chờ kiểm | vay_thu.test.mjs, xem hình |
 | Chim vỗ cánh, bốn con vẫy đuôi, bốn con thu mình | claude/ntv-may-moc | Đã gộp ở máy ghép cho bản sau, chờ kiểm | |
