@@ -4,12 +4,13 @@ Mục "Cover video" mổ một video mẫu thành số liệu, rồi dựng phim
 
 ## 1. Công cụ đã chọn
 
-Tải riêng một lần trong Cài đặt, khoảng 796 MB, chia ba phần, thêm phần tách giọng 59 MB để tắt sẵn, thiếu phần nào thì chỉ mất phần đó. Tất cả chạy bằng bộ xử lý, nên card NVIDIA, AMD, Intel hay không có card đều như nhau. Đổi lại, máy có card mạnh cũng không nhanh hơn.
+Tải riêng một lần trong Cài đặt, khoảng 892 MB, chia bốn phần, thêm phần tách giọng 59 MB để tắt sẵn, thiếu phần nào thì chỉ mất phần đó. Tất cả chạy bằng bộ xử lý, nên card NVIDIA, AMD, Intel hay không có card đều như nhau. Đổi lại, máy có card mạnh cũng không nhanh hơn.
 
 | Phần | Công cụ | Giấy phép | Tải | Đo thật |
 |---|---|---|---|---|
 | Chung | sherpa-onnx 2.0.4 (chạy cả nghe, tách, đọc) | Apache-2.0 | 17 đến 21 MB | |
 | Nghe lời | Whisper large-v3-turbo bản int8, cắt câu bằng Silero VAD | MIT, MIT | 564 MB | 14,4 giây tiếng mất 4,4 giây |
+| Nghe rõ hơn, thêm cho phần nghe lời | VietASR Zipformer bản 2025-04-20 cho tiếng Việt; Spleeter 2 stems lọc nhạc trước khi nghe | Apache-2.0; MIT (xem lưu ý) | 60 và 35 MB | 10 giây tiếng mất khoảng 0,2 giây và 0,6 giây |
 | Tách giọng khỏi nhạc | UVR-MDX-NET Inst HQ 4 | MIT, phải ghi công UVR (xem lưu ý) | 59 MB | 14,4 giây tiếng mất 7,4 giây |
 | Đọc 31 thứ tiếng, có tiếng Việt | Supertonic 3 bản int8, 10 giọng | mã MIT, mô hình OpenRAIL-M | 129 MB | 3,8 giây tiếng mất 1,1 giây |
 | Bắt thân, tay, mặt | LiteRT 2.5.1 chạy bốn mô hình của Google (tìm người, thân, tay, mặt) | Apache-2.0 | 20 MB và 65 MB | 1,5 giây video mất 10,7 giây |
@@ -18,9 +19,24 @@ Tải riêng một lần trong Cài đặt, khoảng 796 MB, chia ba phần, th�
 
 Không cần tải thêm gì cho: chỗ cắt, cỡ và chuyển động máy, tông màu, âm lượng, nhịp nhạc. Phần đó là mã riêng bằng numpy, scipy đã có trong bộ dựng hình. Chữ trên màn hình do Claude đọc từ ảnh.
 
+### Nghe lời: trước và sau khi thêm phần Nghe rõ hơn
+Đo ngày 1/1/2027 bằng giọng người thật của bộ FLEURS (Google, CC BY 4.0): 18 đoạn chừng 25 tới 42 giây, mỗi đoạn 4 câu, tiếng Việt 6 đoạn, sáu tiếng Anh, Tây Ban Nha, Pháp, Trung, Nhật, Hàn mỗi tiếng 2 đoạn. Trộn với nhạc app tự soạn ở bốn mức, thành 72 bài. Nghe thẳng tiếng của video, không có UVR, như mặc định. Số là phần trăm phải sửa, tính theo từ; Trung, Nhật, Hàn theo chữ, phồn thể coi như giản thể.
+
+| | Không nhạc | Nhạc nhỏ | Nhạc gần bằng giọng | Nhạc to hơn giọng | Chung | Câu bị sót |
+|---|---|---|---|---|---|---|
+| Tất cả, trước | 9,2% | 10,2% | 15,0% | 45,6% | 20,0% | 27/288 |
+| Tất cả, sau | 5,9% | 7,3% | 9,9% | 15,6% | 9,7% | 1/288 |
+| Tiếng Việt, trước | 12,8% | 14,0% | 20,7% | 65,7% | 28,3% | 16/96 |
+| Tiếng Việt, sau | 4,9% | 6,8% | 8,8% | 15,8% | 9,1% | 0/96 |
+
+Nửa số đoạn để riêng, không dùng khi chỉnh: tiếng Việt 35,0% còn 12,7%; sáu tiếng kia 16,7% còn 11,4% (lỗi lặp câu tiếng Nhật, Trung được vá sau khi xem nửa này). Có UVR: 24 bài, 13,5% còn 7,8%.
+Đổi lại: bài 36 giây tiếng Việt mất 18 giây thay vì 14; bộ nhớ không tăng. Chưa đo với nhạc có người hát, phim ảnh thật, giọng vùng miền.
+
 ### Lưu ý về giấy phép
 - **Supertonic 3** cho dùng để kiếm tiền, nhưng kèm điều cấm: không giả giọng người khác khi họ chưa đồng ý, không lừa dối, và khi đăng phải nói rõ tiếng là do máy tạo. App nhắc điều này cạnh chỗ chọn giọng.
-- **UVR**: README của dự án cho ứng dụng khác dùng mã và mô hình nếu ghi công theo MIT. Bản thân tệp mô hình HQ 4 không có tờ giấy phép riêng, dữ liệu dạy nó cũng không được công bố. Đây là chỗ yếu nhất trong danh sách. Vì vậy phần này để tắt sẵn (`chon_them` trong `PHAN`): người dùng đọc một câu giải thích rồi tự bấm tải. Không có nó thì nghe thẳng tiếng của video, cover vẫn chạy trọn, chỉ không dùng lại được nhạc gốc.
+- **VietASR**: trang của tác giả (`zzasdf/viet_iter3_pseudo_label`) ghi Apache-2.0. Đừng đổi sang `sherpa-onnx-zipformer-vi-30M`: bản đó lấy từ mô hình CC BY-NC-ND, cấm kinh doanh, dù vài trang khác ghi nhầm.
+- **Spleeter**: bài báo của Deezer ghi mã và mô hình đều MIT; một câu hỏi về giấy phép riêng của mô hình trên GitHub (issue 898) được bên thứ ba ghi là chưa ai trả lời.
+- **UVR**: README của dự án cho ứng dụng khác dùng mã và mô hình nếu ghi công theo MIT. Bản thân tệp mô hình HQ 4 không có tờ giấy phép riêng, dữ liệu dạy nó cũng không được công bố. Đây là chỗ yếu nhất trong danh sách. Vì vậy phần này để tắt sẵn (`chon_them` trong `PHAN`): người dùng đọc một câu giải thích rồi tự bấm tải. Không có nó thì phần nghe tự lọc nhạc bằng Spleeter trong bộ nhớ, cover vẫn chạy trọn, chỉ không dùng lại được nhạc gốc.
 - Giấy phép công cụ cho phép kiếm tiền từ video làm ra **không** cho quyền với nhạc, lời, hình của video mẫu.
 
 ## 2. Đã thử hoặc xem mà không chọn
@@ -28,7 +44,7 @@ Không cần tải thêm gì cho: chỗ cắt, cỡ và chuyển động máy, t
 | Công cụ | Vì sao không |
 |---|---|
 | Gói `mediapipe` | Từ 0.10.35 trở lên, mỗi lần mở mô hình là gọi mạng gửi thống kê về Google. Theo dõi bằng strace: 0.10.35 và 1.5.0 đều mở 4 kết nối, 0.10.32 không mở kết nối nào. App đã hứa không gửi gì đi, nên dùng thẳng các mô hình đó qua LiteRT; đo lại bằng strace: không mở kết nối nào |
-| Spleeter | Nhẹ và nhanh gấp mười, nhưng tách kém hẳn trên cùng một đoạn: giọng đạt 4,4 dB, UVR đạt 19,2 dB; nhạc UVR đạt 23,7 dB |
+| Spleeter để lấy nhạc dùng lại | Giọng sạch 16 tới 18 dB, UVR 22 tới 25 dB, nên chỉ dùng để nghe lời. Số 4,4 dB ghi trước đây có thể do lỗi: qua sherpa-onnx 2.0.4, 10 ms cuối khúc phun tiếng nổ to gấp nghìn lần, phải đệm hai đầu rồi cắt (`_tach_nghe`) |
 | Demucs, beat_this | Cần PyTorch, thêm hàng trăm MB tới vài GB |
 | madmom | Mô hình chỉ cho dùng phi thương mại (CC BY-NC-SA) |
 | librosa | ISC, tốt, nhưng kéo theo numba và scikit-learn chỉ để bắt nhịp |
@@ -107,4 +123,4 @@ Mười mục, mục nào không đo được thì bỏ khỏi điểm và ghi r
 - Tiếng động lẫn trong phần nhạc sau khi tách, không tách riêng được.
 - Bắt nhịp dùng cho nhạc có trống rõ; nhạc tự do thì báo không rõ.
 - Hai người nói sát nhau được tách nhờ cao độ giọng khác hẳn và có khoảng lặng chừng 0,4 giây. Sát hơn, hoặc hai giọng cao gần bằng nhau, thì có thể dính thành một câu; người dùng sửa trên trang.
-- Nhánh `claude/ntv-cover-tieng` có bộ nghe khác (`nguon/cover_tieng.py`, nhận thêm tiếng động). Chưa ghép vì cần tải thêm bộ mô hình riêng và chưa đo so với bộ đang dùng.
+- `nguon/cover_tieng.py` là bộ mổ tiếng riêng, nhận thêm tiếng động và người nói (COVER_TIENG.md). Cover chưa gọi tới; phần nghe lời hơn rõ đã đưa sang `app/cover_ai.py`.
