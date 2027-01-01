@@ -874,7 +874,10 @@ class Phim(_AmThanh, mq.MayQuay, hieu_ung.CuaPhim, thoi_tiet.CuaPhim):
         if s._tt_troi:
             thoi_tiet.troi_u_am(s)
             if not __import__("thu").BO_LONG: thoi_tiet.dung_blender(s)      # máy vẽ nhanh tự vẽ hạt
-        s._xong = True; s.khop_loi(); s._truoc_khi_chay()      # chốt tốc độ, dốc nhảy trước, để máy quay theo đúng xe
+        s._xong = True; s.khop_loi(); s._truoc_khi_chay()
+        for n in s.nv:
+            if isinstance(getattr(n, 'ke', None), list) and n.ke: n._cho, n._kq = (None,), None      # xe đã chốt đường chạy: tìm lại lối đi tránh xe
+        # chốt tốc độ, dốc nhảy trước, để máy quay theo đúng xe
         if not s.may: s.dao_dien() if s.nv else s.may_dung(s.ven_duong(10, 2, 2), s.ven_duong(40, 0, 1))
         if s.ct or s._tk: s._chuan_ke()
         for g in s._ghi_may: g()
@@ -882,6 +885,8 @@ class Phim(_AmThanh, mq.MayQuay, hieu_ung.CuaPhim, thoi_tiet.CuaPhim):
         if s.ct or s._tk: s.ghi_ke = s._lap_ke()
         for n in s.nv: n._chay(s.giay+s._dau_duoi/KHUNG_GIAY)
         s.kho_tn.don_cho(); s._sau_khi_chay()
+        for n in s.nv:
+            if getattr(n, 'ke', None): n._soi_chung()
         for x in getattr(s, '_do_roi', ()): import do_roi; do_roi.tung(s, *x)
         if s._khung_vua: s._ngam_khung()
         sc = bpy.context.scene; sc.frame_start, sc.frame_end = 1, s.so_khung
