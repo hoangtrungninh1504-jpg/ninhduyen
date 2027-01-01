@@ -239,7 +239,7 @@ test('cài đặt: mọi bước không có phần trăm đều nói thường m
 test('tắt app giữa lúc tạo thư mục riêng: lần cài sau làm lại bước đó, không kẹt vì thiếu pip', { skip: WIN }, async () => {
   const d = path.join(GOC, 'cài dở'), mt = path.join(d, 'mt'), sh = (f, x) => { mkdirSync(path.dirname(f), { recursive: true }); writeFileSync(f, `#!/bin/sh\n${x}\n`); chmodSync(f, 0o755); };
   sh(path.join(mt, 'bin', 'python'), 'case "$*" in *pip*) echo "No module named pip" >&2; exit 1;; esac; exit 0'); // đúng bản 3.13 nhưng chưa có pip
-  sh(path.join(d, 'bin', 'python3.13'), `case "$*" in *venv*) echo "$*" > "${d}/da_tao"; exit 1;; esac; echo PY 3 13 1`);
+  sh(path.join(d, 'bin', 'python3.13'), `case "$*" in *"-m venv"*) echo "$*" > "${d}/da_tao"; exit 1;; esac; echo PY 3 13 1`);
   mkdirSync(path.join(mt, 'lib', 'python3.13', 'site-packages', 'pip'), { recursive: true });
   const env = { ...process.env, NTV_MOI_TRUONG: mt, PATH: `${path.join(d, 'bin')}:${process.env.PATH}` }; delete env.NTV_PYTHON;
   const r = await hoi(process.execPath, ['--input-type=module', '-e', `const { caiDat } = await import(${JSON.stringify(new URL('../moi_truong.mjs', import.meta.url).href)}); await caiDat(() => {}, () => {}).catch((e) => console.log(e.message));`], { env, hanGiay: 60 });
