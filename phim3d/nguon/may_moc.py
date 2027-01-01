@@ -1112,7 +1112,7 @@ class Do:
     # ---- rau củ, thiên nhiên, đồ dùng hay gặp trong truyện
     @staticmethod
     def ca_rot(B, m1, m2):
-        bd = [(.0, ZD-.03), (.045, ZD+.0), (.10, ZD+.14), (.165, ZD+.36), (.205, ZD+.55), (.19, ZD+.64), (.10, ZD+.675), (.0, ZD+.67)]; g = xoay_tron(muot_bd(bd, 4), 40, dz=.03); B.uon_van(g, vl_dinh(.45, .2), m1, [dam(m1, .78)]*5, [lambda p, z=z, a=a: .0045-abs(p[:, 2]-ZD-z-.01*np.sin(3*np.arctan2(p[:, 1], p[:, 0])))-9.*(np.cos(np.arctan2(p[:, 1], p[:, 0])-a) < .55) for z, a in ((.10, -1.2), (.17, -2.1), (.24, -.6), (.44, .4), (.50, 2.4))])
+        bd = [(.0, ZD-.03), (.045, ZD+.0), (.10, ZD+.14), (.165, ZD+.36), (.205, ZD+.55), (.19, ZD+.64), (.10, ZD+.675), (.0, ZD+.67)]; g = xoay_tron(muot_bd(bd, 4), 40, dz=.03); B.uon(g, vl(m1, .45, phu=.2)); [B.uon(dat(ong_dan([(r_*sin(t), -r_*cos(t), 0) for t in np.linspace(a-.35, a+.35, 5)], [.001, .006, .007, .006, .001], 8), (0, 0, ZD+z)), vl(dam(m1, .72), .5), False) for z, a, r_ in ((.10, .5, .083), (.19, -.4, .113), (.27, .8, .137), (.41, -1.1, .178), (.37, 1.5, .168))]
         for i in range(9): a = 2*pi*i/9; B.uon(dat(la(.30-.05*(i % 2), .045, .014, .35), (.02*cos(a), .02*sin(a), ZD+.65), Rz(a+pi/2)@Rx(-.30-.35*(i % 2))), vl(dam(m2, 1-.15*(i % 2)), .5), False)
         return dict(tren=ZD+.68, vai=(.145, ZD+.33), mat=ZD+.505, R=.064, nhan=(ZD+.24, .18, .11), sau=(ZD+.42, .26, .28), chan=.062, ngam=.16)
     @staticmethod
@@ -1121,7 +1121,7 @@ class Do:
         return dict(tren=ZD+.72, vai=(.125, ZD+.32), mat=ZD+.49, R=.062, nhan=(ZD+.24, .2, .11), sau=(ZD+.40, .24, .26), chan=.062, ngam=.10)
     @staticmethod
     def bap_ngo(B, m1, m2):
-        n = 78; bd = muot_bd([(.0, ZD), (.10, ZD+.01), (.175, ZD+.12), (.195, ZD+.34), (.175, ZD+.56), (.11, ZD+.70), (.0, ZD+.745)], 7); g = xoay_tron(bd, n, dz=.014); v = g[0]; a = np.arctan2(v[:, 1], v[:, 0]); h = np.abs(np.sin(a*13/2+pi/4))**.5*np.abs(np.sin((v[:, 2]-ZD)*pi/.052))**.5; mat_ = (v[:, 1] < -.05)*(abs(v[:, 0]) < .15)*(v[:, 2] > ZD+.36)*(v[:, 2] < ZD+.62); h = np.where(mat_, .8, h); rr = np.hypot(v[:, 0], v[:, 1]); k = 1+np.where(rr > .03, .012*h/np.maximum(rr, .03), 0); C = pha(tron_mau(len(v), dam(m1, .62)), m1, buoc(.15, .65, h)); B.uon((v*np.c_[k, k, np.ones(len(v))], g[1]), vl_dinh(.25, .6), True, np.c_[C, np.ones(len(v))])
+        n = 72; bd = muot_bd([(.0, ZD), (.10, ZD+.01), (.175, ZD+.12), (.195, ZD+.34), (.175, ZD+.56), (.11, ZD+.70), (.0, ZD+.745)], 7); g = xoay_tron(bd, n, dz=.014); v = g[0]; a = np.arctan2(v[:, 1], v[:, 0]); h = np.abs(np.sin(a*13/2+pi/4))**.5*np.abs(np.sin((v[:, 2]-ZD)*pi/.052))**.5; mat_ = (v[:, 1] < -.05)*(abs(v[:, 0]) < .15)*(v[:, 2] > ZD+.36)*(v[:, 2] < ZD+.62); h = np.where(mat_, .8, h); rr = np.hypot(v[:, 0], v[:, 1]); k = 1+np.where(rr > .03, .012*h/np.maximum(rr, .03), 0); C = pha(tron_mau(len(v), dam(m1, .62)), m1, buoc(.15, .65, h)); B.uon((v*np.c_[k, k, np.ones(len(v))], g[1]), vl_dinh(.25, .6), True, np.c_[C, np.ones(len(v))])
         for i, (a, L) in enumerate(((.15, .46), (1.15, .42), (2.0, .44), (3.0, .46), (-.75, .34), (-2.4, .34))): B.uon(dat(la(L, .125, .016, .10), (.135*cos(a), .135*sin(a), ZD-.005), Rz(a+pi/2)@Rx(.17)), vl(dam(m2, 1-.1*(i % 2)), .55), False)
         return dict(tren=ZD+.745, vai=(.185, ZD+.28), mat=ZD+.50, R=.064, nhan=(ZD+.20, .2, .11), sau=(ZD+.45, .24, .26), chan=.085)
     @staticmethod
