@@ -96,7 +96,21 @@ def hat():
             for lech in (0, 80, -60, 1200, -1200):
                 ph = 2*np.pi*f*2**(lech/1200)*n+.0012*f*np.sin(2*np.pi*5.4*n); d = H.do_cao_do(sum(q*np.sin((i+1)*ph) for i, q in enumerate(ho)), [(0, 1., f, .1)])[0][1]; assert abs(d-lech) < 10, f'đo cao độ sai: {f} Hz, lệch thật {lech}, đo ra {d:.0f}'
     b = H.soan_bai('mua_roi'); assert b['not'][-1][2] == 0 and b == H.soan_bai('mua_roi') and all(abs(x[0]+x[1]) <= y[0]+1e-6 for x, y in zip(b['not'], b['not'][1:]))
+    # bài phải vừa số giây đã hẹn; thừa câu thì bỏ câu cuối chứ không hát nhanh tới mức nghe không ra
+    loi = ['Con cá vàng bơi lội', 'Trong hồ nước trong xanh', 'Chiếc đuôi dài mềm mại', 'Bơi vòng quanh vòng quanh']
+    for giay, so in ((8, 1), (12, 2), (15, 3), (22, 4), (40, 4)):
+        for h in range(4): q = H.soan_bai(loi, hat=h, nhip=106, giay=giay); assert len({n[4] for n in q['not']}) >= so and len(q['bo'])+len({n[4] for n in q['not']}) == 4 and q['het']*60/q['nhip'] <= giay and 80 <= q['nhip'] <= H.NHANH_NHAT, (giay, q['nhip'], q['bo'])
+    for h in range(12): c = [n[2] for n in H.soan_bai(loi, hat=h)['not']]; assert len(set(c)) >= 4 and max(c)-min(c) >= 7 and not any(x == y == z == w for x, y, z, w in zip(c, c[1:], c[2:], c[3:])), f'giai điệu đều đều: {c}'
+    assert H.kieu_hop('Chim nhỏ bay qua') == 'vui' and H.kieu_hop('nho me yeu') == 'em'; q = H.soan_bai('Nắng lên rồi dậy thôi', nhip=106, giay=5); assert q['nhip'] <= 138 and q['not'][0][0] == 0
+    for k, n in (('vui', 3), ('em', 2), ('ru', 1)): q = H.soan_bai(loi[:n], nhip=H.KIEU_DEM[k][0], nhanh_nhat=H.KIEU_DEM[k][1], giay=15); assert not q['bo'], f'lời nhắc hứa {n} câu kiểu {k} cho 15 giây mà hát không kịp'
+    assert [H.kieu_hop(x) for x in ('Ngủ ngon nhé bé ơi', 'Nhớ mẹ yêu thương', 'Cùng nhảy múa nào', 'Con gà trống')] == ['ru', 'em', 'soi_dong', 'vui']
+    for k in H.KIEU_DEM: be = H.nhac_dem(H.soan_bai(loi[:2], phach=3 if k == 'ru' else 4), 62, k); x = sum(be.values()); assert np.isfinite(x).all() and A.do_to(x) > -45, k
     import giong_noi as G
+    gh = lambda **v: G.giong_hop({'gia_tri': v}, 'x')['ten']; assert [gh(tuoi=6, gioi='nu'), gh(tuoi=27, gioi='nu'), gh(tuoi=30), gh(tuoi=78), gh(tuoi=74, gioi='nu')] == ['Em bé', 'Cô gái', 'Chàng trai', 'Ông già', 'Bà già'], 'giọng không hợp tuổi, giới'
+    assert G.giong_hop({'ten': 'Chị Mai', 'tuoi': 30, 'ao': 'ao_dai'}, 'x')['ten'] == 'Cô gái' and G.giong_hop({'ten': 'Bà Tư', 'tuoi': 70}, 'x')['ten'] == 'Bà già' and G.giong_hop({'ten': 'X', 'tuoi': 30, 'gioi': 'nữ'}, 'x')['ten'] == 'Cô gái' and G.giong_hop({'ten': 'Mẹ', 'tuoi': 32, 'toc': 'dai_thang'}, 'x')['ten'] == 'Cô gái' and G.giong_hop({'ten': 'Chú Nam', 'tuoi': 30}, 'x')['ten'] == 'Chàng trai'
+    cv = lambda ten, loai='hai_chan', **v: G.giong_hop({'loai': loai, 'ten': ten, 'gia_tri': {'giong': 'tu_dong', **v}}, ten)['f0']
+    nho, to = [cv(x) for x in ('Mèo Mướp', 'Thỏ Bông', 'Sóc Nâu', 'Chim Sẻ Nâu', 'Chuột Nhắt Anh Hùng', 'Gà Con Chiếp Chiếp')], [cv(x) for x in ('Hổ Lửa', 'Gấu Nâu Bự', 'Voi Xám', 'Hà Mã Bụng Bự', 'Trâu Đồng Làng', 'Cá Voi Bự')]; assert min(nho) > 250 and max(to) < 150, (nho, to)
+    assert cv('Voi Con') > cv('Voi Xám')*1.5 and cv('Chuột Túi Mẹ Bế Con') < 260 and cv('Gấu Trúc Non') > 280 and cv('Hổ Lửa') != cv('Hổ Rừng') and cv('Mimi', dau_rieng='ho') < 150 and G.giong_hop({'loai': 'bon_chan', 'ten': 'Mèo', 'gia_tri': {'giong': 'khong_lo'}})['f0'] == 92, 'giọng con vật ngược dáng'
     if not G.co_giong(): print('BỎ QUA phần tự hát: máy chưa có bộ giọng (NTV_GIONG)'); return
     import tempfile; goc, tam = tempfile.mkdtemp, []; tempfile.mkdtemp = lambda *a, **k: tam.append(goc(*a, **k)) or tam[-1]
     w = ['cùng', 'học', 'bài', 'chăm', 'ngoan']; T = H._goc_tieng([w])[0]; dai = [len(x)/G.HZ_GOC for x in T]; assert len(T) == 5 and min(dai) > .15 and .25 < np.median(dai) < .9, f'Piper đọc chậm không như mong đợi: {dai}'      # kéo giãn nhiều là lời lại khó nghe, xem cham_loi_hat.py

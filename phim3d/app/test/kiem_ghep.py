@@ -54,6 +54,18 @@ if phan == 'chung':
     c = p.dien_vien('Hổ Lửa', s=98); p.tuong_tac('go_cua', 1, c); lanh(c)
     h = p.hat(nhom[0], 1, bai='Nắng lên rồi, ta cùng hát nhé')
     if not h > 2: loi.append('hát xong quá sớm')
+    if not (p._gio_hat and 1 <= p._gio_hat[0][2][0][0] < 5): loi.append('không báo giờ bắt đầu có giọng hát')
+    xe = p.them('lam_lam', s=100, toc_do=0); h = p.hat([*nhom, xe], 1, bai='Nắng lên rồi dậy thôi / Mình cùng hát vang lời'); p.nhay('nhay_vui', nhom, t=1, den=h, nhac=h)
+    if not (h <= p.giay and h.cau and xe.loi.get(xe.mat.name) and all(len(n.nut_dt) for n in nhom) and h.nhip['bpm'] > 60): loi.append('cả nhóm hát mà có người không mở miệng, hoặc quá giờ')
+    import phim as PH      # phim nhiều đoạn: đoạn sau hát thì nhạc mở từ đoạn trước phải im
+    im = lambda **k: dict(giay=6, tao={}, mon={}, ten={}, lop=[], **k); kg = PH.gop_ke_hoach([(0, 72, {**im(), 'lop': [dict(kieu='nhac', ten='nhac_vui', t=0., den=3., mo=True, to=1.)]}), (72, 144, im(hat=[[1., 5.]]))])
+    xg = PH.tron_lop(kg, ['.'], lambda l, o, e: loi.append(f'{o}: {e}')); muc = lambda a_, b_: float(np.abs(xg[int(a_*48000):int(b_*48000)]).max())
+    if not (kg['hat'] == [[4., 8.]] and muc(1, 3) > .05 and muc(4.1, 7.9) < 1e-3): loi.append(f"đang hát mà nhạc nền đoạn trước vẫn kêu: {kg['hat']}, {muc(4.1, 7.9):.3f}")
+    import contextlib, io      # cách gọi cũ vẫn phải chạy, chỉ cảnh báo
+    for ten, f, can in (('hát không có lời', lambda: p.hat(nhom[0], 1), 'không có lời'), ('hát lúc gần hết phim', lambda: p.hat(nhom[0], 7, bai='a b c'), 'ít nhất 3 giây'), ('hát sau khi hết phim', lambda: p.hat(nhom[0], 9), 'ít nhất 3 giây')):
+        with contextlib.redirect_stdout(io.StringIO()) as r1, contextlib.redirect_stderr(io.StringIO()) as r2: f()
+        if can not in r1.getvalue()+r2.getvalue(): loi.append(f'{ten}: không cảnh báo')
+    sai('kiểu nhạc lạ', lambda: p.hat(nhom[0], 1, bai='a b c', kieu='rock'), 'kiểu nhạc')
     sai('thú bốn chân bắt tay', lambda: p.tuong_tac('bat_tay', 1, a, p.dien_vien('Ngựa Nâu', s=85)), 'không có đủ hai tay'); sai('điệu lạ', lambda: p.nhay('dieu_la', nhom), 'điệu'); p.hoan_tat()
 if phan == 'tep':
     G_ = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'cover_dong_tac', 'mau_that')

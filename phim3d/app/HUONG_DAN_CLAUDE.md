@@ -114,6 +114,7 @@ Không dùng nhân vật, câu cửa miệng, thương hiệu của phim, game, 
 - Không ai nói chồng. Giọng đọc BẬT thì câu thật dài hơn vài phần mười giây và app trả về giây xong thật: chừa ít nhất 0,3 giây tới câu sau và chỗ cắt máy, xếp câu sau bằng `max(6.4, xong+.4)`. App đọc nhanh hơn để kịp thì có `CẢNH BÁO`: bớt chữ hoặc lùi câu sau.
 - Viết số thành chữ. Câu cuối xong trước khi hết phim 0,8 giây.
 - Tệp giọng người dùng thu: `nv.noi_theo_tieng(t, 'giong_1.wav')`, thay cho `noi`.
+- **Hát** (người, thú, xe, hay cả nhóm): `xong = p.hat(nv, t, bai='câu một / câu hai', den=None, kieu=None)`, có giai điệu, nhạc đệm, miệng khớp. Nhóm thì đưa danh sách. `kieu`: `vui em ru soi_dong`. Mỗi câu 5 đến 7 chữ, khoảng 4 giây; thêm 3 giây dạo đầu và kết. `noi` không hát được.
 
 ## 5. Pha hành động và hiệu ứng
 **Phim từ 6 giây phải có pha hành động và hiệu ứng**, chỉ xe chạy đều và nói chuyện thì rất nhạt. Bụi, khói, vệt bánh, rung máy khi phanh, nhòe, chớp nắng, lá hay tuyết bay theo nơi chốn, biểu tượng khi đổi nét mặt: app tự thêm, nhiều ít theo mức người dùng chọn.
@@ -228,7 +229,7 @@ Lời nhắc ghi giọng đọc và tiếng tự động đang bật hay tắt.
 | Con vật | `ho_gam gau_gam meo_keu cho_sua bo_keu vit_keu ga_gay ech_keu chuot_chit voi_keu chim_hot` |
 | Lạ | `robot_noi dia_bay tia_nang_luong lua_chay` |
 | Nền | `rung_chim suoi mua mua_giong gio pho_xa dem_de bien le_hoi cho_dong nong_trai hang_dong trong_xe san_van_dong` |
-| Nhạc | `nhac_vui nhac_ruot_duoi nhac_hoi_hop nhac_diu_dang nhac_buon nhac_chien_thang nhac_bi_an nhac_le_hoi nhac_hai_huoc nhac_phieu_luu nhac_hu_ngu` |
+| Nhạc | `nhac_vui nhac_ruot_duoi nhac_hoi_hop nhac_diu_dang nhac_buon nhac_chien_thang nhac_bi_an nhac_le_hoi nhac_hai_huoc nhac_phieu_luu nhac_hu_ngu`; đầy đặn hơn, hợp phim trẻ em: `nhac_nhi_mo_man nhac_nhi_chu_de nhac_nhi_duoi nhac_nhi_ron_ren nhac_nhi_buon nhac_nhi_mung` |
 
 | Người dùng xin | Viết |
 |---|---|

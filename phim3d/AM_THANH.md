@@ -68,3 +68,11 @@ Tách giọng không cho thêm quyền gì với bài hát. Spleeter cũng nhắ
 - `phim([{'kieu': 'mo_man', 'den': 21.4}, {'kieu': 'duoi', 'den': 58, 'nhan': [43.2], 'nghi': [[50, 52]]}, ...])` cho ra bản nhạc -16 LUFS, mỗi chặng kết đúng giây đã hẹn. `nhan`: cú nhấn trùng hình. `nghi`: im hẳn.
 - Trong kho nhạc của app là sáu lựa chọn `nhi_*` của trường Không khí (`nhac_nhi_mung`...), dùng được mọi lựa chọn khác như các bản cũ.
 - Nhạc cụ là mẫu thu thật của bộ Fluid (R3) GM, tác giả Frank Wen, giấy phép MIT: được đóng gói, sửa và dùng kiếm tiền, phải kèm `nguon/mau_nhac_giay_phep.txt`. `nguon/mau_nhac.bin` nặng 3,8 MB, đã cắt ngắn và nén. Huýt sáo, đệm điện tử và một phần trầm, trống tổng hợp bằng toán. Bản riêng cho một phim: xem `nhac_mau/dom_dom.py`.
+
+## Nhân vật hát trong phim (`nguon/hat_phim.py`, `nguon/hat.py`)
+
+- `xong = p.hat(nv hoặc [a, b, c], t, bai='câu một / câu hai', den=None, kieu=None)`: app soạn giai điệu theo dấu thanh của lời, hát bằng giọng của từng người (Piper đọc rồi uốn lên nốt), nhạc đệm bằng nhạc cụ của `nhac_phim.py`, miệng khớp từng chữ, lời lên phụ đề. Người, thú, xe đều hát được. `xong.cau`, `xong.nhip` để cắt cú và nhảy theo.
+- Bài tự co cho vừa thời gian: bớt dạo đầu, nhanh hơn trong mức của từng kiểu, rồi mới bỏ câu cuối và báo. `kieu`: `vui`, `em`, `ru`, `soi_dong`.
+- Đang hát thì `p.nhac` im, tiếng nền và tiếng động lùi (`HAT_LUI` trong `phim.py`). Chưa có bộ giọng thì nhạc đệm vẫn chạy, mộc cầm đánh thay giai điệu.
+- Lời kể có "hát" (`coHat` trong `app/kho.mjs`) thì lời nhắc gửi Claude có mục HÁT; cảnh viết xong mà không có `p.hat` thì app nhờ Claude đổi đúng một lần.
+- Đo độ rõ lời: `app/test/cham_loi_hat.py`.

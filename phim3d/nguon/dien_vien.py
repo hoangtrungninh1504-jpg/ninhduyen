@@ -885,7 +885,9 @@ def nhay(phim, dieu, ds, t=0., den=None, nhac=None, lech=0., cach=None):
     """Một hoặc nhiều diễn viên cùng nhảy một điệu. nhac: bài nhạc đang mở từ giây t thì bước rơi đúng nhịp, chỗ cao trào nhảy mạnh. lech: mỗi người trễ bao nhiêu nhịp. Trả về giây xong."""
     import nhay_mua as N
     if dieu not in N.DIEU: raise _loi(dieu, list(N.DIEU), 'điệu nhảy')
-    ds = list(ds) if isinstance(ds, (list, tuple)) else [ds]; t = _so(t, 'thời điểm'); den = phim.giay+.5 if den is None else _so(den, 'den'); nh = nhac if isinstance(nhac, dict) else _nhac_cua(phim, nhac) if nhac else None
+    ds = list(ds) if isinstance(ds, (list, tuple)) else [ds]; t = _so(t, 'thời điểm'); den = phim.giay+.5 if den is None else _so(den, 'den')
+    nhac = getattr(nhac, 'nhip', nhac)      # đưa thẳng kết quả của p.hat cũng được
+    nh = nhac if isinstance(nhac, dict) else _nhac_cua(phim, nhac) if nhac else None
     if nh is not None and nh.get('tin', 1) < .25: phim._nhac_loi(f"không nghe rõ nhịp của '{nhac}' nên nhảy theo nhịp gần đúng")
     for i, x in enumerate(ds):
         x.cat.append((t, den))
@@ -897,29 +899,28 @@ def nhay(phim, dieu, ds, t=0., den=None, nhac=None, lech=0., cach=None):
     return den
 
 
-def hat(phim, x, t, tep=None, loi=None, bai=None, giong='be', to=1.):
-    """Hát: tep là tệp giọng hát hoặc bài hát (nhép theo tiếng), hoặc bai là lời tự soạn để app hát. Trả về (giây xong, tên tệp để nhảy theo)."""
-    import hat as H
-    t = _so(t, 'thời điểm')
-    if tep: f = _tim_tep(str(phim._mon[tep].get('tep') or tep+'.wav')) if tep in phim._mon else _tim_tep(tep); k = H.nhep(f, loi=loi)      # mã am_... trong Kho hoặc tên tệp
-    else:
-        f = os.path.join(os.getcwd(), f"hat_{x.ma}_{zlib.crc32(repr((bai, giong)).encode()):08x}.wav")
-        import giong_noi as G
-        try: k = H.tu_hat(bai or loi or 'nang_sang', giong=giong, ra=f)
-        except G.LoiGiong as e:      # máy chưa có bộ giọng: vẫn làm phim, người hát mấp máy theo lời
-            canh_bao(f'{x.ten} chưa hát ra tiếng được ({e}), chỉ nhép miệng'); b = H.soan_bai(bai or loi or 'nang_sang'); q = 60/b['nhip']; f = None; k = {'nut': {'ham': [(0, 0)]+[m for n in b['not'] for m in ((n[0]*q, 0.), ((n[0]+.3*n[1])*q, .7), ((n[0]+n[1])*q-.03, .1))]+[(b['so_nhip']*q, 0.)], 'tron': []}}
-    for nut, m in k['nut'].items():
-        if m: x._them_nut(nut, [(t+float(a), float(b)*(.85 if nut == 'ham' else 1)) for a, b in m])
-    het = t+max([m[-1][0] for m in k['nut'].values() if m], default=1.); x._kq = None; dau = next((float(q) for q, v in k['nut'].get('ham') or [] if v > .2), 0.); x.hat_.append((t if dau < 8 else t+dau-2.5, het))      # có micro trong tay thì đưa lên miệng suốt bài; dạo nhạc dài thì gần tới lúc có giọng mới đưa
-    if x.ghep and x.X.kieu == 'hai_chan' and 'tay_T' in x.X.chi and not any(l.t0 <= t+.5 and l.t1 >= t+1 for l in x.lenh) and not any(d['t'] < het and d['den'] > t for d in x._xep_di()):      # chưa có động tác gì thì đung đưa, đưa tay theo câu hát
-        nh = k.get('nhip') if isinstance(k.get('nhip'), dict) else None; giu = list(x.cat); so = len(x.lenh); nhay(phim, 'mua_mem', x, max(0., t-.05), het, nhac=nh); x.cat = giu
+def dang_hat(phim, x, t, het, nhip=None):
+    """Dáng người đang hát từ giây t tới het: micro đưa lên miệng; chưa có động tác gì thì đung đưa, đưa tay theo câu hát."""
+    x._kq = None; x.hat_.append((t, het)); nh = nhip if isinstance(nhip, dict) else None
+    if x.ghep and x.X.kieu == 'hai_chan' and 'tay_T' in x.X.chi and not any(l.t0 <= t+.5 and l.t1 >= t+1 for l in x.lenh) and not any(d['t'] < het and d['den'] > t for d in x._xep_di()):
+        giu = list(x.cat); so = len(x.lenh); nhay(phim, 'mua_mem', x, max(0., t-.05), het, nhac=nh); x.cat = giu
         for l in x.lenh[so:]: l.to = .5
         for _, b, loai in x.cam_do:      # chỉ micro mới đưa lên miệng; tay cầm đồ khác buông thấp bên hông, ô thì che trên đầu, tay kia múa
             if loai in ('mic', 'dan_ghita'): continue
             for l in x.lenh[so:]: l.dt = copy.copy(l.dt); l.dt.duong = {k_: v for k_, v in l.dt.duong.items() if not (k_.endswith('_'+b) and k_.split('_')[0] in ('tay', 'khuyu', 'long', 'gap', 'huong', 'vai', 'ngon'))}      # điệu đung đưa không kéo tay này
             x.lenh.append(_tay_cam(b, loai, max(0., t-.04), het))
-    if f: phim.tieng.append((max(0., t), f))
-    if tep and dau > 1.5: canh_bao(f'bài hát dạo nhạc, tới giây {t+dau:.1f} mới có giọng: cú cận mặt đang hát nên đặt từ lúc đó')
+
+
+def hat(phim, x, t, tep, loi=None, tieng=True):
+    """Hát nhép theo tệp giọng hát hoặc bài hát có sẵn. tieng=False: người khác trong nhóm đã phát tiếng rồi. Trả về (giây xong, tên tệp để nhảy theo). App tự hát thì xem hat_phim.py."""
+    import hat as H
+    t = _so(t, 'thời điểm'); f = _tim_tep(str(phim._mon[tep].get('tep') or tep+'.wav')) if tep in phim._mon else _tim_tep(tep); k = H.nhep(f, loi=loi)      # mã am_... trong Kho hoặc tên tệp
+    for nut, m in k['nut'].items():
+        if m: x._them_nut(nut, [(t+float(a), float(b)*(.85 if nut == 'ham' else 1)) for a, b in m])
+    het = t+max([m[-1][0] for m in k['nut'].values() if m], default=1.); dau = next((float(q) for q, v in k['nut'].get('ham') or [] if v > .2), 0.)
+    dang_hat(phim, x, t if dau < 8 else t+dau-2.5, het, k.get('nhip'))      # dạo nhạc dài thì gần tới lúc có giọng mới đưa micro lên
+    if tieng: phim.tieng.append((max(0., t), f))
+    if tieng and dau > 1.5: canh_bao(f'bài hát dạo nhạc, tới giây {t+dau:.1f} mới có giọng: cú cận mặt đang hát nên đặt từ lúc đó')
     return round(het, 3), f
 
 
