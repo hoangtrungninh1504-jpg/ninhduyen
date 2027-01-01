@@ -99,13 +99,15 @@ class Ghep:
 
     def _len(s, ma, col, goc):
         """Dựng Armature và gắn da, vật cứng."""
-        X = s.X; d = bpy.data.armatures.new(ma+'_xuong'); ox = s.ox = bpy.data.objects.new(ma+'_xuong', d); col.objects.link(ox); vl = bpy.context.view_layer; cu = vl.objects.active; vl.objects.active = ox; bpy.ops.object.mode_set(mode='EDIT')
+        X = s.X; d = bpy.data.armatures.new(ma+'_xuong'); ox = s.ox = bpy.data.objects.new(ma+'_xuong', d); col.objects.link(ox); vl = bpy.context.view_layer; cu = vl.objects.active; vl.objects.active = ox
+        with bpy.context.temp_override(active_object=ox, object=ox): bpy.ops.object.mode_set(mode='EDIT')
         for i in range(X.n):
             b = d.edit_bones.new(X.ten[i]); b.head, b.tail = X.D[i], X.C[i]
             if X.cha[i] >= 0: b.parent = d.edit_bones[X.cha[i]]
         ten = {}
         for i, b in enumerate(list(d.edit_bones)): ten[X.ten[i]] = b.name
-        bpy.ops.object.mode_set(mode='OBJECT'); vl.objects.active = cu; ox.hide_render = True; ox.parent = goc; s.luoi = []
+        with bpy.context.temp_override(active_object=ox, object=ox): bpy.ops.object.mode_set(mode='OBJECT')      # cảnh tạm (kho_nv.canh_rieng) không gắn với cửa sổ nên phải chỉ rõ vật đang sửa
+        vl.objects.active = cu; ox.hide_render = True; ox.parent = goc; s.luoi = []
         for o, w in s.da:
             M = o.matrix_world.copy(); o.parent = goc; o.matrix_parent_inverse = Matrix.Identity(4); o.matrix_basis = M; o.vertex_groups.clear(); ds = [k for k in w if k in X.ten]; n = len(o.data.vertices); W = np.stack([np.asarray(w[k], float) for k in ds], 1); j = np.argsort(-W, 1)[:, :4]; Q = np.zeros_like(W); np.put_along_axis(Q, j, np.take_along_axis(W, j, 1), 1); Q /= np.maximum(Q.sum(1, keepdims=True), 1e-9)
             for c, k in enumerate(ds):

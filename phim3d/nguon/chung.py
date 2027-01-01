@@ -1,5 +1,5 @@
 """Thư viện chung: cảnh, vật liệu, mesh, render. Mét, Z hướng lên, xe hướng về -Y."""
-import bpy, math, os, warnings
+import bpy, contextlib, math, os, warnings
 import numpy as np
 from mathutils import Vector
 warnings.filterwarnings("ignore", category=DeprecationWarning)
@@ -19,6 +19,22 @@ def bo_suu_tap(ten, cha=None):
     c = bpy.data.collections.new(ten)
     (cha or bpy.context.scene.collection).children.link(c)
     return c
+
+
+@contextlib.contextmanager
+def canh_rieng(cot):
+    """Dựng, đo nhân vật trong một cảnh tạm chỉ có bộ sưu tập cot. Mỗi lần có vật mới, vào ra chế độ sửa xương, Blender xếp lại quan hệ của mọi vật
+    trong cảnh: phố có 6000 vật thì mỗi lần mất 0,3 giây, mỗi người năm lần. Vật thể vẫn là vật thể đó, cảnh chính tự cập nhật ở lần dùng sau."""
+    sc = bpy.context.scene; tam = bpy.data.scenes.new('NTV_TAM')
+    try:
+        tam.frame_set(sc.frame_current); tam.collection.children.link(cot)
+        with bpy.context.temp_override(scene=tam, view_layer=tam.view_layers[0]): yield
+    finally: bpy.data.scenes.remove(tam)
+
+
+def cap_nhat(cot):
+    """Như view_layer.update() nhưng chỉ tính chỗ đứng của các vật trong bộ sưu tập cot."""
+    with canh_rieng(cot): bpy.context.view_layer.update()
 
 
 def vat_the(ten, data, col, cha=None, vi_tri=(0, 0, 0), xoay=(0, 0, 0), ti_le=(1, 1, 1)):
