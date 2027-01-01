@@ -130,7 +130,7 @@ export function giaiThichLoi(chu, lai = 'Làm lại') {
   return {
     dang_nhap: () => `Claude Code chưa đăng nhập hoặc phiên đăng nhập đã hết hạn. Mở mục Cài đặt, bấm Kiểm tra lại rồi bấm Đăng nhập Claude. Không thấy nút đó thì mở cửa sổ lệnh, gõ: claude auth login. Xong quay lại bấm ${lai}.`,
     het_luot: () => `Tài khoản Claude đã chạm giới hạn sử dụng. Chờ tới lúc được dùng lại rồi bấm ${lai}. (${chu.slice(0, 160)})`,
-    model: () => (lai === 'Làm lại' ? 'Tài khoản Claude của bạn chưa dùng được model đã chọn. Chọn model khác hoặc Tự động rồi làm lại phim.' : `Tài khoản Claude của bạn chưa dùng được model đang chọn. Sang mục Làm phim, đổi ô “Model viết cảnh” thành Tự động, rồi quay lại bấm ${lai}.`),
+    model: () => (lai === 'Làm lại' ? 'Tài khoản Claude của bạn chưa dùng được model đã chọn. Chọn model khác hoặc Tự động rồi làm lại phim.' : `Tài khoản Claude của bạn chưa dùng được model đang chọn. Mở mục Cài đặt, đổi ô “Claude nào viết cảnh” thành Tự động, rồi quay lại bấm ${lai}.`),
     mang: () => (/overloaded|529|50[023]/i.test(chu) ? `Máy chủ Claude đang quá tải. Chờ vài phút rồi bấm ${lai}.` : `Không kết nối được tới Claude. Kiểm tra mạng rồi bấm ${lai}.`),
     dung: () => `Claude dừng giữa chừng: ${chu.slice(0, 300) || 'không rõ lý do'}`,
   }[maLoi(chu)]();
