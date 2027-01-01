@@ -364,10 +364,10 @@ export const docSua = (s) => { const t = chu(s, 4000); if (!t) throw new SaiYeuC
 /** Lời kể có ai hát không. Chữ có dấu thì chắc; không dấu thì chỉ nhận cụm rõ nghĩa ("bai hat", "ca si"). Nhà hát, rạp hát là chỗ chứ không phải đang hát. */
 export const coHat = (s) => {
   const t = String(s ?? '').normalize('NFC').toLowerCase().replace(/\s+/g, ' '), w = (x) => new RegExp(`(?<![\\p{L}\\p{N}])(?:${x})(?![\\p{L}\\p{N}])`, 'gu');
-  const c = t.replace(w('(?<!cả |mọi )nhà hát|rạp hát|đĩa hát|máy hát|băng hát|phòng hát'), ' ').replace(w('không ngừng|không thôi'), ' ').replace(w('(?:không|đừng|chưa|chẳng|chả|ngừng|ngưng|thôi|hết|quên)(?: (?:biết|thể|thèm|có|ai|được|dám|muốn|còn|hề|bao giờ|cả))* hát(?: nữa)?'), ' ').replace(w('nghe(?: thấy)?(?: có)? tiếng hát'), ' ');
-  if (w('hát|ca hát|ca sĩ|ca sỹ|đồng ca|hợp ca|tốp ca|song ca|đơn ca|hợp xướng|ca khúc|karaoke|ngân nga|ru con|ru em|ru bé|ru cháu|à ơi|ầu ơ').test(c)) return true;
+  const c = t.replace(w('(?<!cả |mọi |ở )nhà hát|(?<=ở )nhà hát(?! (?:cho|ru|với|cùng|cả|một|bài|mừng))|rạp hát|đĩa hát|máy hát|băng hát|phòng hát'), ' ').replace(w('không ngừng|không thôi'), ' ').replace(w('(?:không|đừng|chưa|chẳng|chả|ngừng|ngưng|thôi|hết|quên)(?: (?:biết|thể|thèm|có|ai|cho|được|dám|muốn|còn|hề|bao giờ|cả|bài|tiếng))* hát(?: nữa)?'), ' ').replace(w('(?:nghe |bật |mở )?(?:bài hát|tiếng hát|ca khúc) (?:trên|từ|trong) (?:radio|đài|ti vi|tivi|loa|điện thoại|máy)'), ' ').replace(w('nghe(?: thấy)?(?: có)? tiếng hát'), ' ');
+  if (w('hát|ca hát|ca sĩ|ca sỹ|đồng ca|hợp ca|tốp ca|song ca|đơn ca|hợp xướng|ca khúc|karaoke|ngân nga|nghêu ngao|bài ca|ru con|ru em|ru bé|ru cháu|à ơi|ầu ơ').test(c)) return true;
   if (/[à-ỹđ]/u.test(t)) return false; // có dấu mà không thấy "hát" thì thôi; gõ không dấu thì "hat" còn là hạt, cái hat
-  const k = t.replace(/(?:khong|dung|chua|ngung)(?: (?:biet|the|co|ai|duoc|muon))* hat(?: nua)?/g, ' ').replace(/(?:nha|rap|dia|may) hat(?= (?:lon|cu|thanh)|[.,]|$)/g, ' ');
+  const k = t.replace(/gieo hat/g, ' ').replace(/(?:khong|dung|chua|ngung)(?: (?:biet|the|co|ai|duoc|muon))* hat(?: nua)?/g, ' ').replace(/(?:nha|rap|dia|may) hat(?= (?:lon|cu|thanh)|[.,]|$)/g, ' ');
   return /\b(?:ca hat|hat ca(?! phe| rot)|bai hat|hat bai|cung hat|dang hat|cat tieng hat|hat vang|hat mung|hat ru|ru con|a oi|ca si(?! tinh)|dong ca|hop ca|song ca|karaoke|sings?|singing)\b/.test(k) || /\b(?:be|me|co|chu|anh|chi|ong|ba|em|ban|bac|cau|nhom|ho|gau|meo|tho|xe)(?: [a-z]+)? hat\b(?! (?:ca phe|ca rot|dau|mua|gao|giong|cat|de|dieu|ngo|lua|sen|thoc|tieu|vung|bui|nho|cuom|bap|sau|nhan|huong|ngoc|me|dua|bi))/.test(k);
 };
 /** Cảnh đã có lệnh hát thật chưa, không tính dòng ghi chú. */

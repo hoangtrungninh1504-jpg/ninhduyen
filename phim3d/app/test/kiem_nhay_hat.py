@@ -108,6 +108,7 @@ def hat():
     import giong_noi as G
     gh = lambda **v: G.giong_hop({'gia_tri': v}, 'x')['ten']; assert [gh(tuoi=6, gioi='nu'), gh(tuoi=27, gioi='nu'), gh(tuoi=30), gh(tuoi=78), gh(tuoi=74, gioi='nu')] == ['Em bé', 'Cô gái', 'Chàng trai', 'Ông già', 'Bà già'], 'giọng không hợp tuổi, giới'
     assert G.giong_hop({'ten': 'Chị Mai', 'tuoi': 30, 'ao': 'ao_dai'}, 'x')['ten'] == 'Cô gái' and G.giong_hop({'ten': 'Bà Tư', 'tuoi': 70}, 'x')['ten'] == 'Bà già' and G.giong_hop({'ten': 'X', 'tuoi': 30, 'gioi': 'nữ'}, 'x')['ten'] == 'Cô gái' and G.giong_hop({'ten': 'Mẹ', 'tuoi': 32, 'toc': 'dai_thang'}, 'x')['ten'] == 'Cô gái' and G.giong_hop({'ten': 'Chú Nam', 'tuoi': 30}, 'x')['ten'] == 'Chàng trai'
+    assert G.giong_hop({'ten': 'Lan'}, 'lan')['ten'] in ('Chàng trai', 'Cô gái') and 100 < G.giong_hop({'ten': 'X', 'mau_ao': '#fff'}, 'x')['f0'] < 260
     cv = lambda ten, loai='hai_chan', **v: G.giong_hop({'loai': loai, 'ten': ten, 'gia_tri': {'giong': 'tu_dong', **v}}, ten)['f0']
     nho, to = [cv(x) for x in ('Mèo Mướp', 'Thỏ Bông', 'Sóc Nâu', 'Chim Sẻ Nâu', 'Chuột Nhắt Anh Hùng', 'Gà Con Chiếp Chiếp')], [cv(x) for x in ('Hổ Lửa', 'Gấu Nâu Bự', 'Voi Xám', 'Hà Mã Bụng Bự', 'Trâu Đồng Làng', 'Cá Voi Bự')]; assert min(nho) > 250 and max(to) < 150, (nho, to)
     assert cv('Voi Con') > cv('Voi Xám')*1.5 and cv('Chuột Túi Mẹ Bế Con') < 260 and cv('Gấu Trúc Non') > 280 and cv('Hổ Lửa') != cv('Hổ Rừng') and cv('Mimi', dau_rieng='ho') < 150 and G.giong_hop({'loai': 'bon_chan', 'ten': 'Mèo', 'gia_tri': {'giong': 'khong_lo'}})['f0'] == 92, 'giọng con vật ngược dáng'
