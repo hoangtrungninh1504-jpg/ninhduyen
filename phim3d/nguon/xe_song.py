@@ -792,7 +792,7 @@ def dom_dom(col):
     xn = s.M('den_xn', (1., .38, .03), 1.5); dh = s.M('den_hau', (.9, .03, .02), 2.)
     p = s.truoc(.55, .52, 0.); s.den_nho(p + A(0, .01, 0), .032, xn)
     p = tia(f0, A((.52, 2, .55)), (0, -1, 0), 2.); s.den_nho(p[0], .04, dh, sg=1)
-    s.bien_so(.985, .235, 'ĐÓM 01', rong=.13, cao=.04) if False else None
+    s.bien_so(.985, .235, 'BUG 01', rong=.13, cao=.04) if False else None
     s.ghe((0, .42, .985), .40)
     s.vo(LX, .0135, 40000); return s
 
@@ -908,7 +908,7 @@ def bac_buyt(col):
     G.them(bien(cau((.10, .08, .085), n=24), None, s.truoc(0., 1.23, .06)), s.M('dong'))       # mũi: huy hiệu tròn trơn
     # biển tuyến
     p = s.truoc(0., 2.60); G.them(bien(hop((.56, .06, .10), .04), quay(x=-.50), p + A(0, .01, 0)), s.M('nhua'))
-    s.chu('TUYEN', 'PHỐ – RỪNG', .135, p - A(0, .052, -.024), (pi / 2 - .50, 0, 0), s.M('den_bien', (1., .72, .25), 3.))
+    s.chu('TUYEN', 'CITY – FOREST', .135, p - A(0, .052, -.024), (pi / 2 - .50, 0, 0), s.M('den_bien', (1., .72, .25), 3.))
     s.gat_nuoc(.40, 1.84, .46, -.45); s.guong_chieu(s.hong_(-2.16, 1.90), (1.22, -2.42, 2.05), (.05, .11, .18))
     # giá nóc: đệm gỗ
     z0 = 2.895; go = s.M('go', mau=(.45, .24, .10), nham=.5, lem=.45, go=.3, ti_le_go=10)
@@ -1004,7 +1004,7 @@ def cuu_hoa(col):
     s.tay_nam(-1.50, 1.60, .06); s.tay_nam(-.56, 1.60, .06)
     xn = s.M('den_xn', (1., .38, .03), 1.5); dh = s.M('den_hau', (.9, .03, .02), 2.)
     s.den_nho(s.truoc(.92, 1.0), .055, xn); s.den_nho((.90, 2.48, 2.0), .06, xd, sg=1); s.den_nho((.90, 2.48, 1.26), .07, dh, sg=1); s.den_nho((.90, 2.48, 1.08), .05, xn, sg=1)
-    for sg, q in ((1, pi / 2), (-1, -pi / 2)): s.chu(f'CHU{sg}', 'CỨU HỎA', .155, (sg * 1.10, 1.02, 2.105), (pi / 2, 0, q), s.M('chu', mau=(.98, .80, .25), nham=.3))
+    for sg, q in ((1, pi / 2), (-1, -pi / 2)): s.chu(f'CHU{sg}', 'FIRE', .155, (sg * 1.10, 1.02, 2.105), (pi / 2, 0, q), s.M('chu', mau=(.98, .80, .25), nham=.3))
     s.bien_so(2.49, .84, 'LN–114', rong=.22, cao=.07)
     s.ghe((0, -1.0, 2.725), .75)
     G.them(hop((.62, .48, .11), .07, (0, -.74, 2.625)), s.M('dem', mau=(.95, .62, .06), nham=.6))   # đệm nóc cabin
@@ -1101,7 +1101,7 @@ def ben_ut(col):
     for e_, rr, L, m_, t_ in ((e0, .085, .14, vg, 'a'), (e1, .055, .12, cr, 'b')):
         o = Gom(); o.them(tien([(rr, -.03), (rr, 1.0)], 20, 'z'), m_); ob = o.xong(f'{s.ten}_BENTL_{t_}', s.col, e_); s.dk(ob, 'scale', f'.16+{.72 if t_ == "a" else .95}*b', 2, b='ben')
     # đuôi: đèn, chắn bùn, biển
-    G.them(hop((.95, .04, .07), .03, (0, 2.24, .98)), gm); s.den_nho((.80, 2.28, .98), .05, dh, sg=1); s.den_nho((.62, 2.28, .98), .04, xn, sg=1); s.bien_so(2.29, .98, 'ÚT–60', rong=.2, cao=.055)
+    G.them(hop((.95, .04, .07), .03, (0, 2.24, .98)), gm); s.den_nho((.80, 2.28, .98), .05, dh, sg=1); s.den_nho((.62, 2.28, .98), .04, xn, sg=1); s.bien_so(2.29, .98, 'BEN–60', rong=.2, cao=.055)
     G.them(hop((.18, .015, .24), .012, (bx, 2.22, .72)), s.M('cao_su'), True)
     s.ghe((0, .98, 2.79), .85, be, tuple(bl))
     s.vo(VA, .024, 40000); return s
@@ -1160,7 +1160,7 @@ def gio(col):
     for x in (.40, .52): G.them(bien(tien([(.045, -.15), (.045, .06), (.052, .07), (.038, .07), (.036, -.1), (.0001, -.1)], 20, 'y'), None, (x, 1.75, .40)), cr, True)
     p = s.hong_(-.52, .93); s.guong_chieu(p - A(.03, 0, 0), p + A(.10, -.02, .13), (.05, .09, .07), 'son2')
     s.tay_nam(.32, .84, .07); s.den_nho(s.truoc(.80, .60), .036, xn)
-    s.bien_so(sau_(0, .62)[1] + .012, .62, 'GIÓ–77', rong=.19, cao=.055)
+    s.bien_so(sau_(0, .62)[1] + .012, .62, 'ZOOM–77', rong=.19, cao=.055)
     G.them(hop((.34, .40, .055), .05, (0, .96, 1.045)), da)      # đệm nắp sau; đầu khách nằm trong khoang, sau kính gió
     s.ghe((0, .58, 1.095), .40)
     s.vo(TI, .0205, 46000, nham=.14); return s

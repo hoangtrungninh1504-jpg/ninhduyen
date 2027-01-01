@@ -136,7 +136,7 @@ def xe_may(col):
     p = tia(f0, A((.285, -1.5, .56)), (0, 1, 0), 2.)[0]; s.den_nho(p + A(-.002, .006, 0), .022, xn)
     _ve(s, G, ys, r, r + .030, 6, 78, .080, nh, .025)
     yd = ys + math.cos(math.radians(24)) * (r + .03); G.them(ong(cong([(0, .93, .62), (0, .985, .52), (0, yd + .01, .36)], 12), .014), nh)
-    s.bien_so(1.005, .475, 'GA 02', rong=.088, cao=.046)
+    s.bien_so(1.005, .475, 'GO 02', rong=.088, cao=.046)
     # máy, giảm xóc, pô, gác chân, chống đổ
     G.them(bien(hop((.045, .19, .072), .05), quay(x=.07), (.125, .56, .262)), thep); G.them(bien(tien([(.060, 0), (.060, .012), (.048, .018), (.0001, .018)], 28), None, (.168, .66, .250)), cr); G.them(hop((.10, .14, .07), .05, (0, .40, .285)), s.M('gam'))
     G.them(ong([(.115, .74, .27), (.135, .80, .58)], .011), cr); u = np.linspace(0, 1, 90); G.them(ong(np.stack([.117 + .016 * u + .020 * np.cos(u * 12 * pi), .753 + .038 * u + .020 * np.sin(u * 12 * pi), .33 + .19 * u], 1), .0062, n=6), s.M('loxo', mau=(.95, .72, .12), nham=.3, phu_bong=.8))
@@ -244,7 +244,7 @@ def xe_dap(col):
     G.them(tien([(.024, 0), (.024, .010), (.018, .016), (.0001, .018)], 20, 'y'), s.M('den_hau', (.9, .03, .02), 2.)); G.v[-1] = G.v[-1] + A(0, .889, zr); G.them(ong([(.066, ys, r - .002), (.175, ys, r - .002)], .012), s.M('nhua'), True)        # gác chân người ngồi sau
     # hộp xích hai bên (bên trái có tên)
     yx = np.linspace(-pi / 2, pi / 2, 14); hx = np.r_[np.c_[by - .078 * np.cos(yx), bz + .078 * np.sin(yx)], np.c_[ys + .048 * np.cos(yx[::-1]), r + .048 * np.sin(yx[::-1])]]
-    G.them(_tam_yz(hx, .070, .088, .005), kem); G.them(bien(tien([(.045, 0), (.042, .006), (.0001, .008)], 24), None, (.087, by, bz)), cr); s.chu('TEN', 'CÚT KÍT', .052, (.0885, .285, bz + .005), (pi / 2, 0, pi / 2), s.M('chu', mau=XANH, nham=.4), day=.0015)
+    G.them(_tam_yz(hx, .070, .088, .005), kem); G.them(bien(tien([(.045, 0), (.042, .006), (.0001, .008)], 24), None, (.087, by, bz)), cr); s.chu('TEN', 'SQUEAKY', .052, (.0885, .285, bz + .005), (pi / 2, 0, pi / 2), s.M('chu', mau=XANH, nham=.4), day=.0015)
     # ghi đông, tay nắm, chuông, tua
     H = s.tay_lai((0, truc(1.0), 1.0), nga, s.he[3]); yb = truc(1.03); tay = A(.245, yb + .072, 1.0745)
     H.them(ong([(0, truc(.90), .90), (0, yb, 1.03)], .015), cr); H.them(cau(.024, (0, yb, 1.03), 14), cr)

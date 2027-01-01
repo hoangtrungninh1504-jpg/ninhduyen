@@ -354,37 +354,37 @@ def mai_hien(k, x0, x1, z, dua_, m1, m2=MAU['trang'], y=0., doc=.62):
 # biểu tượng to đặt trên biển (tâm ở 0,0, cao cỡ 1.8, nhìn -Y)
 def bieu_tuong(k, loai):
     M = MAU
-    if loai == 'PHỞ BÒ':
+    if loai == 'NOODLES':
         k.tien([(.86, .5, 0, 1), (.95, .5, 0, 1), (.98, .42, 1, 0), (.8, -.1, .8, -.6), (.45, -.45, .4, -.9), (.42, -.62, 1, 0), (1e-3, -.62, 0, -1)], M['trang'], 22, mau2=M['trang'])
         k.tru((0, 0, 0), .36, .46, .88, M['cam'], .02, 20); k.tien([(.99, .32, 1, 0), (.93, .16, 1, 0)], M['xanh'], 22)
         for i in range(5): a = i * 1.3; k.bi(.5 * math.cos(a), .5 * math.sin(a), .5, .22, M[('la1s', 'san_ho', 'trang', 'la1', 'nau')[i]], rz=.13, n=9, k=6)
         for d in (0, .2): k.ong([(-.1 + d, 0, .5), (.9 + d, .1, 1.5)], .045, M['nau_dam'], 6)
-    elif loai in ('CÀ PHÊ', 'TRÀ SỮA'):
-        c, n_ = ('nau', 'kem') if loai == 'CÀ PHÊ' else ('hong', 'trang'); k.tru((0, 0, 0), -.8, .55, .48, M[n_], .06, 18, r1=.64); k.tru((0, 0, 0), .5, .72, .72, M[c], .07, 18); k.tien([(.6, .2, 1, .0), (.535, -.4, 1, 0)], M[c], 18); k.ong([(.1, 0, .6), (.3, 0, 1.5)], .07, M['do'], 8)
-    elif loai == 'SỬA XE':
+    elif loai in ('COFFEE', 'BUBBLE TEA'):
+        c, n_ = ('nau', 'kem') if loai == 'COFFEE' else ('hong', 'trang'); k.tru((0, 0, 0), -.8, .55, .48, M[n_], .06, 18, r1=.64); k.tru((0, 0, 0), .5, .72, .72, M[c], .07, 18); k.tien([(.6, .2, 1, .0), (.535, -.4, 1, 0)], M[c], 18); k.ong([(.1, 0, .6), (.3, 0, 1.5)], .07, M['do'], 8)
+    elif loai == 'GARAGE':
         k.tru((0, 0, 0), -.25, .25, .9, M['den'], .14, 22, truc='y'); k.tru((0, 0, 0), -.3, .3, .55, M['vang'], .06, 18, truc='y'); k.tru((0, 0, 0), -.36, .36, .18, M['den'], .04, 12, truc='y')
         for i in range(12):
             with k.tai(ry=i * pi / 6): k.hop(-.12, .12, -.22, .22, .85, 1., M['den'], .04)
-    elif loai == 'BÁNH MÌ':
+    elif loai == 'BAKERY':
         with k.tai(ry=-.35):
             k.tien([(1e-3, 1.15, 0, 1), (.25, 1.02, .7, .7), (.42, .7, 1, .3), (.48, 0, 1, 0), (.42, -.7, 1, -.3), (.25, -1.02, .7, -.7), (1e-3, -1.15, 0, -1)], M['cam'], 16, truc='x')
             for x in (-.6, -.2, .2, .6):
                 with k.tai(x, -.4, .1, ry=.5): k.hop(-.07, .07, -.08, .1, -.25, .25, M['kem'], .05)
             k.hop(-.95, .95, -.5, -.1, -.24, -.12, M['la1s'], .05); k.hop(-.9, .9, -.52, -.1, -.34, -.25, M['do'], .04)
-    elif loai == 'KEM':
+    elif loai == 'ICE CREAM':
         k.tru((0, 0, 0), -.95, .1, .06, M['go'], .02, 14, r1=.5); k.bi(-.25, 0, .3, .42, M['hong']); k.bi(.27, 0, .3, .42, M['bac_ha']); k.bi(0, 0, .72, .42, M['trang'], M['kem']); k.bi(0, 0, 1.18, .13, M['do'])
-    elif loai == 'HOA TƯƠI':
+    elif loai == 'FLOWERS':
         for i in range(6): a = i * pi / 3; k.bi(.55 * math.cos(a), 0, .55 * math.sin(a), .36, M['hong'], n=10, k=6)
         k.bi(0, -.12, 0, .36, M['vang'])
-    elif loai == 'NHÀ SÁCH':
+    elif loai == 'BOOKS':
         for i, c in enumerate(('do', 'vang', 'xanh')): z = -.65 + i * .42; k.hop(-.85 + i * .08, .8 - i * .05, -.4, .4, z, z + .38, M[c], .06); k.hop(-.7, .86 - i * .05, -.36, .36, z + .07, z + .31, M['trang'], .03)
     else:                 # giỏ hàng
         k.tru((0, 0, 0), -.7, .1, .6, M['cam'], .08, 16, r1=.82); k.ong([(.75 * math.cos(a), 0, .1 + .75 * math.sin(a)) for a in np.linspace(0, pi, 10)], .08, M['nau'], 8)
         for x, c in ((-.4, 'do'), (0, 'la1s'), (.4, 'vang')): k.bi(x, -.1, .2, .32, M[c], n=10, k=7)
 
 
-HANG = {'PHỞ BÒ': ('do', 'kem'), 'CÀ PHÊ': ('nau', 'trang'), 'SỬA XE': ('xanh', 'vang'), 'BÁNH MÌ': ('nau_dam', 'kem'), 'TẠP HÓA': ('la_dam', 'trang'), 'KEM': ('hong', 'trang'), 'HOA TƯƠI': ('la_dam', 'trang'),
-        'NHÀ SÁCH': ('xanh_dam', 'trang'), 'TRÀ SỮA': ('bac_ha', 'trang'), 'BÚN CHẢ': ('xanh', 'trang')}
+HANG = {'NOODLES': ('do', 'kem'), 'COFFEE': ('nau', 'trang'), 'GARAGE': ('xanh', 'vang'), 'BAKERY': ('nau_dam', 'kem'), 'GROCERY': ('la_dam', 'trang'), 'ICE CREAM': ('hong', 'trang'), 'FLOWERS': ('la_dam', 'trang'),
+        'BOOKS': ('xanh_dam', 'trang'), 'BUBBLE TEA': ('bac_ha', 'trang'), 'GRILL': ('xanh', 'trang')}
 
 
 def mai(k, w, d, H, kieu, q, nho=False):
@@ -489,16 +489,16 @@ def nha(w, tang, hang, kieu, nmai, d=14., goc=False, hat=0, sat=False):
     k.hop(a - .05, b + .05, -.1, d, -.2, .45, M['xam_dam'], .06)
     # tầng trệt: cửa hàng
     cua = q.choice((-1, 1)); xc = cua * (w / 2 - 1.25)
-    if hang == 'SỬA XE':
+    if hang == 'GARAGE':
         k.hop(a + .55, b - .55, -.05, .1, .1, 3.35, M['bong_toi'], .03)
         for i in range(3): k.tru((a + 1.1 + .05 * i, -.45, 0), .02 + i * .34, .34 + i * .34, .5, M['den'], .12, 14)
         k.hop(b - 2.2, b - .8, -.75, -.1, 0, 1., M['do'], .08); [k.hop(b - 2.05, b - .95, -.8, -.7, z, z + .08, M['trang'], .02) for z in (.3, .6)]
     else:
         x0, x1 = (a + .6, xc - .75) if cua > 0 else (xc + .75, b - .6); cua_so(k, (x0 + x1) / 2, .95, x1 - x0 - .3, 2.2, doc=1, vien=tr)
         k.hop(x0, x1, -.16, .02, .1, .75, m1, .05); k.hop(xc - .68, xc + .68, -.16, .05, 0, 3.2, tr, .06); k.hop(xc - .5, xc + .5, -.22, .02, .05, 3.0, m1, .05); k.hop(xc - .32, xc + .32, -.26, 0, 1.2, 2.75, M['kinh_duoi'], .04, KINH, M['kinh_tren']); k.bi(xc - .36 * cua, -.3, 1., .09, M['vang'], n=8, k=5)
-        if hang in ('HOA TƯƠI', 'TẠP HÓA', 'KEM'):
+        if hang in ('FLOWERS', 'GROCERY', 'ICE CREAM'):
             for i in range(3): x = x0 + .5 + i * (x1 - x0 - 1) / 2; k.hop(x - .42, x + .42, -1.1, -.25, 0, .55 + .0 * i, M['go'], .06); [k.bi(x + dx, -.68, .62, .27, M[('hong', 'vang', 'do', 'la1s', 'cam', 'tim')[(i * 2 + j) % 6]], n=9, k=6) for j, dx in enumerate((-.2, .2))]
-        elif hang != 'NHÀ SÁCH':
+        elif hang != 'BOOKS':
             x = (x0 + x1) / 2; k.tru((x, -.95, 0), .68, .8, .5, m2 if m2 != tr else M['go'], .04, 14); k.tru((x, -.95, 0), 0, .7, .1, M['xam_dam'], .02, 8); [k.tru((x + dx, -.95, 0), 0, .46, .24, m1, .05, 12) for dx in (-.85, .85)]
     mai_hien(k, a + .2, b - .2, 3.75, 1.65, m1)
     # biển hiệu
@@ -938,7 +938,7 @@ def vach_ke(mb, col):
         for j in (-.24, 0, .24): b = math.sqrt(.36 ** 2 - j * j); ve([(s + j - .035, t - b), (s + j + .035, t - b), (s + j + .035, t + b), (s + j - .035, t + b)], sang_, .024)
     def mui_ten(s, t, g): ve([(s - g * 1.7, t - .13), (s + g * .3, t - .13), (s + g * .3, t + .13), (s - g * 1.7, t + .13)], tr); ve([(s + g * .3, t - .48), (s + g * 1.7, t), (s + g * .3, t + .48)], tr)
     for s, t, g in ((62, -2.9, 1), (118, 2.9, -1), (146, -2.9, 1), (204, -2.9, 1), (238, 2.9, -1), (374, 2.9, -1), (394, -2.9, 1), (540, -2.9, 1), (566, 2.9, -1)): mui_ten(s, t, g)
-    q, F = bc_chung.chu_phang('CHẬM', 3.4, 3.1)
+    q, F = bc_chung.chu_phang('SLOW', 3.4, 3.1)
     for s, t, g in ((72, -2.8, 1), (110, 2.8, -1), (262, -2.8, 1), (366, 2.8, -1)):
         V = np.array([_xyz(s + g * v, t - g * u, .032) for u, v in q]); a = V[F[0]]; k.them(V, [(0, 0, 1)] * len(V), [F if np.cross(a[1] - a[0], a[2] - a[0])[2] > 0 else F[:, ::-1]], tr)
     for s in (150, 271, 351.5, 506):
@@ -1032,9 +1032,9 @@ def dung(col):
         dem[0] += 1; o = bpy.data.objects.new(f'PHO_{me.name}.{dem[0]:04d}', me); o.location = p; o.rotation_euler = (0, 0, rz); o.scale = (ti,) * 3 if isinstance(ti, (int, float)) else ti; o.color = (*(mau or (1, 1, 1)), 1); col.objects.link(o); return o
 
     # ── kho nhà
-    hang = ['PHỞ BÒ', 'CÀ PHÊ', 'SỬA XE', 'BÁNH MÌ', 'TẠP HÓA', 'KEM', 'HOA TƯƠI', 'NHÀ SÁCH', 'TRÀ SỮA', 'BÚN CHẢ']; tkb = ('ba', 'cb', 'fad', 'dcb', 'eb', 'ac', 'bd', 'fb', 'ce', 'da'); kho, kgoc = [], []
+    hang = ['NOODLES', 'COFFEE', 'GARAGE', 'BAKERY', 'GROCERY', 'ICE CREAM', 'FLOWERS', 'BOOKS', 'BUBBLE TEA', 'GRILL']; tkb = ('ba', 'cb', 'fad', 'dcb', 'eb', 'ac', 'bd', 'fb', 'ce', 'da'); kho, kgoc = [], []
     for i in range(20): w = (6.4, 7.2, 5.8, 6.8, 7.8)[i % 5]; kho.append((nha(w, (2, 3, 4, 3, 2, 4, 3)[i % 7], hang[i % 10], tkb[(i * 3) % 10], NMAI[i % 11], hat=i).luoi(f'Nha{i:02d}'), w, hang[i % 10]))
-    for i in range(5): kgoc.append((nha(8, (3, 4, 3, 4, 3)[i], ('CÀ PHÊ', 'PHỞ BÒ', 'TẠP HÓA', 'BÁNH MÌ', 'TRÀ SỮA')[i], ('ba', 'cb', 'fa', 'dc', 'bb')[i], ('vuon', 'san', 'gian', 'bon', 'ho')[i], goc=True, hat=50 + i).luoi(f'NhaGoc{i}'), 8., ''))
+    for i in range(5): kgoc.append((nha(8, (3, 4, 3, 4, 3)[i], ('COFFEE', 'NOODLES', 'GROCERY', 'BAKERY', 'BUBBLE TEA')[i], ('ba', 'cb', 'fa', 'dc', 'bb')[i], ('vuon', 'san', 'gian', 'bon', 'ho')[i], goc=True, hat=50 + i).luoi(f'NhaGoc{i}'), 8., ''))
     cay_ = [cay(l, i).luoi(f'Cay{i}') for i, l in enumerate(('xanh', 'ngoc', 'chanh', 'xanh', 'phuong', 'bang_lang'))]; cayx = [cay_xa(l, i).luoi(f'CayXa{i}') for i, l in enumerate(('xanh', 'ngoc', 'chanh', 'xanh', 'phuong'))]; dua_ = dua().luoi('Dua')
     den, hoa1, hoa2, ghe_, xd = cot_den().luoi('CotDen'), bon_hoa().luoi('BonHoa1'), bon_hoa('vang').luoi('BonHoa2'), ghe().luoi('Ghe'), [xe_do(i).luoi(f'XeDo{i}') for i in (0, 1)]
     truoc, tmau, tgoc = [], [], [0]; o_nha, nha_ong = [], []      # ô đất mọi khối nhà (giữa mặt tiền, hướng, rộng, sâu); nhà ống có thể trang trí hông

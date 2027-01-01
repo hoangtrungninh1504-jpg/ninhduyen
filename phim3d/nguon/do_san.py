@@ -293,7 +293,7 @@ def xe_ban_hang():
     for i, (x, m) in enumerate(((-.52, '#ff9ec4'), (-.36, '#8ed1fc'), (-.20, '#ffe08a'))): s.tien([(0, 0), (.055, .15)], GO_SANG, 16, c=(x, -.12, .98)); s.cau(.065, (x, -.12, 1.17), m, 16)
     for i in range(6): a = i*2*pi/6; s.cau(.058, (.42+.085*cos(a), .0+.085*sin(a), 1.035), (CAM, DO, LA)[i % 3], 12, nham=.35)
     s.tien([(.15, .98), (.19, 1.0), (.20, 1.03), (.185, 1.03), (.16, .995)], GO, 26, c=(.42, 0, 0)); s.cau(.058, (.42, 0, 1.11), VANG, 12, nham=.35)
-    s.chu('QUÀ VẶT', .22, (0, -.396, .74), TRANG, 1.2, .03); return s.xong(cao=2.2)
+    s.chu('SNACKS', .22, (0, -.396, .74), TRANG, 1.2, .03); return s.xong(cao=2.2)
 
 def xe_cut_kit():
     import may_moc as mm
@@ -310,10 +310,10 @@ def xe_cut_kit():
 # ───────────────────────── đường phố, biển báo ─────────────────────────
 def _da_giac(n, r, lech=0.): a = np.arange(n)*2*pi/n+lech; return np.c_[r*np.cos(a), r*np.sin(a)]
 def bien_dung():
-    s = Vat(); s.ong([(0, 0, 0), (0, 0, 2.35)], .035, SAT, 12, 2, kim=.4, nham=.4); s.vanh(_da_giac(8, .46, pi/8), .035, (0, -.05, 2.05), TRANG); s.vanh(_da_giac(8, .42, pi/8), .035, (0, -.062, 2.05), DO); s.chu('DỪNG LẠI', .3, (0, -.084, 2.05), TRANG, .66, .02); return s.xong(cao=2.48)
+    s = Vat(); s.ong([(0, 0, 0), (0, 0, 2.35)], .035, SAT, 12, 2, kim=.4, nham=.4); s.vanh(_da_giac(8, .46, pi/8), .035, (0, -.05, 2.05), TRANG); s.vanh(_da_giac(8, .42, pi/8), .035, (0, -.062, 2.05), DO); s.chu('STOP', .3, (0, -.084, 2.05), TRANG, .66, .02); return s.xong(cao=2.48)
 def bien_mui_ten():
     s = Vat(); s.ong([(0, .02, 0), (.01, .02, 1.95)], [.055, .045], GO_DAM, 9, 3, nham=.9)
-    for z, g, L, m, t, n in ((1.66, 1, .95, GO_SANG, 'BIỂN', 4), (1.34, -1, .85, GO, 'RỪNG', -5), (1.03, 1, .80, GO_SANG, 'NHÀ', 2)):
+    for z, g, L, m, t, n in ((1.66, 1, .95, GO_SANG, 'BEACH', 4), (1.34, -1, .85, GO, 'FOREST', -5), (1.03, 1, .80, GO_SANG, 'HOME', 2)):
         P = np.array([(-L*.45, -.125), (L*.42, -.125), (L*.58, 0), (L*.42, .125), (-L*.45, .125), (-L*.40, 0)])*(g, 1); R = _xoay(y=n); s.vanh(P, .045, (0, -.05, z), m, R, nham=.8); s.chu(t, .135, (-.0*g, -.078, z-.005), GO_DAM, L*.66, .015, R)
     return s.xong(cao=1.98)
 def non_giao_thong():

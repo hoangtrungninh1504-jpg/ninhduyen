@@ -627,7 +627,7 @@ def _moc(col, luoi_z, than, go, do, trang, la, kinh, mai):
     # biển gỗ ở bãi ngắm cảnh
     B = Khoi(); [B.coc((x, 0, -1.2), (x, 0, 2.75), .13, 8, GO, .3) for x in (-1.35, 1.35)]
     for i, z in enumerate((1.45, 1.93, 2.41)): B.hop(T(0, -.12, z) @ X((.012, -.01, .008)[i], 'Y'), (3.5, .14, .45), GO, (.95, .75, 1.)[i])
-    q, f = bc_chung.chu_phang('NGẮM CẢNH', .6, 2.9); B.them(np.c_[q[:, 0], np.full(len(q), -.205), q[:, 1] + 1.95], f, TR, 1.); mai_doc(B, 3.6, .5, 2.72, .42, MA, .2); s, u, _ = MOC['BienGo']; dat('BienGo', B, s, u, .15)
+    q, f = bc_chung.chu_phang('VIEWPOINT', .6, 2.9); B.them(np.c_[q[:, 0], np.full(len(q), -.205), q[:, 1] + 1.95], f, TR, 1.); mai_doc(B, 3.6, .5, 2.72, .42, MA, .2); s, u, _ = MOC['BienGo']; dat('BienGo', B, s, u, .15)
     # nhà trên cây
     B = Khoi(); v, f = ong(np.array([[0, .3, -1.5], [0, .3, 0], [.1, .3, 2.], [0, .3, 4.], [0, .3, 7.4]]), [1.25, .95, .7, .62, .4], 10); B.them(v, f, TH, .7)
     for a in range(5): g = a * 1.257 + .4; B.coc((.5 * math.cos(g), .3 + .5 * math.sin(g), 2.2), (1.9 * math.cos(g), .3 + 1.9 * math.sin(g), 3.75), .15, 7, TH, .5)
@@ -655,11 +655,11 @@ def _moc(col, luoi_z, than, go, do, trang, la, kinh, mai):
     me = B.mesh('Moc_Co', VL); bc_chung.gio(me, 'co_bay', .12, 0., 1.25, giay=1.1); C.vat_the('Moc_Co', me, col, vi_tri=o.matrix_basis @ Vector((0, 0, 10.9)), xoay=(0, 0, o.rotation_euler.z + .6))
 
 def _ve_duong(col, trang):
-    """Mũi tên và chữ CHẬM sơn trên đường, trước cầu và trước khúc cua vách đá."""
+    """Mũi tên và chữ SLOW sơn trên đường, trước cầu và trước khúc cua vách đá."""
     B = Khoi(); cong = lambda u: np.interp(np.abs(u), [0, 1.5, 3, 4.5], [.05, .045, .028, 0]) + .014
     def ve(sq, uq, F):
         sq, uq = np.asarray(sq, float), np.asarray(uq, float); x, y = lech(sq, uq); V = np.c_[x, y, np.interp(sq, S, TZ) + cong(uq)]; F = np.asarray(F); a = V[F[0]]; B.them(V, F if np.cross(a[1] - a[0], a[2] - a[0])[2] > 0 else F[:, ::-1], 0, .9)
-    q, f = bc_chung.chu_phang('CHẬM', 3.2, 2.6)
+    q, f = bc_chung.chu_phang('SLOW', 3.2, 2.6)
     for s, g in ((362, 1), (404, -1), (452, 1), (566, -1)): ve(s + g * q[:, 1], -g * 2.25 - g * q[:, 0], f)
     for s, g in ((92, 1), (140, -1), (252, 1), (318, -1), (446, 1), (574, -1)):
         u = -g * 2.25; ve(s + g * np.array([-1.6, .3, .3, -1.6]), u + np.array([-.12, -.12, .12, .12]), [[0, 1, 2, 3]]); ve(s + g * np.array([.3, 1.6, .3]), u + np.array([-.42, 0, .42]), [[0, 1, 2]])

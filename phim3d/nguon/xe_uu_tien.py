@@ -133,8 +133,8 @@ def canh_sat(col):
     khien('truoc', 0., .875, .185)
     # chữ
     xd = s.M('chu', mau=(.015, .10, .48), nham=.35)
-    for sg, _ in HONG: _chu(s, f'CHU{sg}', 'TUẦN TRA', .19, sg, -.13, .865, xd, .95)
-    _chu(s, 'CHUSAU', 'TUẦN TRA', .16, 'sau', 0., .935, xd, .8)
+    for sg, _ in HONG: _chu(s, f'CHU{sg}', 'POLICE', .19, sg, -.13, .865, xd, .95)
+    _chu(s, 'CHUSAU', 'POLICE', .16, 'sau', 0., .935, xd, .8)
     # gương, tay nắm, đèn, cản sau, biển số, ăng ten
     p = s.hong_(-.72, 1.06); s.guong_chieu(p - A(.03, 0, 0), p + A(.10, -.02, .11), (.045, .10, .075), 'xanh_d')
     for y in (.26, 1.02): s.tay_nam(y, 1.00 if y < 1 else 1.0, .055)
@@ -209,9 +209,9 @@ def cuu_thuong(col):
     pq, Rt, _, _ = _ap(s, -1, .42, 1.98, .3, .25); G.them(bien(_dun(tim * .30, .014, .012), Rt, pq), s.M('tim', mau=CA, nham=.25, phu_bong=1))
     nhip = A((-.42, 0), (-.16, 0), (-.09, .09), (-.01, -.17), (.07, .20), (.13, 0), (.42, 0)) * .52; G.them(bien(quet(np.c_[nhip[:, 0], np.full(7, -.010), nhip[:, 1]], vuong_td(.016, .010, .005), (0, -1, 0)), Rt, pq), tr)
     xc = s.M('chu', mau=CA, nham=.35)
-    for sg, y, co in ((1, 1.74, .20), (-1, 1.05, .27)): _chu(s, f'CHU{sg}', 'CỨU THƯƠNG', co, sg, y, 1.55, xc, co * 6.6)
+    for sg, y, co in ((1, 1.74, .20), (-1, 1.05, .27)): _chu(s, f'CHU{sg}', 'AMBULANCE', co, sg, y, 1.55, xc, co * 6.6)
     p = s.truoc(0., 2.475); G.them(bien(hop((.56, .045, .085), .035), quay(x=-.42), p + A(0, -.005, 0)), s.M('bien2', mau=XL, nham=.3, phu_bong=1))
-    s.chu('TEN', 'CỨU THƯƠNG', .125, p + A(0, -.050, .018), (pi / 2 - .42, 0, 0), s.M('chu_t', mau=(.97, .97, .95), nham=.35))
+    s.chu('TEN', 'AMBULANCE', .125, p + A(0, -.050, .018), (pi / 2 - .42, 0, 0), s.M('chu_t', mau=(.97, .97, .95), nham=.35))
     _dau_cong(s, 'truoc', 0., 1.24, .115)
     # gương, tay nắm, đèn, cản sau
     s.guong_chieu(s.hong_(-1.62, 1.44) - A(.03, 0, 0), (1.17, -1.72, 1.70), (.05, .11, .16)); s.tay_nam(-.50, 1.06, .07)
@@ -295,7 +295,7 @@ def may_xuc(col):
     for i in range(5): G.them(hop((.30, .018, .012), .008, (0, 1.14 + i * .085, s.tren(0., 1.14 + i * .085)[2] + .006)), nh)
     G.them(quet(cong([(-.58, 1.22, 1.80), (-.58, 1.22, 2.10), (-.58, 1.25, 2.32), (-.58, 1.36, 2.42)], 16), tron_td(.048, 16), (1, 0, 0), bo=.02), cr); G.them(bien(tien([(.065, 0), (.072, .03), (.072, .24), (.065, .27)], 20, 'z'), None, (-.58, 1.22, 1.90)), th)
     G.them(bien(tien([(.085, -.02), (.085, .03), (.07, .04)], 24, 'z'), None, (.52, .46, 2.77)), nh); G.them(cau((.07, .07, .11), (.52, .46, 2.80), 22, tren=pi / 2), s.M('den_cam', (1., .35, .02), 4.))
-    for sg, _ in HONG: _chu(s, f'CHU{sg}', 'MÁY XÚC', .155, sg, 1.16, 1.47, s.M('chu', mau=(.10, .05, .03), nham=.4), .72)
+    for sg, _ in HONG: _chu(s, f'CHU{sg}', 'DIGGER', .155, sg, 1.16, 1.47, s.M('chu', mau=(.10, .05, .03), nham=.4), .72)
     xn = s.M('den_xn', (1., .38, .03), 1.5); dh = s.M('den_hau', (.9, .03, .02), 2.)
     s.den_nho(_sau(s, .62, 1.62), .060, dh, sg=1); s.den_nho(_sau(s, .44, 1.62), .042, xn, sg=1)
     for x in np.linspace(-.66, .66, 7): G.them(quet([_sau(s, x - .05, 1.02) + A(0, .004, 0), _sau(s, x, 1.10) + A(0, .004, 0), _sau(s, x + .05, 1.20) + A(0, .004, 0)], vuong_td(.045, .008, .004), (0, 1, 0)), vg)
