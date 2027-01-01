@@ -213,7 +213,7 @@ function oDoanCover(vd, den, tg) {
 /** Gửi tệp động tác đã bắt sang Kho tài nguyên, ngăn Động tác, để dùng cho phim khác. */
 async function catDongTac(x, i, ai) {
   const r = await fetch(U(ma, `dong-tac/${encodeURIComponent(x.tep)}`)); if (!r.ok) throw new Error('Không đọc được động tác này. Bấm Bắt lại rồi thử lại.');
-  const ten = `${ai.find((n) => n.ma === x.vai)?.ten ?? 'Động tác'} ${i + 1}, ${ct.ten}`.replace(/[\\/:*?"<>|]/g, ' ').slice(0, 56), k = await api.tnNhap(new File([await r.blob()], `${ten}.dongtac.json`, { type: 'application/json' }));
+  const ten = `${ai.find((n) => n.ma === x.vai)?.ten ?? 'Động tác'} ${i + 1}, ${ct.ten}`.replace(/[\\/:*?"<>|]/g, ' ').slice(0, 56), d = { ...await r.json(), ten }, k = await api.tnNhap(new File([JSON.stringify(d)], `${ten}.dongtac.json`, { type: 'application/json' }));
   bao(k.mon?.length ? 'Đã cất vào Kho, ngăn Động tác' : 'Động tác này đã có trong Kho', { nut: 'Mở Kho', lam: () => { location.hash = '#kho/dong_tac'; } });
 }
 function oDongTac() {

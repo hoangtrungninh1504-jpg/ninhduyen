@@ -31,6 +31,14 @@ Cập nhật 01/01/2027. Trạng thái: **Xong** (đã ở nhánh chính, đạt
 | Gộp trang Cover mới (49ad63f), cận mặt cả nhóm (de976ee) và nhánh ghép 18ec1ba vào một commit sẵn cho phiên ghép | claude/ntv-cover-video | Xong ở 53d29ca, phiên ghép đã lấy | Trọn bộ trên Linux và GitHub đạt, phiên Giao diện đồng ý cách giữ cover.js (đã đồng ý) |
 | Cover: chạy trọn đường "Làm thử 15 giây đầu" rồi "Lấy cả video" trên mẫu tự vẽ trên 2 phút, có khẩu hiệu suốt | claude/ntv-cover-video | Đang làm | Claude thật ra trọn phim, xem hình, đo thời gian |
 | Cover, lỗi lộ ra khi chạy thật: bấm Vẽ lúc đang bắt động tác bị từ chối; mẫu chỉ kêu vài tiếng bị đoán sai thứ tiếng; góc hơi cao thành nhìn thẳng đỉnh đầu; bảng dựng cắt nhanh bị báo quá dài; vai cả nhóm chỉ ra một con | claude/ntv-cover-video | Đang kiểm | Có bài kiểm cho từng lỗi, phim thật không còn |
+| Cover: video nhiều cú mất bảng tên gọi (ten_goi) lúc gộp các phần nên lời còn gọi tên của mẫu | claude/ntv-cover-video | Đang làm | Bài kiểm mẫu nhiều phần: tên còn đủ, không trùng |
+| Cover: đoạn dưới 30 giây nhận 8 vai thay vì 4 | Phiên Cover dài sửa cover_viet.mjs; claude/ntv-cover-video sửa suaNguoi và nút Thêm người nói | Chờ hằng số của phiên Cover dài | Mẫu 6 con làm thử 15 giây đủ 6 |
+| Cover: bấm Vẽ phim lúc còn bắt động tác thì xếp hàng rồi tự vẽ | claude/ntv-cover-video | Xong ở e87568c, chờ ghép | Có bài kiểm |
+| Cover: tiếng hát la la, đồ rê không chép thành lời thoại | claude/ntv-cover-video | Đang làm | Bài kiểm nhiều kiểu hát và câu nói thật không bị bỏ nhầm |
+| Cover: làm thử 15 giây xong phải chỉ cách làm cả video | claude/ntv-cover-video | Đang làm | Bài kiểm trang: có nút, bấm là đổi đoạn |
+| Cover: nút Hoàn tác sau khi xóa cú rồi sang màn khác phải có tác dụng | claude/ntv-cover-video | Đang làm | Bài kiểm trang |
+| Cover: app tắt giữa lúc viết kịch bản thì có nút Viết tiếp, nói rõ đã xong mấy phần | claude/ntv-cover-video | Đang làm | Bài kiểm: gửi lại đúng lựa chọn cũ, phần cất dở dùng lại |
+| App chết đột ngột thì tiến trình Claude còn chạy tiếp | Chưa giao, phiên chính quyết | Chưa làm | Tắt ngang app thì không còn tiến trình Claude nào của app |
 | Các con nằm tựa vào nhau; con nhỏ đi trên lưng, bụng con lớn | Phiên Động tác (dáng tựa trước, đi trên mình con khác sau); claude/ntv-cover-video nhận ra từ mẫu và dặn Claude | Đang làm | Hình thật: thân chạm nhau, không xuyên, không lơ lửng |
 | Cover: nút cất động tác bắt được vào Kho | claude/ntv-cover-video | Xong, chờ ghép | Bấm ở trang Cover, thấy món trong ngăn Động tác |
 | Cover: nghe đủ câu khi nhạc nền to | claude/ntv-cover-tieng | Xong; chưa thử phim thật | Số trước, sau ở COVER.md; chưa thử phim thật, chưa chạy Windows |
