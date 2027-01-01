@@ -56,7 +56,7 @@ export function canhThu(ct) {
       ? `from phim import Phim\n\ndef tao():\n    p = Phim('bc_xem000', giay=2)\n    p.them('dom_dom', s=52, lan=-1.7, toc_do=0)\n    p.may_dung(p.ven_duong(28, 1.6, 3.2), p.ven_duong(70, 0, 3.4), 24)\n    return p\n`
       : `from phim import Phim\n\ndef tao():\n    p = Phim('bc_xem000', giay=2)\n    p.them('dom_dom', s=88, lan=-1.7, toc_do=0)\n    p.may_dung(p.ven_duong(62, 1.6, 3), p.ven_duong(100, 0, 3), 24)\n    return p\n`;
   }
-  if (laLoaiDV(ct.loai)) return `from phim import Phim\n\ndef tao():\n    p = Phim('phong', giay=2)\n    n = p.dien_vien('nv_xem000', s=100, quay=${ct.loai === 'ca' ? 30 : 16})\n    n.cam_xuc(0, 'cuoi', trong=.05)\n    c = n.khung_anh()\n    p.may_theo(n, lech=(0, -c[1]*3.4, c[0]*1.05), nhin=(0, 0, c[0]*.5), tieu_cu=42, rung=0)\n    return p\n`;
+  if (laLoaiDV(ct.loai)) return `from phim import Phim\n\ndef tao():\n    p = Phim('phong', giay=2)\n    n = p.dien_vien('nv_xem000', s=100, quay=${ct.loai === 'ca' ? 30 : 16})\n    n.cam_xuc(0, 'cuoi', trong=.05)\n    c = n.khung_anh()\n    p.may_theo(n, lech=(0, -c[1]*2.8, c[0]*.85), nhin=(0, 0, c[0]*.5), tieu_cu=42, rung=0)\n    return p\n`;
   const may = ct.loai === 'thu' ? 'lech=(4.4, -8.6, 2.5), nhin=(0, -.4, 2), tieu_cu=34' : "lech=(3.4, -8.4, 2.2), nhin=(0, -.4, 1.1), tieu_cu=38";
   return `from phim import Phim\n\ndef tao():\n    p = Phim('phong', giay=2)\n    n = p.them('nv_xem000', s=100, toc_do=0)\n    n.cam_xuc(0, 'cuoi')\n    n.dat(0, nhin_x=.35)\n    n.dat(0, ham=.18)\n    p.may_theo(n, ${may}, rung=0)\n    return p\n`;
 }

@@ -120,6 +120,7 @@ Không dùng nhân vật, câu cửa miệng, thương hiệu của phim, game, 
 | `nv.bieu_tuong(t, 'tim')` | `tim sao cham_than cham_hoi mo_hoi bong_den not_nhac gian ngu` | |
 | `p.hieu_ung(t, tên, tai=nv, to=1)` | `no tia_lua khoi bui nuoc lua phao_giay lap_lanh` | `lech=(x, y, z)` để lệch khỏi xe |
 | `p.hieu_ung(t, tên)` | bay khắp cảnh: `la canh_hoa tuyet bong_bong dom_sang phao_giay`; màn hình: `loe_sang rung_may vach_toc` | thứ bay khắp cảnh: cả phim một thứ |
+| `p.thoi_tiet('mua')` | `mua` (mưa rơi, đường ướt), `tuyet` (tuyết rơi, đường phủ trắng), `u_am` (trời xám, không mưa) | cả cảnh một thời tiết, mọi bối cảnh; `manh` từ .4 lất phất đến 1.6 to; kèm tiếng `p.nen('mua')` |
 | `p.cham_lai(t, dai=.8, toc=.35)` | quay chậm | một lần, đúng khoảnh khắc đáng nhớ, không có lời; ghi trước `nhay` |
 | `p.mau_sac(t, tên)` | `thuong ruc_ro am mat vui buon cang_thang mo_mong` | đổi theo cảm xúc |
 | `p.chu(t, 'BÙM!', kieu='no', cho='tren_phai', mau='cam', to=1)` | chữ nảy; `kieu`: `no vut ten phu`; `cho`: `giua tren duoi trai phai tren_trai tren_phai` | app tự dời khỏi mặt; `duoi` là chỗ phụ đề; không emoji |
@@ -247,7 +248,7 @@ Nói thật trong một câu và làm ngay bản gần nhất. Không tự dựn
 | Xin | Làm thay |
 |---|---|
 | người, con vật không có trong mẫu | mẫu gần nhất trong `app/DIEN_VIEN.md`, đổi màu, tuổi; hoặc nhờ người dùng tạo ở Kho tài nguyên |
-| biển, mưa, vũ trụ | `mau_dao_dua` hoặc `mau_pho_bien` (không có nước biển); mưa chỉ có tiếng; `mau_pha_le` |
+| biển, mưa, vũ trụ | `mau_dao_dua` hoặc `mau_pho_bien` (không có nước biển); mưa, tuyết: `p.thoi_tiet('mua')`; `mau_pha_le` |
 | đâm xe, lật xe, cháy nhà | suýt đâm, phanh cháy lốp, nổ khói hoạt hình; không ai đau |
 | đồ vật tự bay | đồ vật đứng yên hoặc gắn trên xe |
 | chạy lùi, quay đầu, rẽ, chạy ngược chiều | cùng chiều, đứng yên, lời nói; hoặc cắt sang `Doan` mới |
