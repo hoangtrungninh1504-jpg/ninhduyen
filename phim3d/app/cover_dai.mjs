@@ -54,13 +54,13 @@ export function chiaPhan(bd) {
   return { phan, cu, gopNoi };
 }
 
-/** Các phần -> dan_y.json. Câu có tệp giọng thì đã gắn dau_wav (dấu của tệp). Mỗi chương có khoa: trùng khoa là y nguyên, dùng lại hình đã vẽ được. them(p, nv): dặn riêng cho phần đó. */
+/** Các phần -> dan_y.json. Câu có tệp giọng thì đã gắn dau_wav (dấu của tệp). Mỗi chương có khoa: trùng khoa là y nguyên, dùng lại hình đã vẽ được (không tính câu dặn chung, để app đổi câu dặn thì phim cũ khỏi vẽ lại). them(p, nv): dặn riêng cho phần đó. */
 export function lapDanYCover({ phan, dai, tenNv, sl, nhac, mauSac, them = () => '' }) {
   const loi = [], chuong = phan.map((p, k) => {
     const nv = [...new Set([...p.cu.flatMap((c) => c.nv), ...p.loi.map((l) => l.ai)])], dv = nv.filter((m) => laDV(m)), doan = p.doan;
-    const bang = loiKe({ bd: p, doan, tenNv, sl: { cu: sl?.cu ?? [], nhip: null }, coWav: p.loi.some((l) => l.dau_wav), nhac: null, tenBc: (m) => `'${m}'`, mauSac, trongPhimDai: true, them: them(p, nv) });
+    const rieng = them(p, nv), bang = loiKe({ bd: p, doan, tenNv, sl: { cu: sl?.cu ?? [], nhip: null }, coWav: p.loi.some((l) => l.dau_wav), nhac: null, tenBc: (m) => `'${m}'`, mauSac, trongPhimDai: true, them: rieng });
     const c = { ma: k + 1, ten: `Phần ${k + 1}`, dai: p.dai, noi: doan[0].noi, ...(doan.length > 1 ? { noi_them: doan.slice(1).map((d) => d.noi) } : {}), nhan_vat: nv.filter((m) => !laDV(m)).map((m) => ({ ten: m })), ...(dv.length ? { dien_vien: dv } : {}), viec: p.cu.map((x) => x.ke).join('. ').slice(0, 1400), ket: p.cu.at(-1).ke.slice(0, 500), vao: k && ['den', 'trang'].includes(p.vao) ? p.vao : 'cat', nhac: (typeof nhac === 'function' ? nhac(p) : nhac) ?? '', thoai: p.loi.map((l) => loi.push(l)), mon: [], bang };
-    c.khoa = createHash('sha256').update(JSON.stringify([c.dai, c.noi, c.noi_them, c.nhan_vat, c.dien_vien, c.vao, bang, p.loi.map((l) => [l.ai, l.chu, l.dau_wav])])).digest('hex').slice(0, 24); return c;
+    c.khoa = createHash('sha256').update(JSON.stringify([c.dai, c.noi, c.noi_them, c.nhan_vat, c.dien_vien, c.vao, nv.map((m) => tenNv[m]), p.tom_tat, p.am, doan, p.cu, mauSac, rieng, p.loi.map((l) => [l.ai, l.chu, l.dau_wav, l.tu, l.den])])).digest('hex').slice(0, 24); return c;
   });
   return { danY: { mach: [], chuong, den: dai }, loi };
 }
