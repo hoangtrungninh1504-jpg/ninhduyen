@@ -311,9 +311,20 @@ jobs:
           if-no-files-found: error
           retention-days: 90
       # Blender, ffmpeg, espeak-ng theo giấy phép GPLv3: để mã nguồn đúng bản đang dùng cạnh gói cài.
+      # Nhớ các tệp đã tải (tên có số phiên bản), vì trang Blender có lúc từ chối suốt nhiều phút.
+      - uses: actions/cache/restore@v4
+        with:
+          path: ${{ runner.temp }}/ma_nguon
+          key: ma-nguon-gpl-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: ma-nguon-gpl-
       - name: Mã nguồn các phần theo GPL
         working-directory: phim3d
         run: python gop_bo_chay.py --ma_nguon "$RUNNER_TEMP/bo_chay" "$RUNNER_TEMP/ma_nguon"
+      - uses: actions/cache/save@v4
+        if: always()
+        with:
+          path: ${{ runner.temp }}/ma_nguon
+          key: ma-nguon-gpl-${{ github.run_id }}-${{ github.run_attempt }}
       - uses: actions/upload-artifact@v4
         with:
           name: ma-nguon-gpl
