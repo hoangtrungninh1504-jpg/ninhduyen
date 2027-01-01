@@ -426,6 +426,16 @@ def _(k, D):
 def _(k, D): return _lap(k, D, [(.09, .29)], lambda d, i: (k.chuong(d, 1900 if i % 2 else 2500, (1, 1.7, 3.1), (1, .7, .5), .012)+.4*k.loc(k.on(d), None, 2000)*k.tat(d, .003, .0005)))
 
 
+@tieng('bip_lui', 2., .3, 60)      # ba nhịp 0,64 giây cộng 0,08 giây: lap_muot ăn đúng phần dư nên lặp mãi vẫn đều nhịp
+def _(k, D): return _lap(k, D, [(.3, .34)], lambda d, i: k.loc(k.song(1046, d)+.22*k.song(2093, d)+.16*k.song(1046, d, 'tam_giac'), 3800)*_vien(k, d, .008, .03))
+
+
+@tieng('lop_rit', 3., .4, 60)
+def _(k, D):      # cao su miết đường: vài nốt trôi lệch nhau quanh 700 Hz, bỏ bớt tiếng cao cho khỏi chói; to đều từ đầu tới cuối để lặp được
+    f = 700*(1+.05*k.rung(D, 2.5)+.022*k.rung(D, 38)); x = np.tanh(1.3*(k.song(f)+.55*k.song(f*1.335*(1+.012*k.rung(D, 14)))+.4*k.song(f*.5*(1+.02*k.rung(D, 50)), kieu='tam_giac')))
+    x = x*(.8+.2*k.rung(D, 19))+(.5+.5*k.manh)*k.dai(k.on(D), 1100, .7)+.35*k.loc(k.on(D, 1), 500, 120); return k.loc(x, 2300+1200*k.manh, 220)*_vien(k, D, .03, 1e-3)
+
+
 # ───────────────────────── tiếng động: hoạt hình ─────────────────────────
 @tieng('boing', .9, .3, 3)
 def _(k, D):
@@ -497,6 +507,12 @@ def _(k, D): t = k.t(D); return (k.ld(k.on(D), [(0, 3800), (.3, 1300), (1, 500)]
 @tieng('va_cham', .55, .2, 2)
 def _(k, D):
     x = .7*_thinh(k, D, 95, .09)+1.1*np.tanh(3*k.loc(k.on(D, 1), 1600, 160)*k.tat(D, .045, .0008)); return np.tanh((x+.8*k.chuong(D, 310, (1, 1.61, 2.47, 3.9), (1, .7, .5, .3), .07)+.7*k.manh*k.dai(k.on(D), 1800, .7)*k.tat(D, .018, .0008))*(1+2*k.manh))*_vien(k, D, .0008, .06)
+
+
+@tieng('mop_bung', .6, .25, 1.5)
+def _(k, D):      # miếng tôn bật ra: "bụp" vút lên, rồi tiếng tôn ngân rung rung như nắp hộp bánh
+    t = k.t(D); b = k.song(170+520*(1-np.exp(-t/.022)))*np.exp(-t/.045)*np.minimum(t/.0015, 1); ton = k.chuong(D, 520, (1, 1.52, 2.31, 3.4), (1, .6, .4, .18), .13)*(1+.45*np.sin(2*pi*21*t))
+    return (1.25*b+(.35+.3*k.manh)*ton+.3*k.dai(k.on(D), 1900, .8)*k.tat(D, .008, .0006))*_vien(k, D, .0008, .05)
 
 
 @tieng('coc_dau', .3, .12, 1)
