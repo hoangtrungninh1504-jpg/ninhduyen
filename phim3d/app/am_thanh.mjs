@@ -5,7 +5,7 @@ import { open } from 'node:fs/promises';
 import path from 'node:path';
 import { chay, doiTen } from './tien_trinh.mjs';
 import { docHelp, docSuKien, giaiThichLoi, khongCoModel, thamSoGoiY, timClaude } from './claude.mjs';
-import { MOI_TRUONG, PHIM3D, envClaude, envDung, pythonMoiTruong, timFfmpeg } from './moi_truong.mjs';
+import { MOI_TRUONG, PHIM3D, envClaude, envDung, pythonMoiTruong, thuMucGiong, timFfmpeg } from './moi_truong.mjs';
 import { AM, AM_SAN, LOAI_AM, SaiYeuCau, catChu, docModel } from './kho.mjs';
 
 export const KHO_AM = process.env.NTV_KHO_AM || path.join(PHIM3D, 'kho_am');
@@ -126,8 +126,8 @@ export async function kiemGiong() {
   if (!existsSync(path.join(NGUON, 'giong_noi.py'))) return { co: false, ly_do: LY_DO_GIONG.thieu };
   if (!existsSync(pythonMoiTruong())) return { co: false, ly_do: LY_DO_GIONG.python };
   let co = null;
-  await chay(pythonMoiTruong(), ['-c', 'import sys; sys.path.insert(0, sys.argv[1]); import giong_noi; print("@@GIONG", int(bool(giong_noi.co_giong())))', NGUON], { cwd: NGUON, env: envDung(), hanGiay: 60, dong: (d) => { const m = /^@@GIONG ([01])$/.exec(d); if (m) co = m[1] === '1'; } }).xong
-    .then((r) => { if (co === null) console.error('Không hỏi được bộ giọng đọc:', r.loi ?? r.duoi.slice(-2).join(' ')); });
+  await chay(pythonMoiTruong(), ['-c', 'import sys; sys.path.insert(0, sys.argv[1]); import giong_noi; print("@@GIONG", int(bool(giong_noi.co_giong())))', NGUON], { cwd: NGUON, env: envDung(), hanGiay: 120, dong: (d) => { const m = /^@@GIONG ([01])$/.exec(d); if (m) co = m[1] === '1'; } }).xong
+    .then((r) => { if (co === null && r.hetGio) co = !!thuMucGiong(); /* máy chậm chứ không phải thiếu: nhìn tệp giọng là biết */ if (co === null) console.error('Không hỏi được bộ giọng đọc:', r.loi ?? r.duoi.slice(-2).join(' ')); });
   return co ? { co: true, ly_do: '' } : { co: false, ly_do: LY_DO_GIONG.thieu };
 }
 

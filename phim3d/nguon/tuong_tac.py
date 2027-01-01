@@ -77,14 +77,17 @@ def phan_goc(R, k):
     return ma_tran(np.r_[math.cos(g*k), q[1:]/s*math.sin(g*k)])
 
 
+def cheo(a, b): a0, a1, a2 = a; b0, b1, b2 = b; return np.array([a1*b2-a2*b1, a2*b0-a0*b2, a0*b1-a1*b0])      # nhanh hơn np.cross nhiều lần với một cặp vectơ
+
+
 def don(v, thay=(0., 0., 1.)):
-    n = np.linalg.norm(v); return np.asarray(v, float)/n if n > 1e-9 else A_(*thay)
+    v = np.asarray(v, float); n = math.sqrt(v @ v); return v/n if n > 1e-9 else A_(*thay)
 
 
 def muot(k): k = min(1., max(0., k)); return k*k*k*(k*(6*k-15)+10)      # êm cả vận tốc lẫn gia tốc ở hai đầu
 def khung(u, v):
     """Ma trận có cột 1 theo u, cột 2 theo phần của v vuông góc với u."""
-    u = don(u); v = v-(v @ u)*u; v = don(v) if np.linalg.norm(v) > 1e-6 else don(np.cross(u, A_(0, 0, 1) if abs(u[2]) < .9 else A_(1, 0, 0))); return np.stack([u, v, np.cross(u, v)], 1)
+    u = don(u); v = v-(v @ u)*u; v = don(v) if np.linalg.norm(v) > 1e-6 else don(cheo(u, A_(0, 0, 1) if abs(u[2]) < .9 else A_(1, 0, 0))); return np.stack([u, v, cheo(u, v)], 1)
 
 
 # ───────────────────────── thân: số đo, khối va chạm, tư thế ─────────────────────────
@@ -176,7 +179,11 @@ class Than:
             them(f'co_chan_{b}', a_, b_, rf)
         s.theo_khop = {}
         for i, q in enumerate(s.khoi): s.theo_khop.setdefault(q[0], []).append(i)
-        s._mau = [_mau_khoi(q) for q in s.khoi]
+        s._bao_()
+
+    def _bao_(s):
+        s._mau_day = [_mau_khoi(q) for q in s.khoi]; s._mau_thua = [_mau_khoi(q, 4, 5) for q in s.khoi]; s._mau = s._mau_day
+        s._cau = [((q[1]+q[2])/2, float(np.linalg.norm(q[2]-q[1])/2+max(q[3].max(), q[4].max()))) for q in s.khoi]      # cầu bao, để bỏ qua nhanh cặp khối ở xa nhau
 
     def _tay_(s):
         """Trục bàn tay ở tư thế gốc: f hướng ngón, n hướng lòng bàn tay (xuống), và các điểm bám."""
@@ -220,7 +227,7 @@ class Than:
                     if tot is None or x[j] < tot[0]: tot = (float(x[j]), j, q, p, R)
             sau = -tot[0]-.004*s.cao
             if sau <= 0: return
-            P = D[tot[1]]; q, p, R = tot[2:]; e = s.cao*1e-3; g = don(R @ A_(*[sdf_khoi(q, ((P-p) @ R+e*np.eye(3)[i])[None])[0]-sdf_khoi(q, ((P-p) @ R-e*np.eye(3)[i])[None])[0] for i in range(3)])); o, Rv = the[v]; t = P-o; tr = np.cross(t, g); n = np.linalg.norm(tr)
+            P = D[tot[1]]; q, p, R = tot[2:]; e = s.cao*1e-3; g = don(R @ A_(*[sdf_khoi(q, ((P-p) @ R+e*np.eye(3)[i])[None])[0]-sdf_khoi(q, ((P-p) @ R-e*np.eye(3)[i])[None])[0] for i in range(3)])); o, Rv = the[v]; t = P-o; tr = cheo(t, g); n = np.linalg.norm(tr)
             if n < .15*np.linalg.norm(t): return
             a = (min(.12, sau/np.linalg.norm(t)*max(0., 1-sau/(.07*s.cao))) if nhe else .5); a = min(a, sau*np.linalg.norm(t)/n/max(np.linalg.norm(t), 1e-6)*k*1.1); Q = ma_tran(np.r_[math.cos(a/2), tr/n*math.sin(a/2)]); dang[v] = the[s.cha[v]][1].T @ Q @ Rv; s.cap_nhat(the, dang, v)
 
@@ -254,7 +261,7 @@ class Than:
         x = (l1*l1-l2*l2+d_*d_)/(2*d_); y = math.sqrt(max(0., l1*l1-x*x)); p = cuc-(cuc @ h)*h; p = don(p) if np.linalg.norm(p) > 1e-4 else khung(h, A_(.3, .7, -.6))[:, 1]
         E = S+h*x+p*y; Wt = S+h*d_; u, l = don(E-S), don(Wt-E); gap0 = A_(0, -1, 0) if chi == 'tay' else A_(0, 1, 0)      # phía khớp gập được ở tư thế gốc
         u0, l0 = don(s.lech[b]), don(s.lech[c]); Fu, Fu0 = khung(u, -p), khung(u0, gap0); Ru = Fu @ Fu0.T
-        n, n0 = Fu[:, 2], Fu0[:, 2]; Rl = np.stack([l, np.cross(n, l), n], 1) @ np.stack([l0, np.cross(n0, l0), n0], 1).T
+        n, n0 = Fu[:, 2], Fu0[:, 2]; Rl = np.stack([l, cheo(n, l), n], 1) @ np.stack([l0, cheo(n0, l0), n0], 1).T
         if Rw is not None and xoan:      # một phần xoay của bàn chuyển lên cẳng, cho cổ tay khỏi vặn
             q = quat(Rl.T @ Rw); g = 2*math.atan2(float(q[1:] @ l0), q[0]); g = (g+math.pi) % (2*math.pi)-math.pi; g *= xoan*min(1., 2.9/max(abs(g), 1e-6)) if abs(g) > 2.9 else xoan
             Rl = Rl @ ma_tran(np.r_[math.cos(g/2), l0*math.sin(g/2)])
@@ -291,11 +298,15 @@ def mat_ngoai(than, the, bo=()):
     return [(q[0], m @ the[q[0]][1].T+the[q[0]][0]) for q, m in zip(than.khoi, than._mau) if q[0] not in bo]
 
 
-def do_sau(than, the, diem, khop=None):
+def do_sau(than, the, diem, khop=None, cau=None):
     """Độ lún sâu nhất của các điểm vào thân (mét, 0 là không lún)."""
     s = 0.
-    for q in than.khoi:
-        if khop is None or q[0] in khop: p, R = the[q[0]]; s = max(s, -float(sdf_khoi(q, (diem-p) @ R).min()))
+    for q, (c, r) in zip(than.khoi, than._cau):
+        if khop is None or q[0] in khop:
+            p, R = the[q[0]]
+            if cau is not None: v = p+R @ c-cau[0]; m = r+cau[1]
+            if cau is not None and v @ v > m*m: continue
+            s = max(s, -float(sdf_khoi(q, (diem-p) @ R).min()))
     return s
 
 
@@ -310,7 +321,7 @@ class Kich:
         s.cho = [[(0., 0., 0., 0.)] for _ in range(n)]      # (nhịp, x, y, hướng)
         s.moc = [[] for _ in range(n)]; s.theo_hong = [None]*n; s.dich, s.vat, s.nhin, s.nut = [], {}, [], [{} for _ in range(n)]
         s.buoc = [{b: [] for b in BEN} for _ in range(n)]; s.chan_dat = [True]*n; s.ban_dau = [None]*n; s.tay_nam = [{b: [(0., .18)] for b in BEN} for _ in range(n)]; s.tho = [.25]*n; s.co = [{b: [(0., 0.)] for b in BEN} for _ in range(n)]; s.rong_chan = [1.]*n; s.goi_mo = [0.]*n
-        s.bo_qua = set(); s.mem = .015; s.muc_giat = .06; s.mem_luot = None; s.ghi_chu = {}; s._nho, s._cu = {}, {}
+        s.bo_qua = set(); s.nam_nhau = {}; s.mem = .015; s.muc_giat = .06; s.mem_luot = None; s.ghi_chu = {}; s._nho, s._cu = {}, {}
 
     # đặt
     def dung(s, i, x, y, huong=0., t=0.):
@@ -488,7 +499,7 @@ class Kich:
             W = W_+(W-W_)*w+(Rn @ A_(g*d['vong'][0], -d['vong'][1], d['vong'][2])*4*w*(1-w)*L if tay else 0); R = slerp(T[d['khop']][1], R, w); k_ = muot(w*5)
         moi, qua = th.ik(T, dg, 'tay' if tay else 'chan', ben, W, R, cuc); st['qua'][-1] = qua
         for k, v in moi.items(): dg[k] = slerp(dg.get(k, I3), v, k_)
-        if tay and not d['nam'] <= t <= d['tha']:       # lúc chưa chạm thì cổ tay không gập quá 80 độ
+        if tay and (d.get('dang') or not d['nam'] <= t <= d['tha']):       # lúc chưa chạm thì cổ tay không gập quá 80 độ
             g_ = s.gap_co_tay(st, i, ben)
             if g_ > 70: dg[d['khop']] = slerp(I3, dg[d['khop']], (70+20*(1-math.exp(-(g_-70)/20)))/g_)
         th.cap_nhat(T, dg, f"{'vai' if tay else 'hang'}_{ben}")
@@ -514,18 +525,20 @@ class Kich:
     # kiểm
     def xuyen_tai(s, t, chi_tay=None):
         """Độ lún (mét) lúc t: {(nv, khớp, 'nguoi j' | 'than' | tên vật | 'dat'): mét}. chi_tay=(nv, bên): chỉ xét tay đó, cho nhanh."""
-        st = s.tinh(t); ra = {}; mn = []
+        st = s.tinh(t); ra = {}; mn, mc = [], []
         bo = None if chi_tay is None else tuple(f'{q}_{chi_tay[1]}' for q in ('vai', 'khuyu', 'co_tay'))
-        for i, th in enumerate(s.nv): mn.append([] if chi_tay and i != chi_tay[0] else mat_ngoai(th, st['the'][i], () if bo is None else [q[0] for q in th.khoi if q[0] not in bo]))
+        for i, th in enumerate(s.nv): mn.append([] if chi_tay and i != chi_tay[0] else mat_ngoai(th, st['the'][i], () if bo is None else [q[0] for q in th.khoi if q[0] not in bo])); mc.append([(st['the'][i][q[0]][0]+st['the'][i][q[0]][1] @ c, r) for q, (c, r) in zip(th.khoi, th._cau) if bo is None or q[0] in bo])
         for i, th in enumerate(s.nv):
-            for (k, D) in mn[i]:
+            for (k, D), (c_, r_) in zip(mn[i], mc[i]):
                 la_tay = k[:-2] in ('vai', 'khuyu', 'co_tay')
                 if chi_tay and not (i == chi_tay[0] and la_tay and k[-1] == chi_tay[1]): continue
                 def ghi(ten, v):
                     if v > 0 and (i, k, ten) not in s.bo_qua and (i, k[:-2] if k[-2:] in ('_T', '_P') else k, ten) not in s.bo_qua: ra[i, k, ten] = max(v, ra.get((i, k, ten), 0))
-                if k[:-2] in ('khuyu', 'co_tay'): ghi('than', do_sau(th, st['the'][i], D, ('hong', 'lung', 'nguc', 'dau')))
+                if k[:-2] in ('khuyu', 'co_tay'): ghi('than', do_sau(th, st['the'][i], D, ('hong', 'lung', 'nguc', 'dau'), (c_, r_)))
                 for j, o in enumerate(s.nv):
-                    if j != i: ghi(f'nguoi {j}', do_sau(o, st['the'][j], D))
+                    if j == i: continue
+                    b2 = s.nam_nhau.get((i, k[-1])) if k[:-2] in ('co_tay', 'khuyu') else None; ghi(f'nguoi {j}', do_sau(o, st['the'][j], D, None if b2 is None else [q for q in o.theo_khop if q != f'co_tay_{b2}'], (c_, r_)))
+                    if b2: ghi(f'nguoi {j}', do_sau(o, st['the'][j], D, (f'co_tay_{b2}',), (c_, r_))-.75*max(th.rong_ban, o.rong_ban))      # hai bàn tay nắm, áp nhau thì được lồng vào nhau
                 for ten, v in s.vat.items():
                     if v.get('chan', True): p, R = st['vat'][ten]; ghi(ten, -float(sdf_vat(v, (D-p) @ R).min()))
                 if k.startswith('co_chan') and s.chan_dat[i]: ghi('dat', -float(D[:, 2].min())-.004*th.cao)
@@ -633,6 +646,9 @@ def bung_truoc(th): return max(float(q[3][1]-min(q[1][1], q[2][1])) for q in th.
 def lung_sau(th): return max(float(q[3][1]+max(q[1][1], q[2][1])) for q in th.khoi if q[0] in ('hong', 'lung', 'nguc'))
 
 
+def tay_ngan(th): return tay_day(th) < 1.6*(nua_vai(th)+bung_truoc(th))      # thân tròn, tay ngắn: không vòng tay được, phải với thẳng ra trước
+
+
 def dang_nghieng(gap=0., ngoi=0., xoan=0., nghieng=0.):
     """Dáng thân: gap gập trước (độ), ngoi nhún (phần bề dài chân), xoan xoay ngực, nghieng sang bên. -> (khớp, hông)."""
     return ({'hong': (gap*.34, nghieng*.3, xoan*.25), 'lung': (gap*.33, nghieng*.35, xoan*.35), 'nguc': (gap*.33, nghieng*.35, xoan*.4), 'co': (-gap*.3, -nghieng*.4, -xoan*.5), 'dau': (-gap*.35, -nghieng*.4, -xoan*.5)},
@@ -676,6 +692,15 @@ def xich_lai(k, xa=.12):
             q = max((k.tinh(t)['qua'][j] for j, d in enumerate(k.dich) if d['nv'] == i and not d.get('dang') for t in (d['nam'], (d['nam']+d['tha'])/2, d['tha'])), default=0.)
             if q > 1e-5: g = 1 if i == 0 else -1; k.cho[i] = [(t, x, y-g*(q*1.4+1e-3) if g*y > bung_truoc(k.nv[i])+xa*k.nv[i].dai_tay else y, h) for t, x, y, h in k.cho[i]]; dong = True; k._nho.clear()
         if not dong: break
+
+
+class _tho_:
+    """Lúc dò chỗ đặt tay thì dùng điểm mặt thưa cho nhanh; kiểm cuối vẫn dùng điểm dày."""
+    def __init__(s, *nv): s.nv = nv
+    def __enter__(s):
+        for t in s.nv: t._mau = t._mau_thua
+    def __exit__(s, *_):
+        for t in s.nv: t._mau = t._mau_day
 
 
 def chot_cham(k):
@@ -750,6 +775,11 @@ def huong_ngon(P, vai, n, len_=.35):
     f = don(A_(*P)-A_(*vai))+A_(0, 0, len_); return f-(f @ n)*n
 
 
+def long_ban(P, vai, truoc):
+    """Lòng bàn tay hướng về phía truoc, ngả theo cánh tay một phần cho cổ tay đỡ gập."""
+    return don(A_(*truoc)+.7*don(A_(*P)-A_(*vai)))
+
+
 def vai_o(th, v, cho_dung, ben):
     x, y, h = cho_dung; return th.the({q: quay(*w) for q, w in v[1].items() if q != 'hong'}, A_(x, y, 0)+quay(0, 0, h) @ (th.P['hong']+A_(*v[2])*th.dai_chan), quay(0, 0, h) @ quay(*v[1]['hong']))[f'vai_{ben}'][0]
 
@@ -762,6 +792,53 @@ def chon_cho(k, i, ben, j, t, ung, gio, **ts):
         gia = st['qua'][len(k.dich)-1]*200/th.cao+sum(max(0, x-.008*th.cao) for x in v.values())*45/th.cao+phat+max(0, k.gap_co_tay(st, i, ben)-72)/30; k.bo(d); k._nho.clear()
         if tot is None or gia < tot[0]: tot = (gia, D, d['khuyu'])
     k.tay(i, ben, tot[1], *gio, khuyu=tot[2], **ts); return tot[0]
+
+
+KHUYU_THU = ((.45, .45, -1), (.9, .3, -.6), (1.2, .1, -.1), (1.2, .1, .5), (.5, -.3, -1), (1.1, -.4, -.2))
+
+
+def cho_truoc(A, B, V, z, dmin=0., bat_buoc=True):
+    """Hai người đối mặt, mỗi tay gặp tay kia ở trước mặt: tìm chỗ gặp mà cẳng tay không quệt bụng, ngực mình (thân tròn thì tay phải dạt ra ngoài).
+    V: dáng thân (khớp, hông) mỗi người; dmin: khoảng cách gần nhất giữa hai người; bat_buoc: không với tới nhau thì báo lỗi. -> (x ngang, da, db, z, khuỷu A, khuỷu B, giá)."""
+    def do(th, v, o, x, z):
+        """Các chỗ y thử được: [(y, giá, khuỷu)]."""
+        dg0 = {q: quay(*w) for q, w in v[0].items() if q != 'hong'}; the0 = th.the(dg0, th.P['hong']+A_(*v[1])*th.dai_chan, quay(*v[0]['hong'])); S = the0['vai_T'][0]; ra = []; Rn = the0['nguc'][1]; bo = [q for q in th.theo_khop if q not in ('khuyu_T', 'co_tay_T')]; ds = [i for i, q in enumerate(th.khoi) if q[0] in ('khuyu_T', 'co_tay_T')]
+        for y in (.95, .87, .78, .68, .56, .44):
+            P = A_(x, S[1]-y*tay_day(th), z); xa = np.linalg.norm(P-S)
+            if xa > .97*tay_day(th): continue
+            n_ = long_ban(P, S, (0, -1, 0)); R = th.xoay_tay('T', huong_ngon(P, S, n_, .5), n_); tot = None
+            for m, kh in enumerate(KHUYU_THU):
+                dg, T = dict(dg0), dict(the0); moi, qua = th.ik(T, dg, 'tay', 'T', P-R @ th.bam['long_T'], R, Rn @ A_(*kh)); dg.update(moi); th.cap_nhat(T, dg, 'vai_T')
+                lun = sum(max(0, do_sau(th, T, D, ('hong', 'lung', 'nguc', 'dau'), (T[th.khoi[i][0]][0]+T[th.khoi[i][0]][1] @ th._cau[i][0], th._cau[i][1]))-.004*th.cao) for i, (_, D) in zip(ds, mat_ngoai(th, T, bo)))
+                f = dg['co_tay_T'] @ th.f0['T']; gap = math.degrees(math.acos(max(-1, min(1, float(f @ th.f0['T']))))); c = (qua*200+lun*60)/th.cao+max(0, gap-70)/10+m*.01+abs(y-.75)*.3+max(0, bung_truoc(th)+.95*o.dai_ban+P[1])*16/th.cao      # chừa chỗ cho bàn tay người kia trước bụng mình
+                if tot is None or c < tot[0]: tot = (c, kh)
+            ra.append((-P[1], *tot))
+        return ra
+    tot = None; L = min(A.dai_tay, B.dai_tay); nho = (nua_vai(A)+nua_vai(B))/2
+    for dz in (0, .16, -.16, .32, -.32):
+        for x in np.linspace(.7*nho, nho+.75*L, 7):
+            a, b = (do(t, v, o, x, z+dz*L) for t, v, o in ((A, V[0], B), (B, V[1], A)))
+            for ya, ca, ka in a:
+                for yb, cb, kb in b:
+                    c = ca+cb+max(0, dmin-ya-yb)*25/min(A.cao, B.cao)+abs(dz)*.4+(x-.7*nho)/L*.15
+                    if tot is None or c < tot[0]: tot = (c, float(x), float(ya), float(yb), z+dz*L, ka, kb)
+    if tot is None or bat_buoc and tot[2]+tot[3] < dmin*.9: raise ValueError('hai nhân vật này chênh nhau quá nhiều hoặc tay quá ngắn nên tay không chạm được nhau, hãy đổi một người')
+    return (*tot[1:], tot[0])
+
+
+def _ne_dau(A, B, V, goc):
+    """Mõm dài, đầu to thì mỗi người ngoảnh sang trái mình một chút cho hai mặt né nhau."""
+    if A.dau_r[1]+B.dau_r[1] < 1.15*(bung_truoc(A)+bung_truoc(B)): return V
+    return [({**v[0], 'co': tuple(A_(*v[0]['co'])+A_(-4, 0, goc*.35)), 'dau': tuple(A_(*v[0]['dau'])+A_(-3, 0, goc*.65))}, v[1]) for v in V]
+
+
+def sat_dang(A, B, V):
+    """Khoảng cách gần nhất khi hai người đứng dáng V đối mặt nhau."""
+    k = _doi_mat('', A, B, 1, 1, 1.)      # đầu còn quay nhìn nhau, nghiêng qua lại nên thử cả hai phía
+    for i in (0, 1):
+        for t, z in ((0, -16), (.5, 0), (1, 16)): k.dang(i, t, {**V[i][0], 'dau': tuple(A_(*V[i][0].get('dau', (0, 0, 0)))+A_(3, z*.3, z))}, V[i][1])
+    def dat(d): k.dung(0, 0, d/2, 0); k.dung(1, 0, -d/2, 180)
+    return sat(k, (0, .5, 1), dat)
 
 
 def _dung_im(k, i, t0, t1): k.dang(i, t0); k.dang(i, t1)
@@ -800,7 +877,7 @@ def uong(A, ban=None, vat=None, nhip=6.):
 
 def go_cua(A, cach=None, lan=3, nhip=4.):
     """Gõ cửa lan cái bằng mặt nắm đấm. cach: chân cách cửa bao xa."""
-    return _thu_khe(lambda e: _go_cua(A, cach, lan, nhip, e), (0, .06, .12, .18))
+    return _thu_khe((A,), lambda e: _go_cua(A, cach, lan, nhip, e), (0, .06, .12, .18))
 
 
 def _go_cua(A, cach, lan, nhip, xa):
@@ -815,7 +892,7 @@ def _ghe(A, cao=None, sau=None):
     h = cao or A.P['goi_P'][2]*.98; d = sau or A.chan['P'][0]*.95; w = nua_vai(A)*1.0; e = .025*A.cao; return h, d, [('hop', (0, d/2, h-e), (w, d/2, e)), ('hop', (0, d+e, h+cao_vai(A)*.22), (w, e, cao_vai(A)*.22))]
 
 
-def ngoi_ghe(A, ghe=None, nhip=6., dung_day=True): return _thu_khe(lambda e: _ngoi_ghe(A, ghe, nhip, dung_day, e), (0, 5, 10, 16))
+def ngoi_ghe(A, ghe=None, nhip=6., dung_day=True): return _thu_khe((A,), lambda e: _ngoi_ghe(A, ghe, nhip, dung_day, e), (0, 5, 10, 16))
 
 
 def _ngoi_ghe(A, ghe, nhip, dung_day, cui):
@@ -843,7 +920,7 @@ def _lui_vat(k, ten):
 
 def lai_xe(A, vo_lang=None, ghe=None, nhip=8., bpm=60.):
     """Ngồi lái, hai tay ôm vành lái đánh trái phải, lặp được. vo_lang: (tâm x, y, z, bán kính, độ ngả); ghe: (z mặt ghế, tựa y) so với sàn xe dưới chân."""
-    return _thu_khe(lambda e: _lai_xe(A, vo_lang, ghe, nhip, bpm, e), (0, .05, .1))
+    return _thu_khe((A,), lambda e: _lai_xe(A, vo_lang, ghe, nhip, bpm, e), (0, .05, .1))
 
 
 def _lai_xe(A, vo_lang, ghe, nhip, bpm, xa):
@@ -918,7 +995,7 @@ def bat_tay(A, B, lac=3, nhip=4.):
 
 
 def dap_tay(A, B, nhip=3.6):
-    return _thu_khe(lambda e: _dap_tay(A, B, nhip, e), (0, .05, .1))
+    return _thu_khe((A, B), lambda e: _dap_tay(A, B, nhip, e), (0, .05, .1))
 
 
 def _dap_tay(A, B, nhip, xa):
@@ -929,54 +1006,88 @@ def _dap_tay(A, B, nhip, xa):
     _nhin_nhau(k); _vui(k, 0, 1); k.nut[0]['ham'] = k.nut[1]['ham'] = [(t1-.3, 0), (t1, .5), (t1+.6, .1), (nhip, 0)]; k.chon_khuyu(); xich_lai(k); k.ghi_chu['tieng'] = [('vo_tay', t1)]; return k
 
 
-def om(A, B, nhip=6.4): return _thu_khe(lambda e: _om(A, B, nhip, *e), ((0, .25, .24), (0, .5, .24), (7, .4, .3), (3, .1, .4)))
+def om(A, B, nhip=6.4):
+    gon = ((0, .15, .5, True), (.03, .15, .5, True), (0, .15, .5, 'nam'), (.02, .15, .5, 'ho')); vong = ((0, .25, .24), (0, .5, .24), (7, .4, .3), (3, .1, .4))
+    return _thu_khe((A, B), lambda e: _om(A, B, nhip, *e), (*vong[:3], *gon) if min(tay_day(t)/(nua_vai(t)+bung_truoc(t)) for t in (A, B)) > 1.1 else gon, False)       # luôn thử ôm vòng tay trước, không được mới đổi kiểu
 
 
-def _om(A, B, nhip, cui, tre, dai):
+def _om(A, B, nhip, cui, tre, dai, gon=False):
     """Ôm: người cao cúi, nhún xuống cho vừa; đầu nghiêng về hai phía; tay người cao vòng trên, tay người thấp vòng dưới."""
     k = _doi_mat('ôm', A, B, .5, .5, nhip); c, n = (0, 1) if cao_vai(A) >= cao_vai(B) else (1, 0); C, N = k.nv[c], k.nv[n]; k.mem, k.mem_luot, k.muc_giat = .03, .055, .08; lech = cao_vai(C)-cao_vai(N); u_ = nhip/6.4; t1, t2, t3 = 1.8*u_, 4.2*u_, 6.2*u_
-    cheo = lech < .12*C.cao      # gần bằng nhau: mỗi người tay phải vòng trên, tay trái luồn dưới
+    nam, ho = gon == 'nam', gon == 'ho'; khe, cui = (cui*N.cao, 0) if gon else (0., cui); cheo = not gon and lech < .12*C.cao      # gần bằng nhau: mỗi người tay phải vòng trên, tay trái luồn dưới
     than_c = cao_vai(C)-C.P['hong'][2]; ngoi = min(.6, max(0, .62*(lech-.04*C.cao)/C.dai_chan)); gap = min(40, 6+math.degrees(math.asin(min(.9, max(0, lech-ngoi*C.dai_chan)*.6/than_c))))+cui; x = .3*max(C.dau_r[0], N.dau_r[0]); dui = C.khoi[C.theo_khop['hang_P'][0]][3][0]
     if ngoi > .08: k.rong_chan[c] = max(1., (nua_vai(N)*1.05+dui*1.6+x/2)/abs(C.P['co_chan_P'][0])); k.goi_mo[c] = ngoi*3.2       # người cao xuống tấn, hai gối mở cho người thấp đứng lọt giữa
     vc = dang_nghieng(gap, ngoi, nghieng=-4); vn = dang_nghieng(5+cui*.6, 0., nghieng=-4); vc[0]['dau'] = (6, -9, 24); vn[0]['dau'] = (-4 if lech > .1*N.cao else 4, -9, 24); h_ = (0, 180)
     if C.dau_r[1]+N.dau_r[1] > 1.15*(bung_truoc(C)+bung_truoc(N)):       # đầu to chạm nhau trước cả ngực: ngửa cổ ra sau cho thân tới gần
         for v in (vc, vn): v[0]['co'] = (-14, -4, 6); v[0]['dau'] = (-10, -12, 26)
         x = .5*min(C.dau_r[0], N.dau_r[0])+.1*max(C.dau_r[0], N.dau_r[0])
+    if gon:       # ôm gọn: đứng thẳng đối mặt, tay người cao đặt từ trên lên vai, bắp tay, tay người thấp đặt hai bên bụng; tay luôn ở khoảng giữa hai người
+        x = 0. if nam else .5*min(C.dau_r[0], N.dau_r[0]); ngoi = min(.3, max(0, .4*(lech-.1*C.cao)/C.dai_chan)); vc, vn = dang_nghieng(min(20, 6+45*max(0, lech-ngoi*C.dai_chan)/C.cao), ngoi), dang_nghieng(3); vc[0]['co'] = vn[0]['co'] = (-12, -5, 8); vc[0]['dau'], vn[0]['dau'] = (-4, -10, 26), (-8, -10, 26)
+        if nam: vc[0].update(co=(-4, 0, 0), dau=(2, -5, 0)); vn[0].update(co=(-6, 0, 0), dau=(-4, -5, 0))
+        k.rong_chan[c], k.goi_mo[c] = 1.+ngoi, ngoi*2
+    mom = max(0., min(1., (max((t.dau_r[1]-t.dau_c[1])/max(t.dau_r[1]+t.dau_c[1], 1e-3) for t in (C, N))-1.3)/.4))       # mõm dài: mỗi người ngoảnh hẳn sang trái mình, đầu lệch hai bên, mõm gác qua vai chứ không chọc vào nhau
+    if mom:
+        for v in (vc, vn): v[0]['co'] = tuple(A_(*v[0]['co'])+A_(0, 0, (20 if nam else 12)*mom)); v[0]['dau'] = tuple(A_(*v[0]['dau'])+A_(0, 0, (42 if nam else 24)*mom))
+        x = x if nam else x+.35*min(C.dau_r[0], N.dau_r[0])*mom
     def dat(d): k.cho = [[(0, g*x/2, g*d/2, h_[i])] for i, g in ((0, 1), (1, -1))]
     mo = lambda i: {q: w for b, g in (('T', 1), ('P', -1)) for q, w in ((f'vai_{b}', (0, g*((-14 if b == 'P' else 52) if cheo else -14 if i == c else 50-62*min(1, lech/(.3*C.cao))), -g*30)), (f'khuyu_{b}', (0, 0, -g*30)))}
     for i, v in ((c, vc), (n, vn)): _giu(k, i, (0, *v), 0, t1, t2)
-    d = sat(k, (0, t1, t2), dat)
+    d = sat(k, (0, t1, t2), dat, khe=khe)
+    if nam:
+        VV = [None, None]; VV[c], VV[n] = vc, vn; q = cho_truoc(A, B, VV, min(max(min(cao_vai(A), cao_vai(B)), max(cao_vai(t)-.6*t.dai_tay for t in (A, B))), max(cao_vai(A), cao_vai(B)))-.25*min(A.dai_tay, B.dai_tay), d); X_, da_, db_, z_, ka, kb, gia_ = q
+        if da_+db_ > d: d = da_+db_
+        y_ = d/2-da_      # chỗ hai bàn tay gặp nhau, tính từ giữa hai người
+    if gon:       # tay nào không có chỗ đặt thì dang rộng như chực ôm
+        for v in (vc, vn): v[0].update({q: w for b, g in (('T', 1), ('P', -1)) for q, w in ((f'vai_{b}', (0, g*18, -g*14)), (f'khuyu_{b}', (0, 0, -g*30)))})
     for i, v, g in ((c, vc, 1 if c == 0 else -1), (n, vn, 1 if n == 0 else -1)):
-        k.moc[i] = []; k.dang(i, 0); k.dang(i, t1*.42, {**dang_nghieng(3)[0], **mo(i)}, tuple(A_(*v[1])*.3)); _giu(k, i, (0, *v), t1, t2); k.dang(i, (t1+t2)/2, {**v[0], 'lung': tuple(A_(*v[0]['lung'])+A_(0, .8, 0))}, v[1]); k.dang(i, t2+1.04*u_, {**dang_nghieng(3)[0], **mo(i)}, tuple(A_(*v[1])*.4)); k.dang(i, nhip-.05)
-        xa = d/2+.2*k.nv[i].dai_chan+.9*dai*N.dai_tay; k.cho[i] = [(q, g*x/2, g*u, h_[i]) for q, u in ((0, xa), (t1*.8, d/2), (t2+.56*u_, d/2), (t2+1.9*u_, xa))]; k.di_bo(i, 0., t1*.8, t1*.4); k.di_bo(i, t2+.56*u_, t2+1.7*u_, .57*u_)
+        k.moc[i] = []; k.dang(i, 0); k.dang(i, t1*.42, {**dang_nghieng(3)[0], **mo(i), **({'co': v[0]['co'], 'dau': v[0]['dau']} if mom else {})}, tuple(A_(*v[1])*.3)); _giu(k, i, (0, *v), t1, t2); k.dang(i, (t1+t2)/2, {**v[0], 'lung': tuple(A_(*v[0]['lung'])+A_(0, .8, 0))}, v[1]); k.dang(i, t2+1.04*u_, {**dang_nghieng(3)[0], **mo(i), **({'co': v[0]['co'], 'dau': v[0]['dau']} if mom else {})}, tuple(A_(*v[1])*.4)); k.dang(i, nhip-.05)
+        xa = d/2+.2*k.nv[i].dai_chan+.9*dai*N.dai_tay+.45*mom*max(C.dau_r[1]-C.dau_c[1], N.dau_r[1]-N.dau_c[1]); k.cho[i] = [(q, g*x/2, g*u, h_[i]) for q, u in ((0, xa), (t1*.8, d/2), (t2+.56*u_, d/2), (t2+1.9*u_, xa))]; k.di_bo(i, 0., t1*.8, t1*.4); k.di_bo(i, t2+.56*u_, t2+1.7*u_, .57*u_)
     gio = (t1*.3, t1+.2, t2, t3); th = [('nguc', .3), ('nguc', -.3), ('co', 0), ('lung', .3)]; tp = [('nguc', -.5), ('lung', .4), ('lung', -.3), ('hong', .6)]
     if cheo: ch = {'P': [('nguc', .35), ('nguc', 0), ('co', 0)], 'T': [('lung', .2), ('lung', -.3), ('nguc', -.5), ('hong', .6)]}
-    for i, o, noi in ((c, n, th), (n, c, tp)):
+    for i, o, noi in ((c, n, th), (n, c, tp)) if not gon else ():
         for b, g in (('P', 1), ('T', -1)):
             gia = om_quanh(k, i, b, o, t1+.35, ch[b] if cheo else noi if b == 'P' else noi[1:]+noi[:1], (168, 150, 132, 112, 92, 70, 48, 28, 12), g, (gio[0]+tre*u_, gio[1]+.6*tre*u_, t2-.6*tre*u_, t2+(1.46-tre)*u_) if i == c else (gio[0], gio[1], t2, t2+1.46*u_), nam_tay=.08, co=0, gk=((40, 60, 20, 0) if b == 'P' else (0, -25, 15)) if cheo else None)
             if gia > 1:       # tay ngắn không vòng tới: đặt tay lên vai, bắp tay người kia
                 d = k.bo(k.dich[-1]); x_ = f"vai_{'T' if b == 'P' else 'P'}"; O = k.nv[o]; chon_cho(k, i, b, o, t1+.35, [(x_, O.lech[x_.replace('vai', 'khuyu')]*q, h, None, w) for w, q, h in ((0, .15, (g*.8, -.3, 1)), (.05, .4, (g*.4, -1, .6)), (.1, .6, (0, -1, .2)), (.15, .15, (0, -1, .5)))], (d['tu'], d['nam'], d['tha'], d['den']), nam_tay=.1, co=0)
-    for d in k.dich: d['lui'] = tuple((-_R(d['dich']['xoay']) @ k.nv[d['nv']].n0[d['khop'][-1]])*.22*k.nv[d['nv']].dai_tay @ _R(d['dich']['xoay']))
+    if nam:
+        for i, th_, g, kh in ((0, A, 1, ka), (1, B, -1, kb)):
+            for b, h in (('T', 1), ('P', -1)):
+                P_ = A_(h*g*X_, y_, z_); S_ = vai_o(th_, (0, *VV[i]), (0, g*d/2, 180*i), b); m_ = long_ban(P_, S_, (0, -g, 0)); k.tay(i, b, cho(P_, th_.xoay_tay(b, huong_ngon(P_, S_, m_, .5), m_)), t1*.45, t1+.25, t2, t2+1.3*u_, nam_tay=.35, co=0, khuyu=(h*kh[0], kh[1], kh[2]), vong=(.22, .05, 0))
+        k.nam_nhau = {(i, b): 'P' if b == 'T' else 'T' for i in (0, 1) for b in BEN}; k.ghi_chu['thay'] = 'tay không vòng tới nhau nên nắm hai tay, đứng kề bụng'
+    elif gon:
+        for i, o in ((c, n), (n, c)) if not ho else ():       # ho: chênh nhau quá, chỉ đứng sát và dang tay
+            for b, g in (('P', 1), ('T', -1)):
+                O = k.nv[o]; b2 = 'T' if b == 'P' else 'P'; bt = f'vai_{b2}'; L_ = O.lech[f'khuyu_{b2}']; ng, lu, ho_ = (O._tam(q) for q in ('nguc', 'lung', 'hong'))
+                tren = [(bt, L_*u, h, None, w) for w, u, h in ((0, .12, (g*.35, -.5, 1)), (.03, .3, (g*.3, -.6, 1)), (.05, .1, (g*.2, -1, .6)), (.08, .5, (0, -.7, .8)))]+[('nguc', ng, h, None, .1+w) for w, h in ((0, (g*.9, -1, .5)), (.05, (g*.6, -1, .3)), (.12, (g*.5, -1, 0)))]
+                duoi = [(q, t_, h, None, w) for w, q, t_, h in ((0, 'lung', lu, (g, -.5, 0)), (.03, 'lung', lu, (g, -.9, 0)), (.05, 'nguc', ng, (g, -.9, -.5)), (.07, 'hong', ho_, (g, -.7, .3)), (.1, 'lung', lu, (g*.6, -1, 0)), (.14, 'nguc', ng, (g*.6, -1, -.2)), (.2, 'hong', ho_, (g*.5, -1, .2)))]
+                gia = chon_cho(k, i, b, o, t1+.35, tren if i == c else duoi, (t1*.45, t1+.25, t2, t2+1.3*u_), nam_tay=.1, co=0, vong=(.22, .05, .05 if i == c else -.03))
+                if gia > .9: k.bo(k.dich[-1])       # tay này không có chỗ đẹp: để dang ra, chỉ ôm bằng tay kia
+        if len({d['nv'] for d in k.dich}) < 2: k.ghi_chu['khong_cham'] = [(i, 'hai tay', 0.) for i in (0, 1) if i not in {d['nv'] for d in k.dich}]
+    for d in k.dich: d['lui'] = tuple((-_R(d['dich']['xoay']) @ k.nv[d['nv']].n0[d['khop'][-1]])*(.1 if gon else .22)*k.nv[d['nv']].dai_tay @ _R(d['dich']['xoay']))
     k._nho.clear(); _vui(k, 0, 1); 
     for i in (0, 1): k.nut[i]['nham_mat'] = [(0, 0), (t1, .85), (t2, .85), (t3, 0)]
     return k
 
 
-def _thu_khe(ham, cac_khe):
+def _thu_khe(nv, ham, cac_khe, bat_buoc=True):
     """Dựng với vài khoảng hở, lấy bản đầu tiên đạt, không có thì bản lún ít nhất."""
-    tot = None
+    tot = loi = None
     for e in cac_khe:
-        k = chot_cham(ham(e)); q = k.kiem(); g = q['cham']*4+q['lun']+max(0, q['co_tay']-92)*.01+.5*len(k.ghi_chu.get('khong_cham', ()))
+        try:
+            with _tho_(*nv): k = chot_cham(ham(e))
+        except ValueError as x: loi = x; continue
+        k._nho.clear(); q = k.kiem(); g = q['cham']*4+q['lun']+max(0, q['co_tay']-92)*.01+.03*len(k.ghi_chu.get('khong_cham', ()))+.06*(not q['dat'])
         if q['dat']: j = k.giat()/k.muc_giat; g += max(0, j-1)*.1; q['dat'] = j < 1
-        if tot is None or g < tot[0]: tot = (g, k)
+        if tot is None or g < tot[0]: tot = (g, k, q['dat'])
         if q['dat'] and not k.ghi_chu.get('khong_cham'): break
+    if tot is None or bat_buoc and loi and not tot[2]: raise loi      # đã rõ là hai người này không với tới nhau
     return tot[1]
 
 
-def khoac_vai(A, B, nhip=8., bpm=90.): return _thu_khe(lambda e: _khoac_vai(A, B, nhip, bpm, e*min(A.cao, B.cao)), (0, .015, .03, .045))
+def khoac_vai(A, B, nhip=8., bpm=90.): return _thu_khe((A, B), lambda e: _khoac_vai(A, B, nhip, bpm, abs(e)*min(A.cao, B.cao), e < 0), (.01, .03, .055, .085, -.03) if tay_ngan(A) or tay_ngan(B) else (0, .015, .03, .045, -.02))
 
 
-def _khoac_vai(A, B, nhip, bpm, khe):
+def _khoac_vai(A, B, nhip, bpm, khe, buong=False):
     """Đứng cạnh nhau: người cao khoác vai người thấp, người thấp vòng tay sau lưng người cao, đung đưa, lặp được."""
     k = Kich('khoác vai', [A, B], nhip, bpm, True); c, n = (0, 1) if cao_vai(A) >= cao_vai(B) else (1, 0); C, N = k.nv[c], k.nv[n]; k.mem = .03; gc = 1 if c == 0 else -1; bc, bn = ('P', 'T') if c == 0 else ('T', 'P'); lech = cao_vai(C)-cao_vai(N)
     ngoi = min(.3, max(0, .35*(lech-.25*C.dai_tay)/C.dai_chan)); ng = 5+min(14, 30*max(0, lech)/C.cao)
@@ -984,17 +1095,23 @@ def _khoac_vai(A, B, nhip, bpm, khe):
     def dang(i, t, s_): g = 1 if i == 0 else -1; m = ng if i == c else 4; kh, ho = dang_nghieng(0, ngoi if i == c else 0, nghieng=-g*m*.55+3*s_); kh['dau'] = (0, -g*7+3*s_, g*8); k.dang(i, t, kh, (ho[0]+.02*s_, ho[1], ho[2]-.012*abs(s_)))
     for j in range(int(nhip)+1):
         for i in (0, 1): dang(i, j, (0, 1, 0, -1)[j % 4])
-    sat(k, (0, 1, 3), dat, khe=khe); gio = (0, 0, nhip, nhip); far, gan = f'vai_{bc}', f'vai_{bn}'
-    chon_cho(k, c, bc, n, 0, [(far, N.lech[f'khuyu_{bc}']*u, (-gc*.55, -.2, 1), (-gc*.7, -.5, -.6), .05*q) for q, u in enumerate((.15, .3, 0.))]+[('nguc', N._tam('nguc'), (-gc*.9, .5, .9), (-gc, .1, -.2), .15), ('nguc', N._tam('nguc'), (-gc*.4, .9, .8), (-gc, .1, -.2), .3), ('nguc', N._tam('nguc'), (0, 1, .4), (-gc, 0, -.3), .4), ('nguc', N._tam('nguc'), (gc*.6, .8, .4), (-gc, .4, -.4), .5), (gan, O3, (gc*.3, .1, 1), (-gc*.4, -.6, -.4), .6)], gio, nam_tay=.2)
+    k.nhin = [(0, 0, nhip, 1, .3), (1, 0, nhip, 0, .3)]; sat(k, (0, 1, 3), dat, khe=khe+.012*min(A.cao, B.cao), **({'khop': tuple(A.theo_khop)} if buong else {})); gio = (0, 0, nhip, nhip); far, gan = f'vai_{bc}', f'vai_{bn}'
+    gt = chon_cho(k, c, bc, n, 0, [(far, N.lech[f'khuyu_{bc}']*u, (-gc*.55, -.2, 1), (-gc*.7, -.5, -.6), .05*q) for q, u in enumerate((.15, .3, 0.))]+[('nguc', N._tam('nguc'), (-gc*.9, .5, .9), (-gc, .1, -.2), .15), ('nguc', N._tam('nguc'), (-gc*.4, .9, .8), (-gc, .1, -.2), .3), ('nguc', N._tam('nguc'), (0, 1, .4), (-gc, 0, -.3), .4), ('nguc', N._tam('nguc'), (gc*.6, .8, .4), (-gc, .4, -.4), .5), (gan, O3, (gc*.3, .1, 1), (-gc*.4, -.6, -.4), .6)]+[(gan, N.lech[f'khuyu_{bn}']*u, h, None, .5+u) for u in (.15, .4) for h in ((gc*.2, .6, 1), (gc*.5, .9, .3))]+[('lung', N._tam('lung'), (gc*x_, 1, .2), None, .75) for x_ in (0, .5, 1)], gio, nam_tay=.2)
+    if gt > 1.3: k.bo(k.dich[-1])       # không có chỗ đặt đẹp: tay buông, đứng sát bên nhau
+    co_tren = gt <= 1.3
     g_ = om_quanh(k, n, bn, c, 0, [('lung', .3), ('nguc', -.6), ('hong', .5), ('lung', -.4)], (178, 165, 150, 135, 118, 100, 80), -gc, gio, nam_tay=.1)
     if g_ > .8:
-        cu = k.bo(k.dich[-1]); hb = f'hang_{bc}'; chon_cho(k, n, bn, c, 0, [(hb, C.lech[f'goi_{bc}']*u, (-gc*.7, h, 0), (gc*.3, 0, 1), i*.05) for i, (u, h) in enumerate(((.1, .8), (.3, .8), (.5, .6), (.3, -.5), (.6, -.6), (.8, 0)))]+[(f'goi_{bc}', C.lech[f'co_chan_{bc}']*.15, (-gc, .3, 0), (gc*.2, 0, 1), .4)], gio, nam_tay=.15) > g_ and k.dich.__setitem__(-1, cu)      # quá thấp: ôm chân
-    k.bo_qua |= {(i, 'vai', f'nguoi {1-i}') for i in (0, 1)}; _vui(k, 0, 1); k.nhin = [(0, 0, nhip, 1, .3), (1, 0, nhip, 0, .3)]; return k
+        cu = k.bo(k.dich[-1]); hb = f'hang_{bc}'; g2 = chon_cho(k, n, bn, c, 0, [(hb, C.lech[f'goi_{bc}']*u, (-gc*.7, h, 0), (gc*.3, 0, 1), i*.05) for i, (u, h) in enumerate(((.1, .8), (.3, .8), (.5, .6), (.3, -.5), (.6, -.6), (.8, 0)))]+[(f'goi_{bc}', C.lech[f'co_chan_{bc}']*.15, (-gc, .3, 0), (gc*.2, 0, 1), .4)], gio, nam_tay=.15)      # quá thấp: ôm chân
+        if g2 > g_: k.dich[-1] = cu
+        if min(g_, g2) > 1: k.dich = [d for d in k.dich if d['nv'] != n]; k.tay_nam[n][bn] = [(0., .18)]      # chỉ một người khoác, người kia buông tay
+    if buong: k.dich = []; k.tay_nam = [{b: [(0., .18)] for b in BEN} for _ in range(2)]
+    if not k.dich: k.ghi_chu['thay'] = 'không có chỗ khoác vai đẹp nên đứng sát cạnh nhau, đung đưa'; k.ghi_chu['khong_cham'] = [(c, f'co_tay_{bc}', 0.)]
+    k.bo_qua |= {(i, 'vai', f'nguoi {1-i}') for i in (0, 1)}; _vui(k, 0, 1); return k
 
 
 def dat_tay(A, B, nhip=8., bpm=105., sai=.5):
     """Dắt tay nhau đi đều, lặp được: tay vung nhẹ theo bước, người thấp với lên, người cao hạ tay xuống."""
-    return _thu_khe(lambda e: _dat_tay(A, B, nhip, bpm, sai, e), (0, .06, .12))
+    return _thu_khe((A, B), lambda e: _dat_tay(A, B, nhip, bpm, sai, e), (0, .06, .12))
 
 
 def _dat_tay(A, B, nhip, bpm, sai, xa):
@@ -1014,7 +1131,7 @@ def _dat_tay(A, B, nhip, bpm, sai, xa):
 
 def cong(A, B, nhip=8., bpm=95., sai=.42):
     if B.cao > 1.25*A.cao or nua_vai(B) > 1.45*nua_vai(A): raise ValueError('người được cõng to quá so với người cõng, hãy đổi vai cho nhau')
-    return _thu_khe(lambda e: _cong(A, B, nhip, bpm, sai, e*min(A.cao, B.cao)), (0, .02, .04, .08))
+    return _thu_khe((A, B), lambda e: _cong(A, B, nhip, bpm, sai, e*min(A.cao, B.cao)), (0, .02, .04, .08))
 
 
 def _cong(A, B, nhip, bpm, sai, khe):
@@ -1035,40 +1152,61 @@ def _cong(A, B, nhip, bpm, sai, khe):
 
 def dau_vo(A, B, bpm=120.):
     """Đấu võ vui: đấm chậm vào lòng bàn tay nhau, một người vung tay một người hụp, rồi cụng tay cười. Không ai bị đánh trúng."""
-    return _thu_khe(lambda e: _dau_vo(A, B, bpm, e), (0, .04, .08, .15))
+    return _thu_khe((A, B), lambda e: _dau_vo(A, B, bpm, *e), ((0, True), (.03, True), (.06, True), (.1, True)) if tay_ngan(A) or tay_ngan(B) else ((0, False), (.04, False), (0, True), (.05, True), (.08, False)))
 
 
-def _dau_vo(A, B, bpm, xa):
-    nhip = 16.; La, Lb = tay_day(A), tay_day(B); le = min(1., abs(cao_vai(A)-cao_vai(B))/min(La, Lb)); da, db = _xa(A, .7*(1-.3*le), .35)+xa*A.cao, _xa(B, .7*(1-.3*le), .35)+xa*B.cao; k = _doi_mat('đấu võ vui', A, B, da, db, nhip, bpm); x = .5*min(nua_vai(A), nua_vai(B)); z, va, vb = cao_chung(A, B, da, db, 'P', 'T', x=x, muon=-.12, hai=True); V = (va, vb); T = (A, B)
+def _dau_vo(A, B, bpm, xa, gon=False):
+    nhip = 16.; La, Lb = tay_day(A), tay_day(B); le = min(1., abs(cao_vai(A)-cao_vai(B))/min(La, Lb)); da, db = _xa(A, .7*(1-.3*le), .35)+xa*A.cao, _xa(B, .7*(1-.3*le), .35)+xa*B.cao; x = .5*min(nua_vai(A), nua_vai(B))
+    hd = 0.
+    if gon:       # thân tròn, tay ngắn: tay gặp nhau ở chỗ không quệt bụng
+        lc = cao_vai(A)-cao_vai(B); V = [dang_nghieng(6+30*max(0, q)/t.cao, min(.25, .4*max(0, q-.1*t.cao)/t.dai_chan)) for q, t in ((lc, A), (-lc, B))]; V = _ne_dau(A, B, V, 30); dm = sat_dang(A, B, V)*1.04+xa*(A.cao+B.cao); x, da, db, z, ka, kb, _ = cho_truoc(A, B, V, min(max(cao_vai(t)-.3*t.dai_tay for t in (A, B)), min(cao_vai(t)+.4*t.dai_tay for t in (A, B))), dm, False); hd = max(0, dm-da-db); da, db = da+hd/2, db+hd/2; va, vb = (0, *V[0]), (0, *V[1])
+    k = _doi_mat('đấu võ vui', A, B, da, db, nhip, bpm)
+    if not gon: z, va, vb = cao_chung(A, B, da, db, 'P', 'T', x=x, muon=-.12, hai=True)
+    V = (va, vb); T = (A, B); kv = lambda i, b: None if not gon else ((1 if b == 'T' else -1)*(ka, kb)[i][0], *(ka, kb)[i][1:])
     k.mem, k.muc_giat = .025, .09
+    if gon: k.nam_nhau = {(i, b): 'P' if b == 'T' else 'T' for i in (0, 1) for b in BEN}
     for i in (0, 1):
         _, kh, ho = V[i]; ho = (ho[0], ho[1], ho[2]-.06); k.dang(i, 0)
-        for j in range(2, 13): s_ = 1 if j % 2 else -1; k.dang(i, j-.5 if i else j-.4, {**kh, 'nguc': tuple(A_(*kh['nguc'])+A_(0, 0, 7*s_))}, (.02*s_, ho[1], ho[2]-.025*(j % 2)))
+        for j in range(2, 13): s_ = 1 if j % 2 else -1; k.dang(i, j-.5 if i else j-.4, {**kh, 'nguc': tuple(A_(*kh['nguc'])+A_(0, 0, (2.5 if gon else 7)*s_))}, (.02*s_, ho[1], ho[2]-.025*(j % 2)))
         k.dang(i, 13.2, V[i][1], V[i][2]); k.dang(i, 14.2, V[i][1], V[i][2]); k.dang(i, nhip)
         for b, g in (('T', 1), ('P', -1)):      # thủ: hai nắm tay trước ngực
-            th = T[i]; k.tay(i, b, cho(th.P['nguc']*0+A_(g*nua_vai(th)*.55, -bung_truoc(th)-.3*tay_day(th), cao_vai(th)-th.P['nguc'][2]-.06*th.dai_tay+(.05 if b == 'T' else 0)*th.dai_tay), th.xoay_tay(b, (-g*.3, -.55, .8), (-g, -.1, -.1)), ('nv', i, 'nguc')), 0, 1.4, 12.4, 13.2 if b == 'P' else 14, bam=(0, 0, 0), nam_tay=.95, dang=True)
+            th = T[i]; k.tay(i, b, cho(th.P['nguc']*0+A_(g*(x*1.06 if gon else nua_vai(th)*.55), -(da, db)[i]*.6 if gon else -bung_truoc(th)-.3*tay_day(th), (z-V[i][2][2]*th.dai_chan if gon else cao_vai(th))-th.P['nguc'][2]-.06*th.dai_tay+(.05 if b == 'T' else 0)*th.dai_tay), th.xoay_tay(b, (-g*.1, -.85, .4) if gon else (-g*.3, -.55, .8), (-g, -.1, -.1)), ('nv', i, 'nguc')), 0, 1.4, 13.5 if gon else 12.4, 15.7 if gon else 13.2 if b == 'P' else 14, bam=(0, 0, 0), nam_tay=.95, dang=True, khuyu=kv(i, b))
     def dam(t, i, ben, manh=1.):
         j = 1-i; g = 1 if i == 0 else -1; bj = 'T' if ben == 'P' else 'P'; X = (-x if ben == 'P' else x)*g; P = (X, g*(-.04 if manh else 0)*T[i].dai_tay, z); th, o = T[i], T[j]; het = t+.22; Si, Sj = vai_o(th, V[i], (0, (da, -db)[i], 180*i), ben), vai_o(o, V[j], (0, (da, -db)[j], 180*j), bj)
-        f = don(don(A_(*P)-Si)*.6+A_(0, -g*.6, 0)); Ri = th.xoay_tay(ben, f, A_(0, 0, -1)-(A_(0, 0, -1) @ f)*f); nj = don(A_(0, g, .5*(Si-Sj)[2]/max(.1, abs((Si-Sj)[1])))); Rj = o.xoay_tay(bj, huong_ngon(P, Sj, nj, .6), nj)
-        k.tay(i, ben, [(t, cho(P, Ri)), (t+.1, cho((P[0], P[1]-g*.06*th.dai_tay, z), Ri))], t-.55, t, het, het+.5, bam='nam', nam_tay=1., lui=(0, 0, 0), vong=(0, 0, 0))
-        k.tay(j, bj, [(t, cho(P, Rj)), (t+.1, cho((P[0], P[1]-g*.06*th.dai_tay, z), Rj))], t-.8, t-.05, het, het+.6, nam_tay=.06, vong=(0, 0, 0)); k.dich[-1]['nam'] = t-.05
+        f = don(don(A_(*P)-Si)*(1.1 if gon else .6)+A_(0, -g*(.2 if gon else .6), 0)); Ri = th.xoay_tay(ben, f, A_(0, 0, -1)-(A_(0, 0, -1) @ f)*f); nj = don(A_(0, g, .5*(Si-Sj)[2]/max(.1, abs((Si-Sj)[1])))); nj = long_ban(P, Sj, (0, g, 0)) if gon else nj; Rj = o.xoay_tay(bj, huong_ngon(P, Sj, nj, .6), nj)
+        Q_ = A_(0, g*hd/2, 0)      # không với tới nhau thì mỗi người chỉ đấm, đỡ trong tầm tay mình
+        k.tay(i, ben, [(t, cho(A_(*P)+Q_, Ri)), (t+.1, cho(A_(P[0], P[1]-g*.06*th.dai_tay, z)+Q_, Ri))], t-.55, t, het, het+.5, bam='nam', nam_tay=1., lui=(0, 0, 0), vong=(0, 0, 0), khuyu=kv(i, ben))
+        k.tay(j, bj, [(t, cho(A_(*P)-Q_, Rj)), (t+.1, cho(A_(P[0], P[1]-g*.06*th.dai_tay, z)-Q_, Rj))], t-.8, t-.05, het, het+.6, nam_tay=.06, vong=(0, 0, 0), khuyu=kv(j, bj)); k.dich[-1]['nam'] = t-.05
     dam(2, 0, 'P'); dam(3, 0, 'T'); dam(4.5, 1, 'P'); dam(5.5, 1, 'T'); dam(7, 0, 'P'); dam(7.9, 1, 'P')
+    _nhin_nhau(k, .15 if gon else .8)
     # vung tay ngang, người kia hụp
     c, n = (0, 1) if cao_vai(A) >= cao_vai(B) else (1, 0); th, hup = T[c], T[n]; Lc = tay_day(th); g = 1 if c == 0 else -1; R = lambda f, m: th.xoay_tay('P', f, m); zq = cao_vai(th)+V[c][2][2]*th.dai_chan+.12*Lc
     for ngoi in np.arange(.1, .62, .05):
-        kh, ho = dang_nghieng(18+ngoi*50, ngoi); dinh = hup.P['hong'][2]+float(max((D[:, 2].max() for _, D in mat_ngoai(hup, hup.the({q: quay(*w) for q, w in kh.items() if q != 'hong'}, A_(*ho)*hup.dai_chan, quay(*kh['hong']))))))
+        kh, ho = dang_nghieng(3 if gon else 18+ngoi*50, ngoi); ho = (0, ho[1]+(.12 if gon else 0), ho[2]); dinh = hup.P['hong'][2]+float(max((D[:, 2].max() for _, D in mat_ngoai(hup, hup.the({q: quay(*w) for q, w in kh.items() if q != 'hong'}, A_(*ho)*hup.dai_chan, quay(*kh['hong']))))))
         if dinh < zq-.09*th.cao: break
-    D = lambda x, y, f, m: cho((x*Lc, -y*Lc, max(zq, dinh+.08*th.cao)), R(f, m), ('cho', c)); k.tay(c, 'P', [(9.6, D(-.95, .3, (-.8, -.6, 0), (.6, -.8, 0))), (10.4, D(.2, .72, (.4, -1, 0), (1, .4, 0)))], 9, 9.6, 10.45, 11.4, bam=(0, 0, 0), nam_tay=.1, dang=True, co=0, khuyu=(-1, .3, .3))
-    k.moc[n] = [m for m in k.moc[n] if not 8.45 < m[0] < 11.9]; k.dang(n, 9.6, kh, ho); k.dang(n, 10.6, kh, ho); k.dang(n, 11.9, V[n][1], V[n][2])
-    for i, th, g in ((0, A, 1), (1, B, -1)): k.tay(i, 'P', cho((0, 0, z), th.xoay_tay('P', (0, -g, 0), (g*.5, 0, -.85))), 12.4, 13.4, 13.9, 15.8, bam='nam', nam_tay=1., lui=(0, g*.12*th.dai_tay, 0))
-    _nhin_nhau(k)
+    zv = max(zq, dinh+.08*th.cao); vs = vai_o(th, V[c], (0, 0, 0), 'P'); tam = math.sqrt(max(.01, (.93*th.dai_tay)**2-(zv-vs[2])**2)) if zv-vs[2] < .9*th.dai_tay else 0.
+    def D(a): a = math.radians(a); u = A_(-math.cos(a), -math.sin(a), 0); return cho((vs[0]+u[0]*tam, vs[1]+u[1]*tam, zv), R(u, (math.sin(a), -math.cos(a), 0)), ('cho', c))      # quét cung tròn quanh vai, tay duỗi, từ bên hông ra trước
+    if tam: k.tay(c, 'P', [(9.5, D(55)), (10.45, D(88))], 8.7, 9.5, 10.5, 11.6, bam=(0, 0, 0), nam_tay=.1, dang=True, co=0, khuyu=(-1, .3, .3))
+    if tam and gon:
+        d = k.dich[-1]
+        if max((v for t in (9.5, 9.7, 10., 10.3, 10.5, 10.8) for (_, _, q), v in k.xuyen_tai(t, (c, 'P')).items() if q == 'than'), default=0) > .012*th.cao: k.bo(d)      # thân tròn quá, vung ngang là quệt mình: chỉ dọa, không vung
+    k.moc[n] = [m for m in k.moc[n] if not 8.45 < m[0] < 12.2]; k.dang(n, 9.6, kh, ho); k.dang(n, 11.1, kh, ho); k.dang(n, 12.2, V[n][1], V[n][2])
+    for i, th, g in ((0, A, 1), (1, B, -1)):
+        if gon and hd > .02*min(A.cao, B.cao): continue
+        if gon:       # cụng cả hai tay, mỗi tay thẳng trước vai mình
+            for b, h in (('T', 1), ('P', -1)): k.tay(i, b, cho((h*g*x, g*hd/2, z), th.xoay_tay(b, (0, -g, 0), (-h*g*.5, 0, -.85))), 12.4, 13.4, 13.9, 15.8, bam='nam', nam_tay=1., lui=(0, g*.12*th.dai_tay, 0), vong=(.15, .05, 0), khuyu=kv(i, b))
+            continue
+        k.tay(i, 'P', cho((0, 0, z), th.xoay_tay('P', (0, -g, 0), (g*.5, 0, -.85))), 12.4, 13.4, 13.9, 15.8, bam='nam', nam_tay=1., lui=(0, g*.12*th.dai_tay, 0))
     for i in (0, 1): k.nut[i] = dict(may=[(0, 0), (1.5, -.5), (11, -.4), (12, .3), (nhip, .3)], cuoi=[(0, .3), (2, .5), (11, .6), (12, 1), (nhip, .9)], ham=[(12, 0), (12.6, .5), (13.4, .2), (nhip, .1)])
+    if hd > .02*min(A.cao, B.cao):
+        for d in k.dich: d['dang'] = True
+        k.ghi_chu['thay'] = 'hai người không với tới nhau nên đấm gió, không chạm tay'
     k.chon_khuyu(); xich_lai(k, .32); return k
 
 
 def khieu_vu(A, B, nhip=12., bpm=96., vong=360.):
     xa = abs(cao_vai(A)-cao_vai(B)) >= .2*max(A.cao, B.cao)       # chênh nhau nhiều hoặc tay ngắn: nắm cả hai tay, đứng rộng ra
-    return _thu_khe(lambda e: _khieu_vu(A, B, nhip, bpm, vong, *e), ((True, 0),) if xa else ((False, .04), (False, .07), (False, .1), (True, 0)))
+    return _thu_khe((A, B), lambda e: _khieu_vu(A, B, nhip, bpm, vong, *e), ((True, 0), (True, 1)) if xa or tay_ngan(A) or tay_ngan(B) else ((False, .04), (False, .07), (False, .1), (True, 0), (True, 1)))
 
 
 def _khieu_vu(A, B, nhip, bpm, vong, mo, khe=.04):
@@ -1081,13 +1219,27 @@ def _khieu_vu(A, B, nhip, bpm, vong, mo, khe=.04):
         for i, g in ((0, 1), (1, -1)):
             ds = [(j/4, vong*(j/4)/nhip) for j in range(-12, int(nhip)*4+13)] if quayv else [(0, 0)]; k.cho[i] = [(t, *(quay(0, 0, a) @ A_(0, g*d/2, 0))[:2], a+(180 if i else 0)) for t, a in ds]
     if mo:
-        La, Lb = tay_day(A), tay_day(B); le = min(1., abs(lech)/min(La, Lb)); da, db = max(.66*La*(1-.25*le), bung_truoc(A)+.35*La), max(.66*Lb*(1-.25*le), bung_truoc(B)+.35*Lb); x = .75*min(nua_vai(A), nua_vai(B))+.1*nho; z, a, b = cao_chung(A, B, da, db, 'P', 'T', x=x, muon=-.4, hai=True); V = [a[1:], b[1:]]; d = da+db
+        La, Lb = tay_day(A), tay_day(B); le = min(1., abs(lech)/min(La, Lb)); da, db = max(.66*La*(1-.25*le), bung_truoc(A)+.35*La), max(.66*Lb*(1-.25*le), bung_truoc(B)+.35*Lb); x = .75*min(nua_vai(A), nua_vai(B))+.1*nho; gd = khe > .2
+        if gd:       # thân tròn, tay ngắn: tìm chỗ nắm tay không quệt bụng, đứng rộng vừa đủ
+            V = [dang_nghieng(max(0, 4 if i else 4)) if abs(lech) < .15*nho else (v[0], v[1]) for i, v in enumerate(V)]; V = _ne_dau(A, B, V, 44); dm = sat_dang(A, B, V)*1.05+.01*nho+.05*(A.dai_chan+B.dai_chan)/2; x, da, db, z, ka, kb, _ = cho_truoc(A, B, V, min(max(cao_vai(t)-.5*t.dai_tay for t in (A, B)), min(cao_vai(t)+.3*t.dai_tay for t in (A, B))), dm, False)
+            ho = max(0., dm-da-db); k.ghi_chu.update({'thay': 'hai người không với tới nhau nên đưa tay về phía nhau mà nhảy'} if ho > .02*nho else {}); hd = ho if ho > .02*nho else 0.; ho = 0. if hd else ho; da, db = da+ho/2, db+ho/2
+        else: z, a, b = cao_chung(A, B, da, db, 'P', 'T', x=x, muon=-.4, hai=True); V = [a[1:], b[1:]]
+        if not gd: hd = 0.
+        d = da+db
         for i in (0, 1): k.moc[i] = [(t, {**{q: tuple(A_(*V[i][0][q])+A_(0, (0, 2.5, -2.5)[j % 3]*(1-2*i), 0)) for q in V[i][0]}}, tuple(A_(*V[i][1])+A_(0, 0, (-.035, .012, .02)[j % 3]-.02))) for j, (t, _, _) in enumerate(k.moc[i])]
         for i, th, g in ((0, A, 1), (1, B, -1)):
-            for ben in BEN: X = (1 if ben == 'T' else -1)*g*x; S_ = vai_o(th, (0, *V[i]), (0, (da, -db)[i], 180*i), ben); m = A_(0, -g*.25, -g*1.) if False else A_(0, -g, 0); k.tay(i, ben, cho((X, -da, z), th.xoay_tay(ben, huong_ngon((X, 0, z), S_, m, .5), m), ('cho', 0)), 0, 0, nhip, nhip, nam_tay=.4)
+            for ben in BEN: X = (1 if ben == 'T' else -1)*g*x; S_ = vai_o(th, (0, *V[i]), (0, (da, -db)[i], 180*i), ben); m = long_ban((X, 0, z), S_, (0, -g, 0)) if gd else A_(0, -g, 0); k.tay(i, ben, cho((X, -da-hd/2+g*hd/2, z), th.xoay_tay(ben, huong_ngon((X, 0, z), S_, m, .5), m), ('cho', 0)), 0, 0, nhip, nhip, nam_tay=.4 if not hd else .1, dang=hd > 0, khuyu=None if not gd else ((1 if ben == 'T' else -1)*(ka, kb)[i][0], *(ka, kb)[i][1:]))
         def di():
-            for i, r_, a0 in ((0, da, 0), (1, -db, 180)): k.cho[i] = [(j/4, *(quay(0, 0, vong*(j/4)/nhip) @ A_(0, r_, 0))[:2], vong*(j/4)/nhip+a0) for j in range(-12, int(nhip)*4+13)]
-        di(); k.chon_khuyu(); k.di_deu(0, 1., 'T', .55); k.di_deu(1, 1., 'P', .55); _nhin_nhau(k, .5); _vui(k, 0, 1, muc=.8); return k
+            for i, r_, a0 in ((0, da+hd/2, 0), (1, -db-hd/2, 180)): k.cho[i] = [(j/4, *(quay(0, 0, vong*(j/4)/nhip) @ A_(0, r_, 0))[:2], vong*(j/4)/nhip+a0) for j in range(-12, int(nhip)*4+13)]
+        k.nam_nhau = {(i, b): 'P' if b == 'T' else 'T' for i in (0, 1) for b in BEN}; di(); k.chon_khuyu()
+        for _ in range(4 if gd else 0):      # còn hụt thì xích lại vừa đủ
+            q = max(k.tinh(t)['qua'][j] for t in range(int(nhip)) for j in range(len(k.dich)))
+            if q < 1e-5 or hd: break
+            if da+db-1.4*q < dm*.985:       # lại gần nữa thì đụng đầu, đụng bụng: chỉ đưa tay về phía nhau
+                for d in k.dich: d['dang'] = True
+                k.ghi_chu['thay'] = 'hai người không với tới nhau nên đưa tay về phía nhau mà nhảy'; break
+            da, db = da-.7*q, db-.7*q; [d['dich'].update(p=(d['dich']['p'][0], -da, d['dich']['p'][2])) for d in k.dich]; di(); k._nho.clear()
+        k.di_deu(0, 1., 'T', .55); k.di_deu(1, 1., 'P', .55); _nhin_nhau(k, .5 if not gd else .15); _vui(k, 0, 1, muc=.8); return k
     d = sat(k, (0, 1, 2), dat, khe=khe*nho); gio = (0, 0, nhip, nhip); st = k.tinh(0); sa, sb = st['the'][0]['vai_T'][0], st['the'][1]['vai_P'][0]; ro = min(A.dai_tay, B.dai_tay); X = max(sa[0], sb[0])+.52*ro; z = (sa[2]+sb[2])/2-.05*ro; dz = .75*ro; z = min(max(z, max(sa[2]-.8*A.dai_tay, sb[2]-.8*B.dai_tay)), min(sa[2]+.5*A.dai_tay, sb[2]+.5*B.dai_tay))
     for i, th, b, g in ((0, A, 'T', 1), (1, B, 'P', -1)): k.tay(i, b, cho((X, -d/2, z), th.xoay_tay(b, (.45, 0, .9), (0, -g, 0)), ('cho', 0)), *gio, nam_tay=.35)
     om_quanh(k, 0, 'P', 1, 0, [('nguc', -.1), ('nguc', .4), ('lung', .3)], (158, 140, 122, 105, 88), 1, gio, nam_tay=.06)
@@ -1101,7 +1253,7 @@ def _khieu_vu(A, B, nhip, bpm, vong, mo, khe=.04):
 
 def dua_nhan(A, B, vat=None, nhip=5.):
     """A đưa, B nhận bằng tay phải. vat: (bán kính, cao); vật cao vừa hai bàn tay để tay này nắm dưới, tay kia nắm trên."""
-    return _thu_khe(lambda e: _dua_nhan(A, B, vat, nhip, e), (0, .05, .1))
+    return _thu_khe((A, B), lambda e: _dua_nhan(A, B, vat, nhip, e), (0, .05, .1))
 
 
 def _dua_nhan(A, B, vat, nhip, xa):
@@ -1152,7 +1304,7 @@ def dung_vat(k, cot, bo=(), mau=None, dat=True, fps=24, khung_dau=1):
                     q.append((d, d+1, d+2, d+3) if g > 0 else (d+3, d+2, d+1, d))
             P = np.array(P); G = {tuple(np.sign(np.round(x-c, 9))) : [] for x in P}
             for j, x in enumerate(P): G[tuple(np.sign(np.round(x-c, 9)))].append(j)
-            huong = lambda f: f if np.dot(np.cross(P[f[1]]-P[f[0]], P[f[2]]-P[f[0]]), P[list(f)].mean(0)-c) > 0 else f[::-1]
+            huong = lambda f: f if np.dot(cheo(P[f[1]]-P[f[0]], P[f[2]]-P[f[0]]), P[list(f)].mean(0)-c) > 0 else f[::-1]
             goc = list(G.items()); q += [huong(tuple(j)) for _, j in goc]
             for x, (sa, ja) in enumerate(goc):
                 for sb, jb in goc[x+1:]:
