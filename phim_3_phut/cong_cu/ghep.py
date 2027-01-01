@@ -3,7 +3,7 @@
     python ghep.py tron   <nhac.wav> <thư mục ra>           -> tieng.wav (-16 LUFS, đỉnh dưới -1,5 dBTP)
     python ghep.py phim   <thư mục khung> <thư mục ra> <tệp mp4> <cao ra> [crf]
     python ghep.py do     <tệp mp4>                          -> số đo: dài, LUFS, đỉnh, khung đen, khung đứng, chớp"""
-import json, os, re, subprocess, sys
+import json, os, shutil, subprocess, sys
 import numpy as np
 G = os.path.dirname(os.path.dirname(os.path.abspath(__file__))); APP = os.path.join(G, '../phim3d/app'); HZ = 48000
 DAI = [json.load(open(f'{G}/chuong_{i}/viec.json'))['dai'] for i in range(1, 8)]
@@ -52,8 +52,9 @@ def phim(khung, ra, tep, cao, crf='19'):
         t = [f'{khung}/c{i}/f_{k:05d}.jpg' for k in range(d*24)]; thieu = [x for x in t if not os.path.exists(x)]
         if thieu: raise SystemExit(f'chương {i} thiếu {len(thieu)} khung, đầu tiên {thieu[0]}')
         ds += t
-    l = os.path.join(ra, 'khung.txt'); open(l, 'w').write(''.join(f"file '{os.path.abspath(x)}'\nduration {1/24:.10f}\n" for x in ds))
-    ff('-loglevel', 'error', '-f', 'concat', '-safe', '0', '-i', l, '-i', f'{ra}/tieng.wav', '-vf', f'fps=24,{MAU},scale=-2:{cao}:flags=lanczos:in_range=pc:out_range=tv:out_color_matrix=bt709,format=yuv420p', '-c:v', 'libx264', '-preset', 'medium', '-crf', crf, '-color_primaries', 'bt709', '-color_trc', 'bt709', '-colorspace', 'bt709', '-c:a', 'aac', '-b:a', '192k', '-t', str(sum(DAI)), '-movflags', '+faststart', tep); print(tep, round(os.path.getsize(tep)/1e6, 1), 'MB')
+    l = os.path.join(ra, 'noi'); shutil.rmtree(l, ignore_errors=True); os.makedirs(l)      # một dãy số liền nhau: danh sách concat làm tròn giờ từng ảnh nên có khung bị lặp, khung bị bỏ
+    for i, x in enumerate(ds): os.symlink(os.path.abspath(x), f'{l}/k_{i:05d}.jpg')
+    ff('-loglevel', 'error', '-framerate', '24', '-i', f'{l}/k_%05d.jpg', '-i', f'{ra}/tieng.wav', '-vf', f'scale=-2:{cao}:flags=lanczos:in_range=pc:out_range=tv:in_color_matrix=bt601:out_color_matrix=bt709,format=yuv420p,setparams=range=tv,{MAU}', '-c:v', 'libx264', '-preset', 'medium', '-crf', crf, '-color_primaries', 'bt709', '-color_trc', 'bt709', '-colorspace', 'bt709', '-c:a', 'aac', '-b:a', '192k', '-t', str(sum(DAI)), '-movflags', '+faststart', tep); print(tep, round(os.path.getsize(tep)/1e6, 1), 'MB')
 
 
 def do(tep):
