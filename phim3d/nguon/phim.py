@@ -37,7 +37,8 @@ def render(tep, *a, **k):
     with bu_sang.bat(len(a) > 3 or k.get('tu') is not None): chung.render(str(tep).replace('{', '{{').replace('}', '}}'), *a, **k)
 
 
-def canh_bao(loi): print('CẢNH BÁO:', loi, file=sys.stderr, flush=True)
+DA_NHAC = []      # mọi câu đã nhắc; chay_canh gom vào lời nhắc của cảnh để người viết cảnh đọc được
+def canh_bao(loi): DA_NHAC.append(str(loi)); print('CẢNH BÁO:', loi, file=sys.stderr, flush=True)
 def muot01(k): k = min(1., max(0., k)); return k*k*(3-2*k)
 
 

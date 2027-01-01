@@ -268,6 +268,14 @@ def khoang(ten, col):
     return lay(f'xe_{ten}_khoang', 'xe_song', col, lambda: (0, [L._dung_khoang(ten, None, col)]))[1][0]
 
 
+def _trong_so(o):
+    """{xương: trọng số từng đỉnh} đọc từ nhóm đỉnh."""
+    ten = [q.name for q in o.vertex_groups]; W = np.zeros((len(ten), len(o.data.vertices)))
+    for v in o.data.vertices:
+        for q in v.groups: W[q.group, v.index] = q.weight
+    return dict(zip(ten, W))
+
+
 def nhan_vat(mo_dun, ct, col, them=''):
     """Như <mo_dun>.dung(ct, col) của người, con vật, robot và đồ vật: trọng số da cất thành nhóm đỉnh, lúc nạp thì đọc lại."""
     import importlib, thu as T
@@ -285,16 +293,13 @@ def nhan_vat(mo_dun, ct, col, them=''):
             for k, u in w.items():
                 q = o.vertex_groups.new(name=k); u = np.round(np.asarray(u, float), 4)
                 for x in np.unique(u[u > 0]): q.add(np.nonzero(u == x)[0].tolist(), float(x), 'REPLACE')
+        r['da'] = [(o, _trong_so(o)) for o, _ in r['da']]      # dùng đúng số đã làm tròn như khi đọc từ kho: dựng bằng mã hay nạp ra đều giống từng byte
         return tin, g
     chu = json.dumps([ct, m.MAU.get(ct)] if isinstance(ct, str) and isinstance(getattr(m, 'MAU', None), dict) else ct, ensure_ascii=False, sort_keys=True, default=str)+them+str(T.BO_LONG); ma = re.sub(r'\W+', '_', str(ct if isinstance(ct, str) else ct.get('ma') or ct.get('ten') or 'nv').encode('ascii', 'ignore').decode())[:24]
     tin, g = lay(f'nv_{mo_dun}_{ma}', mo_dun, col, dung, them=chu, ten_rieng=('objects', 'collections'))      # lưới, chất liệu tên chung ('dom', 'MM_CauMat'...) có đuôi .001 cũng không sao, không chỗ nào gọi theo tên
     if giu: return giu[0]
     nd, kc, im = tin.pop('_ghep')[0]; da = []
-    for o in g[:nd]:
-        ten = [q.name for q in o.vertex_groups]; n = len(o.data.vertices); W = np.zeros((len(ten), n))
-        for v in o.data.vertices:
-            for q in v.groups: W[q.group, v.index] = q.weight
-        da.append((o, dict(zip(ten, W))))
+    for o in g[:nd]: da.append((o, _trong_so(o)))
     return {**tin, 'khop': {k: tuple(v) for k, v in tin['khop'].items()}, 'da': da, 'cung': list(zip(g[nd:nd+len(kc)], kc)), 'mat': g[im]}
 
 

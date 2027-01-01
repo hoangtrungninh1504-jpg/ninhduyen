@@ -60,5 +60,6 @@ test('khung báo: tách thứ app chưa có và thứ phim chưa đủ, có nút
     const chu = await o.innerText(), [chua, thieu] = chu.split('Phim này chưa đủ như bạn kể'); assert.match(chua, /App chưa có vài thứ bạn kể\s+khinh khí cầu: đã bỏ/); assert.doesNotMatch(chua, /gấu|xe/); assert.match(thieu, /gấu: chưa có trong phim, dù app có sẵn\s+3 chiếc xe: phim chỉ có một chiếc xe ben, vì đường hẹp/);
     if (process.env.NTV_CHUP) await p.screenshot({ path: path.join(process.env.NTV_CHUP, 'khung_du.png') });
     await o.locator('text=Làm lại cho đủ').click(); await p.waitForURL(/#dang-ve/); const m = [...srv.hang.ds.values()].find((x) => x.goc === id); assert.match(m.yeu_cau, /Thêm cho đủ như lời kể: gấu; 3 chiếc xe \(phim đang chỉ có một chiếc xe ben\)/); assert.ok(existsSync(srv.hang.d(m.id, 'canh.py')));
+    assert.deepEqual(await p.evaluate(async () => { const { khungThay } = await import('/js/phong_chieu.js'), co = (trang_thai) => !!khungThay({ id: 'x', trang_thai, da_thay: [{ goc: 'gấu', dung: '', bot: true }] }); return ['cho', 'claude', 'render', 'xong'].map(co); }), [false, false, true, true], 'đang viết lại thì không nói bản mới chưa đủ');
   } finally { await b.close(); await srv.hang.tat(); srv.close(); srv.closeAllConnections(); rmSync(GOC, { recursive: true, force: true, maxRetries: 20, retryDelay: 250 }); }
 });

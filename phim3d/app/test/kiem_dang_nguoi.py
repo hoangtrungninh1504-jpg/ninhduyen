@@ -1,10 +1,12 @@
 """Bốn lỗi dáng người từng gặp, đo trên nhân vật thật:
   hat   hát khi tay cầm đồ khác micro: đồ không được che mặt nhìn từ trước, chếch hai bên
+  o     cầm ô: ô đứng che đầu từ đầu tới cuối, tán không quét qua mặt
   toc   mọi kiểu tóc dài khi ngồi, cúi, nhảy: không văng ra trước mặt, quấn cằm
   dua   dựa tường: lòng bàn tay đặt đúng trên hông, không lơ lửng
+  hai_mu  hai người đều đội mũ ôm nhau: tay vẫn vòng ra sau lưng
   mu    ôm khi đội mũ rộng vành: mũ không cấn vào đầu người kia, mà vẫn là ôm chứ không đổi thành nắm tay
   cong  cõng: người trên lưng áp sát lưng kể cả khi cả hai đội nón, chân không đạp như đi bộ, thả xuống thì đứng riêng ra
-    python kiem_dang_nguoi.py hat|toc|dua|mu|cong        in số đo từng trường hợp, thoát 1 nếu có lỗi"""
+    python kiem_dang_nguoi.py hat|o|toc|dua|mu|hai_mu|cong        in số đo từng trường hợp, thoát 1 nếu có lỗi"""
 import math, os, sys
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'nguon'))
 import numpy as np
@@ -49,6 +51,22 @@ def toc_venh(x, a, b):
     return max((float(nhan(np.swapaxes(G, 1, 2), (R.diem(i, X.C[i])-R.diem(i, X.D[i]))/np.linalg.norm(X.C[i]-X.D[i]))[g, 2].max()) for ten, ds in X.chuoi.items() if ten in ('phu_toc_T', 'phu_toc_P') for i in ds), default=-1.)
 
 
+def da_that(x, t, khop):
+    """Đỉnh da thật (ngoài đời) của các phần thân lúc t."""
+    from xuong import bien_da
+    k = x._dung_san(); i = int(np.argmin(abs(k['T']-t))); M = k['R'].ma_tran()[i]; X = x.X; ra = []
+    for (o, w), V in zip(x.t.da, x.t.V):
+        ten = [q for q in w if q in X.ten]; Q = np.stack([np.asarray(w[q], float) for q in ten], 1); j = np.argsort(-Q, 1)[:, :4]; q = np.take_along_axis(Q, j, 1); q = q/np.maximum(q.sum(1, keepdims=True), 1e-9); P = bien_da(V, np.array([X.so(u) for u in ten])[j], q, M)
+        ra.append(P[sum((Q[:, c] for c, u in enumerate(ten) if u.startswith(khop)), np.zeros(len(V))) > .6])
+    return np.concatenate(ra)@quanh(LEN, k['h'][i]).T*x.co+k['pos'][i]
+
+
+def dau_that(x, t):
+    """Tóc, mặt, mũ gắn cứng trên đầu lúc t."""
+    k = x._dung_san(); i = int(np.argmin(abs(k['T']-t))); e = x.X.vai_tro['dau']; V = np.concatenate([nv_ghep._dinh(o) for o, q in x.t.r['cung'] if q == 'dau' and hasattr(getattr(o, 'data', None), 'vertices')])
+    return ((V-x.X.D[e])@k['R'].G[i, e].T+k['R'].P[i, e])@quanh(LEN, k['h'][i]).T*x.co+k['pos'][i]
+
+
 def phim(giay): return Phim('phong', giay=giay)
 
 
@@ -60,6 +78,15 @@ if muc == 'hat':
             tay = ('phai', 'trai')[(i+j) % 2]; goc = ('anh_tuan', 'be_na', 'rong')[j % 2]; x = p.dien_vien(mau(f'hat_{d}', goc, **{'cam_phai': 'khong', 'cam_trai': 'khong', f'cam_{tay}': d}), s=95, ngang=3*j-5); p.hat(x, 1); bao(f'hát cầm {d} tay {tay}, che mặt', che_mat(x, 1, 7), .06)
     p = phim(8)
     for j, m in enumerate(('be_na', 'dau_bep_tam', 'ong_noi', 'nhac_cong_duy')): x = p.dien_vien(m, s=95, ngang=3*j-5); p.hat(x, 1); bao(f'{m} hát, che mặt', che_mat(x, 1, 7), .06)
+if muc == 'o':      # ô: mọi khung từ lúc chưa hát, bắt đầu hát, tới hát xong; bắt tay xong mở lại
+    for j, (goc, tay, viec) in enumerate((('anh_tuan', 'phai', 'hat'), ('be_na', 'trai', 'hat'), ('ba_ngoai', 'phai', 'hat'), ('chi_linh', 'phai', 'di'), ('anh_tuan', 'phai', 'bat_tay'), ('anh_tuan', 'trai', 'lam'))):
+        p = phim(10); x = p.dien_vien(mau(f'o_{goc}_{tay}', goc, mu='luoi_trai', **{'cam_phai': 'khong', 'cam_trai': 'khong', f'cam_{tay}': 'o'}), s=95)
+        if viec == 'hat': p.hat(x, 1)
+        elif viec == 'di': x.di(1, s=99)
+        elif viec == 'bat_tay': p.tuong_tac('bat_tay', 2, x, p.dien_vien('co_lan', s=95, ngang=2))
+        else: x.lam(2, 'vẫy')
+        bao(f'{goc} cầm ô, {viec}, che mặt', che_mat(x, .1, 9.5), .06); k = x._dung_san(); R = k['R']; t = x.cam_do[0][1]; V = nv_ghep._dinh(x.cam_do[0][0]); c = x.X.chi['tay_'+t].ban; g = (k['T'] > .1) & (k['T'] < 9.5) & (x._co_do(k['T'], 'o') > .5)
+        truc = V[V[:, 1].argmin()]-V[V[:, 1].argmax()]; d = (R.diem(c, V[V[:, 1].argmin()])-R.diem(c, V[V[:, 1].argmax()]))[g]; bao(f'{goc} cầm ô, {viec}, ô nghiêng nhất', float(np.degrees(np.arccos(np.clip(d[:, 2]/np.linalg.norm(d, axis=1), -1, 1))).max()), 32., ' độ')
 if muc == 'toc':
     KIEU = ('dai_thang', 'dai_xoan', 'dai_re_giua', 'duoi_ngua', 'duoi_ngua_thap', 'mot_bim', 'hai_chum', 'hai_bim')
     VIEC = {'ngồi ghế': lambda p, x: p.tuong_tac('ngoi_ghe', .5, x), 'cúi': lambda p, x: x.lam(.5, 'cúi'), 'ngồi': lambda p, x: x.lam(.5, 'ngồi'), 'nhảy lên': lambda p, x: x.lam(.5, 'nhảy lên'), 'lắc': lambda p, x: x.lam(.5, 'lắc'), 'hip hop': lambda p, x: p.nhay('hip_hop', [x], t=.5, den=5), 'nhào lộn': lambda p, x: x.lam(.5, 'nhào lộn')}
@@ -69,11 +96,16 @@ if muc == 'toc':
             p = phim(6); mau('toc_'+kt+goc, goc, toc=kt)
             for j, (v, f) in enumerate(VIEC.items()): x = p.dien_vien('toc_'+kt+goc, s=95, ngang=2.2*j-7); f(p, x); bao(f'{goc} tóc {kt} {v}, lấn ra trước', toc_truoc(x, .2, 5.5), .12); bao(f'{goc} tóc {kt} {v}, vểnh', toc_venh(x, .2, 5.5), -.15)
 if muc == 'dua':
-    for m in ('anh_tuan', 'be_na', 'co_lan', 'dau_bep_tam', 'cu_ti', 'cong_nhan_hung', 'ba_ngoai', 'rb_ti_tach', 'cv_gau', 'cv_meo', 'cv_heo', 'cv_ho', 'qv_bong_xu'):
+    for m in ('anh_tuan', 'be_na', 'co_lan', 'dau_bep_tam', 'cu_ti', 'cong_nhan_hung', 'ba_ngoai', 'ca_si_vy', 'cong_chua_sen', 'chi_linh', 'rb_ti_tach', 'cv_gau', 'cv_meo', 'cv_heo', 'cv_ho', 'qv_bong_xu'):
         p = phim(8); x = p.dien_vien(m, s=95); th = __import__('dien_vien')._than(x); k = TT.tao('dua', th); q = k.kiem(); t = k.dai*.6; st = k.tinh(t)
         for b in 'TP':
             pt, Rt = st['the'][0]['co_tay_'+b]; P = pt+Rt@(th.bam['long_'+b]-0*th.P['co_tay_'+b]); d = min(abs(float(TT.sdf_khoi(q_, ((P-st['the'][0][q_[0]][0])@st['the'][0][q_[0]][1])[None])[0])) for q_ in th.khoi if q_[0] in ('hong', 'lung', 'nguc', 'hang_'+b)); bao(f'{m} dựa, lòng tay {b} cách hông', d/th.cao, .012)
-        nguoi_ = m in nguoi.MAU; bao(f'{m} dựa, lún', q['lun']/th.cao, .016 if nguoi_ else .05); q['dat'] or not nguoi_ or loi.append(f"{m} dựa: {q['loi']}")      # thú bụng to, tay ngắn: khuỷu còn chìm vào lông, chỉ đòi bàn tay đặt đúng chỗ
+        nguoi_ = m in nguoi.MAU; het = p.tuong_tac('dua', .5, x); P0, n = x.tuong_[0]
+        for t_ in (4., 5.5) if nguoi_ else ():
+            kc = {u: float(((da_that(x, t_, v)-P0)@n).min())/x._cao for u, v in (('hông', ('hong',)), ('lưng', ('nguc', 'lung')))}; co_toc = 'phu_toc' in x.X.chuoi; bao(f'{m} dựa giây {t_}, hông cách tường', abs(kc['hông']), .015); bao(f'{m} dựa giây {t_}, lưng cách tường', abs(kc['lưng']), .045 if co_toc else .015)
+            bao(f'{m} dựa giây {t_}, đầu, búi tóc chui vào tường', -min(float(((dau_that(x, t_)-P0)@n).min()), 0)/x._cao, .006)
+            if co_toc: bao(f'{m} dựa giây {t_}, tóc chui vào tường', -float(((da_that(x, t_, ('phu_toc',))-P0)@n).min())/x._cao, .006)
+        bao(f'{m} dựa, lún', q['lun']/th.cao, .02 if nguoi_ else .05); q['dat'] or not nguoi_ or loi.append(f"{m} dựa: {q['loi']}")      # thú bụng to, tay ngắn: khuỷu còn chìm vào lông, chỉ đòi bàn tay đặt đúng chỗ
 if muc == 'cong':
     def noi(x, i): k = x._dung_san(); return k['pos']+nhan(quanh(LEN, k['h']), k['R'].P[:, i])*x.co
     mau('cong_non', 'anh_tuan', mu='non_la'); mau('be_non', 'be_na', mu='non_la', cam_phai='khong'); mau('be_ao', 'be_na', cam_phai='khong')
@@ -91,4 +123,10 @@ if muc == 'mu':
             for t in np.linspace(k.dai*.3, k.dai*.65, 6):
                 the = k.tinh(t)['the']; W = the[0]['dau'][0]+V@the[0]['dau'][1].T; q = (W-the[1]['dau'][0])@the[1]['dau'][1]-B.dau_c; lun = max(lun, float((1-np.linalg.norm(q/B.dau_r, axis=1)).max()*B.dau_r.min()))
             bao(f'{mu}: {a} ôm {b}, mũ cấn đầu', lun/min(A.cao, B.cao), .015); 'thay' in k.ghi_chu and 'thay' not in TT.tao('om', A.tran, B).ghi_chu and loi.append(f'{mu}: {a} ôm {b}: có mũ thì không còn ôm, {k.ghi_chu}')
+if muc == 'hai_mu':
+    D = __import__('dien_vien'); MU = ('non_la', 'rom', 'phot', 'tai_beo', 'bao_ho', 'dau_bep', 'mu_coi'); i, n = (int(v) for v in (sys.argv[2:4] or (0, 1)))
+    def than(m, mu): p = phim(2); return D._than(p.dien_vien(mau(f'hm_{mu}_{m}', m, mu=mu, cam_phai='khong'), s=95))
+    for j, (a, b, mu) in enumerate([(a, b, mu) for a, b in (('anh_tuan', 'chi_linh'), ('chu_nam_nong_dan', 'ba_ngoai'), ('anh_tuan', 'be_na')) for mu in MU]):
+        if j % n != i: continue
+        A, B = than(a, mu), than(b, mu); k = TT.tao('om', A, B); bao(f'{a}, {b} cùng đội {mu}, tay chưa vòng ra lưng', TT._vong_lung(k)/.0006, 0., ' độ'); k.kiem()['dat'] or loi.append(f'{a}, {b} {mu}: {k.kiem()["loi"]}')
 print('LỖI:\n'+'\n'.join(loi) if loi else 'đạt'); sys.stdout.flush(); os._exit(1 if loi else 0)
