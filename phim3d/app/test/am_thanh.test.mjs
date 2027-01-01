@@ -74,6 +74,8 @@ test('gọi tên âm: không dấu, tên tệp lạ, nhiều âm một câu, tê
   const K = ['Mưa', 'sấm', 'gió']; for (const ke of ['lấy các âm mưa, sấm, gió trong kho', 'kèm tiếng mưa, sấm và gió']) thu(K, ke, K); thu(K, 'thêm âm mưa và sấm trong kho', ['Mưa', 'sấm']);
   thu(['Hổ', 'Mưa'], 'Hổ và Lam Lam chào nhau trong rừng, có tiếng mưa và Hổ chạy', ['Mưa']); thu(['Hổ', 'Mưa'], 'Hổ chạy, thêm âm Mưa trong kho', ['Mưa']); thu(['2'], 'Có 2 xe chạy, nhạc 2 giây', []); thu(['Tiếng gà', 'mùa'], 'con gà chạy dưới mưa', []); thu(['Nhac Vui (final) 2024-01'], 'kèm nhạc vui', []);
   thu(['mua', 'Mưa'], 'dùng mua.mp3', ['mua']); thu(['Mưa', 'mua_rung'], 'thêm âm mưa rừng trong kho', ['mua_rung']); thu(['Mưa', 'Tiếng mưa rừng'], 'thêm âm mưa rừng trong kho', ['Tiếng mưa rừng']); assert.deepEqual(thu(['mua xuan tuoi'], 'thêm bài mùa xuân trong kho', [], ['mua xuan tuoi']).thieu, ['mùa xuân']); assert.deepEqual(thu(['còi tàu'], 'lấy còi tàu, kèn của bé trong kho', ['còi tàu']).thieu, ['kèn của bé']);
+  // Người gõ có dấu: chữ không dấu là viết đúng như vậy, không phải gõ tắt. Người gõ không dấu cả bài thì vẫn nhận.
+  thu(['Còi xe'], 'Bạn ngồi coi xe cộ chạy qua', []); thu(['Ve kêu'], 'mẹ bảo bé về kêu anh ra ăn cơm', []); thu(['Ve kêu'], 'trưa hè có ve kêu', ['Ve kêu']); thu(['Còi xe'], 'hai xe bam coi xe inh oi', ['Còi xe']); thu(['ve_keu'], 'trưa hè có tiếng ve kêu', ['ve_keu']);
 });
 
 test('nhập tệp: cắt khoảng lặng đầu, đoán loại, không chẻ đôi biểu tượng, nhận WMA', { skip: !coFf && 'máy không có ffmpeg' }, async () => {

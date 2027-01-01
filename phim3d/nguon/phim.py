@@ -666,9 +666,10 @@ class Phim(_AmThanh, mq.MayQuay, hieu_ung.CuaPhim, thoi_tiet.CuaPhim):
     @property
     def so_khung(s): return max(1, round(s.giay*KHUNG_GIAY))
 
-    def them(self, ten, s=40, lan=0., toc_do=12., mat_do=1., nguoc=False):
-        """ten: 'ho' (thú trên xe của nó) | 'bac_buyt' (xe sống) | ('soi', 'cuu_hoa') (thú ngồi trên xe sống). nguoc: chạy ngược chiều, s giảm dần."""
-        import thu, xe_song
+    def them(self, ten, s=40, lan=0., toc_do=12., mat_do=1., nguoc=False, mau=None):
+        """ten: 'ho' (thú trên xe của nó) | 'bac_buyt' (xe sống) | ('soi', 'cuu_hoa') (thú ngồi trên xe sống). nguoc: chạy ngược chiều, s giảm dần. mau: '#rrggbb' sơn lại thân xe."""
+        import thu, xe_song, mau_xe
+        if mau is not None: mau_xe.doc(mau)
         s, lan, toc_do = _so(s, 's'), self._lan(lan), _so(toc_do, 'toc_do')
         if not 0 <= s <= self.dai-5: raise ValueError(f's={s:g} nằm ngoài đường, chọn từ 0 đến {self.dai-5:.0f}')
         cuoi, xe = ten if isinstance(ten, tuple) else (None, ten); t = None
@@ -681,7 +682,9 @@ class Phim(_AmThanh, mq.MayQuay, hieu_ung.CuaPhim, thoi_tiet.CuaPhim):
         else:
             x = tu_tao_nv.xe(r_xe, self.cot) if r_xe else kho_dem.xe(xe, self.cot)
             if cuoi: t = tu_tao_nv.thu(r_cuoi, self.cot, mat_do) if r_cuoi else kho_dem.thu(cuoi, self.cot, mat_do); thu.gan_ngoi(t, x, next(o for o in x.children_recursive if '_GHE' in o.name))
-        n = NhanVat(self, x, t, s, lan, toc_do); n.ten = ' trên '.join(ten) if cuoi else ten; n.ma = (cuoi, xe); n.xe_cam = la_thu(xe); n._dat_lai(nguoc); self.nv.append(n); return n
+        n = NhanVat(self, x, t, s, lan, toc_do); n.ten = ' trên '.join(ten) if cuoi else ten; n.ma = (cuoi, xe); n.xe_cam = la_thu(xe); n._dat_lai(nguoc); self.nv.append(n)
+        if mau is not None: n._son = (mau, mau_xe.xe_thu(x, mau) if n.xe_cam else mau_xe.xe_noi(x, mau))
+        return n
 
     def dien_vien(self, ma, s=40, ngang=0., quay=0., co=1., ten=None):
         """Nhân vật có tay chân: người, thú, robot... ma: tên trong kho (xem DONG_TAC.md) hoặc công thức dict. quay: độ, 0 nhìn theo chiều đường, 180 quay lại."""

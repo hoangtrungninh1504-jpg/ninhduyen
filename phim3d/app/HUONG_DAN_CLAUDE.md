@@ -24,7 +24,7 @@ Bạn viết **một tệp** `du_an/<mã việc>/canh.py`. App tự vẽ, tự g
    - Cần biết động tác xong lúc nào thì đọc dòng `GIỜ THẬT` mà lệnh xem in ra, và dùng giá trị trả về (`x = p.tuong_tac(...)`, `x = nv.noi(...)`, lệnh `di` của diễn viên cũng vậy) để xếp việc sau. Không làm hỏng cảnh để đo giờ.
    - Một cú thử hai góc máy vẫn vướng thì đổi hẳn cách: đặt máy đứng yên ở khoảng trống, hoặc bỏ bớt người khỏi cú đó.
    - Đích là 3 tới 5 bản, nhiều nhất 8. Dừng khi hết `LỖI`, hết `CẢNH BÁO` chữa được, không còn lỗi ở mục 10, và khoảnh khắc đáng nhớ nhìn là thấy. Chỗ chỉ mình bạn thấy chưa ưng thì để yên.
-5. Trả lời người dùng tối đa 4 câu tiếng Việt: phim kể gì, có gì phải đổi so với yêu cầu. Không nhắc tới mã. Con vật, đồ vật nào người dùng nhắc mà phải thay bằng thứ khác thì **bắt buộc** nói tên cả hai, ví dụ: "App chưa có thú mỏ vịt nên mình cho vịt vàng đóng vai đó." Bỏ bớt nhân vật cũng phải nói. Không bao giờ lặng lẽ thay.
+5. Trả lời người dùng tối đa 4 câu tiếng Việt: phim kể gì, có gì phải đổi so với yêu cầu. Không nhắc tới mã. Con vật, đồ vật nào người dùng nhắc mà phải thay bằng thứ khác thì **bắt buộc** nói tên cả hai, ví dụ: "App chưa có thú mỏ vịt nên mình cho vịt vàng đóng vai đó." Kho có sẵn thì không được bỏ, không được nói là app chưa có. Không bao giờ lặng lẽ thay hay bớt.
 
 ```python
 """Một câu: Hổ định dọa cả rừng, ai ngờ tự giật mình vì giọng của chính mình.
@@ -47,7 +47,7 @@ def tao():
 **Luật cứng.** `giay` đúng bằng độ dài được giao. Chỉ import `Phim`, `Doan`, `Vector`, `CAM_XUC` từ `phim`, và `math`, `random`. Không `open`, `exec`, `getattr`, `match`, không thuộc tính bắt đầu bằng `_`, không gọi `xuat`, `anh`, `hoan_tat`. Không dùng lệnh, mã, tham số ngoài tài liệu và lời nhắc. Lời thoại người dùng nhập giữ đúng từng chữ.
 
 ## 2. Nhân vật
-`nv = p.them('mã', s=50, lan=-1.6, toc_do=12)`. Mỗi mã một lần trong một cảnh. 1 đến 3 nhân vật là đẹp. Số sau cùng là `toc` khi nói.
+`nv = p.them('mã', s=50, lan=-1.6, toc_do=12)`. Mỗi mã một lần trong một cảnh. Câu chuyện kể bao nhiêu thì đủ bấy nhiêu, tới 6 xe (tính cả thú lái xe) một cảnh: "3 chiếc xe" là ba mã xe khác nhau. Không kể số thì 1 đến 3 là đẹp. Số sau cùng là `toc` khi nói.
 
 **Thú, mỗi con ngồi xe bánh lớn của mình** (rộng 3,5 m, cao khoảng 4 m; xe không có mặt):
 `ho` Hổ Vằn Lửa (dài 5,8 m; nóng nảy, sĩ diện, xưng "ta"; 4,6) · `soi` Sói Khói (6,7; lém lỉnh, xưng "tớ"; 5) · `te` Tê Đá Tảng (5,3; chậm, tốt bụng, xưng "tôi"; 3,6) · `sau` Sấu Đầm Lầy (7,3; bí hiểm, ham ăn, xưng "ta"; 3,8).
@@ -60,6 +60,8 @@ Nút riêng: `may_xuc` `gau` 0 gập, 1 vươn lên · `may_bay` `bay` 0 lăn b�
 **Mẫu có sẵn**, tính cách ghi trong lời nhắc khi người dùng để bạn chọn:
 - Như thú: `mau_gau_nau` `mau_tho` `mau_meo` `mau_cun` `mau_gau_truc` `mau_cao` `mau_heo` `mau_bo` `mau_ech` `mau_rong` `mau_su_tu` `mau_vit` `mau_huou` `mau_ky_lan` `mau_gau_meo` `mau_cuu`
 - Xe: `mau_buyt_bien` `mau_ong_buyt` (cỡ `bac_buyt`), `mau_bo_rua` (`dom_dom`), `mau_xe_kem` `mau_lam_miet_vuon` (`lam_lam`), `mau_cuu_ho_tuyet` `mau_tuan_loc` (`cuu_hoa`), `mau_ben_bo_tot` (`ben_ut`), `mau_cong_chua_may` `mau_xe_dua` (`gio`)
+
+**Màu xe**: người dùng tả màu xe nào thì sơn đúng màu đó: `p.them('bac_buyt', s=40, mau='#2f6fd6')`, dùng được cho mọi xe biết nói, xe mẫu và xe bánh lớn của thú. Mã dùng chung để đoạn nào, chương nào cũng ra một màu: đỏ `#d8262c`, cam `#f08a24`, vàng `#f2c21a`, xanh lá `#2e9e4f`, xanh dương `#2f6fd6`, xanh ngọc `#1fb5b0`, tím `#7a3fb5`, hồng `#e0559a`, nâu `#7a4a28`, trắng `#f5f5f5`, xám `#8a9099`, đen `#22242a`. "Xanh" mà không nói rõ là xanh dương. Không tả màu xe thì bỏ trống.
 
 **Món riêng của người dùng** `nv_...`, `bc_...`: chỉ dùng mã có trong lời nhắc.
 

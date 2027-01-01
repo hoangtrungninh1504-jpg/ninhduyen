@@ -61,3 +61,10 @@ Lời nhắc gửi Claude phải tách hai trường hợp này: có tên trong 
 | ONNX Runtime | MIT | |
 
 Tách giọng không cho thêm quyền gì với bài hát. Spleeter cũng nhắc: dùng với nhạc có bản quyền thì phải được chủ bài hát cho phép. Đây là điều đọc được trên trang của các dự án, chưa có luật sư xem.
+
+## Nhạc phim thiếu nhi (`nguon/nhac_phim.py`)
+
+- Một chủ đề nguyên bản 8 ô nhịp (`CAU_A`), một câu đáp (`CAU_B`) và các kiểu chặng nối được với nhau: `mo_man`, `chu_de`, `duoi`, `ron_ren`, `buon`, `mung`, kết bằng `ket` hoặc `ket_em`. Giọng chỉ hát "na na".
+- `phim([{'kieu': 'mo_man', 'den': 21.4}, {'kieu': 'duoi', 'den': 58, 'nhan': [43.2], 'nghi': [[50, 52]]}, ...])` cho ra bản nhạc -16 LUFS, mỗi chặng kết đúng giây đã hẹn. `nhan`: cú nhấn trùng hình. `nghi`: im hẳn.
+- Trong kho nhạc của app là sáu lựa chọn `nhi_*` của trường Không khí (`nhac_nhi_mung`...), dùng được mọi lựa chọn khác như các bản cũ.
+- Nhạc cụ là mẫu thu thật của bộ Fluid (R3) GM, tác giả Frank Wen, giấy phép MIT: được đóng gói, sửa và dùng kiếm tiền, phải kèm `nguon/mau_nhac_giay_phep.txt`. `nguon/mau_nhac.bin` nặng 3,8 MB, đã cắt ngắn và nén. Huýt sáo, đệm điện tử và một phần trầm, trống tổng hợp bằng toán. Bản riêng cho một phim: xem `nhac_mau/dom_dom.py`.
