@@ -128,6 +128,7 @@ Không dùng nhân vật, câu cửa miệng, thương hiệu của phim, game, 
 | `nv.lac_lu(t, den)` · `a.cham_ve(b, t)` | nhún theo nhạc · cụng vè thay bắt tay | cụng vè cần chạy song song, cùng `s` |
 | `nv.bieu_tuong(t, 'tim')` | `tim sao cham_than cham_hoi mo_hoi bong_den not_nhac gian ngu` | |
 | `p.hieu_ung(t, tên, tai=nv, to=1)` | `no tia_lua khoi bui nuoc lua phao_giay lap_lanh` | `lech=(x, y, z)` để lệch khỏi xe |
+| `p.hieu_ung(t, 'phao_hoa', dai=4, mau=None, to=1)` | pháo hoa trên trời, mọi bối cảnh, ngày lẫn đêm; bông đầu nở đúng giây `t`, kèm tiếng nổ khi tiếng tự động bật (tắt mà người dùng xin thì thêm `p.am('tieng_no', t, to=.4)`) | app tự tìm khoảng trời trong khung, nên quay từ sau lưng ngước lên: `p.quay('bam_sau', nv, co='toan', cao=-12)`, rồi cắt sang mặt người xem. Không cần `tai`; `mau=(1, .3, .6)` nếu xin một màu |
 | `p.hieu_ung(t, tên)` | bay khắp cảnh: `la canh_hoa tuyet bong_bong dom_sang phao_giay`; màn hình: `loe_sang rung_may vach_toc` | thứ bay khắp cảnh: cả phim một thứ |
 | `p.thoi_tiet('mua')` | `mua` (mưa rơi, đường ướt), `tuyet` (tuyết rơi, đường phủ trắng), `u_am` (trời xám, không mưa) | cả cảnh một thời tiết, mọi bối cảnh; `manh` từ .4 lất phất đến 1.6 to; kèm tiếng `p.nen('mua')` |
 | `p.cham_lai(t, dai=.8, toc=.35)` | quay chậm | một lần, đúng khoảnh khắc đáng nhớ, không có lời; ghi trước `nhay` |
