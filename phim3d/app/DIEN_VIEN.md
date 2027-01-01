@@ -49,6 +49,7 @@ p.hat(co_lan, 1, bai='Trăng lên cao, soi sáng đường em về')      # app 
 p.hat(co_lan, 1, tep='am_...')                            # hát nhép theo bài trong Kho âm thanh hoặc tệp cạnh canh.py; nhảy theo thì nhac='am_...'
 p.tuong_tac('om', 4, bo, be)                               # người đầu đứng tại chỗ, người sau tự đi tới; trả về giây xong
 ```
+- Người cầm micro (`ca_si_vy`, hoặc mẫu riêng có `cam_phai`/`cam_trai` là `mic`): `p.hat` tự giữ micro trước miệng suốt bài, tay kia diễn. Gọi `p.nhay` giữa bài thì vẫn giữ micro, tay kia và chân nhảy. Chỉ `p.tuong_tac` (bắt tay, ôm) mới cất micro rồi lấy lại.
 - Điệu: `nhay_vui hien_dai hip_hop mua_mem dan_gian co_dong lac_lu robot the_duc thieu_nhi an_mung`, bốn chân: `bon_chan`. Không chép bài nhảy có thật.
 - Hai người: `bat_tay` `dap_tay` `om` `khoac_vai` `dat_tay` `cong` `khieu_vu` `dua_nhan`. Một người: `cam` `uong` `go_cua` `ngoi_ghe` `lai_xe` `dua` `day_xe` (đồ vật tự hiện ra). Chỉ dành cho nhân vật có hai tay hai chân.
 - Động tác bắt từ video: tệp `1.dongtac.json` nằm cạnh `canh.py` thì gọi `nv.lam(0, '1.dongtac.json')`, có cả ngón tay và nét mặt. Nhân vật phải có hai tay hai chân. App in ra giây nào video đổi góc máy thì đổi chỗ đặt máy ở giây đó.

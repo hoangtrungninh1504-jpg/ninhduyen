@@ -18,7 +18,7 @@ Bạn viết **một tệp** `du_an/<mã việc>/canh.py`. App tự vẽ, tự g
 | xin nhiều tiếng động | `9_am_thanh.py` |
 
 2. Viết `canh.py`. Đầu tệp là chuyện trong một câu, khoảnh khắc đáng nhớ, rồi bảng phân cảnh đúng khuôn dưới đây. App cho người dùng xem bảng này, nên cột cuối kể như kể chuyện, không từ chuyên môn. Giây khớp `tu`, `den` của cú máy.
-3. Chạy `node app/xem_thu.mjs <mã việc> dai`, dùng Read mở `du_an/<mã việc>/xem_dai.png`: mỗi hàng một cú máy, ba ảnh lúc vào, giữa, ra. Soi kỹ một lúc: thay `dai` bằng số giây, ảnh ra ở `xem_thu.png`. Không ghép thêm lệnh khác.
+3. Chạy `node app/xem_thu.mjs <mã việc> dai`, dùng Read mở `du_an/<mã việc>/xem_dai.png`: mỗi hàng một cú máy, ba ảnh lúc vào, giữa, ra. Soi kỹ một lúc: thay `dai` bằng số giây, ảnh ra ở `xem_thu.png`. Không ghép thêm lệnh khác, không dùng `cd`.
 4. Sửa hết `CẢNH BÁO` (mỗi dòng ghi sẵn cách sửa) và lỗi ở mục 10, tối đa 3 vòng.
 5. Trả lời người dùng tối đa 4 câu tiếng Việt: phim kể gì, có gì phải đổi so với yêu cầu. Không nhắc tới mã.
 
@@ -68,10 +68,11 @@ Không dùng nhân vật, câu cửa miệng, thương hiệu của phim, game, 
 
 | Loại | Địa danh theo `s` | Mã |
 |---|---|---|
-| rừng | 0-150 cây dày; 150-260 trảng thoáng; 270-370 đồng cỏ; 383 cầu gỗ; 470-550 cua vách đá | `rung` (ngày xanh), `mau_rung_dao` (xuân), `mau_rung_thu` (thu, chiều), `mau_rung_tuyet` (Giáng sinh), `mau_sa_mac`, `mau_xu_keo`, `mau_rung_nam` (cổ tích), `mau_dao_dua` (hè), `mau_dem_trang` (Trung thu, đêm), `mau_pha_le` (hành tinh lạ, đêm), `mau_hoi_xuan` (lễ hội) |
-| phố | 0-170 nhà ống, ngã tư ở 90; 170-290 đại lộ có cây; 290-345 quảng trường đài phun nước; 412-500 cầu qua sông; 500-600 tháp kính | `pho` (ngày), `mau_pho_tet`, `mau_pho_dem` (pháo hoa), `mau_pho_tuyet` (Giáng sinh), `mau_hoang_hon`, `mau_pho_keo`, `mau_pho_dao`, `mau_pho_bien` (nhà trắng, dừa), `mau_halloween` (đêm) |
+| rừng | 0-150 cây dày; 150-260 trảng thoáng; 270-370 đồng cỏ; 383 cầu gỗ; 470-550 cua vách đá | `rung` (ngày xanh), `mau_rung_dao` (xuân), `mau_rung_thu` (thu, chiều), `mau_rung_tuyet` (Giáng sinh), `mau_sa_mac`, `mau_xu_keo`, `mau_rung_nam` (cổ tích), `mau_dao_dua` (hè, **có biển**), `mau_dem_trang` (Trung thu, đêm), `mau_pha_le` (hành tinh lạ, đêm), `mau_hoi_xuan` (lễ hội) |
+| phố | 0-170 nhà ống, ngã tư ở 90; 170-290 đại lộ có cây; 290-345 quảng trường đài phun nước; 412-500 cầu qua sông; 500-600 tháp kính | `pho` (ngày), `mau_pho_tet`, `mau_pho_dem` (pháo hoa), `mau_pho_tuyet` (Giáng sinh), `mau_hoang_hon`, `mau_pho_keo`, `mau_pho_dao`, `mau_pho_bien` (nhà trắng, dừa, **có biển**), `mau_halloween` (đêm) |
 
 - Người dùng nói mùa, giờ, dịp nào thì chọn mã đó, trừ mã lời nhắc ghi là đã ẩn. Đừng lấy `rung`, `pho` cho qua chuyện, đừng mặc định đứng ở `s=50`: chọn địa danh hợp cảnh.
+- **Biển** nằm bên phải chiều chạy (`ngang` âm), có bãi cát, sóng, thuyền, đảo. `mau_dao_dua`: thấy biển từ mét 0 đến 460, rộng và thoáng nhất ở 190-310; 470-540 vách đá che hết. `mau_pho_bien`: chỉ thấy khi ở trên cầu, mét 412-500, hoặc máy bay cao; trong phố nhà che hết. Xe để `lan` âm thì máy tự đứng phía trái và lấy biển làm nền; `lan` dương thì ghi `ben='trai'`. Kèm `p.nen('bien')`.
 - `lan` từ -3 đến 3, **âm là bên phải chiều chạy** (đúng luật Việt Nam).
 - `s` lúc đầu từ 5, `s` lúc hết phim không quá 570.
 - Xe ngang nhau: hai tâm lệch ngang ít nhất nửa rộng hai xe cộng 0,5 m (hai xe nhỏ ±1,7; xe nhỏ và xe lớn ±1,9; hai xe lớn ±2,1). Cùng làn: hai tâm cách từ 10 m, rượt đuổi 12 đến 15 m, cộng quãng của `tang_toc`.
@@ -248,7 +249,7 @@ Nói thật trong một câu và làm ngay bản gần nhất. Không tự dựn
 | Xin | Làm thay |
 |---|---|
 | người, con vật không có trong mẫu | mẫu gần nhất trong `app/DIEN_VIEN.md`, đổi màu, tuổi; hoặc nhờ người dùng tạo ở Kho tài nguyên |
-| biển, mưa, vũ trụ | `mau_dao_dua` hoặc `mau_pho_bien` (không có nước biển); mưa, tuyết: `p.thoi_tiet('mua')`; `mau_pha_le` |
+| lặn dưới biển, vũ trụ | cảnh bên bờ biển ở `mau_dao_dua`; `mau_pha_le` |
 | đâm xe, lật xe, cháy nhà | suýt đâm, phanh cháy lốp, nổ khói hoạt hình; không ai đau |
 | đồ vật tự bay | đồ vật đứng yên hoặc gắn trên xe |
 | chạy lùi, quay đầu, rẽ, chạy ngược chiều | cùng chiều, đứng yên, lời nói; hoặc cắt sang `Doan` mới |
