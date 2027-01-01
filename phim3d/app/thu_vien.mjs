@@ -1,7 +1,7 @@
 // Thư viện: gom các bản của một phim, Thùng rác, sửa một đoạn, ghép nhiều phim, ảnh bìa, dung lượng.
 import { spawn } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
-import { copyFileSync, existsSync, mkdirSync, readdirSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { copyFileSync, existsSync, mkdirSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { readdir, stat } from 'node:fs/promises';
 import path from 'node:path';
 import { hoi } from './tien_trinh.mjs';
@@ -9,7 +9,7 @@ import { timFfmpeg } from './moi_truong.mjs';
 import { laHetDia } from './ve_nhanh.mjs';
 import { CHAT_LUONG, SaiYeuCau, docDai, coHinh, docTen, tieuDe } from './kho.mjs';
 import { doiTen } from './tien_trinh.mjs';
-import { chac } from './ben_vung.mjs';
+import { chacDan, chepTep, nhipNghi, xoaDan } from './khong_dung.mjs';
 import { docMp4, mp4Cut } from './khoi_phuc.mjs';
 import { lechKet } from './hau_ky.mjs';
 import { banDangCan } from './phim_dai.mjs';
@@ -132,11 +132,11 @@ export async function ghepPhim(hang, v, lan) {
     writeFileSync(path.join(tam, 'ds.txt'), v.ghep.map((_, i) => `file 'doan_${i}.mov'\n`).join(''));
     const r = await hang.chayCho(lan, ff, ['-y', '-nostdin', '-loglevel', 'error', '-f', 'concat', '-safe', '0', '-i', path.join(tam, 'ds.txt'), '-map', '0:v', '-map', '0:a', '-c:v', 'copy', '-c:a', 'aac', '-b:a', '192k', '-movflags', '+faststart', ra]);
     if (r.ma !== 0) throw loiFf(r, 'Không nối được các phim');
-    chac(ra); await doiTen(ra, hang.d(v.id, 'phim.mp4'));
+    await chacDan(ra); await doiTen(ra, hang.d(v.id, 'phim.mp4'));
     const bia = v.ghep.map((g) => ['bia.png', 'xem_thu.png'].map((f) => hang.d(g.id, f)).find((f) => existsSync(f))).find(Boolean);
-    if (bia) copyFileSync(bia, hang.d(v.id, 'bia.png'));
+    if (bia) await chepTep(bia, hang.d(v.id, 'bia.png'));
     v.giay_lam = Math.round((Date.now() - t0) / 1000); v.card = 'phần ghép video';
-  } finally { try { rmSync(tam, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 }); } catch { /* đang bị giữ */ } }
+  } finally { await xoaDan(tam, { retryDelay: 100 }).catch(() => { /* đang bị giữ */ }); }
 }
 
 /** Mở thư mục bằng trình quản lý tệp của máy. dir do app tự ghép từ mã phim, không lấy chữ của người gửi. */
@@ -151,14 +151,14 @@ export function moThuMuc(dir) {
 }
 
 export class ThuVien {
-  constructor(hang, { mo = moThuMuc, don = true } = {}) { this.hang = hang; this.mo = mo; this.nho = new Map(); if (don) this.donRac(); }
+  constructor(hang, { mo = moThuMuc, don = true } = {}) { this.hang = hang; this.mo = mo; this.nho = new Map(); this.dangDon = null; if (don) this.donRac().catch((e) => console.error('Chưa dọn được Thùng rác:', e.message)); }
 
   /** Mã phim người dùng gửi; caNhom thì gồm mọi bản của những phim đó. */
   docIds(d, caNhomLuon = false) {
     if (!Array.isArray(d?.ids) || !d.ids.length) throw new SaiYeuCau('Hãy chọn ít nhất một phim.');
     if (d.ids.length > 20000) throw new SaiYeuCau('Chọn quá nhiều phim một lần, hãy chia làm vài lượt.');
     const ds = d.ids.map((id) => this.hang.lay(id)); // mã lạ thì lay() báo không tìm thấy
-    return [...new Set(caNhomLuon || d.ca_nhom === true ? ds.flatMap((v) => caNhom(this.hang, v)) : ds)];
+    return [...new Set(caNhomLuon || d.ca_nhom === true ? ds.flatMap((v) => caNhom(this.hang, v)) : ds)].filter((v) => !this.hang.dangXoa.has(v.id));
   }
 
   /** Ghi ra đĩa trước, được rồi mới đổi trong bộ nhớ: lỗi ghi thì hai bên vẫn giống nhau. */
@@ -176,42 +176,60 @@ export class ThuVien {
 
   /** Hoàn tác ngay thì phim đang chờ được trả về hàng chờ; lấy lại từ Thùng rác thì vẫn là đã hủy. */
   khoiPhuc(d) {
+    if (Array.isArray(d?.ids) && d.ids.some((id) => this.hang.dangXoa.has(id))) throw new SaiYeuCau('Phim này đang được xóa hẳn nên không lấy lại được nữa.');
     const ds = this.docIds(d).filter((v) => v.xoa_luc);
     for (const v of ds) this.ghi(v, { xoa_luc: undefined, sap_don: undefined, xoa_cho: undefined, ...(d.hoan_tac === true && v.xoa_cho ? { trang_thai: 'cho', buoc: 'Đang chờ tới lượt' } : {}) });
     this.hang.keTiep(); return ds.map((v) => v.id);
   }
 
-  xoaHan(d) {
-    const ds = this.docIds(d);
+  /** Xóa hẳn các phim được chọn, trả lời khi đã xóa xong. Bấm đúp thì lần sau chờ cùng lượt đang xóa. */
+  async xoaHan(d) {
+    const h = this.hang, cu = Array.isArray(d?.ids) ? [...new Set(d.ids.filter((id) => h.dangXoa.has(id)))] : [], cho = new Set(cu.map((id) => h.dangXoa.get(id))), moi = cu.length ? d.ids.filter((id) => !cu.includes(id)) : d?.ids;
+    const ds = cu.length && !moi.length ? [] : this.docIds({ ...d, ids: moi });
     if (ds.some((v) => !v.xoa_luc)) throw new SaiYeuCau('Chỉ xóa hẳn được phim đang ở Thùng rác.');
-    for (const v of ds) { const x = banDangCan(this.hang, v, ds); if (x) throw new SaiYeuCau(`“${v.tieu_de}” còn những chương đã vẽ mà bản ${x.ban ?? 1} đang làm dở sẽ dùng lại. Làm xong bản đó, hoặc xóa luôn bản đó, rồi hãy xóa hẳn bản này.`); }
-    let hong = 0; for (const v of ds) try { this.xoaTep(v.id); } catch (e) { hong++; console.error(`Chưa xóa được phim ${v.id}:`, e.message); }
+    for (const v of ds) h.khongBan(v.id);
+    const hua = ds.length ? this.xoaLoat(ds, async () => { for (const v of ds) { const x = await banDangCan(h, v, ds); if (x) throw new SaiYeuCau(`“${v.tieu_de}” còn những chương đã vẽ mà bản ${x.ban ?? 1} đang làm dở sẽ dùng lại. Làm xong bản đó, hoặc xóa luôn bản đó, rồi hãy xóa hẳn bản này.`); } return ds; }) : null;
+    const hong = (await Promise.all([...cho, hua])).flatMap((x) => x ?? []).filter((id) => cu.includes(id) || ds.some((v) => v.id === id)).length;
     if (hong) throw new SaiYeuCau(`Còn ${hong} phim chưa xóa được vì tệp đang mở ở chương trình khác. Đóng chương trình đó rồi thử lại.`);
-    return ds.map((v) => v.id);
+    return [...cu, ...ds.map((v) => v.id)];
+  }
+
+  /** Xóa lần lượt từng phim, lượt sau chờ lượt trước. Ngay từ đầu mọi phim trong lượt đã thôi hiện và không lấy lại được; phim nào xóa không được thì hiện lại trong Thùng rác.
+   *  loc(): xem lại lần cuối, trả về những phim được xóa. Trả về mã các phim xóa không được. */
+  xoaLoat(ds, loc) {
+    const h = this.hang, truoc = this.dangDon; h.tienXoa = { xong: h.tienXoa?.xong ?? 0, tong: (h.tienXoa?.tong ?? 0) + ds.length };
+    const hua = this.dangDon = (async () => {
+      await truoc?.catch(() => {}); let con = ds.length; const hong = [], xong = (v) => { h.dangXoa.delete(v.id); con--; h.tienXoa.xong++; };
+      try {
+        const xoa = await loc(); for (const v of ds) if (!xoa.includes(v)) xong(v);
+        for (const v of xoa) { try { if (h.tatHan) throw new Error('App đang tắt'); await this.xoaTep(v.id); } catch (e) { hong.push(v.id); console.error(`Chưa xóa được phim ${v.id}:`, e.message); } xong(v); }
+        return hong;
+      } finally { for (const v of ds) h.dangXoa.delete(v.id); h.tienXoa.xong += con; if (this.dangDon === hua) { this.dangDon = null; h.tienXoa = null; } }
+    })();
+    for (const v of ds) h.dangXoa.set(v.id, hua); return hua;
   }
 
   /** Xóa phim.mp4 trước (tệp hay bị chương trình khác mở nhất) và viec.json sau cùng: vướng thì phim còn nguyên trong Thùng rác. */
-  xoaTep(id) {
-    const d = this.hang.d(this.hang.lay(id).id), xoa = (f) => rmSync(path.join(d, f), { recursive: true, force: true, maxRetries: 3, retryDelay: 100 });
-    if (existsSync(d)) { xoa('phim.mp4'); for (const f of readdirSync(d)) if (f !== 'viec.json') xoa(f); }
-    this.hang.xoa(id); this.nho.delete(id);
+  async xoaTep(id) {
+    const h = this.hang, d = h.d(h.lay(id, true).id), xoa = (f) => xoaDan(path.join(d, f), { maxRetries: 3, retryDelay: 100 }); h.khongBan(id);
+    if (existsSync(d)) { await xoa('phim.mp4'); for (const f of await readdir(d)) if (f !== 'viec.json') await xoa(f); }
+    await h.xoaThuMuc(id); this.nho.delete(id);
   }
 
-  /** Đồng hồ máy có thể sai: lần đầu thấy quá hạn chỉ đánh dấu, mở app lại sau đó ít nhất một ngày mà vẫn quá hạn mới xóa. */
-  donRac(nay) { let n = 0; for (const so of this.donTung(nay)) n = so; return n; }
-  /** Như trên nhưng từng phim một, để lúc mở app còn nhường cho việc khác; mỗi bước trả về số phim đã xóa. */
-  * donTung(nay = Date.now()) {
-    let n = 0;
+  /** Đồng hồ máy có thể sai: lần đầu thấy quá hạn chỉ đánh dấu, mở app lại sau đó ít nhất một ngày mà vẫn quá hạn mới xóa. Đánh dấu thì làm ngay, xóa thì làm dần; trả về số phim đã xóa. */
+  async donRac(nay = Date.now()) {
+    const ds = [];
     for (const v of [...this.hang.ds.values()]) {
-      if (typeof v.xoa_luc !== 'number' || this.hang.ds.get(v.id) !== v) continue;
+      if (typeof v.xoa_luc !== 'number') continue;
       try {
         if (v.xoa_luc > nay || v.xoa_luc < v.tao_luc) this.ghi(v, { xoa_luc: nay, sap_don: undefined });
         else if (nay - v.xoa_luc <= GIU_NGAY * NGAY || v.sap_don > nay) { if (v.sap_don) this.ghi(v, { sap_don: undefined }); }
         else if (!v.sap_don) this.ghi(v, { sap_don: nay });
-        else if (nay - v.sap_don >= NGAY && !banDangCan(this.hang, v)) { this.xoaTep(v.id); n++; }
+        else if (nay - v.sap_don >= NGAY && !this.hang.dangXoa.has(v.id)) ds.push(v);
       } catch (e) { console.error('Chưa dọn được Thùng rác:', e.message); }
-      yield n;
     }
+    if (!ds.length) return 0; let duoc = [];
+    const hong = await this.xoaLoat(ds, async () => { for (const v of ds) if (!await banDangCan(this.hang, v)) duoc.push(v); return duoc; }); return duoc.length - hong.length;
   }
 
   sao(d) { const sao = d.sao === true, ds = this.docIds(d, true); for (const v of ds) if (!!v.sao !== sao) this.ghi(v, { sao: sao || undefined }); }
@@ -267,12 +285,10 @@ export class ThuVien {
 
   /** Những thứ phải đọc ổ đĩa, nên trang chỉ hỏi khi mở Thư viện chứ không hỏi mỗi giây. */
   async tongQuan() {
-    const dung_luong = {}, mat_tep = [], ds = [...this.hang.ds.values()];
-    await Promise.all(ds.map(async (v) => {
-      if (v.trang_thai === 'xong' && !coPhim(this.hang, v.id)) { mat_tep.push(v.id); this.nho.delete(v.id); }
-      dung_luong[v.id] = await this.dungLuong(v);
-    }));
-    const thung_rac = ds.filter((v) => v.xoa_luc).sort((a, b) => b.xoa_luc - a.xoa_luc || a.tao_luc - b.tao_luc).map(({ id, nhom, ban, xuat, tieu_de, chat_luong, dai, trang_thai, xoa_luc, bia_luc }) => ({ id, nhom, ban, xuat, tieu_de, chat_luong, dai, trang_thai, xoa_luc, bia_luc, co_bia: this.hang.bia(id) !== null }));
+    const dung_luong = {}, mat_tep = [], con = (v) => !this.hang.dangXoa.has(v.id) && this.hang.ds.has(v.id), ds = [...this.hang.ds.values()].filter(con), nghi = nhipNghi();
+    for (const v of ds) { await nghi(); if (v.trang_thai === 'xong' && con(v) && !coPhim(this.hang, v.id)) { mat_tep.push(v.id); this.nho.delete(v.id); } }
+    await Promise.all(ds.map(async (v) => { dung_luong[v.id] = await this.dungLuong(v); }));
+    const thung_rac = ds.filter((v) => v.xoa_luc && con(v)).sort((a, b) => b.xoa_luc - a.xoa_luc || a.tao_luc - b.tao_luc).map(({ id, nhom, ban, xuat, tieu_de, chat_luong, dai, trang_thai, xoa_luc, bia_luc }) => ({ id, nhom, ban, xuat, tieu_de, chat_luong, dai, trang_thai, xoa_luc, bia_luc, co_bia: this.hang.bia(id) !== null }));
     return { dung_luong, mat_tep, thung_rac, giu_ngay: GIU_NGAY };
   }
 
@@ -284,7 +300,7 @@ export class ThuVien {
     if ((m = /^\/api\/thu-vien\/(bo|khoi-phuc|xoa-han|sao|ghep)$/.exec(url))) {
       if (m[1] === 'bo') return { than: { ids: this.bo(d) } };
       if (m[1] === 'khoi-phuc') return { than: { ids: this.khoiPhuc(d) } };
-      if (m[1] === 'xoa-han') return { than: { ids: this.xoaHan(d) } };
+      if (m[1] === 'xoa-han') return { than: { ids: await this.xoaHan(d) } };
       if (m[1] === 'ghep') return { ma: 201, than: { id: this.ghep(d).id } };
       this.sao(d); return { than: null };
     }

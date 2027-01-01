@@ -20,7 +20,7 @@ import { chayThang } from './mo_app.mjs';
 import { dungConSot } from './con_sot.mjs';
 import { docPhienBan, tepHoTro } from './ho_tro.mjs';
 import { docDangMo, ghiDaNap, ghiDangMo, giuCho } from './mot_app.mjs';
-import { chayDan, lamNong, taoNhuong } from './nap_dan.mjs';
+import { lamNong, taoNhuong } from './nap_dan.mjs';
 import { batLoiLa, moNhatKy } from './nhat_ky.mjs';
 import { donKhungHuy, trongGB } from './o_dia.mjs';
 import { Cover, KHO_COVER, NANG_NHAT as NANG_NHAT_CV } from './cover.mjs';
@@ -111,7 +111,7 @@ export function taoServer({ hang = new HangDoi(), xuong = new Xuong(), am = new 
         }
         if (url === '/api/thu-vien') return json({ ...await thuVien.tongQuan(), phien_ban: hang.phienThuVien(), viec: hang.danhSach((v) => v.trang_thai === 'xong') });
         if (url === '/api/ho-tro') { const t = tepHoTro({ hang, xuong, moiTruong: mt, cai: caiVao }); return gui(200, 'text/plain', t.than, { 'content-disposition': `attachment; filename="${t.ten}"` }); }
-        if (url === '/api/trang-thai') { if (!mt) kiem(); const nhe = /[?&]nhe=1\b/.test(req.url); return json({ viec: hang.danhSach(nhe ? (v) => v.trang_thai !== 'xong' : undefined), thu_vien: hang.phienThuVien(), trong_gb: trongGB(hang.goc), nhap_net: hang.nhapNet(), dang_ghep: Object.fromEntries(hang.tienGhep ?? []), cho_nang: KHOA.dsCho(), dang_chep: Object.fromEntries([...hang.dangChep ?? []].map(([k, x]) => [k, x.phan])), moi_truong: mt, dang_kiem: !!mtDang || dangThu > 0, cai: caiVao, giong }); }
+        if (url === '/api/trang-thai') { if (!mt) kiem(); const nhe = /[?&]nhe=1\b/.test(req.url); return json({ viec: hang.danhSach(nhe ? (v) => v.trang_thai !== 'xong' : undefined), thu_vien: hang.phienThuVien(), trong_gb: trongGB(hang.goc), nhap_net: hang.nhapNet(), dang_ghep: Object.fromEntries(hang.tienGhep ?? []), dang_xoa: hang.tienXoa ?? null, cho_nang: KHOA.dsCho(), dang_chep: Object.fromEntries([...hang.dangChep ?? []].map(([k, x]) => [k, x.phan])), moi_truong: mt, dang_kiem: !!mtDang || dangThu > 0, cai: caiVao, giong }); }
         if ((m = /^\/api\/viec\/([a-z0-9]{6,40})\/(kich-ban|phim|tai|bia|tai-bia|phan-canh|dan-y|srt)$/.exec(url))) {
           if (m[2] === 'phan-canh') return json(hang.phanCanh(m[1]));
           const v = hang.lay(m[1]);
@@ -204,7 +204,7 @@ export function taoServer({ hang = new HangDoi(), xuong = new Xuong(), am = new 
         if (lam === 'huy') hang.huy(id);
         if (lam === 'lam-lai') hang.lamLai(id);
         if (lam === 'doi-ten') hang.doiTen(id, d.ten);
-        if (lam === 'xoa') hang.xoa(id);
+        if (lam === 'xoa') await hang.xoa(id);
         if (lam === 'sua') tatGiong();
         if (lam === 'sua') return json({ id: (await hang.sua(id, d)).id }, 201); // phim dài: chép xong mới trả lời
         if (lam === 'ban-dep') return json({ id: (await hang.banDep(id, d)).id }, 201);
@@ -308,5 +308,5 @@ if (chayThang(import.meta.url)) {
   for (let i = 0; daDua && i < 50 && dem.lan < lanCu; i++) await new Promise((r) => setTimeout(r, 200));
   srv.tro.dangMo = false;
   // Dọn khung cũ và thùng rác sau cùng, để không tranh ổ đĩa với lúc app vừa hiện ra.
-  setTimeout(async () => { try { if (dangTat) return; await donKhungHuy(hang); await chayDan(srv.thuVien.donTung()); kho.donRac(); } catch (e) { console.error('Dọn lúc mở app lỗi:', e); } }, Number(process.env.NTV_CHO_DON) || 15000).unref();
+  setTimeout(async () => { try { if (dangTat) return; await donKhungHuy(hang); await srv.thuVien.donRac(); kho.donRac(); } catch (e) { console.error('Dọn lúc mở app lỗi:', e); } }, Number(process.env.NTV_CHO_DON) || 15000).unref();
 }

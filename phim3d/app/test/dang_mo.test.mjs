@@ -43,7 +43,7 @@ test('đọc dần ra đúng như đọc một mạch, và có nhường giữa 
   const mot = new HangDoi({ thuMuc }), dan = new HangDoi({ thuMuc, nap: false }); assert.equal(dan.ds.size, 0);
   const nhuong = N.taoNhuong(); await dan.napDan(async () => { const h = performance.now() + 4; while (performance.now() < h); await nhuong(); }, (a, b) => tien.push([a, b])); xong = true;
   assert.deepEqual([...dan.ds], [...mot.ds]); assert.equal(dan.ds.get(ID(0)).trang_thai, 'gian_doan'); assert.deepEqual([tien[0], tien.at(-1)], [[1, 40], [40, 40]]); assert.ok(nhip >= 5, `chỉ nhường ${nhip} lần`);
-  await N.lamNong([path.join(GOC, 'không có'), thuMuc]); const so = []; await N.chayDan((function* () { for (let i = 0; i < 3; i++) { so.push(i); yield; } })()); assert.deepEqual(so, [0, 1, 2]);
+  await N.lamNong([path.join(GOC, 'không có'), thuMuc]);
 });
 
 test('kho rất lớn: app đang đọc vẫn trả lời, lần mở thứ hai chờ rồi nhường, không báo lỗi', async () => {
@@ -124,7 +124,7 @@ test('dọn khung cũ có nhường, dừng ngay khi phim được làm lại; t
   const { donKhungHuy } = await import('../o_dia.mjs'), { ThuVien } = await import('../thu_vien.mjs'), thuMuc = path.join(GOC, 'don', 'du_an'), cu = new Date(Date.now() - 3 * 864e5); kho('don', 2);
   const d = path.join(thuMuc, ID(0), 'phim'); mkdirSync(d); for (let i = 1; i <= 3000; i++) writeFileSync(path.join(d, `f_${String(i).padStart(4, '0')}.png`), ''); for (const f of [d, path.join(thuMuc, ID(0), 'viec.json')]) utimesSync(f, cu, cu);
   const h = new HangDoi({ thuMuc }), v = h.ds.get(ID(0)); v.trang_thai = 'huy'; const viec = donKhungHuy(h); let xong = false; viec.then(() => { xong = true; }); await new Promise((r) => { setImmediate(r); }); assert.ok(!xong, 'phải nhường giữa chừng'); v.trang_thai = 'cho'; await viec; assert.ok(existsSync(path.join(d, 'f_3000.png')), 'phim được làm lại thì thôi dọn');
-  const r = h.ds.get(ID(1)); Object.assign(r, { xoa_luc: Date.now() - 60 * 864e5, sap_don: Date.now() - 5 * 864e5, tao_luc: 1 }); const t = new ThuVien(h, { don: false }); assert.ok(h.ds.has(ID(1)), 'mở app chưa dọn ngay'); await N.chayDan(t.donTung()); assert.ok(!h.ds.has(ID(1)));
+  const r = h.ds.get(ID(1)); Object.assign(r, { xoa_luc: Date.now() - 60 * 864e5, sap_don: Date.now() - 5 * 864e5, tao_luc: 1 }); const t = new ThuVien(h, { don: false }); assert.ok(h.ds.has(ID(1)), 'mở app chưa dọn ngay'); assert.equal(await t.donRac(), 1); assert.ok(!h.ds.has(ID(1)));
 });
 
 test('bat: in một dòng trước khi gọi Node lần đầu, vẫn là ASCII và CRLF', () => {

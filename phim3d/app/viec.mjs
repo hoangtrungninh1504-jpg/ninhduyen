@@ -68,7 +68,7 @@ const KHOA_SUA = ['yeu_cau', 'rieng', 'model', 'dau_goc', 'ghi_chu', 'am_thanh',
 
 export class HangDoi {
   constructor({ thuMuc = DU_AN, claude = timClaude, nap = true } = {}) {
-    this.goc = thuMuc; this.timClaude = claude; this.ds = new Map(); this.dang = null; this.help = null; this.tatHan = false; this.dangGhep = new Set(); this.tienGhep = new Map(); this.dangChep = new Map(); /* mã phim gốc -> { khoa, phan, hua } */ this.ngan = new Set(); this.anhNay = null; this.banTv = 0; this.moLuc = randomBytes(4).toString('hex');
+    this.goc = thuMuc; this.timClaude = claude; this.ds = new Map(); this.dang = null; this.help = null; this.tatHan = false; this.dangGhep = new Set(); this.tienGhep = new Map(); this.dangChep = new Map(); /* mã phim gốc -> { khoa, phan, hua } */ this.dangXoa = new Map(); /* mã phim đang bị xóa hẳn -> lời hứa của lượt xóa */ this.tienXoa = null; /* { xong, tong } */ this.ngan = new Set(); this.anhNay = null; this.banTv = 0; this.moLuc = randomBytes(4).toString('hex');
     mkdirSync(thuMuc, { recursive: true });
     if (nap) { for (const id of readdirSync(thuMuc)) this.napMot(id); this.napXong(); }
   }
@@ -104,6 +104,7 @@ export class HangDoi {
   coCanh(id) { return existsSync(this.d(id, 'canh.py')) || existsSync(this.d(id, 'dan_y.json')); }
 
   luu(v) {
+    if (this.dangXoa.has(v.id)) return Promise.resolve(); // thư mục đang biến mất, đừng ghi lại vào đó
     this.banTv++; ghiViec(v);
     const x = ghiBen(this.d(v.id, 'viec.json'), JSON.stringify(v, null, 1));
     x.catch((e) => console.error(`Phim ${v.id}: chưa ghi được viec.json:`, e.message)); return x;
@@ -116,13 +117,14 @@ export class HangDoi {
   }
 
   /** Đổi khi thư viện có thể đã đổi, để trang chỉ tải lại lúc cần. */
-  phienThuVien() { return `${this.moLuc}-${this.banTv}-${this.ds.size}`; }
+  phienThuVien() { return `${this.moLuc}-${this.banTv}-${this.ds.size - this.dangXoa.size}`; }
 
-  lay(id) { const v = typeof id === 'string' && MA.test(id) && this.ds.get(id); if (!v) throw Object.assign(new SaiYeuCau('Không tìm thấy phim này.'), { ma: 404 }); return v; }
+  /** Phim đang bị xóa hẳn thì coi như không còn, trừ chính việc xóa (caDangXoa). */
+  lay(id, caDangXoa = false) { const v = typeof id === 'string' && MA.test(id) && this.ds.get(id); if (!v || (!caDangXoa && this.dangXoa.has(id))) throw Object.assign(new SaiYeuCau('Không tìm thấy phim này.'), { ma: 404 }); return v; }
 
   danhSach(loc = () => true) {
     const cho = [...this.ds.values()].filter((v) => v.trang_thai === 'cho').sort((a, b) => a.xep_luc - b.xep_luc).map((v) => v.id);
-    return [...this.ds.values()].filter((v) => !v.xoa_luc && loc(v)).sort((a, b) => b.tao_luc - a.tao_luc).map(({ phien, canh_xong, dau_goc, rieng, da_hoi_am, ve_xong, hau_xong, truoc_sua, loi_canh, sua_dai, tieng_xong, ...v }) => ({ ...v, cho_thu: cho.indexOf(v.id) + 1 || undefined, co_canh: this.coCanh(v.id), co_bia: this.bia(v.id) !== null, co_phan_canh: v.chuong ? existsSync(this.d(v.id, 'phan_canh.json')) : existsSync(this.d(v.id, 'cu_01.png')), co_srt: existsSync(this.d(v.id, 'phim.srt')), co_khung_nay: this.anhNay?.id === v.id || undefined }));
+    return [...this.ds.values()].filter((v) => !v.xoa_luc && !this.dangXoa.has(v.id) && loc(v)).sort((a, b) => b.tao_luc - a.tao_luc).map(({ phien, canh_xong, dau_goc, rieng, da_hoi_am, ve_xong, hau_xong, truoc_sua, loi_canh, sua_dai, tieng_xong, ...v }) => ({ ...v, cho_thu: cho.indexOf(v.id) + 1 || undefined, co_canh: this.coCanh(v.id), co_bia: this.bia(v.id) !== null, co_phan_canh: v.chuong ? existsSync(this.d(v.id, 'phan_canh.json')) : existsSync(this.d(v.id, 'cu_01.png')), co_srt: existsSync(this.d(v.id, 'phim.srt')), co_khung_nay: this.anhNay?.id === v.id || undefined }));
   }
 
   bia(id) { return ['bia.png', 'xem_thu.png'].map((f) => this.d(id, f)).find((f) => existsSync(f)) ?? null; }
@@ -356,12 +358,13 @@ export class HangDoi {
 
   doiTen(id, ten) { const v = this.lay(id), t = docTen(ten); for (const x of caNhom(this, v)) { x.tieu_de = t; this.luu(x); } return v; }
 
+  khongBan(id) { if (this.dang?.v.id === id || this.dangGhep.has(id)) throw new SaiYeuCau('Phim đang được làm, hãy hủy trước khi xóa.'); this.khongChep(id); }
+
+  /** Xóa cả thư mục phim, không qua Thùng rác. Trả về lời hứa; trong lúc xóa phim không hiện, không mở, không vẽ được. */
   xoa(id) {
-    const v = this.lay(id);
-    if (this.dang?.v === v || this.dangGhep.has(id)) throw new SaiYeuCau('Phim đang được làm, hãy hủy trước khi xóa.'); this.khongChep(id);
-    rmSync(this.d(id), { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
-    this.ds.delete(id);
+    this.lay(id); this.khongBan(id); const hua = this.xoaThuMuc(id).finally(() => this.dangXoa.delete(id)); this.dangXoa.set(id, hua); return hua;
   }
+  async xoaThuMuc(id) { await xoaDan(this.d(id)); this.ds.delete(id); }
 
   kichBan(id) {
     const v = this.lay(id), f = this.d(id, 'canh.py');
@@ -372,7 +375,7 @@ export class HangDoi {
 
   keTiep() {
     if (this.dang || this.tatHan) return;
-    const v = [...this.ds.values()].filter((x) => x.trang_thai === 'cho' && !x.xoa_luc && !this.dangChep.has(x.id)).sort((a, b) => a.xep_luc - b.xep_luc)[0];
+    const v = [...this.ds.values()].filter((x) => x.trang_thai === 'cho' && !x.xoa_luc && !this.dangChep.has(x.id) && !this.dangXoa.has(x.id)).sort((a, b) => a.xep_luc - b.xep_luc)[0];
     if (!v) return;
     const lan = this.dang = { v, huy: false, t: null };
     giuThuc(() => this.lam(v, lan)).then(
@@ -742,5 +745,5 @@ export class HangDoi {
     rmSync(kho, { recursive: true, force: true }); rmSync(tepDau, { force: true });
   }
 
-  async tat() { this.tatHan = true; this.dang?.t?.huy(); for (const t of this.ngan) t.huy(); for (let i = 0; i < 40 && (this.dang || this.dangGhep.size || this.dangChep.size); i++) await new Promise((r) => setTimeout(r, 100)); }
+  async tat() { this.tatHan = true; this.dang?.t?.huy(); for (const t of this.ngan) t.huy(); for (let i = 0; i < 40 && (this.dang || this.dangGhep.size || this.dangChep.size || this.dangXoa.size); i++) await new Promise((r) => setTimeout(r, 100)); }
 }

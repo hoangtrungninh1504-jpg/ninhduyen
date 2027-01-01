@@ -8,9 +8,6 @@ const nhip = () => new Promise((r) => { setImmediate(r); });
 /** Trả về hàm nhuong(): gọi sau mỗi phần việc nhỏ, chỉ thật sự nhường khi đã làm liền đủ lâu nên kho nhỏ không chậm đi. */
 export function taoNhuong() { let tu = performance.now(); return async () => { if (performance.now() - tu < NHIP) return; await nhip(); tu = performance.now(); }; }
 
-/** Chạy một việc dọn viết dạng từng phần (function*), nhường giữa các phần. */
-export async function chayDan(viec) { const nhuong = taoNhuong(); for (const _ of viec) await nhuong(); }
-
 /** Đọc trước các tệp thông tin nhỏ của mấy kho để hệ điều hành giữ sẵn trong bộ nhớ. Sau đó kho đọc lại kiểu chặn thì không còn phải chờ ổ đĩa quay.
  *  Chỉ đọc; hỏng thì bỏ qua, kho tự xử lý lúc đọc thật. */
 export async function lamNong(thuMuc, cungLuc = 4) {

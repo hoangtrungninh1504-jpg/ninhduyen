@@ -489,12 +489,13 @@ export function ngansangDai(hang, c, v) {
   writeFileSync(hang.d(v.id, 'dan_y.json'), JSON.stringify({ mach: [], chuong: [ch], den: c.dai })); copyFileSync(canh, path.join(d, 'canh.py')); writeFileSync(path.join(d, 'viec.json'), JSON.stringify({ canh_xong: true, phien: c.phien }));
 }
 /** Bản đang làm dở của cùng phim còn cần hình đã vẽ của v (ổ không cho dùng chung tệp nên chưa kịp chép sang); null khi không có. */
-export function banDangCan(hang, v, cungXoa = []) {
-  if (!v.chuong) return null; const da = new Set();
-  for (const c of docDy(hang, v.id)?.chuong ?? []) { const id = maChuong(v.id, c.ma), y = docBen(hang.d(id, 'viec.json')).du; if (y?.ve_xong && coPhim(hang.d(id, 'phim.mp4'))) da.add(y.ve_xong); }
-  return caNhom(hang, v).find((x) => {
-    if (x === v || !x.chuong || x.xoa_luc || x.trang_thai === 'xong' || cungXoa.includes(x)) return false;
-    const p = new PhimDai(hang, x); return p.dy.chuong.some((_, i) => !coPhim(hang.d(p.id(i), 'phim.mp4')) && da.has(hang.dauVe(p.lay(i))));
-  }) ?? null;
+export async function banDangCan(hang, v, cungXoa = []) {
+  if (!v.chuong) return null; const da = new Set(), nghi = nhipNghi();
+  for (const c of docDy(hang, v.id)?.chuong ?? []) { await nghi(); const id = maChuong(v.id, c.ma), y = docBen(hang.d(id, 'viec.json')).du; if (y?.ve_xong && coPhim(hang.d(id, 'phim.mp4'))) da.add(y.ve_xong); }
+  for (const x of caNhom(hang, v)) {
+    if (x === v || !x.chuong || x.xoa_luc || x.trang_thai === 'xong' || cungXoa.includes(x)) continue;
+    const p = new PhimDai(hang, x); for (const i of p.dy.chuong.keys()) { await nghi(); if (!coPhim(hang.d(p.id(i), 'phim.mp4')) && da.has(hang.dauVe(p.lay(i)))) return x; }
+  }
+  return null;
 }
 export const khoaSua = () => randomBytes(6).toString('hex');

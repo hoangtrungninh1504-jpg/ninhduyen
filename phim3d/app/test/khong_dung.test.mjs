@@ -74,3 +74,28 @@ test('sửa phim dài đang chờ duyệt: giữ bảng cũ bằng cách chép d
   assert.ok(!existsSync(h.d(id, 'truoc_sua'))); assert.equal(v.trang_thai, 'duyet'); assert.equal(v.yeu_cau, undefined); await goi('/api/thu-vien/khoi-phuc', { ids: [id] });
   const r = await gui(); assert.equal(r.ma, 201, r.chu); assert.equal(r.j.id, id); await ranh(); assert.equal(v.trang_thai, 'duyet', 'làm hỏng thì về bảng cũ'); assert.equal(v.sua_hong, true); assert.equal(readFileSync(h.d(`${id}c0002`, 'canh.py'), 'utf8'), 'canh.py 2'); assert.ok(!existsSync(h.d(id, 'truoc_sua')));
 });
+
+const rac = (...doi) => doi.map((x) => phimDai(2, { xoa_luc: Date.now(), ...x })), trongRac = async () => (await goi('/api/thu-vien')).j.thung_rac.map((v) => v.id).sort(), xoaHan = (ids) => goi('/api/thu-vien/xoa-han', { ids });
+test('dọn sạch Thùng rác: xóa từng phim, trang vẫn được trả lời và biết tới đâu; phim đang xóa không hiện, không lấy lại được; bấm đúp không hỏng', async () => {
+  const [a, b, d, giu] = rac({}, {}, {}, {}), h = srv.hang, c = cong((f) => f === h.d(b, 'phim.mp4')), truoc = (await tt()).thu_vien;
+  await thay({ rm: c.boc }, async () => {
+    const r = xoaHan([a, b, d]); await cho(() => c.cho, 'đang xóa phim thứ hai'); const t = await tt(); assert.deepEqual(t.dang_xoa, { xong: 1, tong: 3 }); assert.notEqual(t.thu_vien, truoc, 'trang biết để tải lại'); assert.ok(!existsSync(h.d(a)));
+    assert.deepEqual(await trongRac(), [giu]); assert.ok(srv.tro.ban()); for (const id of [b, d]) { const k = await goi('/api/thu-vien/khoi-phuc', { ids: [id] }); assert.equal(k.ma, 400); assert.match(k.j.loi, /đang được xóa hẳn/); assert.equal((await goi(`/api/viec/${id}/bia`)).ma, 404); }
+    const lai = xoaHan([a, b, d].slice(1)); await ngu(20); c.mo(); assert.deepEqual([(await r).ma, (await lai).ma], [200, 200]);
+  });
+  for (const id of [a, b, d]) assert.ok(!existsSync(h.d(id)) && !h.ds.has(id)); assert.equal((await tt()).dang_xoa, null); assert.ok(existsSync(h.d(giu, 'phim.mp4'))); assert.equal((await xoaHan([giu])).ma, 200);
+});
+
+test('xóa hẳn: tệp đang mở ở chương trình khác thì phim đó về lại Thùng rác còn nguyên, phim khác vẫn xóa; phim đang được chép thì chờ', async () => {
+  const [a, b] = rac({}, {}), h = srv.hang, cu = anh(h.d(a)), ban = (that) => async (f, ...x) => { if (f === h.d(a, 'phim.mp4')) throw Object.assign(new Error('EBUSY'), { code: 'EBUSY' }); return that(f, ...x); };
+  const r = await thay({ rm: ban }, () => xoaHan([a, b])); assert.equal(r.ma, 400); assert.match(r.j.loi, /Còn 1 phim chưa xóa được/); assert.deepEqual(await trongRac(), [a]); assert.deepEqual(anh(h.d(a)), cu); assert.ok(!existsSync(h.d(b))); assert.equal(h.dangXoa.size, 0);
+  assert.equal((await goi('/api/thu-vien/khoi-phuc', { ids: [a] })).ma, 200); const c = cong((f) => /chuong_0002.canh\.py$/.test(f));
+  await thay({ copyFile: c.boc }, async () => { const s = goi(`/api/viec/${a}/sua`, { yeu_cau: 'x', chuong: 1 }); await cho(() => c.cho, 'đang chép'); assert.equal((await goi('/api/thu-vien/bo', { ids: [a] })).ma, 200); assert.match((await xoaHan([a])).j.loi, /đang chép phim này/); c.mo(); const m = await s; assert.equal(m.ma, 201); await ranh(); assert.ok(existsSync(h.d(m.j.id, 'viec.json')) && !h.ds.get(m.j.id).xoa_luc); });
+  assert.ok(existsSync(h.d(a, 'phim.mp4')));
+});
+
+test('mở app: dọn phim quá hạn trong Thùng rác không làm chậm lúc mở', async () => {
+  const { ThuVien } = await import('../thu_vien.mjs'), N = 86400e3, [a, b] = rac({ tao_luc: 1, xoa_luc: Date.now() - 40 * N, sap_don: Date.now() - 2 * N }, { tao_luc: 1, xoa_luc: Date.now() - 40 * N }), h = new HangDoi(), c = cong((f) => f === h.d(a, 'phim.mp4'));
+  await thay({ rm: c.boc }, async () => { const t = new ThuVien(h); await cho(() => c.cho, 'đang dọn'); assert.ok(existsSync(h.d(a, 'phim.mp4'))); assert.throws(() => t.khoiPhuc({ ids: [a] }), /đang được xóa hẳn/); assert.ok(!(await t.tongQuan()).thung_rac.some((v) => v.id === a)); c.mo(); await cho(() => !h.dangXoa.size, 'dọn xong'); });
+  assert.ok(!existsSync(h.d(a)) && !h.ds.has(a)); assert.ok(h.ds.get(b).sap_don, 'lần đầu thấy quá hạn chỉ đánh dấu'); srv.hang.ds.delete(a);
+});
