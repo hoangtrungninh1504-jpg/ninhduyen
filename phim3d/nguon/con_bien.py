@@ -80,18 +80,19 @@ def cua(B, g, D):
     B.moc('hong', (0, .16, zb), (0, .08, zb), .15*ro); _hai_ben(B, 'hong', (w*.5, .09, zb), (w*.6, .05, zb), .10); B.moc('lung', (0, .06, zb+.02), (0, .03, zb+.02), .15*ro); B.moc('nguc', (0, .01, zb+.03), (0, -.03, zb+.03), .15*ro); _hai_ben(B, 'nguc', (w*.55, -.03, zb+.03), (w*.72, -.07, zb+.025), .08)
     d = D(k, c, (0, -.60, 2.46)); d.khop = B.khop['dau']; B.noi_dau = .045; B.mem = .012; B.than_ = F; mat_cuong(d, (.58+.12*g['mat_xa'], -.86, zm), (.46, -.66, 2.92)); B.k4 = dict(zb=zb, zc=-1, soc=30); B.lop_cuoi = []
     bung = lambda p: np.maximum.reduce([p[:, 2]-zb+.045, abs(p[:, 0])-w*.80, F['than'](doi(p))-.012]); B.bung_f = bung; mv = ma_mau(g['mau_vuot']); B.lop.append((lambda p: buoc(.003, -.003, np.minimum(cap(doi(p)*K, E(1.36, -.05)*K, duoi[3]*K, .11*q, .10*q), cap(doi(p)*K, E(1.25, .40)*K, tren[3]*K, .11*q, .10*q))), mv))
-    B.lop.append((lambda p: buoc(.003, -.003, p[:, 2]-.040)*(abs(p[:, 0]) > w*.8), mv)); B.them_kq = dict(chan_phu=B.chan_phu, he_so=dict(dau=.4), tay_nang=dict(goc=(28, 46, 84), ngang=(.86, .52), co=.80), kieu_di='bo_ngang')
+    B.lop.append((lambda p: buoc(.003, -.003, p[:, 2]-.040)*(abs(p[:, 0]) > w*.8), mv)); B.them_kq = dict(chan_phu=B.chan_phu, he_so=dict(dau=.4), tay_nang=dict(goc=(28, 46, 84), ngang=(.90, .44), co=.80, ra=.55), kieu_di='bo_ngang')
     if oc: vo_oc(B, g, zb, ro)
     return d
 
 
 def vo_oc(B, g, zb, ro):
     """Vỏ ốc xoắn trên lưng ốc mượn hồn: ống cuộn nhỏ dần lên chóp."""
-    s = 1.12*(.9+.1*ro); truc = A((.42, .42, .82)); truc /= np.linalg.norm(truc); e1 = np.cross(truc, (0, 1., 0)); e1 /= np.linalg.norm(e1); e2 = np.cross(truc, e1); t = np.linspace(0, 1, 66); goc = -t*2*pi*3.1+2.4; co = (1-t)**1.05; rr = (.030+.145*co)*s; rv = .105*co*s; tam = A((.0, .150, zb+.085)); h = .40*s*(1-(1-t)**1.35)
+    s = 1.12*(.9+.1*ro); truc = A((.42, .42, .82)); truc /= np.linalg.norm(truc); e1 = np.cross(truc, (0, 1., 0)); e1 /= np.linalg.norm(e1); e2 = np.cross(truc, e1); t = np.linspace(0, 1, 66); goc = -t*2*pi*3.1+2.4; co = (1-t)**1.05; rr = (.030+.145*co)*s; rv = .105*co*s; tam = A((.0, .182, zb+.092)); h = .40*s*(1-(1-t)**1.35)
     Q = tam+np.outer(h, truc)+(np.cos(goc)*rv)[:, None]*e1+(np.sin(goc)*rv)[:, None]*e2; cay = cKDTree(Q)
     def f(p): j = cay.query(p, 8)[1]; return smin(.004, *[np.linalg.norm(p-Q[j[:, i]], axis=1)-rr[j[:, i]] for i in range(8)])
     def f_(p): x, _ = cay.query(p); return np.where(x < .30, f(p), x-.15)
-    B.duoi.append(f_); B.f_duoi = f_; B.kieu_duoi = 'oc'; B.p_duoi = A([tam, tam+truc*.1, tam+truc*.2, tam+truc*.25, tam+truc*.3]); B.moc('hong', tam, tam+truc*.30*s, .15*s); m = ma_mau(g['mau_mai']); m2 = ma_mau(g['mau_mai2']); than = lambda p: np.minimum.reduce([F_(doi(p)) for F_ in B.than_.values()])
+    # khớp riêng cho vỏ (tên có 'vai' nên không bị lắc mềm), để bề dày vỏ không tính vào bụng mà đẩy hai càng ra xa
+    B.duoi.append(f_); B.f_duoi = f_; B.kieu_duoi = 'oc'; B.p_duoi = A([tam, tam+truc*.1, tam+truc*.2, tam+truc*.25, tam+truc*.3]); B.noi('phu_vai_oc', 'hong', tam); B.moc('phu_vai_oc', tam, tam+truc*.30*s, .15*s); m = ma_mau(g['mau_mai']); m2 = ma_mau(g['mau_mai2']); than = lambda p: np.minimum.reduce([F_(doi(p)) for F_ in B.than_.values()])
     ky = cKDTree(np.stack([np.interp(np.linspace(0, 65, 1951), range(66), Q[:, i]) for i in range(3)], 1)); Qk, rk = ky.data, np.interp(np.linspace(0, 65, 1951), range(66), rr)
     def ke(p):      # vằn chạy theo đường xoắn
         j = ky.query(p, 24)[1]; x = np.stack([np.linalg.norm(p-Qk[j[:, i]], axis=1)-rk[j[:, i]] for i in range(24)], 1); j = j[np.arange(len(p)), x.argmin(1)]; return ((p-Qk[j])@truc)/rk[j]-.42

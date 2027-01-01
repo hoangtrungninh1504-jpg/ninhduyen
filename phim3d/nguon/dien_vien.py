@@ -225,6 +225,7 @@ class DienVien(NhanVat):
         he = float(((s.t.r.get('he_so') or {}) if s.ghep else {}).get('dau', 1)); K['dau'] = K['dau']*he; K['giu_dau'] = K['giu_dau']*he      # mặt nằm trên thân (ly, sách...) thì đầu chỉ quay một phần
         for _, t, _ in s.cam_do: K['ngon_'+t] = K['ngon_'+t]*(1-s._co_do(T)[:, None])+A((.8, 1., 1., 1., 1., 0.))*s._co_do(T)[:, None]      # nắm lấy đồ đang cầm
         if s.ghep: chan_phu.hop_dang(K, s.t.r)
+        if s.ghep and s.t.r.get('chan_phu'): can = can*0      # sáu, tám chân thì không phải dồn người về chân trụ
         # bàn chân: bước đi và động tác cùng nằm trong một hệ, rồi giữ yên chỗ chạm đất
         buoc_ = {k: tuple(x[dm:] for x in v) for k, v in dd.giai().items()}; dat = {}; s.kiem = bao = {}; bay = K['bay'][:, 0]*L
         for c in X.chi.values():

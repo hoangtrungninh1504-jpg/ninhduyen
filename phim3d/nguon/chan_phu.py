@@ -10,11 +10,12 @@ def hop_dang(K, r):
     """Đổi kênh tay, chân cho con thân thấp: tay buông thành càng giơ trước ngực, vẫn vẫy, nhảy theo cùng động tác."""
     if r.get('chan_phu'):      # chân đã xoè rộng: thế đứng của người không được kéo chân vào giữa, kẻo vướng các chân khác
         for t in 'TP': K['chan_'+t] = np.asarray(K['chan_'+t])*(.3, .3, 1.)
-        z = np.asarray(K['hong'])[:, 2]; K['hong'] = np.c_[np.asarray(K['hong'])[:, :2], np.where(z < 0, -.26*np.tanh(-z/.26), z)]      # ngồi, nhún sâu: bụng sát đất là vừa
+        z = np.asarray(K['hong'])[:, 2]; K['hong'] = np.c_[np.asarray(K['hong'])[:, :2], np.where(z < 0, -.17*np.tanh(-z/.17), z)]      # ngồi, nhún sâu: bụng sát đất là vừa
+        for q in ('hong_x', 'lung'): K[q] = np.asarray(K[q])*(.3, .6, .35)      # thân bẹt cúi nhiều là miệng chúi xuống đất
     k = r.get('tay_nang')
     if not k: return
     for t in 'TP':
-        v = np.array(K['tay_'+t], float); l = np.linalg.norm(v, axis=1); u = v/np.maximum(l, 1e-6)[:, None]; e = np.degrees(np.arcsin(np.clip(u[:, 2], -1, 1))); g = np.radians(np.interp(e, (-90, 0, 90), k['goc'])); h = u[:, :2]+A(k['ngang'])*(1-np.linalg.norm(u[:, :2], axis=1))[:, None]; h[:, 0] = np.maximum(h[:, 0], .12); h = chuan(h)
+        v = np.array(K['tay_'+t], float); l = np.linalg.norm(v, axis=1); u = v/np.maximum(l, 1e-6)[:, None]; e = np.degrees(np.arcsin(np.clip(u[:, 2], -1, 1))); g = np.radians(np.interp(e, (-90, 0, 90), k['goc'])); h = u[:, :2]+A(k['ngang'])*(1-np.linalg.norm(u[:, :2], axis=1))[:, None]; h[:, 0] = np.maximum(h[:, 0], k.get('ra', .12)); h = chuan(h)
         d = np.clip(l, .55, 1)*np.interp(e, (-90, 0, 90), (k.get('co', .8), .95, 1.)); K['tay_'+t] = np.c_[h*np.cos(g)[:, None], np.sin(g)]*d[:, None]; K['long_'+t] = np.tile(A(k.get('long', (1., 0, -.45)), float), (len(v), 1)); K['huong_'+t] = np.zeros((len(v), 3)); K['gap_'+t] = np.asarray(K['gap_'+t])*.5
         K['khuyu_'+t] = np.asarray(K['khuyu_'+t])*.4
 
