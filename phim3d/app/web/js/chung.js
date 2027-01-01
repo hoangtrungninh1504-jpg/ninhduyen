@@ -44,6 +44,11 @@ export const daiPhim = (s) => { const t = Math.round(s), g = Math.floor(t / 3600
 export const lau = (s) => (s < 60 ? `${Math.max(1, Math.round(s))} giây` : s < 3600 ? `${Math.floor(s / 60)} phút${s < 600 && Math.round(s % 60) ? ` ${Math.floor(s % 60)} giây` : ''}` : `${Math.floor(s / 3600)} giờ ${Math.round((s % 3600) / 60)} phút`);
 export const phutGiay = (t) => `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, '0')}`;
 export const boDau = (s) => String(s ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/gi, 'd').toLowerCase();
+/** Lọc ds theo chữ người dùng gõ; chu(x) là chữ của một món. Khớp từ đầu tiếng, để "ấm trà" không ra "Lều cắm trại". Gõ có dấu thì so có dấu trước, không món nào khớp mới bỏ dấu. */
+export function locTim(ds, q, chu) {
+  const tieng = (s) => ` ${String(s ?? '').normalize('NFC').toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim()}`, co = tieng(q), khong = tieng(boDau(q)); if (co === ' ') return ds;
+  const dung = co !== khong ? ds.filter((x) => tieng(chu(x)).includes(co)) : []; return dung.length ? dung : ds.filter((x) => tieng(boDau(chu(x))).includes(khong));
+}
 /** Vế đầu của một câu, để làm tên ngắn: "Trung thành, vui quá trớn" -> "Trung thành". */
 /** Lời kể để cho người xem: phim cover có kèm bảng dựng dài dành riêng cho Claude, không hiện ra. */
 export const keGon = (s) => String(s ?? '').split('\n\nBẢNG DỰNG ĐÃ DUYỆT')[0].trim();

@@ -1,6 +1,6 @@
 // Trạng thái chung: danh sách phim, tình trạng máy, kho. Hỏi máy chủ theo nhịp rồi báo cho trang đang mở.
 import { LoiMang, api } from './api.js';
-import { bao, boDau, hoaDau, nho } from './chung.js';
+import { bao, hoaDau, locTim, nho } from './chung.js';
 
 export const TT = { viec: [], moi_truong: null, dang_kiem: false, cai: { chay: false }, giong: null, mat: false, dang_xoa: null };
 export let KHO = null, TN = { mon: [], rac: [], gioi_han: {} };
@@ -82,7 +82,7 @@ export function monNgan(k) {
 }
 export const dsAm = () => KHO?.am.ds ?? [];
 /** Ngăn nhân vật gộp nhiều loại ("Robot, quái vật, khách vũ trụ") nên tên ngăn chỉ dùng khi không món nào khớp tên, tính cách hay đúng loại của nó. */
-export const timMon = (ds, q) => { const t = boDau(q); if (!t) return ds; const ra = ds.filter((x) => boDau(`${x.ten} ${x.tinh ?? ''} ${x.kieu || (x.ngan ?? '')}`).includes(t)); return ra.length ? ra : ds.filter((x) => boDau(x.ngan ?? '').includes(t)); };
+export const timMon = (ds, q) => { const ra = locTim(ds, q, (x) => `${x.ten} ${x.tinh ?? ''} ${x.kieu || (x.ngan ?? '')}`); return ra.length ? ra : locTim(ds, q, (x) => x.ngan ?? ''); };
 
 export async function taiKho() {
   [KHO, TN] = await Promise.all([api.kho(), api.khoTn()]); phat('kho');

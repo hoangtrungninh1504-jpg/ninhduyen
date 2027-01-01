@@ -1,6 +1,6 @@
 // Các ô chọn dùng ở nhiều nơi: model, logo, âm trong kho, đồ vật và ảnh. Trang Làm phim, hộp Sửa phim, hộp Phụ đề và logo cùng dùng.
 import { api } from './api.js';
-import { $, $$, bao, boDau, congTac, docLogo, el, ic, nut, nutNghe, oChon, so, truong } from './chung.js';
+import { $, $$, bao, congTac, docLogo, el, ic, locTim, nut, nutNghe, oChon, so, truong } from './chung.js';
 import { KHO, dsAm, monNgan, taiKho } from './trang_thai.js';
 
 export const oModel = (v, doi) => {
@@ -41,18 +41,20 @@ export function oTaiNguyen(chon, doi, { nhieu = 8, khac = [] } = {}) { // khac: 
   const dem = () => { for (const g of ngan) { const n = g.chon(); g.so_.textContent = n ? `(${g.l.length} món, đã chọn ${n})` : `(${g.l.length} món)`; } }; dem();
   const khong = el('p', { class: 'mo', role: 'status' }), cu = new Map();
   const loc = (e) => {
-    const q = boDau(e.target.value.trim()); let n = 0;
-    for (const g of ngan) { if (q && !cu.has(g)) cu.set(g, g.o.open); let k = 0; for (const t of $$('.chon', g.o)) { t.hidden = !boDau(`${$('b', t).textContent} ${t.dataset.tim}`).includes(q); if (!t.hidden) k++; } g.o.hidden = !k; n += k; if (q) g.o.open = k > 0; else if (cu.has(g)) { g.o.open = cu.get(g); cu.delete(g); } }
+    const q = e.target.value.trim(), hien = new Set(locTim(ngan.flatMap((g) => $$('.chon', g.o)), q, chuThe)); let n = 0;
+    for (const g of ngan) { if (q && !cu.has(g)) cu.set(g, g.o.open); let k = 0; for (const t of $$('.chon', g.o)) { t.hidden = !hien.has(t); if (!t.hidden) k++; } g.o.hidden = !k; n += k; if (q) g.o.open = k > 0; else if (cu.has(g)) { g.o.open = cu.get(g); cu.delete(g); } }
     khong.textContent = n ? '' : 'Không có đồ vật nào khớp. Thử một từ ngắn hơn.';
   };
   return el('div', { class: 'tn-kho' }, cua.length > 0 && el('div', { class: 'luoi' }, cua.map(the)), ngan.length > 0 && [el('label', { class: 'tim' }, el('span', { class: 'an' }, 'Tìm trong kho đồ vật có sẵn'), ic('tim'), el('input', { class: 'o', type: 'search', name: 'tim-do', placeholder: `Tìm trong ${ngan.reduce((a, g) => a + g.l.length, 0)} đồ vật có sẵn`, oninput: loc })), ngan.map((g) => g.o), khong]);
 }
+/** Chữ để dò của một thẻ: tên và phần tả kèm theo. */
+const chuThe = (t) => `${$('b', t).textContent} ${t.dataset.tim ?? ''}`;
 /** Ô tìm theo tên đặt trên các nhóm thẻ. Tờ dựng lại sau mỗi lần chọn nên chữ đang tìm giữ ở TIM; mở tờ thì xóa. */
 export const TIM = { q: '' };
 export function oTim(nhan, nhom) {
   const co = nhom.filter(Boolean), trong = el('p', { class: 'mo', role: 'status' });
   const loc = () => { // tên nhóm (data-nhom) gộp nhiều loại nên chỉ xét khi không thẻ nào khớp tên hay loại của chính nó
-    const q = boDau(TIM.q.trim()), the = co.flatMap((g) => $$('.chon', g)), khop = (t) => boDau(`${$('b', t).textContent} ${t.dataset.tim ?? ''}`).includes(q), nhom = !the.some(khop); let n = 0; for (const g of co) { let k = 0; for (const t of $$('.chon', g)) { t.hidden = !(nhom ? boDau(t.dataset.nhom ?? '').includes(q) : khop(t)); if (!t.hidden) k++; } g.hidden = !k; n += k; } trong.textContent = n ? '' : 'Không có tên nào khớp. Thử một từ ngắn hơn.'; };
+    const the = co.flatMap((g) => $$('.chon', g)), dung = locTim(the, TIM.q, chuThe), hien = new Set(dung.length ? dung : locTim(the, TIM.q, (t) => t.dataset.nhom)); let n = 0; for (const g of co) { let k = 0; for (const t of $$('.chon', g)) { t.hidden = !hien.has(t); if (!t.hidden) k++; } g.hidden = !k; n += k; } trong.textContent = n ? '' : 'Không có tên nào khớp. Thử một từ ngắn hơn.'; };
   const o = el('label', { class: 'tim' }, el('span', { class: 'an' }, nhan), ic('tim'), el('input', { class: 'o', type: 'search', name: 'tim', value: TIM.q, placeholder: nhan, oninput: (e) => { TIM.q = e.target.value; loc(); } })); loc();
   return [o, ...co, trong];
 }
