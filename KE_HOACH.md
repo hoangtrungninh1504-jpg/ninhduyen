@@ -114,3 +114,21 @@ Cập nhật 01/01/2027. Trạng thái: **Xong** (đã ở nhánh chính, đạt
 
 ## D. Chỉ người dùng kiểm được
 Tốc độ trên card thật và mốc 15 giây trong 3 phút; cảnh báo của Windows, phần mềm diệt virus; nghe bằng tai giọng đọc, giọng hát; video mẫu thật anh hay dùng.
+
+## Đ. Đợt mở rộng chiều 01/01 (người dùng: "Mở thêm các phiên con xử lý cho xong")
+Bản kế chỉ lấy việc đạt và được người khác soi; việc chưa kịp để bản sau, không giữ cả bản để chờ.
+| Việc | Ai làm | Nhánh | Thế nào là xong |
+|---|---|---|---|
+| Sửa do_san.test trượt trên Windows (lượt 53115214408) | Con vật | claude/ntv-con-vat | Chạy đạt trên Windows, không bỏ bài |
+| Bài bấm nút chạy thật trên Windows bằng Edge; đọc và sửa lỗi Windows | Phiên mới: Windows | claude/ntv-windows | Lượt Windows đạt, danh sách bỏ qua có lý do từng bài |
+| Phim 15 giây xong trong 3 phút | Phiên mới: Tốc độ | claude/ntv-toc-do | 5 lượt Claude thật, trung bình dưới 180 giây cả viết và vẽ, điểm hình không thấp hơn bản hiện tại |
+| Cover video trên 2 phút, trọn phim | Phiên mới: Cover dài | claude/ntv-cover-dai | Hai phim trên 2 phút bằng Claude thật, tắt giữa chừng làm tiếp được |
+| 24 lời kể kiểu người dùng thật, tìm lỗi | Phiên mới: Thử 24 chuyện | claude/ntv-thu-24 | Bảng 24 phim, lỗi kèm cách dựng lại |
+| Soi lỗi độc lập, người thứ hai | Phiên mới: Soi lỗi 2 | claude/ntv-soi-loi-2 | Kết luận đạt hay chưa cho từng commit được giao |
+| Tránh người thứ ba chắn đường; đang ngồi thì đứng dậy rồi mới ôm | Cảm xúc | claude/ntv-cam-xuc | Có phép đo, người khác soi đạt |
+| Người tự đi vòng đầu, đuôi xe; trẻ ngồi sau xe đạp như đứng; ông nội lòi giày, lòi đầu | Thêm xe | claude/ntv-them-xe | Có phép đo, người khác soi đạt |
+| Tê Đá ngồi lơ lửng; váy Cún, Mèo, Bò, Gấu Trúc; thú thu mình | Robot | claude/ntv-may-moc | Đo thân chạm đất mọi thú |
+| Vải váy Bé Na, Bạn Mai khi ngồi xổm; dải vải ngang cẳng chân | Người | claude/ntv-nguoi | Ảnh bốn góc, người khác soi đạt |
+| Động tác bắt từ video: chân trượt khi chạy, giật khi nằm, kết thúc ở tư thế ngồi | Bắt chuyển động | claude/ntv-cover-dong-tac | Đo trước, sau trên video người thật |
+| Nhân vật hát trong phim ngắn phải có giai điệu | Nhảy hát | claude/ntv-nhay-hat | Claude thật xin hát thì ra bài hát, đo được nốt |
+| Phim 3 phút: bốn chỗ chưa ưng | Phim 3 phút | claude/ntv-phim-3-phut | Người khác soi đạt, gửi lại người dùng |
