@@ -382,7 +382,7 @@ export class HangDoi {
 
   kichBan(id) {
     const v = this.lay(id), f = this.d(id, 'canh.py');
-    if (v.chuong) { const p = new PhimDai(this, v), ds = p.dy.chuong; if (!ds.length) throw Object.assign(new SaiYeuCau('Claude chưa lập xong dàn ý.'), { ma: 404 }); return (async () => ({ ma: (await Promise.all(ds.map(async (c, i) => `# ════ Chương ${i + 1}: ${c.ten} ════\n${await readFile(this.d(p.id(i), 'canh.py'), 'utf8').catch(() => '# chưa viết\n')}`))).join('\n'), ghi_chu: ds.map((c, i) => `${i + 1}. ${c.ten} (${c.dai} giây): ${c.viec}${c.lan_sua?.length ? ` Đã sửa: ${c.lan_sua.join('; ')}.` : ''}`).join('\n'), prompt: v.prompt, loi_thoai: v.loi_thoai, yeu_cau: v.yeu_cau ?? '' }))(); }
+    if (v.chuong) { const p = new PhimDai(this, v), ds = p.dy.chuong; return (async () => ({ ma: (await Promise.all(ds.map(async (c, i) => `# ════ Chương ${i + 1}: ${c.ten} ════\n${await readFile(this.d(p.id(i), 'canh.py'), 'utf8').catch(() => '# chưa viết\n')}`))).join('\n'), ghi_chu: ds.map((c, i) => `${i + 1}. ${c.ten} (${c.dai} giây): ${c.viec}${c.lan_sua?.length ? ` Đã sửa: ${c.lan_sua.join('; ')}.` : ''}`).join('\n'), prompt: v.prompt, loi_thoai: v.loi_thoai, yeu_cau: v.yeu_cau ?? '' }))(); }
     if (!existsSync(f)) throw Object.assign(new SaiYeuCau('Claude chưa viết xong cảnh này.'), { ma: 404 });
     return { ma: readFileSync(f, 'utf8'), ghi_chu: v.ghi_chu ?? '', prompt: v.prompt, yeu_cau: v.yeu_cau ?? '' };
   }
