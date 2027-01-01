@@ -88,12 +88,18 @@ def gop(ds):
     for d in ds: T.append(d.t+n); n += len(d.v)
     return Mieng(np.concatenate([d.v for d in ds]), np.concatenate(T), np.concatenate([d.m for d in ds]), np.concatenate([d.c if d.c is not None else np.ones((len(d.v), 3)) for d in ds]), np.concatenate([d.w for d in ds]))
 
+SANG_MIN = .68      # phần ánh trời ít nhất còn tới: bóng che nướng theo một dáng, cử động rồi thì cổ, nách, ống quần không được loang đen
 def hinh(ten, M, vls, cot, sac=None, N=None):
     d = mesh(ten, M.v, M.t, vls, M.m, None if M.c is None else np.c_[M.c, np.ones(len(M.v))])
     if sac:
         try: d.set_sharp_from_angle(angle=rad(sac))
         except Exception: pass
     if N is not None: d.normals_split_custom_set_from_vertices(N.tolist())
+    k = np.full(len(M.v), SANG_MIN)
+    if ten.endswith('khuon_mat'):      # trong miệng vẫn tối
+        k[np.unique(M.t[np.isin(M.m, (3, 4))])] = 0
+        if M.c is not None: k[M.c@A((.3, .59, .11)) < .12] = 0
+    d.attributes.new('sang_min', 'FLOAT', 'POINT').data.foreach_set('value', k.astype('f'))
     return vat_the(ten, d, cot)
 
 # ───────── số đo ─────────
@@ -659,7 +665,7 @@ def dung_do(b, ct, da):
         zc = m.zs+.050*u; zn = m.zs+(.044 if r > .06 else .052)*u
         def f_(q): d = np.hypot(q[:, 0]/((r+.012)*U), (q[:, 1]-.006*u)/((r+.018)*U)); return -np.minimum(ell(q, (0, y*u, zc), (r*U, (r+.004)*U, (.022+sau_)*u)), np.maximum((d-1)*r*U, zn-q[:, 2]))
         return f_
-    def them(M, vls, vung=None, xoe=.03, vay=0., phu_=None): lop.append([M, vls, vung, xoe, vay, phu_])
+    def them(M, vls, vung=None, xoe=.03, vay=0., phu_=None, W=None): lop.append([M, vls, vung, xoe, vay, phu_, W])
     def cat_hoa(k, i):
         """Hoa tiết trên thân áo: hàm chẻ -> vật liệu i."""
         P = {'soc_ngang': [[(lambda q, z=z: q[:, 2]-z), (lambda q, z=z: z-.026*u-q[:, 2]), lambda q: vai(q)-m.xs-.02*u] for z in np.arange(m.zs-.02*u, z_nga, -.056*u)], 'soc_doc': [lambda q: np.sin(q[:, 0]*2*pi/(.045*u)+1.57)*.007*u], 'nua': [lambda q: q[:, 2]-m.zn+.02*u], 'tay': [lambda q: m.xs+.012*u-vai(q)-.35*(m.zs-q[:, 2])], 'vach_nguc': [[lambda q: q[:, 2]-m.zn-.018*u, lambda q: m.zn-.028*u-q[:, 2], lambda q: vai(q)-m.xs-.02*u]], 'hong': [lambda q: .085*U*m.f-vai(q)-9*(q[:, 2] > m.zs-.05*u)]}
@@ -675,6 +681,8 @@ def dung_do(b, ct, da):
         if quan in ('the_thao', 'short_the_thao'): to = [([lambda q: q[:, 1]-.016*u, lambda q: -.008*u-q[:, 1], lambda q: m.xh-vai(q)], 1)]
         if quan == 'jean': to = [(lambda q: q[:, 2]-zd-.020*u, 2)]
         cut = [lambda q: q[:, 2]-z_eo, lambda q: zd-q[:, 2]]; M = may_lop(m, fq, cut, 2, h, to, .004*u, .035*u, hop_q); R = lambda q, zd=zd: np.maximum(q[:, 2]-z_eo, zd-q[:, 2])
+        if ao == 'ao_dai':      # phía trong đùi và gối luôn khuất giữa hai tà: bỏ, kẻo co gối thì đâm qua tà
+            g = M.v[M.t].mean(1); giu = ~((abs(g[:, 0]) < .125*u) & (g[:, 1] < .03*u) & (g[:, 2] < m.zh+.01*u) & (g[:, 2] > .19*m.H+.03*u)); d, t_ = np.unique(M.t[giu], return_inverse=True); M = Mieng(M.v[d], t_.reshape(-1, 3), M.m[giu], None if M.c is None else M.c[d], M.w[d])
         them(M, [vl(c1, .8), vl(c2, .8), vl(lai_mau(c1, (1, 1, 1), .22), .8)], R); quan_ = fq
         if quan in ('jean', 'tay', 'short', 'dai', 'lung') and ao not in ('yem', 'lien_quan'):      # thắt lưng
             v = vay_loe(m, lambda q: fq(q), z_eo+.002*u, z_eo-.026*u, 0, n=40, hang=3, ho=.0025)[0]; them(v, [vl(C.get('mau_day_lung') or (.05, .028, .018), .5)]); q = da_giac(lambda q: fq(q)-.0035*u, [(-.014*u, z_eo-.024*u), (.014*u, z_eo-.024*u), (.014*u, z_eo), (-.014*u, z_eo)], .0035*u, .012*u); them(q, [vl((.75, .62, .30), .3, .8)])
@@ -759,10 +767,14 @@ def dung_do(b, ct, da):
         zt = m.zw+.010*u; hinh_f, R = ao_thuong(1., zt-.012*u, .0062, .001, .012, co_tr(.056, .006, 0), to=ht, vien=False, nhan=.5); them(co_ao(m, hinh_f, co_tr(.056, .006, 0), 'dung', .034, .005), [vl(c1, .7)]); co_cao = True
         fd = lambda q: np.minimum(hinh_f(q), (quan_(q) if quan_ else 9)+.0); zd = .19*m.H
         for ten, g in (('truoc', (-1.42, 1.42)), ('sau', (pi-1.42, pi+1.42))):
-            M, (Z, a, V) = vay_loe(m, fd, zt, zd, .012, 0, 0, 27, 17, g, .0105); w = M.w; q = buoc(m.zh-.02*u, zd, w[:, 2]); tr = buoc(-1, 1, w[:, 0]/(.078*u)); ps = .30*buoc(m.zg-.02*u, zd, w[:, 2]); s_ = -1 if ten == 'truoc' else 1; k2 = buoc(m.zg+.06*u, m.zg-.10*u, w[:, 2]); P = {}
+            M, (Z, a, V) = vay_loe(m, fd, zt, zd, .012, 0, 0, 27, 17, g, .0105); w = M.w; q = buoc(m.zh-.02*u, zd, w[:, 2]); M.v[:, 1] += (-1 if ten == 'truoc' else 1)*.022*u*np.exp(-(w[:, 0]/(.085*u))**2)*buoc(m.zh, m.zg+.10*u, w[:, 2]); tr = (w[:, 0] >= 0)*1.; ps = .30*buoc(m.zg-.02*u, zd, w[:, 2])*buoc(.11*u, .17*u, abs(w[:, 0])); s_ = -1 if ten == 'truoc' else 1; k2 = buoc(m.zg+.06*u, m.zg-.10*u, w[:, 2]); P = {}
             for bn, t_, sg in (('T', tr, 1), ('P', 1-tr, -1)):
                 n1, n2 = f'phu_ta_{ten}_{bn}_1', f'phu_ta_{ten}_{bn}_2'; b.khop_phu(n1, (sg*m.xh, s_*.09*u, m.zh-.03*u), 'hang_'+bn); b.khop_phu(n2, (sg*m.xh, s_*.09*u, m.zg), 'goi_'+bn); P[n1], P[n2] = ps*t_*(1-k2), ps*t_*k2
-            them(M, [vl(c1, .7)], None, .078, 0.001, P)
+            if ten == 'truoc':      # một chân co một chân thẳng thì vải xiên mạnh, lớp lót lật ra ngoài thành vết rách: bỏ lớp lót ở vùng khuất đó
+                lot = (M.t >= len(w)//2).all(1); g_ = w[M.t].mean(1); M.t = M.t[~(lot & (abs(g_[:, 0]) < .125*u) & (g_[:, 2] < m.zh+.03*u) & (g_[:, 2] > zd+.05*u))]; M.m = np.zeros(len(M.t), int)
+            Wt = trong_so(m, w, xoe=.11, vay=.001)      # vải chỉ uốn cong qua gối, không gập gắt như da. Mỗi đỉnh tối đa 4 khớp: giữa tà theo hai chân, hai bên mới có khớp đung đưa
+            if ten == 'truoc': mem = buoc(m.zh-.10*u, m.zg+.10*u, w[:, 2])[:, None]; Wt = Wt*(1-mem)+mem*np.mean([trong_so(m, w+A((0, 0, d_*u)), xoe=.11, vay=.001) for d_ in np.linspace(-.13, .09, 9)], 0)
+            them(M, [vl(c1, .7)], None, .078, .001, P, Wt)
         if ct['hoa_tiet'] == 'hoa':      # hoa thêu trên ngực và tà
             rs = np.random.RandomState(3); vh = [vl(c2, .7), vl(C['mau_hinh'], .7)]
             for x, z, r in ((.045, m.zn+.030*u, .020), (.070, m.zn-.012*u, .014), (.028, m.zn-.035*u, .012), (-.02, m.zw-.0*u, .013)): them(da_giac(hinh_f, sao(r*u, 5, .62, x*U, z), .0016*u, .010*u), vh[:1]); them(da_giac(hinh_f, tron(r*.3*u, x*U, z, 8), .0026*u, .010*u), vh[1:])
@@ -815,10 +827,10 @@ def dung_do(b, ct, da):
     if ct.get('deo') == 'ba_lo' and hinh_f: ba_lo(m, hinh_f, them, C.get('mau_deo') or tt('#3f5f3a'))
     # bỏ phần nằm khuất dưới lớp ngoài
     vung = [l[2] for l in lop]; ra = []
-    for i, (M, v, R, xo, vy, ph) in enumerate(lop):
+    for i, (M, v, R, xo, vy, ph, W_) in enumerate(lop):
         ngoai = [g for g in vung[i+1:] if g is not None] if R is not None else []; n0 = len(M.t)
         if ngoai and ph is None: M = an(M, ngoai, .035*u)
-        if len(M.t): b.them(M, v, None, ph, xoe=xo, vay=vy, co=.12)
+        if len(M.t): b.them(M, v, W_, ph, xoe=xo, vay=vy, co=.12)
     return [g for g in vung if g is not None], hinh_f, quan_
 
 def cau_vai(m, f, s):
