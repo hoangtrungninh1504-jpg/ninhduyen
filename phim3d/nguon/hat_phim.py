@@ -27,7 +27,7 @@ def hat(phim, nv, t, tep=None, loi=None, bai=None, giong=None, den=None, kieu=No
         for x in ds:
             if getattr(x, 'la_nguoi', False): het, f = D.hat(phim, x, t, tep=tep, loi=loi, tieng=x is ds[0])
             else: k = H.nhep(D._tim_tep(str(phim._mon[tep].get('tep') or tep+'.wav')) if tep in phim._mon else D._tim_tep(tep), loi=loi); het = t+max([m[-1][0] for m in k['nut'].values() if m], default=1.); _dang_mieng(phim, x, t, k['nut'], het); f = f or (x is ds[0] and phim.tieng.append((max(0., t), D._tim_tep(str(phim._mon[tep].get('tep') or tep+'.wav')) if tep in phim._mon else D._tim_tep(tep))))
-        r = Xong(round(float(het), 3)); return r
+        phim._hat.append((t, float(het))); return Xong(round(float(het), 3))
     lo = bai or loi; het_phim = phim.giay if den is None else min(phim.giay, so(den, 'den')); giay = het_phim-t
     if giay < 3: canh_bao(f'bài hát ở giây {t:g} chỉ còn {max(0, giay):.1f} giây nên chưa kịp thành câu. Cho hát sớm hơn hoặc đổi den, cần ít nhất 3 giây'); giay = 3.
     kieu = kieu or H.kieu_hop(H.BAI[lo][1] if lo in H.BAI else lo) if isinstance(lo, str) else kieu or H.kieu_hop(lo)

@@ -15,7 +15,7 @@ import numpy as np
 from scipy.ndimage import gaussian_filter1d, maximum_filter1d, median_filter, minimum_filter1d, uniform_filter1d
 
 FPS = 24
-PHIEN_BAN = 4      # đổi số này khi tiếng hát hay cách soạn bài thay đổi, để không dùng lại tệp cũ
+PHIEN_BAN = 5      # đổi số này khi tiếng hát hay cách soạn bài thay đổi, để không dùng lại tệp cũ
 HZ_NGHE = 22050
 
 # ───────────────────────── miệng của từng tiếng Việt ─────────────────────────
@@ -348,8 +348,8 @@ def soan_bai(loi='nang_sang', hat=0, nhip=None, ten=None, phach=4, dao=2, giay=N
     if giay:      # cỡ bài tính bằng phách: dạo đầu, các câu, rồi hai phách hợp âm cuối
         nn = float(nhanh_nhat or NHANH_NHAT); rr = np.random.default_rng(0); moi = [_nhip_cau(w, rr, phach)[2]/2 for w in cau]; muon = float(nhip or 106); nhanh = lambda d: (d*phach+sum(moi)+2)*60/max(1., float(giay)-.35)
         while len(cau) > 1 and nhanh(1) > nn: moi.pop(); bo_cau.insert(0, ' '.join(cau.pop()))
-        dao = 2 if nhanh(2) <= muon*1.04 and 2*phach*60/muon <= .22*float(giay) else 1;      # dạo đầu không quá một phần năm bài
-        nhip = min(max(nn, nhanh(1)) if len(cau) == 1 else nn, max(min(muon, 84.), muon*.8, min(nhanh(dao), muon*1.2) if nhanh(dao) > muon else muon, nhanh(dao)))
+        dao = 0 if len(cau) == 1 and nhanh(1) > nn else 2 if nhanh(2) <= muon*1.04 and 2*phach*60/muon <= .22*float(giay) else 1;      # dạo đầu không quá một phần năm bài
+        nhip = min(max(nn, 138.) if dao == 0 else nn, max(min(muon, 84.), muon*.8, min(nhanh(dao), muon*1.2) if nhanh(dao) > muon else muon, nhanh(dao)))
     r = np.random.default_rng([sum(map(ord, ''.join(map(''.join, cau)))) % 65536, int(hat)]); nhip = float(nhip or r.integers(100, 117)); nhip = min(170., max(60., nhip)); vong = [(0, 5), (7, 0), (9, 5), (7, 0)] if r.random() < .5 else [(0, 9), (5, 7), (0, 5), (7, 0)]
     NOT, HA, b0, truoc = [], [], dao*phach, 4; cao = (-5, -3, 0, 2, 4, 7, 9, 12)
     net = {}; dang = DANG_CAU[int(r.integers(len(DANG_CAU)))]
@@ -532,8 +532,9 @@ KIEU_DEM = {      # mỗi kiểu nhạc đệm: (nhịp thường, nhịp nhanh 
 
 def kieu_hop(loi):
     """Đoán kiểu nhạc đệm theo lời, khi cảnh không nói rõ."""
-    t = ' '.join(loi) if isinstance(loi, (list, tuple)) else str(loi); t = ''.join(c for c in unicodedata.normalize('NFD', t.lower()) if not unicodedata.combining(c)); co = lambda *w: any(re.search(rf'\b{x}\b', t) for x in w)
-    return 'ru' if co('ngu ngon', 'ngu di', 'ngu nao', 'ngu nhe', 'ru', 'a oi', 'ngu yen') else 'em' if co('nho', 'buon', 'xa', 'me oi', 'yeu', 'thuong', 'dem trang', 'lang le') else 'soi_dong' if co('nhay', 'quay', 'chien thang', 'vo tay', 'tiec', 'hoi he', 'reo') else 'vui'
+    t = unicodedata.normalize('NFC', ' '.join(loi) if isinstance(loi, (list, tuple)) else str(loi)).lower(); bo = lambda s: ''.join(c for c in unicodedata.normalize('NFD', s.replace('đ', 'd')) if not unicodedata.combining(c)); tran = t == bo(t)      # lời gõ không dấu thì so không dấu; có dấu thì "nhỏ" không phải "nhớ"
+    co = lambda *w: any(re.search(rf'(?<!\w){bo(x) if tran else x}(?!\w)', t) for x in w)
+    return 'ru' if co('ngủ ngon', 'ngủ đi', 'ngủ nào', 'ngủ nhé', 'ru', 'à ơi', 'ầu ơ', 'ngủ yên') else 'em' if co('nhớ', 'buồn', 'xa xôi', 'mẹ ơi', 'yêu', 'thương', 'đêm trăng', 'lặng lẽ', 'quê hương') else 'soi_dong' if co('nhảy', 'chiến thắng', 'vỗ tay', 'tiệc', 'hội hè', 'reo', 'ngày hội') else 'vui'
 
 
 def nhac_dem(bai, chu_am, kieu='vui'):

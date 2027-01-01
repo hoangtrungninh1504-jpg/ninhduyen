@@ -1025,7 +1025,8 @@ def gop_ke_hoach(ds):
             for k in ('g', 'p', 'v', 'r'):
                 if k in l: l[k] = [l[k][0]]*dau+l[k]
             lop.append(l)
-    return dict(phien_ban=1, giay=tong/KHUNG_GIAY, lop=lop, tao=tao, mon=mon, ten=ten)
+    hat = [[h[0]+dau/KHUNG_GIAY, min(h[1], so/KHUNG_GIAY)+dau/KHUNG_GIAY] for dau, so, kh in ds for h in kh.get('hat') or [] if h[0] < so/KHUNG_GIAY]
+    return dict(phien_ban=1, giay=tong/KHUNG_GIAY, hat=hat, lop=lop, tao=tao, mon=mon, ten=ten)
 
 
 def nhac_gon(ct, dai):

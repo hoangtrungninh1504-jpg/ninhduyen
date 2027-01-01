@@ -98,10 +98,13 @@ def giong_hop(ct, ma=''):
     if ct.get('loai') not in (None, 'nguoi') or not ({'tuoi', 'gioi', 'toc', 'ao'} & set(v)): return _giong_con(ct, v, h) if ct.get('loai') else chon_giong(ma or ct)
     try: tuoi = float(v.get('tuoi', 25))
     except (TypeError, ValueError): tuoi = 25.
-    nu = v.get('gioi') == 'nu'; g = dict(GIONG['ti_hon' if tuoi < 3 else 'be' if tuoi < 13 else ('ba' if nu else 'ong') if tuoi >= 60 else 'nu' if nu else 'nam'])
+    ten = unicodedata.normalize('NFC', str(ct.get('ten') or '')).lower(); gioi = re.sub(r'[^a-z]', '', unicodedata.normalize('NFD', str(v.get('gioi') or '')).lower())
+    nu = gioi in ('nu', 'gai', 'female', 'f') if gioi else bool(re.search(r'(?<!\w)(chị|cô|bà|mẹ|má|dì|mợ|thím|nàng|gái|nữ|công chúa|hoàng hậu|cô dâu)(?!\w)', ten)) or str(v.get('ao')) in ('vay_lien', 'dam_cong_chua', 'ca_si_nu', 'dam_cuoi') or str(v.get('quan') or '').startswith('vay') or str(v.get('toc')) in ('hai_bim', 'hai_chum', 'duoi_ngua', 'bob', 'dai_thang', 'dai_xoan', 'dai_re_giua', 'bui_thap', 'bui_cao')      # quên ghi giới thì đoán theo cách gọi, áo, tóc
+    g = dict(GIONG['ti_hon' if tuoi < 3 else 'be' if tuoi < 13 else ('ba' if nu else 'ong') if tuoi >= 60 else 'nu' if nu else 'nam'])
     if 13 <= tuoi < 18: g['f0'] *= 1.1; g['co'] *= 1.03
     if tuoi < 13 and not nu: g['f0'] *= .93; g['co'] *= .98
-    g['f0'] *= 2**((h[1]/255*2-1)*.9/12); g['co'] *= 1+(h[2]/255*2-1)*.02; return g
+    if 18 <= tuoi < 60: g['f0'] *= (1.09 if tuoi < 26 else 1. if tuoi < 40 else .92); g['co'] *= (1.02 if tuoi < 26 else 1. if tuoi < 40 else .97)
+    rong = 1.9 if 18 <= tuoi else .9; g['f0'] *= 2**((h[1]/255*2-1)*rong/12); g['co'] *= 1+(h[2]/255*2-1)*(.035 if 18 <= tuoi else .02); return g      # người lớn lệch nhau nhiều hơn, cùng cảnh mới phân biệt được
 
 
 def chon_giong(ma, ct=None):

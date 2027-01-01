@@ -101,10 +101,13 @@ def hat():
     for giay, so in ((8, 1), (12, 2), (15, 3), (22, 4), (40, 4)):
         for h in range(4): q = H.soan_bai(loi, hat=h, nhip=106, giay=giay); assert len({n[4] for n in q['not']}) >= so and len(q['bo'])+len({n[4] for n in q['not']}) == 4 and q['het']*60/q['nhip'] <= giay and 80 <= q['nhip'] <= H.NHANH_NHAT, (giay, q['nhip'], q['bo'])
     for h in range(12): c = [n[2] for n in H.soan_bai(loi, hat=h)['not']]; assert len(set(c)) >= 4 and max(c)-min(c) >= 7 and not any(x == y == z == w for x, y, z, w in zip(c, c[1:], c[2:], c[3:])), f'giai điệu đều đều: {c}'
+    assert H.kieu_hop('Chim nhỏ bay qua') == 'vui' and H.kieu_hop('nho me yeu') == 'em'; q = H.soan_bai('Nắng lên rồi dậy thôi', nhip=106, giay=5); assert q['nhip'] <= 138 and q['not'][0][0] == 0
+    for k, n in (('vui', 3), ('em', 2), ('ru', 1)): q = H.soan_bai(loi[:n], nhip=H.KIEU_DEM[k][0], nhanh_nhat=H.KIEU_DEM[k][1], giay=15); assert not q['bo'], f'lời nhắc hứa {n} câu kiểu {k} cho 15 giây mà hát không kịp'
     assert [H.kieu_hop(x) for x in ('Ngủ ngon nhé bé ơi', 'Nhớ mẹ yêu thương', 'Cùng nhảy múa nào', 'Con gà trống')] == ['ru', 'em', 'soi_dong', 'vui']
     for k in H.KIEU_DEM: be = H.nhac_dem(H.soan_bai(loi[:2], phach=3 if k == 'ru' else 4), 62, k); x = sum(be.values()); assert np.isfinite(x).all() and A.do_to(x) > -45, k
     import giong_noi as G
     gh = lambda **v: G.giong_hop({'gia_tri': v}, 'x')['ten']; assert [gh(tuoi=6, gioi='nu'), gh(tuoi=27, gioi='nu'), gh(tuoi=30), gh(tuoi=78), gh(tuoi=74, gioi='nu')] == ['Em bé', 'Cô gái', 'Chàng trai', 'Ông già', 'Bà già'], 'giọng không hợp tuổi, giới'
+    assert G.giong_hop({'ten': 'Chị Mai', 'tuoi': 30, 'ao': 'ao_dai'}, 'x')['ten'] == 'Cô gái' and G.giong_hop({'ten': 'Bà Tư', 'tuoi': 70}, 'x')['ten'] == 'Bà già' and G.giong_hop({'ten': 'X', 'tuoi': 30, 'gioi': 'nữ'}, 'x')['ten'] == 'Cô gái' and G.giong_hop({'ten': 'Mẹ', 'tuoi': 32, 'toc': 'dai_thang'}, 'x')['ten'] == 'Cô gái' and G.giong_hop({'ten': 'Chú Nam', 'tuoi': 30}, 'x')['ten'] == 'Chàng trai'
     cv = lambda ten, loai='hai_chan', **v: G.giong_hop({'loai': loai, 'ten': ten, 'gia_tri': {'giong': 'tu_dong', **v}}, ten)['f0']
     nho, to = [cv(x) for x in ('Mèo Mướp', 'Thỏ Bông', 'Sóc Nâu', 'Chim Sẻ Nâu', 'Chuột Nhắt Anh Hùng', 'Gà Con Chiếp Chiếp')], [cv(x) for x in ('Hổ Lửa', 'Gấu Nâu Bự', 'Voi Xám', 'Hà Mã Bụng Bự', 'Trâu Đồng Làng', 'Cá Voi Bự')]; assert min(nho) > 250 and max(to) < 150, (nho, to)
     assert cv('Voi Con') > cv('Voi Xám')*1.5 and cv('Chuột Túi Mẹ Bế Con') < 260 and cv('Gấu Trúc Non') > 280 and cv('Hổ Lửa') != cv('Hổ Rừng') and cv('Mimi', dau_rieng='ho') < 150 and G.giong_hop({'loai': 'bon_chan', 'ten': 'Mèo', 'gia_tri': {'giong': 'khong_lo'}})['f0'] == 92, 'giọng con vật ngược dáng'

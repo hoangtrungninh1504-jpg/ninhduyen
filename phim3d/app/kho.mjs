@@ -362,16 +362,23 @@ export const docTen = (s) => { const t = chu(s, 120).replace(/\s+/g, ' '); if (!
 export const docSua = (s) => { const t = chu(s, 4000); if (!t) throw new SaiYeuCau('Hãy viết điều bạn muốn sửa.'); return t; };
 
 /** Lời kể có ai hát không. Chữ có dấu thì chắc; không dấu thì chỉ nhận cụm rõ nghĩa ("bai hat", "ca si"). Nhà hát, rạp hát là chỗ chứ không phải đang hát. */
-export const coHat = (s) => { const t = String(s ?? '').normalize('NFC').toLowerCase().replace(/(?:nhà|rạp)\s+hát/gu, ' '), w = (x) => new RegExp(`(?<![\\p{L}\\p{N}])(?:${x})(?![\\p{L}\\p{N}])`, 'u'); return w('hát|ru con|ru em|ru bé|à ơi|ầu ơ|ca hát|ca sĩ|ca sỹ|đồng ca|hợp ca|tốp ca|song ca|đơn ca|hợp xướng|ca khúc|karaoke|ngân nga').test(t) && !w('(?:không|đừng|chưa|chẳng) (?:có ai |ai |được )?hát').test(t) || w('ca hat|ca si|bai hat|hat bai|hat ca|cung hat|dong ca|hop ca|song ca|sing|sings|singing').test(t); };
+export const coHat = (s) => {
+  const t = String(s ?? '').normalize('NFC').toLowerCase().replace(/\s+/g, ' '), w = (x) => new RegExp(`(?<![\\p{L}\\p{N}])(?:${x})(?![\\p{L}\\p{N}])`, 'gu');
+  const c = t.replace(w('(?<!cả |mọi )nhà hát|rạp hát|đĩa hát|máy hát|băng hát|phòng hát'), ' ').replace(w('không ngừng|không thôi'), ' ').replace(w('(?:không|đừng|chưa|chẳng|chả|ngừng|ngưng|thôi|hết|quên)(?: (?:biết|thể|thèm|có|ai|được|dám|muốn|còn|hề|bao giờ|cả))* hát(?: nữa)?'), ' ').replace(w('nghe(?: thấy)?(?: có)? tiếng hát'), ' ');
+  if (w('hát|ca hát|ca sĩ|ca sỹ|đồng ca|hợp ca|tốp ca|song ca|đơn ca|hợp xướng|ca khúc|karaoke|ngân nga|ru con|ru em|ru bé|ru cháu|à ơi|ầu ơ').test(c)) return true;
+  if (/[à-ỹđ]/u.test(t)) return false; // có dấu mà không thấy "hát" thì thôi; gõ không dấu thì "hat" còn là hạt, cái hat
+  const k = t.replace(/(?:khong|dung|chua|ngung)(?: (?:biet|the|co|ai|duoc|muon))* hat(?: nua)?/g, ' ').replace(/(?:nha|rap|dia|may) hat(?= (?:lon|cu|thanh)|[.,]|$)/g, ' ');
+  return /\b(?:ca hat|hat ca(?! phe| rot)|bai hat|hat bai|cung hat|dang hat|cat tieng hat|hat vang|hat mung|hat ru|ru con|a oi|ca si(?! tinh)|dong ca|hop ca|song ca|karaoke|sings?|singing)\b/.test(k) || /\b(?:be|me|co|chu|anh|chi|ong|ba|em|ban|bac|cau|nhom|ho|gau|meo|tho|xe)(?: [a-z]+)? hat\b(?! (?:ca phe|ca rot|dau|mua|gao|giong|cat|de|dieu|ngo|lua|sen|thoc|tieu|vung|bui|nho|cuom|bap|sau|nhan|huong|ngoc|me|dua|bi))/.test(k);
+};
 /** Cảnh đã có lệnh hát thật chưa, không tính dòng ghi chú. */
 export const canhCoHat = (ma) => /^[^#\n]*\.hat\s*\(/m.test(String(ma ?? ''));
 function nhacHat(v) {
   if (!coHat(v.yeu_cau || v.prompt) && !coHat(v.prompt)) return '';
-  const vua = (g) => Math.max(1, Math.min(8, Math.floor((v.dai - 3) / g))), n = vua(4), em = vua(5.2), nhac = Object.entries(v.am_thanh?.mon ?? {}).filter(([, x]) => x.loai === 'nhac');
+  const vua = (nhip) => Math.max(1, Math.min(8, Math.floor((v.dai - .4 - 6 * 60 / nhip) / (8 * 60 / nhip)))), n = vua(126), em = vua(104), ru = vua(88), c = (k) => (k === 1 ? 'một câu' : `${k} câu`), nhac = Object.entries(v.am_thanh?.mon ?? {}).filter(([, x]) => x.loai === 'nhac');
   return `
 HÁT: câu chuyện có hát, nên phải là một bài hát thật: có giai điệu, nhạc đệm, miệng khớp từng chữ. Dùng xong = p.hat(ai, giây, bai='câu một / câu hai'), app tự soạn nhạc và hát. Không dùng nv.noi cho lời hát: đó chỉ là giọng nói, không có giai điệu.
 - ai: một nhân vật (người, thú, xe đều hát được), cả nhóm cùng hát thì đưa danh sách [a, b, c] trong MỘT lệnh. den=... nếu phải xong trước một giây nào đó. kieu: 'vui', 'em' (êm, tình cảm), 'ru', 'soi_dong'.
-- Lời: người dùng cho lời thì giữ nguyên. Không cho thì bạn tự viết lời mới, đúng chuyện đang kể, có vần, không chép bài hát có thật. Mỗi câu 5 đến 7 chữ, mỗi câu cần khoảng 4 giây, thêm khoảng 3 giây dạo đầu và kết: phim này vừa nhất ${n === 1 ? 'một câu' : `${n} câu`}${em < n ? `, bài 'em' hay 'ru' chậm hơn nên chỉ ${em === 1 ? 'một câu' : `${em} câu`}` : ''}. Cho hát từ giây 0 hoặc 1, hát là phần chính của phim thì đừng dồn về cuối.
+- Lời: người dùng cho lời thì giữ nguyên. Không cho thì bạn tự viết lời mới, đúng chuyện đang kể, có vần, không chép bài hát có thật. Mỗi câu 5 đến 7 chữ, mỗi câu cần khoảng 4 giây, thêm khoảng 3 giây dạo đầu và kết: hát từ giây 0 thì phim này vừa nhất ${c(n)}${em < n || ru < n ? `, kiểu 'em' ${c(em)}, kiểu 'ru' ${c(ru)}` : ''}; bắt đầu muộn hơn thì bớt câu. Cho hát từ giây 0, hát là phần chính của phim thì đừng dồn về cuối.
 - Trong lúc hát: không đặt p.nhac (app đã có nhạc đệm), không cho ai nói chồng. Mỗi người tự có giọng hợp tuổi, giới, loài, không cần giong; chỉ khi muốn khác mới đưa giong='nu', 'nam', 'be', 'ong', 'ba'... Muốn vừa hát vừa nhảy thì p.nhay(điệu, ai, t=cùng giây hát, den=xong, nhac=xong.nhip). Máy quay phải thấy rõ miệng người hát ở phần lớn bài; lúc dạo nhạc đầu bài chưa ai mở miệng thì để cú toàn cảnh hay người xem, cú cận mặt người hát đặt đúng lúc có giọng. Lệnh xem thử in dòng GIỜ THẬT cho từng câu hát; chỉnh lại cú máy theo giờ đó.${nhac.length ? `
 - Người dùng có bài nhạc trong phim (${nhac.map(([m, x]) => `'${m}' "${x.ten}"`).join(', ')}): họ muốn nhân vật hát chính bài đó thì dùng p.hat(ai, giây, tep='${nhac[0][0]}') thay cho bai.` : ''}
 `;

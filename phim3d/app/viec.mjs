@@ -534,9 +534,9 @@ export class HangDoi {
       const l = await goi(v.phien); if (l.kq && !l.kq.loi && l.r.ma === 0 && existsSync(canh)) nhan(l.kq.chu); else { if (lan.huy || this.tatHan) throw new Error('Đã hủy'); console.error('Claude chưa thêm được cho đủ người:', l.kq?.chu ?? l.r.loi ?? ''); writeFileSync(canh, truoc); v.ghi_chu = ghi; v.da_thay = thay; }
     }
     // Kể có hát mà cảnh chỉ nói: nhờ Claude đổi sang lệnh hát, đúng một lần.
-    thieu = undefined; thieuHat = !loi && !v.da_hoi_hat && existsSync(canh) && coHat(v.yeu_cau || v.prompt) && !canhCoHat(readFileSync(canh, 'utf8'));
+    thieu = undefined; thieuHat = !loi && v.da_hoi_hat !== (v.yeu_cau || 'ke') && existsSync(canh) && coHat(v.yeu_cau || v.prompt) && !canhCoHat(readFileSync(canh, 'utf8'));
     if (thieuHat) {
-      const truoc = readFileSync(canh), ghi = v.ghi_chu, thay = v.da_thay; v.da_hoi_hat = true; v.buoc = 'Claude đang đổi lời nói thành bài hát'; this.luu(v);
+      const truoc = readFileSync(canh), ghi = v.ghi_chu, thay = v.da_thay; v.da_hoi_hat = v.yeu_cau || 'ke'; v.buoc = 'Claude đang đổi lời nói thành bài hát'; this.luu(v);
       const l = await goi(v.phien); if (l.kq && !l.kq.loi && l.r.ma === 0 && existsSync(canh)) nhan(l.kq.chu); else { if (lan.huy || this.tatHan) throw new Error('Đã hủy'); console.error('Claude chưa thêm được bài hát:', l.kq?.chu ?? l.r.loi ?? ''); writeFileSync(canh, truoc); v.ghi_chu = ghi; v.da_thay = thay; }
     }
     if (!existsSync(canh)) throw new Error(`Claude chưa viết được cảnh. Claude trả lời: ${v.ghi_chu.slice(0, 500)}`);
