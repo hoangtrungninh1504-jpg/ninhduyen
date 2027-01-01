@@ -100,9 +100,9 @@ Video không nằm trong kho mã. Nguồn đều ghi phạm vi công cộng ho�
 
 **Dùng được** (trượt chân trung bình 0 tới 0,75 cm mỗi khung, không lật tay chân): một người thấy trọn thân, đứng, đi, nhảy, nâng gối, vung tay; hai người ngồi nói, kể cả chân khuất sau bàn; cận nửa người vung tay nói; quỳ, hít đất; hai người không che nhau nhiều; máy yên hoặc lia êm.
 
-**Dùng được nhưng phải xem lại**: chạy (dáng đúng; chạy thẳng về phía máy thì quãng đường ngắn hơn bản gốc, app ưu tiên không trượt chân); gập bụng, nằm (thân đúng, chân có lúc duỗi sai hoặc giật); hai người lướt qua nhau; nhân vật ngồi vẫn cần đặt ghế trong cảnh.
+**Dùng được nhưng phải xem lại**: chạy (dáng đúng; chạy thẳng về phía máy thì quãng đường ngắn hơn bản gốc, app ưu tiên không trượt chân); hai người lướt qua nhau; nhân vật ngồi vẫn cần đặt ghế trong cảnh.
 
-**Chưa dùng được**: người bị người khác hay cây che phần lớn thời gian (người đi phía trong ở đoạn 1953, người sau hàng cây: nhầm trước với sau lưng, app có câu báo); cảnh cắt liên tục, người ra vào hình như đoạn quần vợt; cận chỉ thấy chân hoặc tay.
+**Chưa dùng được**: gập bụng, nằm (thân đúng nhưng chân lật và giật nhiều lần); người bị người khác hay cây che phần lớn thời gian (người đi phía trong ở đoạn 1953, người sau hàng cây: nhầm trước với sau lưng, app có câu báo); cảnh cắt liên tục, người ra vào hình như đoạn quần vợt; cận chỉ thấy chân hoặc tay.
 
 **Chưa thử**: điệu nhảy thật (nguồn CC0 ở Wikimedia không tải được lúc làm), video dọc quay điện thoại, đám đông trên 2 người, trẻ nhỏ.
 
