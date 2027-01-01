@@ -67,7 +67,7 @@ export function thamSoTrinhDuyet({ tep, hoSo, url, cong, nen = process.platform,
     // Trang này là của app và chỉ được nói chuyện với đúng cổng của app; proxy của máy không liên quan.
     '--no-proxy-server', '--host-resolver-rules=MAP * ~NOTFOUND , EXCLUDE 127.0.0.1',
     // Vẽ bằng card thật kể cả khi không có cửa sổ, và không bị làm chậm vì chạy nền.
-    '--enable-gpu', '--ignore-gpu-blocklist', '--force_high_performance_gpu', '--enable-unsafe-swiftshader', '--disable-gpu-watchdog', '--disable-gpu-vsync', '--disable-frame-rate-limit',
+    '--js-flags=--expose-gc', '--enable-gpu', '--ignore-gpu-blocklist', '--force_high_performance_gpu', '--enable-unsafe-swiftshader', '--disable-gpu-watchdog', '--disable-gpu-vsync', '--disable-frame-rate-limit',
     '--disable-background-timer-throttling', '--disable-renderer-backgrounding', '--disable-backgrounding-occluded-windows', '--disable-hang-monitor',
     '--disable-features=CalculateNativeWinOcclusion,Translate,MediaRouter,OptimizationHints,msEdgeFirstRunExperience',
     ...(nen === 'win32' ? ['--use-angle=d3d11'] : []),
