@@ -626,7 +626,6 @@ class CuaPhim:
                     if len_xe.cung_xe(a, b, f/24): continue      # người đang ngồi trong xe thì dĩ nhiên nằm trong hộp xe
                     A, B = goc(a, a.vet[f+1]), goc(b, b.vet[f+1]); lon = 9.
                     if abs(a.vet[f+1]['P'].z-b.vet[f+1]['P'].z) > 3: continue
-                    if any(getattr(n, 'chuyen_xe', ()) for n in (a, b)) and __import__('len_xe').cung_xe(a, b, f/24): continue      # người đang ngồi trên chính xe đó
                     for Q in (A, B):
                         for e in (Q[1]-Q[0], Q[3]-Q[0]): e = e/np.linalg.norm(e); x, y = A @ e, B @ e; lon = min(lon, min(x.max(), y.max())-max(x.min(), y.min()))
                     if lon > .12: _bao_loi(s, f'{a.ten} và {b.ten} đâm vào nhau khoảng giây {f/24:.1f} (chồng {lon:.1f} m): cho cách xa thêm hoặc đổi giờ của pha hành động'); break
