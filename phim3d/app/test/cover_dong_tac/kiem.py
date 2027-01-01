@@ -94,6 +94,24 @@ class KhongMoHinh(unittest.TestCase):
         a = c.Anh(np.full((200, 300, 3), 200, np.uint8)); a.bac[0][:, 150:] = 10; b = c.che_ben(a, (40, 20, 140, 190), [(150, 20, 250, 190)]); s.assertIsNot(a, b); s.assertGreater(b.bac[0][100, 200, 0], 50); s.assertEqual(b.bac[0][100, 90, 0], 200); s.assertEqual(a.bac[0][100, 200, 0], 10)
         s.assertIs(c.che_ben(a, (0, 20, 60, 190), [(240, 20, 290, 190)]), a)
 
+    def test_nguoi_nam_thi_xoay_o_theo_than(s):
+        """Chọn một hướng ô cho cả đoạn nằm; cúi, bò, dang tay, hai người chồng nhau, thoáng thấy một lúc thì giữ cách cũ."""
+        do = math.radians
+        class Bo:
+            goc = 78.
+            def tim_o(b, anh, h): return None if b.goc is None else (0., 0., 100., do(b.goc))
+        bo = Bo(); nam, dung = (0, 0, 480, 140), (0, 0, 150, 400)
+        def vet(da_co=False): v = c.Vet(0, 0, nam); v.k = {0: 1} if da_co else {}; return v
+        def buoc(v, hop, goc, khac=()): v.thay, bo.goc = np.array(hop, float), goc; return c.huong_nam(v, 1, None, bo, khac)
+        v = vet(); s.assertIsNotNone(buoc(v, nam, 78.)); s.assertAlmostEqual(v.nam, do(78))            # thấy lần đầu đã nằm: xoay ngay
+        for g in (20., 21.): s.assertIsNone(buoc(v, nam, g))                                        # bộ tìm dáng lỡ vài khung: hướng vẫn giữ
+        s.assertIsNotNone(v.nam); s.assertIsNotNone(buoc(v, nam, 80.)); s.assertLess(abs(v.nam - do(78)), do(2))
+        for _ in range(3): buoc(v, dung, 3.)
+        s.assertIsNone(v.nam)                                                                    # đứng dậy thật thì thôi
+        for hop, g, khac in ((dung, 78., ()), ((0, 0, 240, 150), 75., ()), (nam, 5., ()), (nam, None, ()), (nam, 78., [(100, 0, 480, 140)])): v = vet(); s.assertIsNone(buoc(v, hop, g, khac)); s.assertIsNone(v.nam, (hop, g))
+        v = vet(True); [buoc(v, nam, 78.) for _ in range(12)]; s.assertIsNone(v.nam)                # đang theo dở mà dẹt thoáng qua nửa giây: chưa đổi
+        [buoc(v, nam, 78.) for _ in range(12)]; s.assertIsNotNone(v.nam)
+
     def test_nham_truoc_sau(s):
         v, that, troi = gia(dv.di, dv.may_dung((0, -5.2, 1.4))); _, K, T_, _, H, net, _ = ghep([v], troi, 72); s.assertFalse(c.do_tin(K, T_, H, net, CAO)[1]['lat'].any()); K[40:] *= (-1, -1, 1); s.assertTrue(c.do_tin(K, T_, H, net, CAO)[1]['lat'].any())
 
@@ -153,6 +171,9 @@ class TrenNhanVat(unittest.TestCase):
 
     def test_chan_khong_truot(s):
         for t in ('nhay_dang_1', 'chay_ngang_1', 'hai_nguoi_chay_cat_1', 'hai_nguoi_chay_cat_2', 'hai_nguoi_ngoi_cat_1', 'hai_nguoi_ngoi_cat_2'): s.assertLess(s.dien(t + '.dongtac.json')[0], 5, t)
+
+    def test_mo_phim_da_nam_thi_nam_san(s):
+        for t in ('quy_va_hit_dat_1', 'chong_day_1', 'hai_nguoi_ngoi_cat_2'): H = s.dien(t + '.dongtac.json')[1]; s.assertLess(np.abs(np.diff(H[:12])).max(), .02, t)
 
     def test_dang_ngoi_thi_dung_len_tu_ton(s):
         for t in ('hai_nguoi_ngoi_cat_2', 'quy_va_hit_dat_1', 'quy_va_hit_dat_2'):

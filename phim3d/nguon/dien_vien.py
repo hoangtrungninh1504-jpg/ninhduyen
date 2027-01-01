@@ -373,6 +373,8 @@ class DienVien(NhanVat):
         ca = lambda l: 'hong' in l.dt.duong and not l.chi and any(k.startswith('chan') for k in l.dt.duong)
         for l in ra:
             if not ca(l) or getattr(l.dt, 'lap', False) or l.to != 1: continue
+            if l.t0 <= .05 and getattr(l.dt, 'giu_cuoi', False) and cao(l, l.t0) < -.2:      # phim mở ra là đã ngồi, nằm sẵn, không trượt từ dáng đứng vào
+                l.pha = lambda t, g=copy.copy(l): g.nhip(np.maximum(t, g.t0)); l.t0 -= 2
             if l.t0 > .3 and l.vao <= .5 and (z := cao(l, l.t0)) < -.2: l.vao = min(1.1, .5-z, max(.35, (l.t1-l.t0)*.4))
             z = cao(l, l.t1)
             if z > -.2: continue

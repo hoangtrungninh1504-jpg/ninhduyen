@@ -384,7 +384,7 @@ def hop_cua(p, tin, rong, cao):
 
 class Vet:
     """Một người liền mạch trong một cú máy."""
-    def __init__(s, cu, i, hop): s.cu, s.dau, s.hop, s.o, s.mat, s.k, s.mau, s.van = cu, i, np.array(hop, float), None, 0, {}, [], np.zeros(2); s.o_tay = [None, None]; s.sau = i
+    def __init__(s, cu, i, hop): s.cu, s.dau, s.hop, s.o, s.mat, s.k, s.mau, s.van = cu, i, np.array(hop, float), None, 0, {}, [], np.zeros(2); s.o_tay = [None, None]; s.sau = i; s.nam, s.dem = None, 0
 
     def mau_giua(s, bo_cuoi=0):
         m = np.array(s.mau[:max(1, len(s.mau) - bo_cuoi)][-400:]).reshape(-1, 6); return np.array([np.median(c[~np.isnan(c)]) if (~np.isnan(c)).any() else np.nan for c in m.T])
@@ -439,13 +439,40 @@ def che_ben(anh, h, khac):
     return anh if a is None else Anh(a)
 
 
+def huong_nam(v, i, anh, bo, khac):
+    """Người nằm ngang thì ô đưa vào mạng dáng phải xoay theo thân. Ô để thẳng cũng ra dáng, tin còn cao hơn, nhưng sai (nửa nằm nửa ngồi), nên không so bằng độ tin.
+    Đặt v.nam = góc thân cho cả đoạn nằm; vào ngay ở khung đầu của vết, còn giữa chừng thì vào, ra đều phải thấy liền nhau. Chỉ tính khung rất dẹt: cúi, bò, dang tay, hai người chồng lên nhau thì giữ cách cũ. Trả ô xoay theo thân, hoặc None."""
+    h = v.thay if getattr(v, 'thay', None) is not None else v.hop if v.nam is not None and v.o is None else None
+    if h is None: return None
+    det = (h[2] - h[0]) / max(1., h[3] - h[1])
+    if v.nam is None and (det < 1.8 or any(giao(h, k) > .15 for k in khac)): v.dem = 0; return None
+    o = bo.tim_o(anh, h); nam = o is not None and det > 1.5 and math.radians(60) < abs(o[3]) < math.radians(120)
+    if v.nam is None:
+        v.dem = v.dem + 1 if nam else 0
+        if nam and (not v.k or v.dem >= 24): v.nam, v.dem = o[3], 0
+    elif nam and lech_goc(o[3], v.nam) < math.radians(40): v.dem = 0; v.nam += .2 * quay_gon(o[3] - v.nam)
+    elif o is not None or det < 1.2:
+        v.dem += 1
+        if v.dem >= 3: v.nam, v.dem = None, 0
+    return o if v.nam is not None and nam else None
+
+
+def quay_gon(a): return (a + math.pi) % (2 * math.pi) - math.pi
+
+
+def lech_goc(a, b): return abs(quay_gon(a - b))
+
+
 def buoc_vet(v, i, anh, bo, rong, cao, khac=()):
     """Dò dáng của một người ở khung i. Thử lần lượt: ô nối từ khung trước, ô từ khung người, mạng tìm dáng; lấy cái khớp khung người nhất."""
-    thay = getattr(v, 'thay', None); v.thay = None; chuan = thay if thay is not None else v.hop; rieng = che_ben(anh, chuan, khac); thu = []
-    if v.o is not None and not v.mat:
+    nam = huong_nam(v, i, anh, bo, khac); thay = getattr(v, 'thay', None); v.thay = None; chuan = thay if thay is not None else v.hop; rieng = che_ben(anh, chuan, khac); thu = []
+    if v.nam is not None:                                   # đang nằm: chỉ dùng ô xoay theo thân, không thử ô đứng thẳng
+        if v.o is not None and lech_goc(v.o[3], v.nam) < math.radians(35): thu.append((anh, v.o, 1))
+        if nam is not None: thu.append((anh, nam, 2))
+    elif v.o is not None and not v.mat:
         thu.append((anh, v.o, 1))
         if rieng is not anh: thu.append((rieng, v.o, 1))
-    if thay is not None:
+    if thay is not None and v.nam is None:
         thu.append((rieng, bo.o_tu_hop(thay), 2))
         if rieng is not anh: thu.append((anh, bo.o_tu_hop(thay), 2))
         thu.append((rieng, 'tim', 1))
