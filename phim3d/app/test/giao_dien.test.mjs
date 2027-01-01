@@ -35,7 +35,7 @@ const toi = (id, ...tt) => cho(() => tt.includes(viec(id).trang_thai) && viec(id
 const voi = async (env, f) => { Object.assign(process.env, env); try { return await f(); } finally { for (const k of Object.keys(env)) delete process.env[k]; } };
 
 before(async () => { srv = taoServer({ xemMoiTruong: async () => ({ muc: [], san: true }), moThuMuc: async (d) => { mo.push(d); } }); goc = `http://127.0.0.1:${(await moCong(srv, 22000 + (process.pid % 20000))).cong}`; });
-after(async () => { await srv.hang.tat(); srv.close(); srv.closeAllConnections?.(); rmSync(GOC, { recursive: true, force: true }); });
+after(async () => { await srv.hang.tat(); srv.close(); srv.closeAllConnections?.(); try { rmSync(GOC, { recursive: true, force: true, maxRetries: 20, retryDelay: 250 }); } catch { /* Windows còn giữ tệp tạm */ } });
 
 test('tệp giao diện: đúng ba thư mục, tên phẳng, đúng loại; đường dẫn lạ không khớp', async () => {
   assert.deepEqual([tepWeb('/css/chung.css'), tepWeb('/js/api.js'), tepWeb('/hinh/nv-ho.webp'), tepWeb('/hinh/bc-rung.jpg')].map((x) => [path.basename(path.dirname(x[0])), path.basename(x[0]), x[1]]), [['css', 'chung.css', 'text/css; charset=utf-8'], ['js', 'api.js', 'text/javascript; charset=utf-8'], ['hinh', 'nv-ho.webp', 'image/webp'], ['hinh', 'bc-rung.jpg', 'image/jpeg']]);
@@ -133,4 +133,23 @@ test('giao diện: mọi tệp trang nhắc tới đều được phục vụ, g
   for (const [d, ds] of [['js', js], ['css', css]]) for (const f of ds) assert.ok(new RegExp(`app/web/${d}/\\{t\\}[^\\n]*"${f.split('.')[0]}"`).test(goiTai), f);
   const { j: kho } = await goi('/api/kho'); for (const m of [...kho.thu, ...kho.xe]) assert.equal((await goi(`/hinh/nv-${m.ma}.webp`)).ma, 200, m.ma); for (const m of Object.keys(kho.hieu_ung)) assert.equal((await goi(`/hinh/hu-${m}.jpg`)).ma, 200, m);
   assert.doesNotMatch(doc('js', 'api.js'), /viec\/\$\{id\}\/xoa/);
+});
+
+test('trang Phân cảnh: phim lỗi, đã dừng hay dở dang mà chưa có bảng thì nói đúng lý do, không đổ cho bản app cũ', () => {
+  const ma = readFileSync(path.join(T, '../web/js/phan_canh.js'), 'utf8'), m = /const DUNG = \{(.*?)\};/.exec(ma)[1];
+  for (const t of ['loi', 'huy', 'gian_doan']) assert.match(m, new RegExp(`\\b${t}: '`));
+  assert.ok(ma.indexOf('DUNG[v.trang_thai]') < ma.indexOf('Phim này chưa có bảng phân cảnh'), 'phải xét trạng thái trước câu nói về phim cũ');
+});
+
+test('Thư viện: bấm tên phim cũng mở phim; màn hẹp: chữ trên màn chiếu chừa chỗ cho nhân vật đứng bên phải', () => {
+  const doc = (f) => readFileSync(path.join(T, '../web', f), 'utf8');
+  assert.match(doc('js/thu_vien.js'), /el\('h2', \{ title: tenPhim\(v\), onclick: \(\) => \(chonNhieu \? doi\(\) : moChieu\(v\.id\)\) \}/);
+  assert.match(doc('css/man_hep.css'), /\.man \.ten\{padding:34px 74px 10px 14px\}/);
+});
+
+test('ảnh sáu xe có sẵn: webp có nền trong, đủ nét, không nặng', () => {
+  for (const t of ['dom_dom', 'lam_lam', 'bac_buyt', 'cuu_hoa', 'ben_ut', 'gio']) {
+    const b = readFileSync(path.join(T, '../web/hinh', `nv-${t}.webp`)); assert.equal(b.toString('latin1', 0, 4) + b.toString('latin1', 8, 16), 'RIFFWEBPVP8X', t);
+    assert.ok(b[20] & 0x10, `${t} phải có nền trong`); assert.ok(b.readUIntLE(24, 3) + 1 >= 400 && b.readUIntLE(24, 3) + 1 <= 560, t); assert.ok(b.length < 70e3, t);
+  }
 });

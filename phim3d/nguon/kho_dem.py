@@ -48,7 +48,7 @@ def _khoa(mo_dun):
 
 
 # Khoá tính ngay lúc nạp, trước khi các mô đun dựng được nhập; mã đổi giữa chừng thì không cất (xem lay).
-KHOA = {k: _khoa(k) for k in ('duong_rung', 'thanh_pho', 'thu', 'xe_song', 'tu_tao_nv')}
+KHOA = {k: _khoa(k) for k in ('duong_rung', 'thanh_pho', 'thu', 'xe_song', 'tu_tao_nv', 'nguoi', 'con_vat', 'may_moc')}
 
 
 def _tong(f):
@@ -203,7 +203,7 @@ def _ten_trung(truoc):
             if x.name not in cu and re.search(r'\.\d{3,}$', x.name) and x.name.rsplit('.', 1)[0] in cu: return x.name
 
 
-def lay(mon, mo_dun, col, dung_moi, the_gioi=False, them=''):
+def lay(mon, mo_dun, col, dung_moi, the_gioi=False, them='', ten_rieng=('objects', 'collections', 'meshes', 'materials')):
     """dung_moi() -> (thông tin ghi được bằng json, [vật thể trả về]). Trả về đúng hai thứ đó, từ kho hoặc dựng mới.
     them: chuỗi quyết định thêm hình dáng món (công thức của món tự tạo), nằm trong khoá cùng mã nguồn."""
     if tat(): return dung_moi()
@@ -217,7 +217,7 @@ def lay(mon, mo_dun, col, dung_moi, the_gioi=False, them=''):
         _bao(f'không nạp được {mon}, dựng lại bằng mã ({type(e).__name__}: {e})')
         try: f and os.remove(f)      # để bản dựng lại được cất thay, không thì lần nào cũng chậm
         except OSError: pass
-    tru, vat_tru = set(col.children), set(col.objects); truoc = {k: {x.name for x in getattr(bpy.data, k)} for k in ('objects', 'collections', 'meshes', 'materials')}
+    tru, vat_tru = set(col.children), set(col.objects); truoc = {k: {x.name for x in getattr(bpy.data, k)} for k in ten_rieng}
     tin, goc = dung_moi(); tam = None
     try:
         if _khoa(mo_dun) != goc_khoa: raise RuntimeError('mã nguồn vừa đổi')
@@ -260,6 +260,36 @@ def xe(ten, col):
     """Như xe_song.dung."""
     import xe_song as X
     return lay(f'xe_{ten}', 'xe_song', col, lambda: (0, [X.dung(ten, col)]))[1][0]
+
+
+def nhan_vat(mo_dun, ct, col, them=''):
+    """Như <mo_dun>.dung(ct, col) của người, con vật, robot và đồ vật: trọng số da cất thành nhóm đỉnh, lúc nạp thì đọc lại."""
+    import importlib, thu as T
+    m = importlib.import_module(mo_dun); giu = []
+    def dung():
+        r = m.dung(ct, col); giu.append(r); g = [o for o, _ in r['da']]+[o for o, _ in r['cung']]; g += [] if r['mat'] in g else [r['mat']]; tin = {}
+        for k, v in r.items():
+            if k in ('da', 'cung', 'mat'): continue
+            v = {a: [float(x) for x in b] for a, b in v.items()} if k == 'khop' else v
+            try: tin[k] = json.loads(json.dumps(v, default=float))
+            except (TypeError, ValueError): pass
+        tin['_ghep'] = [[len(r['da']), [k for _, k in r['cung']], g.index(r['mat'])]]
+        for o, w in r['da']:
+            o.vertex_groups.clear()
+            for k, u in w.items():
+                q = o.vertex_groups.new(name=k); u = np.round(np.asarray(u, float), 4)
+                for x in np.unique(u[u > 0]): q.add(np.nonzero(u == x)[0].tolist(), float(x), 'REPLACE')
+        return tin, g
+    chu = json.dumps(ct, ensure_ascii=False, sort_keys=True, default=str)+them+str(T.BO_LONG); ma = re.sub(r'\W+', '_', str(ct if isinstance(ct, str) else ct.get('ma') or ct.get('ten') or 'nv').encode('ascii', 'ignore').decode())[:24]
+    tin, g = lay(f'nv_{mo_dun}_{ma}', mo_dun, col, dung, them=chu, ten_rieng=('objects', 'collections'))      # lưới, chất liệu tên chung ('dom', 'MM_CauMat'...) có đuôi .001 cũng không sao, không chỗ nào gọi theo tên
+    if giu: return giu[0]
+    nd, kc, im = tin.pop('_ghep')[0]; da = []
+    for o in g[:nd]:
+        ten = [q.name for q in o.vertex_groups]; n = len(o.data.vertices); W = np.zeros((len(ten), n))
+        for v in o.data.vertices:
+            for q in v.groups: W[q.group, v.index] = q.weight
+        da.append((o, dict(zip(ten, W))))
+    return {**tin, 'khop': {k: tuple(v) for k, v in tin['khop'].items()}, 'da': da, 'cung': list(zip(g[nd:nd+len(kc)], kc)), 'mat': g[im]}
 
 
 def tat_ca():

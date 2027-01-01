@@ -8,6 +8,20 @@ const MA_APP = /^20\d{12}[0-9a-f]{6}$/; // mã do app đặt; thư mục tên kh
 /** Phim có thật: mất điện có thể để lại tệp rỗng hoặc toàn byte 0. */
 const coDuLieu = (f) => { let h; try { const s = statSync(f), b = Buffer.alloc(12); if (!s.isFile()) return null; h = openSync(f, 'r'); readSync(h, b, 0, 12, 0); return b.some((x) => x) ? s : null; } catch { return null; } finally { if (h !== undefined) closeSync(h); } };
 
+/** Tệp mp4 bị cụt (mất điện, chép dở): khối cuối vượt quá cỡ tệp, hoặc thiếu mục lục. Tệp không phải mp4 thì không kết luận gì. */
+export function mp4Cut(f) {
+  let h; try {
+    const nang = statSync(f).size, b = Buffer.alloc(16); h = openSync(f, 'r'); let coMucLuc = false;
+    for (let o = 0; o < nang;) {
+      if (nang - o < 8) return o > 0; // vài byte lẻ ở đầu thì chưa phải mp4
+      const n = readSync(h, b, 0, 16, o), loai = b.toString('latin1', 4, 8); if (o === 0 && loai !== 'ftyp') return false;
+      let dai = b.readUInt32BE(0); if (dai === 0) return !coMucLuc && loai !== 'moov'; if (dai === 1) { if (n < 16) return true; dai = Number(b.readBigUInt64BE(8)); }
+      if (dai < 8 || o + dai > nang) return true; coMucLuc ||= loai === 'moov'; o += dai;
+    }
+    return nang > 0 && !coMucLuc;
+  } catch { return false; } finally { if (h !== undefined) closeSync(h); }
+}
+
 /** Độ dài cả tệp (giay), độ dài riêng phần hình (hinh) và cỡ hình của mp4; không đọc được thì bỏ trống. */
 export function docMp4(f) {
   const ra = {}; let h, nhip = 0;
@@ -38,10 +52,10 @@ function dungLai(d, id, phim) {
   const m = docMp4(path.join(d, 'phim.mp4')), sach = docMp4(path.join(d, 'phim_sach.mp4')), py = doc('canh.py').replace(/^\s*#.*$/gm, ''), co = (ten) => [...py.matchAll(new RegExp(`\\b${ten}\\s*\\([^,()]*,\\s*(?:giay\\s*=\\s*)?(\\d+(?:\\.\\d+)?)`, 'g'))].map((x) => Number(x[1])), doan = co('Doan'), ghi = doan.length ? doan.reduce((a, b) => a + b, 0) : co('Phim')[0];
   const dai = Math.round(sach.hinh || ghi || m.hinh || m.giay || 6), luc = Math.round(phim.mtimeMs);
   const rieng = docJson('tu_tao.json'), am = docJson('am_thanh.json'), tn = docJson('tai_nguyen.json'), muc = docJson('hieu_ung.json')?.muc, ngan = Math.min(m.rong ?? 0, m.cao ?? 0), tl = m.rong / m.cao;
-  return {
-    id, tieu_de: 'Phim khôi phục', prompt: 'Không còn lời kể gốc vì tệp thông tin của phim bị hỏng.', boi_canh: 'tu_chon', dai: Math.min(DAI.max, Math.max(DAI.min, dai)), model: 'tu_dong', nhan_vat: [],
-    chat_luong: Object.keys(CHAT_LUONG).find((k) => CHAT_LUONG[k].cao === ngan) ?? 'nhap', ...(tl < .8 ? { ti_le: 'doc' } : tl < 1.3 ? { ti_le: 'vuong' } : {}), loi_thoai: readdirSync(d).filter((t) => /^giong_\d+\.wav$/.test(t)).sort().map((tep) => ({ ai: null, loi: '', tep })), ...(rieng ? { rieng } : {}), ...(am?.mon && typeof am.mon === 'object' ? { am_thanh: am } : {}), ...(tn ? { tai_nguyen: tn } : {}), ...(muc === 'tat' || Object.hasOwn(HIEU_UNG, muc ?? '') ? { hieu_ung: muc } : {}),
-    trang_thai: 'xong', buoc: 'Xong', canh_xong: existsSync(path.join(d, 'canh.py')), khoi_phuc: true, tao_luc: luc, xep_luc: luc, xong_luc: luc,
+  const dy = docJson('dan_y.json'); return {
+    id, tieu_de: 'Phim khôi phục', prompt: 'Không còn lời kể gốc vì tệp thông tin của phim bị hỏng.', boi_canh: 'tu_chon', dai: dy?.den ?? Math.min(DAI.max, Math.max(DAI.min, dai)), ...(dy?.chuong ? { chuong: { tong: dy.chuong.length, xong: 0 } } : {}), model: 'tu_dong', nhan_vat: [],
+    chat_luong: Object.keys(CHAT_LUONG).find((k) => CHAT_LUONG[k].cao === ngan) ?? 'nhap', ...(ngan === 720 ? { nhap_net: true } : {}), ...(tl < .8 ? { ti_le: 'doc' } : tl < 1.3 ? { ti_le: 'vuong' } : {}), loi_thoai: readdirSync(d).filter((t) => /^giong_\d+\.wav$/.test(t)).sort().map((tep) => ({ ai: null, loi: '', tep })), ...(rieng ? { rieng } : {}), ...(am?.mon && typeof am.mon === 'object' ? { am_thanh: am } : {}), ...(tn ? { tai_nguyen: tn } : {}), ...(muc === 'tat' || Object.hasOwn(HIEU_UNG, muc ?? '') ? { hieu_ung: muc } : {}),
+    trang_thai: 'xong', buoc: 'Xong', canh_xong: !!dy || existsSync(path.join(d, 'canh.py')), khoi_phuc: true, tao_luc: luc, xep_luc: luc, xong_luc: luc,
   };
 }
 
@@ -65,6 +79,7 @@ export function docPhim(d, id) {
 
 /** Nói đúng chuyện sẽ xảy ra khi bấm Làm tiếp: máy vẽ nhanh vẽ lại từ đầu, Blender vẽ nốt khung thiếu. */
 export function cauGianDoan(v) {
+  if (v.chuong) return `App đã tắt khi đang làm phim. Bấm Làm tiếp để làm tiếp từ chỗ dở${v.chuong.xong ? `, ${v.chuong.xong} chương đã xong vẫn còn nguyên` : ''}.`;
   if (v.trang_thai !== 'render') return 'App đã tắt khi Claude đang viết cảnh. Bấm Làm tiếp để Claude viết tiếp.';
   return v.may === 'NHANH' ? 'App đã tắt khi đang vẽ. Bấm Làm tiếp để vẽ lại từ đầu, không phải chờ Claude viết lại cảnh.' : 'App đã tắt khi đang vẽ. Bấm Làm tiếp để vẽ tiếp từ chỗ dở.';
 }

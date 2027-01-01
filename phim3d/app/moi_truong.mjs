@@ -57,13 +57,13 @@ export const coNhanh = () => kieuVe() === 'nhanh' && thieuNhanh() === null;
 /** Card mà máy vẽ nhanh dùng. Thử lần lượt như veNhanh: trình duyệt đầu hỏng thì tới cái thứ hai.
  *  Nhớ lại theo tệp trình duyệt; { lai: true } để thử lại. */
 export async function mayNhanh({ lai = false } = {}) {
-  const ds = dsTrinhDuyet().slice(0, 2); if (!ds.length) return null;
-  const dau = ds.map((f) => { try { return `${f}|${statSync(f).mtimeMs}`; } catch { return f; } }).join('|');
+  const C = await import('./card.mjs'), cach = await C.cachVe(), ds = C.xepTrinhDuyet(dsTrinhDuyet(), cach).slice(0, 2); if (!ds.length) return null;
+  const dau = (cach ? `${cach.chon.ma}:${cach.chon.kieu ?? ''}:${cach.mat ? 'mat' : ''}|` : '') + ds.map((f) => { try { return `${f}|${statSync(f).mtimeMs}`; } catch { return f; } }).join('|');
   if (!lai) try { const c = JSON.parse(readFileSync(TEP_MAY_NHANH, 'utf8')); if (c.dau === dau) return c; } catch { /* chưa thử */ }
   let loi = null;
   for (const tep of ds) {
-    let r; try { r = await thuTrinhDuyet({ trinhDuyet: tep }); } catch (e) { loi ??= { trinh_duyet: tenTrinhDuyet(tep), loi: e.message }; continue; }
-    const c = { dau, trinh_duyet: tenTrinhDuyet(tep), may: r.mayVe, phan_mem: r.phanMem };
+    let r; try { r = await thuTrinhDuyet({ trinhDuyet: tep, cach }); } catch (e) { loi ??= { trinh_duyet: tenTrinhDuyet(tep), loi: e.message }; continue; }
+    const c = { dau, trinh_duyet: tenTrinhDuyet(tep), may: r.mayVe, phan_mem: r.phanMem, ...(cach?.cpu ? { chon_cpu: true } : {}) };
     mkdirSync(MOI_TRUONG, { recursive: true }); writeFileSync(TEP_MAY_NHANH, JSON.stringify(c));
     return c;
   }
@@ -148,7 +148,7 @@ export async function kiemTra() {
   const node = process.versions.node, may = mayVe(), kieu = kieuVe(), thieuGi = thieuNhanh(), nhanh = thieuGi ? null : await mayNhanh();
   const duocNhanh = !!nhanh && !nhanh.loi, cu = may === 'EEVEE' ? 'Blender EEVEE trên card đồ họa' : may === 'CYCLES' ? 'Blender Cycles trên bộ xử lý (CPU)' : 'Blender';
   const chuVe = kieu === 'ky' ? `Đang vẽ chi tiết: ${cu}. Rất chậm, phim 15 giây có thể mất hàng chục phút tới vài giờ.`
-    : duocNhanh ? `Đang dùng máy vẽ nhanh qua ${nhanh.trinh_duyet}. ${nhanh.phan_mem ? 'Trình duyệt chưa dùng được card đồ họa nên đang vẽ bằng bộ xử lý, sẽ chậm hơn nhiều. Cập nhật trình điều khiển card rồi bấm Kiểm tra lại.' : `Card đồ họa: ${nhanh.may}.`}`
+    : duocNhanh ? `Đang dùng máy vẽ nhanh qua ${nhanh.trinh_duyet}. ${nhanh.chon_cpu ? 'Đang vẽ bằng bộ xử lý như bạn chọn ở mục Card đồ họa.' : nhanh.phan_mem ? 'Trình duyệt chưa dùng được card đồ họa nên đang vẽ bằng bộ xử lý, sẽ chậm hơn nhiều. Cập nhật trình điều khiển card rồi bấm Kiểm tra lại.' : `Card đồ họa: ${nhanh.may}.`}`
       : `Máy vẽ nhanh chưa chạy được: ${nhanh?.loi ?? `${thieuGi}.`} App sẽ dùng ${cu}, chậm hơn nhiều.`;
   const muc = [
     { ma: 'node', ten: 'Node.js', tot: Number(node.split('.')[0]) >= 18, chu: `Bản ${node}.` },
@@ -165,6 +165,14 @@ export async function kiemTra() {
 }
 
 /** Cài mọi mục tự cài được. bao({buoc, phan, chu}) để hiện tiến độ; phan 0..1 hoặc null khi không đo được. */
+/** Bước cài không đo được phần trăm: nói trước thường mất bao lâu, để người dùng không tưởng app treo. */
+export const THUONG_MAT = {
+  'Đang cài Python 3.13 bằng winget': 'Thường mất một đến ba phút.', 'Tạo thư mục riêng cho bộ dựng hình': 'Thường mất khoảng một phút.', 'Cài bộ dựng hình Blender': 'Thường mất vài phút, tùy mạng và ổ đĩa.',
+  'Mở thử bộ dựng hình': 'Thường mất dưới một phút.', 'Cài phần ghép video': 'Thường mất dưới một phút.', 'Thử máy vẽ nhanh bằng card đồ họa': 'Thường mất dưới một phút.', 'Thử Blender bằng card đồ họa': 'Có máy mất vài phút.', 'Tải giọng đọc tiếng Việt': 'Thường mất một đến ba phút, tùy mạng.',
+};
+/** Gắn giờ bắt đầu cho từng chặng cài; cùng chặng thì giữ giờ cũ. */
+export function gioBuoc(t, cu, nay = Date.now()) { const chang = (x) => `${x?.buoc}|${x?.phan == null ? x?.chu ?? '' : 'phan'}`; return { ...t, tu: cu?.tu && chang(cu) === chang(t) ? cu.tu : nay, ...(THUONG_MAT[t.buoc] ? { thuong: THUONG_MAT[t.buoc] } : {}) }; }
+
 export async function caiDat(bao, giuViec) {
   const goi = async (lenh, ts, tc = {}) => {
     const t = chay(lenh, ts, tc); giuViec(t);

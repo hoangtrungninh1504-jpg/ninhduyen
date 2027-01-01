@@ -55,9 +55,9 @@ const docNho = () => { try { return JSON.parse(readFileSync(TEP, 'utf8')); } cat
 export const congDaDung = () => { const c = docNho().cong; return Number.isInteger(c) && c > 0 && c < 65536 ? c : null; };
 
 export class TroApp {
-  constructor(srv, { hang, xuong, am, kho, caiVao, kiem, dau = {}, capNhat = capNhatClaude, chon = chonThuMuc, tim = timBanCu, loiTat = { xem: xemLoiTat, tao: taoLoiTat, go: goLoiTat } }) {
+  constructor(srv, { hang, xuong, am, kho, cover, caiVao, kiem, dau = {}, capNhat = capNhatClaude, chon = chonThuMuc, tim = timBanCu, loiTat = { xem: xemLoiTat, tao: taoLoiTat, go: goLoiTat } }) {
     Object.assign(this, { srv, hang, xuong, am, kho, caiVao, kiem, dau, lamCapNhat: capNhat, chon, tim, loiTat });
-    this.dem = new DemCuaSo(); this.banCu = new LayBanCu({ hang, xuong, am, kho }); this.cn = { chay: false, kq: null }; this.dangChon = null;
+    this.dem = new DemCuaSo(); this.banCu = new LayBanCu({ hang, xuong, am, kho, cover }); this.cn = { chay: false, kq: null }; this.dangChon = null;
     srv.on('close', () => clearInterval(this.dem.tim));
   }
 
@@ -69,7 +69,7 @@ export class TroApp {
 
   dangLam() { return !!this.hang.dang || [...this.hang.ds.values()].some((v) => v.trang_thai === 'cho'); }
   /** Còn việc thì máy chủ ẩn không được tự tắt. */
-  ban() { return this.dangLam() || this.hang.dangGhep?.size > 0 || this.caiVao.chay || this.cn.chay || this.banCu.dang || !!this.dangChon || !!this.xuong.hinh || Object.keys(this.xuong.dang).length > 0 || Object.keys(this.am?.dang ?? {}).length > 0 || !!this.kho?.dangLam.size; }
+  ban() { return this.dangLam() || this.hang.dangGhep?.size > 0 || this.caiVao.chay || this.cn.chay || this.banCu.dang || !!this.dangChon || !!this.xuong.hinh || Object.keys(this.xuong.dang).length > 0 || Object.keys(this.am?.dang ?? {}).length > 0 || !!this.kho?.dangLam.size || !!this.srv?.card?.dang; }
 
   /** Việc sẽ bị cắt ngang nếu tắt ngay; null khi tắt được luôn. */
   lyDoGiu() {

@@ -25,7 +25,7 @@ const luong = (b) => Readable.from([b.subarray(0, 100), b.subarray(100)]);
 let soKho = 0; const moi = (them = {}) => new KhoAm({ thuMuc: path.join(GOC, `kho${++soKho}`), taoAm: async (vao, ra) => { JSON.parse(readFileSync(vao, 'utf8')); writeFileSync(ra, wav(.5)); }, ...them });
 /** Đặt thẳng một âm vào kho, không qua ffmpeg. */
 const dat = (k, ten, loai = 'tieng_dong', giay = 1) => k.voiTam((tam) => { writeFileSync(path.join(tam, 'am.wav'), wav(giay)); return k.catVao(tam, { ten, loai }); });
-after(() => rmSync(GOC, { recursive: true, force: true }));
+after(() => { try { rmSync(GOC, { recursive: true, force: true, maxRetries: 20, retryDelay: 250 }); } catch { /* Windows còn giữ tệp tạm */ } });
 
 test('nhập mọi định dạng thành wav 48 kHz, tên lấy từ tên tệp, mở lại app vẫn còn', { skip: !coFf && 'máy không có ffmpeg' }, async () => {
   const k = moi(), nguon = path.join(GOC, 'nguon.wav'); writeFileSync(nguon, wav(1, 22050, 1));
@@ -127,6 +127,13 @@ test('chép đoạn đầu của âm dài đúng độ dài, đúng dữ liệu'
   assert.throws(() => chepAm(path.join(GOC, 'khong_co'), b), /bị hỏng/);
 });
 
+test('phim dài giữ đủ bản nhạc; kéo dài phim cũ thì lấy lại bản đủ trong kho; sửa tại chỗ không làm hỏng tệp', async () => {
+  const k = moi(); mkdirSync(k.goc, { recursive: true }); const m = await k.voiTam((tam) => { writeFileSync(path.join(tam, 'am.wav'), wav(150, 8000, 1)); return k.catVao(tam, { ten: 'Bài dài', loai: 'nhac' }); }), h = new HangDoi({ thuMuc: path.join(GOC, 'phim_dai_am') }); h.keTiep = () => {};
+  const tao = (dai) => h.tao({ ...YC, dai, am_thanh: { giong: false, tu_dong: false, chon: [m.ma] } }), dai = (v) => docWav(h.d(v.id, `${m.ma}.wav`)).dai, a = tao(20), b = tao(300); assert.deepEqual([dai(a), dai(b)], [90, 150]);
+  writeFileSync(h.d(a.id, 'canh.py'), '#'); a.trang_thai = 'xong'; const c = h.sua(a.id, { yeu_cau: 'dài ra', dai: 140 }); assert.deepEqual([dai(c), c.am_thanh.mon[m.ma].dai], [140, 140]);
+  c.trang_thai = 'duyet'; h.ghiAm(c, c.id); c.dai = 20; h.ghiAm(c, c.id); assert.equal(dai(c), 140);
+});
+
 test('bảng tạo âm đúng khuôn; công thức xấu bị đưa về an toàn', { skip: !coBang && 'chưa có tuy_chon_am.json' }, () => {
   for (const [loai, l] of Object.entries(BANG_AM.loai)) {
     assert.ok(l.ten, loai); if (loai === 'tu_do') continue; assert.ok(l.truong.length && l.mau_san.length, loai);
@@ -166,11 +173,11 @@ test('máy chưa có Python hay bộ giọng thì nói lý do', async () => { co
 
 test('giọng đọc: bản đầy đủ hay bản tải về đều được chỉ đúng chỗ cho bộ dựng hình', async () => {
   const { envDung, thuMucGiong } = await import('../moi_truong.mjs'), day = path.join(GOC, 'bo_chay', 'giong'), tai = path.join(GOC, 'mt', 'giong');
-  rmSync(day, { recursive: true, force: true }); assert.equal(thuMucGiong(), null); assert.equal(envDung().NTV_GIONG, undefined);
+  rmSync(day, { recursive: true, force: true, maxRetries: 20, retryDelay: 250 }); assert.equal(thuMucGiong(), null); assert.equal(envDung().NTV_GIONG, undefined);
   for (const d of [tai, day]) { mkdirSync(d, { recursive: true }); writeFileSync(path.join(d, 'piper'), 'x'); writeFileSync(path.join(d, 'piper.exe'), 'x'); assert.notEqual(thuMucGiong(), d, 'mới có piper thì chưa đủ'); giongGia(d); assert.equal(envDung().NTV_GIONG, d); }
   // Bản kèm theo thiếu thư viện thì dùng bản tải về; cả hai thiếu thì coi như chưa có để Cài đặt tải lại.
   for (const [d, con] of [[day, tai], [tai, null]]) { for (const t of ['espeak-ng.dll', 'libespeak-ng.so.1']) writeFileSync(path.join(d, t), ''); assert.equal(thuMucGiong(), con); }
-  for (const d of [tai, day]) rmSync(d, { recursive: true, force: true });
+  for (const d of [tai, day]) rmSync(d, { recursive: true, force: true, maxRetries: 20, retryDelay: 250 });
 });
 
 test('giọng của nhân vật tự tạo: mã nào cũng có trong bộ giọng, đổi giọng không dựng lại ảnh', async () => {

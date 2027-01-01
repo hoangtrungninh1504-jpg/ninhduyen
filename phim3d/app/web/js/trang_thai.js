@@ -11,6 +11,12 @@ const nghe = new Set();
 export const theoDoi = (f) => { nghe.add(f); return () => nghe.delete(f); };
 export const phat = (loai) => { for (const f of [...nghe]) try { f(loai); } catch (e) { console.error(e); } };
 
+/** Chữ dưới thanh cài: có phần trăm thì ghi phần trăm, không thì đếm giây đang chạy và nói thường mất bao lâu. */
+export function chuCai(t, nay = Date.now()) {
+  if (!t) return ''; if (t.phan != null) return `${Math.round(t.phan * 100)}%${t.chu ? `, ${t.chu}` : ''}`;
+  const s = Math.max(0, Math.floor((nay - (t.tu ?? nay)) / 1000)); return [t.chu && t.chu.replace(/[^.!?]$/, '$&.'), `Đang chạy, đã ${s < 60 ? `${s} giây` : `${Math.floor(s / 60)} phút ${s % 60} giây`}.`, t.thuong].filter(Boolean).join(' ');
+}
+
 /* ── Phim ── */
 export const DANG = new Set(['cho', 'claude', 'render']);
 export const layViec = (id) => TT.viec.find((v) => v.id === id);
@@ -35,6 +41,7 @@ export const tiLe = (v) => ({ doc: 9 / 16, vuong: 1 })[v?.ti_le] ?? 16 / 9;
 export function giaiDoan(v) {
   if (v.trang_thai === 'claude') return 'viet';
   if (v.trang_thai !== 'render') return v.trang_thai;
+  if (v.chuong) return /ghép|trộn/i.test(v.buoc ?? '') ? 'ghep' : /vẽ từng khung|đang cất/i.test(v.buoc ?? '') ? 've' : 'dung';
   if (v.ghep || /ghép|trộn/i.test(v.buoc ?? '') || (v.tong && v.khung >= v.tong)) return 'ghep';
   return v.khung > 0 ? 've' : 'dung';
 }
@@ -42,23 +49,27 @@ export const phanTram = (v) => (v.trang_thai === 'xong' ? 100 : v.tong ? Math.mi
 
 /* ── Kho: nhân vật, bối cảnh thành một danh sách chung ── */
 const MAU_HINH = /^(?:mau_[a-z_]+|ho|soi|te|sau|dom_dom|lam_lam|bac_buyt|cuu_hoa|ben_ut|gio|rung|pho)$/;
+/** Ngăn của diễn viên có tay chân (Người, Thú đi hai chân...); thú trên xe và xe biết nói thì rỗng. */
+const nganDV = (loai) => KHO?.bang?.nhan_vat?.loai?.[loai]?.ngan ?? '';
 const hinhSan = (ma, bc) => (MAU_HINH.test(ma) ? `hinh/${bc ? 'bc' : 'nv'}-${ma}.${bc ? 'jpg' : 'webp'}` : null);
 const hinhRieng = (x) => (x.anh_trong ? `/anh-rieng/${x.ma}.trong.png?l=${x.luc}` : x.anh ? `/anh-rieng/${x.ma}.png?l=${x.luc}` : null);
 const an = (ma) => !!KHO?.an?.includes(ma) || TN.mon.some((x) => x.ma === ma && x.an);
 export function dsNhanVat({ caAn = false } = {}) {
   if (!KHO) return [];
-  const m = (x, xe, nguon) => ({ ma: x.ma, ten: x.ten, tinh: x.tinh ?? '', xe, nguon, hinh: nguon === 'rieng' ? hinhRieng(x) : hinhSan(x.ma) ?? (x.anh ? `/anh/${x.ma}.png` : null), dung: nguon === 'rieng' ? !!x.anh_trong : !!hinhSan(x.ma) }); // dung: hình tách nền, đứng được trên kệ và mép ô
+  const m = (x, xe, nguon, dv = nganDV(x.loai)) => ({ ma: x.ma, ten: x.ten, tinh: x.tinh ?? '', xe, nguon, ngan: dv || (xe ? 'Xe biết nói' : 'Thú trên xe bánh lớn'), dv: !!dv, hinh: nguon === 'rieng' ? hinhRieng(x) : dv ? `hinh/nv-${x.ma}.webp` : hinhSan(x.ma) ?? (x.anh ? `/anh/${x.ma}.png` : null), dung: nguon === 'rieng' ? !!x.anh_trong : !!dv || !!hinhSan(x.ma) }); // dung: hình tách nền, đứng được trên kệ và mép ô
   const mau = (KHO.mau ?? []).filter((x) => x.nhom === 'nhan_vat'), r = (KHO.rieng ?? []).filter((x) => x.nhom === 'nhan_vat');
-  return [...r.map((x) => m(x, x.loai === 'xe', 'rieng')), ...KHO.thu.map((x) => m(x, false, 'san')), ...mau.filter((x) => x.loai === 'thu').map((x) => m(x, false, 'mau')), ...KHO.xe.map((x) => m(x, true, 'san')), ...mau.filter((x) => x.loai === 'xe').map((x) => m(x, true, 'mau'))].filter((x) => caAn || !an(x.ma));
+  return [...r.map((x) => m(x, x.loai === 'xe', 'rieng')), ...KHO.thu.map((x) => m(x, false, 'san')), ...mau.filter((x) => x.loai === 'thu').map((x) => m(x, false, 'mau')), ...KHO.xe.map((x) => m(x, true, 'san')), ...mau.filter((x) => x.loai === 'xe').map((x) => m(x, true, 'mau')), ...mau.filter((x) => nganDV(x.loai)).map((x) => m(x, false, 'mau'))].filter((x) => caAn || !an(x.ma));
 }
 export function dsBoiCanh({ caAn = false } = {}) {
   if (!KHO) return [];
   const r = (KHO.rieng ?? []).filter((x) => x.nhom === 'boi_canh'), mau = (KHO.mau ?? []).filter((x) => x.nhom === 'boi_canh');
-  return [...r.map((x) => ({ ma: x.ma, ten: x.ten, tinh: x.tinh ?? '', nguon: 'rieng', hinh: hinhRieng(x) })), ...Object.entries(KHO.boi_canh ?? {}).filter(([m]) => m !== 'tu_chon').map(([ma, ten]) => ({ ma, ten: hoaDau(ten), tinh: '', nguon: 'san', hinh: hinhSan(ma, true) })), ...mau.map((x) => ({ ma: x.ma, ten: x.ten, tinh: x.tinh, nguon: 'mau', hinh: hinhSan(x.ma, true) }))].filter((x) => caAn || !an(x.ma));
+  return [...r.map((x) => ({ ma: x.ma, ten: x.ten, tinh: x.tinh ?? '', nguon: 'rieng', pho: x.loai === 'pho', hinh: hinhRieng(x) })), ...Object.entries(KHO.boi_canh ?? {}).filter(([m]) => m !== 'tu_chon').map(([ma, ten]) => ({ ma, ten: hoaDau(ten), tinh: '', nguon: 'san', pho: ma === 'pho', hinh: hinhSan(ma, true) })), ...mau.map((x) => ({ ma: x.ma, ten: x.ten, tinh: x.tinh, nguon: 'mau', pho: x.loai === 'pho', hinh: hinhSan(x.ma, true) }))].filter((x) => caAn || !an(x.ma));
 }
 /** Tìm cả trong bản chép công thức của phim, để phim cũ vẫn có tên sau khi món gốc bị xóa. */
 export const layNV = (ma, v) => dsNhanVat({ caAn: true }).find((x) => x.ma === ma) ?? { ma, ten: v?.rieng?.[ma]?.ten ?? 'Nhân vật đã xóa', hinh: null, tinh: '' };
 export const layBC = (ma) => dsBoiCanh({ caAn: true }).find((x) => x.ma === ma);
+/** Tên các ngăn nhân vật đang có món, theo thứ tự hiện ra. */
+export const nganNV = (ds) => { const co = new Set(ds.map((x) => x.ngan)); return [...new Set(['Người', 'Thú trên xe bánh lớn', 'Xe biết nói', ...Object.values(KHO.bang.nhan_vat.loai).map((l) => l.ngan)])].filter((k) => k && co.has(k)); };
 export const HINH_DU = 'hinh/nv-ho.webp';
 
 export const NGAN = [['nhan_vat', 'Nhân vật', 'nguoi', 'Tạo nhân vật'], ['boi_canh', 'Bối cảnh', 'nui', 'Tạo bối cảnh'], ['do_vat', 'Đồ vật 3D', 'kho', 'Thêm đồ vật'], ['hinh_anh', 'Ảnh', 'anh', 'Thêm ảnh'], ['am_thanh', 'Âm thanh', 'loa', 'Thêm âm thanh'], ['logo', 'Logo', 'logo', 'Chọn ảnh logo']];
@@ -70,7 +81,7 @@ export function monNgan(k) {
   return TN.mon.filter((x) => x.muc === k).map((x) => ({ ...x, hinh: x.anh }));
 }
 export const dsAm = () => KHO?.am.ds ?? [];
-export const timMon = (ds, q) => { const t = boDau(q); return t ? ds.filter((x) => boDau(`${x.ten} ${x.tinh ?? ''}`).includes(t)) : ds; };
+export const timMon = (ds, q) => { const t = boDau(q); return t ? ds.filter((x) => boDau(`${x.ten} ${x.tinh ?? ''} ${x.ngan ?? ''}`).includes(t)) : ds; };
 
 export async function taiKho() {
   [KHO, TN] = await Promise.all([api.kho(), api.khoTn()]); phat('kho');
@@ -115,12 +126,28 @@ export function thoiHoi() { thoi = true; clearTimeout(hen); }
 /** Gửi lệnh xong thì hỏi lại ngay để trang không đứng yên. Đang có lượt hỏi dở thì chờ nó, để chắc chắn thấy dữ liệu sau lệnh. */
 export async function lenh(f) { const r = await f(); while (dangHoi) await new Promise((x) => setTimeout(x, 20)); await capNhat(); return r; }
 
+/** Số giây cần để nói hết các câu thoại, cùng cách tính với giayNoi trong kho.mjs của máy chủ. */
+export const giayThoai = (ds) => ds.reduce((n, { loi, wav, cu }) => { const t = wav || cu ? [] : loi.split(/\s+/).filter(Boolean); return n + (t.length ? t.filter((x) => /[\p{L}\p{N}]/u.test(x)).length / 4.6 + t.filter((x) => /[,.!?…:;]$/.test(x)).length * .28 + .1 : 0); }, 0);
+
+/** Phim dài hơn một cảnh thì chia chương. */
+export const laDai = (dai) => dai > (KHO?.dai.canh ?? 30);
+export const gioiHan = (dai) => KHO.gioi_han[laDai(dai) ? 'dai' : 'ngan'];
+const soChuong = (dai) => (laDai(dai) ? Math.max(Math.ceil(dai / KHO.dai.canh), Math.round(dai / 22)) : 1);
+/** Megabyte cho mỗi phút phim khi máy chưa có phim nào cùng độ nét để đo. */
+const NANG_PHUT = { nhap: 25, dep: 130, '2k': 220, '4k': 400 };
+/** Ước cả phim trước khi bấm: { giay (null khi máy chưa vẽ phim nào), viet, byte, chuong }. Phim dài giữ thêm một bản của từng chương để sau này sửa chương nào vẽ lại chương đó. */
+export function uocPhim(x) {
+  const n = soChuong(x.dai), ve = uocVe(x), viet = uocViet() ?? 240, do_ = TT.viec.filter((v) => v.trang_thai === 'xong' && !v.ghep && v.chat_luong === x.chat_luong && v.dai >= 5 && TV.dung_luong[v.id] > 1e5).slice(0, 6).map((v) => TV.dung_luong[v.id] / v.dai / (v.chuong ? 2 : 1));
+  const moi = do_.length ? do_.reduce((a, b) => a + b, 0) / do_.length : (NANG_PHUT[x.chat_luong] ?? 130) * 1e6 / 60;
+  return { chuong: n, viet: Math.round(viet * (n > 1 ? n + .5 : 1) / 60) * 60, giay: ve === null ? null : ve + viet * n + (n > 1 ? viet / 2 + x.dai * .15 : 0), byte: moi * x.dai * (n > 1 ? 2.1 : 1) };
+}
+
 /** Ước thời gian vẽ theo phim cùng kiểu máy vẽ đã làm trên máy này. */
 export function uocVe({ dai, chat_luong, ti_le }) {
   if (!KHO) return null;
   const mt = TT.moi_truong, nhanh = mt ? mt.kieu_ve !== 'ky' && mt.ve_nhanh !== false : true, C = KHO.chat_luong, cung = TT.viec.filter((v) => v.giay_khung && (v.may === 'NHANH') === nhanh && C[v.chat_luong]);
-  const nang = (m) => C[m].rong * C[m].cao * (nhanh ? 1 : C[m].mau), x = cung.find((v) => v.chat_luong === chat_luong) ?? cung[0]; if (!x || !C[chat_luong]) return null;
-  return (x.giay_dung ?? 0) + dai * 24 * x.giay_khung * (x.chat_luong === chat_luong ? 1 : Math.max(1, nang(chat_luong) / nang(x.chat_luong))) * (ti_le === 'vuong' ? .7 : 1);
+  const nang = (m, net) => C[m].rong * C[m].cao * (nhanh ? 1 : C[m].mau) * (m === 'nhap' && net ? 4 : 1), x = cung.find((v) => v.chat_luong === chat_luong) ?? cung[0]; if (!x || !C[chat_luong]) return null;
+  return (x.giay_dung ?? 0) * soChuong(dai) + dai * 24 * x.giay_khung * (x.chat_luong === chat_luong && !!x.nhap_net === !!TT.nhap_net ? 1 : Math.max(1, nang(chat_luong, TT.nhap_net) / nang(x.chat_luong, x.nhap_net))) * (ti_le === 'vuong' ? .7 : 1);
 }
 export const uocViet = () => { const ds = TT.viec.filter((v) => v.giay_viet > 5).slice(0, 5); return ds.length ? ds.reduce((a, v) => a + v.giay_viet, 0) / ds.length : null; };
 
@@ -134,5 +161,9 @@ function gioLai(s) {
 /** Mã lỗi của máy chủ thành { mã, câu ngắn, chi tiết }. Mã lạ, phim lỗi từ bản cũ chưa có mã: hiện nguyên câu máy chủ. */
 export function docLoi(v) {
   const CAU = { dung: 'Claude dừng giữa chừng. Chờ một chút rồi bấm Làm lại.', dang_nhap: 'Claude chưa đăng nhập, hoặc lần đăng nhập trước đã hết hạn.', chua_cai: 'Máy còn thiếu một phần nên chưa làm phim được.', het_luot: `Tài khoản Claude đã dùng hết lượt cho lúc này. ${gioLai(`${v.loi} ${v.loi_ky_thuat ?? ''}`)}`, model: 'Tài khoản chưa dùng được loại Claude đã chọn. Để app tự chọn là được.', mang: 'Chưa nối được tới Claude. Xem lại mạng, chờ vài phút rồi bấm Làm lại.', het_dia: 'Ổ đĩa đã đầy. Dọn bớt chỗ trống rồi bấm Làm lại.', canh: 'Claude viết cảnh này chưa chạy được, dù đã tự sửa một lần. Bấm Làm lại để viết lại, hoặc kể ngắn hơn.' };
-  return { ma: v.ma_loi, cau: CAU[v.ma_loi] ?? v.loi, chiTiet: v.loi_ky_thuat ?? '' };
+  if (v.chuong?.tong) { // phim dài: nói rõ chương nào, và phần đã xong không mất
+    const giu = v.chuong.xong ? ` ${v.chuong.xong} trên ${v.chuong.tong} chương đã xong vẫn còn nguyên.` : '';
+    CAU.canh = v.chuong.nay ? `Chương ${v.chuong.nay} (${v.chuong.ten}) chưa chạy được, dù Claude đã tự sửa một lần.${giu} Bấm Làm tiếp để viết lại riêng chương này.` : v.loi; for (const k of ['het_luot', 'mang', 'dung', 'het_dia']) CAU[k] += giu;
+  }
+  const cau = CAU[v.ma_loi] ?? v.loi; return { ma: v.ma_loi, cau: v.chuong && v.co_canh ? cau?.replaceAll('Làm lại', 'Làm tiếp') : cau, chiTiet: v.loi_ky_thuat ?? '' };
 }

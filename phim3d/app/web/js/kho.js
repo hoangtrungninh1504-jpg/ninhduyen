@@ -1,13 +1,13 @@
 // Trang Kho tài nguyên: nhân vật, bối cảnh, đồ vật 3D, ảnh, âm thanh, logo, thùng rác. Thêm, đổi tên, chỉnh, chia sẻ, bỏ và lấy lại.
 import { api } from './api.js';
 import { $, $$, bao, baoGio, congTac, el, hoi, ic, keo, khoiTrong, lam, nang, nut, nutHinh, nutNghe, oChon, oDoan, so, tatNghe, truong, veDau } from './chung.js';
-import { HINH_DU, KHO, NGAN, TN, layBC, layNV, monNgan, taiKho, timMon } from './trang_thai.js';
+import { HINH_DU, KHO, NGAN, TN, layBC, layNV, monNgan, nganNV, taiKho, timMon } from './trang_thai.js';
 import { S, dienForm, duaVao, luu } from './lam_phim.js';
 import { chonTepLogo } from './tuy_chon.js';
 import { moXuong } from './xuong.js';
 
 export const TEN = 'Kho tài nguyên';
-let khung = null, ngan = 'nhan_vat', q = '', loaiAm = '', chonNhieu = null;   // chonNhieu: Set mã khi đang chọn nhiều món
+let khung = null, ngan = 'nhan_vat', q = '', loaiAm = '', loaiNV = '', chonNhieu = null;   // chonNhieu: Set mã khi đang chọn nhiều món
 const rac = () => [...TN.rac, ...TN.mon.filter((x) => x.an).map((x) => ({ ...x, anh: (x.muc === 'boi_canh' ? layBC(x.ma) : layNV(x.ma))?.hinh ?? x.anh }))];
 const dsNgan = (k) => (k === 'rac' ? rac() : monNgan(k));
 const CAC = [...NGAN, ['rac', 'Thùng rác', 'xoa', '']];
@@ -45,16 +45,18 @@ const nBo = (x) => (chonNhieu ? tick(x) : nutHinh(sanCo(x) ? 'an' : 'xoa', `${sa
 const nXem = (x, ...con) => el('button', { type: 'button', class: 'mon-xem', 'aria-label': `Xem ${x.ten}`, onclick: () => (chonNhieu ? (chonNhieu.has(x.ma) ? chonNhieu.delete(x.ma) : chonNhieu.add(x.ma), veThan()) : xemMon(x)) }, con);
 const sap = () => Array.from({ length: 160 }, (_, i) => i);
 function veThan() {
-  const o = $('#kho-than'), am = ngan === 'am_thanh', ds = timMon(dsNgan(ngan), q).filter((x) => !am || !loaiAm || x.loai === loaiAm); tatNghe();
+  const o = $('#kho-than'), am = ngan === 'am_thanh', nv = ngan === 'nhan_vat', ds = timMon(dsNgan(ngan), q).filter((x) => (am ? !loaiAm || x.loai === loaiAm : !nv || !loaiNV || (loaiNV === 'rieng' ? x.nguon === 'rieng' : x.ngan === loaiNV))); tatNghe();
   if (!ds.length) { const T = { rac: ['Thùng rác trống', 'Món nào bỏ đi sẽ nằm ở đây 30 ngày, lấy lại lúc nào cũng được.'], do_vat: ['Chưa có đồ vật nào', 'Thêm tệp GLB, FBX, OBJ, STL từ máy, rồi gọi tên nó trong lời kể.'], hinh_anh: ['Chưa có ảnh nào', 'Thêm ảnh để dựng thành biển quảng cáo, băng rôn trong phim.'], am_thanh: ['Chưa có âm nào', 'Thêm nhạc, tiếng động từ máy, rồi gọi tên trong lời kể.'], logo: ['Chưa có logo', 'Chọn một lần, phim nào cũng đóng logo được.'] }[ngan] ?? ['Ngăn này trống', 'Các món đã ẩn nằm trong Thùng rác.'];
-    o.replaceChildren(khoiTrong(ngan === 'rac' ? 'hinh/nv-te.webp' : 'hinh/nv-dom_dom.webp', ...(q || am && loaiAm ? ['Không tìm thấy', 'Thử một từ ngắn hơn, hoặc chọn nhóm khác.'] : T))); if (am && loaiAm) o.prepend(locAm()); return veThanh(); }
+    o.replaceChildren(khoiTrong(ngan === 'rac' ? 'hinh/nv-te.webp' : 'hinh/nv-dom_dom.webp', ...(q || am && loaiAm || nv && loaiNV ? ['Không tìm thấy', 'Thử một từ ngắn hơn, hoặc chọn nhóm khác.'] : T))); if (am && loaiAm) o.prepend(locAm()); if (nv && loaiNV) o.prepend(locNV()); return veThanh(); }
   let l;
   if (ngan === 'nhan_vat') l = el('ul', { class: 'ke-ds' }, ds.map((x) => el('li', { class: 'mon' }, nXem(x, el('div', { class: 'dung' }, el('img', { src: x.hinh ?? HINH_DU, alt: '', loading: 'lazy', class: x.dung ? '' : 'vuong' }))), el('div', { class: 'duoi' }, el('div', {}, el('b', {}, x.ten), el('small', { title: x.tinh }, veDau(x.tinh) || (x.nguon === 'rieng' ? 'Của bạn' : ''))), nBo(x)))));
   else if (ngan === 'am_thanh') l = el('ul', { class: 'am-ds' }, ds.map((x, n) => el('li', {}, nutNghe(api.uAm(x), x.ten), el('div', { class: 't' }, el('b', {}, x.ten), el('small', { class: 'mo nho' }, tinhMon(x))), el('div', { class: 'song', 'aria-hidden': 'true' }, sap().map((i) => el('i', { style: { '--c': Math.round(18 + Math.abs(Math.sin(i * .9 * (1 + n * .31)) * Math.cos(i * .37 + 1 + n)) * 72) } }))), chonNhieu ? tick(x) : [nutHinh('but', `Sửa ${x.ten}`, () => xemMon(x)), nBo(x)])));
   else if (ngan === 'rac') l = el('ul', { class: 'am-ds' }, ds.map((x) => el('li', {}, (x.anh ?? x.hinh) ? el('img', { class: 'rac-hinh', src: x.anh ?? x.hinh, alt: '' }) : el('span', { class: 'rac-hinh' }, ic(NGAN.find(([k]) => k === x.muc)?.[2] ?? 'kho')), el('div', { class: 'rac-chu' }, el('b', {}, x.ten), el('small', { class: 'mo nho' }, `${NGAN.find(([k]) => k === x.muc)?.[1] ?? 'Món'}, ${x.an ? 'có sẵn, đang ẩn' : `bỏ ${baoGio(x.xoa_luc).toLowerCase()}, còn giữ ${x.con_ngay} ngày`}`)), chonNhieu ? tick(x) : [nut('Lấy lại', () => layLai([x])), !x.an && nutHinh('dong', `Xóa hẳn ${x.ten}`, () => xoaHan([x]))])));
   else l = el('ul', { class: 'ke-ds anh-ds' }, ds.map((x) => el('li', { class: 'mon' }, nXem(x, el('div', { class: `anh vat${ngan === 'logo' ? ' logo-o' : ngan === 'do_vat' ? ' vat3d' : ''}` }, x.hinh ? el('img', { src: x.hinh, alt: '', loading: 'lazy' }) : ic('nui'))), el('div', { class: 'duoi' }, el('div', {}, el('b', {}, x.ten), el('small', { title: tinhMon(x) }, ngan === 'boi_canh' ? veDau(tinhMon(x)) : tinhMon(x))), nBo(x)))));
-  o.replaceChildren(...(am ? [locAm(), l] : [l])); veThanh();
+  o.replaceChildren(...(am ? [locAm(), l] : nv ? [locNV(), l] : [l])); veThanh();
 }
+/** Ô lọc nhân vật theo ngăn: người, thú, xe... */
+const locNV = () => { const ds = dsNgan('nhan_vat'), dem = (f) => ds.filter(f).length; return el('div', { class: 'am-loc' }, truong('Nhóm nhân vật', oChon([['', `Tất cả (${ds.length})`], ...(ds.some((x) => x.nguon === 'rieng') || loaiNV === 'rieng' ? [['rieng', `Của bạn (${dem((x) => x.nguon === 'rieng')})`]] : []), ...nganNV(ds).map((k) => [k, `${k} (${dem((x) => x.ngan === k)})`])], loaiNV, (m) => { loaiNV = m; veThan(); $('#kho-than .am-loc select')?.focus(); }))); };
 /** Hàng lọc theo nhóm âm, kèm dung lượng kho. */
 const locAm = () => el('div', { class: 'am-loc' }, oDoan('loai-am', [['', 'Tất cả'], ...Object.entries(KHO.am.loai).filter(([m]) => m === loaiAm || KHO.am.ds.some((x) => x.loai === m))], loaiAm, (m) => { loaiAm = m; veThan(); $(`[name=loai-am][value="${m}"]`).focus(); }), el('p', { class: 'mo nho' }, `${KHO.am.ds.length} âm, ${nang(KHO.am.byte)} trên máy`));
 /** Thanh dưới khi chọn nhiều món. */

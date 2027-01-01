@@ -540,7 +540,7 @@ class CuaPhim:
                 if a is not None: su.append((w['t'] if w and not w.get('chung') else a, 'len_doc', n, 0.))
                 if b is not None: su.append((b, 'roi_doc', n, 0.))
                 if x is not None: su.append((x, 'dap_dat', n, .7+.35*d.vz**2/2/d.G))
-                if a is not None and any(v['v'] < .55*d.v*float(s._nhip(np.array([f/24]))[0]) for f, v in enumerate(n.vet[1:s.so_khung+1]) if v['khong'] > .9 and a <= f/24 and (x is None or f/24 < x)): _bao_loi(s, f'{n.ten} chậm lại giữa lúc đang bay qua dốc ở giây {a:.1f}, trông như treo trên không: giữ tốc độ tới khi đáp')
+                if a is not None and any(v['v'] < .55*d.v*float(s._nhip(np.array([f/24, f/24+.15])).min()) for f, v in enumerate(n.vet[1:s.so_khung+1]) if v['khong'] > .9 and a <= f/24 and (x is None or f/24 < x)): _bao_loi(s, f'{n.ten} chậm lại giữa lúc đang bay qua dốc ở giây {a:.1f}, trông như treo trên không: giữ tốc độ tới khi đáp')
         for v in s._viec_hu:
             if v['ten'] in ('no', 'rung_may', 'loe_sang', 'nuoc'): su.append((v['t'], v['ten'], v['tai'] if v['tai'] in s.nv else None, {'no': 1.3, 'rung_may': 1., 'nuoc': .2}.get(v['ten'], 0.)*v['to']))
         su.sort(key=lambda x: x[0])
@@ -597,6 +597,7 @@ class CuaPhim:
             K = n._do(); lo, hi = K['lo'], K['hi']; c, d = math.cos(v['h']), math.sin(v['h']); return np.array([[v['P'].x+x*c-y*d, v['P'].y+x*d+y*c] for x, y in ((lo[0], lo[1]), (hi[0], lo[1]), (hi[0], hi[1]), (lo[0], hi[1]))])
         for i, a in enumerate(s.nv):
             for b in s.nv[i+1:]:
+                if getattr(a, 'la_nguoi', False) and getattr(b, 'la_nguoi', False): continue      # hai người được bắt tay, ôm nhau
                 for f in range(0, s.so_khung, 2):
                     A, B = goc(a, a.vet[f+1]), goc(b, b.vet[f+1]); lon = 9.
                     if abs(a.vet[f+1]['P'].z-b.vet[f+1]['P'].z) > 3: continue
@@ -671,11 +672,11 @@ class Dung:
             d.them(m, C+(kh-.5)*[.35, .35, .1], u-kh[:, 0]*tre, V, .55+.45*kh[:, 1]+.45*manh, -.25, 1.6, (.20+.06*manh)*to, (.62+1.0*manh)*to, mau, (.42 if cung else .36 if rung else .24)+.25*manh, np.array(duong)*.5+.5*mau, quay=(kh[:, 2]-.5)*2.2, hinh=rg.integers(0, 4, m), san=z, rg=rg)
         day = lambda v: (1.15 if rung else .62)*min(1, max(0, (v-6)/7))*k*(.6 if k < 1 else 1)      # số hạt bụi mỗi mét
         nhip = 0; v = vet[1]['v']
-        for b in r_sau[:4] if vet[1]['khong'] < .3 else ():      # đầu phim xe đang chạy thì sau xe đã có bụi
+        for b in r_sau[:4] if vet[1]['khong'] < .3 and not getattr(n, 'la_nguoi', False) else ():      # đầu phim xe đang chạy thì sau xe đã có bụi
             for x in rg.random(round(v*day(v))):
                 q = n.s0-v*x-b[1]-b[2]*.25
                 if q > 0: P, h = p.duong(q); C = np.array(P)+np.array([math.cos(h), math.sin(h), 0])*(n._lan(0)+b[0]); bui(1, C+[0, 0, .05], -x, 0, np.array([math.sin(h), -math.cos(h), 0]), v, 0, C[2])
-        for f in range(d.N):
+        for f in range(0 if getattr(n, 'la_nguoi', False) else d.N):      # người đi bộ không có bánh xe, khói xả
             v0, v1 = vet[f+1], vet[f+2]; t = f/24; u = d.gio[f]; v = v0['v']; a = (v1['v']-v0['v'])*24; tr = v0['khong'] > .3; huong = np.array([math.sin(v0['h0']), -math.cos(v0['h0']), 0])      # chiều chạy
             truot = max([bao(u-e, .15, w['dai'], .25) for w, e in viec if w['loai'] in ('truot', 'xoay')], default=0.); chay = max([bao(u-e, .1, .55, .2) for w, e in viec if w['loai'] == 'tang_toc'], default=0.)
             phanh = max([bao(u-e, .06, p.gio(w['t']+w['dai'])-e, .1) for w, e in viec if w['loai'] == 'phanh'], default=0.); du_u = d.gio[f]-d.gio[f-1] if f else 1/24
@@ -929,10 +930,32 @@ def ve_hinh():
     _nho['hinh'] = np.stack(ra); return _nho['hinh']
 
 
+# Chữ Nhật, Trung, Hàn, Nga, Hy Lạp: phông của app không có, mượn phông đậm có sẵn trên máy. Chữ cần ghép nét theo từ (Thái, Ả Rập, Hindi) thì không vẽ từng chữ được.
+PHONG_MAY = dict(
+    nhat=('YuGothB.ttc', 'meiryob.ttc', 'msgothic.ttc', 'ヒラギノ角ゴシック W8.ttc', 'ヒラギノ角ゴシック W6.ttc', 'NotoSansCJK-Bold.ttc', 'wqy-zenhei.ttc', 'msyhbd.ttc'),
+    hoa=('msyhbd.ttc', 'msyh.ttc', 'simhei.ttf', 'PingFang.ttc', 'STHeiti Medium.ttc', 'NotoSansCJK-Bold.ttc', 'wqy-zenhei.ttc', 'YuGothB.ttc', 'malgunbd.ttf'),
+    han=('malgunbd.ttf', 'malgun.ttf', 'AppleSDGothicNeo.ttc', 'NotoSansCJK-Bold.ttc', 'NanumGothicBold.ttf', 'wqy-zenhei.ttc'),
+    nga=('segoeuib.ttf', 'arialbd.ttf', 'Arial Bold.ttf', 'DejaVuSans-Bold.ttf', 'LiberationSans-Bold.ttf', 'NotoSans-Bold.ttf'))
+def _phong_may(c):
+    n = ord(c); loai = 'nga' if 0x370 <= n < 0x530 and c.isalpha() else 'nhat' if 0x3000 <= n < 0x3100 or 0xFF01 <= n <= 0xFF9F else 'han' if 0xAC00 <= n <= 0xD7A3 else 'hoa' if 0x3400 <= n < 0xA000 else None
+    if loai is None or c in '\u3099\u309a': return None
+    k = 'may', c
+    if k not in _nho:
+        from PIL import ImageFont
+        _nho[k] = None
+        for ten in PHONG_MAY[loai]:
+            if ('f', ten) not in _nho:
+                try: _nho['f', ten] = ImageFont.truetype(ten, round(O_SDF*4/EM))
+                except OSError: _nho['f', ten] = None
+            f = _nho['f', ten]
+            if f and (c.isspace() or bytes(f.getmask(c)) != bytes(f.getmask('\U0010ffff'))): _nho[k] = f; break      # phông không có chữ này thì ra ô vuông trống
+    return _nho[k]
+
+
 def _phong(c):
     n = ord(c); viet = n in (0x102, 0x103, 0x110, 0x111, 0x128, 0x129, 0x168, 0x169, 0x1A0, 0x1A1, 0x1AF, 0x1B0) or 0x1EA0 <= n <= 0x1EF9
     ten = 'vietnamese' if viet else 'latin' if n < 0x100 or 0x2000 <= n < 0x2070 or n in (0x20AC, 0x2122) else 'latin-ext' if n < 0x250 else None
-    if ten is None: return None
+    if ten is None: return _phong_may(c)
     if ten not in _nho:
         from PIL import ImageFont
         _nho[ten] = ImageFont.truetype(PHONG.format(ten), round(O_SDF*4/EM))

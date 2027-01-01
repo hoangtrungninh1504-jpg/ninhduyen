@@ -68,3 +68,8 @@
 .cau-tep.thieu{color:var(--xau);font-weight:700}
 @media(max-width:760px){.chao li{flex-wrap:wrap}}
 .chao>p{color:#c5d3f7}.chao .nut-hang{margin-top:14px}.chao .nut:not(.chinh){background:#1b3a94;color:#fff}.chao-chan{display:flex;flex-wrap:wrap;gap:4px 18px;margin-top:10px;font-size:14px}.chao-chan a,.chao-chan button{color:#fff;border:0;background:none;padding:6px 0;text-decoration:underline;font-weight:500}
+
+.dai-nhanh{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:8px 0 14px}.dai-nhanh .nut{padding:0 8px}.dai-nhanh .nut[aria-pressed=true]{background:var(--xanh)!important;color:#fff}
+.dai-go{display:flex;gap:14px}.dai-go label{display:flex;align-items:center;gap:8px;font-weight:600}.dai-go .o{width:92px;text-align:right}
+.dai-ta{display:grid;gap:6px;margin-top:12px}.dai-ta p{margin:0}.dai-canh{border-left:6px solid var(--xanh);background:var(--chim);padding:10px 14px;font-size:15px}
+.can-noi:not(:empty){margin-bottom:14px}.can-noi p{margin:0 0 8px}

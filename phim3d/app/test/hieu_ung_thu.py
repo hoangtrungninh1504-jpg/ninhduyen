@@ -127,4 +127,25 @@ p.chu(0, '100.000₫ → vui')
 try: p.chu(0, '❤ 🎉')
 except ValueError as e: assert '❤' in str(e)
 else: raise AssertionError('phải báo ký tự lạ')
+# chữ Nhật, Trung, Hàn, Nga mượn phông của máy: có phông thì phải ra nét thật, mỗi chữ một khác; máy không có phông thì báo như ký tự lạ
+for loi in ('影が…ない!?', '快跑啊', '도망쳐!', 'БЕГИ!'):
+    if None in [H._phong(c) for c in loi]: print('máy này không có phông cho', loi); continue
+    kho = {}; o, rong = H.xep_chu(loi, kho); assert len(kho['anh']) == len(set(loi)) and rong > 1 and all((x > 140).sum() > 8 for x in kho['anh']), loi; assert len({x.tobytes() for x in kho['anh']}) == len(set(loi)), loi
+assert H._phong('ก') is None and H._phong('ع') is None
+
+# phụ đề và chữ nảy không chồng lên nhau: chữ ở trên thì phụ đề xuống dưới, chữ ở đáy thì phụ đề lên trên
+import phan_canh
+def phu_de(cho, tai=False, cu=0):
+    os.chdir(tempfile.mkdtemp()); p = phim.Phim('phong', giay=4); a = p.them('te', s=60, lan=-1.8, toc_do=8); phan_canh.theo_doi(phim); phan_canh.LOI.clear()
+    a.noi(.5, 'Tôi thắng!'); p.may_theo(a, lech=((.6, -8.2, 2.2), (.4, -7, 2.9))[cu], nhin=((0, -1, 2.3), (0, -1, 3.2))[cu], tieu_cu=(30, 44)[cu], tu=0, den=4)
+    if cho: p.chu(.4, 'VỀ NHẤT!', cho=cho, dai=2, tai=a if tai else None)
+    x = phan_canh.so_lieu(p)['loi'][0]; return bool(x.get('tren')), p
+assert phu_de(None)[0] is False and phu_de(None, cu=1)[0] is True      # không có chữ nảy: như cũ, chỉ lên trên khi mặt nằm ở đáy hình
+da_thu = set()
+for cho in ('tren', 'duoi'):
+    for cu in (0, 1):
+        tren, p = phu_de(cho, cu=cu); c = p._chu[0]; y0 = (c['cho'][1]*H._nua_cao()-.42*c['K'])/H._nua_cao()/2+.5; y1 = (c['cho'][1]*H._nua_cao()+.84*c['K'])/H._nua_cao()/2+.5
+        da_thu.add('tren' if y1 > .83 else 'duoi' if y0 < .17 else 'giua')
+        assert not (tren and y1 > .83) and not (not tren and y0 < .17), (cho, cu, tren, y0, y1)
+assert 'tren' in da_thu and 'duoi' in da_thu, da_thu
 print('TỐT')

@@ -24,6 +24,10 @@ layout(location=3) in uint aM; layout(location=4) in uint aI; layout(location=5)
 layout(location=6) in vec4 aF; uniform float uSoLop;
 #endif
 uniform sampler2D uInst; uniform mat4 uVP; uniform vec3 uMat;
+#ifdef XUONG
+layout(location=7) in uvec4 aX; layout(location=8) in vec4 aW; uniform int uHX;      // da theo xương (nguon/da_xuong.py): 4 xương và trọng số mỗi đỉnh, ma trận 3x4 nằm ở hàng uHX của uInst
+mat3x4 xuongDa(){ mat3x4 m=mat3x4(0.); for(int k=0;k<4;k++){ int c=int(aX[k])*3; m+=aW[k]*mat3x4(texelFetch(uInst,ivec2(c,uHX),0),texelFetch(uInst,ivec2(c+1,uHX),0),texelFetch(uInst,ivec2(c+2,uHX),0)); } return m; }
+#endif
 #ifdef BD
 uniform sampler2D uBD; uniform int uSoBD; uniform vec2 uTS[8];      // (texel đầu, trọng số)
 void bienDang(inout vec3 p, inout vec3 n){
@@ -48,7 +52,11 @@ void main(){
 #ifdef BD
   bienDang(p,n);
 #endif
-  vL=aP; vC=vec4(mix(aC.rgb/12.92,pow((aC.rgb+.055)/1.055,vec3(2.4)),step(.04045,aC.rgb)),aC.a);
+  vL=aP;
+#if defined(XUONG) && defined(LONG)
+  vL*=2.2;      // nhân vật có xương cao chừng một mét rưỡi, sợi lông phải mảnh hơn thú trên xe cao ba mét
+#endif
+  vC=vec4(mix(aC.rgb/12.92,pow((aC.rgb+.055)/1.055,vec3(2.4)),step(.04045,aC.rgb)),aC.a);
   ivec2 o=ivec2(int(aI&255u)*4,int(aI>>8u)); vTinh=o.y<uHT?1.:0.;
   vec4 a=texelFetch(uInst,o,0),b=texelFetch(uInst,o+ivec2(1,0),0),c=texelFetch(uInst,o+ivec2(2,0),0); vT=texelFetch(uInst,o+ivec2(3,0),0);
   vec3 c0=vec3(a.x,b.x,c.x),c1=vec3(a.y,b.y,c.y),c2=vec3(a.z,b.z,c.z);
@@ -63,6 +71,12 @@ void main(){
   vec3 t=aF.yzw-n*dot(aF.yzw,n); t/=max(length(t),.2);
   p+=aF.x*1.1*(n*(.62*h-.22*h*h)+t*(.25*h+.6*h*h)); vT3=mat3(c0,c1,c2)*t;
       // đỉnh không lông (mép miệng, mép mắt) nằm yên trên da: kéo nó ra ngoài khung thì tam giác ở mép thành vệt dài
+#endif
+#ifdef XUONG
+  mat3x4 X=xuongDa(); p=vec4(p,1.)*X; n=vec4(n,0.)*X;
+#ifdef LONG
+  vT3=mat3(c0,c1,c2)*(vec4(t,0.)*X);
+#endif
 #endif
   vW=vec3(dot(a,vec4(p,1.)),dot(b,vec4(p,1.)),dot(c,vec4(p,1.)));
   vN=cross(c1,c2)*n.x+cross(c2,c0)*n.y+cross(c0,c1)*n.z; vN/=max(length(vN),1e-20); vM=aM;
@@ -80,6 +94,9 @@ const VS_BONG = DAU + '//DEFS\n' + VS_CHUNG + `
 void main(){ vec3 p=aP,n=aN.xyz;
 #ifdef BD
   bienDang(p,n);
+#endif
+#ifdef XUONG
+  p=vec4(p,1.)*xuongDa();
 #endif
   ivec2 o=ivec2(int(aI&255u)*4,int(aI>>8u)); vec4 q=vec4(p,1.);
   vec3 w=vec3(dot(texelFetch(uInst,o,0),q),dot(texelFetch(uInst,o+ivec2(1,0),0),q),dot(texelFetch(uInst,o+ivec2(2,0),0),q));
@@ -415,7 +432,7 @@ async function nap(url = '/', header = {}, co = null) {
         ra[q++] = k; }
       const tr = doan[doan.length - 1]; if (tr && tr.loai === l && (l !== 'anh' || VL[tr.vl].anh === VL[v].anh)) tr.so += q - d0; else doan.push({ loai: l, vl: v, dau: d0, so: q - d0 });
     }
-    const bd = m.bien_dang || [], rieng = !!(bd.length || coLong.has(li) || (m.dinh.uv != null && doan.some(d => d.loai === 'anh')));
+    const bd = m.bien_dang || [], rieng = !!(bd.length || m.xuong || coLong.has(li) || (m.dinh.uv != null && doan.some(d => d.loai === 'anh')));
     const kC = m.dinh.mau == null ? 0 : m.dinh.kenh_mau || 4, o = { m, n, kC, them, vlDinh, cs: ra.subarray(0, q), doan, rieng, d0: nd, c0: nc, bd }; nd += n + them.length; nc += q; return o;
   });
   const dv = new ArrayBuffer(Math.max(nd, 1) * 24), f32 = new Float32Array(dv), u32 = new Uint32Array(dv), u8 = new Uint8Array(dv), ib = new Uint32Array(Math.max(nc, 1));
@@ -432,7 +449,7 @@ async function nap(url = '/', header = {}, co = null) {
     if (o.rieng) ib.set(o.cs, o.c0); else for (let i = 0; i < o.cs.length; i++) ib[o.c0 + i] = o.cs[i] + o.d0;
     const tam = lo.map((a, k) => (a + hi[k]) / 2); let r2 = 0; for (let i = 0; i < n; i++) r2 = Math.max(r2, (P[i * 3] - tam[0]) ** 2 + (P[i * 3 + 1] - tam[1]) ** 2 + (P[i * 3 + 2] - tam[2]) ** 2);
     let bk = Math.sqrt(r2); o.bdT = {}; for (const b of o.bd) { o.bdT[b.ten] = tBD; bdDs.push([o, b, tBD]); tBD += tong * 2; }
-    if (o.bd.length) bk = bk * 1.08 + .05; if (coLong.has(li)) bk += .2; o.tam = tam; o.bk = n ? bk : 0; o.lo = lo; o.hi = hi; o.gam = hi[0] - lo[0] > 1.3 && hi[1] - lo[1] > 1.3;
+    if (o.bd.length) bk = bk * 1.08 + .05; if (coLong.has(li)) bk += .2; if (m.xuong) bk = Math.max(bk, m.ban_kinh); o.tam = tam; o.bk = n ? bk : 0; o.lo = lo; o.hi = hi; o.gam = hi[0] - lo[0] > 1.3 && hi[1] - lo[1] > 1.3;
     const kinh = o.doan.find(d => d.loai === 'kinh'); o.soBong = kinh ? kinh.dau : o.cs.length;  o.lod = m.luoi_xa != null && m.luoi_xa >= 0 && m.luoi_xa !== li ? m.luoi_xa : -1; o.xaTu = m.xa_tu || 0; o.P = P;
   });
   s.luoi = kq; s.bong_ = null;
@@ -448,7 +465,9 @@ async function nap(url = '/', header = {}, co = null) {
   s.vaoChung = vao(0); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, ib, gl.STATIC_DRAW);
   kq.forEach((o, li) => { o.vao = s.vaoChung; if (!o.rieng) return; o.vao = vao(o.d0 * 24); const m = o.m;
     if (m.dinh.uv != null) phuDem(5, 2, tt(o, 2, F(m.dinh.uv, o.n * 2)));
-    const l = coLong.get(li); if (l) { o.vaoLong = vao(o.d0 * 24); gl.vertexAttribDivisor(4, 0); gl.disableVertexAttribArray(4); const d = F(l.dai, o.n), h = l.huong != null ? F(l.huong, o.n * 3) : null, a = new Float32Array(o.n * 4);
+    if (m.xuong) o.bXuong = [m.xuong.chi_so, m.xuong.trong].map(off => { const g = new Uint8Array(B, off, o.n * 4), r = new Uint8Array((o.n + o.them.length) * 4), b = gl.createBuffer(); r.set(g); o.them.forEach(([i], j) => r.set(g.subarray(i * 4, i * 4 + 4), (o.n + j) * 4)); gl.bindBuffer(gl.ARRAY_BUFFER, b); gl.bufferData(gl.ARRAY_BUFFER, r, gl.STATIC_DRAW); tk.boNho += r.byteLength; return b; });
+    const datXuong = () => { if (!o.bXuong) return; gl.bindBuffer(gl.ARRAY_BUFFER, o.bXuong[0]); gl.enableVertexAttribArray(7); gl.vertexAttribIPointer(7, 4, gl.UNSIGNED_BYTE, 4, 0); gl.bindBuffer(gl.ARRAY_BUFFER, o.bXuong[1]); gl.enableVertexAttribArray(8); gl.vertexAttribPointer(8, 4, gl.UNSIGNED_BYTE, true, 4, 0); }; datXuong();
+    const l = coLong.get(li); if (l) { o.vaoLong = vao(o.d0 * 24); datXuong(); gl.vertexAttribDivisor(4, 0); gl.disableVertexAttribArray(4); const d = F(l.dai, o.n), h = l.huong != null ? F(l.huong, o.n * 3) : null, a = new Float32Array(o.n * 4);
       for (let i = 0; i < o.n; i++) { a[i * 4] = d[i]; if (h) { a[i * 4 + 1] = h[i * 3]; a[i * 4 + 2] = h[i * 3 + 1]; a[i * 4 + 3] = h[i * 3 + 2]; } else a[i * 4 + 2] = 1; } phuDem(6, 4, tt(o, 4, a));
       // bỏ sẵn các tam giác không có lông (miệng, quanh mắt) khỏi lượt vẽ lông
       const t = []; const dd = i => d[i < o.n ? i : o.them[i - o.n][0]]; for (let i = 0; i + 2 < o.cs.length; i += 3) if (dd(o.cs[i]) > .002 || dd(o.cs[i + 1]) > .002 || dd(o.cs[i + 2]) > .002) t.push(o.cs[i], o.cs[i + 1], o.cs[i + 2]);
@@ -460,7 +479,8 @@ async function nap(url = '/', header = {}, co = null) {
     tex2D(U.bd, gl.RGBA32F, 2048, h, gl.RGBA, gl.FLOAT, a); tk.boNho += a.byteLength; }
 
   // bản sao: ma trận 3x4 + màu bản + độ sáng trong một ảnh; vật động nằm ở các hàng cuối
-  const vat = (J.vat || []).filter(v => v.so > 0), dong = J.dong || [], nT = vat.reduce((a, v) => a + v.so, 0), hT = Math.ceil(nT / 256), hN = Math.ceil(dong.filter(d => d.nen).length / 256), hD = hN + Math.max(1, Math.ceil(dong.length / 256));      // hN: hàng của vật nền tự chuyển động, tô như vật tĩnh
+  const vat = (J.vat || []).filter(v => v.so > 0), dong = J.dong || [], nT = vat.reduce((a, v) => a + v.so, 0), hT = Math.ceil(nT / 256), hN = Math.ceil(dong.filter(d => d.nen).length / 256), coX = dong.filter(d => d.xuong), hX = hN + Math.max(1, Math.ceil(dong.length / 256)), hD = hX + coX.length;      // từ hàng hX: mỗi vật có xương một hàng ma trận
+  if (coX.some(d => d.xuong.so > 340)) throw new Loi('Nhân vật có quá nhiều xương.');      // hN: hàng của vật nền tự chuyển động, tô như vật tĩnh
   if (hT + hD > gl.getParameter(gl.MAX_TEXTURE_SIZE)) throw new Loi('Quá nhiều vật thể.');
   const it = new Float32Array(1024 * (hT + hD) * 4), ghi = (a, i, m, o, r, g, b, sg) => { const q = i * 16; for (let k = 0; k < 3; k++) { a[q + k * 4] = m[o + k]; a[q + k * 4 + 1] = m[o + 4 + k]; a[q + k * 4 + 2] = m[o + 8 + k]; a[q + k * 4 + 3] = m[o + 12 + k]; } a[q + 12] = r; a[q + 13] = g; a[q + 14] = b; a[q + 15] = sg; };
   const cau = (m, o, l) => { const [x, y, z] = l.tam, c = k => m[o + k] * x + m[o + 4 + k] * y + m[o + 8 + k] * z + m[o + 12 + k], d = k => Math.hypot(m[o + k], m[o + k + 1], m[o + k + 2]); return [c(0), c(1), c(2), l.bk * Math.max(d(0), d(4), d(8))]; };
@@ -469,7 +489,7 @@ async function nap(url = '/', header = {}, co = null) {
     for (let i = 0; i < v.so; i++, q++) { ghi(it, q, M, i * 16, C ? C[i * 4] : 1, C ? C[i * 4 + 1] : 1, C ? C[i * 4 + 2] : 1, sg); b.cau.set(cau(M, i * 16, l), i * 4); } return b; });
   s.hT = hT; s.hTinh = hT + hN; let iN = hT * 256, iD = s.hTinh * 256; s.itD = new Float32Array(1024 * hD * 4); s.hD = hD; s.ghi = ghi; s.cau = cau;
   s.dong = dong.map(d => ({ l: kq[d.luoi], i: d.nen ? iN++ : iD++, nen: d.nen, mau: d.mau, M: F(d.ma_tran, s.N * 16), an: d.an != null ? F(d.an, s.N) : null, sang: d.tham_so?.sang != null ? F(d.tham_so.sang, s.N) : null, bong: d.bong !== false,
-    bd: Object.entries(d.bien_dang || {}).filter(([t]) => t in kq[d.luoi].bdT).map(([t, o]) => [kq[d.luoi].bdT[t], F(o, s.N), t]), cau: null, ts: [] }));
+    bd: Object.entries(d.bien_dang || {}).filter(([t]) => t in kq[d.luoi].bdT).map(([t, o]) => [kq[d.luoi].bdT[t], F(o, s.N), t]), cau: null, ts: [], ...(d.xuong ? { hX: hT + hX + coX.indexOf(d), xuong: F(d.xuong.ma_tran, s.N * d.xuong.so * 12), soX: d.xuong.so } : {}) }));
   for (const d of s.dong) { d.x = []; for (let x = kq[d.l.lod]; x && d.bd.every(([, , t]) => t in x.bdT); x = kq[x.lod]) d.x.push(x); }     // các bậc lưới thưa dần
   s.long = long.map(l => ({ l: kq[l.luoi], d: s.dong[l.theo], lop: Math.min(24, Math.max(4, l.lop || 16)) })).filter(x => x.d);
   s.den = (J.den || []).map(d => ({ M: F(d.ma_tran, s.N * 16), manh: F(d.manh, s.N), mau: d.mau, goc: d.goc, mem: d.mem ?? .15 }));
@@ -488,8 +508,8 @@ async function nap(url = '/', header = {}, co = null) {
   await napAnh(s, VL, goc, header); khungDem(s);
 
   // bộ tô
-  for (const o of kq) { const bd = [...(o.bd.length ? ['BD'] : []), ...(o.gio ? ['GIO'] : [])]; for (const d of o.doan) { const anh = d.loai === 'anh' && o.m.dinh.uv != null; if (d.loai === 'anh' && !anh) d.loai = 'nen'; d.anh = anh ? VL[d.vl].anh : null; d.ct = layCT(s, d.loai, [...bd, ...(anh ? ['UV', 'ANH'] : [])]); }
-    o.ctBong = layCT(s, 'bong', o.bd.length ? ['BD'] : []); if (o.vaoLong) o.ctLong = layCT(s, 'long', ['LONG', ...bd]); }
+  for (const o of kq) { const bd = [...(o.bd.length ? ['BD'] : []), ...(o.gio ? ['GIO'] : []), ...(o.bXuong ? ['XUONG'] : [])]; for (const d of o.doan) { const anh = d.loai === 'anh' && o.m.dinh.uv != null; if (d.loai === 'anh' && !anh) d.loai = 'nen'; d.anh = anh ? VL[d.vl].anh : null; d.ct = layCT(s, d.loai, [...bd, ...(anh ? ['UV', 'ANH'] : [])]); }
+    o.ctBong = layCT(s, 'bong', bd.filter(k => k !== 'GIO')); if (o.vaoLong) o.ctLong = layCT(s, 'long', ['LONG', ...bd]); }
   const z = m => m.replace('UZ', '0.'); s.ctTroi = dungCT(VS_PHU.replace('UZ', '1.'), FS_TROI); s.ctAO = dungCT(z(VS_PHU), FS_AO); s.ctMo = dungCT(z(VS_PHU), FS_AO_MO); s.ctGhep = dungCT(z(VS_PHU), FS_GHEP);
   for (const c of [...s.ct.values(), s.ctTroi, s.ctAO, s.ctMo, s.ctGhep]) kiemCT(c);
   dungKhoi(s); for (const { p, u } of s.ct.values()) if (u.uKV !== undefined) { gl.useProgram(p); gl.uniform4fv(u.uKVg, s.kv.g); gl.uniform3fv(u.uKVz, s.kv.z); gl.uniform3fv(u.uTroiE, s.lut.troi); gl.uniform3fv(u.uDoi, s.lut.doi); }
@@ -575,14 +595,15 @@ function ve(i) {
   // mặt phẳng tầm nhìn: hướng vào trong, qua vị trí máy
   const cx = 1 / Math.hypot(1, tx), cy = 1 / Math.hypot(1, ty), mp = [[1, 0], [-1, 0], [0, 1], [0, -1]].map(([a, b]) => { const k = a ? cx : cy, t = a ? tx : ty; return [0, 1, 2].map(j => (R[j] * a + T[j] * b - B[j] * t) * k); });
   // vật động
-  let gx = GAN; for (const d of s.dong) { const o = i * 16, M = d.M; d.hien = !(d.an && d.an[i] > .5) && Math.abs(M[o + 15]) > 0; if (!d.hien) continue; d.cau = s.cau(M, o, d.l); if (!(d.cau[3] > 0)) { d.hien = false; continue; } s.ghi(s.itD, d.i - s.hT * 256, M, o, ...(d.mau || [1, 1, 1]), d.mau ? -1 : d.sang ? d.sang[i] : 1); d.ts = d.bd.filter(([, a]) => Math.abs(a[i]) > 1e-4).map(([t, a, ten]) => [t, a[i], ten]).sort((a, b) => Math.abs(b[1]) - Math.abs(a[1])).slice(0, 8); }
+  let gx = GAN; for (const d of s.dong) { const o = i * 16, M = d.M; d.hien = !(d.an && d.an[i] > .5) && Math.abs(M[o + 15]) > 0; if (!d.hien) continue; d.cau = s.cau(M, o, d.l); if (!(d.cau[3] > 0)) { d.hien = false; continue; } s.ghi(s.itD, d.i - s.hT * 256, M, o, ...(d.mau || [1, 1, 1]), d.mau ? -1 : d.sang ? d.sang[i] : 1); d.ts = d.bd.filter(([, a]) => Math.abs(a[i]) > 1e-4).map(([t, a, ten]) => [t, a[i], ten]).sort((a, b) => Math.abs(b[1]) - Math.abs(a[1])).slice(0, 8);
+    if (d.xuong) s.itD.set(d.xuong.subarray(i * d.soX * 12, (i + 1) * d.soX * 12), (d.hX - s.hT) * 4096); }
   gl.activeTexture(gl.TEXTURE0 + U.inst); gl.bindTexture(gl.TEXTURE_2D, s.tInst); gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, s.hT, 1024, s.hD, gl.RGBA, gl.FLOAT, s.itD);
 
   // lập danh sách vẽ cho mọi lượt, đẩy chỉ số bản sao lên một lần
   const cs = []; const pxK = s.h * .5 / ty;
   const gom = (nguon, loc, chon) => { const ds = []; for (const b of nguon) { const bac = []; let gan = 1e9; const c = b.cau; for (let k = 0, q = 0; k < b.so; k++, q += 4) { const r = loc(c[q], c[q + 1], c[q + 2], c[q + 3]); if (r < 0) continue; if (r < gan) gan = r; let l = b.l, j = 0; while (l.lod >= 0 && chon(r, c[q + 3], l)) { l = s.luoi[l.lod]; j++; } (bac[j] ??= { l, g: [] }).g.push(b.dau + k); }
     for (const x of bac) if (x) { ds.push({ l: x.l, o: cs.length, n: x.g.length, gan }); for (const v of x.g) cs.push(v); } } return ds; };
-  const gomDong = (loc, bong, chon) => { const ds = [], nh = new Map(); for (const d of s.dong) { if (!d.hien || (bong && !d.bong)) continue; const r = loc(...d.cau); if (r < 0) continue; let l = d.l; for (const x of d.x) { if (!chon(r, d.cau[3], l)) break; l = x; } if (d.ts.length) { ds.push({ l, o: cs.length, n: 1, gan: r, ts: l !== d.l ? d.ts.map(([, v, t]) => [l.bdT[t], v]) : d.ts }); cs.push(d.i); } else { let g = nh.get(l); if (!g) nh.set(l, g = { l, ds: [], gan: 1e9 }); g.ds.push(d.i); g.gan = Math.min(g.gan, r); } }
+  const gomDong = (loc, bong, chon) => { const ds = [], nh = new Map(); for (const d of s.dong) { if (!d.hien || (bong && !d.bong)) continue; const r = loc(...d.cau); if (r < 0) continue; let l = d.l; for (const x of d.x) { if (!chon(r, d.cau[3], l)) break; l = x; } if (d.ts.length || d.xuong) { ds.push({ l, hX: d.hX, o: cs.length, n: 1, gan: r, ts: l !== d.l ? d.ts.map(([, v, t]) => [l.bdT[t], v]) : d.ts }); cs.push(d.i); } else { let g = nh.get(l); if (!g) nh.set(l, g = { l, ds: [], gan: 1e9 }); g.ds.push(d.i); g.gan = Math.min(g.gan, r); } }
     for (const g of nh.values()) { ds.push({ l: g.l, o: cs.length, n: g.ds.length, gan: g.gan }); for (const v of g.ds) cs.push(v); } return ds; };
   const nhin = (a, b, c, r) => { a -= P[0]; b -= P[1]; c -= P[2]; for (const n of mp) if (a * n[0] + b * n[1] + c * n[2] < -r) return -1; if (a * B[0] + b * B[1] + c * B[2] > r) return -1; const d = Math.max(Math.hypot(a, b, c) - r, GAN); return r / d * pxK < (NHE ? 1.5 : .6) ? -1 : d; };
   // xa_tu tính cho 1080p, góc nhìn dọc khoảng 37 độ, tỉ lệ 1: đổi sang khung hình và cỡ bản sao hiện tại
@@ -602,9 +623,9 @@ function ve(i) {
 
   // lượt vẽ
   let lenh = 0, tg = 0, vaoNay = null, ctNay = null; s.dem = (s.dem || 0) + 1;
-  const dungVao = v => { if (v !== vaoNay) gl.bindVertexArray(vaoNay = v); }, datBD = (c, ts) => { if (c.u.uSoBD === undefined) return; gl.uniform1i(c.u.uSoBD, ts ? ts.length : 0); if (ts?.length) gl.uniform2fv(c.u.uTS, ts.flatMap(([t, v]) => [t, v])); };
+  const dungVao = v => { if (v !== vaoNay) gl.bindVertexArray(vaoNay = v); }, datBD = (c, ts, hX) => { if (hX && c.u.uHX !== undefined) gl.uniform1i(c.u.uHX, hX); if (c.u.uSoBD === undefined) return; gl.uniform1i(c.u.uSoBD, ts ? ts.length : 0); if (ts?.length) gl.uniform2fv(c.u.uTS, ts.flatMap(([t, v]) => [t, v])); };
   const veDoan = (d, dau, so) => { gl.vertexAttribIPointer(4, 1, gl.UNSIGNED_INT, 4, d.o * 4); gl.drawElementsInstanced(gl.TRIANGLES, so, gl.UNSIGNED_INT, (d.l.c0 + dau) * 4, d.n); lenh++; tg += so / 3 * d.n; };
-  const veBong = (ds, m, c) => { for (const d of ds) { if (!d.l.soBong) continue; const ct = d.l.ctBong; if (ct !== ctNay || ct.bong !== m) { gl.useProgram(ct.p); ctNay = ct; if (ct.bong !== m) { gl.uniformMatrix4fv(ct.u.uVP, false, m); gl.uniform3fv(ct.u.uMat, c); ct.bong = m; } } dungVao(d.l.vao); datBD(ct, d.ts); veDoan(d, 0, d.l.soBong); } };
+  const veBong = (ds, m, c) => { for (const d of ds) { if (!d.l.soBong) continue; const ct = d.l.ctBong; if (ct !== ctNay || ct.bong !== m) { gl.useProgram(ct.p); ctNay = ct; if (ct.bong !== m) { gl.uniformMatrix4fv(ct.u.uVP, false, m); gl.uniform3fv(ct.u.uMat, c); ct.bong = m; } } dungVao(d.l.vao); datBD(ct, d.ts, d.hX); veDoan(d, 0, d.l.soBong); } };
   gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LEQUAL); gl.depthMask(true); gl.disable(gl.CULL_FACE); gl.disable(gl.BLEND); gl.colorMask(true, true, true, true); gl.bindBuffer(gl.ARRAY_BUFFER, s.bInst);
   // gỡ các bản đồ sẽ ghi khỏi điểm lấy mẫu là không cần: bộ tô bóng không đọc chúng
   gl.viewport(0, 0, BONG, BONG); gl.enable(gl.POLYGON_OFFSET_FILL); gl.polygonOffset(1.5, 2);
@@ -618,15 +639,15 @@ function ve(i) {
   gl.bindFramebuffer(gl.FRAMEBUFFER, s.fMS); gl.viewport(0, 0, s.w, s.h); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT); const su = s.J.suong;
   const dat = c => { if (c === ctNay && c.dem === s.dem) return; gl.useProgram(c.p); ctNay = c; if (c.dem === s.dem) return; c.dem = s.dem; const u = c.u; gl.uniformMatrix4fv(u.uVP, false, VP); gl.uniform3fv(u.uMat, P); gl.uniform3fv(u.uNang, s.nang); gl.uniform3fv(u.uNangMau, s.nangMau);
     gl.uniform4fv(u.uBv, Bv); gl.uniform2fv(u.uBz, Bz); gl.uniform3fv(u.uLx, s.lx); gl.uniform3fv(u.uLy, s.ly); gl.uniform4f(u.uSuong, ...(su ? su.mau.slice(0, 3) : [0, 0, 0]), su ? su.toi_da ?? 1 : 0); gl.uniform2f(u.uSuongXa, su?.gan || 0, su?.xa || 1); gl.uniform1f(u.uGiay, ((s.J.khung_dau || 0) + (s.J.gio ? s.J.gio[i] : i)) / (s.J.fps || 24)); gl.uniform1i(u.uSoDen, soDen); if (soDen) gl.uniform4fv(u.uDen, den); gl.uniform1i(u.uHT, s.hTinh); gl.uniform1f(u.uCoMT, coMT); gl.uniform1i(u.uSoXe, xe.length / 12); if (xe.length) gl.uniform4fv(u.uXe, xe); };
-  for (const lop of ['nen', 'khac']) for (const d of chinh) for (const g of d.l.doan) { if (g.loai === 'kinh' || (g.loai === 'nen') !== (lop === 'nen')) continue; dat(g.ct); if (g.anh && s.anh[g.anh]) { gl.activeTexture(gl.TEXTURE0 + U.anh); gl.bindTexture(gl.TEXTURE_2D, s.anh[g.anh]); } dungVao(d.l.vao); datBD(g.ct, d.ts); datGio(g.ct, d.l.gio); veDoan(d, g.dau, g.so); }
+  for (const lop of ['nen', 'khac']) for (const d of chinh) for (const g of d.l.doan) { if (g.loai === 'kinh' || (g.loai === 'nen') !== (lop === 'nen')) continue; dat(g.ct); if (g.anh && s.anh[g.anh]) { gl.activeTexture(gl.TEXTURE0 + U.anh); gl.bindTexture(gl.TEXTURE_2D, s.anh[g.anh]); } dungVao(d.l.vao); datBD(g.ct, d.ts, d.hX); datGio(g.ct, d.l.gio); veDoan(d, g.dau, g.so); }
   // lông: các lớp vỏ, bớt lớp theo cỡ trên màn hình
   for (const f of s.long) { if (!f.d.hien) continue; const r = nhin(...f.d.cau); if (r < 0) continue; const px = f.d.cau[3] / Math.max(r, .5) * pxK, dl = f.l.daiLong * pxK / Math.max(r, .5), n = Math.round(Math.max(NHE ? 4 : 5, Math.min(NHE ? 5 : 32, dl / 2))), c = f.l.ctLong; if (px < 9 || !f.l.soLong) continue;
-    dat(c); dungVao(f.l.vaoLong); gl.vertexAttribI4ui(4, f.d.i, 0, 0, 0); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, f.l.ibLong); datBD(c, f.d.l === f.l ? f.d.ts : null); gl.uniform1f(c.u.uSoLop, n); gl.colorMask(true, true, true, false); if (s.msaa) gl.enable(gl.SAMPLE_ALPHA_TO_COVERAGE);
+    dat(c); dungVao(f.l.vaoLong); gl.vertexAttribI4ui(4, f.d.i, 0, 0, 0); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, f.l.ibLong); datBD(c, f.d.l === f.l ? f.d.ts : null, f.d.hX); gl.uniform1f(c.u.uSoLop, n); gl.colorMask(true, true, true, false); if (s.msaa) gl.enable(gl.SAMPLE_ALPHA_TO_COVERAGE);
     gl.drawElementsInstanced(gl.TRIANGLES, f.l.soLong, gl.UNSIGNED_INT, 0, n); lenh++; tg += f.l.soLong / 3 * n; gl.disable(gl.SAMPLE_ALPHA_TO_COVERAGE); gl.colorMask(true, true, true, true); }
   // trời ở sau cùng, chỉ tô chỗ trống
   { const c = s.ctTroi; gl.useProgram(c.p); ctNay = null; gl.uniform3fv(c.u.uR, R.map(v => v * tx)); gl.uniform3fv(c.u.uT, T.map(v => v * ty)); gl.uniform3fv(c.u.uS, B); gl.uniform4fv(c.u.uPhang, s.phang ?? [0, 0, 0, 0]); dungVao(s.vaoRong); gl.depthMask(false); gl.drawArrays(gl.TRIANGLES, 0, 3); lenh++; }
   gl.enable(gl.BLEND); gl.blendFuncSeparate(gl.ONE, gl.ONE_MINUS_SRC_ALPHA, gl.ZERO, gl.ONE);
-  for (let k = chinh.length - 1; k >= 0; k--) { const d = chinh[k]; for (const g of d.l.doan) if (g.loai === 'kinh') { dat(g.ct); dungVao(d.l.vao); gl.bindBuffer(gl.ARRAY_BUFFER, s.bInst); datBD(g.ct, d.ts); datGio(g.ct, d.l.gio); veDoan(d, g.dau, g.so); } }
+  for (let k = chinh.length - 1; k >= 0; k--) { const d = chinh[k]; for (const g of d.l.doan) if (g.loai === 'kinh') { dat(g.ct); dungVao(d.l.vao); gl.bindBuffer(gl.ARRAY_BUFFER, s.bInst); datBD(g.ct, d.ts, d.hX); datGio(g.ct, d.l.gio); veDoan(d, g.dau, g.so); } }
   gl.disable(gl.BLEND); gl.depthMask(true); gl.disable(gl.DEPTH_TEST); dungVao(s.vaoRong);
   // giải MSAA, tối khe, ghép
   gl.bindFramebuffer(gl.READ_FRAMEBUFFER, s.fMS); gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, s.fGiai); gl.blitFramebuffer(0, 0, s.w, s.h, 0, 0, s.w, s.h, gl.COLOR_BUFFER_BIT, gl.NEAREST); if (s.coAO || s.hu) gl.blitFramebuffer(0, 0, s.w, s.h, 0, 0, s.w, s.h, gl.DEPTH_BUFFER_BIT, gl.NEAREST);
@@ -667,11 +688,14 @@ class Ghep {
     this.ra = buf(w, h); this.buf = buf; this.vao = gl.createVertexArray(); }
   /** Báo app là trang còn sống khi lâu chưa có khung gửi đi, không thì máy chậm bị coi là treo. */
   async nhip() { if (performance.now() - this.luc > 2000) { await (await fetch('/nhip', { method: 'POST', headers: this.H })).arrayBuffer(); this.luc = performance.now(); } }
-  /** Hình của đoạn trước còn cần sau khi đã đổi đoạn: chép về bộ nhớ máy. Quá nhiều (4K) thì chép cỡ nhỏ hơn một chút. */
   async doan(d, tu, den) {
     if (this.dang === d) return; const p = this.p;
     await nap(p.doan[d] ? `/${p.doan[d]}/` : '/', this.H, { rong: p.rong, cao: p.cao }); this.dang = d; this.kiem = false; await this.nhip(); this.cu = this.cu2 = null;      // đổi đoạn thì mọi bộ đệm cấp sau lần nạp trước đã được trả
-    const can = []; for (let i = tu; i < den; i++) { const a = p.hinh[i][2]?.a; if (a && a[0] === d && p.hinh[i][0] !== d) can.push(a[1]); }
+    await this.chep(d, tu, den);
+  }
+  /** Hình của đoạn d còn cần sau khi đã đổi đoạn: chép về bộ nhớ máy. Quá nhiều (4K) thì chép cỡ nhỏ hơn một chút. */
+  async chep(d, tu, den) {
+    const p = this.p, can = []; for (let i = tu; i < den; i++) { const a = p.hinh[i][2]?.a; if (a && a[0] === d && p.hinh[i][0] !== d) can.push(a[1]); }
     if (!can.length) return;
     const k = Math.min(1, Math.sqrt(6e8 / (can.length * p.rong * p.cao * 4))), w = Math.max(2, Math.round(p.rong * k)), h = Math.max(2, Math.round(p.cao * k)), b = this.buf(w, h), dem = [];
     for (const f of can) { ve(f); gl.bindFramebuffer(gl.READ_FRAMEBUFFER, S.fRa); gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, b.f); gl.blitFramebuffer(0, 0, p.rong, p.cao, 0, 0, w, h, gl.COLOR_BUFFER_BIT, k < 1 ? gl.LINEAR : gl.NEAREST);
@@ -680,7 +704,7 @@ class Ghep {
   }
   async khung(i, tu, den) {
     const [d, f, e] = this.p.hinh[i], a = e?.a;
-    if (a && a[0] !== d && !this.cat.has(`${a[0]}/${a[1]}`)) { this.dang = null; await this.doan(a[0], tu, den); }      // xem thử vài khung rời, có khung giữa chỗ hòa hai đoạn: đoạn trước đang mở cũng phải nạp lại để chép hình
+    if (a && a[0] !== d && !this.cat.has(`${a[0]}/${a[1]}`)) { if (this.dang === a[0]) await this.chep(a[0], tu, den); else await this.doan(a[0], tu, den); }      // chỉ vẽ vài khung: khung này nằm giữa chỗ hòa hai đoạn, đoạn trước có khi đang mở sẵn
     await this.doan(d, tu, den); if (!e) { ve(f); return S.fRa; }
     let A = null; const { rong: w, cao: h } = this.p;
     if (a && a[0] === d) { ve(a[1]); this.cu ??= this.buf(w, h, gl.LINEAR); A = this.cu.t; gl.bindFramebuffer(gl.READ_FRAMEBUFFER, S.fRa); gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, this.cu.f); gl.blitFramebuffer(0, 0, w, h, 0, 0, w, h, gl.COLOR_BUFFER_BIT, gl.NEAREST); }
