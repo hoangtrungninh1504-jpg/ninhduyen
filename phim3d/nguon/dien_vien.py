@@ -594,9 +594,11 @@ class DienVien(NhanVat):
     def _vay_thu(s, R):
         """Váy của thú: tám nan nằm theo đùi nên ngồi, đá, nhảy, lộn đều không lật."""
         X = s.X
+        if s.ghep and s.t.r.get('doi_ao') and not getattr(s, '_nhac_ao', False):      # mỗi con chỉ nhắc một lần
+            s._nhac_ao = True; import vay_thu; canh_bao(vay_thu.loi_nhac(s.ten, *s.t.r['doi_ao']))
         if not (s.ghep and 'phu_vay_0' in X.ten): return
         import vay_thu
-        for k, M in vay_thu.xoay(s.t.r['khop'], R.G[:, X.so('hong')], {k: R.P[:, X.so(k)] for k in ('hang_T', 'hang_P', 'goi_T', 'goi_P')}).items(): R.dat(X.so(k), M)
+        for k, M in vay_thu.xoay(s.t.r['khop'], R.G[:, X.so('hong')], {k: R.P[:, X.so(k)] for k in ('hang_T', 'hang_P', 'goi_T', 'goi_P', 'co_chan_T', 'co_chan_P')}, s.t.r.get('do'), {b: R.G[:, X.so('co_chan_'+b)] for b in 'TP'}).items(): R.dat(X.so(k), M)
     def _dang_tai(s, ten, K, T): m = len(s.X.chuoi[ten]); d = K['tai']; k = 0 if ten[-1] == 'T' else 1; return np.stack([cnx(np.stack([-d[:, k]*30, 0*T, 0*T], 1)) for j in range(m)], 1)
     def _vui(s, T):
         q = np.zeros(len(T))
