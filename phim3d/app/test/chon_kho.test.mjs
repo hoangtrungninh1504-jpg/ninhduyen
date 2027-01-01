@@ -76,12 +76,25 @@ test('lấy cảnh mẫu rồi kể chuyện khác: món của cảnh mẫu đư
   const p = await trang(await moApp(CONG + 25)); await layMau(p); const ke = await p.inputValue('#loi-ke');
   await p.fill('#loi-ke', ke.replace('ổ bánh mì', 'cây kem')); await p.waitForTimeout(1600); assert.deepEqual((await baMon(p)).slice(0, 2), [['ho', 'ben_ut'], ['pho']]);
   await p.click('[data-chon=nv]'); await p.click('#to .chon:has(input[value=mau_gau_nau])'); await p.click('#to .to-chan .nut');
-  await p.fill('#loi-ke', 'Gấu nâu lái xe đua ra bãi cát xem mặt trời lặn'); await p.waitForFunction(() => /Bạn kể chuyện khác/.test(document.querySelector('#bao').textContent)); assert.match(await p.textContent('#bao'), /đã bỏ Hổ Vằn Lửa, Bến Út, .+ của cảnh mẫu/);
+  await p.fill('#loi-ke', 'Gấu nâu lái xe đua ra bãi cát xem mặt trời lặn'); await p.waitForFunction(() => /Bạn kể chuyện khác/.test(document.querySelector('#bao').textContent)); assert.match(await p.textContent('#bao'), /đã bỏ Hổ Vằn Lửa, Bến Út, .+ của cảnh mẫu và đặt lại phim dài 15 giây/);
   assert.deepEqual((await baMon(p)).slice(0, 2), [['mau_gau_nau'], []]); await p.click('#bao button:has-text("Giữ lại")'); assert.deepEqual((await baMon(p)).slice(0, 2), [['ho', 'ben_ut', 'mau_gau_nau'], ['pho']]);
   // gõ xong bấm Làm phim ngay: không kịp chờ vẫn phải bỏ
   await p.evaluate(async () => { const { dienForm } = await import('/js/lam_phim.js'); dienForm({ ke: '' }, { hoiTruoc: false }); }); await layMau(p);
   const [q] = await Promise.all([p.waitForRequest((r) => r.url().endsWith('/api/viec') && r.method() === 'POST'), p.evaluate(() => { const o = document.querySelector('#loi-ke'); o.value = 'Hổ rủ mèo đi câu cá bên suối'; o.dispatchEvent(new Event('input')); document.querySelector('#lam').click(); })]), d = q.postDataJSON();
   assert.deepEqual([d.nhan_vat, d.boi_canh], [[{ ten: 'ho' }], 'tu_chon'], 'hổ có trong lời kể mới nên ở lại'); assert.deepEqual(p.loi, []);
+});
+
+test('màn 1366x650: đã chọn món và có gợi ý thì nút Làm phim vẫn nằm trong màn, không đè lên gì', bo, async () => {
+  for (const s of [true, false]) {
+    san = s; const p = await trang(await moApp(CONG + (s ? 40 : 45))); if (!s) await p.waitForSelector('.chao'); await layMau(p); await p.fill('#loi-ke', 'Hổ Vằn Lửa đuổi theo Bến Út qua ba con phố chỉ để xin một ổ bánh mì, gấu đi xe buýt tới chia đôi ổ bánh cho cả hai bạn cùng ăn.');
+    for (const chao of [false, true]) {
+      if (chao) await p.evaluate(() => { if (!document.querySelector('.chao')) { const o = document.createElement('div'); o.className = 'chao vat'; document.querySelector('#man-ds').append(o); } });
+      await p.waitForSelector('#da-chon .goi'); await p.evaluate(() => scrollTo(0, 0)); await p.waitForTimeout(700); const k = await p.evaluate(() => { const o = (e) => e.getBoundingClientRect(), l = o(document.querySelector('#lam')), n = [...document.querySelectorAll('#chon-kho .nut')].map((e) => o(e).bottom), c = document.querySelector('.chao')?.lastElementChild; return { lam: l.bottom, tren: l.top, nut: Math.max(...n), chao: c ? o(c).bottom : 0, ke: o(document.querySelector('#ke')).top }; });
+      assert.ok(k.lam <= 650, `nút Làm phim ở ${k.lam}`); assert.ok(k.nut <= k.tren); assert.ok(k.chao <= k.ke, `ô kể đè lên khung hướng dẫn: ${k.chao} và ${k.ke}`);
+    }
+    assert.deepEqual(p.loi, []); await p.context().close();
+  }
+  san = true;
 });
 
 test('gửi phim xong thì phim sau không giữ ngầm nhân vật, bối cảnh, âm, đồ vật; mở lại app cũng không', bo, async () => {
@@ -93,4 +106,17 @@ test('gửi phim xong thì phim sau không giữ ngầm nhân vật, bối cản
 test('bản nháp của bản app cũ lấy từ cảnh mẫu rồi kể chuyện khác: nhận ra và bỏ khi sửa lời kể', bo, async () => {
   const u = await moApp(CONG + 35), p = await trang(u); await p.evaluate(() => { localStorage.setItem('ntv-nhap', JSON.stringify({ ke: 'Gấu lái xe ra biển', nv: [{ ten: 'ho', cuoi: null }, { ten: 'ben_ut', cuoi: null }], bc: ['pho'], dai: 12 })); });
   await p.goto(`${u}/?lai=1`); await p.waitForSelector('#da-chon .tu-mau'); assert.equal((await the(p)).length, 3, 'thấy rõ ba món đang chọn'); await p.fill('#loi-ke', 'Gấu lái xe ra biển chơi'); await p.waitForFunction(() => /Bạn kể chuyện khác/.test(document.querySelector('#bao').textContent)); assert.deepEqual((await baMon(p)).slice(0, 2), [[], []]);
+});
+
+test('độ dài do cảnh mẫu đặt: kể chuyện khác hay gửi phim xong thì về số cũ; người dùng đã tự đổi thì giữ', bo, async () => {
+  const p = await trang(await moApp(CONG + 50)), dai = () => p.evaluate(async () => (await import('/js/lam_phim.js')).S.dai), dat = (n) => p.evaluate(async (x) => { const m = await import('/js/lam_phim.js'); m.S.dai = x; m.luu(); }, n), ke = async (t) => { await p.fill('#loi-ke', t); await p.waitForTimeout(1500); };
+  await dat(40); await layMau(p); assert.equal(await dai(), 12); await p.click('#da-chon [aria-label="Bỏ Hổ Vằn Lửa"]'); await p.click('#da-chon [aria-label="Bỏ Bến Út"]'); await p.click('#da-chon .tron'); await ke('Cô giáo dắt cả lớp đi thăm vườn'); assert.equal(await dai(), 40, 'đã tự bỏ hết món vẫn trả độ dài'); assert.match(await p.textContent('#bao'), /đặt lại phim dài 40 giây/);
+  await layMau(p); await dat(60); await ke('Mèo con học bơi cùng vịt con'); assert.equal(await dai(), 60, 'người dùng tự đổi thì giữ');
+  await layMau(p); await p.click('.mau >> nth=2'); assert.equal(await dai(), 15); await Promise.all([p.waitForResponse((r) => r.url().endsWith('/api/viec') && r.request().method() === 'POST'), p.click('#lam')]); await p.waitForFunction(() => location.hash.startsWith('#dang-ve')); await p.waitForTimeout(600); assert.equal(await dai(), 60, 'lấy hai mẫu liền vẫn nhớ số của người dùng'); assert.deepEqual(p.loi, []);
+});
+
+test('tìm robot thì chỉ ra robot, không kéo theo quái vật cùng ngăn; tìm theo tên ngăn vẫn được', bo, async () => {
+  const p = await trang(await moApp(CONG + 55)); await p.click('[data-chon=nv]'); const tim = async (q) => { await p.fill('#to input[name=tim]', q); return p.$$eval('#to .chon:not([hidden])', (o) => o.map((x) => [x.querySelector('b').textContent, x.dataset.tim])); };
+  const r = await tim('robot'); assert.ok(r.length >= 5); for (const [ten, t] of r) assert.match(`${ten} ${t}`, /robot/i, ten); assert.ok(!r.some(([t]) => t === 'Bông Xù')); assert.ok((await tim('quái vật')).some(([t]) => t === 'Bông Xù')); assert.ok((await tim('khách vũ trụ')).length >= 5); assert.equal((await tim('zzzz')).length, 0); assert.ok((await tim('')).length > 200);
+  const k = await p.evaluate(async () => { const t = await import('/js/trang_thai.js'), d = t.monNgan('nhan_vat'), f = (q) => t.timMon(d, q).map((x) => x.ten); return [f('robot').includes('Bông Xù'), f('robot').length, f('khách vũ trụ').length, t.timMon(t.monNgan('dong_tac'), 'dau hong').length]; }); assert.equal(k[0], false); assert.ok(k[1] >= 5 && k[2] >= 5 && k[3] >= 1, k.join()); assert.deepEqual(p.loi, []);
 });

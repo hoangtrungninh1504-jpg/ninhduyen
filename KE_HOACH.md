@@ -56,12 +56,12 @@ Cập nhật 01/01/2027. Trạng thái: **Xong** (đã ở nhánh chính, đạt
 | Tương tác dua: tay không chạm hông | claude/ntv-cam-xuc | Đã gộp ở máy ghép cho bản sau, chờ kiểm | Xem hình trước, sau |
 | Ôm: vành mũ đầu bếp cấn đầu người kia | claude/ntv-cam-xuc | Đã gộp ở máy ghép cho bản sau, chờ kiểm | Xem hình trước, sau |
 | Soi lỗi độc lập | claude/ntv-soi-loi | Đã ghép tới f6e7d5e, còn Đang làm | |
-| LỖI NGƯỜI DÙNG: kể hổ, gấu, 3 xe mà phim bỏ gấu, chỉ một xe, lại báo "app chưa có" | claude/ntv-soi-loi | Đã ghép. Phim Claude thật đạt khi có chọn sẵn Hổ, Bến Út (bản cũ cùng lựa chọn: bỏ gấu, một xe); còn chờ lượt không chọn sẵn | du_nguoi.test.mjs; phim đúng lời kể đó đủ hổ, gấu, 3 xe, không thoại, cả khi chọn sẵn và không chọn |
-| Màu xe theo lời kể (mọi xe biết nói, xe mẫu, xe bánh lớn của thú) | claude/ntv-soi-loi | Xong, đã gộp, đã vẽ thử trên bản gộp | mau_xe.test.mjs, phim Claude thật "xe buýt xanh" |
+| LỖI NGƯỜI DÙNG: kể hổ, gấu, 3 xe mà phim bỏ gấu, chỉ một xe, lại báo "app chưa có" | claude/ntv-soi-loi | Đã ghép. Phim Claude thật đạt khi có chọn sẵn Hổ, Bến Út (bản cũ cùng lựa chọn: bỏ gấu, một xe); không chọn sẵn ai cũng đạt | du_nguoi.test.mjs; phim đúng lời kể đó đủ hổ, gấu, 3 xe, không thoại, cả khi chọn sẵn và không chọn |
+| Màu xe theo lời kể (mọi xe biết nói, xe mẫu, xe bánh lớn của thú) | claude/ntv-soi-loi | Xong, phiên GHÉP xác nhận đã gộp và vẽ thử đúng màu | mau_xe.test.mjs, phim Claude thật "xe buýt xanh" |
 | Nhắc phim đang dở ở trang chính; bấm Làm tiếp thì phim dở chạy trước phim chờ | claude/ntv-soi-loi | Xong, phiên GHÉP báo đã gộp | Bài kiểm, ảnh 1366x768 và màn hẹp |
 | Gõ không dấu nhận đồ vật trong kho, siết tên âm | claude/ntv-soi-loi | Xong, phiên GHÉP báo đã gộp | Tên từ hai tiếng, không trùng món khác; tên một tiếng vẫn phải có dấu |
 | Nút Dừng lúc Claude viết kịch bản Cover | claude/ntv-soi-loi | Xong, phiên GHÉP báo đã gộp | Dừng rồi viết lại với lựa chọn cũ và mới |
-| Soi hình độc lập 3b528eb: lên xuống xe, trẻ đi xe đạp, ba sừng, lộn nhào, ba con thú mặc váy | claude/ntv-soi-loi (hai agent con) | Soi xong 3b528eb, bcf187b, 12da53f. Còn chặn: váy tự chọn bị thủng; xuống cùng cửa đứng chồng nhau; đi xuyên xe khi khác bên cửa. Chờ quyết: Tê Đá ngồi lơ lửng (lỗi cũ). Chưa soi: vỉa hè, dốc rõ, khổ dọc | Ảnh từng mục, xếp loại |
+| Soi hình độc lập 3b528eb: lên xuống xe, trẻ đi xe đạp, ba sừng, lộn nhào, ba con thú mặc váy | claude/ntv-soi-loi (hai agent con) | Soi xong 3b528eb, bcf187b, 12da53f. Ba lỗi chặn đã được sửa ở e5cd172, đang soi lại. Chờ quyết: Tê Đá ngồi lơ lửng (lỗi cũ). Chưa soi: vỉa hè, dốc rõ, khổ dọc | Ảnh từng mục, xếp loại |
 | Phim 3 phút bằng Claude thật | claude/ntv-thu-app-that | Đang làm | Xem hết chỗ nối, tiếng |
 | Ngăn Động tác trong Kho tài nguyên | claude/ntv-cam-xuc | Xong | Xem thử, thêm, xóa, gọi được trong phim |
 | Xuất 2K, 4K phim nhiều chương | claude/ntv-con-vat | Đã đo, sửa bộ nhớ; đã gộp ở máy ghép cho bản sau, chờ kiểm | |
