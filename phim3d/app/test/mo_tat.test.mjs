@@ -7,6 +7,7 @@ import { chmodSync, copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSy
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { chayTiep, dungHinh } from './ci/tam_ngung.mjs';
 
 const T = path.dirname(fileURLToPath(import.meta.url)), APP = path.dirname(T), GOC = mkdtempSync(path.join(tmpdir(), 'ntv mở ')), WIN = process.platform === 'win32';
 const VO = WIN || process.env.NTV_THU_VO ? ['--import', pathToFileURL(path.join(T, 'ci', 'vo_mjs.mjs')).href] : [];
@@ -49,8 +50,8 @@ test('app đang mở ở cổng khác vẫn nhận ra, dù cổng đầu vừa t
 
 test('app chết ngang: lần mở sau dừng đúng tiến trình vẽ còn sót rồi làm tiếp được', async () => {
   const dat = GOC_CONG + 530, a = mo('sot', dat); await cho(() => dangChay(a), 'mở'); let cong = dangChay(a); /* cổng đặt có thể đang bị tiến trình khác giữ */ const { id } = await hoi(cong, '/api/viec', YC), F = path.join(GOC, 'sot', 'mt', 'dang_ve.json'), khung = () => { try { return readdirSync(path.join(GOC, 'sot', 'du_an', id, 'phim')).length; } catch { return 0; } };
-  await cho(() => khung() > 3, 'vẽ vài khung'); a.kill('SIGKILL'); await a.het;
-  if (WIN) {   // Windows tự tắt tiến trình con trực tiếp của app; tiến trình sót là loại tách riêng, nên tự tạo một cái
+  await cho(() => khung() > 3, 'vẽ vài khung'); const cu = JSON.parse(readFileSync(F, 'utf8')).ds[0].pid; a.kill('SIGKILL'); await a.het; await cho(() => !song(cu), 'tiến trình vẽ dừng theo app');
+  {   // Tiến trình sót chỉ còn khi người canh cũng bị dừng ngang (canh_con.test.mjs), nên ở đây tự tạo một cái
     const c = spawn(process.execPath, [path.join(T, 've_gia.mjs'), path.join(APP, 'chay_canh.py'), 'xuat', path.join(GOC, 'sot', 'du_an', id, 'canh.py'), '32', '18', '1', '20'], { stdio: 'ignore', detached: true }); con.push(c);
     writeFileSync(F, JSON.stringify({ ds: [{ pid: c.pid, ma: id }] }));
   }
@@ -65,9 +66,9 @@ test('app chết ngang: lần mở sau dừng đúng tiến trình vẽ còn só
   if (!WIN) { b.kill('SIGTERM'); await b.het; assert.equal(b.ma, 0); assert.ok(!existsSync(path.join(GOC, 'sot', 'mt', 'dang_mo.json'))); }
 });
 
-test('app đang mở mà bị đứng: báo rõ, không mở app thứ hai', { skip: WIN && 'Windows không có SIGSTOP' }, async () => {
-  const cong = GOC_CONG + 620, a = mo('dung', cong); await cho(() => dangChay(a), 'mở'); a.kill('SIGSTOP');
-  try { const b = mo('dung', cong, { NTV_CHO_APP: '3' }); await b.het; assert.equal(b.ma, 1, b.nk); assert.match(b.nk, /không trả lời[\s\S]*Đóng cửa sổ/); assert.ok(!dangChay(b)); } finally { a.kill('SIGCONT'); } a.kill(); await a.het;
+test('app đang mở mà bị đứng: báo rõ, không mở app thứ hai', async () => {
+  const cong = GOC_CONG + 620, a = mo('dung', cong); await cho(() => dangChay(a), 'mở'); dungHinh(a);
+  try { const b = mo('dung', cong, { NTV_CHO_APP: '3' }); await b.het; assert.equal(b.ma, 1, b.nk); assert.match(b.nk, /không trả lời[\s\S]*Đóng cửa sổ/); assert.ok(!dangChay(b)); } finally { chayTiep(a); } a.kill(); await a.het;
 });
 
 test('chương trình lạ giữ cổng rồi trả lời nhỏ giọt hoặc ngắt ngang: app vẫn mở ở cổng khác', async () => {

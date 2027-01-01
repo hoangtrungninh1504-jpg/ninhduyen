@@ -1,6 +1,6 @@
 // Trạng thái chung: danh sách phim, tình trạng máy, kho. Hỏi máy chủ theo nhịp rồi báo cho trang đang mở.
 import { LoiMang, api } from './api.js';
-import { bao, hoaDau, locTim, nho } from './chung.js';
+import { bao, hoaDau, lau, locTim, nho } from './chung.js';
 
 export const TT = { viec: [], moi_truong: null, dang_kiem: false, cai: { chay: false }, giong: null, mat: false, dang_xoa: null };
 export let KHO = null, TN = { mon: [], rac: [], gioi_han: {} };
@@ -133,6 +133,12 @@ export function thoiHoi() { thoi = true; clearTimeout(hen); }
 /** Gửi lệnh xong thì hỏi lại ngay để trang không đứng yên. Đang có lượt hỏi dở thì chờ nó, để chắc chắn thấy dữ liệu sau lệnh. */
 export async function lenh(f) { const r = await f(); while (dangHoi) await new Promise((x) => setTimeout(x, 20)); await capNhat(); return r; }
 
+/** Giờ từng chặng của một phim vừa làm, để người dùng thấy lâu ở đâu. Phim cũ chưa có số đo thì để trống. */
+export function tachGio(v) {
+  const c = v.chang; if (!c) return ''; const ds = [['Claude viết', c.viet], ['chờ xem thử', c.xem], ['dựng cảnh', c.dung], ['vẽ', c.ve], ['ghép tiếng, phụ đề', c.ghep]].filter(([, x]) => x > 0).map(([t, x]) => `${t} ${lau(x)}`);
+  return ds.length ? `Từng chặng: ${ds.join(', ')}.${c.dau ? ` Bản xem trước có sau ${lau(c.dau)}.` : ''}` : '';
+}
+
 /** Số giây cần để nói hết các câu thoại, cùng cách tính với giayNoi trong kho.mjs của máy chủ. */
 export const giayThoai = (ds) => ds.reduce((n, { loi, wav, cu }) => { const t = wav || cu ? [] : loi.split(/\s+/).filter(Boolean); return n + (t.length ? t.filter((x) => /[\p{L}\p{N}]/u.test(x)).length / 4.6 + t.filter((x) => /[,.!?…:;]$/.test(x)).length * .28 + .1 : 0); }, 0);
 
@@ -145,8 +151,9 @@ const NANG_PHUT = { nhap: 25, dep: 130, '2k': 220, '4k': 400 };
 /** Ước cả phim trước khi bấm: { giay (null khi máy chưa vẽ phim nào), viet, byte, chuong }. Phim dài giữ thêm một bản của từng chương để sau này sửa chương nào vẽ lại chương đó. */
 export function uocPhim(x) {
   const n = soChuong(x.dai), ve = uocVe(x), viet = uocViet() ?? 240, do_ = TT.viec.filter((v) => v.trang_thai === 'xong' && !v.ghep && v.chat_luong === x.chat_luong && v.dai >= 5 && TV.dung_luong[v.id] > 1e5).slice(0, 6).map((v) => TV.dung_luong[v.id] / v.dai / (v.chuong ? 2 : 1));
+  const cung = n > 1 ? Math.max(1, Math.min(TT.so_luong?.chon ?? 1, TT.so_luong?.may ?? 1, n / 3)) : 1; // chừng ba chương mới đổi nơi một lần, mà chương cùng nơi phải viết lần lượt
   const moi = do_.length ? do_.reduce((a, b) => a + b, 0) / do_.length : (NANG_PHUT[x.chat_luong] ?? 130) * 1e6 / 60;
-  return { chuong: n, viet: Math.round(viet * (n > 1 ? n + .5 : 1) / 60) * 60, giay: ve === null ? null : ve + viet * n + (n > 1 ? viet / 2 + x.dai * .15 : 0), byte: moi * x.dai * (n > 1 ? 2.1 : 1) };
+  return { chuong: n, viet: Math.round(viet * (n > 1 ? n / cung + .5 : 1) / 60) * 60, giay: ve === null ? null : ve + viet * n / cung + (n > 1 ? viet / 2 + x.dai * .15 : 0), byte: moi * x.dai * (n > 1 ? 2.1 : 1) };
 }
 
 /** Ước thời gian vẽ theo phim cùng kiểu máy vẽ đã làm trên máy này. */

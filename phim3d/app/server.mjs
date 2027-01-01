@@ -5,11 +5,13 @@ import { pipeline } from 'node:stream';
 import { createHash } from 'node:crypto';
 import { createReadStream, existsSync, readFileSync, statSync } from 'node:fs';
 import path from 'node:path';
-import { APP, PHIM3D, caiDat, datKieuVe, gioBuoc, kiemTra, mayNhanh, moCuaSoClaude } from './moi_truong.mjs';
+import { APP, LUONG, MOI_TRUONG, PHIM3D, caiDat, datKieuVe, datSoLuong, gioBuoc, kiemTra, mayNhanh, moCuaSoClaude, pythonMoiTruong, soLuong } from './moi_truong.mjs';
+import { luongTheoRam } from './phim_song.mjs';
 import { MAU } from './mau_san.mjs';
 import { AN, BOI_CANH, CHAT_LUONG, CHUYEN_CANH, DAI, HIEU_UNG, KIEU_QUAY, MODEL, NHIEU_BOI_CANH, NHIEU_NHAT, SaiYeuCau, THU, TI_LE, XE, amGoiTen, gioiHan } from './kho.mjs';
 import { layLogo, luuLogo, tepLogo, xoaLogo } from './hau_ky.mjs';
 import { HangDoi } from './viec.mjs';
+import { tepBanDau } from './ban_dau.mjs';
 import { laHetDia, nhacNho } from './ve_nhanh.mjs';
 import { BANG, TU_TAO, Xuong } from './tu_tao.mjs';
 import { KHO_AM, KhoAm, NANG_NHAT, docCongThucAm, docWav, kiemGiong } from './am_thanh.mjs';
@@ -18,6 +20,7 @@ import { TroApp, congDaDung, deHieu } from './tro_app.mjs';
 import { DemCuaSo, canhVang, dongCuaSo, moCuaSo } from './cua_so.mjs';
 import { chayThang } from './mo_app.mjs';
 import { dungConSot } from './con_sot.mjs';
+import { batCanh } from './canh_con.mjs';
 import { docPhienBan, tepHoTro } from './ho_tro.mjs';
 import { docDangMo, ghiDaNap, ghiDangMo, giuCho } from './mot_app.mjs';
 import { lamNong, taoNhuong } from './nap_dan.mjs';
@@ -115,7 +118,7 @@ export function taoServer({ hang = new HangDoi(), xuong = new Xuong(), am = new 
         }
         if (url === '/api/thu-vien') return json({ ...await thuVien.tongQuan(), phien_ban: hang.phienThuVien(), viec: hang.danhSach((v) => v.trang_thai === 'xong') });
         if (url === '/api/ho-tro') { const t = await tepHoTro({ hang, xuong, moiTruong: mt, cai: caiVao }); return gui(200, 'text/plain', t.than, { 'content-disposition': `attachment; filename="${t.ten}"` }); }
-        if (url === '/api/trang-thai') { if (!mt) kiem(); const nhe = /[?&]nhe=1\b/.test(req.url); return json({ viec: hang.danhSach(nhe ? (v) => v.trang_thai !== 'xong' : undefined), thu_vien: hang.phienThuVien(), trong_gb: trongGB(hang.goc), nhap_net: hang.nhapNet(), dang_ghep: Object.fromEntries(hang.tienGhep ?? []), dang_xoa: hang.tienXoa ?? null, cho_nang: KHOA.dsCho(), dang_chep: Object.fromEntries([...hang.dangChep ?? []].filter(([, x]) => !['ve', 'tra'].includes(x.khoa)).map(([k, x]) => [k, x.phan])), moi_truong: mt, dang_kiem: !!mtDang || dangThu > 0, cai: caiVao, giong }); }
+        if (url === '/api/trang-thai') { if (!mt) kiem(); const nhe = /[?&]nhe=1\b/.test(req.url); return json({ viec: hang.danhSach(nhe ? (v) => v.trang_thai !== 'xong' : undefined), thu_vien: hang.phienThuVien(), trong_gb: trongGB(hang.goc), nhap_net: hang.nhapNet(), dang_ghep: Object.fromEntries(hang.tienGhep ?? []), dang_xoa: hang.tienXoa ?? null, cho_nang: KHOA.dsCho(), so_luong: { chon: soLuong(), may: KHOA.chung ? luongTheoRam(KHOA.gb) : 1, gb: Math.round(KHOA.gb) }, dang_chep: Object.fromEntries([...hang.dangChep ?? []].filter(([, x]) => !['ve', 'tra'].includes(x.khoa)).map(([k, x]) => [k, x.phan])), moi_truong: mt, dang_kiem: !!mtDang || dangThu > 0, cai: caiVao, giong }); }
         if ((m = /^\/api\/viec\/([a-z0-9]{6,40})\/(kich-ban|phim|tai|bia|tai-bia|phan-canh|dan-y|srt)$/.exec(url))) {
           if (m[2] === 'phan-canh') return json(hang.phanCanh(m[1]));
           const v = hang.lay(m[1]);
@@ -129,6 +132,7 @@ export function taoServer({ hang = new HangDoi(), xuong = new Xuong(), am = new 
           return tep(hang.d(v.id, 'phim.mp4'), 'video/mp4', m[2] === 'tai' ? kem('mp4') : {});
         }
         if ((m = /^\/api\/viec\/([a-z0-9]{6,40})\/xem-nay$/.exec(url))) { const x = hang.xemNay(hang.lay(m[1]), true); return x ? gui(200, 'image/png', x.than) : json({ loi: 'Chưa có ảnh xem thử' }, 404); } // chỉ đúng tệp xem_dai.png của phim đang viết
+        if ((m = /^\/api\/viec\/([a-z0-9]{6,40})\/ban-dau$/.exec(url))) { const v = hang.lay(m[1]), f = ['claude', 'render'].includes(v.trang_thai) ? tepBanDau(hang, v) : null; return f ? tep(f, 'video/mp4') : json({ loi: 'Bản xem trước chưa vẽ xong. Chờ thêm một chút.' }, 404); } // chỉ đúng bản xem trước của phim đang làm
         if ((m = /^\/api\/viec\/([a-z0-9]{6,40})\/khung-nay$/.exec(url))) { const a = hang.anhNay; return a?.id !== hang.lay(m[1]).id ? json({ loi: 'Không tìm thấy' }, 404) : a.tep ? tep(a.tep, 'image/png') : gui(200, 'image/png', a.than); }
         if ((m = /^\/api\/viec\/([a-z0-9]{6,40})\/cu\/(\d\d)$/.exec(url))) { const f = hang.tepCu(m[1], m[2]); return tep(f, f.endsWith('jpg') ? 'image/jpeg' : 'image/png'); }
         return json({ loi: 'Không tìm thấy' }, 404);
@@ -194,6 +198,7 @@ export function taoServer({ hang = new HangDoi(), xuong = new Xuong(), am = new 
         if (!['nhanh', 'ky'].includes(d.kieu)) return json({ loi: 'Kiểu vẽ không hợp lệ' }, 400);
         await datKieuVe(d.kieu); if (mt) mt = { ...mt, kieu_ve: d.kieu }; dangThu++; Promise.resolve(mtDang).then(kiem).finally(() => { dangThu--; }); return json(null); // xem lại máy chạy sau, không bắt nút chờ
       }
+      if (url === '/api/so-luong') return await datSoLuong(d?.so) ? json(null) : json({ loi: `Chọn từ ${LUONG.it} đến ${LUONG.nhieu} chương.` }, 400);
       if ((m = /^\/api\/claude\/(cai|dang-nhap)$/.exec(url))) {
         try { await moClaude(m[1]); } catch (e) { return json({ loi: e.message }, 409); }
         return json(null, 202);
@@ -204,12 +209,13 @@ export function taoServer({ hang = new HangDoi(), xuong = new Xuong(), am = new 
         cai((t) => { caiVao.tien_do = gioBuoc(t, caiVao.tien_do); }, (t) => { srv.dangCai = t; }).catch((e) => { caiVao.loi = e.message; }).then(kiem).finally(() => { caiVao.chay = false; srv.dangCai = null; });
         return json(null, 202);
       }
-      if ((m = /^\/api\/viec\/([a-z0-9]{6,40})\/(huy|lam-lai|doi-ten|xoa|sua|ban-dep|ve|bia|hoan-thien)$/.exec(url))) {
+      if ((m = /^\/api\/viec\/([a-z0-9]{6,40})\/(huy|giu-ban-dau|lam-lai|doi-ten|xoa|sua|ban-dep|ve|bia|hoan-thien)$/.exec(url))) {
         const [, id, lam] = m;
         if (lam === 've') await hang.ve(id);
         if (lam === 'bia') await hang.datBia(id, d.giay);
         if (lam === 'hoan-thien') await hang.hoanThienLai(id, d);
         if (lam === 'huy') await hang.huy(id);
+        if (lam === 'giu-ban-dau') hang.giuBanDau(id);
         if (lam === 'lam-lai') hang.lamLai(id);
         if (lam === 'doi-ten') hang.doiTen(id, d.ten);
         if (lam === 'xoa') await hang.xoa(id);
@@ -298,6 +304,8 @@ if (chayThang(import.meta.url)) {
   const u = `http://127.0.0.1:${cong}`;
   if (ghiDangMo(cong)) console.error('Lần trước app bị tắt ngang.');
   const cuaSo = moCuaSo(u, async () => dem.so); // mở ngay: trang Đang mở app hiện trong lúc đọc kho, đọc xong thì tự vào app
+  // App chết kiểu nào thì claude, python, ffmpeg do app mở cũng dừng theo; lần trước còn sót thì dọn trước khi làm việc mới.
+  const sot = await batCanh({ thuMuc: MOI_TRUONG, python: () => { const p = pythonMoiTruong(); return /^python[\d.]*(\.exe)?$/i.test(path.basename(p)) && existsSync(p) ? p : null; } }); if (sot) console.error(`Đã dừng ${sot} tiến trình còn sót của lần mở trước.`);
   await dungConSot();
   // Đọc từng phần, giữa chừng vẫn trả lời được: kho rất lớn hay ổ rất chậm thì lần mở thứ hai vẫn biết app này còn sống.
   const nhuong = taoNhuong(); await lamNong([TU_TAO, KHO_AM, KHO_TN, path.join(KHO_TN, 'thung_rac'), KHO_COVER]);

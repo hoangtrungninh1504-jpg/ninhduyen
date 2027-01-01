@@ -144,10 +144,10 @@ test('đang chờ duyệt, sửa rồi hủy thì về lại bảng phân cảnh
   const r = await goi(`/api/viec/${id}/ban-dep`, { chat_luong: 'dep', ti_le: 'doc' }); assert.match(tenTai(viec(r.j.id)), / - 1080p doc\.mp4$/); await goi(`/api/viec/${r.j.id}/huy`, {});
 });
 
-test('trình duyệt ngắt giữa chừng thì tệp phim được đóng', { skip: !dung || process.platform !== 'linux' }, async () => {
+test('trình duyệt ngắt giữa chừng thì tệp phim được đóng', { skip: !dung && 'ffmpeg thiếu ass hoặc xfade' }, async () => {
   const id = [...srv.hang.ds.values()].find((v) => v.trang_thai === 'xong').id, f = srv.hang.d(id, 'phim.mp4'); writeFileSync(f, Buffer.alloc(30e6));
-  const { readlinkSync } = await import('node:fs'), mo = () => readdirSync('/proc/self/fd').filter((x) => { try { return readlinkSync(`/proc/self/fd/${x}`) === f; } catch { return false; } }).length;
-  for (let i = 0; i < 4; i++) { const a = new AbortController(), r = await fetch(`${goc}/api/viec/${id}/phim`, { signal: a.signal }); await r.body.getReader().read(); a.abort(); }
+  const { readlinkSync } = await import('node:fs'), { dangMo } = await import('./ci/tam_ngung.mjs'), mo = () => process.platform === 'win32' ? dangMo(f) : readdirSync('/proc/self/fd').filter((x) => { try { return readlinkSync(`/proc/self/fd/${x}`) === f; } catch { return false; } }).length;
+  for (let i = 0; i < 4; i++) { const a = new AbortController(), r = await fetch(`${goc}/api/viec/${id}/phim`, { signal: a.signal }); await r.body.getReader().read(); if (!i) assert.ok(mo(), 'đang gửi thì tệp phải đang mở'); a.abort(); }
   for (let i = 0; i < 40 && mo(); i++) await new Promise((r) => setTimeout(r, 50)); assert.equal(mo(), 0);
 });
 

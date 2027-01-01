@@ -31,6 +31,7 @@ Bạn viết **một tệp** `du_an/<mã việc>/canh.py`. App tự vẽ, tự g
 Đáng nhớ nhất: giây 4,5, Hổ giật nảy."""
 # CÚ 1 | 0-2.5 | toàn cảnh | từ cao hạ xuống | Hổ oai vệ đi giữa rừng
 # CÚ 2 | 2.5-6 | cận mặt | tiến vào | Hổ hô to rồi tự giật mình
+# ĐỦ: hổ = ho
 from phim import Phim
 
 def tao():
