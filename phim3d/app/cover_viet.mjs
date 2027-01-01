@@ -104,7 +104,7 @@ export function docPhanTich(x, { sl, loi, kho, da = null }) {
   const mv = (m) => bi.get(m) ?? vai.find((v) => v.cu === m)?.ma, mn = (m) => biNoi.get(m) ?? noi.find((v) => v.cu === m)?.ma, ds = new Map(mang(x.cu, 400).map(vat).map((c) => [Number(c.so), c]));
   if (!chu(x.tom_tat, 10) || ds.size < sl.cu.length / 2) throw new SaiYeuCau('Claude trả lời chưa đúng mẫu. Bấm Để Claude xem lại.');
   let nay = da?.nay ?? noi[0].ma;
-  const cu = sl.cu.map((c) => { const y = ds.get(c.so) ?? {}; nay = mn(y.noi) ?? nay; return { so: c.so, co: chon(y.co, CO, 'trung'), ...Object.fromEntries([['mat', 2], ['than', 12]].filter(([k, n]) => Number(y[k]) >= .03 && Number(y[k]) <= n).map(([k]) => [k, +Number(y[k]).toFixed(2)])), ...(['can', 'dac_ta'].includes(y.co) && ['tay', 'chan'].includes(y.phan) ? { phan: y.phan } : {}), huong: ['trai', 'phai', 'vao', 'ra'].includes(y.huong) ? y.huong : 'khong', may: chu(y.may, 120) || c.ten_may, ke: chu(y.ke, 240), vai: [...new Set(mang(y.vai, 4).map(mv).filter(Boolean))], noi: nay, chu: chu(y.chu, 80) }; });
+  const cu = sl.cu.map((c) => { const y = ds.get(c.so) ?? {}; nay = mn(y.noi) ?? nay; return { so: c.so, co: chon(y.co, CO, 'trung'), ...Object.fromEntries([['mat', 2], ['than', 12]].filter(([k, n]) => Number(y[k]) >= .03 && Number(y[k]) <= n).map(([k]) => [k, +Number(y[k]).toFixed(2)])), ...(['can', 'dac_ta'].includes(y.co) && ['tay', 'chan'].includes(y.phan) ? { phan: y.phan } : {}), huong: ['trai', 'phai', 'vao', 'ra'].includes(y.huong) ? y.huong : 'khong', may: chu(y.may, 120) || c.ten_may, ke: chu(y.ke, 240), vai: [...new Set(mang(y.vai, 8).map(mv).filter(Boolean))], noi: nay, chu: chu(y.chu, 80) }; });
   const la = mang(x.loi_ai, 2000);
   return { tom_tat: chu(x.tom_tat, 900), the_loai: chu(x.the_loai, 80), khong_khi: chu(x.khong_khi, 120), kich_ban: mang(x.kich_ban, 12).map(vat).map((k) => ({ tu: +Number(k.tu || 0).toFixed(1), den: +Number(k.den || 0).toFixed(1), y: chu(k.y, 300) })).filter((k) => k.y), cach_dung: chu(x.cach_dung, 700), vai: vai.map(({ cu: _, ...v }) => v), noi: noi.map(({ cu: _, ...v }) => v), cu, ten_goi: mang(x.ten_goi, 24).map(vat).map((t) => ({ vai: mv(t.vai), goi: chu(t.goi, 40) })).filter((t) => t.vai && [...t.goi].length > 1 && loi.some((l) => coTen(l.chu, t.goi))), loi_ai: loi.map((_, i) => mv(la[i]) ?? null), sua_loi: mang(x.sua_loi, 2000).map(vat).map((s) => { const tach = mang(s.tach, 4).map(vat).map((t) => ({ chu: chu(t.chu, 400), nguoi: mv(t.ai) ?? null })).filter((t) => t.chu); return { i: Number(s.so) - 1, chu: tach.length > 1 ? tach.map((t) => t.chu).join(' ') : chu(s.chu, 400), ...(tach.length > 1 ? { tach } : {}) }; }).filter((s) => loi[s.i] && s.chu && (s.tach || s.chu !== loi[s.i].chu) && s.chu.length < loi[s.i].chu.length * 2.5 + 12 && s.chu.length > loi[s.i].chu.length * .35) };
 }
@@ -119,6 +119,19 @@ export function doiTenGoi(s, cap) {
   return String(s).normalize('NFC').replace(new RegExp(`((?<![\\p{L}\\p{M}])${XUNG} )?(${ds.map((c) => mauTen(c.goi)).join('|')})`, 'giu'), (ca, xung, m) => { const t = ds.find((c) => c.goi.normalize('NFC').toLowerCase() === m.toLowerCase())?.ten; return t ? (xung && !co.test(t) ? xung : '') + t : ca; });
 }
 
+/** Khung khẩu hiệu hiện suốt nhiều cú: chỉ tính là chữ của cú đầu tiên có nó, nếu không phim mới in chữ to ở mọi cú. Claude đọc sót một hai cú ở giữa, hay lệch vài tiếng, vẫn là chữ đó. */
+export function boChuLap(cu) {
+  let truoc = '', cach = 0;
+  return cu.map((c) => { if (!c.chu) { cach++; return c; } const lap = truoc && cach <= 3 && (tach(c.chu).join(' ') === tach(truoc).join(' ') || giongLoi(c.chu, truoc) > .7); truoc = c.chu; cach = 0; return lap ? { ...c, chu: '' } : c; });
+}
+/** Cover cả kịch bản thì lời mới thay đúng từng câu của mẫu; câu thừa bỏ, để mẫu ít lời không thành phim nói suốt. */
+export function giuSoCau(loi, mau) {
+  const con = new Set(loi.keys()), giu = new Set(), cap = loi.flatMap((l, i) => mau.map((m, j) => ({ i, j, d: Math.abs(l.tu - m.tu) }))).filter((c) => c.d <= 2).sort((a, b) => a.d - b.d), da = new Set();
+  for (const c of cap) if (con.has(c.i) && !da.has(c.j)) { con.delete(c.i); da.add(c.j); giu.add(c.i); } return loi.filter((_, i) => giu.has(i));
+}
+/** Một cú có nhiều nhất 8 nhân vật, trong đó 4 đi xe: đúng sức máy dựng. */
+const gonNv = (ds) => { let xe = 0; return ds.filter((m) => laDV(m) || ++xe <= 4).slice(0, 8); };
+
 /* ── Bước 2: viết kịch bản và bảng dựng ── */
 /** Bỏ chọn hết hay chọn lẫn đều hiểu được: toàn bộ gồm cả ba phần kia. */
 export function docCheDo(d) {
@@ -129,7 +142,7 @@ export function docCheDo(d) {
 /** Khung của bảng dựng: khi giữ cách edit thì từng cú đúng giây với mẫu, Claude không được đổi. */
 export const giuEdit = (cd) => cd.has('cach_edit') || cd.has('kich_ban');
 
-export function nhacViet({ sl, loi, pt, cd, cua, vaiNv, noiBc, kho, tieng, yeu_cau, dai, them, tenNv, chep, phan = null }) {
+export function nhacViet({ sl, loi, pt, cd, cua, vaiNv, noiBc, kho, tieng, yeu_cau, dai, them, tenNv, chep, phan = null, dungCau = false }) {
   const co = giuEdit(cd), coDV = Object.keys(tenNv).some((m) => laDV(m)), coXe = Object.keys(tenNv).some((m) => !laDV(m)), khac = cua !== 'toi', T = TIENG[tieng] ?? tieng, giuY = cd.has('noi_dung') || cd.has('kich_ban');
   const cu = sl.cu.map((c, i) => { const p = pt.cu[i]; return `${c.so} | tu ${c.tu} den ${c.den} | ${p.co} | ${p.may} (đo: ${c.ten_may}) | hướng ${p.huong} | vai ${p.vai.map((v) => vaiNv[v]).filter(Boolean).join(', ') || 'không'} | nơi ${noiBc[p.noi]}${giuY ? ` | ${p.ke}` : ''}${p.chu ? ` | chữ trên hình: ${p.chu}` : ''}`; });
   return `Bạn là biên kịch kiêm người dựng phim hoạt hình 3D. ${phan ? `Một phim dài ${Math.round(phan.dai)} giây được viết lần lượt ${phan.n} phần theo một video mẫu dài. Lần này viết bảng dựng cho riêng phần ${phan.k}, dài đúng ${so3(dai)} giây; mọi giây dưới đây tính từ 0 của phần này.
@@ -139,7 +152,7 @@ Toàn bộ mẫu kể: ${chu(pt.tom_tat, 2500)}` : `Viết bảng dựng cho m�
 
 Người dùng chọn: ${[...cd].map((x) => CHE_DO[x]).join(', ')}.
 ${giuY ? `- Nội dung: giữ mạch chuyện và không khí của mẫu${khac ? ', nhưng tình tiết, lý do, câu chốt phải là của ta' : ''}.` : '- Nội dung: nghĩ một câu chuyện mới hoàn toàn cho các nhân vật này, không kể lại chuyện của mẫu.'}
-${cd.has('kich_ban') ? '- Kịch bản: giữ thứ tự các nhịp, ai nói lúc nào, câu dài ngắn ra sao.' : ''}
+${cd.has('kich_ban') ? `- Kịch bản: giữ thứ tự các nhịp, ai nói lúc nào, câu dài ngắn ra sao.${dungCau ? (loi.length ? ` Mẫu có ${loi.length} câu${phan ? ' ở phần này' : ''}: viết đúng ${loi.length} câu, mỗi câu thay cho một câu của mẫu, đúng vai, đúng giây bắt đầu, ngắn như câu đó (mẫu chỉ kêu một tiếng thì cũng chỉ một tiếng). Không thêm câu nào khác, chuyện kể bằng hành động.` : ` Mẫu không có lời${phan ? ' ở phần này' : ''}: để loi rỗng, kể bằng hành động.`) : ''}` : ''}
 ${co ? `- Cách edit: đúng ${sl.cu.length} cú của mẫu, đúng thứ tự, đúng cỡ cảnh và hướng. App giữ nguyên giây cắt của mẫu, bạn không cần ghi.` : `- Cách edit: tự chia từ ${Math.max(1, Math.round(dai / 3.2))} đến ${Math.max(2, Math.round(dai / 1.8))} cú, các cú nối liền nhau từ 0 đến ${dai}, mỗi cú ít nhất 1 giây. Ghi tu, den cho từng cú.`}
 ${cd.has('viet_them') || them ? `- Viết thêm: ${them ? `sau khi hết mẫu, viết tiếp ${them} giây nữa (từ giây ${so3(dai - them)} đến ${dai}), chia cú và ghi tu, den cho các cú thêm này.` : 'được thêm ý, thêm lời vào chỗ trống, không đổi tổng thời gian.'}` : ''}
 ${khac ? `- VIDEO NÀY CỦA NGƯỜI KHÁC. Viết lại mọi câu thoại bằng lời mới, không câu nào giống nguyên văn hay chỉ thay vài chữ. Không dùng tên, câu cửa miệng, bài hát, thương hiệu, logo hay chữ trên hình của mẫu.` : '- Video của chính người dùng hoặc đã được phép: câu thoại của mẫu giữ nguyên từng chữ khi cover kịch bản hoặc toàn bộ.'}
@@ -159,7 +172,7 @@ Bối cảnh: ${[...new Set(Object.values(noiBc))].map((m) => `${m} (${kho.boi_c
 ${coXe ? 'Thú ngồi trên xe và xe biết nói: chạy, phanh, nhảy dốc, đổi làn, đổi nét mặt, nói chuyện; không cầm nắm, không đi bộ, không chạy lùi.' : ''}${coDV ? ` Diễn viên có tay chân (${Object.keys(tenNv).filter((m) => laDV(m)).join(', ')}): đi, chạy, nhảy múa, hát, ngồi, vẫy, chỉ, ôm, bắt tay, cầm đồ nhỏ, đủ nét mặt; ở ngoài đường, vỉa hè, bãi cỏ, không vào trong nhà. Mẫu làm động tác gì thì tả lại đúng động tác đó.` : ''} Trong hình chỉ có nhân vật, bối cảnh, chữ lớn, biểu tượng trên đầu và hiệu ứng khói, bụi, tia lửa, pháo giấy: đừng đặt chuyện quanh một món đồ phải nhìn thấy, như lá cờ, chiếc bánh. Người trong mẫu làm việc gì mà xe không làm được thì đổi sang việc tương đương. Cú nào cũng phải thấy ít nhất một nhân vật: cú tả cảnh của mẫu thì cho nhân vật nhỏ trong khung, đang làm việc gì đó đúng chuyện.
 Kiểu máy quay (kieu): ${Object.entries(KIEU).map(([k, t]) => `${k}: ${t}`).join('; ')}
 hai_nguoi, qua_vai, lia_nhanh, doi_net cần hai nhân vật. Cú có người nói thì kiểu phải thấy mặt: day_vao, ngang_mat, cam_tay, gan_xe, nghieng, hai_nguoi.
-Lời thoại viết bằng ${T}, tối đa ${phan ? CAU_CHUONG : CAU_NHIEU} câu, câu ngắn vừa đủ thời gian của nó (${tieng === 'vi' ? 'khoảng 4 tiếng mỗi giây' : 'khoảng 2,5 từ mỗi giây'}), không ai nói chồng, câu cuối xong trước khi hết ${phan ? 'phần này' : 'phim'} 0,5 giây. ${KHONG_CHU_LON.has(tieng) ? `Chữ lớn trên hình (chu): để trống hết, app chưa vẽ được chữ ${T.replace('Tiếng ', '')}.` : `Chữ lớn trên hình (chu) cũng viết bằng ${T}.`} Mọi thứ khác viết tiếng Việt.${phan?.nhac?.length ? `\nNhạc nền chọn một mã: ${phan.nhac.map((n) => `${n.ma} (${n.ten})`).join(', ')}.${phan.nhacTruoc ? ` Phần trước dùng ${phan.nhacTruoc}: giữ nguyên, chỉ đổi khi không khí đổi hẳn.` : ''}` : ''}
+Lời thoại viết bằng ${T}, tối đa ${phan ? CAU_CHUONG : CAU_NHIEU} câu, câu ngắn vừa đủ thời gian của nó (${tieng === 'vi' ? 'khoảng 4 tiếng mỗi giây' : 'khoảng 2,5 từ mỗi giây'}), không ai nói chồng, câu cuối xong trước khi hết ${phan ? 'phần này' : 'phim'} 0,5 giây. ${KHONG_CHU_LON.has(tieng) ? `Chữ lớn trên hình (chu): để trống hết, app chưa vẽ được chữ ${T.replace('Tiếng ', '')}.` : `Chữ lớn trên hình (chu) cũng viết bằng ${T}, chỉ ghi ở cú mà mẫu có ghi chữ trên hình, không lặp lại chữ của cú trước.`} Mọi thứ khác viết tiếng Việt.${phan?.nhac?.length ? `\nNhạc nền chọn một mã: ${phan.nhac.map((n) => `${n.ma} (${n.ten})`).join(', ')}.${phan.nhacTruoc ? ` Phần trước dùng ${phan.nhacTruoc}: giữ nguyên, chỉ đổi khi không khí đổi hẳn.` : ''}` : ''}
 
 Chỉ trả lời đúng một khối JSON:
 {"ten":"tên phim ngắn","tom_tat":"2 đến 3 câu kể ${phan ? 'phần này' : 'phim mới'}",${phan && phan.k === 1 ? `"mach":"mạch cả phim, ${Math.min(12, phan.n)} đến ${Math.min(24, phan.n + 4)} câu, chia đều cho ${phan.n} phần",` : ''}${phan ? '"nhac":"mã nhạc nền của phần này",' : ''}"cu":[{"so":1,${co ? '' : '"tu":0,"den":2,'}"co":"${Object.keys(CO).join('|')}","kieu":"","nv":["mã"],"noi":"mã bối cảnh","huong":"trai|phai|vao|ra|khong","ke":"ai làm gì, nét mặt ra sao","chu":"chữ lớn trên hình nếu cần"}],"loi":[{"tu":0,"den":1,"ai":"mã nhân vật","chu":""}],"am":"nhạc và tiếng động: không khí, chỗ nào cần tiếng gì"}`;
@@ -180,7 +193,7 @@ export function docBanDung(x, { sl, co, dai, them = 0, nv, bc, noiCu }) {
   } else moc[moc.length - 1] = dai;
   let nay = noiCo.has(noiCu?.[0]) ? noiCu[0] : bc[0];
   const cu = tho.map((c, i) => {
-    const v = [...new Set(mang(c.nv, 4).filter((m) => ma.has(m)))]; if (typeof c.noi === 'string' && noiCo.has(c.noi)) nay = c.noi; let kieu = chon(c.kieu, KIEU, 'ngang_mat'); const n = v.length ? v : [nv[0]];
+    const v = gonNv([...new Set(mang(c.nv, 12).filter((m) => ma.has(m)))]); if (typeof c.noi === 'string' && noiCo.has(c.noi)) nay = c.noi; let kieu = chon(c.kieu, KIEU, 'ngang_mat'); const n = v.length ? v : [nv[0]];
     if (['hai_nguoi', 'qua_vai', 'lia_nhanh', 'doi_net'].includes(kieu) && n.length < 2) kieu = 'ngang_mat';
     return { so: i + 1, tu: moc[i], den: moc[i + 1], co: chon(c.co, CO, 'trung'), kieu, nv: n, noi: nay, huong: ['trai', 'phai', 'vao', 'ra'].includes(c.huong) ? c.huong : 'khong', ke: chu(c.ke, 600) || 'Nhân vật ở trong hình', chu: chu(c.chu, 40), vao: i ? chon(c.vao, VAO, co && i < mau.length ? chon(sl.cu[i].vao, VAO, 'cat') : 'cat') : 'cat', goc: Number.isInteger(c.goc) ? c.goc : c.goc === null ? null : co && i < mau.length ? sl.cu[i].goc ?? sl.cu[i].so ?? null : null };
   });
@@ -203,7 +216,7 @@ export function vaoKichBan(d, cu, { nv, bc }) {
   const dai = Math.max(2, Math.ceil(tong - .02)); moc.at(-1).den = dai;
   const tho = ds.map((c, i) => {
     const { tu, den } = moc[i]; /* người nói mới thêm vào cú thì phải thấy mặt */ const cao = c.co === 'Từ trên cao'; let truoc = tu;
-    const ai = [...new Set(mang(c.loi, 8).map(vat).filter((l) => l.ai !== l.ai_cu).map((l) => l.ai).filter((m) => ma.has(m)))], co = mang(c.nv, 4).filter((m) => ma.has(m));
+    const ai = [...new Set(mang(c.loi, 8).map(vat).filter((l) => l.ai !== l.ai_cu).map((l) => l.ai).filter((m) => ma.has(m)))], co = mang(c.nv, 8).filter((m) => ma.has(m));
     for (const l of mang(c.loi, 8).map(vat)) { const s = chu(l.chu, 390); if (!s) continue; const lech = Number.isFinite(l.lech) && l.lech >= 0 && tu + l.lech < den - .1 ? tu + l.lech : Math.min(den - .2, Math.max(tu + .15, truoc)), daiL = Number.isFinite(l.dai) && l.dai > .1 ? l.dai : Math.max(.6, tach(s).length / 4); loi.push({ tu: lech, den: lech + daiL, ai: l.ai, chu: s, ...(l.goc === true && l.chu_goc === l.chu ? { goc: true } : {}) }); truoc = lech + daiL + .3; }
     return { co: cao ? 'toan' : nguoc(CO, c.co) ?? 'trung', kieu: cao ? 'tren_cao' : nguoc(KIEU, c.may) ?? QUAY[c.may] ?? 'ngang_mat', nv: [...new Set([...co, ...ai])], noi: c.noi, huong: c.huong, ke: c.ta, chu: c.chu, vao: nguoc(VAO, c.vao) ?? 'cat', goc: c.goc };
   });
