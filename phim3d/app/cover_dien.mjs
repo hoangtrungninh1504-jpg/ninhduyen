@@ -59,3 +59,27 @@ export function dongTacPhan({ cu, doan, nguon, nguoi, loi = [], ten = (m) => m }
   }
   return { tep, them: dong.length ? `\nĐỘNG TÁC BẮT TỪ MẪU, tệp đã nằm cạnh canh.py. Ở các cú sau, diễn viên phải diễn đúng tệp này: gọi nv.lam như ghi, không gọi thêm di(), dien() hay động tác khác cho người đó trong cùng cú; đặt chỗ đứng, hướng quay và máy cho thấy trọn người. Báo lỗi tệp thì dùng động tác có sẵn gần giống nhất.\n${dong.map((d) => d.chu).join('\n')}` : '' };
 }
+
+/* ── Hướng người so với máy trong mẫu → góc đặt máy ── */
+const DO = 180 / Math.PI, tron360 = (g) => ((g + 540) % 360) - 180;
+/** Trung bình các góc (độ) và độ tụ 0..1: 1 là mọi khung cùng một hướng. */
+function gopGoc(ds) { const x = ds.reduce((a, g) => a + Math.cos(g / DO), 0) / ds.length, y = ds.reduce((a, g) => a + Math.sin(g / DO), 0) / ds.length; return { g: Math.atan2(y, x) * DO, tu: Math.hypot(x, y) }; }
+/** Hướng thân người so với máy, đo từ các khung động tác: 0 là nhìn thẳng vào máy, 90 là quay về bên phải hình, 180 là quay lưng. dau: chỉ đo lúc mới vào cú.
+ *  Trả về số độ, hoặc null khi không chắc: khớp mờ, nằm hay cúi gập, hông và vai quay hai phía, người xoay liên tục. */
+export function huongNguoi(k, dau = false) {
+  const do_ = (f, a, b) => { const p = f?.[a], q = f?.[b]; if (!(p?.[3] >= .5 && q?.[3] >= .5)) return null; const x = p[0] - q[0], y = p[1] - q[1], z = p[2] - q[2], ngang = Math.hypot(x, y); return ngang > .1 && Math.abs(z) < ngang ? Math.atan2(y, x) * DO : null; };
+  const hong = [], vai = []; for (const f of dau ? k.slice(0, 10) : k) { const h = do_(f, 23, 24), v = do_(f, 11, 12); if (h !== null && v !== null) { hong.push(h); vai.push(v); } }
+  if (hong.length < Math.max(4, (dau ? Math.min(10, k.length) : k.length) * .5)) return null;
+  const h = gopGoc(hong), v = gopGoc(vai); return h.tu > .9 && v.tu > .9 && Math.abs(tron360(h.g - v.g)) < 40 ? (dau ? h.g : gopGoc([h.g, v.g]).g) : null; // phim căn người theo hông ở khung đầu nên góc lúc vào cú phải tính theo hông
+}
+/** Gắn goc_may vào từng cú mà mẫu đo được chắc hướng người: góc đặt máy để phim thấy người ở đúng phía như mẫu. Không chắc thì không gắn, Claude tự chọn như trước.
+ *  nguoi như dongTacPhan, kể cả nhân vật không theo được động tác. Người diễn theo tệp thì đầu tệp luôn nhìn thẳng trước mặt nên lấy hướng lúc vào cú; không thì lấy hướng thân ở đầu cú. Cú hai người thì ghi thêm trai_phai: ai đứng bên trái, bên phải hình. */
+export function ganGocMay({ cu, nguon, nguoi, loi = [] }) {
+  for (const c of cu) {
+    delete c.goc_may; delete c.trai_phai; const cho = new Map(), t = nguon(c), ds = c.kieu === 'hai_nguoi' ? c.nv.slice(0, 2) : c.nv; if (t === null || !ds.length || ds.length > (c.kieu === 'hai_nguoi' ? 2 : 1)) continue;
+    const g = ds.map((m) => { for (const n of nguoi) { if (n.nv !== m || n.trong && !n.trong(t, t + c.den - c.tu)) continue; const d = n.doc(), x = d?.he_truc === 'app' && !d.guong && catTep(d, t, t + c.den - c.tu); if (!x || x.tre > 12) continue; const q = d.cu?.find?.((y) => y.tu < t + 1 && y.den > t); if (Number.isFinite(q?.ngang_hinh)) cho.set(m, q.ngang_hinh); const than = huongNguoi(x.khop.slice(0, 36)) /* chỉ đầu cú: máy chạy theo người thì hướng đo trôi dần */, thang = than !== null && Math.abs(than) < 15; if (!dienDuoc(m)) return thang ? 0 : than; const dau = huongNguoi(x.khop, true); return dau === null ? null : thang ? dau - than : dau; } return null; }); // thân lệch dưới 15 độ là sai số đo: coi như chính diện và bù lại
+    if (g.some((x) => x === null) || g.length === 2 && Math.abs(tron360(g[0] - g[1])) > 150) continue;
+    let goc = -gopGoc(g).g; goc = Math.abs(goc) < 8 ? 0 : Math.round(goc / 5) * 5; if (Math.abs(goc) > 60 && loi.some((l) => ds.includes(l.ai) && l.tu < c.den && l.den > c.tu)) continue; // đang nói lời mới thì phải thấy mặt
+    c.goc_may = goc; if (cho.size === 2 && Math.abs(cho.get(ds[0]) - cho.get(ds[1])) > .08) c.trai_phai = [...ds].sort((a, b) => cho.get(a) - cho.get(b));
+  }
+}
