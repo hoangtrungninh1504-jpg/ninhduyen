@@ -72,16 +72,24 @@ export const nho = {
 };
 
 /* ── Thông báo ── */
-let hBao, lanBao = 0; const BAO = $('#bao'); // giữ sẵn phần tử, vì hộp chứa nó có thể được dựng lại
+let hBao, lanBao = 0, lucBao = 0; const BAO = $('#bao'); // giữ sẵn phần tử, vì hộp chứa nó có thể được dựng lại
 export const docTo = (t) => { $('#doc').textContent = t; };
 /** Trả về số của thông báo; conBao(số) cho biết nó còn trên màn, để những lần xóa liền nhau dùng chung một Hoàn tác. */
 export const conBao = (n) => n === lanBao && BAO.isConnected && !BAO.hidden;
+/** Câu báo nằm ở đáy. Chỗ đó đang có nút hay ô nhập thì nhích lên tới chỗ trống gần nhất; kín cả màn thì ở đáy. */
+function datBao() {
+  BAO.style.cssText = ''; if (BAO.hidden || $('#ke')) return;
+  const { left, right } = BAO.getBoundingClientRect(), bottom = innerHeight - parseFloat(getComputedStyle(BAO).bottom), o = { left, right, bottom, top: bottom - BAO.offsetHeight }, de = (len) => { for (let y = o.top - len; y <= o.bottom - len; y += 10) for (let x = o.left; x <= o.right; x += 14) if (document.elementsFromPoint(x, y).some((e) => !BAO.contains(e) && e.closest('button,a,input,textarea,select,label,[tabindex="0"]'))) return true; return false; };
+  for (let len = 0; len < o.top - 70; len += 12) if (!de(len)) { if (len) BAO.style.bottom = `${innerHeight - o.bottom + len}px`; return; }
+}
+/** Sang trang khác: câu báo đã đọc thì cất. Câu vừa hiện (việc vừa bấm tự chuyển trang) và câu có Hoàn tác thì giữ. */
+export function sangTrang() { if (!BAO.hidden && Date.now() - lucBao > 1000 && !BAO.querySelector('button:not(.dong-bao)')) { clearTimeout(hBao); BAO.hidden = true; } else requestAnimationFrame(datBao); }
 export function bao(chu, { xau = false, nut: chuNut, lam } = {}) {
   const b = BAO; clearTimeout(hBao); b.hidden = true; b.className = xau ? 'xau' : '';
   const tat = () => { b.hidden = true; };
   b.replaceChildren(ic(xau ? 'canh_bao' : 'v'), el('span', {}, chu), ...(chuNut ? [el('button', { type: 'button', onclick: () => { tat(); lam(); } }, chuNut)] : []), el('button', { type: 'button', class: 'dong-bao', 'aria-label': 'Đóng thông báo', onclick: tat }, ic('dong')));
   const mo = $$('dialog[open]').at(-1); (mo ?? document.body).append(b); // nằm trong hộp đang mở thì mới bấm được
-  requestAnimationFrame(() => { b.hidden = false; }); docTo(chu); hBao = setTimeout(tat, xau || chuNut ? 9000 : 4000); return ++lanBao;
+  requestAnimationFrame(() => { b.hidden = false; datBao(); }); lucBao = Date.now(); docTo(chu); hBao = setTimeout(tat, xau || chuNut ? 9000 : 4000); return ++lanBao;
 }
 export const baoLoi = (e) => { if (e?.name !== 'AbortError') bao(e?.message ?? String(e), { xau: true }); };
 /** Chạy một việc, có lỗi thì báo. Khóa nút trong lúc chờ. */

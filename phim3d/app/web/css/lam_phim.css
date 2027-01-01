@@ -96,3 +96,6 @@
 .da-chon .tu-mau{font-size:12px;font-weight:500;color:var(--mo);border:1px solid var(--vien-dam);padding:0 5px;white-space:nowrap}
 /* màn thấp: đã chọn món hay có gợi ý thì nút Làm phim vẫn phải nằm trong màn */
 @media(min-width:1001px) and (max-height:720px){.ke{padding:12px 24px 14px}.ke textarea{height:57px;padding:1px 0;margin:0 0 6px}.da-chon{margin-bottom:6px}.chon-kho{padding:5px 0 8px}.chon-kho-ten{margin-bottom:4px}.chon-kho+.ke-duoi{padding-top:8px}.ke-duoi .nut.to{min-height:50px}.san:has(.chao)+.ke-khung:has(.da-chon:not([hidden])){margin-top:-92px}}
+/* nhân vật trang trí không đè lên chữ của khung hướng dẫn hay tên phim đang chiếu */
+.san:has(.chao)+.ke-khung .dien-vien img:nth-child(2):not(:last-child){display:none}
+@media(max-width:1180px){.dien-vien img:nth-child(2):not(:last-child),.san:has(.chao)+.ke-khung .dien-vien{display:none}}
