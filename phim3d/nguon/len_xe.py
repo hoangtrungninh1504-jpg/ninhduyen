@@ -20,6 +20,7 @@ VO_CUC = 1e6
 SOM = {'may_bay': 1.9, 'thuyen': 1.45, 'tau_hoa': 1.5}      # thành cao, có cánh: vọt lên trước rồi mới vào ghế, khỏi chui qua cánh, mạn thuyền, vách buồng lái
 CO_CHAN = .30      # co chân lúc nhảy qua thành xe, phần của cỡ người
 NHUONG = .8      # hai người cùng cửa: người sau nhảy khi người trước đã đi được chừng này quãng nhảy
+CHUI = dict(lung=45., dau=16., z=.20, y=.85, co=.22, giua=.22, canh_sat=.05, cuu_thuong=.18, quay=.42, tu=.0, den=1.)      # chui qua cửa xe có mui: gập lưng, cúi đầu, co gối, thu người lại; quay người sau khi đã lọt cửa
 HAI_BANH = ('xe_dap', 'xe_may')      # xe chỉnh được yên, ghi đông theo người lái (chinh_xe.py)
 TEN_CHO = {'lai': 'ghế lái', 'ben': 'ghế cạnh người lái', 'sau': 'ghế sau'}
 
@@ -445,6 +446,12 @@ def doan(s):
 def khoa(s): return tuple(r.khoa() for r in s.chuyen_xe)
 
 
+def chui(r, u):
+    """0..1: đang lách mình qua khung cửa xe có mui bao nhiêu, theo độ rời đất u. Người ngồi thấp thì chui vừa, khỏi co."""
+    if not r.c.get('tran') or not r.c.get('qua'): return np.zeros(len(u))
+    a, b = CHUI['tu'], CHUI['den']; return muot((u-a)/.25)*muot((b-u)/.28)*float(np.clip((r.ngoi()['ngoi']-.50)/.25, 0, 1))
+
+
 def khung(s, r, T): return (T >= (-9 if r.san else r.t0)) & (T <= r.t3)
 
 
@@ -456,15 +463,16 @@ def dat_cho(s, T, pos, h):
         if not len(i): continue
         D = r.duong(T, getattr(s, '_that', False)); N = r.ngoi(); wt, u = r.w(T[i]); W = D.W[i]; Rq = quanh(LEN, np.full(len(i), N['quay'])); ve = lambda p: nhan(W[:, :3, :3], np.broadcast_to(p, (len(i), 3)))+W[:, :3, 3]
         ghe = ve(N['goc']); G = W[:, :3, :3]@Rq; G = G/np.linalg.norm(G, axis=1, keepdims=True); hx = np.unwrap(np.arctan2(G[:, 1, 0], G[:, 0, 0])); P = ghe.copy(); H = hx.copy(); R = G.copy()
+        cu = chui(r, u); co_mui = cu.max() > 0
         for xuong in (False, True):      # lúc nhảy lên, lúc nhảy xuống
             m = (T[i] > r.t2) if xuong else (T[i] < r.t1) & (not r.san)
             if not m.any(): continue
             j = min(i[-1]+1, n-1) if xuong else max(i[0]-1, 0); dat = pos[j].copy(); hd = h[j]; q = r.c.get('qua')
-            if q is not None: q = ve(A(q, float)-A((0, 0, N['cao']+.42*N['ngoi'])))
+            if q is not None: q = ve(A(q, float)-A((0, 0, N['cao']+(CHUI.get(_kieu(r.xe), CHUI['giua']) if co_mui else .42)*N['ngoi'])))
             else: q = (ghe+dat)/2; q[:, 2] = np.maximum(ghe[:, 2], dat[2])+.30
-            c = 2*q-(ghe+dat)/2; k = u[m][:, None]; k = k*.72+muot(k)*.28; k = np.concatenate([k, k, 1-(1-k)**SOM.get(_kieu(r.xe), 1.)], 1); P[m] = ((1-k)**2*dat+2*k*(1-k)*c[m]+k*k*ghe[m]); kh = muot(np.clip((u[m]-.1)/.7, 0, 1)); hq = hd+np.remainder(hx[m]-hd+math.pi, 2*math.pi)-math.pi
+            c = 2*q-(ghe+dat)/2; k = u[m][:, None]; k = k*.72+muot(k)*.28; k = np.concatenate([k, k, 1-(1-k)**SOM.get(_kieu(r.xe), 1.)], 1); P[m] = ((1-k)**2*dat+2*k*(1-k)*c[m]+k*k*ghe[m]); kh = muot(np.clip((u[m]-.1-CHUI['quay']*co_mui)/(.7-CHUI['quay']*co_mui*.8), 0, 1)); hq = hd+np.remainder(hx[m]-hd+math.pi, 2*math.pi)-math.pi
             H[m] = hd+(hq-hd)*kh; nga = G[m]@np.swapaxes(quanh(LEN, hx[m]), 1, 2); nga = np.eye(3)+(nga-np.eye(3))*muot(u[m])[:, None, None]; nga = nga/np.linalg.norm(nga, axis=1, keepdims=True); R[m] = nga@quanh(LEN, H[m])
-        H = np.unwrap(H); H += 2*math.pi*round((h[max(i[0]-1, 0)]-H[0])/(2*math.pi)) if i[0] else 0; pos[i] = P; h[i] = H; s._nghieng[i] = R; uu = muot(u)[:, None]; bep = np.linalg.norm(W[:, :3, :3], axis=1); bep = bep[:, [1, 0, 2]] if abs(math.sin(N['quay'])) > .7 else bep; s._co_xe[i] = (1+(N['f']-1)*uu)*(1+(bep-1)*uu)      # xe bẹt, giãn lúc nhảy thì người co giãn theo
+        H = np.unwrap(H); H += 2*math.pi*round((h[max(i[0]-1, 0)]-H[0])/(2*math.pi)) if i[0] else 0; pos[i] = P; h[i] = H; s._nghieng[i] = R; uu = muot(u)[:, None]; bep = np.linalg.norm(W[:, :3, :3], axis=1); bep = bep[:, [1, 0, 2]] if abs(math.sin(N['quay'])) > .7 else bep; s._co_xe[i] = (1+(N['f']-1)*uu)*(1+(bep-1)*uu)*(1-CHUI['co']*(1+.6*float(np.clip((N['ngoi']-.90)/.10, 0, 1)))*cu[:, None])      # xe bẹt, giãn lúc nhảy thì người co giãn theo
         if i[-1]+1 < n: h[i[-1]+1:] += 2*math.pi*round((h[i[-1]]-h[i[-1]+1])/(2*math.pi))
         s._ha[i] = nhan(R, np.broadcast_to(N['dau'], (len(i), 3)))*wt[:, None]
 
@@ -498,6 +506,10 @@ def tron(s, T, K, M, tron_lop, nen, truot, can):
             elif k == 'lung': K[k] = K[k]*(1-.55*w)+w*(K2[k]+phu)
             elif k in ('gian', 'giu_dau', 'duoi', 'tai') or k[0] == '@' or q == 'canh': pass
             else: K[k] = K[k]*(1-w)+K2[k]*w
+        cu = chui(r, u)*khung(s, r, T)
+        if cu.max() > 0:
+            K['lung'] = K['lung']+np.stack([CHUI['lung']*cu, 0*cu, 0*cu], 1); K['dau'] = K['dau']+np.stack([CHUI['dau']*cu, 0*cu, 0*cu], 1)
+            for b in 'TP': q = K['chan_'+b]; K['chan_'+b] = np.stack([q[:, 0]*(1-.3*cu), q[:, 1]*(1-CHUI['y']*cu), q[:, 2]+CHUI['z']*cu], 1)
         if r.c.get('tran'):      # giơ tay, vẫy trong cabin thì không chọc thủng trần
             th = s._than_tt; cao = (r.c['tran']-N['z'])/(N['f']*s.co)-TT.day_hong(th)-(TT.cao_vai(th)-th.P['hong'][2])-1.1*th.dai_ban
             for b in 'TP': z = K['tay_'+b][:, 2]; K['tay_'+b] = np.stack([K['tay_'+b][:, 0], K['tay_'+b][:, 1], z-np.maximum(z-max(cao/th.dai_tay, -.2), 0)*wt], 1)
