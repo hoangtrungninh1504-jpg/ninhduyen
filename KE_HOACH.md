@@ -49,7 +49,11 @@ Cập nhật 01/01/2027. Trạng thái: **Xong** (đã ở nhánh chính, đạt
 | Soi lỗi độc lập | claude/ntv-soi-loi | Đang làm | |
 | Phim 3 phút bằng Claude thật | claude/ntv-thu-app-that | Đang làm | Xem hết chỗ nối, tiếng |
 
-| Ngăn Động tác trong Kho tài nguyên | claude/ntv-cam-xuc | Đang làm | Xem thử, thêm, xóa, gọi được trong phim |
+| Ngăn Động tác trong Kho tài nguyên | claude/ntv-cam-xuc | Chờ ghép (52ec906) | Xem thử, thêm, xóa, gọi được trong phim |
+| Hát khi tay cầm lồng đèn, muôi: đồ không được che mặt | claude/ntv-cam-xuc | Đang làm | Chỉ micro đưa lên miệng; bài kiểm, hình trước sau |
+| Tóc dài không văng ra trước, quấn cằm khi ngồi, cúi, nhảy | claude/ntv-cam-xuc | Đang làm | Kiểm mọi kiểu tóc dài; hình trước sau |
+| Tương tác dựa tường: tay chạm đúng chỗ | claude/ntv-cam-xuc | Đang làm | Bài kiểm đo chỗ chạm; hình trước sau |
+| Ôm: vành mũ rộng không cấn đầu người kia | claude/ntv-cam-xuc | Đang làm | Kiểm mọi mũ rộng vành; hình trước sau |
 | Xuất 2K, 4K phim nhiều chương | claude/ntv-con-vat | Đang làm | |
 | Nâng mức 100 câu thoại cho phim rất dài | claude/ntv-con-vat | Đang làm | |
 | Ô chờ ở màn Đang vẽ hiện đúng bối cảnh của phim | claude/ntv-con-vat | Đang làm | |
