@@ -1,4 +1,6 @@
 [
+  { "he": "linux", "tep": "canh_con.test.mjs", "bai": "claude xong thì thôi canh", "ly_do": "Kiểm phần gom theo số tiến trình của Windows; Linux dừng theo dấu" },
+  { "he": "windows", "tep": "canh_con.test.mjs", "bai": "người canh cũng bị dừng ngang", "ly_do": "Windows tự dừng cả nhóm khi người canh thoát nên không có gì sót để dọn" },
   { "tep": "con_vat.test.mjs", "bai": "mọi mẫu, mọi lựa chọn trong bảng", "ly_do": "Quét hết mất hàng giờ, chỉ chạy khi bật NTV_KIEM_HET" },
   { "tep": "cover_tieng.test.mjs", "bai": "chạy thật: hai người nói tiếng Việt trên nền nhạc", "ly_do": "Cần bộ nghe và giọng đọc tải riêng, hàng trăm MB" },
   { "tep": "cover_tieng.test.mjs", "bai": "tách giọng: không có tiếng nổ ở mép cuối", "ly_do": "Cần bộ nghe tải riêng" },

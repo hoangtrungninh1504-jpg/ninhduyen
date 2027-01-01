@@ -3,6 +3,7 @@ import { spawn, execFile } from 'node:child_process';
 import { readFileSync, renameSync } from 'node:fs';
 import path from 'node:path';
 import { StringDecoder } from 'node:string_decoder';
+import { canhCon, envCoDau } from './canh_con.mjs';
 
 const WIN = process.platform === 'win32';
 /** Công cụ của Windows gọi bằng đường dẫn đủ: không phụ thuộc PATH, không nhầm tệp trùng tên. */
@@ -28,7 +29,7 @@ export function chay(lenh, thamSo, { cwd, env, vao, dong, hanGiay, tamDung, tinH
   const duoi = [];
   const xong = new Promise((xongViec) => {
     try {
-      con = spawn(lenh, thamSo, { cwd, env, shell: false, windowsHide: true, detached: !WIN, stdio: ['pipe', 'pipe', 'pipe'] });
+      con = spawn(lenh, thamSo, { cwd, env: envCoDau(env), shell: false, windowsHide: true, detached: !WIN, stdio: ['pipe', 'pipe', 'pipe'] }); canhCon(con.pid);
     } catch (e) { return xongViec({ ma: -1, loi: e.message, duoi }); }
     const noi = (luong, ten) => {
       const giai = new StringDecoder('utf8');

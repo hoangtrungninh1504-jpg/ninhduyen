@@ -9,6 +9,7 @@ import { homedir, tmpdir, totalmem } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { chay, doiTen, heThong, hoi } from './tien_trinh.mjs';
+import { canhCon, envCoDau } from './canh_con.mjs';
 import { chacDan } from './khong_dung.mjs';
 import { pngNho } from './anh_nho.mjs';
 
@@ -252,7 +253,7 @@ export function thamSoFfmpeg({ rong, cao, tong, tieng = [], lat = false, maHoa, 
 }
 
 function moFfmpeg(ffmpeg, ts, cwd) {
-  const con = spawn(ffmpeg, ts, { cwd, shell: false, windowsHide: true, stdio: ['pipe', 'ignore', 'pipe'] });
+  const con = spawn(ffmpeg, ts, { cwd, env: envCoDau(), shell: false, windowsHide: true, stdio: ['pipe', 'ignore', 'pipe'] }); canhCon(con.pid);
   let duoi = '', chet = false; con.stderr.on('data', (b) => { duoi = (duoi + b).slice(-1500); }); con.stdin.on('error', () => {});
   const xong = new Promise((r) => { con.on('error', (e) => { chet = true; r({ ma: -1, duoi: e.message }); }); con.on('close', (ma) => { chet = true; r({ ma, duoi }); }); });
   return {

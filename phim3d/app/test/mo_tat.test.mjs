@@ -50,8 +50,8 @@ test('app đang mở ở cổng khác vẫn nhận ra, dù cổng đầu vừa t
 
 test('app chết ngang: lần mở sau dừng đúng tiến trình vẽ còn sót rồi làm tiếp được', async () => {
   const dat = GOC_CONG + 530, a = mo('sot', dat); await cho(() => dangChay(a), 'mở'); let cong = dangChay(a); /* cổng đặt có thể đang bị tiến trình khác giữ */ const { id } = await hoi(cong, '/api/viec', YC), F = path.join(GOC, 'sot', 'mt', 'dang_ve.json'), khung = () => { try { return readdirSync(path.join(GOC, 'sot', 'du_an', id, 'phim')).length; } catch { return 0; } };
-  await cho(() => khung() > 3, 'vẽ vài khung'); a.kill('SIGKILL'); await a.het;
-  if (WIN) {   // Windows tự tắt tiến trình con trực tiếp của app; tiến trình sót là loại tách riêng, nên tự tạo một cái
+  await cho(() => khung() > 3, 'vẽ vài khung'); const cu = JSON.parse(readFileSync(F, 'utf8')).ds[0].pid; a.kill('SIGKILL'); await a.het; await cho(() => !song(cu), 'tiến trình vẽ dừng theo app');
+  {   // Tiến trình sót chỉ còn khi người canh cũng bị dừng ngang (canh_con.test.mjs), nên ở đây tự tạo một cái
     const c = spawn(process.execPath, [path.join(T, 've_gia.mjs'), path.join(APP, 'chay_canh.py'), 'xuat', path.join(GOC, 'sot', 'du_an', id, 'canh.py'), '32', '18', '1', '20'], { stdio: 'ignore', detached: true }); con.push(c);
     writeFileSync(F, JSON.stringify({ ds: [{ pid: c.pid, ma: id }] }));
   }
