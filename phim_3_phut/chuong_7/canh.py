@@ -66,7 +66,7 @@ def bat_ngo(p):
 
     # 0 - 1.5: bóng tối, chỉ thấy mắt và đèn
     for k in range(36): p.hieu_ung(max(0, k/24-.001), 'loe_sang', to=.6, dai=.1, mau=(.004, .006, .03))
-    p.mau_sac(0, 'cang_thang', .01); bo.dat(0, sang=1); bo.dat(1.48, trong=.04, sang=.3); bo.cam_xuc(0, 'so', trong=.01); bo.dat(0, nhin_x=0, cuoi=-.2)
+    p.mau_sac(0, 'cang_thang', .01); bo.dat(0, sang=1); bo.dat(1.46, trong=.03, sang=.3); bo.cam_xuc(0, 'so', trong=.01); bo.dat(0, nhin_x=0, cuoi=-.2)
     bo.dat(.3, trong=.15, nhin_x=-.9); bo.dat(.75, trong=.15, nhin_x=.9); bo.dat(1.2, trong=.12, nhin_x=0); bo.chop(1.15)
     p.may_theo(bo, lech=(1.1, -3.2, 1.1), lech2=(.95, -2.8, 1.1), nhin=(0, 0, .85), tieu_cu=33, tu=0, den=1.5)
 
