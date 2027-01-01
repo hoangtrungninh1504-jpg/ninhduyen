@@ -21,6 +21,7 @@ LE = 24              # mỗi cú tính dư ngần này khung ở hai đầu, đ�
 # cỡ cảnh: (phần nhân vật phải nằm trọn, chiếm tối đa bao nhiêu phần bề cao, bề rộng khung, khẩu độ)
 CO = {'dai_canh': ('than', .30, .40, 11.), 'toan': ('than', .68, .74, 5.6), 'trung': ('tren', .84, .80, 3.5), 'can': ('mat', .74, .72, 2.4), 'dac_ta': ('nhin', .62, .82, 1.8)}
 BAC = list(CO)
+CACH = dict(can=1.32, trung=1.35, toan=1.35, dai_canh=1.5)      # đầu ở cỡ gần hơn kế bên phải to hơn cỡ này ít nhất ngần ấy lần, loại nhân vật nào cũng vậy
 # kiểu: góc đầu, góc cuối, độ nâng đầu, cuối (độ), cỡ đầu, cỡ cuối, tiêu cự, thêm
 QUANH = {
     'ngang_mat':  (30, 23, 3, 3, 'trung', 'trung', 42, {}),
@@ -294,17 +295,32 @@ class Cu:
         return ra
 
     # ── đường máy theo công thức
-    def _nguon(s, co, tc, h, them=1.):
+    def _nguon(s, co, tc, h, them=1., tho=False):
         """Tâm ngắm và khoảng cách để cỡ cảnh co vừa khung khi nhìn từ hướng h."""
-        ten, sh, sw, mo = CO[co]; ca = s.ca if s.kieu in CA_HAI and co not in GAN else None; hai = s.kieu in DOI and s.toi or ca
+        ten, sh, sw, mo = CO[co]; ca = s.ca if s.kieu in CA_HAI and co not in GAN and not tho else None; hai = not tho and s.kieu in DOI and s.toi or ca      # tho: chỉ tính riêng nhân vật, chưa xét thứ tự cỡ
         X = np.concatenate(s._hai('than' if co not in GAN else 'tren', ca), 1) if hai else getattr(s._than(s.nv), ten)[None]
         if hai: sh, sw = (.76 if co == 'toan' else .34, .92) if ca else (min(sh, .6), .84)
         if ti_le() < 1: sw = min(.9, sw*1.15); sh *= .8
         A = (X.min(1)+X.max(1))/2; r = X-A[:, None]; R, U = truc(-h); th, tv = tan_khung(tc); th, tv = np.broadcast_to(th, len(h))[:, None], np.broadcast_to(tv, len(h))[:, None]
         t = lambda v: np.einsum('nmk,nk->nm', np.broadcast_to(r, (len(h), *r.shape[1:])), v); sau = t(h)
         d = np.maximum(np.abs(t(R))/(sw*them*th), np.abs(t(U))/(sh*them*tv))+sau; d = d.max(1)
+        if not hai and not tho: d = d*s._bac(co, tc, h)
         if co == 'dai_canh': d = np.maximum(d, 2.8/(2*sh*tv[:, 0]))      # xe bọ tí hon cũng phải thấy được phố xá quanh nó
         return np.broadcast_to(A, (len(h), 3)), d, mo, X
+
+    def _bac(s, co, tc, h):
+        """Lùi ra hay lại gần thêm mấy lần để thứ tự cỡ cảnh luôn đúng. Con đầu to thì 'nửa người' cũng chỉ là cái đầu, con cá thì cả thân cũng là cái đầu:
+        tính mỗi cỡ một mình sẽ ra trung to hơn cận. Mốc là cận; đặc tả to hơn cận nhưng hai mắt vẫn vừa bề ngang hình."""
+        h = h[len(h)//2:len(h)//2+1]; tc = np.broadcast_to(tc, (1,)).astype(float); T = s._than(s.nv); th, tv = tan_khung(tc); R, U = truc(-h)
+        def do(X, A, x, truc_, t): r = X[None]-(A+h*x); z = np.maximum(-np.einsum('nmk,nk->nm', r, h), .05); y = np.einsum('nmk,nk->nm', r, truc_)/z; return float((y.max()-y.min())/2/t[0])
+        tho = {c: s._nguon(c, tc, h, tho=True)[:2] for c in BAC}; to = {c: do(T.mat, A, x[0], U, tv) for c, (A, x) in tho.items()}
+        A, x = tho['dac_ta']; tran = to['dac_ta']*max(1., .93/max(do(T.nhin, A, x[0], R, th), do(T.nhin, A, x[0], U, tv), 1e-3)); moi = dict(to)      # to nhất mà hai mắt, miệng còn trong hình
+        moi['dac_ta'] = min(max(to['dac_ta'], to['can']*1.25), tran); truoc = 'dac_ta'
+        for c in ('can', 'trung', 'toan', 'dai_canh'): moi[c] = min(to[c], moi[truoc]/CACH[c]); truoc = c
+        if abs(moi[co]/to[co]-1) < .005: return 1.
+        A, x = tho[co]; a, b = x[0]*.2, x[0]*8      # dò khoảng cách: máy sát thì độ to không tỉ lệ đơn giản với khoảng cách
+        for _ in range(30): g = (a*b)**.5; a, b = (g, b) if do(T.mat, A, g, U, tv) > moi[co] else (a, g)
+        return (a*b)**.5/x[0]
 
     def _quanh(s, m):
         g0, g1, e0, e1, c0, c1, tc, th = QUANH[s.kieu]; n = len(s.F); k = da_ham(s.u, .12 if s.cuoi else .30); M = s.manh; dg = s.dai_giay; to1 = 1.10

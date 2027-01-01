@@ -110,3 +110,5 @@ Kiểm: `app/test/cover_may.test.mjs`.
 Cỡ nhân vật lệch so với mẫu, trung bình mỗi cú: mẫu 1 từ 12% xuống 8%, mẫu 2 từ 13% xuống 4%, mẫu 3 từ 17% xuống 9%, mẫu 5 từ 33% xuống 9%. Mẫu 4 trước lệch 57%; sau thì chưa đo được vì phim chia nhiều đoạn, lệnh máy trong cảnh ghi lệch khoảng 10%.
 
 Mỗi lượt Claude viết một khác nên điểm xê dịch vài điểm: mẫu 2 chạy lại lần nữa được 91. Thước chấm còn nhảy bậc ở cú máy đi rất nhẹ (dưới khoảng 3% bề ngang hình): lệch một chút cũng mất nửa điểm của cú đó; cố ý chưa sửa.
+
+**Thứ tự cỡ cảnh.** Đại cảnh, toàn, trung, cận, đặc tả luôn gần dần, loại nhân vật nào cũng vậy: `Cu._bac` trong `may_quay.py` lùi máy ở cỡ rộng hơn nếu đầu nhân vật to hơn mức cho phép. Trước đó thú đầu to, cá, xe hay bị ngược, ví dụ Tê cỡ trung to hơn cỡ cận. Khung dọc thì cận và trung rộng hơn trước thấy rõ, vì đặc tả đã sát hai mép hình. Phim đã vẽ không tự đổi; phim cũ vẽ lại thì vài cú đổi cỡ. Kiểm: `app/test/co_canh.test.mjs`, 27 nhân vật, khung ngang và dọc, mỗi bậc đầu to hơn ít nhất 1,12 lần.
