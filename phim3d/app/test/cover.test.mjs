@@ -200,7 +200,7 @@ test('video của người khác: hỏi trước rồi mới mổ, lời chép b
 test('video của mình: giữ nguyên lời, dùng tiếng gốc; đổi thành của người khác giữa chừng thì không lọt lời gốc', can, async () => {
   const { ma } = (await nap(VIDEO())).j; let x = await lenh(ma, 'cua-toi', { cua_toi: true }); await lenh(ma, 'loi', { loi: LOI.map((l, i) => ({ ...l, nguoi: `n${i + 1}` })) }); const chon = { chon: ['kich_ban'], vai: { n1: 'te', n2: 'gio' }, tieng_goc: true, nhac_goc: true };
   x = await lenh(ma, 'viet', chon); assert.deepEqual(x.kich_ban_ct.cu.flatMap((c) => c.loi).map((l) => [l.chu, l.ai]), [[LOI[0].chu, 'te'], [LOI[1].chu, 'gio']]); assert.deepEqual([x.co_giong, x.lua_chon.tieng_goc, x.lua_chon.nhac_goc], [true, true, false], 'chưa tách được nhạc thì không hứa dùng nhạc');
-  await lenh(ma, 'loi', { loi: [{ ...LOI[1], nguoi: 'n2' }] }); x = await lenh(ma, 'viet', chon); assert.deepEqual(x.kich_ban_ct.cu.flatMap((c) => c.loi).map((l) => l.ai), ['gio'], 'bớt câu thì vai không bị lệch'); const b = GUI(x); b.tieu_de = 'Tên mới'; await lenh(ma, 'kich-ban', b); const r = await goi(`/api/cover/${ma}/ve`, {}); assert.equal(r.ma, 201, JSON.stringify(r.j)); const v = srv.hang.lay(r.j.id); assert.deepEqual([v.loi_thoai[0].tep, v.tieu_de], ['giong_1.wav', 'Tên mới']); assert.ok(existsSync(srv.hang.d(v.id, 'giong_1.wav')));
+  await lenh(ma, 'loi', { loi: [{ ...LOI[1], nguoi: 'n2' }] }); x = await lenh(ma, 'viet', chon); assert.deepEqual(x.kich_ban_ct.cu.flatMap((c) => c.loi).map((l) => l.ai), ['gio'], 'bớt câu thì vai không bị lệch'); const b = GUI(x); b.tieu_de = 'Tên mới'; await lenh(ma, 'kich-ban', b); let tha; const dt = srv.cover.xep(ma, 'dong_tac', () => new Promise((q) => { tha = q; })), hen = goi(`/api/cover/${ma}/ve`, {}); await new Promise((q) => setTimeout(q, 150)); assert.ok(srv.cover.dangCo(ma, 've'), 'đang bắt động tác thì bấm Vẽ vẫn nhận, chờ tới lượt'); assert.ok((await xem(ma)).dong_tac_dang); tha(); await dt; const r = await hen; assert.equal(r.ma, 201, JSON.stringify(r.j)); const v = srv.hang.lay(r.j.id); assert.deepEqual([v.loi_thoai[0].tep, v.tieu_de], ['giong_1.wav', 'Tên mới']); assert.ok(existsSync(srv.hang.d(v.id, 'giong_1.wav')));
   { // Trong lời có gọi tên người thật: dùng giọng máy thì gọi theo tên nhân vật mới, dùng giọng gốc thì giữ cho khớp tiếng.
     await lenh(ma, 'loi', { loi: [{ ...LOI[0], chu: 'Raja, trả bánh cho ta!', nguoi: 'n1' }, { ...LOI[1], nguoi: 'n2' }] }); const pt = JSON.parse(readFileSync(kho(ma, 'phan_tich.json'), 'utf8')); writeFileSync(kho(ma, 'phan_tich.json'), JSON.stringify({ ...pt, ten_goi: [{ vai: 'n2', goi: 'Raja' }] })); const cau = async (g) => { const y = await lenh(ma, 'viet', { ...chon, tieng_goc: g }); return y.kich_ban_ct.cu.flatMap((c) => c.loi)[0].chu; };
     assert.equal(await cau(false), `${K.tenCua('gio')}, trả bánh cho ta!`); assert.equal(await cau(true), 'Raja, trả bánh cho ta!'); }
@@ -368,6 +368,11 @@ test('tông màu: nhạt mà sáng thì không thành buồn', () => { assert.eq
 
 test('phim nói tiếng nào thì chữ lớn trên hình viết tiếng đó', () => {
   const p = V.nhacViet({ sl: SL, loi: [], pt: { tom_tat: 'x', cu: SL.cu.map(() => ({ co: 'can', may: 'x', huong: 'khong', vai: [], noi: 'b1', ke: '' })) }, cd: new Set(['cach_edit']), cua: 'khac', vaiNv: {}, noiBc: { b1: 'pho' }, kho: { nhan_vat: [], boi_canh: [] }, tieng: 'en', yeu_cau: '', dai: 10, them: 0, tenNv: { ho: 'Hổ' } }); assert.match(p, /Chữ lớn trên hình \(chu\) cũng viết bằng Tiếng Anh/);
+});
+
+test('mẫu chỉ kêu vài tiếng thì phim theo thứ tiếng của chữ trên hình', () => {
+  const c = (...a) => a.map((chu) => ({ chu })); assert.equal(V.tiengPhim('en', c('Wow!', 'No.', 'wow', 'NO'), 'vi'), 'vi'); assert.equal(V.tiengPhim('en', c('Wow!'), ''), 'en'); assert.equal(V.tiengPhim(null, [], 'ja'), 'ja'); assert.equal(V.tiengPhim(undefined, [], ''), null);
+  assert.equal(V.tiengPhim('en', c('I told you not to open that door'), 'vi'), 'en', 'nói thành câu thì theo lời');
 });
 
 test('hàng đợi: viết kịch bản không chặn việc khác; bấm Hủy lần app tự sửa thì app thôi hẳn', async () => {
