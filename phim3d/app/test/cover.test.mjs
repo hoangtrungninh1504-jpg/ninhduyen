@@ -10,7 +10,7 @@ import { fileURLToPath } from 'node:url';
 
 const T = path.dirname(fileURLToPath(import.meta.url)), GOC = mkdtempSync(path.join(tmpdir(), 'ntv cover '));
 Object.assign(process.env, { NTV_COVER: path.join(GOC, 'cover'), NTV_COVER_CONG_CU: path.join(GOC, 'cc'), NTV_DU_AN: path.join(GOC, 'du_an'), NTV_TU_TAO: path.join(GOC, 'tu_tao'), NTV_KHO_AM: path.join(GOC, 'kho_am'), NTV_KHO_TN: path.join(GOC, 'kho_tn'), NTV_MOI_TRUONG: path.join(GOC, 'mt'), NTV_CLAUDE: path.join(T, 'claude_cover_gia.mjs'), NTV_GOI: path.join(GOC, 'goi.jsonl') });
-const K = await import('../kho.mjs'), V = await import('../cover_viet.mjs'), { chamDiem, choTrang, docCham, loiSua } = await import('../cover_diem.mjs'), { BoCongCu, TEP, PHAN } = await import('../cover_tai.mjs'), { Cover, chiaGiong, ghepHinh, thamSoSach } = await import('../cover.mjs'), { thamSoXemAnh } = await import('../claude.mjs'), { taoServer, moCong } = await import('../server.mjs');
+const D = await import('../cover_dang.mjs'), K = await import('../kho.mjs'), V = await import('../cover_viet.mjs'), { chamDiem, choTrang, docCham, loiSua } = await import('../cover_diem.mjs'), { BoCongCu, TEP, PHAN } = await import('../cover_tai.mjs'), { Cover, chiaGiong, ghepHinh, thamSoSach } = await import('../cover.mjs'), { thamSoXemAnh } = await import('../claude.mjs'), { taoServer, moCong } = await import('../server.mjs');
 const PY = (await import('../moi_truong.mjs')).pythonMoiTruong(), coNumpy = !!PY && spawnSync(PY, ['-c', 'import numpy, scipy, PIL']).status === 0, coFf = spawnSync('ffmpeg', ['-version']).status === 0, can = { skip: coNumpy && coFf ? false : 'cần NTV_PYTHON có numpy, scipy, pillow và ffmpeg' };
 const mau = path.join(GOC, 'mau'); let srv, u;
 before(async () => { if (coNumpy && coFf) { const r = spawnSync(PY, [path.join(T, 'ci', 'tao_mau_cover.py'), 'ffmpeg', mau]); assert.equal(r.status, 0, String(r.stderr)); } srv = taoServer({ xemMoiTruong: async () => ({ muc: [], san: true }), xemGiong: async () => ({ co: true, ly_do: '' }) }); srv.hang.keTiep = () => {}; u = `http://127.0.0.1:${(await moCong(srv, 24000 + (process.pid % 20000))).cong}`; });
@@ -378,6 +378,31 @@ test('mẫu chỉ kêu vài tiếng thì phim theo thứ tiếng của chữ tr�
 test('mẫu hơi nhìn xuống: không thành nhìn thẳng đỉnh đầu, độ cúi theo mẫu', () => {
   const mau = [{ goc: 1, xuong: 20 }, { goc: 2, xuong: 70 }, { goc: 3 }], cu = [1, 2, 3].map((goc) => ({ goc, kieu: 'tren_cao', nv: goc === 1 ? ['a', 'b'] : ['a'] })); assert.deepEqual(V.botTrenCao(cu, mau).map((c) => c.kieu), ['hai_nguoi', 'tren_cao', 'ngang_mat']);
   const sl = { ...SL, cu: SL.cu.map((c, i) => ({ ...c, goc: i + 1, co: 'toan', than: .5, ...(i === 0 ? { xuong: 20 } : {}) })) }, k = V.loiKe({ bd: V.docBanDung({ tom_tat: 'x', cu: cuBd(4).map((c) => ({ ...c, co: 'toan', kieu: 'ngang_mat' })) }, { sl, co: true, dai: 10, nv: ['ho'], bc: ['rung'] }), doan: [{ noi: 'rung', tu: 0, den: 10 }], tenNv: {}, sl, tenBc: (m) => m }); assert.equal((k.match(/cao=16/g) ?? []).length, 1); assert.ok(!/cao=-/.test(k));
+});
+
+test('mẫu có con nằm tựa nhau, con nhỏ đi trên mình con lớn: nhận dáng, dặn đúng lệnh của app', () => {
+  const nv = ['cv_heo', 'cv_ech', 'cv_meo4', 'cv_soi'], kho = { nhan_vat: nv.map((ma) => ({ ma, ten: ma })), boi_canh: [{ ma: 'rung', ten: 'Rừng' }] }, vai = nv.map((m, i) => ({ ma: `v${i}`, ten: m, goi_y: m }));
+  const tho = [{ so: 1, co: 'toan', vai: ['v0', 'v1'], dang: 'goi_dau' }, { so: 2, co: 'toan', vai: ['v3'], dang: 'bay' }, { so: 3, co: 'toan', vai: ['v0', 'v2'], dang: 'goi_dau', tren: ['v2', 'v0'] }, { so: 4, co: 'toan', vai: ['v3'], tren: ['v9', 'v0'] }], pt = V.docPhanTich({ tom_tat: 'Cả bọn nằm ngủ.', vai, cu: tho }, { sl: SL, loi: [], kho });
+  assert.deepEqual(pt.cu.map((c) => [c.dang ?? '', c.tren ?? null]), [['goi_dau', null], ['', null], ['goi_dau', ['n3', 'n1']], ['', null]]);
+  const sl = { ...SL, cu: SL.cu.map((c, i) => ({ ...c, goc: i + 1, co: 'toan', than: .4, ...(pt.cu[i].dang ? { dang: pt.cu[i].dang } : {}) })) }, p = V.nhacViet({ sl, loi: [], pt, cd: new Set(['noi_dung', 'kich_ban', 'cach_edit']), cua: 'khac', vaiNv: Object.fromEntries(pt.vai.map((v) => [v.ma, v.goi_y])), noiBc: { b1: 'rung' }, kho, tieng: 'vi', yeu_cau: '', dai: 10, them: 0, tenNv: Object.fromEntries(nv.map((m) => [m, m])) });
+  assert.match(p, /dáng goi_dau/); assert.match(p, /cv_meo4 ở trên mình cv_heo đang nằm/); assert.match(p, /"dang":\{"kieu":"","nv":\[\]\}/);
+  const cu = cuBd(4).map((c, i) => ({ ...c, co: 'toan', kieu: 'ngang_mat', nv: [['cv_heo', 'cv_ech'], ['cv_soi'], ['cv_heo', 'cv_ech', 'cv_meo4'], ['cv_soi']][i], ...(i === 0 ? { dang: { kieu: 'goi_dau', nv: ['cv_heo', 'cv_ech', 'la'] } } : i === 2 ? { tren: ['cv_meo4', 'cv_heo'] } : {}) })), bd = V.docBanDung({ tom_tat: 'x', cu }, { sl, co: true, dai: 10, nv, bc: ['rung'] });
+  assert.deepEqual(bd.cu.map((c) => c.dang?.nv ?? null), [['cv_heo', 'cv_ech'], null, ['cv_heo', 'cv_ech'], null]); const k = V.loiKe({ bd, doan: [{ noi: 'rung', tu: 0, den: 10 }], tenNv: {}, sl, tenBc: (m) => m });
+  assert.match(k, /p\.tua_nhau\(0, \[cv_heo, cv_ech\], kieu='goi_dau'\)/); assert.equal(k.match(/p\.tua_nhau/g).length, 1, 'sói ở giữa không làm heo phải nằm lại lần nữa'); assert.match(k, /cv_meo4\.di_tren\([\d.]+, cv_heo, den=[\d.]+, tu='chân', toi='ngực'\)/); assert.ok(!/luôn đứng trên mặt đất/.test(k));
+  const sua = V.vaoKichBan(structuredClone(V.raKichBan(bd)), bd, { nv, bc: ['rung'] }); assert.deepEqual(sua.cu.map((c) => c.dang?.kieu ?? ''), bd.cu.map((c) => c.dang?.kieu ?? ''), 'sửa kịch bản trên trang không mất dáng'); assert.deepEqual(sua.cu[2].tren, ['cv_meo4', 'cv_heo']);
+  const thuong = V.loiKe({ bd: V.docBanDung({ tom_tat: 'x', cu: cuBd(4) }, { sl: SL, co: true, dai: 10, nv: ['ho'], bc: ['rung'] }), doan: [{ noi: 'rung', tu: 0, den: 10 }], tenNv: {}, sl: SL, tenBc: (m) => m }); assert.ok(!/DÁNG NẰM/.test(thuong) && /luôn đứng trên mặt đất/.test(thuong));
+});
+
+test('đoạn 30 giây cắt nhanh 40 cú vẫn làm phim được; vai là cả nhóm thì dặn đủ số con', () => {
+  const n = 40, sl = { ...SL, dai: 30, cu: Array.from({ length: n }, (_, i) => ({ ...SL.cu[0], so: i + 1, goc: i + 1, tu: i * .75, den: (i + 1) * .75, co: 'toan', than: .5, ...(i < 9 ? { dang: 'goi_dau' } : {}) })), nhom: { cv_ech: 3 } };
+  const bd = V.docBanDung({ tom_tat: 'Chuyện '.repeat(40), cu: sl.cu.map(() => ({ co: 'toan', kieu: 'ngang_mat', nv: ['cv_heo', 'cv_ech'], noi: 'rung', ke: 'Heo và ếch nằm im, ếch hé một mắt nhìn sang rồi vội nhắm lại. '.repeat(3) })) }, { sl, co: true, dai: 30, nv: ['cv_heo', 'cv_ech'], bc: ['rung'] });
+  const k = V.loiKe({ bd, doan: [{ noi: 'rung', tu: 0, den: 30 }], tenNv: {}, sl, tenBc: (m) => m }); assert.ok(k.length > 6000 && k.length < V.KE_BANG, `${k.length}`); assert.equal(k.match(/^Cú \d+:/gm).length, n, 'rút phần kể chứ không bỏ cú nào'); assert.match(k, /cv_ech trong mẫu là một nhóm 3 con/); assert.match(k, /\[cv_heo, cv_ech thứ 1, cv_ech thứ 2, cv_ech thứ 3\]/);
+  const d = { prompt: k, boi_canh: 'rung', dai: 30, chat_luong: 'nhap', nhan_vat: [{ ten: 'cv_heo' }], loi_thoai: [] }; assert.throws(() => K.docYeuCau(d), /6000/); assert.equal(K.docYeuCau(d, { keToi: V.KE_BANG }).yc.prompt, k);
+});
+
+test('con đang nằm đứng dậy giữa chừng thì tính hai lần nằm; xe không nằm được', () => {
+  const n = ['cv_heo', 'cv_ech'], d = { kieu: 'dua_vai', nv: n }, c = (tu, den, nv, dang) => ({ tu, den, nv, dang }); assert.deepEqual(D.gopDang([c(0, 3, n, d), c(3, 6, n), c(6, 9, n, d)]).nam.map((g) => [g.tu, g.den, !!g.dut]), [[0, 3, true], [6, 9, false]]);
+  assert.deepEqual(D.docDangDung({ dang: { kieu: 'goi_dau', nv: ['ho', 'gio'] } }, ['ho', 'gio'], null), {}); assert.deepEqual(D.docDangDung({ dang: { kieu: 'goi_dau', nv: ['cv_heo'] } }, n, null).dang, { kieu: 'nam', nv: ['cv_heo'] });
 });
 
 test('hàng đợi: viết kịch bản không chặn việc khác; bấm Hủy lần app tự sửa thì app thôi hẳn', async () => {

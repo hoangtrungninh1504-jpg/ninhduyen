@@ -227,9 +227,9 @@ export class HangDoi {
     }
   }
 
-  /** Phim ngắn trả về phim ngay, phim dài trả về lời hứa. danY: phim cover dài đã có sẵn dàn ý chia theo chỗ cắt của mẫu; chuanBi: đặt thêm tệp vào thư mục phim trước khi tới lượt (phim dài thì được chờ). */
-  tao(d, { danY, chuanBi } = {}) {
-    const { yc, giong } = docYeuCau(danY ? d : this.layGiongCu(d), { cover: !!danY }), dat = d.logo === undefined ? null : docCachDat(d.logo), l = layLogo();
+  /** Phim ngắn trả về phim ngay, phim dài trả về lời hứa. danY: phim cover dài đã có sẵn dàn ý chia theo chỗ cắt của mẫu; keToi: lời kể do app tự lập (bảng dựng cover) được dài hơn lời người dùng gõ; chuanBi: đặt thêm tệp vào thư mục phim trước khi tới lượt (phim dài thì được chờ). */
+  tao(d, { danY, chuanBi, keToi } = {}) {
+    const { yc, giong } = docYeuCau(danY ? d : this.layGiongCu(d), { cover: !!danY, keToi }), dat = d.logo === undefined ? null : docCachDat(d.logo), l = layLogo();
     if (d.logo !== undefined && l) nhoCachDat(dat);
     if (dat && l) yc.logo = { ...dat, sang: l.sang };
     if (yc.chat_luong === 'nhap' && this.nhapNet()) yc.nhap_net = true;
