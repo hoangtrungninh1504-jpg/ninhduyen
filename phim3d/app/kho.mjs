@@ -165,6 +165,8 @@ const coDau = (s) => boDau(s) + (s.normalize('NFD').match(/\p{M}|đ/giu) ?? []).
 const tachTieng = (s) => [...s.matchAll(/[\p{L}\p{M}\p{N}]+/gu)].map((m) => { const k = boDau(m[0]), d = coDau(m[0]); return { chu: m[0], k, d, tron: k === d, a: m.index, b: m.index + m[0].length }; });
 /** Hai tiếng đều có dấu mà khác dấu thì là hai chữ khác nhau: "mưa" không phải "mùa". */
 const giong = (x, y) => x.d === y.d || (x.k === y.k && (x.tron || y.tron));
+/** Người này gõ có dấu: từ ba phần mười số tiếng trở lên mang dấu. Khi đó một chữ không dấu là viết đúng như vậy ("ngồi coi xe cộ"), không phải gõ tắt của "còi xe". */
+const goCoDau = (T) => T.filter((t) => !t.tron).length >= Math.max(1, T.length * .3);
 /** Chữ trong lời kể có phải đúng tên đó không, tính cả khi gõ không dấu. */
 const cungTen = (chu, ten) => { const a = tachTieng(chu), b = tachTieng(ten); return a.length === b.length && a.every((x, i) => giong(x, b[i])); };
 const CHI_AM = 'am|tieng|nhac|bai|hat|tep|file|giong|thanh', CHI_AM_CO_DAU = /^(?:tiếng|tieng|âm|am|thanh|nhạc|nhac|bài|bai|hát|hat|tệp|tep|file|giọng|giong)$/iu, LAY = /^(?:lay|dung|them|mo|bat|phat|chon|chen|ghep)$/, NOI = /^(?:và|va|với|cùng|cung|hoặc|hoac|rồi|roi|cả|lẫn)$/iu;
@@ -172,7 +174,7 @@ const DUOI_AM = /^\.(?:mp[234]|mpga|m4[abrv]|wave?|w64|flac|og[ga]|opus|aac|aiff
 
 /** { dung: âm chắc chắn được gọi, gan: âm tên gần giống khi lời kể nói "trong kho" mà không khớp, thieu: những chữ không khớp âm nào }. */
 export function amGoiTen(s) {
-  const ke = String(s).normalize('NFC'), T = tachTieng(ke), chiem = new Uint8Array(T.length), dung = new Map(), giua = (i) => ke.slice(i > 0 ? T[i - 1].b : 0, i < T.length ? T[i].a : ke.length);
+  const ke = String(s).normalize('NFC'), T = tachTieng(ke), dauDu = goCoDau(T), giongKe = (y, t) => y.d === t.d || (y.k === t.k && (y.tep || (t.tron && !dauDu))), chiem = new Uint8Array(T.length), dung = new Map(), giua = (i) => ke.slice(i > 0 ? T[i - 1].b : 0, i < T.length ? T[i].a : ke.length);
   // Ranh giới câu: chấm, hỏi, than có dấu cách theo sau, hoặc xuống dòng. Dấu chấm trong "kèn.mp3" không tính.
   const cau = []; for (let i = 0, c = 0; i < T.length; i++) { if (i && /[.!?…](?:["”'’\s]|$)|\n/.test(giua(i))) c++; cau.push(c); }
   // Vùng "lấy ... trong kho": từ động từ gần nhất tới chữ kho, và danh sách ngay sau đó ("trong kho: mưa, gió").
@@ -187,15 +189,16 @@ export function amGoiTen(s) {
     if (cuoi > dau) khuc.push([dau, cuoi]);
   });
   // Mỗi tên có thêm vài cách gọi: bỏ chữ "Tiếng", "Nhạc" ở đầu; bỏ phần trong ngoặc và số ở cuối. Gọi tắt thì phải rõ hơn mới nhận.
+  // tep: cả tên không có dấu nào (tên tệp tải về) thì mới coi là viết thiếu dấu; "Ve" trong "Ve kêu" là viết đúng, không phải "về".
   const goi = [...AM.values()].flatMap((c) => {
-    const w = tachTieng(c.ten), ra = [{ c, w, tat: 0 }], k = w.map((x) => x.k);
+    const tep = tachTieng(c.ten).every((x) => x.tron), gan = (s) => tachTieng(s).map((x) => ({ ...x, tep })), w = gan(c.ten), ra = [{ c, w, tat: 0 }], k = w.map((x) => x.k);
     for (const n of [2, 1]) if (w.length > n && DAU_AM.test(k.slice(0, n).join(' '))) { ra.push({ c, w: w.slice(n), tat: 1 }); break; }
-    const g = tachTieng(c.ten.replace(/[([{].*?[)\]}]/g, ' ')); while (g.length > 1 && /^(?:v?\d+|final|copy|ban|moi)$/.test(g.at(-1).k)) g.pop();
+    const g = gan(c.ten.replace(/[([{].*?[)\]}]/g, ' ')); while (g.length > 1 && /^(?:v?\d+|final|copy|ban|moi)$/.test(g.at(-1).k)) g.pop();
     if (g.length > 1 && g.length < w.length) ra.push({ c, w: g, tat: 2 });
     return ra;
   }).filter((x) => x.w.length).sort((x, y) => y.w.length - x.w.length || x.tat - y.tat || y.c.ten.length - x.c.ten.length);
   const ranh = (i, n) => { for (let j = i + 1; j < i + n; j++) if (!/^[\s_.\-–()[\]{},&+'’]*$/.test(giua(j)) || cau[j] !== cau[i]) return false; return true; };
-  const khop = (x, i, so = giong) => i + x.w.length <= T.length && x.w.every((y, j) => so(y, T[i + j])) && ranh(i, x.w.length), y_het = (x, y) => x.d === y.d;
+  const khop = (x, i, so = giongKe) => i + x.w.length <= T.length && x.w.every((y, j) => so(y, T[i + j])) && ranh(i, x.w.length), y_het = (x, y) => x.d === y.d;
   const roRang = (x, i) => {
     const n = x.w.length, so = x.w.every((y) => /^\d+$/.test(y.k)), truoc = giua(i), sau = giua(i + n), lien = /^[\s:"“”'‘(]*$/.test(truoc) && i > 0 ? T[i - 1] : null;
     if (DUOI_AM.test(ke.slice(T[i + n - 1].b)) || (MO_NGOAC.test(truoc) && DONG_NGOAC.test(sau))) return true;
@@ -210,7 +213,7 @@ export function amGoiTen(s) {
   const trong = (x, i) => { for (let j = i; j < i + x.w.length; j++) if (chiem[j]) return false; return true; };
   // Tên dài xét trước, để "mưa rừng" không thành "Mưa"; cùng cỡ thì tên đúng cả dấu được ưu tiên.
   const nhom = new Map(); for (const x of goi) { const k = `${x.w.length} ${x.tat}`; (nhom.get(k) ?? nhom.set(k, []).get(k)).push(x); }
-  for (const ds of nhom.values()) for (const so of [y_het, giong]) for (const x of ds) if (!(x.tat && dung.has(x.c.ma))) for (let i = 0; i < T.length; i++) if (khop(x, i, so) && trong(x, i) && roRang(x, i)) nhan(x, i);
+  for (const ds of nhom.values()) for (const so of [y_het, giongKe]) for (const x of ds) if (!(x.tat && dung.has(x.c.ma))) for (let i = 0; i < T.length; i++) if (khop(x, i, so) && trong(x, i) && roRang(x, i)) nhan(x, i);
   // Kể một loạt "tiếng mưa, sấm và gió": sau một âm đã nhận, tên nối bằng dấu phẩy, "và", "với" cũng được nhận nếu nó đứng trọn một mục.
   const TEN_NV = new Set([...Object.values(THU), ...Object.values(XE), ...RIENG.values()].flatMap((c) => tachTieng(c.ten).map((t) => t.d)));
   for (let doi = true; doi;) {
@@ -262,13 +265,15 @@ export function docAm(d, ke, cu) {
 const boDauDai = (s) => s.replace(/[^\u0000-\u007f]/g, (c) => { const x = c.normalize('NFD').replace(/\p{M}/gu, '').replace('đ', 'd').replace('Đ', 'D'); return x.length === 1 ? x : c; });
 /** Đồ vật, hình ảnh được gọi tên. Tên một tiếng viết thường (cây, ghế) dễ trùng từ thường nên phải viết hoa hoặc trong ngoặc kép.
  *  Tên không dấu (lấy từ tên tệp tải về: "Xe nuoc mia") khớp cả khi người dùng viết có dấu; tên một tiếng thì chữ hoa đầu câu không tính, vì "Cho" khác "Chó".
+ *  Tên từ hai tiếng trở lên thì lời kể gõ không dấu cũng nhận, trừ khi bỏ dấu rồi trùng tên món khác (Cây dừa, Cây dứa) hoặc người đó vẫn gõ có dấu.
  *  Tên dài xét trước, để "Ghế đá" không kéo theo cả "Ghế". */
 export function tnNhacTen(s) {
-  let ke = String(s).normalize('NFC');
+  let ke = String(s).normalize('NFC'); const dauDu = goCoDau(tachTieng(ke)), dem = new Map(); for (const c of [...RIENG.values(), ...TN.values()]) { const k = boDau(tenGoi(c.ten)); dem.set(k, (dem.get(k) ?? 0) + 1); }
   return [...TN.values()].filter((c) => !c.san).sort((a, b) => b.ten.length - a.ten.length).filter((c) => { // động tác có sẵn tên là từ thường (vẫy, ngồi): chỉ tính khi tự tay chọn
-    const ten = tenGoi(c.ten), khongDau = boDauDai(ten) === ten, mau = new RegExp(`(?<![\\p{L}\\p{N}_])${mauTen(ten)}(?![\\p{L}\\p{N}_])`, 'giu'), mot = !/\s/.test(ten); let co = false;
-    for (const { 0: m, index: i } of [...(khongDau ? boDauDai(ke) : ke).matchAll(mau)]) {
+    const ten = tenGoi(c.ten), khongDau = boDauDai(ten) === ten, mot = !/\s/.test(ten), tat = !mot && !dauDu && dem.get(boDau(ten)) === 1, mau = new RegExp(`(?<![\\p{L}\\p{N}_])${mauTen(tat ? boDauDai(ten) : ten)}(?![\\p{L}\\p{N}_])`, 'giu'); let co = false;
+    for (const { 0: m, index: i } of [...(khongDau || tat ? boDauDai(ke) : ke).matchAll(mau)]) {
       const that = ke.slice(i, i + m.length), truoc = ke.slice(0, i), ngoac = /["“'‘]$/.test(truoc), hoa = !/^\p{Ll}/u.test(that), khacDau = tenGoi(that).toLowerCase() !== ten.toLowerCase();
+      if (tat && !cungTen(that, ten)) continue;
       if (mot && !ngoac && !(hoa && !(khacDau && /(^|[.!?…:\n])\s*$/.test(truoc)))) continue;
       co = true; ke = truoc + '\u0000'.repeat(m.length) + ke.slice(i + m.length);
     }

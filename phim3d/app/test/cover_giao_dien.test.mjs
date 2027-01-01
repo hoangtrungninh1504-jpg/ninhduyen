@@ -65,6 +65,9 @@ test('cover', can, async (t) => {
       const p = await mo('#kho'); await p.route('**/api/thu-vien', async (r) => { const x = await (await r.fetch()).json(); for (const v of x.viec) if (v.id.endsWith('cover1')) v.trang_thai = 'duyet'; r.fulfill({ json: x }); }); await p.route('**/api/cover/mauxong1', async (r) => { const x = await (await r.fetch()).json(); x.cham.chua_do = true; r.fulfill({ json: x }); });
       await p.reload(); await p.goto(`${g.goc}/#cover/mauxong1@so`); await p.waitForSelector('a[href^="#phan-canh/"]:has-text("Xem phân cảnh")'); await p.waitForSelector('text=Mới chấm trên bảng phân cảnh'); assert.equal(await p.locator('.cv-lech button').count(), 0); await p.context().close();
     }),
+    t.test('Claude đang viết kịch bản thì dừng được, về lại gán vai', async () => {
+      const p = await mo('#cover/maumo1@vai'); await p.route('**/maumo1/viet', (r) => r.continue({ postData: JSON.stringify({ ...r.request().postDataJSON(), yeu_cau: 'GIU' }) })); /* viết mãi tới khi bấm Dừng */ await p.click('text=Nhờ Claude viết kịch bản'); await p.waitForSelector('h2:has-text("Claude đang viết kịch bản")'); await p.click('.trong .nut:has-text("Dừng")'); await p.waitForSelector('text=Ai đóng vai ai?'); assert.equal(nhan('maumo1/huy').length, 1); await p.context().close();
+    }),
     t.test('màn 390: không trang nào tràn ngang', async () => { await Promise.all(['', '/mauxong1@goc', '/maumo1@chon', '/mauxong1@vai', '/mauxong1@kich-ban', '/mauxong1@so'].map(async (u) => { const p = await mo(`#cover${u}`, 390, 844); await p.waitForSelector('.cv-tren,#cv-nap'); assert.ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), u); await p.context().close(); })); }),
   ]);
   // chạy riêng sau cùng: bài này cũng sửa lời của đúng video các bài trên đang dùng
