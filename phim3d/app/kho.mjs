@@ -108,7 +108,9 @@ export const CANH_DAI = 30, DAI = { min: 2, max: 86400, canh: CANH_DAI };
 export const laDai = (giay) => giay > CANH_DAI;
 export const NHIEU_NHAT = 4;
 /** Phim dài đi qua nhiều chương nên được nhiều diễn viên, nhiều nơi, nhiều câu thoại và lời kể dài hơn. */
-export const gioiHan = (giay) => (laDai(giay) ? { nhan_vat: 12, dien_vien: 12, boi_canh: 12, thoai: 100, ke: 40000 } : { nhan_vat: NHIEU_NHAT, dien_vien: 8, boi_canh: NHIEU_BOI_CANH, thoai: 12, ke: 6000 });
+/** Phim dài: [tới bao nhiêu giây, số câu thoại nhập tay, số chữ lời kể]. Phim càng dài càng nhận nhiều; trang Làm phim dùng đúng bảng này. */
+const MUC_DAI = [[300, 100, 40000], [600, 250, 60000], [1800, 600, 100000], [3600, 1200, 200000], [DAI.max, 3000, 400000]];
+export const gioiHan = (giay) => (laDai(giay) ? (([, thoai, ke]) => ({ nhan_vat: 12, dien_vien: 12, boi_canh: 12, thoai, ke, muc: MUC_DAI }))(MUC_DAI.find(([d]) => giay <= d) ?? MUC_DAI.at(-1)) : { nhan_vat: NHIEU_NHAT, dien_vien: 8, boi_canh: NHIEU_BOI_CANH, thoai: 12, ke: 6000 });
 const saiDai = () => new SaiYeuCau('Độ dài phim phải là số giây chẵn, từ 2 giây đến 24 giờ.');
 export const docDai = (n) => { const x = Number(n); if (!Number.isInteger(x) || x < DAI.min || x > DAI.max) throw saiDai(); return x; };
 /** Phim giữ bản chép công thức (v.rieng), nên vẫn đọc được tên sau khi món gốc bị xóa. */
@@ -285,10 +287,10 @@ export function docTn(d, ke, cu) {
 
 /** cover: phim cover dài, lời lấy từ video mẫu nên không giới hạn số câu; app tự gọi, trang không gọi được. */
 export function docYeuCau(d, { cover = false } = {}) {
-  const dai = docDai(d?.dai), gh = cover ? { ...gioiHan(dai), thoai: Infinity, dien_vien: 24, nhan_vat: 24, boi_canh: 24 } : gioiHan(dai), ke = chu(d.prompt, Infinity), prompt = catChu(ke, gh.ke), ngan = `Phim từ ${CANH_DAI} giây trở xuống`, them_ = 'Rút bớt, hoặc đặt phim dài hơn.';
+  const dai = docDai(d?.dai), gh = cover ? { ...gioiHan(dai), thoai: Infinity, dien_vien: 24, nhan_vat: 24, boi_canh: 24 } : gioiHan(dai), ke = chu(d.prompt, Infinity), prompt = catChu(ke, gh.ke), ngan = `Phim từ ${CANH_DAI} giây trở xuống`, them_ = 'Rút bớt, hoặc đặt phim dài hơn.', hetMuc = dai > MUC_DAI.at(-2)[0];
   if (!prompt) throw new SaiYeuCau('Hãy viết vài dòng kể cảnh phim bạn muốn.');
-  if (ke.length > gh.ke) throw new SaiYeuCau(`${laDai(dai) ? 'Mỗi phim' : ngan} chỉ nhận lời kể tới ${gh.ke} chữ cái, đang có ${ke.length}. ${laDai(dai) ? 'Rút bớt lời kể.' : them_}`);
-  if (d.loi_thoai?.length > gh.thoai) throw new SaiYeuCau(`${laDai(dai) ? 'Mỗi phim' : ngan} chỉ nhận ${gh.thoai} câu thoại, đang có ${d.loi_thoai.length}. ${laDai(dai) ? 'Bỏ bớt câu.' : them_}`);
+  if (ke.length > gh.ke) throw new SaiYeuCau(`${hetMuc ? 'Mỗi phim' : laDai(dai) ? 'Phim dài chừng này' : ngan} chỉ nhận lời kể tới ${gh.ke} chữ cái, đang có ${ke.length}. ${hetMuc ? 'Rút bớt lời kể.' : them_}`);
+  if (d.loi_thoai?.length > gh.thoai) throw new SaiYeuCau(`${hetMuc ? 'Mỗi phim' : laDai(dai) ? 'Phim dài chừng này' : ngan} chỉ nhận ${gh.thoai} câu thoại, đang có ${d.loi_thoai.length}. ${hetMuc ? 'Bỏ bớt câu.' : them_}`);
   if (typeof d.boi_canh !== 'string' || !(Object.hasOwn(BOI_CANH, d.boi_canh) || rieng(d.boi_canh, 'boi_canh'))) throw new SaiYeuCau('Bối cảnh không hợp lệ.');
   const laBc = (m) => typeof m === 'string' && (m === 'rung' || m === 'pho' || !!rieng(m, 'boi_canh')), noi = Array.isArray(d.boi_canh_them) ? d.boi_canh_them : [];
   if (!noi.every(laBc)) throw new SaiYeuCau('Bối cảnh không hợp lệ.');
