@@ -848,7 +848,7 @@ def xuat_canh(phim, thu_muc, rong, cao, bao=None):
             for o in [nv_.xe, *nv_.xe.children_recursive]: xe_cua[o.name] = q
         def che_cua(q):
             if q not in troi_cua:
-                f = int(np.abs(Hm[:, q] - .6 * Hm[:, q].max()).argmin()); V, T, n = [], [], 0
+                f = int((np.abs(Hm[:, q] - .6 * Hm[:, q].max()) + phim.nv[q].tay_che([a for a, _ in HINH])).argmin()) if getattr(phim.nv[q], 'viec_dt', None) else int(np.abs(Hm[:, q] - .6 * Hm[:, q].max()).argmin()); V, T, n = [], [], 0
                 for i, o in enumerate(dong):
                     if xe_cua.get(o.name) != q or any(m and m.name.startswith('MMKinh') for m in o.data.materials): continue      # mũ kính, nắp ly trong suốt không che sáng
                     me = o.data; me.calc_loop_triangles(); v = _lay(me.vertices, 'co', 3) @ Mt[f, i, :3, :3].T + Mt[f, i, :3, 3]; V.append(v); T.append(_lay(me.loop_triangles, 'vertices', 3, 'i') + n); n += len(v)

@@ -12,7 +12,7 @@ from phim import NhanVat, KHUNG_GIAY, _so, _moc, canh_bao, muot01, _tim_tep
 from xuong import *
 from dong_tac_chay import *
 from dong_tac_chay import _loi
-import net_mat, tao_hinh, thu_vien_dt, nv_ghep
+import net_mat, tao_hinh, thu_vien_dt, nv_ghep, doi_thuong
 F_ = KHUNG_GIAY
 
 
@@ -49,6 +49,7 @@ class DienVien(NhanVat):
     def lam(s, t, dt, den=None, bpm=None, lan=None, nhip=None, to=1., vao=.35, ra=.4, guong=False, nhip_dau=0., chi=None, **bo):
         """Diễn động tác từ giây t. dt: tên trong thư viện, hoặc {nhịp: tư thế} kèm nhip. den: giây hết; lan: số lần lặp; bpm: nhịp nhạc. Trả về giây xong."""
         t = _so(t, 'thời điểm')
+        if isinstance(dt, str) and (viec := doi_thuong.tim(dt)): return doi_thuong.dat(s, t, viec, None if den is None else _so(den, 'den'), None if bpm is None else _so(bpm, 'bpm'), lan, to)      # vẽ, câu cá, đọc sách...: có đồ đi kèm
         if isinstance(dt, str) and dt not in thu_vien_dt.KHO and not dt.endswith('.json') and self_di(s.tim_dt(dt)):      # 'đi vui', 'cá bơi'...: động tác có quãng đường thì người dời chỗ theo
             d = s.tim_dt(dt); o = s._xep_di(); a = o[-1]['b'] if o else (s.s0, s.lan); het = den if den is not None else t+d.nhip*60/(bpm or d.bpm)*(lan or 1); g = s._goc_luc(t); l = s._toc_dt(d)*(bpm or d.bpm)/d.bpm*max(het-t-.15, .1); return s.di(t, s=a[0]+math.cos(g)*l, ngang=a[1]+math.sin(g)*l, kieu=dt, den=het)
         if isinstance(dt, dict): dt = DongTac('rieng', nhip or max(dt) or 1, dt, lap=(den is not None or lan is not None), **bo)
@@ -97,7 +98,7 @@ class DienVien(NhanVat):
                 c = dong_tac.chuan(ten); rieng_ = s.t.r.get('goc_loai') or ('bon_chan' if s.X.kieu == 'bon_chan' else 'nguoi'); rieng_ = {'hai_chan': 'nguoi'}.get(rieng_, rieng_)
                 loai = None if c in dong_tac._TT.get(rieng_, {}) else next((t for t, v in dong_tac.TEN.items() if any(dong_tac.chuan(x) == c for x in v)), None)      # côn trùng, chim, cá có động tác riêng
                 try: kho[k] = nv_ghep.kenh_tu_dt(s.X, _lay_dt(dong_tac, ten, loai, s))
-                except ValueError as e: raise LoiDongTac(f"{e} Điệu nhảy: {', '.join(nhay_mua.DIEU)}") from None
+                except ValueError as e: raise LoiDongTac(f"{e} Điệu nhảy: {', '.join(nhay_mua.DIEU)}. Việc đời thường: {', '.join(doi_thuong.TEN)}") from None
         return kho[k]
     def dt_nhip(s, nhip, bpm, den, lan, **bo):
         import dong_tac
@@ -365,6 +366,7 @@ class DienVien(NhanVat):
             for q in o.data.shape_keys.key_blocks[1:]:
                 if abs(F[q.name]).max() > 1e-4: ghi_khoa(o.data.shape_keys, f'key_blocks["{q.name}"].value', np.clip(F[q.name], -1.2, 1.3)[:, None])
         if s.cam_do: s._ghi_do(R, T)
+        if getattr(s, 'viec_dt', None): doi_thuong.chay(s, k)
         ghi_khoa(x, '["ham"]', np.clip(F['mo'], 0, 1)[:, None])
         if s.ghep:
             m = s.t.mat; tb = lambda k: (F[k+'_T']+F[k+'_P'])/2; co_buon = 'buon' in m
@@ -381,6 +383,9 @@ class DienVien(NhanVat):
         if b.get('chim', 0) > .03: ra.append(f'{s.ten}: người chìm xuống đất, nâng hông lên')
         return ra
 
+    def tay_che(s, khung):
+        """0 khi tay ở xa mặt, lên 3 khi che ngay trước mặt: lúc nướng bóng tĩnh cho da thì tránh khung có tay (ăn, chụp ảnh) kẻo mặt sạm cả phim."""
+        R = s._dung_san()['R']; X = s.X; i = np.clip(np.asarray(khung, int), 0, R.T-1); g = [np.linalg.norm(R.P[i, c.ban]-R.P[i, X.vai_tro['dau']], axis=1)/max(c.dai, 1e-6) for c in X.chi.values() if c.loai == 'tay']; return 3*np.clip(1.3-np.min(g, 0), 0, 1) if g else np.zeros(len(i))
     # ── cho máy quay, hiệu ứng
     def khung_anh(s):
         """(cao, cỡ lớn nhất nhìn từ trước) mét, để chụp ảnh giới thiệu vừa khung."""
