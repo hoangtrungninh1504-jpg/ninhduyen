@@ -140,7 +140,7 @@ test('dọn khung của phim đã hủy quá 24 giờ, không đụng thứ khá
   const { donKhungHuy } = await import('../o_dia.mjs'), k = kho('don'), cu = Date.now() - 25 * 3600e3;
   const tao = (tt, luc, them = {}) => { const id = k.them({ trang_thai: tt, nhom: `don${luc}${tt}`, ban: 1 }, { 'khung.txt': 'x', ...them }), d = k.f(id, 'phim'); mkdirSync(path.join(d, 'dan'), { recursive: true }); for (const f of ['f_0001.png', 'f_0002.png', 'cua_toi.png', 'dan/f_0001.png', 'duoi_0_000.png', 'doan_0.json', 'tam_ve.png']) writeFileSync(path.join(d, f), 'x'); for (const f of [d, k.f(id, 'viec.json')]) utimesSync(f, new Date(luc), new Date(luc)); return id; };
   const a = tao('huy', cu), b = tao('huy', Date.now() - 3600e3), c = tao('gian_doan', cu), e = tao('loi', cu), x = tao('huy', cu), h = new HangDoi({ thuMuc: k.d }); h.ds.get(x).trang_thai = 'cho';
-  donKhungHuy(h); const co = (id) => readdirSync(k.f(id, 'phim')).sort();
+  await donKhungHuy(h); const co = (id) => readdirSync(k.f(id, 'phim')).sort();
   assert.deepEqual(co(a), ['cua_toi.png']); assert.ok(!existsSync(k.f(a, 'khung.txt')) && existsSync(k.f(a, 'canh.py')) && existsSync(k.f(a, 'viec.json')));
   for (const id of [b, c, e, x]) assert.equal(co(id).length, 7, h.ds.get(id).trang_thai);
 });

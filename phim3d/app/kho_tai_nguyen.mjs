@@ -178,14 +178,14 @@ export const nganLogo = ({ tepLogo, tepCai }) => {
 };
 
 export class KhoTaiNguyen {
-  constructor({ thuMuc = KHO_TN, xuong, dungDoVat } = {}) {
+  constructor({ thuMuc = KHO_TN, xuong, dungDoVat, don = true } = {}) {
     this.goc = thuMuc; this.xuong = xuong; this.ds = new Map(); this.rac = new Map(); this.ngan = new Map(); this.goiXuat = new Map(); this.doi = Promise.resolve(); this.mayDung = Promise.resolve(); this.tatHan = new AbortController(); this.dangLam = new Set();
     this.dungDoVat = dungDoVat ?? ((...t) => this.chayDoVat(...t));
     AN.clear(); try { for (const m of docJson(path.join(thuMuc, 'an.json'))) if (this.san(m)) AN.add(m); } catch { /* chưa ẩn món nào */ }
     this.napLai();
     if (xuong) { this.cam(nganTuTao(xuong, 'nhan_vat', 'Nhân vật')); this.cam(nganTuTao(xuong, 'boi_canh', 'Bối cảnh')); }
     this.cam(this.nganNhap('do_vat', 'Đồ vật 3D', 'dv')); this.cam(this.nganNhap('hinh_anh', 'Hình ảnh', 'ha'));
-    this.donRac();
+    if (don) this.donRac();
   }
 
   /** Đọc món và thùng rác từ ổ đĩa; gọi lại sau khi lấy kho từ bản cũ. */

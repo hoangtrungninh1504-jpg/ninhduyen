@@ -151,7 +151,7 @@ export function moThuMuc(dir) {
 }
 
 export class ThuVien {
-  constructor(hang, { mo = moThuMuc } = {}) { this.hang = hang; this.mo = mo; this.nho = new Map(); this.donRac(); }
+  constructor(hang, { mo = moThuMuc, don = true } = {}) { this.hang = hang; this.mo = mo; this.nho = new Map(); if (don) this.donRac(); }
 
   /** Mã phim người dùng gửi; caNhom thì gồm mọi bản của những phim đó. */
   docIds(d, caNhomLuon = false) {
@@ -198,18 +198,20 @@ export class ThuVien {
   }
 
   /** Đồng hồ máy có thể sai: lần đầu thấy quá hạn chỉ đánh dấu, mở app lại sau đó ít nhất một ngày mà vẫn quá hạn mới xóa. */
-  donRac(nay = Date.now()) {
+  donRac(nay) { let n = 0; for (const so of this.donTung(nay)) n = so; return n; }
+  /** Như trên nhưng từng phim một, để lúc mở app còn nhường cho việc khác; mỗi bước trả về số phim đã xóa. */
+  * donTung(nay = Date.now()) {
     let n = 0;
     for (const v of [...this.hang.ds.values()]) {
-      if (typeof v.xoa_luc !== 'number') continue;
+      if (typeof v.xoa_luc !== 'number' || this.hang.ds.get(v.id) !== v) continue;
       try {
         if (v.xoa_luc > nay || v.xoa_luc < v.tao_luc) this.ghi(v, { xoa_luc: nay, sap_don: undefined });
         else if (nay - v.xoa_luc <= GIU_NGAY * NGAY || v.sap_don > nay) { if (v.sap_don) this.ghi(v, { sap_don: undefined }); }
         else if (!v.sap_don) this.ghi(v, { sap_don: nay });
         else if (nay - v.sap_don >= NGAY && !banDangCan(this.hang, v)) { this.xoaTep(v.id); n++; }
       } catch (e) { console.error('Chưa dọn được Thùng rác:', e.message); }
+      yield n;
     }
-    return n;
   }
 
   sao(d) { const sao = d.sao === true, ds = this.docIds(d, true); for (const v of ds) if (!!v.sao !== sao) this.ghi(v, { sao: sao || undefined }); }
