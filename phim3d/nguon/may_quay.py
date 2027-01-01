@@ -257,6 +257,28 @@ TAY = ((.23, .55), (.57, .42), (1.1, .25), (1.9, .10)); XOC = ((3.1, .35), (5.3,
 
 
 # ───────────────────────── một cú máy ─────────────────────────
+def _cung_xe(n0, n, s, i):
+    """n0 đang ngồi trên xe n, hoặc ngược lại, hoặc hai người cùng xe."""
+    if not getattr(n0, 'chuyen_xe', None) and not getattr(n, 'chuyen_xe', None): return False
+    import len_xe; return len_xe.cung_xe(n0, n, int(s.F[i])/FPS)
+
+
+def _vo_xe(n):
+    """Lưới thật của xe trong hệ gốc xe: xe chở người thì phải dò qua ô cửa, không dùng hộp bao được."""
+    if not hasattr(n, '_vo_bvh'):
+        bpy.context.view_layer.update(); I = n.xe.matrix_world.inverted(); V, T, k = [], [], 0
+        for o in n.xe.children_recursive:
+            if o.type != 'MESH' or o.hide_render or not len(o.data.polygons) or '_BANH_' in o.name or (n.thu and (o == n.thu or o in n.thu.children_recursive)) or '_TAYLAI' in o.name: continue
+            a = np.empty(len(o.data.vertices)*3, 'f'); o.data.vertices.foreach_get('co', a); M = np.array(I @ o.matrix_world); V.append(a.reshape(-1, 3).astype(float) @ M[:3, :3].T+M[:3, 3]); T += [tuple(x+k for x in p.vertices) for p in o.data.polygons]; k += len(V[-1])
+        n._vo_bvh = BVHTree.FromPolygons(np.concatenate(V).tolist(), T)
+    return n._vo_bvh
+
+
+def _qua_vo(n, a, b):
+    """Đoạn a-b (hệ gốc xe n) có vướng vỏ xe không; bỏ 12 cm sát b cho tóc, lưng ghế."""
+    d = b-a; l = float(np.linalg.norm(d)); return _vo_xe(n).ray_cast(Vector(a), Vector(d/l), max(l-.12, .01))[0] is not None
+
+
 class Cu:
     def __init__(s, p, kieu, nv, tu, den, toi, co, ben, manh, tieu_cu, rung, cao, goc, nghieng, xe, phong=None):
         s.p, s.kieu, s.nv, s.tu, s.den, s.toi, s.manh, s.tieu_cu, s.rung, s.cao, s.goc, s.nghieng, s.xe = p, kieu, nv, tu, den, toi, manh, tieu_cu, rung, cao, goc, nghieng, xe
@@ -511,14 +533,16 @@ class Cu:
         for j, i in enumerate(F):
             for n, P, h, T in hop:
                 q = xoay(-h[i:i+1], (C[i]-P[i])[None])[0]
-                if (q > T.lo-.22).all() and (q < T.hi+.22).all() and not (r.get('tu_mat') and n is s.nv): cham[j] = 1
+                if (q > T.lo-.22).all() and (q < T.hi+.22).all() and not (r.get('tu_mat') and n is s.nv):
+                    if n is not s.nv and not getattr(n, 'la_nguoi', False) and _cung_xe(s.nv, n, s, i): cham[j] = max(cham[j], _vo_xe(n).find_nearest(Vector(q), .22)[0] is not None); continue      # quay người ngồi trên xe: máy được ở trên mui, trong lòng xe, miễn không chạm vỏ
+                    cham[j] = 1
             if s.can and not cham[j] and s.can.cach(C[i], .4) < .4: cham[j] = 1
         for n0, _, t in ds:
             D = s._diem(n0)
             for j, i in enumerate(F):
                 if not t[i]: continue
                 k = 0
-                for q in D[i]: k += (s.can.tia(C[i], q) if s.can else False) or any(_cat_hop(xoay(-h[i:i+1], (C[i]-P[i])[None])[0], xoay(-h[i:i+1], (q-P[i])[None])[0], T) for n, P, h, T in hop if n is not n0 and not (r.get('tu_mat') and n is s.nv))
+                for q in D[i]: k += (s.can.tia(C[i], q) if s.can else False) or any((_cat_hop if (c := not _cung_xe(n0, n, s, i)) else _qua_vo if not getattr(n, 'la_nguoi', False) else lambda *_: False)(*(() if c else (n,)), xoay(-h[i:i+1], (C[i]-P[i])[None])[0], xoay(-h[i:i+1], (q-P[i])[None])[0], *((T,) if c else ())) for n, P, h, T in hop if n is not n0 and not (r.get('tu_mat') and n is s.nv))
                 che[j] = max(che[j], k/len(D[i]))
         return F, che, cham
 
@@ -565,6 +589,7 @@ class Cu:
                     h = hop(n, 'than'); rong = np.where(vao(h), np.minimum(h[1], 1)-np.maximum(h[0], -1), 0)/2
                     if (rong > .06).mean() < .6: loi['vai'] = k[0]; phat += .4
                 continue
+            if any(_cung_xe(c, n, s, k[0]) for c, _, _ in chinh): continue      # đang quay người ngồi trong xe thì xe chỉ là khung cảnh
             h, m = hop(n, 'than'), hop(n, 'mat'); cao = np.where(vao(h), np.minimum(h[3], 1)-np.maximum(h[2], -1), 0)/2; cat = vao(h) & ((h[0] < -1) | (h[1] > 1) | (h[3] > 1)) & (cao > .25)
             mat = vao(m) & (np.maximum(np.maximum(-1-m[0], m[1]-1)/np.maximum(m[1]-m[0], .01), np.maximum(-1-m[2], m[3]-1)/np.maximum(m[3]-m[2], .01)) > .2) & (goc[id(n)] < 100) & (m[3]-m[2] > .16)
             muc = (.35*cat+.65*mat+.5*((m[3]-m[2])/2 > 1.25*np.maximum(lon, .1))*vao(m))*~la_chinh; phat += .40*min(1., 1.4*(muc*nang).sum()/nang.sum())
@@ -591,12 +616,12 @@ class Cu:
         if s.kieu in CA_HAI and not s.co:
             for n in s.p.nv:
                 P, h, _ = vet(s.p, s.nv)[s.F[s.trong]]; q = xoay(-h, vet(s.p, n)[s.F[s.trong]][0]-P)
-                if n is not s.nv and (np.abs(q[:, 0]) < 5.5).all() and (np.abs(q[:, 1]) < (s._than(s.nv).dai+s._than(n).dai)/2+1.5).all(): s.ca = n
+                if n is not s.nv and not (getattr(n, 'chuyen_xe', None) or getattr(s.nv, 'chuyen_xe', None)) and (np.abs(q[:, 0]) < 5.5).all() and (np.abs(q[:, 1]) < (s._than(s.nv).dai+s._than(n).dai)/2+1.5).all(): s.ca = n
         if s.kieu == 'bam_ngang' and s.goc is None: x = [s.nv._lan(t) for t in s.t[s.trong]]; s.truot = .4*min(1., ti_le()/1.3) if np.ptp(x) > 1 else 0.
         if s.kieu in ('vut_qua', 'ne_xe') and vet(s.p, nv_)[s.F[s.trong]][2].mean() < 3: s.kieu = 'day_vao'      # xe gần như đứng yên thì không có gì để vút
         if s.kieu == 'qua_vai' and xoay(-vet(s.p, s.nv)[[s.k0]][1], vet(s.p, s.toi)[[s.k0]][0]-vet(s.p, s.nv)[[s.k0]][0])[0, 1] < -1.5: s.kieu = 'hai_nguoi'      # toi ở phía trước thì qua vai chỉ thấy lưng
         goc = dict(ben=1, goc=0., goc_ti=1., nang=0., d=1., tc=1.); tot = None
-        for phat, m in PHUONG_AN:
+        for phat, m in PHUONG_AN if not getattr(s.nv, 'chuyen_xe', None) else sorted(PHUONG_AN+TREN_XE, key=lambda x: x[0]):
             if tot and tot[0] <= phat+.02: break
             m = {**goc, **m}; r = s._rap(m); g = s.ra_ngoai(r); kh = s.khung(r)[0]
             if tot and phat+kh >= tot[0]: continue
@@ -644,6 +669,7 @@ PHUONG_AN = [(0, {}), (.02, dict(nang=6)), (.03, dict(goc=-10)), (.03, dict(goc=
              (.18, dict(tc=.5, goc_ti=.4, nang=9)), (.19, dict(goc=-32, d=.9)), (.21, dict(goc=-46, nang=6)), (.20, dict(nang=22)), (.24, dict(tc=.45, d=.8, nang=16)),
              (.045, dict(goc=-18)), (.055, dict(goc=18)), (.065, dict(d=.85)), (.075, dict(d=1.22)), (.085, dict(goc=-18, d=.85)), (.09, dict(goc=18, d=1.22)), (.095, dict(goc=-18, d=1.22)), (.105, dict(goc=30)), (.11, dict(goc=18, d=.85)), (.13, dict(nang=14, d=1.2))]
 PHUONG_AN.sort(key=lambda x: x[0])
+TREN_XE = [(p, dict(nang=-n, goc=g, d=d, tc=c)) for p, n, g, d, c in ((.025, 6, 0, 1, 1), (.035, 10, 0, 1, 1), (.04, 10, 14, 1, 1), (.04, 10, -14, 1, 1), (.045, 14, 0, 1, 1), (.06, 8, 0, .8, .8), (.07, 12, 25, .9, .8), (.07, 12, -25, .9, .8), (.1, 8, 40, .9, .8), (.1, 8, -40, .9, .8))]      # dưới mui xe: máy hạ ngang tầm mắt, nhìn qua cửa
 
 
 def _ten(n): return n.ten if isinstance(n.ten, str) else ' trên '.join(n.ten)
