@@ -44,7 +44,7 @@ def canh_nen(p):
 
 
 def nhom(p, s, v):
-    bo = p.them('nv_boti01', s=s, lan=L, toc_do=v); p.do_vat('dv_musn01', .42, .2, cao=.92, co=.36, xoay=0, theo=bo)
+    bo = p.them('nv_boti01', s=s, lan=L, toc_do=v); p.do_vat('dv_musn01', .44, -.3, cao=.93, co=.34, xoay=0, theo=bo)
     ech = p.dien_vien(ECH, s=s-2, ngang=-4); ech.len_xe(0, bo, 'lai'); rb = p.dien_vien(ROBOT, s=s-3, ngang=-4); rb.len_xe(0, bo, 'sau')
     return bo, ech, rb
 
@@ -83,7 +83,7 @@ def nguoi_tuyet(p):
     for nv in (ta, tb): dung_im(nv, 0, 10, dang='đứng', tay='dang chéo xuống, xoè'); nv.cam_xuc(0, 'vui')
     gio.cam_xuc(0, 'cuoi'); gio.dat(.3, trong=.1, nhin_x=.9, nhin_z=.5); gio.dat(.7, trong=.1, nhin_x=-.9, nhin_z=.5)
     bo.cam_xuc(0, 'cuoi'); ech.cam_xuc(0, 'vui'); rb.cam_xuc(0, 'vui')
-    bo.toc(.6, 6); bo.toc(1, 0); bo.toc(2, 0); bo.toc(2.4, 3.5); bo.toc(5.6, 3.5); bo.toc(5.85, 0)
+    bo.toc(.6, 6); bo.toc(1, 0); bo.toc(2.35, 0); bo.toc(2.75, 3.8); bo.toc(5.6, 3.8); bo.toc(5.85, 0); bo.doi_lan(1.2, -1.3, trong=1.6)
     bo.cam_xuc(1, 'ngac_nhien'); bo.bieu_tuong(1.15, 'cham_hoi'); bo.dat(1.1, trong=.15, nhin_x=.9); bo.dat(1.5, trong=.15, nhin_x=-.9)
     bo.cam_xuc(2, 'thuong')
     for i, x in enumerate((-.4, -1, -.5, -1, -.4, -1)): bo.dat(2.5+i*.5, trong=.12, nhin_x=x)
@@ -95,7 +95,7 @@ def nguoi_tuyet(p):
     bo.cam_xuc(5.9, 'ngac_nhien', trong=.1); bo.dat(5.9, trong=.1, nhin_x=0); xong = bo.lui(6.4, met=3.6, trong=1)
     bo.dat(6.6, trong=.2, nhin_x=-1); bo.cam_xuc(7.2, 'nham_hiem'); bo.dat(7.4, trong=.2, chui=.06)
     bo.giat_minh(8); bo.dat(7.95, trong=.1, chui=0); p.chu(8.02, 'Ồ!', cho='tren_trai', mau='cam', dai=.9, to=.9); p.rung_may(8, manh=.3)
-    banh.cam_xuc(7.95, {'vui': 1, 'ngac_nhien': .2}, trong=.12); banh.lam(7.95, [(0, dict(dang='đứng', tay='dang chéo lên, xoè', than='nghiêng trái 6')), (1, dict(tay='dang chéo lên, xoè', than='nghiêng phải 6'))], bpm=120, den=8.8, vao=.15); banh.di(8.8, s=211, ngang=-3.6, kieu='chay', den=10.4)
+    banh.cam_xuc(7.95, {'vui': 1, 'ngac_nhien': .2}, trong=.12); banh.lam(7.95, [(0, dict(dang='đứng', tay='dang chéo lên, xoè', than='nghiêng trái 6')), (1, dict(tay='dang chéo lên, xoè', than='nghiêng phải 6'))], bpm=120, den=8.7, vao=.15); banh.di(8.6, ngang=-3.02, kieu='di', den=9); banh.di(9, s=211, ngang=-3.02, kieu='chay', den=10.8)
     for nv in (ech, rb): nv.cam_xuc(7.95, 'vui')
     ech.lam(8.1, [(0, dict(tay_P='giơ cao, xoè'))], bpm=60, den=9.5)
     bo.cam_xuc(9, 'cuoi'); bo.toc(9.1, 0); bo.toc(10, 5); cut.lam(8.9, 'vẫy', den=10)
@@ -105,7 +105,7 @@ def nguoi_tuyet(p):
     p.may_theo(gio, lech=(1.6, -3.2, 1.9), nhin=(0, .5, 1.5), tieu_cu=30, tu=0, den=1)
     p.may_theo(bo, lech=(1.3, -3.9, 1.4), lech2=(1.1, -3.2, 1.35), nhin=(0, 0, 1.05), tieu_cu=32, tu=1, den=2)
     p.may_dung(p.ven_duong(202.3, 3.6, 2.1), p.ven_duong(202.2, R, .95), 36, tu=2, den=3.5)
-    p.may_dung(p.ven_duong(202, .2, 1.5), p.ven_duong(201.5, R, 1.05), 32, tu=3.5, den=4.5)
+    p.may_dung(p.ven_duong(201.6, 2.7, 2.7), p.ven_duong(201.5, R, .98), 44, tu=3.5, den=4.5)
     p.may_dung(p.ven_duong(205.9, -2.75, 1.1), p.ven_duong(204.3, R, .88), 27, tu=4.5, den=6)
     p.may_dung(p.ven_duong(204.2, 3.9, 1.9), p.ven_duong(203.5, R, .9), 31, tu=6, den=7.5)
     p.may_dung(p.ven_duong(205.6, -.2, 1.6), p.ven_duong(201.8, -2.9, .95), 29, tu=7.5, den=9)
@@ -122,7 +122,8 @@ def bi_mat(p):
     banh.lam(1.7, 'vẫy', den=2.9); banh.lam(3, 'chỉ', den=4.2); p.am('tinh_tang', 3)
     # bí mật
     for nv in (ech, rb): nv.cam_xuc(5, 'treu')
-    ech.lam(5.1, [(0, dict(dau='quay trái 70', than='quay trái 25')), (2, dict(dau='quay trái 70')), (2.5, dict(dau='quay trái 70, cúi 14')), (3, dict(dau='quay trái 70')), (3.5, dict(dau='quay trái 70, cúi 14')), (4, dict(dau='quay trái 60'))], bpm=150, den=6.6)
+    ech.lam(5.1, [(0, dict(dau='quay trái 18', than='quay trái 14')), (2, dict(dau='quay trái 18')), (2.5, dict(dau='quay trái 18, cúi 12')), (3, dict(dau='quay trái 18')), (3.5, dict(dau='quay trái 18, cúi 12')), (4, dict(dau='quay trái 14'))], bpm=150, den=6.6)
+    ech.dat(5.1, trong=.15, nhin_x=1.3); ech.dat(6.5, trong=.15, nhin_x=0)
     rb.lam(5.3, [(0, dict(dau='cúi 4')), (2, dict(dau='cúi 4')), (2.5, dict(dau='cúi 22')), (3, dict(dau='cúi 2')), (3.5, dict(dau='cúi 22')), (4, dict(dau='cúi 2'))], bpm=150, den=7)
     ech.lam(6.5, [(0, dict(tay_P=dict(o=(.0, .92, .38), ngon='chỉ', long='vào', huong='lên'), dau='quay trái 8, ngửa 6'))], bpm=60, den=8); ech.cam_xuc(6.8, {'vui': .7, 'tron': .3}); rb.cam_xuc(6.8, 'vui'); rb.lam(6.9, 'suỵt', den=8)
     bo.cam_xuc(5, 'cuoi'); bo.dat(5, nhin_x=0); bo.dat(6.5, trong=.2, nhin_x=.3); bo.dat(7.2, trong=.2, nhin_x=0)
