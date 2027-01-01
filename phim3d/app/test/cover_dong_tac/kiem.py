@@ -60,6 +60,11 @@ class KhongMoHinh(unittest.TestCase):
         n = c.noi_nguoi([a1, b1, b2, a2], 4, [0, 24]); s.assertEqual(sorted(sorted((v.cu, float(v.mau[0][0])) for v in x[0]) for x in n), [[(0, 0.), (1, 2.)], [(0, 30.), (1, 28.)]]); s.assertTrue(all(x[1] > .8 for x in n))
         giong = gia(dv.dung_yen, m, 1.5, mau=15, i0=24, cu=1)[0]; n = c.noi_nguoi([a1, b1, giong], 4, [0, 24]); s.assertTrue(len(n) == 3 or min(x[1] for x in n) < .7)       # màu lưng chừng thì không được nói chắc
 
+    def test_cung_dong_phuc_qua_cho_cat_giu_ben(s):
+        # hai người cùng màu áo, đổi góc máy: không còn gì ngoài bên trái phải, phải giữ bên và nói là không chắc
+        m = dv.may_dung((0, -5., 1.4)); dung = lambda x: lambda t, D: dv._doi(dv.dung_yen(t, D), x, 0); v = [gia(dung(-.8), m, 1, mau=4)[0], gia(dung(.8), m, 1, mau=6)[0], gia(dung(.9), m, 1.5, mau=4, i0=24, cu=1)[0], gia(dung(-.9), m, 1.5, mau=6, i0=24, cu=1)[0]]
+        n = c.noi_nguoi(v, 4, [0, 24], 640); ben = [[float(np.median([k['hop'][0] for k in u.k.values()])) < 320 - 40 for u in vs] for vs, _ in n]; s.assertEqual(sorted(ben), [[False, False], [True, True]]); s.assertTrue(all(x[1] < .9 for x in n))
+
     def test_di_ngang_qua_nhau_khong_trao_nguoi(s):
         # bộ dò bám nhầm: từ khung 40 hai vết tráo người cho nhau; phải nối lại theo màu áo
         m = dv.may_dung((0, -5., 1.4)); a, b = gia(dv.di, m, mau=0)[0], gia(lambda t, D: dv.di(t, D, 1.1, -90), m, mau=40)[0]
