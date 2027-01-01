@@ -18,7 +18,7 @@ from types import SimpleNamespace as NS
 
 BEN = (('T', 1), ('P', -1))
 NUT = dict(may=(0, -1, 1), cuoi=(.35, -1, 1), ham=(0, 0, 1), tron=(0, 0, 1), nham_mat=(0, 0, 1), nhin_x=(0, -1, 1), nhin_z=(0, -1, 1), buon=(0, 0, 1))
-NGON = ('ngon_cai', 'ngon_tro', 'ngon_giua', 'ngon_ut')
+NGON = ('ngon_cai', 'ngon_tro', 'ngon_giua', 'ngon_nhan', 'ngon_ut')
 
 # ───────── màu, vật liệu ─────────
 def tt(c):
@@ -127,7 +127,7 @@ def khop_goc(m):
     for b, s in BEN:
         x = m.xt; k.update({f'vai_{b}': (s*m.xs, m.ys, m.zs), f'khuyu_{b}': (s*m.xk, m.ys, m.zs), f'co_tay_{b}': (s*x, m.ys, m.zs), f'ban_tay_{b}': (s*(x+.045*h), m.ys, m.zs)})
         for t, ds in ngon_tay(m).items():
-            if t != 'nhan': k[f'ngon_{t}_{b}_1'], k[f'ngon_{t}_{b}_2'] = [(s*q[0], q[1], q[2]) for q in ds[0][:2]]
+            k[f'ngon_{t}_{b}_1'], k[f'ngon_{t}_{b}_2'] = [(s*q[0], q[1], q[2]) for q in ds[0][:2]]
         k.update({f'hang_{b}': (s*m.xh, .006*m.u, m.zh), f'goi_{b}': (s*m.xh, 0, m.zg), f'co_chan_{b}': (s*m.xh, .012*m.u, m.zc), f'mui_chan_{b}': (s*m.xh, -.098*m.fk, .026*m.fk)})
     return {t: tuple(float(q) for q in p) for t, p in k.items()}
 
@@ -542,7 +542,7 @@ def dung_tay_chan(b, da, mong, gang=None):
             if np.cross(e[1]-e[0], e[2]-e[0])@(e.mean(0)-tam) < 0: tt_ = tt_[:, ::-1]
             u = np.r_[np.repeat(q, 8), q[-1]]; c = pha(np.tile(A(c0), (len(w), 1)), hong if not gang else c0, .5*buoc(L-1.4*r, L-.2*r, u)+.25*np.exp(-((u-L1)/(.5*r))**2)); g1, g2 = buoc(-.45*r, .75*r, u), buoc(L1-.75*r, L1+.75*r, u); phu = {}
             W0 = np.zeros((len(w), len(TEN_KHOP))); W0[:, CS['ban_tay_'+bn]] = 1
-            for tn, k in ({'nhan': (('giua', .5), ('ut', .5))}.get(ten, ((ten, 1.),))): phu[f'ngon_{tn}_{bn}_1'] = k*g1*(1-g2); phu[f'ngon_{tn}_{bn}_2'] = k*g1*g2
+            for tn, k in ((ten, 1.),): phu[f'ngon_{tn}_{bn}_1'] = k*g1*(1-g2); phu[f'ngon_{tn}_{bn}_2'] = k*g1*g2
             for k in phu: b.phu.setdefault(k, (0, 0, 0))
             b.them(Mieng(w*S, tt_ if s > 0 else tt_[:, ::-1], 0, c), vd, W0, phu)
             if not gang:      # móng tay

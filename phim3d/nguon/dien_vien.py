@@ -58,7 +58,7 @@ class DienVien(NhanVat):
         b = _so(bpm, 'bpm') if bpm else dt.bpm; dai = dt.nhip*60/b
         het = _so(den, 'den') if den is not None else t+dai*(lan or 1)
         if not dt.lap: het = min(het, t+dai*(lan or 1)+ra) if den is None else het
-        dt = _guong_dt(dt) if guong else dt
+        dt = _guong_dt(dt, s.X) if guong else dt
         if s.X.kieu == 'bon_chan' and 'dung' not in dt.duong and any(k.startswith('tay') for k in dt.duong): dt = _dung_len(dt)      # động tác có tay: con bốn chân đứng lên mà diễn
         if s.cam_do and any(k.startswith('tay') for k in dt.duong) and any(l != 'mic' for _, _, l in s.cam_do): s.cat.append((t, het))      # cần tay để diễn: cất đồ kẻo che mặt
         s.lenh.append(Lop(dt, t, het, b, vao, ra, to, nhip_dau, chi)); s._kq = None; return round(het, 3)
@@ -219,7 +219,7 @@ class DienVien(NhanVat):
             K['lung'] = K['lung']+np.stack([0*f, 0*f, bi*.45*np.sin(f+.9)*w_], 1); K['dau'] = K['dau']-np.stack([0*f, 0*f, bi*.35*np.sin(f+.9)*w_], 1)
             for j, i in enumerate(ds): k_ = '@'+X.ten[i]; K[k_] = K.get(k_, np.zeros((n, 3)))+np.stack([0*f, 0*f, bi*np.sin(f-.85*(j+1))*w_], 1)
         he = float(((s.t.r.get('he_so') or {}) if s.ghep else {}).get('dau', 1)); K['dau'] = K['dau']*he; K['giu_dau'] = K['giu_dau']*he      # mặt nằm trên thân (ly, sách...) thì đầu chỉ quay một phần
-        for _, t, _ in s.cam_do: K['ngon_'+t] = K['ngon_'+t]*(1-s._co_do(T)[:, None])+A((.8, 1., 1., 1., 1., 0.))*s._co_do(T)[:, None]      # nắm lấy đồ đang cầm
+        for _, t, _ in s.cam_do: K['ngon_'+t] = K['ngon_'+t]*(1-s._co_do(T)[:, None])+A((.8, 1., 1., 1., 1., 0.))*s._co_do(T)[:, None]; K.update({k: v*(1-s._co_do(T)[:, None]) for k, v in K.items() if k[:6] == '@ngon_' and f'_{t}_' in k})      # nắm lấy đồ đang cầm
         # bàn chân: bước đi và động tác cùng nằm trong một hệ, rồi giữ yên chỗ chạm đất
         buoc_ = {k: tuple(x[dm:] for x in v) for k, v in dd.giai().items()}; dat = {}; s.kiem = bao = {}; bay = K['bay'][:, 0]*L
         for c in X.chi.values():
@@ -404,8 +404,9 @@ def self_di(dt): return bool(getattr(dt, 'lap', False)) and math.hypot(*(getattr
 def _dung_len(dt):
     import copy
     q = copy.copy(dt); q.khoa = [(t, dict(p, dung=A((1.,)))) for t, p in dt.khoa]; q._lap(); return q
-def _guong_dt(dt):
+def _guong_dt(dt, X):
     import copy
+    if isinstance(dt, nv_ghep.KenhDT): import dong_tac; return nv_ghep.kenh_tu_dt(X, dong_tac.guong_xong({'cham': (), 'nut': {}, **dt.dt}))      # động tác thư viện: lật từ góc khớp
     q = copy.copy(dt); q.khoa = [(t, guong(p)) for t, p in dt.khoa]; q._lap(); return q
 
 
