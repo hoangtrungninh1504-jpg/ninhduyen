@@ -39,7 +39,7 @@ def co_ban(p):
     p.do_vat('dv_musn01', .44, -.3, cao=.93, co=.34, xoay=0, theo=bo)
     ech = p.dien_vien(ECH, s=188, ngang=-4); ech.len_xe(0, bo, 'lai')
     rb = p.dien_vien(ROBOT, s=187, ngang=-4); rb.len_xe(0, bo, 'sau')
-    p.mau_sac(0, 'mat'); p.nen('gio', to=.25); bo.dat(0, sang=1)
+    p.mau_sac(0, 'mat'); p.nen('gio', to=.25); bo.dat(0, sang=.42)
     # đi chậm dần, dừng ngó 5,5-8; nhích; dừng 9,5-11,5; nhích tiếp
     bo.toc(3, 4); bo.toc(5.5, 0); bo.toc(7.5, 0); bo.toc(8.5, 2.2); bo.toc(9, 2.2); bo.toc(10, 0); bo.toc(11.2, 0); bo.toc(12.2, 2.2); bo.toc(14, 2.5)
     bo.cam_xuc(0, 'cuoi')
@@ -69,7 +69,7 @@ def mot_minh(p):
     gio = p.them('gio', s=251, lan=-1.7, toc_do=0)
     banh = p.dien_vien(BANH, s=247, ngang=-.1, quay=180)
     p.tao_am('tinh_tang', TINH_TANG)
-    p.mau_sac(0, 'mat'); p.mau_sac(3, 'buon', trong=2.5); p.mau_sac(8, 'mat', trong=.05); p.mau_sac(10, 'buon', trong=.05); p.mau_sac(12, 'am', trong=1.5); p.nen('gio', to=.3); bo.dat(0, sang=1)
+    p.mau_sac(0, 'mat'); p.mau_sac(3, 'buon', trong=2.5); p.mau_sac(7.96, 'mat', trong=.03); p.mau_sac(9.96, 'buon', trong=.03); p.mau_sac(12, 'am', trong=1.5); p.nen('gio', to=.3); bo.dat(0, sang=.42)
     bo.toc(.5, 2); bo.toc(1, 0)
     # cười khoe ra sau, rồi nụ cười tắt, nhìn trái nhìn phải
     bo.cam_xuc(0, 'cuoi'); bo.dat(.5, trong=.25, nhin_x=.9, nhin_z=.5, nghieng=.08)
