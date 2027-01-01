@@ -70,6 +70,8 @@ class DienVien(NhanVat):
             if not isinstance(v, np.ndarray): continue      # động tác thư viện ghi (nhịp, giá trị), không phải từng khung
             x = t+np.arange(len(v))/24*dt.bpm/b-nhip_dau*60/b; g = (x >= t) & (x <= het)
             if g.sum() > 3 and np.ptp(v[g]) > .05: s._them_nut(nut, np.stack([x[g], .9*v[g]], 1))
+        for nut, m in getattr(dt, 'mat_giu', {}).items(): s._them_nut(nut, [*((t+q*60/b, v) for q, v in m if t+q*60/b < het), (max(het, t+m[-1][0]*60/b), m[-1][1]), (max(het, t+m[-1][0]*60/b)+.3, 0)])      # nhắm mắt giữ tới hết động tác
+        if getattr(dt, 'mat_giu', None): s._mi_sang()
         l = Lop(dt, t, het, b, vao, ra, to, nhip_dau, chi); l.tu_het = den is None; s.lenh.append(l); s._kq = None; return round(het, 3)
 
     def len_xe(s, t, xe, cho=None):
@@ -113,22 +115,40 @@ class DienVien(NhanVat):
                 loai = None if c in dong_tac._TT.get(rieng_, {}) else next((t for t, v in dong_tac.TEN.items() if any(dong_tac.chuan(x) == c for x in v)), None)      # côn trùng, chim, cá có động tác riêng
                 try: kho[k] = nv_ghep.kenh_tu_dt(s.X, _lay_dt(dong_tac, ten, loai, s)); kho[k].canh_bay = {'chim vỗ cánh': 1., 'chim lượn': .1}.get(ten.strip().lower())      # độ đập của cánh tay chim, dơi
                 except ValueError as e: raise LoiDongTac(f"{e} Điệu nhảy: {', '.join(nhay_mua.DIEU)}. Việc đời thường: {', '.join(doi_thuong.TEN)}") from None
-            if ten == '4 thu mình' and s.X.kieu == 'bon_chan': kho[k] = s._cui_vua(lambda q: nv_ghep.kenh_tu_dt(s.X, _lay_dt(dong_tac, ten, None, s, cui=q)))
+            if ten == '4 thu mình' and s.X.kieu == 'bon_chan': kho[k] = s._cui_vua(lambda q, r: nv_ghep.kenh_tu_dt(s.X, _lay_dt(dong_tac, ten, None, s, cui=q, co=r)))
         return kho[k]
     def _cui_vua(s, lay):
-        """Chân ngắn, đầu to mà cúi sâu thì mõm lún rồi cả thân bị nhấc lên, chân treo. Thử từ cúi hết cỡ xuống, lấy mức đầu tiên mà mõm vừa chạm đất và bốn chân vẫn đứng."""
-        giu = {a: getattr(s, a) for a in ('lenh', 'di_', 'ke', 'quay_', 'cat', 'lui', 'hat_', '_kq', 'kiem', 'chuyen_xe') if hasattr(s, a)}; L = s.X.L; ban = {c.ban: c.ten for c in s.X.chi.values()}; D, J, W = s._mau_da(); tot = None
+        """Thu mình sợ hãi: đầu thấp hết mức mà mõm chỉ vừa chạm đất, bốn chân vẫn đứng. Chân ngắn, đầu to mà gập lưng sâu thì mõm lún rồi cả thân bị nhấc lên, nên tìm riêng hai độ:
+        gập lưng từ sâu tới nông, mỗi mức lại gập cổ cho mõm vừa chạm đất, lấy cặp có đầu thấp nhất. Đo trên nền phẳng nên đứng đường, cỏ hay vỉa hè đều cúi như nhau."""
+        giu = {a: getattr(s, a) for a in ('lenh', 'di_', 'ke', 'quay_', 'cat', 'lui', 'hat_', '_kq', 'kiem', 'chuyen_xe', '_cho', '_ra_le', '_dang_bay', '_T', '_di_lop', '_w_ap') if hasattr(s, a)}; X = s.X; L = X.L; D, J, W = s._mau_da(); nang = J[:, 0]; chan = [np.isin(nang, [c.ban, *([] if c.mui is None else [c.mui])]) for c in X.chi.values()]; dau = nang == X.vai_tro['dau']; tot = None; n = 6
+        def thu(q, r):
+            dt = lay(q, r); s.lenh = [Lop(dt, -4., 9., None, .01, .01)]; M = s._giai(n)['R'].ma_tran()[3, :, 2]; z = np.einsum('vkj,vk,vj->v', M[J], W, D); return dt, max([z[g].min() for g in chan if g.any()] or [0.])/L, -z.min()/L, float(z[dau].mean())/L if dau.any() else 0.
         try:
-            for a in ('di_', 'ke', 'quay_', 'cat', 'lui', 'hat_', 'chuyen_xe'):
-                if a in giu: setattr(s, a, [])
-            for q in (1., .8, .62, .46, .32, .2, .1, 0.):
-                dt = lay(q); s.lenh = [Lop(dt, -4., 9., None, .01, .01)]; M = s._giai(6)['R'].ma_tran()[3:4, :, 2]; z = np.einsum('tvkj,vk,vj->tv', M[:, J], W, D)[0]; nang = np.array([J[i][W[i].argmax()] for i in range(len(J))])
-                ho = max([z[nang == b].min() for b in ban if (nang == b).any()] or [0.]); thap = -z[~np.isin(nang, [i for t, ds in s.X.chuoi.items() if t.startswith('duoi') for i in ds])].min(); loi = max(ho-.03*L, 0)+max(thap-.05*L, 0)
-                if tot is None or loi < tot[0]-1e-4: tot = loi, dt
-                if loi <= 0: break
+            for a in ('di_', 'ke', 'quay_', 'cat', 'lui', 'hat_', 'chuyen_xe'): setattr(s, a, [])
+            s._ra_le, s._dang_bay = np.zeros(n, bool), np.zeros(n); s._cho = s._khoa_cho(), (np.zeros((n, 3)), np.zeros(n), np.full(n, 'di', object)); s._doi = (None,)
+            khoa_ = s._khoa_cho; s._khoa_cho = lambda: s._cho[0]
+            for q in (1., .85, .7, .56, .43, .31, .2, .1, 0.):
+                a, b = -8., 78.; k = thu(q, a)
+                if k[2] > .05:      # mới gập lưng mà mõm đã lún: để dành, phòng khi mức nào cũng vậy
+                    loi = max(k[1]-.05, 0)+k[2]-.05; tot = (1e3+loi, k[0]) if tot is None or 1e3+loi < tot[0] else tot; continue
+                for lan in range(5):
+                    r = 24. if lan == 0 else (a+b)/2; m = thu(q, r)
+                    if m[2] > .04 or m[1] > max(k[1], .03)+.01: b = r
+                    else: a, k = r, m
+                diem = k[3]+20*max(k[1]-.05, 0)
+                if tot is None or diem < tot[0]-.02: tot = diem, k[0]
+                elif tot[0] < 1e3: break      # gập lưng ít hơn nữa thì đầu chỉ cao thêm
         finally:
+            for a in ('_khoa_cho', '_cho', '_kq', '_ra_le', '_dang_bay', '_w_ap'): s.__dict__.pop(a, None)
+            s._doi = (None,)
             for a, v in giu.items(): setattr(s, a, v)
-        return tot[1]
+        dt = tot[1]; t = dt.b; u = muot((t-.5)/.8); dt.mat_giu = {'nham_mat': [(.5, 0), (1.2, 1.3)]}      # mắt nhắm tịt suốt lúc co ro
+        g = [max(0., float(chuan(X.C[k[0]]-X.D[k[0]])[2])) if (k := X.chuoi.get('tai_'+b) or X.chuoi.get('tai')) else 0. for b in 'TP']; dt.duong['tai'] = np.stack([2.3*q*u for q in g], 1)      # tai dựng thì cụp ra sau, tai rủ sẵn thì thôi
+        return dt
+    def _mi_sang(s):
+        """Bóng tĩnh in lên da lúc mắt còn mở, mí nằm khuất dưới mày nên sạm đen; nhắm mắt lâu thì vệt đen lộ ra: cho mí sáng tối thiểu."""
+        for o in getattr(s.t.mat, 'children_recursive', ()):
+            if o.type == 'MESH' and any(k in o.name for k in ('mi_tren_', 'mi_duoi_')) and not o.data.attributes.get('sang_min'): o.data.attributes.new('sang_min', 'FLOAT', 'POINT').data.foreach_set('value', np.full(len(o.data.vertices), .88, 'f'))
     def dt_nhip(s, nhip, bpm, den, lan, **bo):
         import dong_tac
         if not s.ghep: raise ValueError(f'{s.ten} chỉ nhận động tác dạng dict {{nhịp: tư thế}}')
