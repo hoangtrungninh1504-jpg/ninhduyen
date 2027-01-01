@@ -10,7 +10,7 @@
 Đoán giọng hát trong bản nhạc trộn sẵn chỉ là ước lượng: nhạc dày hoặc có sáo, đàn kéo đi giai điệu thì có thể nhầm. Có tệp giọng tách riêng (cover_tieng) thì đưa vào `giong_rieng`,
 hoặc đưa lời kèm mốc giây. Tiếng tự hát chỉ dùng giọng Piper đi kèm app (CC BY 4.0) và nhạc cụ tổng hợp trong am_thanh.py; không bắt chước giọng người thật.
 """
-import json, math, os, re, sys, unicodedata
+import json, math, os, re, sys, time, unicodedata
 import numpy as np
 from scipy.ndimage import gaussian_filter1d, maximum_filter1d, median_filter, minimum_filter1d, uniform_filter1d
 
@@ -324,6 +324,11 @@ def _do_moc(cau, roi, hz):
     return list(zip(ra, ra[1:]+[m*.005]))
 
 
+def _tuoi(tep):
+    try: return time.time()-os.path.getmtime(tep)
+    except OSError: return 0.      # một lần chạy khác vừa dọn xong
+
+
 def _doc_cham(ds, cham):
     """Đọc cả loạt câu chậm lại `cham` lần. Piper tự ngân dài cả phụ âm lẫn nguyên âm như người đọc chậm, rõ hơn hẳn so với đọc thường rồi kéo giãn.
     Một tiến trình riêng, đọc xong thì tắt; đứng trong thư mục giọng và chỉ dùng tên tệp không dấu, như giong_noi._Piper."""
@@ -332,6 +337,9 @@ def _doc_cham(ds, cham):
     d = G._thu_muc()
     if not d: raise G.LoiGiong('Chưa có bộ giọng đọc (thư mục bo_chay/giong)')
     loi = None
+    for t in os.listdir(d):      # lần trước bị tắt ngang thì còn sót thư mục tạm
+        x = os.path.join(d, t)
+        if re.fullmatch(r'tam_hat_\w+', t) and _tuoi(x) > 3600: shutil.rmtree(x, ignore_errors=True)
     for lan in range(2):      # lần hai: bản sao ở thư mục tên không dấu, ghi được
         ra = None
         try:
