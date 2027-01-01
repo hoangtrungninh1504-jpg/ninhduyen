@@ -646,6 +646,9 @@ class Dung:
         toi = den and r < .8; d.anh_sang = ((.35+.65*m/m.max())*min(1., r*1.35) if toi else .8+.2*m/m.max()) if den else m      # khói, bụi theo màu nắng của cảnh; đêm trăng còn hơn nửa, ngả xanh
         d.dat_, d.duong_ = ((.93, .84, .69), (.74, .65, .52)) if p.loai_bc == 'rung' else ((.90, .90, .93), (.66, .67, .72))      # màu bụi đường, bụi lúc tan
         if toi: d.dat_, d.duong_ = (tuple(.5*x+.44 for x in q) for q in (d.dat_, d.duong_))      # ban đêm bụi nhạt màu đi, không ngả nâu
+        tt = getattr(p, '_tt_troi', None) or {}
+        d.tuyet_ = p.mon_bc.get('gio') != 'dem' and (p.mon_bc.get('tuyet', 0) > 30 or tt.get('kieu') == 'tuyet')
+        if d.tuyet_: g = np.maximum(np.asarray(d.anh_sang, float)*np.ones(3), .05); d.dat_, d.duong_ = tuple(np.array((.95, .98, 1.))/g), tuple(np.array((.78, .87, 1.))/g)      # đường phủ tuyết: bánh xe hất tuyết trắng, không phải bụi nâu
 
     def ohinh(d, ten): return HINH_TEN.index(ten)
 
@@ -655,7 +658,7 @@ class Dung:
         A = np.zeros((n, 28)); rg = rg or _hat(len(d.hat[KHOI]), n, float(np.ravel(t)[0])); mau2 = mau if mau2 is None else mau2
         A[:, 0:3], A[:, 3], A[:, 4:7], A[:, 7], A[:, 8], A[:, 9], A[:, 10], A[:, 11], A[:, 12:15], A[:, 15] = P, t, V, song, nang, can, c0, c1, mau, dam
         A[:, 16:19], A[:, 19] = mau2, rg.uniform(0, 6.283, n) if goc is None else goc; A[:, 20], A[:, 21], A[:, 22], A[:, 23], A[:, 24], A[:, 25], A[:, 26] = quay, kieu, hinh, neo, san, rg.random(n), vien
-        if np.ndim(vien) == 0 and (kieu == KHOI or kieu in (HINH, BAY) and vien == 0 and np.ndim(hinh) == 0 and hinh != d.ohinh('lap_lanh')): A[:, 12:15] *= d.anh_sang; A[:, 16:19] *= d.anh_sang
+        if np.ndim(vien) == 0 and (kieu == KHOI or kieu in (HINH, BAY) and vien == 0 and np.ndim(hinh) == 0 and hinh not in (d.ohinh('lap_lanh'), d.ohinh('giay'))): A[:, 12:15] *= d.anh_sang; A[:, 16:19] *= d.anh_sang
         elif kieu == LUA and vien: A[:, 16:19] *= d.anh_sang
         d.hat[nhom if nhom is not None else VET if kieu in (VET, VONG) else KHOI].append(A)
 
@@ -696,7 +699,7 @@ class Dung:
         p, k = d.p, d.k; K = n._do(); rg = _hat('xe', i, n.ten); r_sau = [b for b in K['banh'] if b[1] > 0] or K['banh']; to = min(1.25, .55+.5*K['banh'][0][2]); dat, duong = d.dat_, d.duong_; rung = p.loai_bc == 'rung'
         viec = [(w, p.gio(w['t'])) for w in n.viec_hd]; vet = n.vet; q_cu = None; du = [0.]*4; dot = lambda x: rg.uniform(-1, 1, 3)*x
         def bui(m, C, u, tre, huong, v, manh, z):
-            kh = rg.random((m, 3)); cung = manh > .15; mau = np.array((.97, .97, .99) if cung and not rung else dat)
+            kh = rg.random((m, 3)); cung = manh > .15; mau = np.array((.97, .97, .99) if cung and not rung and not d.tuyet_ else dat)
             V = -huong*(.06*v+(1.3 if cung else .5))+(kh-.5)*[1.6, 1.6, .6]+[0, 0, .75 if cung else .5]
             d.them(m, C+(kh-.5)*[.35, .35, .1], u-kh[:, 0]*tre, V, .55+.45*kh[:, 1]+.45*manh, -.25, 1.6, (.20+.06*manh)*to, (.62+1.0*manh)*to, mau, (.42 if cung else .36 if rung else .24)+.25*manh, np.array(duong)*.5+.5*mau, quay=(kh[:, 2]-.5)*2.2, hinh=rg.integers(0, 4, m), san=z, rg=rg)
         day = lambda v: (1.15 if rung else .62)*min(1, max(0, (v-6)/7))*k*(.6 if k < 1 else 1)      # số hạt bụi mỗi mét
