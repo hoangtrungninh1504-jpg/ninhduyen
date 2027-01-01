@@ -80,3 +80,7 @@ test('cảnh gọi thẳng p.do_vat với mã có sẵn, không cần khai trư�
 test('đặt bên đường rừng: đứng trên đất, không đứng trên đỉnh cọc tiêu, không chạm rào; trên xe: nằm chạm mặt xe, chồng được', { skip: coBpy && existsSync(path.join(T, '..', '..', '.kho_dem')) ? false : 'chưa có bpy hoặc kho dựng sẵn' }, async () => {
   const r = await hoi(PY, [path.join(T, 'kiem_dat_do.py')], { hanGiay: 300 }); assert.equal(r.ma, 0, r.duoi.join('\n')); const k = JSON.parse(r.ra.trim().split('\n').at(-1)); assert.deepEqual(k.loi, []); assert.equal(k.so, 15);
 });
+
+test('diễn viên cầm, nhặt, ném, bắt, đá, đặt, thả đồ vật: tay khít, chân trúng bóng, gọi sai thì báo rõ', { skip: coBpy && existsSync(path.join(T, '..', '..', '.kho_dem')) ? false : 'chưa có bpy hoặc kho dựng sẵn' }, async () => {
+  const r = await hoi(PY, [path.join(T, 'kiem_do_cam.py')], { hanGiay: 300 }); assert.equal(r.ma, 0, r.duoi.join('\n')); const k = JSON.parse(r.ra.trim().split('\n').at(-1)); assert.deepEqual(k.loi, []); assert.ok(k.so >= 5);
+});

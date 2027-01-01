@@ -656,7 +656,7 @@ class Phim(_AmThanh, mq.MayQuay, hieu_ung.CuaPhim, thoi_tiet.CuaPhim):
         else: g = kho_dem.boi_canh(b, c)
         s.loai = bc['loai'] if b is None else boi_canh if boi_canh in ('rung', 'pho') else 'rung'
         s._bat_dau_hu(boi_canh, _muc_hieu_ung())
-        s.duong, s.dai = g['duong'], float(g.get('dai', 220)); s.cot = bo_suu_tap('NHAN_VAT'); s.kho_tn = dv.Kho(s, (os.getcwd(), THU_MUC_CANH))
+        s.duong, s.dai = g['duong'], float(g.get('dai', 220)); s.cot = bo_suu_tap('NHAN_VAT'); s.kho_tn = dv.Kho(s, (os.getcwd(), THU_MUC_CANH)); s._mon_do = []
 
     def _lan(s, lan):
         lan = _so(lan, 'lan')
@@ -716,6 +716,13 @@ class Phim(_AmThanh, mq.MayQuay, hieu_ung.CuaPhim, thoi_tiet.CuaPhim):
         s, ngang = self._cho(s, ngang, theo); cao, co, xoay = _so(cao, 'cao'), _so(co, 'co'), _so(xoay, 'xoay')
         if not .01 <= co <= 100: raise ValueError('co phải từ 0.01 đến 100')
         return self.kho_tn.do_vat(ma, s, ngang, cao, co, math.radians(xoay), theo)
+
+    def mon_do(self, ma, s=None, ngang=None, cam=None, co=1., xoay=0.):
+        """Đồ vật diễn viên cầm, ném, đá được: nằm ở mét s, lệch ngang; hoặc cam=diễn viên đang ôm sẵn từ đầu phim.
+        Trả về món: .nhat(nv, t) .nem(t, toi) .da(nv, t, toi) .dat(t) .tha(t); toi là diễn viên hoặc (s, ngang). Mỗi lệnh trả về giây xong."""
+        import do_cam
+        if len(self._mon_do) >= 12: raise ValueError('một phim có tối đa 12 món cầm, ném, đá; món bày yên thì dùng p.do_vat')
+        m = do_cam.MonDo(self, ma, s, ngang, cam, _so(co, 'co'), _so(xoay, 'xoay')); self._mon_do.append(m); return m
 
     def tam_anh(self, ma, s, ngang, rong=4., cao=None, xoay=0.):
         """Dựng ảnh trong kho người dùng, mã ha_..., rộng rong mét. Bên đường là biển có cột, hai mặt đều có ảnh;
@@ -874,6 +881,7 @@ class Phim(_AmThanh, mq.MayQuay, hieu_ung.CuaPhim, thoi_tiet.CuaPhim):
         if s._tt_troi:
             thoi_tiet.troi_u_am(s)
             if not __import__("thu").BO_LONG: thoi_tiet.dung_blender(s)      # máy vẽ nhanh tự vẽ hạt
+        if s._mon_do: import do_cam; do_cam.chot(s)      # trước khi giải dáng: ai đang cầm đồ thì ôm tới hết phim
         s._xong = True; s.khop_loi(); s._truoc_khi_chay()
         for n in s.nv:
             if isinstance(getattr(n, 'ke', None), list) and n.ke: n._cho, n._kq = (None,), None      # xe đã chốt đường chạy: tìm lại lối đi tránh xe
@@ -884,6 +892,7 @@ class Phim(_AmThanh, mq.MayQuay, hieu_ung.CuaPhim, thoi_tiet.CuaPhim):
         s._may_xong()
         if s.ct or s._tk: s.ghi_ke = s._lap_ke()
         for n in s.nv: n._chay(s.giay+s._dau_duoi/KHUNG_GIAY)
+        for loi in do_cam.chay(s) if s._mon_do else (): canh_bao(loi)
         s.kho_tn.don_cho(); s._sau_khi_chay()
         for n in s.nv:
             if getattr(n, 'ke', None): n._soi_chung()
