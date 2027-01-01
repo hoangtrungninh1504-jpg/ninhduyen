@@ -53,9 +53,9 @@ Cập nhật 01/01/2027. Trạng thái: **Xong** (đã ở nhánh chính, đạt
 | Tương tác dua: tay không chạm hông | claude/ntv-cam-xuc | Chờ ghép, bài kiểm và hình trước sau đã xem | Xem hình trước, sau |
 | Ôm: vành mũ đầu bếp cấn đầu người kia | claude/ntv-cam-xuc | Chờ ghép, bài kiểm và hình trước sau đã xem | Xem hình trước, sau |
 | Cõng: bé lơ lửng khi cả hai đội nón, chân đạp như đi bộ, xong đứng lọt vào nhau | claude/ntv-cam-xuc | Chờ ghép, bài kiểm và khung chạy liền đã xem | Phép đo, xem phim chạy liền |
-| Cầm ô lúc bắt đầu hát: tán ô quét qua mặt, chưa hát thì ô chĩa ngang | claude/ntv-cam-xuc | Đang làm | Phép đo, xem phim chạy liền |
-| Dựa tường: lưng, hông còn cách tường 6 đến 12 cm, tóc dài chui vào tường | claude/ntv-cam-xuc | Đang làm | Phép đo, xem phim chạy liền |
-| Hai người đều đội mũ ôm nhau: tay không vòng ra lưng | claude/ntv-cam-xuc | Đang làm | Phép đo, xem phim chạy liền |
+| Cầm ô lúc bắt đầu hát: tán ô quét qua mặt, chưa hát thì ô chĩa ngang | claude/ntv-cam-xuc | Chờ ghép, bài kiểm và khung chạy liền đã xem | Phép đo, xem phim chạy liền |
+| Dựa tường: lưng, hông còn cách tường 6 đến 12 cm, tóc dài chui vào tường | claude/ntv-cam-xuc | Chờ ghép, bài kiểm và khung chạy liền đã xem | Phép đo, xem phim chạy liền |
+| Hai người đều đội mũ ôm nhau: tay không vòng ra lưng | claude/ntv-cam-xuc | Chờ ghép, bài kiểm và khung chạy liền đã xem | Phép đo, xem phim chạy liền |
 | Soi lỗi độc lập | claude/ntv-soi-loi | Đã ghép tới f6e7d5e, còn Đang làm | |
 | Phim 3 phút bằng Claude thật | claude/ntv-thu-app-that | Đang làm | Xem hết chỗ nối, tiếng |
 | Ngăn Động tác trong Kho tài nguyên | claude/ntv-cam-xuc | Xong ở claude/ntv-ghep đợt 3, chờ Windows và nhánh chính | Xem thử, thêm, xóa, gọi được trong phim |
