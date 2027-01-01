@@ -281,6 +281,7 @@ function oDai() {
     ta.replaceChildren(...[
       el('p', { class: 'mo nho' }, dai ? `Phim dài được chia chừng ${u.chuong} chương. Claude lập dàn ý cả phim, viết rồi vẽ từng chương, sau đó app nối lại thành một phim. Chương nào xong được cất ngay, tắt máy giữa chừng vẫn làm tiếp được.` : `Chừng ${Math.max(1, Math.round(S.dai / 2.5))} cú máy.`),
       el('p', { class: 'nho' }, `${u.giay === null ? `${dai ? `Riêng phần Claude viết chừng ${lau(u.viet)}. ` : ''}Giờ vẽ thì chưa ước được vì máy này chưa vẽ phim nào.` : `Làm mất khoảng ${lau(Math.max(60, Math.round(u.giay / 60) * 60))} trên máy này.`} Cần khoảng ${nang(u.byte)} ổ đĩa${con ? `, máy còn ${nang(con * 2 ** 30)}` : ''}.${dai ? ` Dùng khoảng ${u.chuong + 1} lượt Claude.` : ''}`),
+      KHO.chat_luong[S.chat_luong].nhac_nho && el('p', { class: KHO.chat_luong[S.chat_luong].nhac_nho.nang ? 'loi' : 'nho', id: 'nhac-nho' }, KHO.chat_luong[S.chat_luong].nhac_nho.chu),
       quaMuc() && el('p', { class: 'loi' }, quaMuc()),
       thieu && el('p', { class: 'loi' }, 'Ổ đĩa có thể không đủ chỗ. Dọn bớt, giảm độ nét, hoặc làm phim ngắn hơn.'),
       S.dai > 600 && el('p', { class: 'dai-canh' }, `Phim rất dài: máy phải bật suốt ${u.giay === null ? 'nhiều giờ' : `khoảng ${lau(u.giay)}`}, tài khoản Claude có thể hết lượt giữa chừng. Khi đó app dừng ở chương đang làm, có lượt lại thì bấm Làm lại để đi tiếp. Nên thử một phim 1 phút trước.`),
