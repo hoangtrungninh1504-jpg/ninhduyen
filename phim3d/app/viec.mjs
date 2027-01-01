@@ -361,7 +361,9 @@ export class HangDoi {
     if (!['loi', 'huy', 'gian_doan'].includes(v.trang_thai)) throw new SaiYeuCau('Phim này không cần làm lại.');
     // Vẽ lại mà cảnh lỗi thì lần này Claude được sửa cảnh: giữ một bản cảnh gốc. Dừng dở thì vẫn chỉ vẽ lại.
     const suaCanh = v.ve_lai && v.trang_thai === 'loi'; if (suaCanh && existsSync(this.d(id, 'canh.py'))) copyFileSync(this.d(id, 'canh.py'), this.d(id, 'canh_goc.py'));
-    this.doiVaGhi(v, { trang_thai: 'cho', buoc: 'Đang chờ tới lượt', xep_luc: Date.now(), loi: undefined, ma_loi: undefined, loi_ky_thuat: undefined, con_lai: undefined, ve_lai: suaCanh ? undefined : v.ve_lai },
+    // Phim đang làm dở mà app bị tắt thì làm nốt trước các phim còn chờ.
+    const xep_luc = v.trang_thai === 'gian_doan' ? Math.min(Date.now(), ...[...this.ds.values()].filter((x) => x.trang_thai === 'cho').map((x) => x.xep_luc - 1)) : Date.now();
+    this.doiVaGhi(v, { trang_thai: 'cho', buoc: 'Đang chờ tới lượt', xep_luc, loi: undefined, ma_loi: undefined, loi_ky_thuat: undefined, con_lai: undefined, ve_lai: suaCanh ? undefined : v.ve_lai },
       () => { if (!v.hieu_ung) { v.hieu_ung = v.canh_xong ? 'tat' : 'vua'; this.ghiHieuUng(v); } }); // phim cũ đã viết xong cảnh thì không tự thêm hiệu ứng
     this.keTiep(); return v;
   }

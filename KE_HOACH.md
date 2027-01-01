@@ -54,7 +54,7 @@ Cập nhật 01/01/2027. Trạng thái: **Xong** (đã ở nhánh chính, đạt
 | Ôm: vành mũ đầu bếp cấn đầu người kia | claude/ntv-cam-xuc | Đang làm | Xem hình trước, sau |
 | Soi lỗi độc lập | claude/ntv-soi-loi | Đã ghép tới f6e7d5e, còn Đang làm | |
 | Màu xe theo lời kể (mọi xe biết nói, xe mẫu, xe bánh lớn của thú) | claude/ntv-soi-loi | Xong, chờ ghép | mau_xe.test.mjs, phim Claude thật "xe buýt xanh" |
-| Nhắc phim đang dở ở trang chính; bấm Làm tiếp thì phim dở chạy trước phim chờ | claude/ntv-soi-loi | Đang làm | Bài kiểm, ảnh 1366x768 và màn hẹp |
+| Nhắc phim đang dở ở trang chính; bấm Làm tiếp thì phim dở chạy trước phim chờ | claude/ntv-soi-loi | Xong, chờ ghép | Bài kiểm, ảnh 1366x768 và màn hẹp |
 | Gõ không dấu nhận đồ vật trong kho, siết tên âm | claude/ntv-soi-loi | Để bản kế, sau 07:30 | Tên từ hai tiếng, không trùng món khác; tên một tiếng vẫn phải có dấu |
 | Nút Dừng lúc Claude viết kịch bản Cover | claude/ntv-soi-loi | Để bản kế, phiên Cover đã đồng ý | Dừng rồi viết lại với lựa chọn cũ và mới |
 | Soi hình độc lập 3b528eb: lên xuống xe, trẻ đi xe đạp, ba sừng, lộn nhào, ba con thú mặc váy | claude/ntv-soi-loi (hai agent con) | Đang làm, trước 07:30 | Ảnh từng mục, xếp loại |
