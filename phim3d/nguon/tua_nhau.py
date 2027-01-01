@@ -449,7 +449,7 @@ def tua_nhau(phim, t, ds, kieu='goi_dau', den=None, mat='ngu', quay=0., mot=None
     P, h, _, _ = ds[0]._vi_tri(t); goc = A(P, float); huong = h+math.radians(quay); Z = quanh(LEN, huong); dau = t < .35; cum = xep([_mau(x) for x in ds], kieu, None if dau else [(A(x._vi_tri(max(0., t-VAO-1))[0], float)-goc)@Z for x in ds]) if not mot else Cum([nam_xuong(_mau(ds[0]), mot, nen_cua([]))], 'goi_dau'); giua = (cum.ds[0].P[0]*(1, 1, 0)); goc = goc-Z@giua
     for i, x in enumerate(ds):
         m = Nam(cum, i, t, het, goc, huong, dau); x.tua = [*getattr(x, 'tua', ()), m]; x.cat.append((t-VAO, het+RA, True)); cho = goc+Z@(cum.ds[i].P[0]*(1, 1, 0))
-        q, n = _nguoc(x, cho); G0 = Z@cum.ds[i].G[0]; truoc, tren = G0@A((0, -1., 0)), G0@A((0, 0, 1.)); mat_ = truoc if abs(truoc[2]) < .7 else tren*(1 if truoc[2] < 0 else -1); goc_ = math.degrees(math.atan2(mat_[0], -mat_[1])-x._toa(q, n)[1])      # đứng dậy thì nhìn về phía này
+        q, n = _nguoc(x, cho); G0 = Z @ cum.ds[i].G[0]; truoc, tren = G0@A((0, -1., 0)), G0@A((0, 0, 1.)); mat_ = truoc if abs(truoc[2]) < .7 else tren*(1 if truoc[2] < 0 else -1); goc_ = math.degrees(math.atan2(mat_[0], -mat_[1])-x._toa(q, n)[1])      # đứng dậy thì nhìn về phía này
         if dau: x.s0, x.lan = q, n; x.huong0 = math.radians(goc_)
         elif i: x.di(max(0., t-VAO-max(.8, min(4., math.hypot(q-x.s0-x._s(t), n-x._lan(t))/.9))), s=q, ngang=n, den=max(.3, t-VAO))
         if not dau: x.quay(max(0., t-VAO+.05), goc=goc_, trong=.5)
