@@ -56,7 +56,7 @@ Cập nhật 01/01/2027. Trạng thái: **Xong** (đã ở nhánh chính, đạt
 | Màu xe theo lời kể (mọi xe biết nói, xe mẫu, xe bánh lớn của thú) | claude/ntv-soi-loi | Xong, chờ ghép | mau_xe.test.mjs, phim Claude thật "xe buýt xanh" |
 | Nhắc phim đang dở ở trang chính; bấm Làm tiếp thì phim dở chạy trước phim chờ | claude/ntv-soi-loi | Xong, chờ ghép | Bài kiểm, ảnh 1366x768 và màn hẹp |
 | Gõ không dấu nhận đồ vật trong kho, siết tên âm | claude/ntv-soi-loi | Xong, chờ ghép | Tên từ hai tiếng, không trùng món khác; tên một tiếng vẫn phải có dấu |
-| Nút Dừng lúc Claude viết kịch bản Cover | claude/ntv-soi-loi | Đang làm, phiên Cover đã đồng ý | Dừng rồi viết lại với lựa chọn cũ và mới |
+| Nút Dừng lúc Claude viết kịch bản Cover | claude/ntv-soi-loi | Xong, chờ ghép | Dừng rồi viết lại với lựa chọn cũ và mới |
 | Soi hình độc lập 3b528eb: lên xuống xe, trẻ đi xe đạp, ba sừng, lộn nhào, ba con thú mặc váy | claude/ntv-soi-loi (hai agent con) | Đang làm, trước 07:30 | Ảnh từng mục, xếp loại |
 | Phim 3 phút bằng Claude thật | claude/ntv-thu-app-that | Đang làm | Xem hết chỗ nối, tiếng |
 | Ngăn Động tác trong Kho tài nguyên | claude/ntv-cam-xuc | Xong ở claude/ntv-ghep đợt 3, chờ Windows và nhánh chính | Xem thử, thêm, xóa, gọi được trong phim |
