@@ -91,9 +91,9 @@ Cập nhật 01/01/2027. Trạng thái: **Xong** (đã ở nhánh chính, đạt
 | Thú mặc váy: mở thêm các con đã soi đạt ngoài 7 con đầu | claude/ntv-may-moc | Bản kế | Soi đủ góc, đủ dáng |
 | Hát cầm ô quét qua mặt; dựa tường còn cách tường | claude/ntv-cam-xuc | Bản kế | Xem hình trước, sau |
 | Cõng khi cả hai đội nón lá thì bé lơ lửng (lỗi mới của e328faa) | claude/ntv-cam-xuc | Đã gộp ở máy ghép cho bản sau (c2056e1), chờ kiểm | Xem hình, dang_nguoi.test |
-| Kho chừng 40 đồ vật 3D có sẵn (nguon/do_san.py) | claude/ntv-con-vat | Bản kế | Xem hình từng món, giấy phép |
-| Bắt chuyển động dừng hẳn với "max() iterable argument is empty" (cover_dong_tac.py dòng 550, 565); người chạy về phía máy bị xoay lưng dần | claude/ntv-cover-dong-tac | Bản kế, ưu tiên 1 | Đoạn video tái hiện của phiên Mổ hình chạy hết, hướng người không trôi |
-| Hướng người, góc máy theo mẫu cover | claude/ntv-cover-hinh | Xong ở nhánh (5f38f1c), ghép vào bản kế | Đo trên video người thật |
+| Kho chừng 40 đồ vật 3D có sẵn (nguon/do_san.py) | claude/ntv-con-vat | Đã gộp ở máy ghép cho bản kế (nhánh ban-ke), chờ kiểm: 55 món, c4351ec | Xem hình từng món, giấy phép |
+| Bắt chuyển động dừng hẳn với "max() iterable argument is empty" (cover_dong_tac.py dòng 550, 565); người chạy về phía máy bị xoay lưng dần | claude/ntv-cover-dong-tac | Đã gộp ở máy ghép cho bản kế (nhánh ban-ke), chờ kiểm (4ba389a), phiên Mổ hình đã thử đúng tệp gốc | Đoạn video tái hiện của phiên Mổ hình chạy hết, hướng người không trôi |
+| Hướng người, góc máy theo mẫu cover | claude/ntv-cover-hinh | Đã gộp ở máy ghép cho bản kế (nhánh ban-ke), chờ kiểm (5f38f1c) | Đo trên video người thật |
 
 ## C. Chờ người dùng quyết
 | Việc | Ghi chú |
