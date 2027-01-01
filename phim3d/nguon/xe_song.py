@@ -1147,6 +1147,10 @@ XE = {  # tên: (hàm, tên hiển thị, dài m, tính cách)
     'bac_buyt': (bac_buyt, 'Bác Buýt', 5.4, 'buýt già hiền hậu, ria mép'), 'cuu_hoa': (cuu_hoa, 'Lửa Nhỏ', 5.2, 'cứu hỏa hăng hái'),
     'ben_ut': (ben_ut, 'Bến Út', 4.9, 'xe ben cau có'), 'gio': (gio, 'Gió', 3.8, 'xe thể thao mui trần điệu đà')}
 
+# Xe thêm sau, mỗi tệp vài xe, cùng cách dựng
+import xe_hai_banh, xe_uu_tien, xe_di_xa
+for _m in (xe_hai_banh, xe_uu_tien, xe_di_xa): XE.update(getattr(_m, 'XE', {}))
+
 def dung(ten, col=None):
     """Dựng xe vào collection col, trả về Empty gốc."""
     return XE[ten][0](col or bpy.context.scene.collection).goc

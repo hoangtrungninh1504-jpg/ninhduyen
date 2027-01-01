@@ -7,14 +7,15 @@ import { link, mkdir, readdir, rm, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { doiTen } from './tien_trinh.mjs';
 import { docSuKien, giaiThichLoi, khongCoModel, maLoi, thamSoGoiY } from './claude.mjs';
-import { APP, PHIM3D, envClaude, envDung, pythonMoiTruong, timFfmpeg } from './moi_truong.mjs';
+import { APP, PHIM3D, coNhanh, envClaude, envDung, pythonMoiTruong, timFfmpeg } from './moi_truong.mjs';
 import { MAU, nhacMau } from './mau_san.mjs';
-import { AM_SAN, AN, BOI_CANH, CANH_DAI, KIEU_QUAY, NHIEU_NHAT, SaiYeuCau, THU, XE, laDV, laNhanVat, tenCua } from './kho.mjs';
+import { AM_SAN, AN, BOI_CANH, CANH_DAI, KIEU_QUAY, NHIEU_NHAT, SaiYeuCau, THU, XE, coHinh, laDV, laNhanVat, tenCua } from './kho.mjs';
 import { caNhom } from './thu_vien.mjs';
 import { docBen, ghiBen } from './ben_vung.mjs';
 import { chacDan, chepTep, nhipNghi, noiTep } from './khong_dung.mjs';
 import { docMp4 } from './khoi_phuc.mjs';
-import { laHetDia } from './ve_nhanh.mjs';
+import { laHetDia, veNhanh } from './ve_nhanh.mjs';
+import { KHOA } from './khoa_nang.mjs';
 import { canTrong } from './o_dia.mjs';
 import { hoanThien, lechMoDau, lenhMotKhung } from './hau_ky.mjs';
 
@@ -101,6 +102,8 @@ export function lapThieu(ds, v) {
 const dongChuong = (c, i, tu, v, dayDu) => `${i + 1}. "${c.ten}", ${gio(tu)} đến ${gio(tu + c.dai)}${dayDu ? `, ở ${noiCo(v).get(c.noi) ?? c.noi}${c.nhan_vat.length ? `, có ${c.nhan_vat.map((n) => (n.cuoi ? `${tenCua(n.cuoi, v)} trên ${tenCua(n.ten, v)}` : tenCua(n.ten, v))).join(', ')}` : ''}${c.dien_vien?.length ? `, diễn viên có tay chân: ${c.dien_vien.join(', ')}` : ''}: ${c.viec}${c.ket ? ` Kết: ${c.ket}` : ''}${c.lan_sua?.length ? ` Sau đó đã sửa: ${c.lan_sua.join('; ')}.` : ''}${c.canh ? ` Mã cảnh đang có:\n${c.canh}\n` : ''}` : ''}`;
 /** Sửa một chương mà không có bản tả mới thì ghi lại yêu cầu, để lần sau Claude hiểu đúng phim đang có. */
 const ghiSua = (c, yc, luc = '') => { c.lan_sua = [...(c.lan_sua ?? []), gon(luc + yc, 400)].slice(-5); };
+/** Khung cuối để chương sau nối: nối bằng hiệu ứng thì gần một giây cuối đã bị che dần nên lùi lại. */
+const giayCuoi = (c) => c.dai - (JSON.parse(c.ranh).ra ? 1 : 1.5 / FPS);
 const batDau = (ds) => { let t = 0; return ds.map((c) => { const x = t; t = Math.round((t + c.dai) * FPS) / FPS; return x; }); }; // chương của phim cover dài lẻ khung
 
 /* Lời kể và lời thoại rất dài thì không vừa một lần hỏi Claude: mỗi khúc dàn ý chỉ gửi phần của khúc đó. */
@@ -199,7 +202,7 @@ export function nhacSuaDanY(v, dy, { loi, cu } = {}) {
   const t = batDau(dy.chuong), tong = Math.round(dy.chuong.reduce((a, c) => a + c.dai, 0) * FPS) / FPS;
   return `Bạn là biên kịch kiêm đạo diễn phim hoạt hình. Một phim dài ${lauChu(tong)} gồm ${dy.chuong.length} chương đã làm xong. Người dùng muốn sửa. Hãy chỉ ra đúng những chương phải làm lại. Yêu cầu nói một chỗ cụ thể thì càng ít chương càng tốt, vì mỗi chương làm lại đều tốn thời gian. Góp ý chung cả phim (nhạt quá, chậm quá, chưa buồn cười) thì chọn mọi chương mắc lỗi đó và nói rõ từng chương phải dàn dựng lại ra sao. Không dùng công cụ nào, chỉ trả lời bằng một khối JSON.
 <sua_dan_y>
-${v.dai !== tong ? `Độ dài mới của cả phim: ${v.dai} giây, đang là ${tong} giây. Thêm chương, bỏ chương hoặc đổi "dai" của vài chương cho cộng lại đúng số đó.` : `Giữ nguyên độ dài cả phim ${tong} giây.`}
+${v.dai !== tong ? `Độ dài mới của cả phim: ${v.dai} giây, đang là ${tong} giây. Thêm chương, bỏ chương hoặc đổi "dai" của vài chương cho cộng lại đúng số đó.${v.dai < NGAN ? ` Phim ngắn như vậy thì chỉ giữ một chương dài ${v.dai} giây, bỏ các chương khác.` : ''}` : `Giữ nguyên độ dài cả phim ${tong} giây.`}
 </sua_dan_y>
 
 ${CACH(v)}
@@ -232,7 +235,7 @@ export function docSuaDanY(chu, v, dy) {
   for (const x of mang(j.them)) { const k = Number(x?.sau); if (!Number.isInteger(k) || k < 0 || k > n) throw new SaiDanY('"sau" của chương thêm phải là số chương đang có, hoặc 0.'); const c = { ...docChuong(x, v, Math.max(1, k)), ma: ++moi }; dong.add(c.ma); (them.get(k) ?? them.set(k, []).get(k)).push(c); }
   if (!sua.size && !them.size && !bo.size && !dong.size && ds.every((c, i) => c.nhac === dy.chuong[i].nhac)) throw new SaiDanY('Chưa có chương nào được sửa.');
   const kq = [...(them.get(0) ?? []), ...ds.flatMap((c, i) => [...(bo.has(i) ? [] : [c]), ...(them.get(i + 1) ?? [])])]; if (!kq.length) throw new SaiDanY('Phim phải còn ít nhất một chương.');
-  const cu = new Map(dy.chuong.map((c) => [c.ma, c.dai])), coDan = (duoc) => chiaDai(kq.map((c) => c.dai), v.dai, (i) => !duoc(kq[i].ma), (i) => Math.min(NGAN, cu.get(kq[i].ma) ?? NGAN)), dai = coDan((m) => dong.has(m)) ?? coDan((m) => dong.has(m) || sua.has(m)); if (!dai) throw new SaiDanY(`Các chương cộng lại chưa đúng ${v.dai} giây; mỗi chương chỉ dài ${NGAN} đến ${CANH_DAI} giây. Thêm, bỏ hoặc đổi "dai" của nhiều chương hơn.`);
+  const it = Math.min(NGAN, v.dai), cu = new Map(dy.chuong.map((c) => [c.ma, c.dai])), coDan = (duoc) => chiaDai(kq.map((c) => c.dai), v.dai, (i) => !duoc(kq[i].ma), (i) => Math.min(it, cu.get(kq[i].ma) ?? it)), dai = coDan((m) => dong.has(m)) ?? coDan((m) => dong.has(m) || sua.has(m)); if (!dai) throw new SaiDanY(`Các chương cộng lại chưa đúng ${v.dai} giây; mỗi chương chỉ dài ${it} đến ${CANH_DAI} giây. Thêm, bỏ hoặc đổi "dai" của nhiều chương hơn.`);
   kq.forEach((c, i) => { c.dai = dai[i]; const d = cu.get(c.ma); if (d !== undefined && d !== c.dai) sua.set(c.ma, { yeu_cau: 'Co giãn cảnh cho vừa độ dài mới, giữ nguyên nội dung.', ...sua.get(c.ma), dai_cu: d }); }); kq[0].vao = 'cat';
   const d = { ...dy, chuong: kq, den: v.dai, ma_cuoi: moi }; lapThieu(kq, v); return { dy: d, sua };
 }
@@ -261,7 +264,7 @@ ${sau ? `Chương này phải kết đúng ở: ${c.ket || 'chỗ để chương
 Không gọi p.chuyen ở giây 0${tr ? '' : ' trừ khi muốn mở phim bằng hiệu ứng'}${sau ? ` và ở giây ${c.dai}` : ''}: chỗ nối các chương do app lo.
 Nhạc: ${c.nhac ? `app đã đặt "${nhac.get(c.nhac)?.ten}" chạy liền qua các chương, đừng gọi p.nhac` : 'chương này không có nhạc nền, đừng gọi p.nhac'}.
 Đường ở mỗi chương lại tính từ đầu, dài 595 mét: chọn s và toc_do sao cho cả chương vẫn nằm trong 5 đến 595. Không cần nối số mét với chương trước.
-${c.dien_vien?.length ? `Diễn viên của chương này: ${c.dien_vien.join(', ')}. Đọc app/DIEN_VIEN.md rồi gọi p.dien_vien đúng các mã đó, giữ quần áo, màu sắc y như chương trước.${c.nhan_vat.length ? '' : ' Không thêm xe hay thú lái xe.'}
+${c.dien_vien?.length ? `Diễn viên của chương này: ${c.dien_vien.join(', ')}. Đọc app/DIEN_VIEN.md rồi gọi p.dien_vien đúng các mã đó. Câu chuyện tả tuổi, màu tóc, màu áo của ai thì lấy mã đó làm mẫu rồi đổi cho đúng lời tả: p.dien_vien({'mau': mã, 'mau_ao': '#...'}, ...); đã có chương trước thì chép y công thức ở đó để không ai đổi áo giữa phim.${c.nhan_vat.length ? '' : ' Không thêm xe hay thú lái xe.'}
 ` : ''}Phần <cau_chuyen> bên dưới là việc của riêng chương này.
 `;
 }
@@ -269,7 +272,7 @@ ${c.dien_vien?.length ? `Diễn viên của chương này: ${c.dien_vien.join(',
 /* ── Chương như một phim con ── */
 
 const CHUYEN_VE = ['trang_thai', 'card', 'may', 'giay_khung', 'giay_dung', 'nhac_ve', 'phan_mem', 'do_ve', 'model_that', 'model_dung', 'model_vi'];
-const GIU = ['phien', 'canh_xong', 'dau_goc', 've_xong', 'hau_xong', 'bang_xong', 'loi_canh', 'ghi_chu', 'giay_viet', 'giay_lam', 'da_hoi_am', 'co_cu', 'cu_luc', 'yeu_cau', 'dai_cu', 'tu', 'den', 'canh_nguyen', 'ma_hoa'];
+const GIU = ['phien', 'canh_xong', 'dau_goc', 've_xong', 'hau_xong', 'bang_xong', 'loi_canh', 'ghi_chu', 'da_thay', 'giay_viet', 'giay_lam', 'da_hoi_am', 'co_cu', 'cu_luc', 'yeu_cau', 'dai_cu', 'tu', 'den', 'canh_nguyen', 'ma_hoa'];
 const nhat = (o, ma) => { const r = Object.fromEntries(Object.entries(o ?? {}).filter(([m]) => ma.includes(m))); return Object.keys(r).length ? r : undefined; };
 export const coPhim = (f) => { try { return statSync(f).size > 0; } catch { return false; } };
 /** Hai tên cùng trỏ một tệp để không tốn thêm chỗ; ổ không cho (USB, FAT) thì chép. */
@@ -281,21 +284,25 @@ async function noiChuong(a, b) {
 
 export class PhimDai {
   constructor(hang, v) { this.h = hang; this.v = v; this.doiDy(docDy(hang, v.id) ?? { chuong: [], mach: [], den: 0 }); }
+  /** Những thứ phải thay ở mọi chương, mỗi thứ kể một lần. */
+  gopThay() { const d = new Map(); this.dy.chuong.forEach((_, i) => { for (const t of this.lay(i).da_thay ?? []) if (!d.has(t.goc.toLowerCase())) d.set(t.goc.toLowerCase(), t); }); this.v.da_thay = d.size ? [...d.values()].slice(0, 12) : undefined; }
   doiDy(dy) { this.dy = dy; this.t = batDau(dy.chuong); this.capNhat(); }
   capNhat(them = {}) { this.v.chuong = { ...this.v.chuong, tong: this.dy.chuong.length, xong: this.v.chuong?.xong ?? 0, ...them }; }
   id(i) { return maChuong(this.v.id, this.dy.chuong[i].ma); }
 
-  /** Chương thứ i như một v để viết, vẽ bằng đường của phim ngắn. Lưu ở viec.json trong thư mục chương. */
-  lay(i) {
+  /** Chương thứ i như một v để viết, vẽ bằng đường của phim ngắn. Lưu ở viec.json trong thư mục chương.
+   *  ngam: viết trước trong lúc chương khác đang vẽ, nên tiến độ giữ riêng, tới khi gọi c.hien() mới chuyển về phim. */
+  lay(i, ngam = false) {
     const { h, v, dy } = this, x = dy.chuong[i], n = dy.chuong.length, sau = dy.chuong[i + 1], id = this.id(i), cu = docBen(h.d(id, 'viec.json')).du ?? {}, dau = Math.round(this.t[i] * FPS), that = this;
     const mon = [...x.mon], am = v.am_thanh && { giong: v.am_thanh.giong, tu_dong: v.am_thanh.tu_dong, mon: nhat(v.am_thanh.mon, mon) ?? {} };
     const c = { ...Object.fromEntries(GIU.filter((k) => cu[k] !== undefined).map((k) => [k, cu[k]])), id, cha: v.id, ten: x.ten, dai: x.dai, prompt: x.bang ?? x.viec /* chương của phim cover: bảng dựng đầy đủ */, boi_canh: x.noi, ...(x.noi_them?.length ? { boi_canh_them: x.noi_them } : {}), chuyen_canh: v.chuyen_canh, chat_luong: v.chat_luong, nhap_net: v.nhap_net, ti_le: v.ti_le, kieu_quay: v.kieu_quay, hieu_ung: v.hieu_ung, phu_de: v.phu_de, model: v.model, nhan_vat: x.nhan_vat, loi_thoai: x.thoai.map((k) => v.loi_thoai[k - 1]).filter(Boolean), rieng: cu.rieng || v.rieng ? { ...cu.rieng, ...v.rieng } : undefined /* cu.rieng: công thức mẫu mau_... chương đã dùng, bỏ đi thì chương bị coi là khác và phải vẽ lại */, am_thanh: am, tai_nguyen: nhat(v.tai_nguyen, mon), ve_lai: v.ve_lai };
-    const an = (k, d) => Object.defineProperty(c, k, { enumerable: false, configurable: true, ...d });
-    for (const k of CHUYEN_VE) an(k, { get: () => v[k], set: (y) => { v[k] = y; } });
-    an('buoc', { get: () => v.buoc, set: (y) => { v.buoc = `Chương ${i + 1} trên ${n}: ${/ghép video/.test(y) ? 'đang cất' : y}`; } });
-    an('khung', { get: () => (v.khung ?? dau) - dau, set: (y) => { v.khung = dau + (y ?? 0); } });
+    const an = (k, d) => Object.defineProperty(c, k, { enumerable: false, configurable: true, ...d }); let kin = ngam ? {} : null;
+    for (const k of CHUYEN_VE) an(k, { get: () => (kin ? kin[k] : v[k]), set: (y) => { (kin ?? v)[k] = y; } });
+    an('buoc', { get: () => (kin ?? v).buoc, set: (y) => { if (kin) kin.buoc = y; else v.buoc = `Chương ${i + 1} trên ${n}: ${/ghép video/.test(y) ? 'đang cất' : y}${that.cauVietTruoc()}`; } });
+    an('khung', { get: () => (kin ? 0 : (v.khung ?? dau) - dau), set: (y) => { if (!kin) v.khung = dau + (y ?? 0); } });
+    an('hien', { value: () => { const x = kin; if (!x) return; kin = null; c.khung = 0; for (const [k, y] of Object.entries(x)) c[k] = y; } }); an('thu', { value: i });
     an('tong', { get: () => Math.round(x.dai * FPS), set: () => {} });
-    an('con_lai', { get: () => v.con_lai, set: (y) => { v.con_lai = y !== undefined ? Math.round(y + that.conSau(i)) : that.so?.ve.length ? Math.round(that.conSau(i - 1)) : undefined; } });
+    an('con_lai', { get: () => v.con_lai, set: (y) => { if (!kin) v.con_lai = y !== undefined ? Math.round(y + that.conSau(i)) : that.so?.ve.length ? Math.round(that.conSau(i - 1)) : undefined; } });
     const canh = (o, nua) => (o && o.vao !== 'cat' ? { kieu: o.vao, loai: loaiNoi(v, (nua ?? o).noi) } : null), ranh = { dau: i === 0, cuoi: !sau, vao: i ? canh(x) : null, ra: canh(sau) };
     an('ranh', { value: JSON.stringify(ranh) }); an('phim', { value: this }); an('san', { value: false, writable: true }); an('duyet', { value: false, writable: true });
     an('phan_dai', { get: () => phanDai(h, v, dy, i) });
@@ -321,8 +328,8 @@ export class PhimDai {
 
   /** Ước số giây còn lại sau chương i, theo những chương đã làm; chưa xong chương nào thì theo tốc độ của chương đang vẽ. */
   conSau(i) {
-    const tong = (a) => a.reduce((x, y) => x + y, 0), { viet, ve, dai } = this.so, v = this.v, moi = viet.length ? tong(viet) / viet.length : v.giay_viet ?? VIET, dung = ve.length ? 0 : v.giay_dung ?? 0, giay = ve.length ? tong(ve) / tong(dai) : (v.giay_khung ?? 0) * FPS; let n = 0;
-    for (let k = i + 1; k < this.dy.chuong.length; k++) n += (this.da?.[k]?.viet ? 0 : moi) + (this.da?.[k]?.ve ? 0 : dung + giay * this.dy.chuong[k].dai);
+    const tong = (a) => a.reduce((x, y) => x + y, 0), { viet, ve, dai } = this.so, v = this.v, moi = viet.length ? tong(viet) / viet.length : this.nay?.giay_viet || (v.giay_viet ?? VIET) /* đang vẽ chương đầu thì theo giờ vừa viết chương đó */, dung = ve.length ? 0 : v.giay_dung ?? 0, giay = ve.length ? tong(ve) / tong(dai) : (v.giay_khung ?? 0) * FPS; let n = 0;
+    for (let k = i + 1; k < this.dy.chuong.length; k++) { const a = this.da?.[k]?.viet ? 0 : moi, b = this.da?.[k]?.ve ? 0 : dung + giay * this.dy.chuong[k].dai; n += this.chong ? Math.max(a, b) : a + b; } // viết chương này trong lúc vẽ chương trước
     return n + this.dy.chuong.length * .4;
   }
 
@@ -349,9 +356,35 @@ export class PhimDai {
       const x = h.ghiPhanCanh(c), anh = async (t, f) => (await h.chayCho(lan, timFfmpeg(), lenhMotKhung(phim, t, h.d(c.id, f), 480), { hanGiay: 60 })).ma === 0;
       for (const f of readdirSync(h.d(c.id))) if (/^cu_\d\d\.jpg$/.test(f)) rmSync(h.d(c.id, f), { force: true });
       for (const [k, q] of (x?.cu ?? []).slice(0, 99).entries()) if (!(await anh(q.anh, `cu_${String(k + 1).padStart(2, '0')}.jpg`))) break;
-      await anh(c.dai - (JSON.parse(c.ranh).ra ? 1 : 1.5 / FPS), 'cuoi.jpg'); /* nối bằng hiệu ứng thì gần một giây cuối đã bị che dần */ c.ma_hoa = c.may === 'NHANH' ? c.do_ve?.ma_hoa : 'blender';
+      await anh(giayCuoi(c), 'cuoi.jpg'); c.ma_hoa = c.may === 'NHANH' ? c.do_ve?.ma_hoa : 'blender';
     }
     c.cu_luc = Date.now(); this.don(c); await chacDan(phim, h.d(c.id, 'canh.py'), h.d(c.id, 'ke_hoach.json')); c.hau_xong = true; await h.luu(c);
+  }
+
+  /* ── Viết chương sau trong lúc vẽ chương trước ── */
+
+  /** Ảnh xem thử của Claude dựng thêm một cảnh nữa cạnh cảnh đang vẽ: máy ít bộ nhớ, hoặc dưới 16 GB mà vẽ lớn hơn 1080p, thì làm lần lượt như cũ. */
+  duocVietTruoc(rong, cao) { return process.env.NTV_VIET_TRUOC !== '0' && KHOA.chung && (KHOA.gb >= 15 || rong * cao <= 1920 * 1080); }
+  cauVietTruoc() { const p = this.h.dang?.v === this.v && this.h.dang.phu; return p && !p.xong && this.v.trang_thai === 'render' ? `. Claude đang viết chương ${p.k + 1}` : ''; }
+
+  /** Chương c dựng cảnh xong, sắp vẽ từng khung: vẽ riêng khung cuối để chương sau nối cho khớp, rồi cho Claude viết chương sau luôn. */
+  async vietTruoc(c, lan, canh, [rong, cao]) {
+    if (lan.phu || !this.duocVietTruoc(rong, cao)) return; const { h } = this, i = c.thu, n = this.dy.chuong.length; let k = i + 1;
+    while (k < n && this.da[k].ve) k++; if (k >= n || this.da[k].viet) return;
+    if (k === i + 1) {
+      const dung = new AbortController(), t = lan.t = { huy: () => dung.abort() }, r = 2 * Math.round(Math.min(480, rong) / 2), tam = h.d(c.id, 'cuoi_%02d.png'), anh = h.d(c.id, 'cuoi_01.png'), ra = h.d(c.id, 'cuoi.jpg');
+      try {
+        rmSync(ra, { force: true }); await veNhanh({ thuMucCanh: canh.thuMuc, tepRa: tam, rong: r, cao: 2 * Math.round(r * cao / rong / 2), anhTai: [Math.max(0, Math.round(giayCuoi(c) * FPS))], ffmpeg: timFfmpeg(), tinHieu: dung.signal });
+        if (lan.t === t) lan.t = null; await h.chayCho(lan, timFfmpeg(), lenhMotKhung(anh, 0, ra, 480), { hanGiay: 60 }); if (!coPhim(ra)) throw new Error('không ghi được khung cuối');
+      } catch (e) { if (lan.huy || h.tatHan) throw new Error('Đã hủy'); console.error('Chưa viết trước được chương sau:', e.message); return; } finally { if (lan.t === t) lan.t = null; rmSync(anh, { force: true }); }
+    }
+    const s = this.lay(k, true), p = lan.phu = { k, c: s, lan: { huy: false, t: null }, xong: false };
+    p.hua = (async () => { canTrong(1, [h.goc], 'làm phim', 'bấm Làm lại'); await this.chuanBi(s); await h.vietCanh(s, p.lan, s.loi_canh?.cau); await h.luu(s); this.da[k].viet = true; })().then(() => null, (e) => e).finally(() => { p.xong = true; }); // lỗi để dành tới lượt của chương đó
+  }
+  /** Tới lượt chương đang được viết trước: cho hiện tiến độ của nó, chờ viết xong. */
+  async nhanVietTruoc(lan) {
+    const p = lan.phu, { h, v } = this; if (!p.xong) { p.c.hien(); h.luu(v); } const e = await p.hua; p.c.hien(); lan.phu = undefined;
+    if (lan.huy || h.tatHan) throw new Error('Đã hủy'); if (e) { h.luu(p.c); throw e; }
   }
 
   /* ── Hỏi Claude về dàn ý ── */
@@ -409,22 +442,23 @@ export class PhimDai {
       if (duyet) { await this.chayQua(lan, true); this.gopPhanCanh(); v.khung = undefined; return 'duyet'; }
       await this.chayQua(lan, false); v.khung = v.tong; this.capNhat({ xong: n, nay: undefined, ten: undefined });
       this.gopPhanCanh(); await this.ghepTieng(lan); await this.ghepHet(lan);
-    } finally { const tb = (a) => Math.round(a.reduce((x, y) => x + y, 0) / a.length); if (this.so.viet.length) v.giay_viet = tb(this.so.viet); }
+    } finally { if (lan.phu) { lan.phu.lan.huy = true; lan.phu.lan.t?.huy(); await lan.phu.hua; lan.phu = undefined; } const tb = (a) => Math.round(a.reduce((x, y) => x + y, 0) / a.length); if (this.so.viet.length) v.giay_viet = tb(this.so.viet); }
   }
 
   /** Đi qua mọi chương: chương nào xong rồi thì bỏ qua. chiBang: mới viết và vẽ ảnh từng cú, chưa vẽ phim. */
   async chayQua(lan, chiBang) {
+    this.chong = !chiBang && coNhanh() && this.duocVietTruoc(...coHinh(this.v));
     const { h, v } = this, n = this.dy.chuong.length, xong = [], nghi = nhipNghi();
     for (let i = 0; i < n; i++) { await nghi(); const c = this.lay(i); this.ghiTep(c); xong.push(!!c.canh_xong && (chiBang ? c.bang_xong === h.dauVe(c) && existsSync(h.d(c.id, 'phan_canh.json')) : !!c.hau_xong && c.ve_xong === h.dauVe(c) && coPhim(h.d(c.id, 'phim.mp4')))); this.da[i] = { viet: !!c.canh_xong, ve: xong[i] };
       if (xong[i] && !chiBang && c.giay_lam) { this.so.ve.push(c.giay_lam); this.so.dai.push(c.dai); if (c.giay_viet) this.so.viet.push(c.giay_viet); } // làm tiếp: đã có số đo của những chương trước
       if (!chiBang && c.ve_xong !== h.dauVe(c)) rmSync(h.d(c.id, 'phim.mp4'), { force: true }); } // hình lấy từ bản trước mà nay phải vẽ lại
     for (let i = 0; i < n; i++) {
       this.capNhat({ xong: xong.filter(Boolean).length, nay: i + 1, ten: this.dy.chuong[i].ten }); if (xong[i]) continue; h.luu(v);
-      const c = this.lay(i), t0 = Date.now(), daViet = !!c.canh_xong; canTrong(1, [h.goc], 'làm phim', 'bấm Làm lại'); await this.chuanBi(c); c.duyet = chiBang;
-      try { await h.lamMot(c, lan); } catch (e) { if (lan.huy || h.tatHan) throw e; h.luu(c); throw Object.assign(e, { message: ['dang_nhap', 'het_luot', 'mang', 'model', 'chua_cai'].includes(e.maLoi) ? e.message : `Chương ${i + 1} (${c.ten}): ${e.message}` }); }
+      const truoc = lan.phu?.k === i, c = truoc ? lan.phu.c : this.lay(i), daViet = !!c.canh_xong && !truoc; let t0 = Date.now(), viet0 = 0; if (!truoc) { canTrong(1, [h.goc], 'làm phim', 'bấm Làm lại'); await this.chuanBi(c); } c.duyet = chiBang; this.nay = c;
+      try { if (truoc) { await this.nhanVietTruoc(lan); viet0 = c.giay_viet ?? 0; t0 = Date.now(); } await h.lamMot(c, lan); } catch (e) { if (lan.huy || h.tatHan) throw e; h.luu(c); throw Object.assign(e, { message: ['dang_nhap', 'het_luot', 'mang', 'model', 'chua_cai'].includes(e.maLoi) ? e.message : `Chương ${i + 1} (${c.ten}): ${e.message}` }); }
       if (chiBang) { c.bang_xong = h.dauVe(c); await this.anhNho(c, lan); this.don(c); h.luu(c); }
-      const viet = daViet ? 0 : c.giay_viet ?? 0; if (viet) this.so.viet.push(viet); if (!c.san) { this.so.ve.push(Math.max(1, (Date.now() - t0) / 1000 - viet)); this.so.dai.push(c.dai); }
-      xong[i] = true; this.da[i] = { viet: true, ve: true }; v.khung = chiBang ? 0 : Math.round((this.t[i] + c.dai) * FPS); h.luu(v);
+      const viet = daViet ? 0 : c.giay_viet ?? 0; if (viet) this.so.viet.push(viet); if (!c.san) { this.so.ve.push(Math.max(1, (Date.now() - t0) / 1000 - (viet - viet0))); this.so.dai.push(c.dai); }
+      this.gopThay(); xong[i] = true; this.da[i] = { viet: true, ve: true }; v.khung = chiBang ? 0 : Math.round((this.t[i] + c.dai) * FPS); h.luu(v);
     }
   }
   /** Ảnh phân cảnh PNG của phim ngắn -> JPG nhỏ, vì phim dài có hàng trăm cú. */
@@ -518,7 +552,7 @@ function docCanh(ma, v) {
 export function ngansangDai(hang, c, v) {
   const canh = hang.d(c.id, 'canh.py'), that = docCanh(readFileSync(canh, 'utf8'), v), noi = hang.docPhanCanh(c.id)?.cu?.[0]?.boi_canh, d = hang.d(maChuong(v.id, 1)); mkdirSync(d, { recursive: true });
   const ch = { ma: 1, ten: gon(c.tieu_de, 80) || 'Mở đầu', dai: c.dai, noi: c.boi_canh !== 'tu_chon' ? c.boi_canh : noi ?? 'rung', nhan_vat: that.nhan_vat.length ? that.nhan_vat : c.nhan_vat, viec: gon(c.prompt, 3000), ket: '', vao: 'cat', nhac: that.nhac, thoai: c.loi_thoai.map((_, i) => i + 1), mon: [...Object.keys(c.am_thanh?.mon ?? {}), ...Object.keys(c.tai_nguyen ?? {})] };
-  if (!ch.nhan_vat.length) ch.canh = readFileSync(canh, 'utf8').slice(0, 8000); // cảnh gọi nhân vật theo cách lạ: để Claude tự đọc
+  const ma = readFileSync(canh, 'utf8'); if (!ch.nhan_vat.length || /\.(dien_vien|doi_hinh)\(/.test(ma)) ch.canh = ma.slice(0, 8000); // cảnh có người đi bộ, áo tả riêng, hay gọi nhân vật theo cách lạ: để Claude tự đọc
   writeFileSync(hang.d(v.id, 'dan_y.json'), JSON.stringify({ mach: [], chuong: [ch], den: c.dai })); copyFileSync(canh, path.join(d, 'canh.py')); writeFileSync(path.join(d, 'viec.json'), JSON.stringify({ canh_xong: true, phien: c.phien }));
 }
 /** Bản đang làm dở của cùng phim còn cần hình đã vẽ của v (ổ không cho dùng chung tệp nên chưa kịp chép sang); null khi không có. */

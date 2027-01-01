@@ -141,7 +141,7 @@ def soi_loi(sl, cu, chop=()):
         if tot is None: continue
         truoc = f; _, dy, dx, (y, x) = tot; H_, W_ = I.shape[:2]
         ra.append(dict(loai='nhay_cho', tu=gio(f-1), den=gio(f), nang=min(1., .4+math.hypot(dy, dx)/16), cho=[round(float(x)/W_, 2), round(float(y)/H_, 2)], doi=[round(dx/W_, 3), round(-dy/H_, 3)], cau=f'Giây {G(f)}: nhân vật hoặc đồ vật ở phần {cho(y/H_, x/W_)} của hình nhảy bật sang chỗ khác trong một khung.'))
-    for r in ra: r.pop('khung', None); r['tu'], r['den'] = round(float(r['tu']+lui), 3), round(float(r['den']+lui), 3); r['nang'] = round(r['nang'], 2)
+    for r in ra: r.pop('khung', None); r['tu'], r['den'] = round(float(r['tu']+lui), 3), round(float(r['den']+lui), 3); r['nang'] = round(float(r['nang']), 2)
     return sorted(ra, key=lambda r: r['tu'])
 
 
@@ -339,7 +339,7 @@ def cham(tep, ra, mau=None, hinh_mau=None, phan=None, chu=True, bao_=bao):
         ds = sorted(kq['loi_hoat_anh'], key=lambda l: -l['nang'])[:3]+sorted(kq.get('lech', []), key=lambda l: -l['nang'])[:5]; dg = kq.get('diem_giong')
         kq['tom_tat'] = [x for x in ((f'Giống video mẫu {dg:.0f} trên 100.' if dg is not None else None), f'Hoạt ảnh {kq["diem_hoat_anh"]:.0f} trên 100, {"không thấy lỗi" if not kq["loi_hoat_anh"] else f"{len(kq["loi_hoat_anh"])} chỗ cần xem"}.') if x]+[l['cau'] for l in ds]; kq['giay_lam'] = round(time.time()-t0, 1)
         f = os.path.join(ra, 'bang_diem.json')
-        with open(f+'.tam', 'w', encoding='utf-8') as q: json.dump(kq, q, ensure_ascii=False, indent=1)
+        with open(f+'.tam', 'w', encoding='utf-8') as q: json.dump(kq, q, ensure_ascii=False, indent=1, default=lambda x: x.item())
         os.replace(f+'.tam', f); return kq
     finally: shutil.rmtree(tam, ignore_errors=True)
 

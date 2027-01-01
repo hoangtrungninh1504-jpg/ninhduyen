@@ -123,6 +123,9 @@ class CuaNhanVat:
         s.bieu.append((_so(t, 'thời điểm'), ten, _so(to, 'to', .3, 3), None if dai is None else _so(dai, 'dai', .3, 10)))
 
     # ── phần máy tính
+    def _bay(s, t):
+        """Máy bay đang ở cao bao nhiêu mét so với mặt đường (nút bay)."""
+        q = s.nut.get((s.xe.name, 'bay')) if 'bay' in s.xe else None; return 6.*(s._gia_tri(*q, t) if q else float(s.xe.get('bay', 0.)))
     def _bat_dau_hd(s): s.viec_hd, s.bieu, s.mat_doi, s._bang, s.doc, s.vet, s.lan_cham = [], [], [], None, [], [], []
 
     def _moc_toc(s):
@@ -168,7 +171,7 @@ class CuaNhanVat:
     def _do(s):
         """Kích thước xe: hộp bao và các bánh, trong hệ của gốc xe."""
         if s._kt: return s._kt
-        r = s.xe; bpy.context.view_layer.update(); I = r.matrix_world.inverted(); lo, hi, banh = [], [], []
+        r = s.xe; chung.cap_nhat(s.p.cot); I = r.matrix_world.inverted(); lo, hi, banh = [], [], []
         for o in r.children_recursive:
             if o.type != 'MESH' or not len(o.data.vertices): continue
             c = np.array([I @ o.matrix_world @ Vector(v) for v in o.bound_box]); a, b = c.min(0), c.max(0); lo.append(a); hi.append(b)
@@ -253,6 +256,7 @@ class CuaNhanVat:
             elif L == 'bi_no' and x > 0:      # nổ sát bên: bánh phía nổ nhấc bổng, xe nghiêng ra ngoài, bẹt rồi giãn, rơi xuống còn chao
                 m, g = w['manh'], w['phia']; k = min(1, x/.62); lat += g*m*(.27*math.sin(math.pi*k**.6)-.05*float(lo_xo(x-.62, 2., 5))); lat_x = g; cao += .5*m*4*k*(1-k); khong = max(khong, float(k < 1)); quay -= g*.10*m*math.sin(math.pi*min(1, x/.9))
                 co *= 1-.26*m*math.exp(-9*x)*math.cos(2*math.pi*2.2*x)-(.18*m*math.exp(-8*(x-.62))*math.cos(2*math.pi*2.5*(x-.62)) if x > .62 else 0)
+        if 'bay' in s.xe: khong = max(khong, min(1., s._bay(t)))      # đã rời đất: hết bụi bánh, hết xóc đường
         cao0 = cao; zd = doc_a = zt_ = zs_ = 0.
         for d in s.doc if s._chieu(t) == 1 else ():      # dốc: trục trước, trục sau đi theo cùng một đường cong nên không cạ dốc
             con = float(muot(v*.15/(s.p.gio(t+.15)-u)/d.v*1.4)); zt, tt, _ = d.tai(q0-K['truoc'], con); zs, ts, x = d.tai(q0-K['sau'], con)
@@ -515,7 +519,7 @@ class CuaPhim:
         theo = [f for f in range(0, s.so_khung, 2) if s._may_o_k(f)[1].get('nv') is not None and not s._may_o_k(f)[1].get('cu')]
         can = may_quay.can(s) if theo else None
         if not can: return      # không có máy nào cần dò, hoặc cảnh trống
-        cu = can.gan_; can.gan_ = np.arange(len(can.R))      # cú p.quay trước đó đã thu hẹp danh sách vật
+        cu = can.gan_; can.gan_ = can.het      # cú p.quay trước đó đã thu hẹp danh sách vật
         try: s._do_vuong(theo, can, dg, sc, nv, dem)
         finally: can.gan_ = cu
         for (o, n), ds in dem.items():
@@ -536,6 +540,9 @@ class CuaPhim:
 
     def _sau_khi_chay(s):
         """Chỗ đứng từng khung đã có: rung máy, góc rộng khi bứt tốc, dò va chạm, danh sách sự kiện."""
+        for n in s.nv:      # máy bay đang bay: nhòe, biểu tượng, hạt tính từ chỗ thật trên cao
+            if 'bay' in n.xe:
+                for i, v in enumerate(n.vet): c = Vector((0, 0, n._bay((i-1)/24))); v['P'] = v['P']+c; v['M'] = v['M'].copy(); v['M'][2, 3] += c.z
         su = s.su_kien; dap = lambda t: t
         for n in s.nv:
             for w in n.viec_hd:
@@ -607,6 +614,7 @@ class CuaPhim:
 
     def _do_va(s):
         """Hai xe chồng hộp lên nhau trong lúc làm trò thì nhắc."""
+        import len_xe
         def goc(n, v):
             K = n._do(); lo, hi = K['lo'], K['hi']; c, d = math.cos(v['h']), math.sin(v['h']); return np.array([[v['P'].x+x*c-y*d, v['P'].y+x*d+y*c] for x, y in ((lo[0], lo[1]), (hi[0], lo[1]), (hi[0], hi[1]), (lo[0], hi[1]))])
         for i, a in enumerate(s.nv):
@@ -615,6 +623,7 @@ class CuaPhim:
                 if getattr(a, 'la_nguoi', False) and getattr(b, 'la_nguoi', False): continue      # hai người được bắt tay, ôm nhau
                 for f in range(0, s.so_khung, 2):
                     if va and any(-.15 < f/24-x < 1. for x in va): continue      # húc vui có chủ ý
+                    if len_xe.cung_xe(a, b, f/24): continue      # người đang ngồi trong xe thì dĩ nhiên nằm trong hộp xe
                     A, B = goc(a, a.vet[f+1]), goc(b, b.vet[f+1]); lon = 9.
                     if abs(a.vet[f+1]['P'].z-b.vet[f+1]['P'].z) > 3: continue
                     for Q in (A, B):
@@ -691,7 +700,7 @@ class Dung:
             V = -huong*(.06*v+(1.3 if cung else .5))+(kh-.5)*[1.6, 1.6, .6]+[0, 0, .75 if cung else .5]
             d.them(m, C+(kh-.5)*[.35, .35, .1], u-kh[:, 0]*tre, V, .55+.45*kh[:, 1]+.45*manh, -.25, 1.6, (.20+.06*manh)*to, (.62+1.0*manh)*to, mau, (.42 if cung else .36 if rung else .24)+.25*manh, np.array(duong)*.5+.5*mau, quay=(kh[:, 2]-.5)*2.2, hinh=rg.integers(0, 4, m), san=z, rg=rg)
         day = lambda v: (1.15 if rung else .62)*min(1, max(0, (v-6)/7))*k*(.6 if k < 1 else 1)      # số hạt bụi mỗi mét
-        nhip = 0; v = vet[1]['v']
+        nhip = 0; v = vet[1]['v']; co_may = 0 if p._kieu_xe(n) == 'xe_dap' else 1
         for b in r_sau[:4] if vet[1]['khong'] < .3 and not getattr(n, 'la_nguoi', False) else ():      # đầu phim xe đang chạy thì sau xe đã có bụi
             for x in rg.random(round(v*day(v))):
                 c_ = n._chieu(0); q = n.s0-c_*(v*x+b[1]+b[2]*.25)
@@ -715,8 +724,8 @@ class Dung:
                     for c in ([b] if manh < 1.1 else []):
                         A, B = d.diem(n, t, (c[0], c[1], 0)), d.diem(n, (f+1)/24, (c[0], c[1], 0)); D = B-A; A[2], B[2] = v0['z0'], v1['z0']; D[2] = 0; L = float(np.hypot(*D[:2]))
                         if .02 < L < 3: P = (A+B)/2; P[2] += .025; d.them(1, P, u, D/L*(L+.03), 7., c0=c[3]*.78, c1=c[3]*.78, mau=(.07, .06, .07) if not rung else (.26, .17, .10), dam=.5*max(truot, phanh, chay), kieu=VET, rg=rg)
-            # khói xả: phì phò lúc chậm, dày khi tăng ga
-            nhip += du_u*(3.2+2.5*min(1, max(0, a/6)))*min(1, k+.2)
+            # khói xả: phì phò lúc chậm, dày khi tăng ga (xe đạp không có máy)
+            nhip += du_u*(3.2+2.5*min(1, max(0, a/6)))*min(1, k+.2)*co_may
             if nhip >= 1 and v < 13+6*(a > 2):
                 nhip -= 1; C = d.diem(n, t, (K['lo'][0]*.45, K['hi'][1]*.93, min(.55, .25*K['hi'][2]))); kh = rg.random(3); d.them(1, C, u, -huong*(.9-.35*v*.1)+(kh-.5)*.4+[0, 0, .55], .9, -.35, 1.5, .10*to, .42*to, (.83, .84, .88), .42, (.93, .94, .97), quay=1., hinh=int(kh[0]*4), rg=rg)
             elif nhip >= 1: nhip -= 1

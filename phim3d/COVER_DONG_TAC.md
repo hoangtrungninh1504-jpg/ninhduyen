@@ -19,7 +19,7 @@ Không đổi nghĩa trường cũ; phần đọc nào không biết thì bỏ q
 | Trường | Nghĩa |
 |---|---|
 | `bat_dau` | khung đầu của tệp nằm ở giây nào trong video |
-| `cu` | các cú máy của người này: `{tu, den, may, ngua, chac_dung}`, giây của video. `may`: `dung_yen`, `lia` (máy xoay), `di_theo` (máy chạy theo), `phong`, `khong_ro`. **Qua chỗ cắt, `goc` bắt đầu lại từ (0, 0)** và hướng người tính theo máy quay mới, nên đừng nối `goc` hay làm mượt qua ranh giới cú |
+| `cu` | các cú máy của người này: `{tu, den, may, ngua, chac_dung, ngang_hinh}`, giây của video. `ngang_hinh`: lúc mới vào cú người đứng ở đâu trên hình, 0 mép trái, 1 mép phải. `may`: `dung_yen`, `lia` (máy xoay), `di_theo` (máy chạy theo), `phong`, `khong_ro`. **Qua chỗ cắt, `goc` bắt đầu lại từ (0, 0)** và hướng người tính theo máy quay mới, nên đừng nối `goc` hay làm mượt qua ranh giới cú |
 | `khong_dung` | `{tu, den, ly_do}`: đoạn không dùng được |
 | `nua_tren` | `{tu, den}`: chỉ thấy nửa người trên, chân là đoán. Ở các đoạn này hông được nâng tin lên 0,35 và khớp khuất trong hình lên 0,31 để bên nhận dùng chỗ đoán thay vì bỏ trống |
 | `ngon` | `{"T": [...], "P": [...]}`, mỗi khung `[cái, trỏ, giữa, nhẫn, út, tin]` hoặc `null`; 0 duỗi, 1 nắm |

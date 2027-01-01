@@ -112,6 +112,17 @@ if phan == 'tep':
         M = c._dung_san()['R'].ma_tran()[12:70:6, :, 2]; D, J, W = c._mau_da(); san_ = np.einsum('tvkj,vk,vj->tv', M[:, J], W, D).min(1)
         if san_.max() > .04 or san_.min() < -.04: loi.append(f'gập bụng ({ten}): thân cách sàn {san_.min():.2f} tới {san_.max():.2f} m')
         if goc_ > 45: loi.append(f'gập bụng ({ten}): tay chân lật {goc_:.0f} độ trong một khung')
+    # người mặc váy, kể cả đầm dài: ngồi, nằm thì thân (không tính váy) sát sàn, không lơ lửng trên lớp vải
+    for ten, ct in (('đầm dài', dict(mau='chi_linh', ma='thu_dam', ten='thu_dam', ao='dam_cong_chua')), ('váy ngắn', 'chi_linh')):
+        for dang in ('ngồi bệt', 'ngồi xổm', 'nằm ngửa'):
+            c6 = p.dien_vien(ct, s=70); c6.lam(0, [(0, dict(dang=dang)), (2, dict(dang=dang))], den=4, bpm=60); M = c6._dung_san()['R'].ma_tran()[24:70:6]; cao = np.inf
+            for o in c6.luoi:
+                g = [c6.X.so(v.name) for v in o.vertex_groups]
+                for v in list(o.data.vertices)[::5]:
+                    q = [(g[x.group], x.weight) for x in v.groups]
+                    if not q or any(c6.X.ten[j].startswith('vay_') for j, _ in q): continue
+                    cao = np.minimum(cao, sum(w*(M[:, j, 2]@np.array((*v.co, 1.))) for j, w in q)/sum(w for _, w in q))
+            if np.max(cao) > .05 or np.min(cao) < -.05: loi.append(f'mặc {ten} {dang}: thân cách sàn {np.min(cao):.2f} tới {np.max(cao):.2f} m')
     # tệp khớp bắt từ người quay thật: ngồi thì ngồi suốt qua chỗ cắt, hít đất không bật dậy, nhảy không lật tay chân
     for ten, thap_, cao_ in (('hai_nguoi_ngoi_cat_1', .6, .8), ('quy_va_hit_dat_2', .15, .5), ('nhay_dang_1', .7, 1.0)):
         c5 = p.dien_vien('anh_tuan', s=70); d = N.doc(os.path.join(G_, ten+'.dongtac.json')); c5.lam(0, N.kenh(d, c5.X)); R = c5._dung_san()['R']; m = min(len(d['P'])-3, 92); h = R.P[4:m, 0, 2]; g = R.G[4:m][:, [q for t_ in 'TP' for q in (c5.X.chi['chan_'+t_].duoi, c5.X.chi['tay_'+t_].ban)]]; lat = np.degrees(np.arccos(np.clip((np.einsum('tkij,tkij->tk', g[1:], g[:-1])-1)/2, -1, 1))).max()

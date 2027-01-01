@@ -577,7 +577,7 @@ def hoa_van_than(B, g, S, d_dau, d_than):
 # ───────────────────────── áo quần ─────────────────────────
 def mac_ao(B, g):
     """Áo quần phồng lên từ chính da nên không bao giờ thủng: (vùng âm bên trong, dày, màu)."""
-    k = g['trang_phuc']; K = B.kt
+    k = 'yem' if g['trang_phuc'] == 'vay' else g['trang_phuc']; K = B.kt      # váy của thú còn lật khi nằm, bơi, lăn nên tạm mặc yếm
     if k == 'khong' or not K: return
     a, q = ma_mau(g['mau_ao']), ma_mau(g['mau_quan']); zh, dt, xv, La, zn, zg, zc, to, zv = (K[x] for x in ('zh', 'dt', 'xv', 'La', 'zn', 'zg', 'zc', 'to', 'zv')); eo = zh+dt*.30; ax = lambda p: abs(p[:, 0]); M = np.maximum.reduce; tay_ = K['ct'][0] if B.kt.get('chim') else 9
     khong_duoi = (lambda p: .022-B.f_duoi(p)) if B.duoi and B.kieu_duoi != 'to' else (lambda p: -9.)
