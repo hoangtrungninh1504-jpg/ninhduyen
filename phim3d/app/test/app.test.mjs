@@ -196,6 +196,21 @@ test('quyền của Claude hẹp, không bao giờ bỏ qua hỏi quyền', () =
   for (const f of ['server.mjs', 'viec.mjs', 'claude.mjs', 'moi_truong.mjs', 've_nhanh.mjs', 'canh_nhanh.mjs']) assert.ok(!/dangerously-skip|shell: true/.test(readFileSync(path.join(T, '..', f), 'utf8')), f);
 });
 
+test('Claude chỉ mở được phim đang làm trong du_an, không mở phim khác', () => {
+  const id = '20270101070104cf1b6e', H = `${HELP}\n  --disallowedTools, --disallowed-tools <tools...>`;
+  const cam = (viec) => { const t = thamSoClaude(viec, { help: H }), i = t.indexOf('--disallowedTools'); assert.ok(i > t.indexOf('--allowedTools')); return t.slice(i + 1); };
+  // cùng cách so tên của Claude Code: [..] là một chữ trong danh sách, * là phần còn lại của tên thư mục; [^x], [!x] nó không hiểu là "khác x"
+  const chan = (ds, ten) => ds.some((l) => { const m = /^Read\(\.\/du_an\/(.*)\/\*\*\)$/.exec(l); return m && new RegExp(`^${m[1].replaceAll('*', '.*')}$`).test(ten); });
+  for (const viec of [id, `${id}c0002`]) {
+    const ds = cam(viec); assert.ok(!chan(ds, id), 'phim đang làm, cả các chương của nó, vẫn đọc được');
+    for (const khac of ['20270101073851945771', '20270101070104cf1b6f', '20270101070104cf1b7e', '20261231235959abcdef', '30270101070104cf1b6e']) assert.ok(chan(ds, khac), khac);
+    assert.ok(!/\[[\^!]/.test(ds.join(' '))); assert.ok(ds.every((l) => /^(Read\(\.\/du_an\/.+\/\*\*|(Bash|PowerShell)\(\* .+)\)$/.test(l)), 'không cấm nhầm tài liệu trong app');
+    for (const l of ['Bash(* du_an)', 'Bash(* du_an/\\**)', 'Bash(* -r* .)', 'PowerShell(* du_an)']) assert.ok(ds.includes(l), l);
+    assert.ok(ds.join(' ').length < 4000, 'dòng lệnh Windows có hạn');
+  }
+  assert.ok(!thamSoClaude(id, { help: HELP }).includes('--disallowedTools'), 'bản Claude cũ không có cờ thì không truyền');
+});
+
 test('Windows: claude.cmd được đổi thành chương trình thật, không qua cmd.exe', () => {
   const NPM = 'C:\\Users\\Ninh Duyên & Co\\AppData\\Roaming\\npm', cmd = `${NPM}\\claude.cmd`, js = `${NPM}\\node_modules\\@anthropic-ai\\claude-code\\cli.js`, exe = `${NPM}\\node_modules\\@anthropic-ai\\claude-code\\bin\\claude.exe`;
   const cu = '@ECHO off\r\nSETLOCAL\r\nIF EXIST "%dp0%\\node.exe" (\r\n  SET "_prog=%dp0%\\node.exe"\r\n) ELSE (\r\n  SET "_prog=node"\r\n)\r\nendLocal & goto #_undefined_# 2>NUL || title %COMSPEC% & "%_prog%"  "%dp0%\\node_modules\\@anthropic-ai\\claude-code\\cli.js" %*\r\n';
