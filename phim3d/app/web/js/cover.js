@@ -177,6 +177,8 @@ function manGoc() {
 }
 /* Mổ xong thì đi đâu tiếp: một câu chỉ đường ở đầu trang, và thanh nút luôn nằm trong màn. */
 const THU_GIAY = 15;
+/** Đổi đoạn mà app phải xem lại thì mã vai đổi nghĩa, bỏ vai đang chọn; app cắt từ bản đã xem thì vai vẫn đúng người, giữ. */
+const boVai = (r) => (r?.giu_vai ? {} : { vai: {}, noi: {} });
 /** Đoạn làm thử: chừng 15 giây đầu, dừng ở chỗ cắt gần đó cho khỏi cụt cảnh. */
 export const doanThu = (cu) => { const g = cu.map((c) => c.den).filter((t) => t >= 10 && t <= 18).sort((a, b) => Math.abs(a - THU_GIAY) - Math.abs(b - THU_GIAY))[0]; return { tu: 0, den: +(g ?? THU_GIAY).toFixed(2) }; };
 const nenThu = () => coVideo() && !!ct.doan && ct.doan.den - ct.doan.tu > (D?.gioi_han?.canh ?? 30) + .05;
@@ -187,7 +189,7 @@ function chiDuong() {
 /** Đã làm thử đoạn đầu: chỉ cách làm cả video, giữ nguyên cách cover và lời dặn đã chọn. */
 const conThu = () => coVideo() && !!ct.doan && !dangMo(ct) && ct.doan.tu < .05 && ct.doan.den <= 18.05 && Math.min(ct.dai, D?.gioi_han?.phim_giay ?? 30) - ct.doan.den > 2;
 const lamCa = () => hoi({ ten: 'Làm cả video?', than: el('p', {}, `App xem cả ${daiPhim(Math.round(Math.min(ct.dai, D?.gioi_han?.phim_giay ?? 30)))} rồi Claude viết kịch bản mới. Phim thử vẫn còn trong Thư viện.`), nut: 'Làm cả video', dong: 'Để sau', lam: async () => {
-  const m = ma, x = layNhap(), chon = x.chon; await may.lam(m, 'doan', { tu: 0, den: Math.min(ct.dai, D?.gioi_han?.phim_giay ?? 30) }); choThu = m; chonCu = chon; KB = null; if (m === ma) ghiNhap({ ...x, vai: {}, noi: {} }); await hoiMay(); if (ma === m) toi(m, 'goc'); bao('App đang xem cả video, xong thì Claude viết kịch bản luôn.'); } });
+  const m = ma, x = layNhap(), chon = x.chon; const r = await may.lam(m, 'doan', { tu: 0, den: Math.min(ct.dai, D?.gioi_han?.phim_giay ?? 30) }); choThu = m; chonCu = chon; KB = null; if (m === ma) ghiNhap({ ...x, ...boVai(r) }); await hoiMay(); if (ma === m) toi(m, 'goc'); bao('App đang xem cả video, xong thì Claude viết kịch bản luôn.'); } });
 const moiCa = () => conThu() && el('div', { class: 'cv-thu' }, el('p', {}, `Đây là bản thử ${giay(+ct.doan.den.toFixed(1))} đầu. Ưng rồi thì làm cả video.`), nut('Làm cả video', lamCa, { kieu: 'can-mang', id: 'cv-ca' }));
 function thanhCover() {
   if (ct.kich_ban !== 'chua') return el('div', { class: 'cv-thanh' }, el('a', { class: 'nut', href: `#cover/${ma}@chon` }, 'Cover lại kiểu khác'), el('a', { class: 'nut chinh', href: `#cover/${ma}@${ct.phim ? 'so' : 'kich-ban'}` }, ct.phim ? 'So hai phim' : 'Xem kịch bản', ic('phai')));
@@ -202,7 +204,7 @@ async function lamLuon(chon = null) {
   await guiViet(x);
 }
 let choThu = '', chonCu = null;   // video đang được mổ lại đoạn thử: xong thì làm luôn
-const lamThu = (n) => lamXong(async () => { const m = ma; if (luuLoi && !await luuLoi.ngay()) return; await may.lam(m, 'doan', doanThu(ct.hinh?.cu ?? [])); choThu = m; chonCu = null; KB = null; const x = nho.doc('cover')?.[m]; if (x && m === ma) ghiNhap({ ...x, vai: {}, noi: {} }); bao('App đang xem lại riêng đoạn đầu, xong thì Claude viết kịch bản luôn.'); }, n);
+const lamThu = (n) => lamXong(async () => { const m = ma; if (luuLoi && !await luuLoi.ngay()) return; const r = await may.lam(m, 'doan', doanThu(ct.hinh?.cu ?? [])); choThu = m; chonCu = null; KB = null; const x = nho.doc('cover')?.[m]; if (x && m === ma) ghiNhap({ ...x, ...boVai(r) }); bao('App đang xem lại riêng đoạn đầu, xong thì Claude viết kịch bản luôn.'); }, n);
 /** Phim dài hơn một cảnh thì nói trước là phải chờ lâu. */
 const chuongUoc = (l) => { const c = D?.gioi_han?.canh ?? 30; if (!(l > c)) return ''; const n = Math.max(2, Math.round(l / 22)); return ` Chia chừng ${n} chương, Claude viết mỗi chương vài phút nên khoảng ${lau(n * 270)} mới xong phần viết.`; };
 /** Đoạn của video sẽ thành phim. Đổi đoạn thì máy chủ bỏ kịch bản cũ và phân tích lại. */
@@ -211,7 +213,7 @@ function oDoanCover(vd, den, tg) {
   const cap = () => { iTu.value = giayLe(moi.tu); iDen.value = giayLe(moi.den); tg.doan(moi.tu, moi.den); const l = moi.den - moi.tu, doi = Math.abs(moi.tu - d.tu) > .01 || Math.abs(moi.den - d.den) > .01, sai = l < 2 || l > max + .01; nDoi.disabled = !doi || sai; ta.textContent = sai ? `Đoạn đang dài ${giay(+l.toFixed(1))}. Chọn từ 2 tới ${so(max)} giây.` : `Phim lấy ${giay(+l.toFixed(1))}, từ ${giayLe(moi.tu)} tới ${giayLe(moi.den)}.${chuongUoc(l)}`; ta.classList.toggle('xau', sai); };
   const doc = (k, i) => () => { const t = soGiay(i.value); if (t >= 0 && t <= dai + .05) moi[k] = Math.min(dai, +t.toFixed(2)); else bao('Ghi giờ trong video, ví dụ 0:03,5', { xau: true }); cap(); };
   const o = (ten) => el('input', { class: 'o', type: 'text', inputmode: 'decimal', maxlength: 8, 'aria-label': ten }), iTu = o('Đoạn cover bắt đầu lúc'), iDen = o('Đoạn cover hết lúc'); iTu.onchange = doc('tu', iTu); iDen.onchange = doc('den', iDen);
-  const gui = async () => { await may.lam(ma, 'doan', { tu: moi.tu, den: moi.den }); KB = null; const n = nho.doc('cover')?.[ma]; if (n) ghiNhap({ ...n, vai: {}, noi: {} }); await hoiMay(); };
+  const gui = async () => { const r = await may.lam(ma, 'doan', { tu: moi.tu, den: moi.den }); KB = null; const n = nho.doc('cover')?.[ma]; if (n) ghiNhap({ ...n, ...boVai(r) }); await hoiMay(); };
   const nDoi = nut('Đổi đoạn', (e) => (ct.kich_ban === 'chua' ? lam(gui, e.currentTarget) : hoi({ ten: 'Đổi đoạn cover?', than: el('p', {}, 'Kịch bản hiện có sẽ bị bỏ, app phân tích lại đoạn mới. Phim đã vẽ vẫn còn trong Thư viện.'), nut: 'Đổi đoạn', dong: 'Giữ đoạn cũ', xau: true, lam: gui })), { kieu: 'can-mang' });
   const k = el('section', { class: 'cv-doan' }, el('h2', {}, 'Đoạn sẽ cover'), el('div', { class: 'cv-doan-o' }, el('span', {}, 'Từ'), iTu, el('span', {}, 'tới'), iDen, nut('Bắt đầu từ chỗ đang xem', () => { const l = Math.min(max, Math.max(2, moi.den - moi.tu)); moi.tu = +Math.max(0, Math.min(dai - 2, vd.currentTime)).toFixed(2); if (moi.den - moi.tu < 2 || moi.den - moi.tu > max) moi.den = +Math.min(dai, moi.tu + l).toFixed(2); cap(); }), nut('Xem đoạn này', () => den(moi.tu, true)), d.den - d.tu < max - .05 && nut(max >= dai ? 'Lấy cả video' : `Lấy ${daiPhim(max)} đầu`, () => { moi.tu = 0; moi.den = max; cap(); nDoi.focus(); }), nDoi), ta); cap(); return k;
 }
