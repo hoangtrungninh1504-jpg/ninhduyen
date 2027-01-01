@@ -31,18 +31,30 @@ export function oAmKho(chon, doi, { nhieu = 12 } = {}) {
   return el('ul', { class: 'giong-ds' }, ds.map((x) => el('li', { class: 'giong' }, el('label', {}, el('input', { type: 'checkbox', checked: chon.includes(x.ma), onchange: (e) => { if (!e.target.checked) chon.splice(chon.indexOf(x.ma), 1); else if (chon.length >= nhieu) { e.target.checked = false; return bao(`Mỗi lần chọn tối đa ${nhieu} âm.`, { xau: true }); } else chon.push(x.ma); doi(); } }), el('span', {}, x.ten, el('small', { class: 'mo nho khoi' }, `${KHO.am.loai[x.loai]}, ${so(x.dai, 0)} giây`))), nutNghe(api.uAm(x), x.ten))));
 }
 
-/** Đồ vật 3D và ảnh của người dùng để đặt vào phim. */
-export function oTaiNguyen(chon, doi, { nhieu = 8 } = {}) {
-  const ds = [...monNgan('do_vat'), ...monNgan('hinh_anh')]; if (!ds.length) return null;
-  return el('div', { class: 'luoi' }, ds.map((x) => oThe({ kieu: 'checkbox', ten: 'tn', ma: x.ma, chon: chon.includes(x.ma), hinh: x.hinh, chu: x.ten, dau: '✓', doi: (o) => { if (!o.checked) chon.splice(chon.indexOf(x.ma), 1); else if (chon.length >= nhieu) { o.checked = false; return bao(`Mỗi phim chọn tối đa ${nhieu} đồ vật và ảnh.`, { xau: true }); } else chon.push(x.ma); doi(); } })));
+/** Đồ vật 3D và ảnh để đặt vào phim: món của người dùng ở trên, kho có sẵn chia ngăn gập lại ở dưới. Gõ tìm thì ngăn nào có món khớp tự mở. */
+export function oTaiNguyen(chon, doi, { nhieu = 8, khac = [] } = {}) { // khac: [[tên nhóm, lời nói thêm, [thẻ]]], những nhóm khác nằm chung ô tìm
+  const ds = [...monNgan('do_vat'), ...monNgan('hinh_anh')]; if (!ds.length && !khac.length) return null;
+  const the = (x) => oThe({ kieu: 'checkbox', ten: 'tn', ma: x.ma, chon: chon.includes(x.ma), hinh: x.hinh, chu: x.ten, tim: `${x.tinh ?? ''} ${x.ngan ?? ''}`, dau: '✓', doi: (o) => { if (!o.checked) chon.splice(chon.indexOf(x.ma), 1); else if (chon.length >= nhieu) { o.checked = false; return bao(`Mỗi phim chọn tối đa ${nhieu} đồ vật và ảnh.`, { xau: true }); } else chon.push(x.ma); dem(); doi(); } });
+  const cua = ds.filter((x) => x.nguon !== 'san'), san = ds.filter((x) => x.nguon === 'san');
+  const ngan = [...new Set(san.map((x) => x.ngan))].map((t) => { const l = san.filter((x) => x.ngan === t), so_ = el('span', {}); return { l, so_, chon: () => l.filter((x) => chon.includes(x.ma)).length, o: el('details', { open: l.some((x) => chon.includes(x.ma)) }, el('summary', {}, `${t} `, so_), el('div', { class: 'luoi' }, l.map(the))) }; });
+  for (const [t, ta, l] of khac) { const so_ = el('span', {}), dem_ = () => l.filter((x) => $('input', x).checked).length; ngan.push({ l, so_, chon: dem_, o: el('details', { open: dem_() > 0, onchange: () => dem() }, el('summary', {}, `${t} `, so_), ta && el('p', { class: 'mo nho' }, ta), el('div', { class: 'luoi nv' }, l)) }); }
+  const dem = () => { for (const g of ngan) { const n = g.chon(); g.so_.textContent = n ? `(${g.l.length} món, đã chọn ${n})` : `(${g.l.length} món)`; } }; dem();
+  const khong = el('p', { class: 'mo', role: 'status' }), cu = new Map();
+  const loc = (e) => {
+    const q = boDau(e.target.value.trim()); let n = 0;
+    for (const g of ngan) { if (q && !cu.has(g)) cu.set(g, g.o.open); let k = 0; for (const t of $$('.chon', g.o)) { t.hidden = !boDau(`${$('b', t).textContent} ${t.dataset.tim}`).includes(q); if (!t.hidden) k++; } g.o.hidden = !k; n += k; if (q) g.o.open = k > 0; else if (cu.has(g)) { g.o.open = cu.get(g); cu.delete(g); } }
+    khong.textContent = n ? '' : 'Không có đồ vật nào khớp. Thử một từ ngắn hơn.';
+  };
+  return el('div', { class: 'tn-kho' }, cua.length > 0 && el('div', { class: 'luoi' }, cua.map(the)), ngan.length > 0 && [el('label', { class: 'tim' }, el('span', { class: 'an' }, 'Tìm trong kho đồ vật có sẵn'), ic('tim'), el('input', { class: 'o', type: 'search', name: 'tim-do', placeholder: `Tìm trong ${ngan.reduce((a, g) => a + g.l.length, 0)} đồ vật có sẵn`, oninput: loc })), ngan.map((g) => g.o), khong]);
 }
 /** Ô tìm theo tên đặt trên các nhóm thẻ. Tờ dựng lại sau mỗi lần chọn nên chữ đang tìm giữ ở TIM; mở tờ thì xóa. */
 export const TIM = { q: '' };
 export function oTim(nhan, nhom) {
   const co = nhom.filter(Boolean), trong = el('p', { class: 'mo', role: 'status' });
-  const loc = () => { const q = boDau(TIM.q.trim()); let n = 0; for (const g of co) { let k = 0; for (const t of $$('.chon', g)) { t.hidden = !boDau(`${$('b', t).textContent} ${t.dataset.tim ?? ''}`).includes(q); if (!t.hidden) k++; } g.hidden = !k; n += k; } trong.textContent = n ? '' : 'Không có tên nào khớp. Thử một từ ngắn hơn.'; };
+  const loc = () => { // tên nhóm (data-nhom) gộp nhiều loại nên chỉ xét khi không thẻ nào khớp tên hay loại của chính nó
+    const q = boDau(TIM.q.trim()), the = co.flatMap((g) => $$('.chon', g)), khop = (t) => boDau(`${$('b', t).textContent} ${t.dataset.tim ?? ''}`).includes(q), nhom = !the.some(khop); let n = 0; for (const g of co) { let k = 0; for (const t of $$('.chon', g)) { t.hidden = !(nhom ? boDau(t.dataset.nhom ?? '').includes(q) : khop(t)); if (!t.hidden) k++; } g.hidden = !k; n += k; } trong.textContent = n ? '' : 'Không có tên nào khớp. Thử một từ ngắn hơn.'; };
   const o = el('label', { class: 'tim' }, el('span', { class: 'an' }, nhan), ic('tim'), el('input', { class: 'o', type: 'search', name: 'tim', value: TIM.q, placeholder: nhan, oninput: (e) => { TIM.q = e.target.value; loc(); } })); loc();
   return [o, ...co, trong];
 }
 /** Thẻ có hình, chọn được. */
-export const oThe = ({ kieu = 'radio', ten, ma, chon, hinh, chu, ta, dau = '', doi, lopHinh = '', trong, tim }) => el('label', { class: 'chon', 'data-tim': tim }, el('input', { type: kieu, name: ten, value: ma, checked: chon, onchange: (e) => doi(e.target) }), el('span', { class: `k vat ${lopHinh}` }, hinh ? el('img', { src: hinh, alt: '', loading: 'lazy' }) : trong, el('i', { class: 'dau-tich' }, dau)), el('b', {}, chu), ta && el('small', {}, ta));
+export const oThe = ({ kieu = 'radio', ten, ma, chon, hinh, chu, ta, dau = '', doi, lopHinh = '', trong, tim, nhom }) => el('label', { class: 'chon', 'data-tim': tim, 'data-nhom': nhom }, el('input', { type: kieu, name: ten, value: ma, checked: chon, onchange: (e) => doi(e.target) }), el('span', { class: `k vat ${lopHinh}` }, hinh ? el('img', { src: hinh, alt: '', loading: 'lazy' }) : trong, el('i', { class: 'dau-tich' }, dau)), el('b', {}, chu), ta && el('small', {}, ta));

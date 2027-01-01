@@ -17,7 +17,7 @@ test('sửa phim: bỏ trống ô độ dài là giữ nguyên độ dài; số 
   const srv = taoServer({ xemMoiTruong: async () => ({ muc: [], san: true }), xemGiong: async () => ({ co: true }) }), u = `http://127.0.0.1:${(await moCong(srv, 30000 + (process.pid % 9000))).cong}`, b = await pw.chromium.launch(), gui = [];
   try {
     const p = await b.newPage(); p.setDefaultTimeout(15000); await p.route('**/api/viec/*/sua', (r) => { gui.push(r.request().postDataJSON()); return r.fulfill({ status: 400, json: { loi: 'thử' } }); });
-    await p.goto(`${u}/#thu-vien`); await p.click('.phim .bia'); await p.click('#chieu >> text=Sửa phim'); const o = p.locator('#hop input[type=number]'), gap = p.locator('#hop summary'), lam = p.locator('#hop button.chinh');
+    await p.goto(`${u}/#thu-vien`); await p.click('.phim .bia'); await p.click('#chieu >> text=Sửa phim'); const o = p.locator('#hop input[type=number]'), gap = p.locator('#hop summary', { hasText: 'Tùy chọn thêm' }), lam = p.locator('#hop button.chinh');
     await gap.click(); await o.fill(''); await lam.click(); await p.waitForSelector('#hop .loi:visible');
     assert.match(await p.textContent('#hop .loi'), /Viết điều bạn muốn sửa/); assert.equal(gui.length, 0, 'không nhờ Claude đổi phim thành 0 giây');
     await p.fill('#hop textarea', 'cho Hổ cười'); await lam.click(); await p.waitForSelector('#hop .loi:text("thử")'); assert.deepEqual([gui[0].yeu_cau, gui[0].dai], ['cho Hổ cười', undefined]);
