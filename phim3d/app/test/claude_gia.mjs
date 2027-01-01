@@ -17,7 +17,7 @@ if (/<(sua_)?dan_y>/.test(p)) { // phim dài: dàn ý cả phim, hoặc danh sá
   appendFileSync(path.join(process.env.NTV_DU_AN, 'goi.jsonl'), `${JSON.stringify({ ts, p, cwd: process.cwd() })}\n`);
   const L = Number(/lần này: (\d+) giây/.exec(p)?.[1]), n = Math.ceil(L / 20), mach = /là phần 1 trên (\d+)/.exec(p);
   const kq = p.includes('CHUA_DANG_NHAP') ? 'Not logged in · Please run /login' : p.includes('RAC') && !p.includes('<lan_truoc>') ? 'xin chào' : p.includes('<sua_dan_y>') ? JSON.stringify(p.includes('THEM') ? { sua: [], them: [{ sau: 1, ten: 'Chen', dai: 10, noi: 'pho', nhan_vat: ['ho'], viec: 'Hổ sang phố', vao: 'sao', nhac: '' }] } : { sua: [{ so: 2, yeu_cau: 'gầm to hơn' }] })
-    : JSON.stringify({ ...(mach ? { mach: Array.from({ length: +mach[1] }, (_, i) => `mạch ${i + 1}`) } : {}), chuong: Array.from({ length: n }, (_, i) => ({ ten: `C${i + 1}`, dai: 20, noi: i % 2 ? 'pho' : 'rung', nhan_vat: ['ho'], viec: `Việc ${i + 1}${p.includes('HONG_HAI') && i === 1 ? ' CANH_LOI_MAI' : ''}`, ket: 'Hổ cười', vao: i % 2 ? 'den' : 'cat', nhac: 'nhac_vui' })) });
+    : JSON.stringify({ ...(mach ? { mach: Array.from({ length: +mach[1] }, (_, i) => `mạch ${i + 1}`) } : {}), chuong: Array.from({ length: n }, (_, i) => ({ ten: `C${i + 1}`, dai: 20, noi: i % 2 ? 'pho' : 'rung', nhan_vat: ['ho'], viec: `Việc ${i + 1}${p.includes('HONG_HAI') && i === 1 ? ' CANH_LOI_MAI' : ''}${i === 1 && /HAI_(LAU|HET)/.test(p) ? ` CHUONG_${/HAI_(LAU|HET)/.exec(p)[1]}` : ''}`, ket: 'Hổ cười', vao: i % 2 ? 'den' : 'cat', nhac: 'nhac_vui' })) });
   ra({ type: 'result', subtype: 'success', is_error: p.includes('CHUA_DANG_NHAP'), result: `Đây: ${kq}` }); process.exit(0);
 }
 const viec = /Mã việc: (\S+)/.exec(p)[1], phien = ts.includes('--resume') ? ts[ts.indexOf('--resume') + 1] : '11111111-2222-4333-8444-555555555555';
@@ -27,7 +27,9 @@ const mo = ts.includes('--model') ? ts[ts.indexOf('--model') + 1] : null;
 ra({ type: 'system', subtype: 'init', session_id: phien, model: mo ? mo : 'claude-sonnet-9' });
 if (p.includes('KHONG_CO_MODEL') && mo) { ra({ type: 'result', subtype: 'success', is_error: true, result: 'There is an issue with the selected model. It may not exist or you may not have access to it.', session_id: phien }); process.exit(1); }
 if (p.includes('CHUA_DANG_NHAP')) { ra({ type: 'result', subtype: 'success', is_error: true, result: 'Not logged in · Please run /login', session_id: phien }); process.exit(1); }
-if (p.includes('LAM_LAU')) { ra({ type: 'assistant', message: { content: [{ type: 'tool_use', name: 'Bash', input: { command: 'node app/xem_thu.mjs x 1' } }] } }); await new Promise((r) => setTimeout(r, 60000)); }
+const rieng = p.split('<cau_chuyen>').at(-1); // chỉ phần việc của chương này
+if (rieng.includes('CHUONG_HET')) { ra({ type: 'result', subtype: 'success', is_error: true, result: "You've hit your usage limit", session_id: phien }); process.exit(1); }
+if (p.includes('LAM_LAU') || rieng.includes('CHUONG_LAU')) { ra({ type: 'assistant', message: { content: [{ type: 'tool_use', name: 'Bash', input: { command: 'node app/xem_thu.mjs x 1' } }] } }); await new Promise((r) => setTimeout(r, 60000)); }
 ra({ type: 'assistant', message: { content: [{ type: 'tool_use', name: 'Write', input: { file_path: `du_an/${viec}/canh.py` } }] } });
 if (!p.includes('KHONG_VIET')) writeFileSync(path.join(process.env.NTV_DU_AN, viec.replace(/^(.{20})c(\d{4})$/, '$1/chuong_$2'), 'canh.py'), p.includes('<yeu_cau_sua>') ? '# bản sửa\n' : p.split('<cau_chuyen>').at(-1).includes('CANH_LOI_MAI') ? '# LOI\n# ' + (p.includes('<loi>') ? 2 : 1) : p.includes('CANH_LOI') && !p.includes('<loi>') ? '# LOI\n' : p.includes('CHAM') ? '# CHAM\n' : p.includes('MAU_TET') ? "# Phim('mau_pho_tet')\n" : '# cảnh\n');
 ra({ type: 'result', subtype: 'success', is_error: false, result: 'Hổ chạy qua rừng.', session_id: phien });

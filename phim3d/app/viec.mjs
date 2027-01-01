@@ -6,7 +6,7 @@ import path from 'node:path';
 import { chay, dangXemThu, doiTen } from './tien_trinh.mjs';
 import { docHelp, docSuKien, giaiThichLoi, khongCoModel, maLoi, thamSoClaude, timClaude } from './claude.mjs';
 import { APP, DU_AN, MOI_TRUONG, PHIM3D, coNhanh, envClaude, envDung, kieuVe, mayVe, pythonMoiTruong, thieuNhanh, thuMayVe, timFfmpeg } from './moi_truong.mjs';
-import { chuanBiCanh, khoaCanh } from './canh_nhanh.mjs';
+import { chuanBiCanh, giuCanh, khoaCanh } from './canh_nhanh.mjs';
 import { laHetDia, veNhanh } from './ve_nhanh.mjs';
 import { KHOA, cauCho } from './khoa_nang.mjs';
 import { chepAm, chepAmDan } from './am_thanh.mjs';
@@ -69,6 +69,9 @@ export function tenCu({ ke, co, ai = [] }) {
 
 /** Những gì một lần sửa đổi trong viec.json; bỏ lần sửa thì trả lại hết, kể cả thứ trước đó chưa có. */
 const KHOA_SUA = ['yeu_cau', 'rieng', 'model', 'dau_goc', 'ghi_chu', 'am_thanh', 'hieu_ung', 'tai_nguyen', 'dai', 'dai_cu', 'tu', 'den', 'co_cu', 'canh_nguyen', 'loi_canh', 'sua_dai', 'chuong'];
+
+/** Dừng một lượt làm, kể cả phần Claude đang viết trước chương sau. */
+const ngat = (lan) => { lan.huy = true; lan.t?.huy(); if (lan.phu) ngat(lan.phu.lan); };
 
 export class HangDoi {
   constructor({ thuMuc = DU_AN, claude = timClaude, nap = true } = {}) {
@@ -356,7 +359,7 @@ export class HangDoi {
   huy(id) {
     const v = this.lay(id);
     if (v.trang_thai === 'cho') { if (!this.traBanDuyet(v, 'Đã bỏ lần sửa. Đây là bảng phân cảnh trước đó.')) Object.assign(v, { trang_thai: 'huy', buoc: 'Đã hủy' }); this.luu(v); }
-    else if (this.dang?.v === v) { this.dang.huy = true; v.buoc = 'Đang dừng'; this.dang.t?.huy(); }
+    else if (this.dang?.v === v) { v.buoc = 'Đang dừng'; ngat(this.dang); }
     else throw new SaiYeuCau('Phim này không chạy.');
     return v;
   }
@@ -547,7 +550,9 @@ export class HangDoi {
     if (c.amQuen && !v.da_hoi_am) throw Object.assign(new Error(c.amQuen), { taiCanh: true, thieuAm: true });
     this.ghiAmDung(v, c.nhacAm, c.amKho);
     if (c.phanCanh) { writeFileSync(this.d(v.id, 'phan_canh_tho.json'), JSON.stringify(c.phanCanh)); this.ghiPhanCanh(v); }
-    v.buoc = 'Đang mở máy vẽ nhanh'; tDung = Date.now() - t0;
+    tDung = Date.now() - t0; const thoi = giuCanh(c.thuMuc);
+    try { if (v.cha) await v.phim.vietTruoc(v, lan, c, [rong, cao]); } catch (e) { thoi(); throw e; }
+    if (lan.huy || this.tatHan) { thoi(); throw new Error('Đã hủy'); } v.buoc = 'Đang mở máy vẽ nhanh';
     const dung = new AbortController(), moc = [], may = lan.t = { huy: () => dung.abort() };
     try {
       const r = await veNhanh({
@@ -568,7 +573,7 @@ export class HangDoi {
       Object.assign(v, { giay_lam: Math.round((Date.now() - t0) / 1000), phan_mem: r.phanMem,
         // số đo từng chặng, để biết chậm ở đâu khi người dùng gửi viec.json
         do_ve: { dung_canh_s: +(tDung / 1000).toFixed(1), canh_co_san: c.coSan, ve_s: +r.giayVe.toFixed(1), ms_moi_khung: r.soDo.msMoiKhung, cho_card_ms: r.soDo.choCard, doc_ms: r.soDo.docMs, js_ms: r.soDo.cpuMoiKhung, tam_giac: r.soDo.tamGiacTB, tam_giac_bong: r.soDo.tamGiacBongTB, lenh_ve: r.soDo.lenhVe, nap_ms: r.soDo.nap_ms, che_do_nhe: r.soDo.nhe, muc_ve: r.muc || undefined, msaa: r.soDo.msaa, bo_nho_mb: r.soDo.boNhoMB, ma_hoa: r.maHoa, trinh_duyet: r.trinhDuyet } });
-    } finally { lan.t = null; this.anhNay = null; }
+    } finally { thoi(); lan.t = null; this.anhNay = null; }
     v.con_lai = undefined; v.buoc = 'Đang ghép video';
     rmSync(this.d(v.id, 'phim'), { recursive: true, force: true }); rmSync(this.d(v.id, 'khung.txt'), { force: true });
   }
@@ -751,5 +756,5 @@ export class HangDoi {
     await xoaDan(kho); rmSync(tepDau, { force: true }); // mấy trăm tệp ảnh
   }
 
-  async tat() { this.tatHan = true; this.dang?.t?.huy(); for (const t of this.ngan) t.huy(); for (let i = 0; i < 40 && (this.dang || this.dangGhep.size || this.dangChep.size || this.dangXoa.size); i++) await new Promise((r) => setTimeout(r, 100)); }
+  async tat() { this.tatHan = true; this.dang?.t?.huy(); if (this.dang?.phu) ngat(this.dang.phu.lan); for (const t of this.ngan) t.huy(); for (let i = 0; i < 40 && (this.dang || this.dangGhep.size || this.dangChep.size || this.dangXoa.size); i++) await new Promise((r) => setTimeout(r, 100)); }
 }
