@@ -44,6 +44,6 @@ test('hộp Xuất nét hơn và ô Độ nét báo trước khi máy ít bộ n
     const p = await b.newPage({ viewport: { width: 1280, height: 860 } }); await p.goto(u); await p.waitForSelector('#loi-ke'); await p.evaluate(async (i) => { const { hoiXuat } = await import('/js/phong_chieu.js'), { layViec } = await import('/js/trang_thai.js'); for (let k = 0; k < 50 && !layViec(i); k++) await new Promise((r) => setTimeout(r, 100)); hoiXuat(layViec(i)); }, id);
     assert.equal(await p.isHidden('#xuat-nho'), true); await p.check('input[name=xk][value="4k"]', { force: true }); assert.match(await p.textContent('#xuat-nho'), /hỏng giữa chừng/); assert.equal(await p.getAttribute('#xuat-nho', 'class'), 'loi'); if (process.env.NTV_ANH) await p.screenshot({ path: path.join(process.env.NTV_ANH, 'xuat_nho.png') });
     await p.check('input[name=xk][value="2k"]', { force: true }); assert.match(await p.textContent('#xuat-nho'), /từng khúc/); await p.keyboard.press('Escape');
-    await p.click('[data-to=kh]'); assert.equal(await p.locator('#nhac-nho').count(), 0); await p.check('input[name=net][value="4k"]', { force: true }); assert.match(await p.textContent('#nhac-nho'), /hỏng giữa chừng/);
+    await p.click('[data-chon=kh]'); assert.equal(await p.locator('#nhac-nho').count(), 0); await p.check('input[name=net][value="4k"]', { force: true }); assert.match(await p.textContent('#nhac-nho'), /hỏng giữa chừng/);
   } finally { await b.close(); await srv.hang.tat(); srv.close(); srv.closeAllConnections(); delete process.env.NTV_RAM_GB; }
 });

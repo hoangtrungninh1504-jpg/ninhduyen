@@ -16,11 +16,11 @@ Máy người dùng: Windows, Ryzen 7 H 255, Radeon 780M, 31 GB RAM. Bản cũ: 
 
 ## Đang dở
 - Gói kế gồm Việc 2 và Việc 3: kiểm ở máy, rồi một lượt `ntv-windows.yml` đầy đủ trên `claude/ntv-ghep`.
-- Giao diện trang Làm phim hai cột, bảng "Phim này sẽ có" luôn hiện bên phải: đã gửi bản xem thử, CHỜ người dùng duyệt mới sửa vào app (`app/web/js/lam_phim.js`).
+- Giao diện trang Làm phim hai cột, bảng "Phim này sẽ có" (`app/web/js/lam_phim.js`, `css/lam_phim_hai_cot.css`): người dùng đã duyệt, đã làm, đi cùng gói này.
 
 ## Bước tiếp theo
 1. Lượt Windows đạt thì tải ba gói, soi, gửi người dùng, cập nhật tệp này.
-2. Người dùng duyệt giao diện thì làm vào app, ra gói sau.
+2. Hỏi người dùng việc kế tiếp; nên mở phiên mới vì phiên này đã dài.
 
 ## Quyết định đã chốt
 - Phim dài viết cùng lúc: mặc định 3 chương, chọn 1 tới 5, ít RAM tự giảm, hết lượt Claude thì giữ chương đã xong.
@@ -42,6 +42,8 @@ Máy người dùng: Windows, Ryzen 7 H 255, Radeon 780M, 31 GB RAM. Bản cũ: 
 
 - Claude hỏng lúc bản xem trước chưa vẽ xong thì bỏ luôn bản đó, phim báo lỗi; có thể vẽ nốt để cứu phim.
 - Xe: người lớn sau Lam Lam cúi rất thấp; Hươu Cao Ráo lòi sừng 4 cm; đổi cỡ nhân vật thì lệch ghế 4 đến 7 cm; app nhắc nhầm trà sữa, dưa hấu chìm đất lúc nhào lộn; đuôi ba con vung gắt lúc nhào lộn.
+
+- CSS cũ của trang Làm phim (`.the5`, `.dien-vien`, `.chon-kho`...) trong `lam_phim.css`, `man_hep.css` không còn dùng, chưa dọn.
 
 ## Lỗi cần tránh
 - Windows dùng lại số tiến trình rất nhanh: bài kiểm phải xem dòng lệnh trước khi tắt, kẻo tắt nhầm bài khác.
