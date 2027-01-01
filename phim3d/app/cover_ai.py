@@ -163,7 +163,12 @@ def _gon_chu(chu):
             duoi = t[i+n:]      # đuôi dở dang của vòng lặp, từ cuối hay bị đứt giữa chừng
             if duoi and len(duoi) < n and [k(w) for w in duoi[:-1]] == khoi(i, len(duoi)-1) and k(t[i+len(duoi)-1]).startswith(k(duoi[-1])): del t[i+n:]
         n += 1
-    return re.sub(r'([^\W\d_a-zA-ZÀ-ỹ]{4,40}?)(?:[、。，！!, ]*\1){2,}', r'\1', ' '.join(t))      # tiếng Trung, Nhật viết liền
+    t = re.sub(r'([^\W\d_a-zA-ZÀ-ỹ]{4,40}?)(?:[、。，！!, ]*\1){2,}', r'\1', ' '.join(t))      # tiếng Trung, Nhật viết liền
+    # Câu dài (từ 8 chữ) lặp liền y nguyên, kể cả lần cuối bị cụt, là bộ nghe bị vấp. Câu ngắn lặp hai lần thì có thể là nói thật.
+    m = re.search(r'([^\W\d_a-zA-ZÀ-ỹ]{8,60}?)(?:[、。，！!, ]*\1)+', t)
+    if m:
+        duoi = t[m.end():]; g = duoi.strip('、。，！!, '); t = t[:m.end(1)]+('' if g and m.group(1).startswith(g) else duoi)
+    return t
 
 
 CHU_VIET = re.compile(r"[^\W\d_]+(?:['’-][^\W\d_]+)*|\d+(?:[.,:]\d+)*", re.U)
@@ -278,6 +283,7 @@ def nghe(goc, vao, ra, tieng='', tep_goc=''):
     for i, ((d, s), r) in enumerate(zip(doan, kq)):
         t0, het = d/16000, (d+len(s))/16000; khuc = list(zip(r.segment_texts, r.segment_timestamps, r.segment_durations)) if len(s) > 16000*6 and len(r.segment_texts) > 1 else [(r.text, 0, len(s)/16000)]
         khuc = [m for chu, tu, dai in khuc for m in [(_gon_chu(chu), t0+max(0., float(tu)-.1), min(het, t0+float(tu)+float(dai)))]]
+        if i in chu_viet and not chu_viet[i][0] and len(s) < 16000*1.5: bo += [m[0][:400] for m in khuc if m[0]]; continue      # tiếng ngắn mà bộ tiếng Việt không nghe ra chữ nào: chó sủa, tiếng động bị Whisper đoán thành lời
         if i in chu_viet and len(chu_viet[i][0]) > 1:
             toan = ' '.join(w for w, _ in _tron_viet(' '.join(m[0] for m in khuc if not _bia(m[0])), chu_viet[i][0]))
             if len(khuc) < 2: khuc = [(toan, t0, het)]

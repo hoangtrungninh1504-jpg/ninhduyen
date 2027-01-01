@@ -142,8 +142,8 @@ v = json.loads(sys.stdin.read()); print(json.dumps([[[t, round(a, 2), round(b, 2
 test('chữ nghe được: bỏ nhãn tiếng động, vòng lặp giữ một lần, lặp thật thì giữ, câu bịa thì nhận ra', can, () => {
   const ma = `import sys, json; sys.path.insert(0, ${JSON.stringify(path.dirname(T))}); import cover_ai as c
 v = json.loads(sys.stdin.read()); print(json.dumps([c._gon_chu(x) for x in v] + [bool(c._bia(x)) for x in ('Hãy subscribe cho kênh Ghi', 'Thanks for watching!', 'Bạn xem kênh nào thế?', 'Cứu tớ với, cáo đuổi kìa! Cảm ơn các bạn đã xem tớ biểu diễn nhé', 'Hãy subscribe cho kênh Ghiền Mì Gõ Để không bỏ lỡ những video hấp dẫn')]))`, vong = 'Từ từ thôi cháu nhé, đường còn dài lắm';
-  const r = spawnSync(PY, ['-c', ma], { encoding: 'utf8', input: JSON.stringify([`${vong} ${vong} ${vong} Từ từ thôi ch`, 'Cứu với, cứu với!', '*music* Đi nào! [nhạc]', 'Ha ha ha ha ha!', 'Kìa con bướm vàng, kìa con bướm vàng, xòe đôi cánh', '谢谢大家谢谢大家谢谢大家谢谢大家', 'Thì tôi trả bác Hổ ơi Thì tôi trả bác Hổ ơi Thì tôi trả b']), env: { ...process.env, PYTHONUTF8: '1' } });
-  assert.deepEqual(JSON.parse(r.stdout || 'null'), [vong, 'Cứu với, cứu với!', 'Đi nào!', 'Ha ha ha ha ha!', 'Kìa con bướm vàng, kìa con bướm vàng, xòe đôi cánh', '谢谢大家', 'Thì tôi trả bác Hổ ơi', true, true, false, false, true], r.stderr);
+  const r = spawnSync(PY, ['-c', ma], { encoding: 'utf8', input: JSON.stringify([`${vong} ${vong} ${vong} Từ từ thôi ch`, 'Cứu với, cứu với!', '*music* Đi nào! [nhạc]', 'Ha ha ha ha ha!', 'Kìa con bướm vàng, kìa con bướm vàng, xòe đôi cánh', '谢谢大家谢谢大家谢谢大家谢谢大家', '下界から完全に隔離されています下界から完全に隔離されています下界から完全に隔離されて', '大丈夫大丈夫', 'Thì tôi trả bác Hổ ơi Thì tôi trả bác Hổ ơi Thì tôi trả b']), env: { ...process.env, PYTHONUTF8: '1' } });
+  assert.deepEqual(JSON.parse(r.stdout || 'null'), [vong, 'Cứu với, cứu với!', 'Đi nào!', 'Ha ha ha ha ha!', 'Kìa con bướm vàng, kìa con bướm vàng, xòe đôi cánh', '谢谢大家', '下界から完全に隔離されています', '大丈夫大丈夫', 'Thì tôi trả bác Hổ ơi', true, true, false, false, true], r.stderr);
 });
 
 test('ghép hai bản nghe tiếng Việt: chữ theo bộ riêng tiếng Việt, dấu câu, chữ hoa, tên nước ngoài theo Whisper', can, () => {
