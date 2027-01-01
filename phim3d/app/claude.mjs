@@ -48,6 +48,17 @@ export async function docHelp(c, { env, tinHieu } = {}) {
 
 const DOC = ['Read', 'Glob', 'Grep'];
 
+/** Cấm đọc các phim khác trong du_an: Claude từng mở canh.py của phim cũ rồi chép sang phim mới.
+ *  Lệnh cấm thắng lệnh cho phép, nên phải kê "mọi tên khác mã này" theo từng chữ; [^x] và dấu ! Claude Code không hiểu. */
+const CHU = '0123456789abcdefghijklmnopqrstuvwxyz';
+export function camPhimKhac(viec) {
+  const goc = duongViec(viec).split('/')[0];
+  return [...[...goc].map((c, i) => `Read(./du_an/${goc.slice(0, i)}[${CHU.replace(c, '')}]*/**)`),
+    // Lệnh dò cả du_an hoặc cả thư mục app thì luật Read không lọc được kết quả, nên cấm hẳn. Nêu rõ thư mục của phim này thì vẫn chạy.
+    ...['* du_an', '* du_an *', '* du_an/', '* du_an/ *', '* du_an/\\**', '* ./du_an', '* ./du_an/\\**', '* -r* .', '* -r* . *'].map((m) => `Bash(${m})`),
+    ...['* du_an', '* du_an *', '* du_an\\\\**', '* du_an/\\**'].map((m) => `PowerShell(${m})`)];
+}
+
 /** help = kết quả `claude --help`: chỉ dùng cờ mà bản đang cài có. */
 export function thamSoClaude(viec, { phien, help, model }) {
   if (!/^[a-z0-9]{6,40}$/.test(viec)) throw new Error('Mã việc không hợp lệ');
@@ -65,6 +76,7 @@ export function thamSoClaude(viec, { phien, help, model }) {
     ...(co('--strict-mcp-config') ? ['--strict-mcp-config'] : []),
     ...(co('--tools') ? ['--tools', [...DOC, 'Write', 'Edit', 'Bash', 'PowerShell'].join(',')] : []),
     '--allowedTools', 'Read(./**)', `Edit(./du_an/${duongViec(viec)}/canh.py)`, `Bash(${xem})`, `PowerShell(${xem})`,
+    ...(co('--disallowedTools') ? ['--disallowedTools', ...camPhimKhac(viec)] : []),
     ...(chon ? ['--model', chon] : []),
     ...(phien ? ['--resume', phien] : []),
   ];
