@@ -13,8 +13,8 @@ def R(g):
     x, y, z = (math.radians(a) for a in g); c, s = math.cos, math.sin
     return np.array([[c(z), -s(z), 0], [s(z), c(z), 0], [0, 0, 1]])@np.array([[c(y), 0, s(y)], [0, 1, 0], [-s(y), 0, c(y)]])@np.array([[1, 0, 0], [0, c(x), -s(x)], [0, s(x), c(x)]])
 
-TAY_XUOI = {'vai_T': (0, 74, 0), 'vai_P': (0, -74, 0), 'khuyu_T': (0, 0, -14), 'khuyu_P': (0, 0, 14), **{f'ngon_{n}_{b}_{i}': (0, s*(16 if i == 1 else 22), 0) for n in ('tro', 'giua', 'ut') for b, s in (('T', 1), ('P', -1)) for i in (1, 2)}}
-def nam(b, k=1.): s = 1 if b == 'T' else -1; return {**{f'ngon_{n}_{b}_{i}': (0, s*(80 if i == 1 else 95)*k, 0) for n in ('tro', 'giua', 'ut') for i in (1, 2)}, f'ngon_cai_{b}_1': (0, s*35*k, s*30*k), f'ngon_cai_{b}_2': (0, 0, s*45*k)}
+TAY_XUOI = {'vai_T': (0, 74, 0), 'vai_P': (0, -74, 0), 'khuyu_T': (0, 0, -14), 'khuyu_P': (0, 0, 14), **{f'ngon_{n}_{b}_{i}': (0, s*(16 if i == 1 else 22), 0) for n in ('tro', 'giua', 'nhan', 'ut') for b, s in (('T', 1), ('P', -1)) for i in (1, 2)}}
+def nam(b, k=1.): s = 1 if b == 'T' else -1; return {**{f'ngon_{n}_{b}_{i}': (0, s*(80 if i == 1 else 95)*k, 0) for n in ('tro', 'giua', 'nhan', 'ut') for i in (1, 2)}, f'ngon_cai_{b}_1': (0, s*35*k, s*30*k), f'ngon_cai_{b}_2': (0, 0, s*45*k)}
 DANG = {
     'T': {}, 'dung': TAY_XUOI,
     'xom': {**TAY_XUOI, 'hong': (8, 0, 0), 'lung': (14, 0, 0), 'nguc': (10, 0, 0), 'hang_T': (-118, 0, 14), 'hang_P': (-118, 0, -14), 'goi_T': (128, 0, 0), 'goi_P': (128, 0, 0), 'co_chan_T': (-22, 0, 0), 'co_chan_P': (-22, 0, 0), 'vai_T': (0, 50, -55), 'vai_P': (0, -50, 55), 'khuyu_T': (0, 0, -50), 'khuyu_P': (0, 0, 50), 'dau': (-20, 0, 0)},
