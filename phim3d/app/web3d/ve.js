@@ -158,7 +158,7 @@ vec4 troiThay(vec3 N){ const vec4 mo=vec4(6.28319,0.,0.,3.14159); if(uKVg.w<.5) 
   if(k<=0.) return mo; vec4 t=textureLod(uKV,q,0.); return mix(mo,vec4(t.a*6.28319,(t.rgb*2.-1.)*3.14159),k*clamp((1.6-q.z)*2.,0.,1.)); }
 // diễn viên đứng trong bóng nhà, trong đêm: bớt ngả màu đồ vật quanh mình, thêm ánh sáng dịu từ phía máy quay cho rõ mặt; ngoài nắng thì gần như không thêm gì
 vec3 denPhu(vec3 nen, vec3 kt, Vl m, vec3 N, vec3 V, float s){ const vec3 Y=vec3(.3,.6,.1); float k=max(dot(kt,Y),1e-3),e=dot(nen,Y)/k,n=dot(uNangMau,Y)/PI; nen=mix(nen,kt*e,.6);
-  float can_=.70*(dot(uTroiE,Y)+n*.55),f=max(0.,can_-e-n*s)*mix(.45,1.,m.che); return nen+kt*f*(.45+.55*max(dot(N,V),0.))*vec3(1.05,1.,.94); }
+  float can_=.86*(dot(uTroiE,Y)+n*.55),f=max(0.,can_-e-n*s)*mix(.45,1.,m.che); return nen+kt*f*(.45+.55*max(dot(N,V),0.))*vec3(1.05,1.,.94); }
 #ifdef NHE
 // vẽ bằng bộ xử lý: nắng, bóng, ánh trời, một phản chiếu; bỏ bóng gầm mềm, lớp sơn thứ hai
 vec4 chieu(Vl m, vec3 N, vec3 V){

@@ -108,7 +108,10 @@ export async function taiThuVien() { try { TV = await api.thuVien(); phat('trang
 export async function capNhat() {
   if (dangHoi) return; dangHoi = true; clearTimeout(hen);
   try {
-    const m = await api.trangThai(); if (m.thu_vien !== TV.phien_ban) TV = await api.thuVien();
+    const m = await api.trangThai();
+    // Máy chậm, nhiều phim: đọc cả thư viện mất hàng chục giây. Trang không cần phim cũ thì hiện trước, phim cũ tới sau.
+    if (!KHO && /^(#(lam-phim|kho|cai-dat)?(\/.*)?)?$/.test(location.hash)) { Object.assign(TT, m); await taiKho(); }
+    if (m.thu_vien !== TV.phien_ban) TV = await api.thuVien();
     const xong = new Set(TV.viec.map((v) => v.id)); Object.assign(TT, m, { viec: [...m.viec.filter((v) => !xong.has(v.id)), ...TV.viec] }); // phim vừa xong giữa hai lần hỏi có thể nằm ở cả hai
     if (!KHO) await taiKho();
     if (TT.mat) { TT.mat = false; phat('mang'); bao('Đã nối lại với app.'); taiKho().catch(() => {}); }
