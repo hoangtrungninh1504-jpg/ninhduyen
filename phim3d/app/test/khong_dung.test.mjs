@@ -99,3 +99,18 @@ test('mở app: dọn phim quá hạn trong Thùng rác không làm chậm lúc 
   await thay({ rm: c.boc }, async () => { const t = new ThuVien(h); await cho(() => c.cho, 'đang dọn'); assert.ok(existsSync(h.d(a, 'phim.mp4'))); assert.throws(() => t.khoiPhuc({ ids: [a] }), /đang được xóa hẳn/); assert.ok(!(await t.tongQuan()).thung_rac.some((v) => v.id === a)); c.mo(); await cho(() => !h.dangXoa.size, 'dọn xong'); });
   assert.ok(!existsSync(h.d(a)) && !h.ds.has(a)); assert.ok(h.ds.get(b).sap_don, 'lần đầu thấy quá hạn chỉ đánh dấu'); srv.hang.ds.delete(a);
 });
+
+test('tệp hỗ trợ: kho nhiều phim vẫn gom nhanh, trong lúc gom trang vẫn được trả lời; che riêng tư giống hệt làm một mạch', async () => {
+  const { cheRiengTu, cheRiengTuDan } = await import('../ho_tro.mjs'), { ghi, moNhatKy, dongNhatKy } = await import('../nhat_ky.mjs'), cho_ = [], ids = [];
+  const VAN = 'hổ sói tê giác sấu chạy nhảy gầm cười khóc rừng phố đêm ngày trăng sao mưa nắng to nhỏ nhanh chậm vui buồn bạn mẹ con đường xe bánh lửa khói cầu sông núi biển'.split(' '); let x = 7;
+  const cau = (n) => Array.from({ length: n }, () => VAN[(x = (x * 48271) % 2147483647) % VAN.length]).join(' '), BI = 'Chú Cuội bay về cung trăng';
+  for (let i = 0; i < 60; i++) { const id = phimDai(1, { prompt: `${BI}. ${cau(6)}` }); ids.push(id); writeFileSync(srv.hang.d(id, 'canh.py'), Array.from({ length: 200 }, () => `n.noi(1, "${cau(7)}")`).join('\n')); }
+  moNhatKy({ thuMuc: path.join(GOC, 'nk'), batConsole: false }); let r;
+  try {
+    for (let i = 0; i < 100; i++) ghi('LỖI', `Lỗi ${i}: ${cau(300)} ${i % 9 ? '' : `${BI} ${cau(3)}`}`); let xong = false, dap = 0; // mỗi lượt của vòng sự kiện là một lần máy chủ rảnh tay
+    const q = goi('/api/ho-tro').then((y) => { xong = true; return y; }); while (!xong) { await goi('/api/song'); if (!xong) dap++; } r = await q; cho_.push(dap);
+  } finally { dongNhatKy(); for (const id of ids) srv.hang.ds.delete(id); }
+  assert.equal(r.ma, 200); assert.match(r.chu, /Lỗi 99/); assert.ok(!r.chu.includes('Cuội')); assert.ok(cho_[0] >= 5, `mới trả lời được ${cho_[0]} câu hỏi trong lúc gom`);
+  const s = `Bông gặp đã ẩn ở rừng, Lan_x và Lan: "${BI}"\nClaude trả lời: ${BI}\nbông Bông (Bông)`, tc = { nha: '/home/lan', app: '/opt/ntv', ten: ['Lan'], rieng: ['Bông', 'đã ẩn', 'rừng', BI, 'Cuội'] };
+  assert.equal(await cheRiengTuDan(s, tc), cheRiengTu(s, tc)); assert.equal(cheRiengTu(s, tc), '[đã ẩn] gặp [đã ẩn] ở [đã ẩn], <tên>_x và <tên>: "[[đã ẩn]]"\nClaude trả lời: [[đã ẩn]]\nbông [đã ẩn] ([đã ẩn])'); // đúng như bản làm một mạch trước đây
+});
