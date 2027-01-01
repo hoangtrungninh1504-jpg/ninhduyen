@@ -57,7 +57,7 @@ Cập nhật 01/01/2027. Trạng thái: **Xong** (đã ở nhánh chính, đạt
 | Ôm: vành mũ đầu bếp cấn đầu người kia | claude/ntv-cam-xuc | Đã gộp ở máy ghép cho bản sau, chờ kiểm | Xem hình trước, sau |
 | Soi lỗi độc lập | claude/ntv-soi-loi | Đã ghép tới f6e7d5e, còn Đang làm | |
 | LỖI NGƯỜI DÙNG: kể hổ, gấu, 3 xe mà phim bỏ gấu, chỉ một xe, lại báo "app chưa có" | claude/ntv-soi-loi | Đã ghép. Phim Claude thật đạt khi có chọn sẵn Hổ, Bến Út (bản cũ cùng lựa chọn: bỏ gấu, một xe); còn chờ lượt không chọn sẵn | du_nguoi.test.mjs; phim đúng lời kể đó đủ hổ, gấu, 3 xe, không thoại, cả khi chọn sẵn và không chọn |
-| Màu xe theo lời kể (mọi xe biết nói, xe mẫu, xe bánh lớn của thú) | claude/ntv-soi-loi | Xong, đang hỏi lại phiên GHÉP đã gộp chưa | mau_xe.test.mjs, phim Claude thật "xe buýt xanh" |
+| Màu xe theo lời kể (mọi xe biết nói, xe mẫu, xe bánh lớn của thú) | claude/ntv-soi-loi | Xong, đã gộp, đã vẽ thử trên bản gộp | mau_xe.test.mjs, phim Claude thật "xe buýt xanh" |
 | Nhắc phim đang dở ở trang chính; bấm Làm tiếp thì phim dở chạy trước phim chờ | claude/ntv-soi-loi | Xong, phiên GHÉP báo đã gộp | Bài kiểm, ảnh 1366x768 và màn hẹp |
 | Gõ không dấu nhận đồ vật trong kho, siết tên âm | claude/ntv-soi-loi | Xong, phiên GHÉP báo đã gộp | Tên từ hai tiếng, không trùng món khác; tên một tiếng vẫn phải có dấu |
 | Nút Dừng lúc Claude viết kịch bản Cover | claude/ntv-soi-loi | Xong, phiên GHÉP báo đã gộp | Dừng rồi viết lại với lựa chọn cũ và mới |
@@ -83,6 +83,13 @@ Cập nhật 01/01/2027. Trạng thái: **Xong** (đã ở nhánh chính, đạt
 | Xe thú chở hai khách | claude/ntv-nhan-vat-dong-tac | Đã gộp ở máy ghép cho bản sau, chờ kiểm | |
 | Nhạc phim thiếu nhi | claude/ntv-nhay-hat | Đã gộp ở máy ghép cho bản sau, chờ kiểm | Thêm nhac_phim.test.mjs vào lượt kiểm |
 | Tuyết ban ngày ra màu nâu xám | claude/ntv-phim-3-phut | Đã gộp ở máy ghép cho bản sau, chờ kiểm | Xem hình trước, sau |
+| Nhiều người xuống cùng một cửa xe đứng chồng nhau; đi xuyên xe khi đứng khác bên cửa (lỗi có từ 68d4e7d) | claude/ntv-may-moc | Đang làm, hạn 07:20 UTC; không kịp thì bản kế, ưu tiên 1 | len_xe.test, xem hình |
+| Tê Đá ngồi hoặc ngã thì lơ lửng trên đuôi (lỗi có từ 68d4e7d) | chưa giao | Bản kế, ưu tiên 1 | Đo thân cách sàn, xem hình |
+| Váy Bé Na ngồi xổm còn vạt tam giác; ống chân Bạn Mai chọc qua vải | claude/ntv-nguoi | Bản kế | Xem hình 4 góc |
+| Tuyết ban đêm: bông xám, bụi bánh xe sẫm hơn đường (hieu_ung.py) | claude/ntv-phim-3-phut | Bản kế | Xem hình trước, sau |
+| "4 thu mình": thú không cúi đầu, không nhắm mắt nên không ra dáng sợ | claude/ntv-may-moc | Bản kế | Chân vẫn chạm đất, xem hình |
+| Thú mặc váy: mở thêm các con đã soi đạt ngoài 7 con đầu | claude/ntv-may-moc | Bản kế | Soi đủ góc, đủ dáng |
+| Cõng: chân người được cõng đạp như đi bộ; hát cầm ô quét qua mặt; dựa tường còn cách tường | claude/ntv-cam-xuc | Đang so với bản 68d4e7d xem mới hay cũ | Xem hình trước, sau |
 
 ## C. Chờ người dùng quyết
 | Việc | Ghi chú |
