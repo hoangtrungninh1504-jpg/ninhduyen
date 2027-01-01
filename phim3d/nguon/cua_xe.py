@@ -160,8 +160,81 @@ def _vung(p, x, r, T):
     return trong
 
 
+def quet(kieu, cho, hong):
+    """Các điểm (x, y) nhìn từ trên xuống mà cánh cửa vào chỗ này quét qua từ lúc đóng tới lúc mở hết."""
+    ra = []
+    for y, l, chieu, b, goc in ban_le(kieu, cho):
+        u = np.arange(.08, l+.08, .08)
+        for g in np.linspace(.12, goc, max(4, int(goc/.14))): ra.append(A(b*hong*.94, y)+u[:, None]*A(b*math.sin(g), chieu*math.cos(g)))
+    return np.concatenate(ra) if ra else np.zeros((0, 2))
+
+
+def _nua(n): return float(np.clip(.17*n._than_tt.cao*n.co, .14, .36)) if n.X.kieu == 'hai_chan' and hasattr(n, '_than_tt') else float(np.clip(.17*n._cao, .14, .36)) if n.X.kieu == 'hai_chan' else float(np.clip(.5*np.ptp(n._V[:, 1]), .2, 1.))
+
+
+def _tranh_canh(p, x, k, cho, a, b, chu):
+    """Cửa k của xe x mở ở giây a, đóng ở giây b: ai đứng yên trong tầm cánh thì lùi ra trước khi cánh quay tới. chu: những người đang lên, xuống bằng cửa này lúc đó.
+    Trả về (a, b) có thể chậm đi một chút để chờ người ta lùi. Không lùi kịp thì nhắc."""
+    import len_xe as LX
+    from phim import canh_bao
+    from mathutils import Vector
+    from scipy.spatial import cKDTree
+    kieu = p._kieu_xe(x); hong = float(x._do()['hi'][0]); Q = cKDTree(quet(kieu, cho, hong)); C = cKDTree(canh_mo(kieu, cho, hong)); nguoi = [n for n in p.nv if getattr(n, 'la_nguoi', False)]
+    def he(P, t): X, h, _, _ = x._vi_tri(max(0., float(t))); d = A(P[0]-X.x, P[1]-X.y); return A(d[0]*math.cos(h)+d[1]*math.sin(h), -d[0]*math.sin(h)+d[1]*math.cos(h))
+    def ngoai(q, t): X, h, _, _ = x._vi_tri(max(0., float(t))); return A(X.x+q[0]*math.cos(h)-q[1]*math.sin(h), X.y+q[0]*math.sin(h)+q[1]*math.cos(h))
+    tren_xe = lambda n, t: any((r.san or t > r.t0) and t < r.t3 for r in getattr(n, 'chuyen_xe', ()))
+    for n in nguoi:
+        if n in chu: continue
+        nua = _nua(n)+.06
+        for lan in range(3):      # lúc mở, lúc đóng có thể vướng riêng
+            T = np.arange(max(0., a), min(b+DONG, p.giay), 1/12)
+            if not len(T): break
+            pos = n._cho_dung(T)[0]; vuong = None
+            for i, t in enumerate(T):
+                if tren_xe(n, t): continue
+                if (Q if t < a+MO or t > b-.02 else C).query(he(pos[i], t))[0] < nua: vuong = float(t); break
+            if vuong is None: break
+            gan = vuong if vuong > a+MO+.05 or a <= 0 else max(0., a)      # phải ra khỏi chỗ đó trước giây này
+            q = he(n._cho_dung(A(gan, gan))[0][0], gan); cay = cKDTree(LX._vet_xe(x, n._cao)); nguoi_khac = [he(m._cho_dung(A(gan, gan))[0][0], gan) for m in nguoi if m is not n and not tren_xe(m, gan)]
+            g = np.linspace(0, 2*math.pi, 24, endpoint=False); ung = np.concatenate([q+r*np.stack([np.cos(g), np.sin(g)], 1) for r in np.arange(.15, 2.1, .15)])      # chỗ đứng mới gần nhất
+            tot = None
+            for r in (.5, .3):
+                duoc = (Q.query(ung)[0] > nua+.08) & (C.query(ung)[0] > nua+.08) & (cay.query(ung)[0] > nua+.04) & np.all([np.linalg.norm(ung-m, axis=1) > r+_nua(n) for m in nguoi_khac] or [np.ones(len(ung), bool)], 0)
+                for c in ung[duoc]:      # lùi thẳng ra, không chui qua xe
+                    d = float(np.linalg.norm(c-q))
+                    if (tot is None or d < tot[0]-1e-6) and cay.query(q+(c-q)*np.linspace(0, 1, 8)[:, None])[0].min() > min(nua*.7, cay.query(q)[0]-.02): tot = d, c
+                if tot: break
+            xong = False
+            if tot:
+                lau = max(.42, tot[0]/1.5); tu = max(0., gan-lau-.04); roi = [d['den'] for d in n._xep_di() if d['t'] <= gan and 'chuyen' not in d]; tu = max([tu, *(r+.05 for r in roi), *(r.t3+.12 for r in getattr(n, 'chuyen_xe', ()) if r.t3 <= gan)]); den = tu+lau
+                sau = [d['t'] for d in n._xep_di() if d['t'] > tu-.05]
+                if not sau or min(sau) > den:
+                    cham = den-.10-gan; dong = vuong > b-.05      # cửa chờ thêm chừng này giây
+                    if cham <= 0 or dong and cham < 2.5 and not any(abs(x._s(t+.1)-x._s(t)) > .02 for t in np.arange(b, b+cham+DONG, .1)) or not dong and cham < .45:
+                        s_, ng = LX.nguoc_duong(p, Vector((*ngoai(tot[1], tu), 0.)), x.s0+x._s(tu)); n.di(round(tu, 3), s=s_, ngang=ng, den=round(den, 3), quay_mat=False); xong = True
+                        if cham > 0: a, b = (a, b+cham) if dong else (a+cham, max(b, a+cham+MO+.1))
+            if not xong:
+                c = ngoai(tot[1], gan) if tot else None; cho_ = '' if c is None else ' chẳng hạn s={:.1f}, ngang={:.1f},'.format(*LX.nguoc_duong(p, Vector((*c, 0.)), x.s0+x._s(gan)))
+                canh_bao(f"{n.ten} ở trong tầm quay của cánh cửa {x.ten} lúc giây {vuong:.1f}: đứng cách ra hơn một mét,{cho_} hoặc cho đi qua sớm hơn, muộn hơn"); break
+    return a, b
+
+
+def _buoc_ra(p, x, r, het):
+    """Người vừa xuống còn đứng trong tầm cánh mà xe sắp chạy: bước lùi ra một bước để cửa đóng được. Trả về giây đã ra khỏi tầm cánh, None nếu không cần hay không kịp."""
+    import len_xe as LX
+    from mathutils import Vector
+    from scipy.spatial import cKDTree
+    n = r.nv; tu = r.t3+.12
+    if any(d['t'] > r.t2 and 'chuyen' not in d and d['t'] < het for d in n._xep_di()): return None      # người viết cảnh đã cho đi rồi
+    X, h, _, _ = x._vi_tri(tu); kieu = p._kieu_xe(x); hong = float(x._do()['hi'][0]); Q = cKDTree(quet(kieu, r.cho, hong)); cay = cKDTree(LX._vet_xe(x, n._cao)); nua = _nua(n); P = n._cho_dung(A(tu, tu))[0][0]; d = A(P[0]-X.x, P[1]-X.y); q = A(d[0]*math.cos(h)+d[1]*math.sin(h), -d[0]*math.sin(h)+d[1]*math.cos(h))
+    g = np.linspace(0, 2*math.pi, 24, endpoint=False); ung = np.concatenate([q+r_*np.stack([np.cos(g), np.sin(g)], 1) for r_ in np.arange(.1, 1.9, .1)]); duoc = (Q.query(ung)[0] > nua+.10) & (cay.query(ung)[0] > nua+.10); ung = ung[duoc]
+    if not len(ung): return None
+    d = np.linalg.norm(ung-q, axis=1); c = ung[d.argmin()]; den = tu+max(.40, float(d.min())/1.7); C_ = A(X.x+c[0]*math.cos(h)-c[1]*math.sin(h), X.y+c[0]*math.sin(h)+c[1]*math.cos(h)); s_, ng = LX.nguoc_duong(p, Vector((*C_, 0.)), x.s0+x._s(tu))
+    n.di(round(tu, 3), s=s_, ngang=ng, den=round(den, 3), quay_mat=False); return den-.08
+
+
 def nhip(p):
-    """Cửa mở xong trước khi người tới, đóng sau khi người đã ngồi vào hoặc đã bước khỏi tầm cánh. Gọi một lần, trước khi ghi chuyển động."""
+    """Cửa mở xong trước khi người tới, đóng sau khi người đã ngồi vào hoặc đã bước khỏi tầm cánh; ai đứng trong tầm cánh thì lùi ra. Gọi một lần, trước khi ghi chuyển động."""
     mo = {}
     for n in p.nv:
         for r in getattr(n, 'chuyen_xe', ()):
@@ -173,7 +246,12 @@ def nhip(p):
                 ds.append((min(vao, r.t0)-MO, r.t1-.15*(r.t1-r.t0)))
             if r.t3 < 1e5:
                 T = np.arange(r.t3, het, 1/12); m = _vung(p, r.xe, r, T) if len(T) else np.zeros(0, bool); i = np.flatnonzero(~m); ra = float(T[i[0]]) if len(i) else het+9
-                q = np.arange(r.t3, min(ra, het), 1/12); v = [t for t in q if abs(r.xe._s(t+.1)-r.xe._s(t)) > .02]; ra = min([ra, *(t-DONG for t in v[:1])])      # xe sắp chạy thì phải đóng
+                q = np.arange(r.t3, min(ra, het), 1/12); v = [t for t in q if abs(r.xe._s(t+.1)-r.xe._s(t)) > .02]; 
+                if v and v[0]-DONG < ra:      # xe sắp chạy thì phải đóng: người còn đứng đó bước lùi ra; không kịp thì cửa chờ thêm, không quét qua người
+                    ra = _buoc_ra(p, r.xe, r, v[0]+1.) or ra
+                    if ra > v[0]-DONG+.02:
+                        from phim import canh_bao
+                        ra = min(ra, v[0]+1.2); canh_bao(f'{r.xe.ten} chạy khi {r.nv.ten} vừa xuống còn đứng sát cửa (giây {v[0]:.1f}): cho xe chờ thêm {max(.1, ra-v[0]+DONG):.1f} giây, hoặc cho {r.nv.ten} bước ra trước')
                 ds.append((r.t2-MO, max(ra, r.t3+.1)))
     for (i, k), ds in mo.items():
         if not ds: continue      # ngồi sẵn từ đầu, không xuống
@@ -181,8 +259,9 @@ def nhip(p):
         for a, b in ds[1:]:
             if a < gop[-1][1]+DONG+.5: gop[-1][1] = max(gop[-1][1], b)      # người kế tiếp sắp vào thì để ngỏ luôn
             else: gop.append([a, b])
-        d = x._nut(x.xe, k)
+        d = x._nut(x.xe, k); cho = next(c for c, v in CHO_CUA[p._kieu_xe(x)].items() if 'cua_'+v == k); R = [r for n in p.nv for r in getattr(n, 'chuyen_xe', ()) if r.xe is x and nut_cua(p._kieu_xe(x), r.cho) == k]
         for a, b in gop:
+            chu = {r.nv for r in R if not r.san and r.t0 > a-.1 and r.t0 < b+.1 or r.t3 > a and r.t2 < b}; a, b = _tranh_canh(p, x, k, cho, a, b, chu)
             if a <= 0: d.dau = 1.
             else: d.them(a, 1., MO)
             if b < p.giay+1.9: d.them(b, 0., DONG)

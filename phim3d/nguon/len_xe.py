@@ -20,7 +20,8 @@ VO_CUC = 1e6
 SOM = {'may_bay': 1.9, 'thuyen': 1.45, 'tau_hoa': 1.5}      # thành cao, có cánh: vọt lên trước rồi mới vào ghế, khỏi chui qua cánh, mạn thuyền, vách buồng lái
 CO_CHAN = .30      # co chân lúc nhảy qua thành xe, phần của cỡ người
 NHUONG = .8      # hai người cùng cửa: người sau nhảy khi người trước đã đi được chừng này quãng nhảy
-CHUI = dict(lung=45., dau=16., z=.20, y=.85, co=.22, giua=.22, canh_sat=.05, cuu_thuong=.18, quay=.42, tu=.0, den=1.)      # chui qua cửa xe có mui: gập lưng, cúi đầu, co gối, thu người lại; quay người sau khi đã lọt cửa
+CHUI = dict(lung=50., dau=16., z=.20, y=.85, giua=.30, quay=.42, xoay=.32, som=1.5, mu=5., tu=.0, den=1.)      # chui qua cửa xe có mui, cỡ người giữ nguyên: quay mặt vào cửa (xoay: giây), gập lưng, cúi đầu, co gối, hạ người; lọt cửa rồi mới quay về ghế. som: vọt lên trước khi vào cửa; mu: ghế xa cửa thì qua cửa rồi mới đi dọc xe
+CUI = (54., 36., 24.)      # người cao ngồi dưới nóc thấp: gập lưng nhiều nhất, cúi thêm cổ nhiều nhất, và gập bao nhiêu chỉ để mặt lọt khung cửa (độ)
 HAI_BANH = ('xe_dap', 'xe_may')      # xe chỉnh được yên, ghi đông theo người lái (chinh_xe.py)
 TEN_CHO = {'lai': 'ghế lái', 'ben': 'ghế cạnh người lái', 'sau': 'ghế sau'}
 
@@ -268,18 +269,16 @@ def nguoc_duong(p, P, s0):
 
 # ───────────────────────── tư thế ngồi ─────────────────────────
 def giai_ngoi(nv, xe, ten, c):
-    """Giải dáng ngồi của nv ở ghế c. Trả về dict(dt: động tác có nhịp là góc lái, goc: chỗ gốc nhân vật trong hệ xe, f: thu nhỏ, quay, dau: đầu thấp hơn lúc đứng bao nhiêu)."""
+    """Giải dáng ngồi của nv ở ghế c. Trả về dict(dt: động tác có nhịp là góc lái, goc: chỗ gốc nhân vật trong hệ xe, f: cỡ (luôn 1, người không bị thu nhỏ), quay, dau: đầu thấp hơn lúc đứng bao nhiêu)."""
     import dien_vien
     if not hasattr(nv, '_than_tt'): nv._than_tt = dien_vien._than(nv)
     th = nv._than_tt; B, gx, gy, gz = TT.BEN, *c['ngoi']; san = c['san']; qy = float(c.get('quay', 0)); tay = c.get('tay'); dh = TT.day_hong(th); ngoi_cao = th.cao-th.P['hong'][2]+dh; L = TT.tay_day(th); co0 = nv.co
-    f = co0
-    if c.get('tran'): f = min(f, (c['tran']-gz)/(ngoi_cao+.01))
-    rong = max(abs(float(nv._V[:, 0].max()))*.0, TT.nua_vai(th)+.05); f = min(f, co0*max(.6, .42/rong)) if rong*co0 > .42 else f
-    if c.get('mat'): f = min(f, max(.86*co0, (c['mat']+.13-gz)/(nv.X.mat['c'][2]-th.P['hong'][2]+dh)))      # cao quá khung cửa thì thu nhỏ một chút, không ai nhận ra
+    f = co0      # người giữ nguyên cỡ: nóc thấp thì cúi (cui ở dưới), không thu nhỏ
     z = gz
     if c.get('mat'):      # kê ghế cho mặt lọt khung cửa
         mat = (nv.X.mat['c'][2]-th.P['hong'][2]+dh)*f; z = gz+min(c.get('ke', 0), max(0., c['mat']-gz-mat))
         if c.get('tran'): z = min(z, max(gz, c['tran']-(ngoi_cao+.01)*f))
+    dinh_ = nv._V/co0; dinh_ = dinh_[dinh_[:, 2] > th.P['dau'][2]]-th.P['dau']; huong_ = np.stack(np.meshgrid(*[np.linspace(-1, 1, 7)]*3), -1).reshape(-1, 3); dinh_ = np.concatenate([dinh_[::max(1, len(dinh_)//500)], dinh_[np.unique((dinh_@huong_.T).argmax(0))]])      # từ cổ trở lên: tóc, tai, kể cả đầu nhọn của sừng
     t0, t1 = c.get('truot', (0., 0.)); vai_z = z+(dh+TT.cao_vai(th)-th.P['hong'][2])*f; bung = TT.bung_truoc(th)*f; y = gy; vat = None; gap = 0.
     if tay:
         loai = tay[0]; tx, ty, tz = tay[1:4]
@@ -294,8 +293,26 @@ def giai_ngoi(nv, xe, ten, c):
     goc = A((gx, y, san)); Rq = TT.quay(0, 0, qy); ve = lambda p: Rq.T@(A(p, float)-goc)/f*co0      # hệ xe -> hệ nhân vật (mét của thân chưa thu)
     zg = (z-san)/f*co0; k = TT.Kich('ngồi xe', [th], 2, 60., True); k.tho = [0.]; zh = zg+dh; ho = (0, 0, (zh-th.P['hong'][2])/th.dai_chan)
     A_lai = LAI_MAX*(he if tay else 0)
-    for i in range(5):
-        u = (i-2)/2*(1 if A_lai else 0); k.dang(0, i/2, {'hong': (-5+gap*.45, 0, 0), 'lung': (3+gap*.25, 0, u*4), 'nguc': (4+gap*.3, 0, u*6), 'dau': (-gap*.75, 0, u*8)}, ho)
+    def than(cui, guc=0.):      # cui: gập lưng bao nhiêu độ cho đầu thấp hơn nóc; guc: cúi riêng cổ. -> (đỉnh đầu, giữa mặt) cao hơn mặt ghế mấy mét
+        k.moc[0].clear(); g = max(gap, cui)      # đã vươn tới tay lái thì phần vươn ấy cũng là cúi
+        for i in range(5):
+            u = (i-2)/2*(1 if A_lai else 0); k.dang(0, i/2, {'hong': (-5+gap*.45+(g-gap)*.30, 0, 0), 'lung': (3+gap*.25+(g-gap)*.35, 0, u*4), 'nguc': (4+gap*.3+(g-gap)*.35, 0, u*6), 'dau': (-gap*.75-(g-gap)*.80+guc, 0, u*8)}, ho)
+        p, R = k.tinh(1.)['the'][0]['dau']; return (float((dinh_@R.T)[:, 2].max()+p[2])-zg)*f, (float((R@(nv.X.mat['c']-th.P['dau']))[2]+p[2])-zg)*f
+    cui = guc = 0.; cao_, mat_ = than(0.); thua = 0.
+    if c.get('tran') or c.get('mat'):
+        ho_ = .01 if nv._than_nguoi() else .06      # tai, sừng thú còn ve vẩy, đầu còn nghiêng ngó: chừa rộng hơn
+        du = lambda q: max(q[0]-(c['tran']-z-ho_) if c.get('tran') else -9., 0.); ngo = lambda q: max(q[1]-(c['mat']+.16-z), 0.) if c.get('mat') else 0.      # đầu phải dưới nóc; mặt nên còn nằm trong khung cửa
+        while cui < CUI[0] and (du((cao_, mat_)) > 0 or cui < CUI[2] and ngo((cao_, mat_)) > 0): cui += 3; cao_, mat_ = than(cui)
+        while guc < CUI[1] and du((cao_, mat_)) > 0: guc += 4; cao_, mat_ = than(cui, guc)
+        thua = du((cao_, mat_))
+        if cui > 30:      # cúi nhiều thì đầu chồm tới chỗ nóc, kính thấp hơn giữa xe: thử với vỏ xe thật, lấy độ cúi cổ ít thò ra nhất
+            tot = None
+            for g in np.arange(0., CUI[1]+.1, 6.):
+                q = than(cui, float(g)); h = max(du(q), _lot_vo(xe, k, dinh_, goc, Rq, f))
+                if tot is None or h < tot[0]-.005: tot = h, float(g)
+                if h <= .02: break
+            thua, guc = tot; cao_, mat_ = than(cui, guc)
+    k.cui, k.guc = cui, guc
     # chân
     hz = zh+th.P['hang_P'][2]-th.P['hong'][2]-th.P['co_chan_P'][2]; chan = {}; l = sum(th.chan['P'])
     for b, g in (('T', 1), ('P', -1)):
@@ -327,7 +344,23 @@ def giai_ngoi(nv, xe, ten, c):
     k._nho.clear(); dt = k.nuong(6)[0]; dt['lap'] = False; kc = nv_ghep.kenh_tu_dt(nv.X, dt); nv_ghep.them_dich(nv.X, dt, kc); kc.truot = True
     st = k.tinh(1.)['the'][0]; p, R = st['dau']; lech = (R @ th.dau_c+p)-(th.P['dau']+th.dau_c)
     hut = max(k.tinh(t)['qua'][j] for t in (0, 1, 2) for j in range(len(k.dich)))*f/co0 if tay else 0.
-    return dict(dt=kc, goc=goc, f=f/co0, quay=math.radians(qy), dau=A(lech)*f, hut=float(hut), cao=zg*f/co0, ngoi=ngoi_cao*f, A=A_lai, he=he if tay else 0., z=z, k=k, mat_lech=(z-gz))
+    return dict(dt=kc, goc=goc, f=f/co0, quay=math.radians(qy), dau=A(lech)*f, hut=float(hut), cao=zg*f/co0, ngoi=min(ngoi_cao*f, cao_+.02), thua=thua, cui=cui, A=A_lai, he=he if tay else 0., z=z, k=k, mat_lech=(z-gz))
+
+
+def _lot_vo(xe, k, dinh_, goc, Rq, f):
+    """Tóc, sừng của người đang ngồi dáng k thò ra ngoài vỏ xe xa nhất mấy mét."""
+    from mathutils.bvhtree import BVHTree
+    if '_cay_vo' not in xe.__dict__:
+        bpy.context.view_layer.update(); V, F, n = [], [], 0; I = np.linalg.inv(np.array(xe.xe.matrix_world))
+        for o in xe.xe.children_recursive:
+            if o.type == 'MESH' and o.name.split('.')[0].endswith('_VO'): M = I @ np.array(o.matrix_world); v = np.empty(len(o.data.vertices)*3, 'f'); o.data.vertices.foreach_get('co', v); V.append(v.reshape(-1, 3)@M[:3, :3].T+M[:3, 3]); F += [tuple(a+n for a in p.vertices) for p in o.data.polygons]; n += len(v)//3
+        xe._cay_vo = BVHTree.FromPolygons(np.concatenate(V).tolist(), F) if V else None
+    if xe._cay_vo is None: return 0.
+    p, R = k.tinh(1.)['the'][0]['dau']; ve = lambda q: goc+f*(Rq@q); a = Vector(ve(np.asarray(p, float))); xa = 0.
+    for q in dinh_:
+        d = Vector(ve(R@q+p))-a; l = d.length; h = xe._cay_vo.ray_cast(a, d/l, l) if l > .01 else (None,)
+        if h[0] is not None: xa = max(xa, l-h[3])
+    return float(xa)
 
 
 def _doi_vo_lang(xe, tam, e):
@@ -355,6 +388,8 @@ def _cho_trong(s, r, t, len_, tu=None):
             if not len_ and q.t3 < VO_CUC and q.t3 > t: co.append((toa(q.cua(q.t3, q.lech)), rong, 9e9))
             if len_ and not q.san and abs(q.t0-t) < 1.1: co.append((toa(q.cua(q.t0, q.lech_len)), rong, q.t0))
     cx = r.c['cua'][0]; doc = abs(cx) >= .3; ra = math.copysign(.9, cx) if doc else .9; B = (0., .85, -.85, 1.7, -1.7, 2.55, -2.55, 3.4, -3.4); ds = [(0., b) if doc else (b, 0.) for b in B]+[(ra, b) if doc else (b, ra) for b in B]; ds.sort(key=lambda l: math.hypot(l[0], l[1])+.3*(ra in l)); ds = [l for l in ds if not len_ or math.hypot(*l) <= GAN_CUA]; tot = None
+    if len_ and len(C_ := __import__('cua_xe').canh_mo(_kieu(r.xe), r.cho, float(r.xe._do()['hi'][0]))):      # không đứng bên kia cánh cửa đang mở rồi nhảy xuyên qua nó
+        cach = lambda l: float(np.linalg.norm(C_[:, None]-(A(r.c['cua'])+np.linspace(0, 1, 9)[:, None]*A(l))[None], axis=2).min()); g_ = min(.22, cach((0., 0.))-.02); ds = [l for l in ds if cach(l) >= g_]
     if tu is not None: o = toa(tu); ds.sort(key=lambda l: .5*math.hypot(*l)+float(np.linalg.norm(toa(r.cua(t, l))-o)) if any(l) else 0.)      # lên xe: chỗ trống gần phía mình đang đứng, khỏi đi cắt ngang nhau
     cua = toa(r.cua(t)); nhay = _cho_luot(s, r, t, 1.) if len_ else t
     for l in ds:
@@ -454,7 +489,7 @@ def xuong_xe(s, t):
     if t < r.t1: raise ValueError(f'{s.ten} tới giây {r.t1:g} mới ngồi xong, xuống xe sau đó')
     t = _cho_luot(s, r, t, .95+.10*max(0., r.c['ngoi'][2]-.6), .4)
     r.t2, r.t3 = t, round(t+.95+.10*max(0., r.c['ngoi'][2]-.6), 3); s._kq = None; r.lech = _cho_trong(s, r, r.t3, False)[0]
-    P, h, _, _ = r.xe._vi_tri(r.t3); x, y = r.c['cua']; g = math.atan2(x, -(y-r.c['ngoi'][1])) if abs(x) < .3 else math.copysign(math.pi/2, x); s.quay_.append((t, h+g-s.p.duong(min(max(r.xe.s0+r.xe._s(r.t3), 0), s.p.dai))[1], None, .3)); return r.t3
+    P, h, _, _ = r.xe._vi_tri(r.t3); g = _huong_ra(r.c); s.quay_.append((t, h+g-s.p.duong(min(max(r.xe.s0+r.xe._s(r.t3), 0), s.p.dai))[1], None, .3)); return r.t3
 
 
 def doan(s):
@@ -463,6 +498,11 @@ def doan(s):
 
 
 def khoa(s): return tuple(r.khoa() for r in s.chuyen_xe)
+
+
+def _huong_ra(c):
+    """Hướng nhìn từ ghế ra cửa, so với đầu xe (rad)."""
+    x, y = c['cua']; return math.atan2(x, -(y-c['ngoi'][1])) if abs(x) < .3 else math.copysign(math.pi/2, x)
 
 
 def chui(r, u):
@@ -482,16 +522,22 @@ def dat_cho(s, T, pos, h):
         if not len(i): continue
         D = r.duong(T, getattr(s, '_that', False)); N = r.ngoi(); wt, u = r.w(T[i]); W = D.W[i]; Rq = quanh(LEN, np.full(len(i), N['quay'])); ve = lambda p: nhan(W[:, :3, :3], np.broadcast_to(p, (len(i), 3)))+W[:, :3, 3]
         ghe = ve(N['goc']); G = W[:, :3, :3]@Rq; G = G/np.linalg.norm(G, axis=1, keepdims=True); hx = np.unwrap(np.arctan2(G[:, 1, 0], G[:, 0, 0])); P = ghe.copy(); H = hx.copy(); R = G.copy()
-        cu = chui(r, u); co_mui = cu.max() > 0
+        cu = chui(r, u); co_mui = cu.max() > 0; doc_ = co_mui and abs(r.c['cua'][0]) > .3
         for xuong in (False, True):      # lúc nhảy lên, lúc nhảy xuống
             m = (T[i] > r.t2) if xuong else (T[i] < r.t1) & (not r.san)
             if not m.any(): continue
             j = min(i[-1]+1, n-1) if xuong else max(i[0]-1, 0); dat = pos[j].copy(); hd = h[j]; q = r.c.get('qua')
-            if q is not None: q = ve(A(q, float)-A((0, 0, N['cao']+(CHUI.get(_kieu(r.xe), CHUI['giua']) if co_mui else .42)*N['ngoi'])))
+            if q is not None: q = ve(A(q, float)-A((0, 0, N['cao']+(CHUI['giua'] if co_mui else .42)*N['ngoi'])))
             else: q = (ghe+dat)/2; q[:, 2] = np.maximum(ghe[:, 2], dat[2])+.30
-            c = 2*q-(ghe+dat)/2; k = u[m][:, None]; k = k*.72+muot(k)*.28; k = np.concatenate([k, k, 1-(1-k)**SOM.get(_kieu(r.xe), 1.)], 1); P[m] = ((1-k)**2*dat+2*k*(1-k)*c[m]+k*k*ghe[m]); kh = muot(np.clip((u[m]-.1-CHUI['quay']*co_mui)/(.7-CHUI['quay']*co_mui*.8), 0, 1)); hq = hd+np.remainder(hx[m]-hd+math.pi, 2*math.pi)-math.pi
-            H[m] = hd+(hq-hd)*kh; nga = G[m]@np.swapaxes(quanh(LEN, hx[m]), 1, 2); nga = np.eye(3)+(nga-np.eye(3))*muot(u[m])[:, None, None]; nga = nga/np.linalg.norm(nga, axis=1, keepdims=True); R[m] = nga@quanh(LEN, H[m])
-        H = np.unwrap(H); H += 2*math.pi*round((h[max(i[0]-1, 0)]-H[0])/(2*math.pi)) if i[0] else 0; pos[i] = P; h[i] = H; s._nghieng[i] = R; uu = muot(u)[:, None]; bep = np.linalg.norm(W[:, :3, :3], axis=1); bep = bep[:, [1, 0, 2]] if abs(math.sin(N['quay'])) > .7 else bep; s._co_xe[i] = (1+(N['f']-1)*uu)*(1+(bep-1)*uu)*(1-CHUI['co']*(1+.6*float(np.clip((N['ngoi']-.90)/.10, 0, 1)))*cu[:, None])      # xe bẹt, giãn lúc nhảy thì người co giãn theo
+            c = 2*q-(ghe+dat)/2; k = u[m][:, None]; k = k*.72+muot(k)*.28; k = np.concatenate([k, k, 1-(1-k)**SOM.get(_kieu(r.xe), 1+(CHUI['som']-1)*float(cu.max()) if doc_ else 1.)], 1); P[m] = ((1-k)**2*dat+2*k*(1-k)*c[m]+k*k*ghe[m])
+            if doc_:      # ghế xa cửa theo dọc xe: qua hẳn khung cửa rồi mới đi dọc trong xe, kẻo chéo người quệt trụ cửa
+                d_ = W[m][:, :3, 1]; d_ = d_/np.linalg.norm(d_, axis=1, keepdims=True); a_ = (dat*d_).sum(1); b_ = (ghe[m]*d_).sum(1); q_ = (q[m]*d_).sum(1); w_ = np.clip((abs(b_-a_)-.5)/.4, 0, 1); k1 = k[:, 0]; e_ = CHUI['mu']; y_ = a_+(b_-a_)*k1**e_+(q_-a_-(b_-a_)*.5**e_)*4*k1*(1-k1); P[m] += d_*((y_-(P[m]*d_).sum(1))*w_)[:, None]
+            kh = muot(np.clip((u[m]-.1-CHUI['quay']*co_mui)/(.7-CHUI['quay']*co_mui*.8), 0, 1)); hq = hd+np.remainder(hx[m]-hd+math.pi, 2*math.pi)-math.pi
+            if co_mui and not xuong:      # lên xe có mui: vừa nhún vừa quay mặt vào cửa, cúi đầu chui vào trước, trong xe rồi mới xoay về ghế
+                gan = lambda g, o: o+np.remainder(g-o+math.pi, 2*math.pi)-math.pi; hv = gan(hx[m]-N['quay']+_huong_ra(r.c)+math.pi, hd); hq = gan(hx[m], hv); H[m] = hd+(hv-hd)*muot((T[i][m]-r.t0-.04)/CHUI['xoay'])+(hq-hv)*kh
+            else: H[m] = hd+(hq-hd)*kh
+            nga = G[m]@np.swapaxes(quanh(LEN, hx[m]), 1, 2); nga = np.eye(3)+(nga-np.eye(3))*muot(u[m])[:, None, None]; nga = nga/np.linalg.norm(nga, axis=1, keepdims=True); R[m] = nga@quanh(LEN, H[m])
+        H = np.unwrap(H); H += 2*math.pi*round((h[max(i[0]-1, 0)]-H[0])/(2*math.pi)) if i[0] else 0; pos[i] = P; h[i] = H; s._nghieng[i] = R; uu = muot(u)[:, None]; bep = np.linalg.norm(W[:, :3, :3], axis=1); bep = bep[:, [1, 0, 2]] if abs(math.sin(N['quay'])) > .7 else bep; s._co_xe[i] = (1+(N['f']-1)*uu)*(1+(bep-1)*uu)      # cỡ người giữ nguyên; chỉ xe bẹt, giãn lúc nhảy thì người co giãn theo
         if i[-1]+1 < n: h[i[-1]+1:] += 2*math.pi*round((h[i[-1]]-h[i[-1]+1])/(2*math.pi))
         s._ha[i] = nhan(R, np.broadcast_to(N['dau'], (len(i), 3)))*wt[:, None]
 
@@ -523,11 +569,12 @@ def tron(s, T, K, M, tron_lop, nen, truot, can):
             if q in ('tay', 'khuyu', 'long', 'gap', 'huong', 'ngon'): g = (w*(1-gi[b][:, None])); K[k] = K[k]*(1-g)+K2[k]*g
             elif k == 'dau': K[k] = K[k]+w*(K2[k]-phu*.6)
             elif k == 'lung': K[k] = K[k]*(1-.55*w)+w*(K2[k]+phu)
+            elif k == 'giu_dau' and N['cui']: K[k] = K[k]*(1-w)      # đang cúi dưới nóc thấp: đầu theo đúng dáng đã đo, không tự ngẩng lên chạm nóc
             elif k in ('gian', 'giu_dau', 'duoi', 'tai') or k[0] == '@' or q == 'canh': pass
             else: K[k] = K[k]*(1-w)+K2[k]*w
         cu = chui(r, u)*khung(s, r, T)
         if cu.max() > 0:
-            K['lung'] = K['lung']+np.stack([CHUI['lung']*cu, 0*cu, 0*cu], 1); K['dau'] = K['dau']+np.stack([CHUI['dau']*cu, 0*cu, 0*cu], 1)
+            cg_ = cu*(1-wt*min(1., N['cui']/CUI[0])*.7); K['lung'] = K['lung']+np.stack([CHUI['lung']*cg_, 0*cu, 0*cu], 1); K['dau'] = K['dau']+np.stack([CHUI['dau']*cg_, 0*cu, 0*cu], 1)      # dáng ngồi đã cúi sẵn thì gập thêm ít thôi
             for b in 'TP': q = K['chan_'+b]; K['chan_'+b] = np.stack([q[:, 0]*(1-.3*cu), q[:, 1]*(1-CHUI['y']*cu), q[:, 2]+CHUI['z']*cu], 1)
         if r.c.get('tran'):      # giơ tay, vẫy trong cabin thì không chọc thủng trần
             th = s._than_tt; cao = (r.c['tran']-N['z'])/(N['f']*s.co)-TT.day_hong(th)-(TT.cao_vai(th)-th.P['hong'][2])-1.1*th.dai_ban
@@ -560,6 +607,7 @@ def dam_bao(s, loi):
         if r.t3 < VO_CUC and max(v(r.t2), v(r.t3)) > .6: loi.append(f'{s.ten} xuống {x.ten} lúc xe đang chạy (giây {r.t2:g}): phanh cho xe dừng hẳn trước đó')
         q = getattr(x, '_chinh', None)
         if q and r.cho == 'lai' and q['q']['nguoi'] is not s: loi.append(f"{x.ten} đã hạ yên, kéo ghi đông cho {q['q']['nguoi'].ten} cả phim, nên {s.ten} lái trông chật: cho {s.ten} ngồi sau, lái xe khác, hoặc tách sang cảnh khác")
+        if r._ng and r._ng['thua'] > .06: loi.append(f'{s.ten} cao quá, ngồi {TEN_CHO.get(r.cho, r.cho)} {x.ten} cúi hết mức đầu vẫn chạm nóc, thò ra ngoài ({r._ng["thua"]*100:.0f} cm): cho ngồi xe cao hơn, xe mui trần, hoặc đổi người thấp hơn')
         if r._ng and r._ng['hut'] > .03: loi.append(f'{s.ten} tay ngắn, với chưa tới tay lái của {x.ten} ({r._ng["hut"]*100:.0f} cm): cho ngồi ghế khác hoặc đổi xe')
     return loi
 
