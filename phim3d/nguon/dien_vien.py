@@ -461,6 +461,8 @@ class DienVien(NhanVat):
         for l in ra:
             if getattr(l, 'da_dung', False): quang.append((l.t1-.35*l.ra, l.t1+.65*l.ra)); continue
             if not ca(l) or getattr(l.dt, 'lap', False) or l.to != 1: continue
+            if l.t0 <= .05 and getattr(l.dt, 'giu_cuoi', False) and cao(l, l.t0) < -.2:      # phim mở ra là đã ngồi, nằm sẵn, không trượt từ dáng đứng vào
+                l.pha = lambda t, g=copy.copy(l): g.nhip(np.maximum(t, g.t0)); l.t0 -= 2
             if l.t0 > .3 and l.vao <= .5 and (z := cao(l, l.t0)) < -.2: l.vao = min(1.1, .5-z, max(.35, (l.t1-l.t0)*.4))
             z = cao(l, l.t1)
             if z > -.2: continue
@@ -501,10 +503,10 @@ class DienVien(NhanVat):
             d = getattr(l.dt, 'dt', None); d = d if isinstance(d, dict) else {}
             if 'ap' in d and not l.chi: x = l.nhip(s._T); x = np.mod(x, l.dt.nhip) if l.dt.lap else np.clip(x, 0, l.dt.nhip); ra = np.maximum(ra, l.nang(s._T)*np.interp(x, [m[0] for m in d['moc']], d['ap']))
         return ra
-    def _ap_san(s, K, dat, pos, bay):
-        s._ap_mot(K, dat, pos, bay)
-        if s._w_ap.any(): s._ap_mot(K, dat, pos, bay)      # hạ xong thì đùi xoay khác đi: đo lại lần nữa
-    def _ap_mot(s, K, dat, pos, bay):
+    def _ap_san(s, K, dat, pos, bay, dung_len=()):
+        s._ap_mot(K, dat, pos, bay, dung_len)
+        if s._w_ap.any(): s._ap_mot(K, dat, pos, bay, dung_len)      # hạ xong thì đùi xoay khác đi: đo lại lần nữa
+    def _ap_mot(s, K, dat, pos, bay, dung_len):
         """Nằm, ngồi bệt, lăn: cả người hạ cho chạm sàn, hoặc nhấc cho khỏi chìm. Đứng thì bàn chân đã lo."""
         X = s.X; thap = K['hong'][:, 2] < -.42; nguoi_ = s._than_nguoi(); s._w_ap = ap = np.zeros(len(thap))
         if not nguoi_ and X.kieu == 'hai_chan': ap = s._ap(); thap = thap | (ap > .5)
@@ -521,7 +523,9 @@ class DienVien(NhanVat):
         if not nguoi_ and (d_ := X.chuoi.get('duoi')):      # gốc đuôi to (khủng long) là khối thịt, cũng đỡ thân: lún quá vài phần trăm chiều cao thì nâng lên
             r_ = [r for x, r in s._day_xuong(tuple(d_))[0][2] if x < .6*s._day_xuong(tuple(d_))[0][1]]
             if r_: z = np.minimum(z, (R.P[:, d_[0], 2]-max(r_)+.045*s._cao/s.co)*w_+z*(1-w_))
-        c = np.zeros(len(thap)); c[i] = np.clip(np.where(abs(z) > (.01 if nguoi_ else .002), -z, 0)*(bay[i] < .01), -toi, toi); c = em(c, 2)*np.clip(em(thap*1., 5)*1.6, 0, 1); K['hong'] = K['hong']+np.stack([0*c, 0*c, c/X.L], 1)
+        c = np.zeros(len(thap)); c[i] = np.clip(np.where(abs(z) > (.01 if nguoi_ else .002), -z, 0)*(bay[i] < .01), -toi, toi); c = em(c, 2)*np.clip(em(thap*1., 5)*1.6, 0, 1)
+        for a, b in dung_len: w = np.clip(em(((s._T > a+.1) & (s._T < b+.3))*1., 4), 0, 1); c = c*(1-w)+em(np.max([np.roll(np.pad(c, 9, 'edge'), j)[9:-9] for j in range(-1, 2)], 0), 3)*w      # đang đứng lên: nâng sớm, hạ muộn, không hất hông mà cũng không lún sàn
+        K['hong'] = K['hong']+np.stack([0*c, 0*c, c/X.L], 1)
         for k, v in dat.items(): v[0][:, 2] = np.maximum(v[0][:, 2]+c, 0)
 
     # ── giải cả phim
@@ -548,6 +552,12 @@ class DienVien(NhanVat):
             for j, q in enumerate(('chan_T', 'chan_P')):
                 if q not in K or k-i < 8 or np.linalg.norm(K[q][k, :2]-K[q][i, :2]) < .04: continue
                 u = np.clip((np.arange(k-i+1)/(k-i)-(.08+.42*j))/.42, 0, 1); K[q][i:k+1, :2] = K[q][i, :2]+(K[q][k, :2]-K[q][i, :2])*muot(u)[:, None]; K[q][i:k+1, 2] = np.maximum(K[q][i:k+1, 2], .09*np.sin(math.pi*u))
+            if X.kieu == 'hai_chan' and k-i >= 8 and cao_ > .15 and 'chan_T' in K:      # hông lên tới đâu tuỳ chân đã thu về gần chưa, kể cả chân đang đưa; không thì chân vừa nhấc là hông bật lên, chạm lại thì bị kéo xuống
+                z = K['hong'][:, 2].copy(); x = np.minimum(z, np.min([np.sqrt(np.maximum(1-(b*K[q][:, 0]-K['hong'][:, 0])**2-(K[q][:, 1]-K['hong'][:, 1])**2, .02))-1 for q, b in (('chan_T', BEN['T']), ('chan_P', BEN['P']))], 0)); v = .75/F_/(L*co)
+                for t in range(i+1, n):
+                    if t > k and z[t] <= z[t-1]+v: break
+                    z[t] = min(x[t] if t <= k else z[t], z[t-1]+v)
+                j = min(n, t+8); i0 = max(0, i-8); K['hong'][i:j, 2] = em(z[i0:j+8], 3)[i-i0:j-i0]
         K['lung'][:, 0] += 1.1*np.sin(T*1.75)*tho; K['dau'][:, 0] -= .8*np.sin(T*1.75-.3)*tho      # ngồi yên vẫn thở
         rieng += [(int(np.clip(round(a_*F_)+1, 0, n-1)), int(np.clip(round(b_*F_)+1, 0, n-1))) for a_, b_ in s.ganh]
         if s.tren: rieng += s._bay_tren; bay_ += s._bay_tren
@@ -584,7 +594,7 @@ class DienVien(NhanVat):
             P, H, G, cham, cao = buoc_[c.ten]; t = c.ten[-1]; kc = 'chan_'+t if c.ten.startswith('chan') else 'truoc_'+t; kb = 'ban_'+t if c.ten.startswith('chan') else 'ban_truoc_'+t; o = K[kc]
             lech = nhan(quanh(LEN, H), np.stack([c.ben*o[:, 0], -o[:, 1], 0*o[:, 0]], 1))*L; W = P+lech; z = np.maximum(o[:, 2]*L, 0)+cao; W, them = giu_chan(W, z, L, dt, np.maximum(truot, np.clip(w*4, 0, 1)*(cao > 0)), bao); z = z+them; cham2 = np.clip(1-z/(.03*L), 0, 1)*cham; W[:, 2] = pos[:, 2]+z+cao_chan(W)+(s._bu_tren.get(c.ten, 0) if s.tren else 0)
             K[kb] = K[kb]+np.stack([G, 0*G], 1); q = nhan(T_(Z), W-pos)/co; q[:, 2] += bay/co; dat[c.ten] = (q, H-h, cham2*np.clip(1-bay/(.03*L), 0, 1))
-        s._thang_bang(K, dat, can*(1-np.clip(w, 0, 1)), bay); s._ap_san(K, dat, pos, bay)
+        s._thang_bang(K, dat, can*(1-np.clip(w, 0, 1)), bay); s._ap_san(K, dat, pos, bay, dung_len)
         # giải, đặt tay vào mốc, đẩy tay khỏi thân
         R = giai(X, K, n, {}, dat); dich = dich_tay(X, R, M, K); day = {}; dung_ = {}; mic = s._mic(R, K, T)
         for l in s.lenh:      # động tác chung: cổ tay phải tới đúng điểm chạm
