@@ -100,7 +100,7 @@ await new Promise((r) => { KHOA.giu('dựng ảnh xem thử của phim đang vi�
 if (coNhanh()) {
   try {
     maCanh = readFileSync(canh, 'utf8'); const c = await chuanBiCanh({ canh, dai, rong, cao, chayPy }), cau = [];
-    if (ca) cau.push(await anhDai(c)); if (giay.length) cau.push(await anhGiay(c));
+    cau.push(...await Promise.all([ca && anhDai(c), giay.length && anhGiay(c)].filter(Boolean))); // hai tấm vẽ cùng lúc: phần lâu nhất là mở trang vẽ, không phải tô hình
     xong(cau, c);
   } catch (e) {
     if (e.taiCanh) thoat(`LỖI: ${e.message}`);

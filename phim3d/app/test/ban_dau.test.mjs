@@ -44,6 +44,9 @@ test('bản đầu chưa đủ người như lời kể thì không cho xem', ca
   const X = [['ho'], ['gio'], ['ben_ut'], ['lam_lam', 'soi'], ['cho_dom', 'Chó Đốm']], ma = (d, nguoi = [X]) => thieuNguoi(`"""x"""\n${d}\n`, nguoi, { nhan_vat: [{ ten: 'ho' }] });
   for (const d of ['# ĐỦ: hổ = ho; 3 chiếc xe = gio, ben_ut, lam_lam; chó = Chó Đốm', '# ĐỦ: hổ = ho; sói = soi; ba xe = gio, ben_ut, lam_lam']) assert.equal(ma(d), null);
   assert.equal(ma('# ĐỦ: hổ = ho; 3 bé gái = be_na', [[['ho'], ['be_na', 'Na'], ['be_na', 'Mai'], ['be_na', 'Lan']]]), null, 'cùng mẫu gọi bằng vòng lặp'); assert.equal(ma('# ĐỦ: hổ = ho; 3 xe = gio, ben_ut, lam_lam', [X.slice(0, 2), X.slice(2)]), null, 'chia nhiều đoạn');
+  // Ca thật: Claude kê cả đồ vật và nơi chốn; chúng không nằm trong danh sách nhân vật nhưng có gọi trong cảnh.
+  const vat = (than) => thieuNguoi(`# ĐỦ: hổ = ho; đèn lồng Trung thu = dv_denlog; rừng đêm = mau_dem_trang\n${than}\n`, [X], {}); assert.equal(vat("p = Phim('mau_dem_trang'); p.do_vat('dv_denlog', 3, 5)"), null); assert.match(vat("p = Phim('mau_dem_trang')"), /thiếu dv_denlog/);
+  assert.match(thieuNguoi("# ĐỦ: hổ = ho; rùa = mau_gau_nau\nx = 'mau_gau_nau'\n", [X], {}), /thiếu mau_gau_nau/, 'nhân vật thì phải có thật trong cảnh đã dựng, chỉ có chữ trong mã là chưa đủ');
   for (const [d, r] of [['', /chưa kê/], ['# ĐỦ: hổ = ho; 3 chiếc xe = gio, ben_ut', /mới có 2/], ['# ĐỦ: hổ = ho; máy xúc = may_xuc', /thiếu may_xuc/], ['# ĐỦ: hổ = ho; gấu =', /thiếu gấu/]]) assert.match(ma(d), r);
   assert.match(ma('# ĐỦ: xe = gio', [[['gio']]]), /thiếu ho/, 'người dùng chọn sẵn mà không có');
 });

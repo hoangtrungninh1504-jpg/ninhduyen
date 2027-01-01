@@ -8,6 +8,8 @@ import { veNhanh } from './ve_nhanh.mjs';
 import { KHOA } from './khoa_nang.mjs';
 import { hoanThien, xepPhuDe } from './hau_ky.mjs';
 import { chay, doiTen } from './tien_trinh.mjs';
+import { THU, XE } from './kho.mjs';
+import { MAU } from './mau_san.mjs';
 
 /** xem_thu.mjs ghi tệp này sau khi vẽ xong ảnh cho Claude: bản cảnh nào vừa dựng được. */
 export const TEP_CANH = '.xem_thu.canh', TEP_MA = '.xem_thu.canh.py';
@@ -19,18 +21,22 @@ const DANG_CHO = .4;
 export const coBanDau = (v) => !v.cha && !v.chuong && !v.duyet && coNhanh();
 
 /** Bản đầu đã đủ người như lời kể chưa: Claude kê ở đầu tệp "# ĐỦ: hổ = ho; 3 chiếc xe = bac_buyt, cuu_hoa, gio", app đếm trên cảnh đã dựng.
+ *  Claude hay kê cả đồ vật, nơi chốn (đèn lồng = dv_denlog): những mã đó chỉ cần có gọi trong cảnh.
  *  nguoi: them.json, mỗi đoạn một danh sách, mỗi nhân vật là các tên gọi của nó. Trả về câu nói rõ còn thiếu gì, hoặc null khi đủ. */
 export function thieuNguoi(ma, nguoi, v) {
-  const gon = (x) => String(x).normalize('NFC').trim().toLowerCase(), dem = (m) => Math.max(0, ...(nguoi ?? []).map((d) => d.filter((n) => n.some((x) => gon(x) === gon(m))).length));
+  const gon = (x) => String(x).normalize('NFC').trim().toLowerCase(), chu = new Set([...ma.normalize('NFC').split('\n').filter((x) => !/^\s*#/.test(x)).join('\n').matchAll(/(['"])([^'"\n]{1,60})\1/g)].map((m) => gon(m[2]))), dem = (m) => Math.max(0, ...(nguoi ?? []).map((d) => d.filter((n) => n.some((x) => gon(x) === gon(m))).length));
   const chon = (v.nhan_vat ?? []).flatMap((n) => [n.ten, n.cuoi]).filter((m) => m && !dem(m)); if (chon.length) return `thiếu ${chon[0]}`;
-  const d = /^#\s*ĐỦ\s*:\s*(.+)$/mu.exec(ma.normalize('NFC')); if (!d) return 'chưa kê đủ người';
+  const laNguoi = (m) => laMa(m, v), d = /^#\s*ĐỦ\s*:\s*(.+)$/mu.exec(ma.normalize('NFC')); if (!d) return 'chưa kê đủ người';
   for (const muc of d[1].split(';')) {
     const [ke, ds] = muc.split('='); if (!ke.trim()) continue; const cac = [...new Set((ds ?? '').split(',').map((x) => x.trim().replace(/^['"]|['"]$/g, '')).filter(Boolean))], so = soKe(ke);
-    if (!cac.length) return `thiếu ${ke.trim()}`; const sai = cac.find((x) => !dem(x)); if (sai) return `thiếu ${sai} (${ke.trim()})`;
+    if (!cac.length) return `thiếu ${ke.trim()}`; const sai = cac.find((x) => !dem(x) && (laNguoi(x) || !chu.has(gon(x)))); if (sai) return `thiếu ${sai} (${ke.trim()})`;
+    if (!cac.some(laNguoi) && !cac.some(dem)) continue; // cả mục là đồ vật hay nơi chốn: có gọi trong cảnh là được
     const co = cac.reduce((n, x) => n + dem(x), 0); if (co < so) return `${ke.trim()} mới có ${co}`;
   }
   return null;
 }
+/** Mã này chắc chắn là nhân vật (xe, thú, người, con vật có trong kho). */
+const laMa = (m, v) => Object.hasOwn(THU, m) || Object.hasOwn(XE, m) || MAU.get(m)?.nhom === 'nhan_vat' || v.rieng?.[m]?.nhom === 'nhan_vat';
 const SO = { hai: 2, ba: 3, bốn: 4, năm: 5, sáu: 6, bảy: 7, tám: 8, chín: 9, mười: 10 }, soKe = (ke) => { const w = ke.trim().toLowerCase().split(/\s+/); return w.length < 2 ? 1 : /^\d+$/.test(w[0]) ? +w[0] : SO[w[0]] ?? 1; };
 
 export class BanDau {
