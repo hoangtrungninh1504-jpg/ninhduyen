@@ -35,7 +35,8 @@ a = N('ca_si_vy', 3); p.hat(a, 1); kiem('hát đơn', a, [(1.1, 6.9)]); d, w, _ 
 b = N('ca_si_vy', 1); p.hat(b, 1); b.dien(3, 'buon', den=5.5); kiem('vừa hát vừa diễn buồn', b, [(1.1, 6.9)])
 c = N('be_mic_trai', -1); p.hat(c, 1); kiem('mẫu riêng, tay trái', c, [(1.1, 6.9)])
 e = N('ca_si_vy', -3); p.hat(e, 1); p.nhay('thieu_nhi', e, 3, 5); kiem('vừa hát vừa nhảy', e, [(1.1, 6.9)], muc=.06)
-f, g = N('ca_si_vy', -5), N('chi_linh', -7); p.hat(f, 1); het = p.tuong_tac('bat_tay', 3, f, g); kiem('hát rồi bắt tay', f, [(1.1, 2.3)], [(3.1, min(het, 6)-.1)], muc=.1)      # .08 là sẵn có khi đang múa mà chuyển sang bắt tay, kể cả người không cầm micro
+f, g = N('ca_si_vy', -5), N('chi_linh', -7); p.hat(f, 1); het = p.tuong_tac('bat_tay', 3, f, g); kiem('hát rồi bắt tay', f, [(1.1, 2.3)], [(3.1, min(het, 6)-.1)], muc=.04)
+u, v = N('ca_si_vy', 9), N('chi_linh', 11); p.nhay('thieu_nhi', u, .5, 8); p.tuong_tac('bat_tay', 3, u, v); kiem('đang múa chuyển sang bắt tay', u, (), [(3.1, 5.)], muc=.06)
 h = N('ca_si_vy', 5); h.di(0, s=95, ngang=6.2, toc=.35); p.hat(h, 1); kiem('vừa đi vừa hát', h, [(1.1, 6.9)])
 m = N('anh_tuan', 7); p.hat(m, 1); m._dung_san()      # không có micro thì vẫn hát như trước
 print('LỖI:\n'+'\n'.join(loi) if loi else 'đạt'); sys.stdout.flush(); os._exit(1 if loi else 0)
