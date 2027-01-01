@@ -28,11 +28,17 @@ let vuaBo = null;   // { bao, ids, lan }: những lần bỏ liền nhau dùng c
 export async function boVaoRac(ids, chu, caNhom = false) {
   const nay = document.activeElement?.closest?.('li[data-id]')?.dataset.id, ke = khung && $$('#phim-ds li.phim'), i = ke ? ke.findIndex((x) => x.dataset.id === nay) : -1, sau = i >= 0 && (ke[i + 1] ?? ke[i - 1])?.dataset.id;
   const r = await lenh(() => api.boPhim(ids, caNhom)), gop = vuaBo && conBao(vuaBo.bao) ? vuaBo : { ids: [], lan: 0 }, tat = [...gop.ids, ...r.ids], lan = gop.lan + 1;
+  if (!r.ids.length && gop.lan) return; // bấm đúp: lệnh sau không bỏ thêm phim nào, giữ nguyên lời báo đang hiện
   vuaBo = { ids: tat, lan, bao: bao(lan > 1 ? `Đã bỏ vào Thùng rác ${lan} lần liền` : chu, { nut: 'Hoàn tác', lam: () => lam(async () => { vuaBo = null; await lenh(() => api.layLaiPhim(tat, true)); bao('Phim đã về chỗ cũ'); }) }) };
   if (khung && !$('dialog[open]')) ($(`li[data-id="${sau}"] button`, khung) ?? $('h1', khung)).focus({ preventScroll: true });
 }
 const layLai = (ds) => lam(async () => { await lenh(() => api.layLaiPhim(ds.map((v) => v.id), false)); bao(`Đã lấy lại “${tenPhim(ds[0])}”`); });
-const xoaHan = (ds, ten) => hoi({ ten: 'Xóa hẳn khỏi máy?', than: el('p', {}, `${ten} sẽ mất luôn, không lấy lại được.`), nut: 'Xóa hẳn', dong: 'Giữ lại', xau: true, lam: async () => { try { await api.xoaHanPhim(ds.map((v) => v.id)); } finally { await taiThuVien(); } bao('Đã xóa hẳn'); } });
+const xoaHan = (ds, ten) => hoi({ ten: 'Xóa hẳn khỏi máy?', than: el('p', {}, `${ten} sẽ mất luôn, không lấy lại được.`), nut: 'Xóa hẳn', dong: 'Giữ lại', xau: true, lam: async (f) => {
+  const [giu, ok] = $('.nut-hang', f).children, chu = (x) => { ok.textContent = x ? cauXoa(x) : 'Đang xóa'; }; giu.textContent = 'Đóng'; chu(null); // đóng hộp thì app vẫn xóa nốt, Thùng rác ghi tiến độ
+  const nhip = setInterval(async () => { const t = await api.trangThai().catch(() => null); if (t?.dang_xoa && ok.disabled) chu(t.dang_xoa); }, 700);
+  try { await api.xoaHanPhim(ds.map((v) => v.id)); } finally { clearInterval(nhip); ok.textContent = 'Xóa hẳn'; giu.textContent = 'Giữ lại'; await taiThuVien(); } bao('Đã xóa hẳn');
+} });
+const cauXoa = ({ xong, tong }) => (tong > 1 ? `Đang xóa ${Math.min(xong + 1, tong)} trên ${tong}` : 'Đang xóa');
 export const datSao = (ids, co) => lam(() => lenh(() => api.sao(ids, co)));
 export const veLai = (v) => lam(async () => { await lenh(() => api.veLai(v.id)); location.hash = `#dang-ve/${v.id}`; bao('Đang vẽ lại từ cảnh đã có, không tốn lượt Claude'); });
 
@@ -50,7 +56,7 @@ function veDo(ds) {
 const chuTim = (g) => boDau(g.ban.flatMap((v) => [tenPhim(v), v.prompt, v.yeu_cau, ...(v.nhan_vat ?? []).flatMap((n) => [n.ten, n.cuoi]).filter(Boolean).map((m) => layNV(m, v).ten)]).join(' '));
 export function capNhat(loai) {
   if (!khung) return; const do_ = TT.viec.filter((v) => v.trang_thai !== 'xong'), tat = nhomPhim(), nangHet = Object.values(TV.dung_luong).reduce((a, b) => a + b, 0);
-  const k = JSON.stringify([tim, sap, loc, tl, hien, moDo, chonNhieu && [...chonNhieu], nangHet, TV.mat_tep, TV.thung_rac.map((v) => v.id), do_.map((v) => [v.id, v.trang_thai, v.tieu_de]), tat.map((g) => g.ban.map((v) => [v.id, v.tieu_de, v.bia_luc, v.sao, v.xong_luc]))]);
+  const k = JSON.stringify([tim, sap, loc, tl, hien, moDo, chonNhieu && [...chonNhieu], nangHet, TV.mat_tep, TV.thung_rac.map((v) => v.id), TT.dang_xoa, do_.map((v) => [v.id, v.trang_thai, v.tieu_de]), tat.map((g) => g.ban.map((v) => [v.id, v.tieu_de, v.bia_luc, v.sao, v.xong_luc]))]);
   if (k === khoa && loai !== 'kho') { for (const g of $$('.phim .gio', khung)) { const v = layViec(g.dataset.v), c = v && baoGio(v.xong_luc ?? v.tao_luc); if (c && g.textContent !== c) g.textContent = c; } return; } // giờ trôi thì chỉ đổi chữ giờ
   khoa = k; const nhieu = tat.length > NHIEU, cach = LOC.filter(([m, , f], i) => i < 3 || m === loc || tat.some(f)); if (!nhieu) tl = ''; if (tat.length < 2) { loc = ''; chonNhieu = null; }
   if (chonNhieu) for (const m of chonNhieu) if (!tat.some((g) => g.nhom === m)) chonNhieu.delete(m);
@@ -80,8 +86,8 @@ function the({ nhom, ban, dang }, lon) {
 /* ── Thùng rác ── */
 function veRac() {
   const m = new Map(); for (const v of TV.thung_rac) { const n = `${v.nhom ?? v.id}|${v.xoa_luc}`; (m.get(n) ?? m.set(n, []).get(n)).push(v); } // các bản bỏ cùng lúc đi thành một dòng
-  const d = $('#tv-rac'), [s, than] = d.children; d.hidden = !m.size; s.textContent = `Thùng rác (${m.size}), ${nang(nangPhim(TV.thung_rac))}`; if (!m.size) return than.replaceChildren();
-  than.replaceChildren(el('div', { class: 'rac-dau' }, el('p', { class: 'mo nho' }, `Phim nằm đây ${TV.giu_ngay} ngày rồi app tự dọn.`), nut('Dọn sạch', () => xoaHan(TV.thung_rac, 'Mọi phim trong Thùng rác'), { kieu: 'xau can-mang' })),
+  const d = $('#tv-rac'), [s, than] = d.children, xoa = TT.dang_xoa && el('p', { class: 'mo nho', role: 'status' }, `${cauXoa(TT.dang_xoa)} phim.`); d.hidden = !m.size && !xoa; s.textContent = xoa ? `Thùng rác, ${cauXoa(TT.dang_xoa).toLowerCase()}` : `Thùng rác (${m.size}), ${nang(nangPhim(TV.thung_rac))}`; if (!m.size) return than.replaceChildren(...(xoa ? [xoa] : []));
+  than.replaceChildren(...(xoa ? [xoa] : []), el('div', { class: 'rac-dau' }, el('p', { class: 'mo nho' }, `Phim nằm đây ${TV.giu_ngay} ngày rồi app tự dọn.`), nut('Dọn sạch', () => xoaHan(TV.thung_rac, 'Mọi phim trong Thùng rác'), { kieu: 'xau can-mang' })),
     el('ul', { class: 'am-ds' }, [...m].map(([ma, ds]) => { const v = ds[0], bia = ds.find((x) => x.co_bia), con = Math.max(0, Math.ceil(TV.giu_ngay - (Date.now() - v.xoa_luc) / 864e5)); return el('li', { 'data-id': ma }, bia ? el('img', { class: 'rac-hinh', src: api.uBia(bia), alt: '', loading: 'lazy' }) : el('span', { class: 'rac-hinh' }, ic('phim')), el('div', { class: 'rac-chu' }, el('b', {}, tenPhim(v)), el('small', { class: 'mo nho' }, `${ds.length > 1 ? `${ds.length} bản, ` : ''}${nang(nangPhim(ds))}, ${con ? `còn giữ ${con} ngày` : 'sắp dọn'}`)), nut('Lấy lại', () => layLai(ds), { kieu: 'can-mang' }), nutHinh('dong', `Xóa hẳn ${tenPhim(v)}`, () => xoaHan(ds, `“${tenPhim(v)}”`))); })));
 }
 

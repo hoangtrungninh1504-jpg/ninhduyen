@@ -23,6 +23,7 @@ ghi(path.join(d, 'ke_hoach.json'), { lop: [{ kieu: 'noi', tep: 'giong_doc/' + gi
 ghi(path.join(ra, 'them.json'), { tieng: [], nhac: [], phan_canh: { bia: 1, cu: [{ tu: 0, den: dai / 2, anh: 1, may: 'Máy chạy theo', co: 'Toàn thân', ai: ['ho'], ke: 'Hổ gầm' }, { tu: dai / 2, den: +dai, anh: dai - 1, may: 'Máy đứng yên', co: 'Cận cảnh', ai: ['ho'] }], loi: [{ tu: 1, den: 2, ai: 'ho', chu: 'Chào ' + c.ma.slice(-1) }] } });
 `); chmodSync(PY, 0o755); chmodSync(TD, 0o755);
 const P = await import('../phim_dai.mjs'), { taoServer, moCong } = await import('../server.mjs'), { HangDoi } = await import('../viec.mjs'), { docYeuCau, loiNhac } = await import('../kho.mjs'), { duongViec } = await import('../ma_viec.mjs'), { thamSoClaude } = await import('../claude.mjs'), { docDoan } = await import('../thu_vien.mjs');
+const { KHOA } = await import('../khoa_nang.mjs'), { giuCanh, chuanBiCanh } = await import('../canh_nhanh.mjs');
 const coFf = spawnSync('ffmpeg', ['-hide_banner', '-filters']).stdout?.toString() ?? '', can = { skip: !/ ass /.test(coFf) };
 let srv, goc; const YC = { prompt: 'Hổ đi chơi', boi_canh: 'tu_chon', chat_luong: 'nhap', dai: 50, nhan_vat: [], loi_thoai: [], phu_de: false };
 const goi = async (d, than) => { const r = await fetch(goc + d, than === undefined ? {} : { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(than) }), b = Buffer.from(await r.arrayBuffer()); let j; try { j = JSON.parse(b); } catch { /* tệp */ } return { ma: r.status, j, b, h: r.headers }; };
@@ -118,6 +119,49 @@ test('phim ngắn kéo dài quá một cảnh: cảnh cũ thành chương đầu
   assert.equal(d.den, 1500); assert.deepEqual(d.mach, ['mạch 1', 'mạch 2', 'mạch 3']); assert.equal(d.chuong.reduce((n, c) => n + c.dai, 0), 1500); assert.deepEqual(d.chuong.map((c) => c.ma), d.chuong.map((_, i) => i + 1)); await goi(`/api/viec/${id}/huy`, {}); await assert.rejects(toi(id, 'xong'));
 });
 
+const doiTruoc = async (id) => { for (let i = 0; i < 3000; i++) { const p = srv.hang.dang?.phu; if (p && viec(id).trang_thai === 'render' && /Claude đang viết chương 2/.test(viec(id).buoc)) return p; await new Promise((r) => setTimeout(r, 5)); } throw new Error(`không viết trước: ${viec(id).buoc}`); };
+const boDau = (id) => { const f = srv.hang.d(id, 'dan_y.json'); writeFileSync(f, readFileSync(f, 'utf8').replace(/ CHUONG_(LAU|HET)/g, '')); };
+const khiGoi = (id) => cl().filter((x) => x.p.includes(`Mã việc: ${id}c`)).map((x) => /Mã việc: \S+c(\d{4})/.exec(x.p)[1]);
+
+test('Claude viết chương sau trong lúc vẽ chương trước: hủy, tắt app, làm lại đều đúng', can, async () => {
+  const gb = KHOA.gb; KHOA.gb = 32;
+  try {
+    const id = await tao({ prompt: 'HAI_LAU' }), p = await doiTruoc(id); assert.equal(p.k, 1); assert.ok(!JSON.parse(readFileSync(srv.hang.d(`${id}c0001`, 'viec.json'))).hau_xong, 'chương 1 chưa vẽ xong mà chương 2 đã viết');
+    // khung cuối chương 1 có sẵn trước khi Claude viết chương 2, và lời nhắc chỉ tới nó
+    for (let i = 0; i < 300 && khiGoi(id).length < 2; i++) await new Promise((r) => setTimeout(r, 20)); assert.match(cl().at(-1).p, /chuong_0001\/cuoi\.jpg/); assert.match(cl().at(-1).p, /Cú máy cuối/);
+    for (let i = 0; i < 1000 && viec(id).chuong.xong < 1; i++) await new Promise((r) => setTimeout(r, 20)); await new Promise((r) => setTimeout(r, 200)); assert.equal(viec(id).trang_thai, 'claude'); assert.match(viec(id).buoc, /^Chương 2 trên 3: (?!.*đang viết chương)/);
+    const t0 = Date.now(); assert.equal((await goi(`/api/viec/${id}/huy`, {})).ma, 200); await assert.rejects(toi(id, 'xong'), /huy/); for (let i = 0; i < 200 && srv.hang.dang; i++) await new Promise((r) => setTimeout(r, 20)); assert.ok(Date.now() - t0 < 5000); assert.equal(srv.hang.dang, null); assert.ok(p.xong);
+    // tắt app lúc hai việc cùng chạy
+    rmSync(srv.hang.d(`${id}c0001`, 'canh.py')); { const f = srv.hang.d(`${id}c0001`, 'viec.json'), x = JSON.parse(readFileSync(f)); x.canh_xong = false; writeFileSync(f, JSON.stringify(x)); }
+    await goi(`/api/viec/${id}/lam-lai`, {}); const q = await doiTruoc(id), t1 = Date.now(); await dong(); assert.ok(Date.now() - t1 < 6000); assert.equal(viec(id).trang_thai, 'gian_doan'); assert.ok(q.xong); await mo();
+    boDau(id); const n = khiGoi(id).length; await goi(`/api/viec/${id}/lam-lai`, {}); await toi(id, 'xong'); assert.equal(soKhung(srv.hang.d(id, 'phim.mp4')), 1200); assert.deepEqual(khiGoi(id).slice(n), ['0002', '0003'], 'chương 1 không viết lại');
+  } finally { KHOA.gb = gb; }
+});
+
+test('hết lượt Claude lúc viết trước: chương đang vẽ vẫn xong và được giữ, báo đúng lỗi; máy ít bộ nhớ thì làm lần lượt', can, async () => {
+  const gb = KHOA.gb; KHOA.gb = 32;
+  try {
+    const id = await tao({ prompt: 'HAI_HET' }); await doiTruoc(id); await assert.rejects(toi(id, 'xong'), /giới hạn sử dụng/); assert.equal(viec(id).ma_loi, 'het_luot'); assert.equal(viec(id).chuong.xong, 1); assert.ok(existsSync(srv.hang.d(`${id}c0001`, 'phim.mp4')));
+    const n = dem(); boDau(id); await goi(`/api/viec/${id}/lam-lai`, {}); await toi(id, 'xong'); assert.equal(dem() - n, 2); assert.equal(soKhung(srv.hang.d(id, 'phim.mp4')), 1200);
+    // dưới 13 GB: không bao giờ làm hai việc; 13 đến 16 GB: chỉ khi vẽ tới 1080p
+    const x = new P.PhimDai(srv.hang, viec(id)); KHOA.gb = 14; assert.ok(x.duocVietTruoc(1920, 1080)); assert.ok(!x.duocVietTruoc(3840, 2160)); KHOA.gb = 16; assert.ok(x.duocVietTruoc(3840, 2160)); KHOA.gb = 8; assert.ok(!x.duocVietTruoc(1280, 720));
+    const it = await tao({ prompt: 'máy yếu' }); let phu = false; const h = setInterval(() => { phu ||= !!srv.hang.dang?.phu; }, 5); await toi(it, 'xong'); clearInterval(h); assert.equal(phu, false); assert.deepEqual(khiGoi(it), ['0001', '0002', '0003']);
+  } finally { KHOA.gb = gb; }
+});
+
+test('bản cảnh đang vẽ không bị dọn khi Claude dựng nhiều bản khác để xem thử', async () => {
+  const d = path.join(GOC, 'don'), kho = path.join(d, 'kho'), canh = path.join(d, 'canh.py'); mkdirSync(d, { recursive: true }); writeFileSync(path.join(d, 'chuong.json'), '{"ma":"x1"}');
+  const ban = (i) => { writeFileSync(canh, `# ${i}`); return chuanBiCanh({ canh, dai: 2, rong: 640, cao: 360, kho }); };
+  const a = await ban(0), thoi = giuCanh(a.thuMuc); for (let i = 1; i <= 6; i++) await ban(i); assert.ok(existsSync(path.join(a.thuMuc, 'canh.bin')));
+  thoi(); for (let i = 7; i <= 11; i++) await ban(i); assert.ok(!existsSync(a.thuMuc), 'thôi giữ thì dọn như cũ');
+});
+
+test('phim dài cắt còn 4 giây: nhận một chương 4 giây, không bắt Claude trả lời ba lần rồi báo lỗi', async () => {
+  const P = await import('../phim_dai.mjs'), c = (ma) => ({ ma, ten: `C${ma}`, dai: 20, noi: 'rung', nhan_vat: [{ ten: 'ho' }], viec: 'x', ket: '', vao: 'cat', nhac: '', thoai: [], mon: [] }), dy = { mach: [], chuong: [c(1), c(2)], den: 40 }, v = { dai: 4, loi_thoai: [], chuyen_canh: 'tu_chon' };
+  const r = P.docSuaDanY(JSON.stringify({ sua: [{ so: 1, yeu_cau: 'rút còn 4 giây', dai: 4 }], bo: [2] }), v, dy); assert.deepEqual(r.dy.chuong.map((x) => x.dai), [4]); assert.equal(r.sua.get(1).dai_cu, 20);
+  assert.throws(() => P.docSuaDanY(JSON.stringify({ sua: [{ so: 1, yeu_cau: 'x', dai: 2 }, { so: 2, yeu_cau: 'x', dai: 2 }] }), v, dy), /mỗi chương chỉ dài 4 đến 30 giây/);
+});
+
 test('sửa bằng lời khi có chương ngắn 3 giây: chương giữ nguyên độ dài, dàn ý ghi lại điều đã sửa', () => {
   const c = (ma, dai) => ({ ma, ten: `C${ma}`, dai, noi: 'rung', nhan_vat: [{ ten: 'ho' }], viec: `Việc ${ma}`, ket: 'cũ', vao: 'cat', nhac: '', thoai: [], mon: [] }), dy = { mach: [], chuong: [c(1, 20), c(2, 20), c(3, 3)], den: 43 }, doc = (sua, dai = 43) => P.docSuaDanY(JSON.stringify({ sua }), { dai, loi_thoai: [], chuyen_canh: 'tu_chon' }, dy);
   const a = doc([{ so: 3, yeu_cau: 'gầm to hơn' }]); assert.deepEqual(a.dy.chuong.map((x) => x.dai), [20, 20, 3]); assert.deepEqual([...a.sua.keys()], [3]); assert.deepEqual(a.dy.chuong[2].lan_sua, ['gầm to hơn']);
@@ -146,11 +190,25 @@ test('xóa hẳn bản cũ khi bản sửa còn dở: chương không đổi kh�
   const n = dem(); await goi(`/api/viec/${t}/lam-lai`, {}); await toi(t, 'xong'); assert.equal(dem() - n, 1); assert.equal(soKhung(srv.hang.d(t, 'phim.mp4')), 1200);
 });
 
+test('câu chuyện tả áo, tóc của người: lời nhắc viết từng chương chỉ cách đổi, không bắt dùng y nguyên mẫu trong kho', () => {
+  const d = mkdtempSync(path.join(GOC, 'ao ')), hang = { d: (...x) => path.join(d, duongViec(x[0]), ...x.slice(1)), duong: duongViec, ds: new Map() }, id = '20260101000000cccccc', c = (ma) => ({ ma, ten: 'C', dai: 20, noi: 'rung', nhan_vat: [], dien_vien: ['be_na'], viec: 'Bé gái váy vàng đi dạo', ket: '', vao: 'cat', nhac: '', thoai: [], mon: [] });
+  mkdirSync(hang.d(id), { recursive: true }); writeFileSync(hang.d(id, 'dan_y.json'), JSON.stringify({ mach: [], chuong: [c(1), c(2)], den: 40 }));
+  const p = new P.PhimDai(hang, { id, dai: 40, prompt: 'Bé gái váy vàng đi dạo', loi_thoai: [], nhan_vat: [] }); for (const i of [0, 1]) assert.match(p.lay(i).phan_dai, /be_na[\s\S]*'mau': mã, 'mau_ao'/);
+});
+
+test('đang vẽ chương đầu: giờ còn lại tính theo số phút Claude vừa viết thật, không theo con số áng chừng', async () => {
+  const d = mkdtempSync(path.join(GOC, 'gio ')), id = '20260101000000dddddd', v = { id, dai: 60, prompt: 'x', loi_thoai: [], nhan_vat: [], chat_luong: 'nhap', ti_le: 'ngang' }; let thay = null;
+  const hang = { goc: d, ds: new Map(), d: (...x) => path.join(d, duongViec(x[0]), ...x.slice(1)), duong: duongViec, luu() {}, dauVe: () => 'x', async lamMot(c) { c.giay_viet = 1400; c.con_lai = 60; thay = v.con_lai; throw new Error('đủ rồi'); } };
+  mkdirSync(hang.d(id), { recursive: true }); writeFileSync(hang.d(id, 'dan_y.json'), JSON.stringify({ mach: [], den: 60, chuong: [1, 2, 3].map((ma) => ({ ma, ten: 'C', dai: 20, noi: 'rung', nhan_vat: [], viec: 'v', ket: '', vao: 'cat', nhac: '', thoai: [], mon: [] })) }));
+  const p = new P.PhimDai(hang, v); p.so = { viet: [], ve: [], dai: [] }; p.da = [{}, {}, {}]; await assert.rejects(p.chayQua({}, false), /đủ rồi/); assert.ok(thay >= 60 + 2 * 1400, `còn ${thay} giây`);
+});
+
 test('phim ngắn để Claude tự chọn diễn viên: kéo dài thì dàn ý có đúng nhân vật và nhạc trong cảnh', () => {
   const d = mkdtempSync(path.join(GOC, 'ngan ')), hang = { d: (...x) => path.join(d, duongViec(x[0]), ...x.slice(1)), docPhanCanh: () => null }, a = '20260101000000aaaaaa', b = '20260101000000bbbbbb'; mkdirSync(hang.d(a), { recursive: true }); mkdirSync(hang.d(b), { recursive: true });
   const kq = (ma) => { writeFileSync(hang.d(a, 'canh.py'), ma); P.ngansangDai(hang, { id: a, dai: 20, prompt: 'Đua xe', boi_canh: 'rung', nhan_vat: [], loi_thoai: [] }, { id: b }); return JSON.parse(readFileSync(hang.d(b, 'dan_y.json'))).chuong[0]; };
   const c = kq("# p.them('te')\nx = p.them('ho', s=1)\ny = p.them( ('soi', 'gio'), s=2)\nz = p.them('ho')\np.nhac('nhac_vui')\n"); assert.deepEqual([c.nhan_vat, c.nhac, c.canh], [[{ ten: 'ho' }, { ten: 'gio', cuoi: 'soi' }], 'nhac_vui', undefined]);
   assert.match(kq('for m in DAN: p.them(m)').canh, /DAN/);
+  const n = kq("be = p.dien_vien({'mau': 'be_na', 'mau_ao': '#ffd23f'}, s=1)\nx = p.them('bac_buyt', s=9)\n"); assert.deepEqual(n.nhan_vat, [{ ten: 'bac_buyt' }]); assert.match(n.canh ?? '', /be_na/, 'có người đi bộ cùng xe thì chương sau vẫn phải biết người đó là ai, áo màu gì');
 });
 
 test('chương dùng bối cảnh mẫu: tắt mở app rồi sửa chương khác thì không vẽ lại nó', can, async () => {

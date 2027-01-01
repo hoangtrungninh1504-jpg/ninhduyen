@@ -52,6 +52,11 @@ test('tải công cụ: đứt mạng thì nối tiếp đúng chỗ, sai mã b�
 const SL = { dai: 9.5, nhip: { nhip: 120, tin: .9 }, mau: { sang: .5, tuoi: .4, am: .3, mau: [] }, cu: [[0, 1.5], [1.5, 3.25], [3.25, 6], [6, 9.5]].map(([tu, den], i) => ({ so: i + 1, tu, den, vao: i ? 'cat' : 'dau', ten_may: 'đứng yên', may: { ngang: i === 1 ? .2 : 0, doc: 0, phong: 0, rung: 0 }, mau: { sang: .5, tuoi: .4, am: 0 } })) };
 const cuBd = (n) => Array.from({ length: n }, () => ({ co: 'can', kieu: 'day_vao', nv: ['ho'], noi: 'rung', ke: 'x' }));
 
+test('bộ dựng hình cài dở, Python chưa có numpy: nói rõ phải cài nốt ở đâu, không bảo thử lại mãi', { skip: process.platform === 'win32' }, async () => {
+  const d = path.join(GOC, 'py_do'); mkdirSync(d, { recursive: true }); const py = path.join(d, 'python'); writeFileSync(py, `#!/bin/sh\necho "ModuleNotFoundError: No module named 'numpy'" >&2; exit 1\n`, { mode: 0o755 }); const cu = process.env.NTV_PYTHON; process.env.NTV_PYTHON = py;
+  try { const c = Object.assign(Object.create(Cover.prototype), { goc: d }); await assert.rejects(c.py('cover_do.py', ['x']), (e) => /Cài phần còn thiếu/.test(c.noiLoi(e))); } finally { if (cu === undefined) delete process.env.NTV_PYTHON; else process.env.NTV_PYTHON = cu; }
+});
+
 test('chống chép lời: câu gần giống bị bắt, câu mới và câu cảm thán thì không', () => {
   const goc = [{ chu: 'Đứng lại, trả bánh cho ta!' }]; for (const s of ['Đứng lại! Trả bánh cho ta', 'đứng lại trả bánh cho tôi ngay', 'Này cậu kia, đứng lại, trả bánh cho ta! Không thì đừng có trách tớ nhé.']) assert.equal(V.cauChep([{ chu: s }], goc).length, 1, s);
   for (const s of ['Bánh của ta đâu mất rồi?', 'Ơ kìa!', 'Chờ tớ với nào bạn ơi']) assert.equal(V.cauChep([{ chu: s }], goc).length, 0, s); assert.ok(V.chepHinh('coca cola', ['COCA COLA']) && !V.chepHinh('BÙM!', ['COCA COLA'])); assert.ok(V.giongLoi('待って、私も行きます', '待って私も行きます') > .9);
@@ -142,8 +147,17 @@ v = json.loads(sys.stdin.read()); print(json.dumps([[[t, round(a, 2), round(b, 2
 test('chữ nghe được: bỏ nhãn tiếng động, vòng lặp giữ một lần, lặp thật thì giữ, câu bịa thì nhận ra', can, () => {
   const ma = `import sys, json; sys.path.insert(0, ${JSON.stringify(path.dirname(T))}); import cover_ai as c
 v = json.loads(sys.stdin.read()); print(json.dumps([c._gon_chu(x) for x in v] + [bool(c._bia(x)) for x in ('Hãy subscribe cho kênh Ghi', 'Thanks for watching!', 'Bạn xem kênh nào thế?', 'Cứu tớ với, cáo đuổi kìa! Cảm ơn các bạn đã xem tớ biểu diễn nhé', 'Hãy subscribe cho kênh Ghiền Mì Gõ Để không bỏ lỡ những video hấp dẫn')]))`, vong = 'Từ từ thôi cháu nhé, đường còn dài lắm';
-  const r = spawnSync(PY, ['-c', ma], { encoding: 'utf8', input: JSON.stringify([`${vong} ${vong} ${vong} Từ từ thôi ch`, 'Cứu với, cứu với!', '*music* Đi nào! [nhạc]', 'Ha ha ha ha ha!', 'Kìa con bướm vàng, kìa con bướm vàng, xòe đôi cánh', '谢谢大家谢谢大家谢谢大家谢谢大家', 'Thì tôi trả bác Hổ ơi Thì tôi trả bác Hổ ơi Thì tôi trả b']), env: { ...process.env, PYTHONUTF8: '1' } });
-  assert.deepEqual(JSON.parse(r.stdout || 'null'), [vong, 'Cứu với, cứu với!', 'Đi nào!', 'Ha ha ha ha ha!', 'Kìa con bướm vàng, kìa con bướm vàng, xòe đôi cánh', '谢谢大家', 'Thì tôi trả bác Hổ ơi', true, true, false, false, true], r.stderr);
+  const r = spawnSync(PY, ['-c', ma], { encoding: 'utf8', input: JSON.stringify([`${vong} ${vong} ${vong} Từ từ thôi ch`, 'Cứu với, cứu với!', '*music* Đi nào! [nhạc]', 'Ha ha ha ha ha!', 'Kìa con bướm vàng, kìa con bướm vàng, xòe đôi cánh', '谢谢大家谢谢大家谢谢大家谢谢大家', '下界から完全に隔離されています下界から完全に隔離されています下界から完全に隔離されて', '大丈夫大丈夫', 'Thì tôi trả bác Hổ ơi Thì tôi trả bác Hổ ơi Thì tôi trả b']), env: { ...process.env, PYTHONUTF8: '1' } });
+  assert.deepEqual(JSON.parse(r.stdout || 'null'), [vong, 'Cứu với, cứu với!', 'Đi nào!', 'Ha ha ha ha ha!', 'Kìa con bướm vàng, kìa con bướm vàng, xòe đôi cánh', '谢谢大家', '下界から完全に隔離されています', '大丈夫大丈夫', 'Thì tôi trả bác Hổ ơi', true, true, false, false, true], r.stderr);
+});
+
+test('ghép hai bản nghe tiếng Việt: chữ theo bộ riêng tiếng Việt, dấu câu, chữ hoa, tên nước ngoài theo Whisper', can, () => {
+  const ma = `import sys, json; sys.path.insert(0, ${JSON.stringify(path.dirname(T))}); import cover_ai as c
+print(json.dumps([' '.join(w for w, _ in c._tron_viet(a, b.split())) for a, b in json.loads(sys.stdin.read())]))`;
+  const r = spawnSync(PY, ['-c', ma], { encoding: 'utf8', env: { ...process.env, PYTHONUTF8: '1' }, input: JSON.stringify([
+    ['Chào anh, hôm nay trời đẹp quá! Bình cùng ra bởi sống chơi.', 'CHÀO ANH HÔM NAY TRỜI ĐẸP QUÁ MÌNH CÙNG RA BỜ SÔNG CHƠI'], ['Quảng trường Thánh Peter năm 2024.', 'QUẢNG TRƯỜNG THÁNH BI TƠ NĂM HAI NGHÌN KHÔNG TRĂM HAI MƯƠI TƯ'],
+    ['', 'ĐI THÔI CÁC BẠN'], ['Đi thôi. Cảm ơn các bạn.', 'ĐI THÔI'], ['Đi thôi nào!', ''], ['Đuổi kịp thì tôi trả, bác Hổ ơi!', 'THÌ TÔI TRẢ BÁC HỔ ƠI']]) });
+  assert.deepEqual(JSON.parse(r.stdout || 'null'), ['Chào anh, hôm nay trời đẹp quá! Mình cùng ra bờ sông chơi.', 'Quảng trường Thánh Peter năm 2024.', 'Đi thôi các bạn', 'Đi thôi.', '', 'Đuổi kịp thì tôi trả, bác Hổ ơi!'], r.stderr);
 });
 
 test('Claude sửa lời theo phụ đề: chỉ nhận câu có thật, bỏ câu viết dài thêm', () => {
@@ -238,7 +252,9 @@ test('phim lên bảng phân cảnh thì được chấm và tự nhờ sửa, t
   const len = (cu) => { writeFileSync(srv.hang.d(v.id, 'phan_canh.json'), JSON.stringify({ cu, loi: [], bia: 1 })); Object.assign(v, { trang_thai: 'duyet', cu_luc: (v.cu_luc ?? 0) + 1 }); }, dung = bd.cu.map((q) => ({ tu: q.tu, den: q.den, co: 'Cận cảnh', ai: [] }));
   len(dung.slice(0, 2)); await c.xemPhim(); assert.equal(v.trang_thai, 'cho', 'tự gửi sửa'); assert.match(v.yeu_cau, /Phim có 2 cú, bản dựng có 4 cú/); assert.equal(x.phim[0].sua_lan, 1); len(dung.slice(0, 2)); await c.xemPhim(); assert.equal(v.trang_thai, 'duyet', 'không khá hơn thì thôi'); await c.xemPhim(); assert.equal(x.phim[0].sua_lan, 1);
   len(dung); await c.xemPhim(); assert.equal(x.phim[0].diem.diem, 100); assert.equal(v.trang_thai, 'duyet');
-  v.yeu_cau = 'Bỏ cú 2'; len(dung.slice(0, 3)); x.phim[0].sua_lan = 0; await c.xemPhim(); assert.equal(v.trang_thai, 'duyet', 'người dùng tự sửa thì app không kéo về bản cũ'); await c.tat();
+  v.yeu_cau = 'Bỏ cú 2'; len(dung.slice(0, 3)); x.phim[0].sua_lan = 0; await c.xemPhim(); assert.equal(v.trang_thai, 'duyet', 'người dùng tự sửa thì app không kéo về bản cũ');
+  // Nút sửa chỗ lệch: phim dài thì hàng đợi trả lời hứa, trang vẫn phải nhận được mã phim.
+  const that = srv.hang.sua; srv.hang.sua = async () => ({ id: 'phimdai1' }); const r = await c.lenh(`/api/cover/${x.ma}/sua-lech`, {}).finally(() => { srv.hang.sua = that; }); assert.deepEqual([r.ma, r.than.id], [201, 'phimdai1']); await c.tat();
 });
 
 test('chia chương: luôn ở chỗ cắt thật, tối đa 30 giây, không cắt giữa câu nói, cú quá dài thì bẻ', async () => {

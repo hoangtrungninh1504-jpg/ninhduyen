@@ -1,0 +1,34 @@
+// Diễn viên lên xe, ngồi lái, ngồi sau, xuống xe: tay bám vành lái, đi cùng thân xe, không thủng trần; mọi xe biết nói.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { spawn, spawnSync } from 'node:child_process';
+import { readFileSync } from 'node:fs';
+import path from 'node:path';
+import { XE, docYeuCau } from '../kho.mjs';
+import { APP, pythonMoiTruong } from '../moi_truong.mjs';
+
+const py = process.env.NTV_PYTHON || process.env.NTV_PYTHON_BPY || pythonMoiTruong(), co = spawnSync(py, ['-c', 'import bpy, skimage']).status === 0, bo = { skip: !co && 'máy này chưa có bpy (đặt NTV_PYTHON)' };
+const chay = (...xe) => new Promise((xong) => { let ra = ''; const p = spawn(py, [path.join(APP, 'test', 'kiem_len_xe.py'), ...xe], { env: { ...process.env, PYTHONUTF8: '1' } }); p.stdout.on('data', (d) => { ra += d; }); p.stderr.on('data', (d) => { ra += d; }); p.on('close', (ma) => xong({ ma, ra })); });
+const NHOM = [['dom_dom', 'lam_lam', 'bac_buyt'], ['cuu_hoa', 'ben_ut', 'gio'], ['xe_may', 'xe_dap', 'canh_sat', 'cuu_thuong'], ['may_xuc', 'tau_hoa', 'may_bay', 'thuyen']];
+
+const MOI = ['xe_may', 'xe_dap', 'canh_sat', 'cuu_thuong', 'may_xuc', 'tau_hoa', 'may_bay', 'thuyen'];
+test('xe mới có tên, ảnh, giọng, chọn được trong xưởng, có trong hướng dẫn', () => {
+  const doc = (f) => readFileSync(path.join(APP, f), 'utf8'), kieu = JSON.parse(doc('../nguon/tuy_chon_nv.json')).loai.xe.truong.find((t) => t.ma === 'kieu').chon.map((c) => c.ma);
+  for (const m of MOI) { assert.ok(XE[m]?.ten && XE[m].tinh, m); assert.ok(kieu.includes(m), m); assert.ok(readFileSync(path.join(APP, '../anh', `${m}.png`)).length > 2e4, m); assert.ok(doc('HUONG_DAN_CLAUDE.md').includes(`\`${m}\` ${XE[m].ten}`), m); assert.match(doc('../nguon/giong_noi.py'), new RegExp(`'${m}': dict\\(ten='${XE[m].ten}'`)); }
+  assert.deepEqual(docYeuCau({ prompt: 'x', boi_canh: 'pho', chat_luong: 'nhap', dai: 12, nhan_vat: [{ ten: 'tau_hoa' }], loi_thoai: [] }).yc.nhan_vat.map((n) => n.ten), ['tau_hoa']);
+});
+test('xe mới dựng đúng cỡ, bánh chạm đất, đủ mặt, nút riêng chạy, đổi màu đội mũ trong xưởng được', { ...bo, timeout: 600e3 }, () => {
+  const r = spawnSync(py, [path.join(APP, 'test', 'kiem_xe_moi.py'), ...MOI], { encoding: 'utf8', env: { ...process.env, PYTHONUTF8: '1', NTV_KHO_DEM: 'tat' } }); assert.equal(r.status, 0, (r.stdout + r.stderr).slice(-2500));
+});
+test('hướng dẫn nói tới lệnh lên xe', () => { const s = readFileSync(path.join(APP, 'DIEN_VIEN.md'), 'utf8'); for (const k of ['len_xe(', 'xuong_xe(', "'ben'"]) assert.ok(s.includes(k), k); });
+for (const nhom of [...NHOM, []]) {
+  test(nhom.length ? `lái được ${nhom.join(', ')}` : 'báo lỗi dễ hiểu khi hết chỗ, sai chỗ, bốn chân, xe thú', { ...bo, timeout: 600e3 }, async () => {
+    const { ma, ra } = await chay(...(nhom.length ? nhom : ['--loi'])); assert.equal(ma, 0, ra.slice(-2500)); const d = JSON.parse(ra.trim().split('\n').at(-1));
+    for (const k of nhom) {
+      if (`tay_xa_${k}` in d) assert.ok(d[`tay_xa_${k}`] < .06, `${k}: tay cách vành lái ${d[`tay_xa_${k}`]} m`);
+      assert.ok(d[`lech_ghe_${k}`] < .01, `${k}: lệch ghế`); assert.ok((d[`qua_tran_${k}`] ?? 0) < .05, `${k}: thủng trần ${d[`qua_tran_${k}`]} m`);
+      assert.ok(d[`nhanh_nhat_${k}`] < 16, `${k}: nhảy cóc`); assert.ok(d[`cao_cuoi_${k}`] < .02 && d[`xa_dich_${k}`] < .15, `${k}: xuống xe xong đứng sai chỗ`);
+    }
+    if (!nhom.length) { assert.match(d.loi.het_cho, /đang có người/); assert.match(d.loi.cho_la, /các chỗ/); assert.match(d.loi.bon_chan, /hai tay hai chân/); assert.match(d.loi.xe_thu, /xe biết nói/); assert.match(d.loi.dang_ngoi, /xuong_xe/); assert.match(d.loi.chua_ngoi, /không ngồi/); }
+  });
+}

@@ -262,6 +262,12 @@ def xe(ten, col):
     return lay(f'xe_{ten}', 'xe_song', col, lambda: (0, [X.dung(ten, col)]))[1][0]
 
 
+def khoang(ten, col):
+    """Xe cũ bản khoét rỗng cabin cho người ngồi (len_xe.py)."""
+    import len_xe as L
+    return lay(f'xe_{ten}_khoang', 'xe_song', col, lambda: (0, [L._dung_khoang(ten, None, col)]))[1][0]
+
+
 def nhan_vat(mo_dun, ct, col, them=''):
     """Như <mo_dun>.dung(ct, col) của người, con vật, robot và đồ vật: trọng số da cất thành nhóm đỉnh, lúc nạp thì đọc lại."""
     import importlib, thu as T
@@ -280,7 +286,7 @@ def nhan_vat(mo_dun, ct, col, them=''):
                 q = o.vertex_groups.new(name=k); u = np.round(np.asarray(u, float), 4)
                 for x in np.unique(u[u > 0]): q.add(np.nonzero(u == x)[0].tolist(), float(x), 'REPLACE')
         return tin, g
-    chu = json.dumps(ct, ensure_ascii=False, sort_keys=True, default=str)+them+str(T.BO_LONG); ma = re.sub(r'\W+', '_', str(ct if isinstance(ct, str) else ct.get('ma') or ct.get('ten') or 'nv').encode('ascii', 'ignore').decode())[:24]
+    chu = json.dumps([ct, m.MAU.get(ct)] if isinstance(ct, str) and isinstance(getattr(m, 'MAU', None), dict) else ct, ensure_ascii=False, sort_keys=True, default=str)+them+str(T.BO_LONG); ma = re.sub(r'\W+', '_', str(ct if isinstance(ct, str) else ct.get('ma') or ct.get('ten') or 'nv').encode('ascii', 'ignore').decode())[:24]
     tin, g = lay(f'nv_{mo_dun}_{ma}', mo_dun, col, dung, them=chu, ten_rieng=('objects', 'collections'))      # lưới, chất liệu tên chung ('dom', 'MM_CauMat'...) có đuôi .001 cũng không sao, không chỗ nào gọi theo tên
     if giu: return giu[0]
     nd, kc, im = tin.pop('_ghep')[0]; da = []
@@ -294,7 +300,7 @@ def nhan_vat(mo_dun, ct, col, them=''):
 
 def tat_ca():
     """Dựng sẵn mọi món còn thiếu. Trả về số món không cất được."""
-    import importlib, thu as T, xe_song as X
+    import importlib, thu as T, xe_song as X, khoang_xe as KX
     from chung import canh_moi, bo_suu_tap
     if tat(): _bao('NTV_KHO_DEM đang tắt kho'); return 1
     mon = [(k, m, lambda c, m=m: boi_canh(importlib.import_module(m), c)) for m, k in BOI_CANH.items()]
@@ -302,7 +308,7 @@ def tat_ca():
     for k in T.THU:
         mon += [(f'gam_{k}', 'thu', lambda c, k=k: xe_thu(k, c)), (f'thu_{k}_1', 'thu', lambda c, k=k: thu(k, c))]
         if T.THU[k]().long: mon.append((f'thu_{k}_1_khong_long', 'thu', lambda c, k=k: dat(True, lambda: thu(k, c))))
-    mon += [(f'xe_{k}', 'xe_song', lambda c, k=k: xe(k, c)) for k in X.XE]; tong = hong = 0
+    mon += [(f'xe_{k}', 'xe_song', lambda c, k=k: xe(k, c)) for k in X.XE]+[(f'xe_{k}_khoang', 'xe_song', lambda c, k=k: khoang(k, c)) for k in KX._MO]; tong = hong = 0
     for k, m, f in mon:
         t = time.time(); khoa = KHOA[m]; co = _tim(k, khoa)
         if not co: canh_moi(); T.BO_LONG = False; f(bo_suu_tap('KHO')); co = _tim(k, khoa)
