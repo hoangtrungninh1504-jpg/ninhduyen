@@ -149,6 +149,15 @@ test('hết lượt Claude lúc viết trước: chương đang vẽ vẫn xong 
   } finally { KHOA.gb = gb; }
 });
 
+test('hai chương cắt thẳng ở cùng một nơi thì giữ tông màu, khác nơi thì thôi', () => {
+  const d = path.join(GOC, 'mau'), f = path.join(d, 'chuong_0001', 'canh.py'), hang = { d: (id, t = '') => path.join(d, `chuong_${id.slice(-4)}`, t), duong: duongViec }; mkdirSync(path.dirname(f), { recursive: true });
+  const c = (ma, x) => ({ ma, ten: `C${ma}`, dai: 20, noi: 'pho', nhan_vat: [{ ten: 'ho' }], viec: 'v', ket: 'k', vao: 'cat', nhac: '', thoai: [], mon: [], ...x }), nhac = (x) => new P.PhimDai({ ...hang }, { id: '20260101000000abcdef', dai: 40, prompt: 'x', chuyen_canh: 'tu_chon' });
+  const phan = (x) => { const p = nhac(); p.doiDy({ chuong: [c(1), c(2, x)], mach: [], den: 40 }); return p.lay(1).phan_dai; };
+  writeFileSync(f, "p.mau_sac(6, 'am')\np.mau_sac(0, 'vui')\n# p.mau_sac(9, 'buon')\n"); assert.equal(P.mauCuoi(f), 'am'); assert.match(phan(), /mở chương bằng đúng p\.mau_sac\(0, 'am'\)/);
+  assert.doesNotMatch(phan({ noi: 'rung' }), /Tông màu/); assert.doesNotMatch(phan({ vao: 'den' }), /Tông màu/);
+  writeFileSync(f, "p.mau_sac(t1, 'am')\np.mau_sac(0, 'vui')\n"); assert.equal(P.mauCuoi(f), null); assert.doesNotMatch(phan(), /Tông màu/); assert.equal(P.mauCuoi(path.join(d, 'khong_co')), null);
+});
+
 test('bản cảnh đang vẽ không bị dọn khi Claude dựng nhiều bản khác để xem thử', async () => {
   const d = path.join(GOC, 'don'), kho = path.join(d, 'kho'), canh = path.join(d, 'canh.py'); mkdirSync(d, { recursive: true }); writeFileSync(path.join(d, 'chuong.json'), '{"ma":"x1"}');
   const ban = (i) => { writeFileSync(canh, `# ${i}`); return chuanBiCanh({ canh, dai: 2, rong: 640, cao: 360, kho }); };
