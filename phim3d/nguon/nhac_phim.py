@@ -5,12 +5,12 @@
 
 Mỗi chặng kết đúng giây `den`: app chọn số phách gần nhất rồi co giãn tốc độ rất ít. `nhan` là những giây cần một cú nhấn trùng với hình, `nghi` là [từ, đến] im lặng để nhường tiếng động.
 Kiểu chặng: mo_man (tinh nghịch), chu_de (đầy đủ), duoi (rượt đuổi), ron_ren (hồi hộp), buon (chậm, ít nhạc cụ), mung (ăn mừng, nhảy múa), ket (câu chót rồi dừng), ket_em (kết nhẹ).
-Mọi tiếng đều tổng hợp bằng toán, không có mẫu thu của ai; giai điệu viết riêng cho app. Giọng chỉ hát "na na" và hô "hê", không có lời.
+Giai điệu viết riêng cho app. Nhạc cụ dùng mẫu thu thật của bộ Fluid (MIT, xem mau_nhac_giay_phep.txt), thêm vài tiếng tổng hợp bằng toán. Tốp giọng chỉ hát "na na", không có lời.
 """
 import json, math, os, sys
 from functools import lru_cache
 import numpy as np
-from scipy.ndimage import uniform_filter1d
+from scipy.ndimage import map_coordinates
 from scipy.signal import butter, lfilter, resample_poly, sosfilt
 import am_thanh as A
 
@@ -22,7 +22,7 @@ DINH = 10**(-1.3/20)
 # ───────────────────────── chủ đề ─────────────────────────
 # (phách bắt đầu, dài, nửa cung so với chủ âm ở quãng giữa). Ba nốt nhảy lên rồi trượt xuống là câu móc, lặp ở ô 1 và 3; ô 5, 6 đuổi nhau xuống một bậc.
 CAU_A = [(0, .5, 0), (.5, .5, 4), (1, 1, 9), (2, .5, 7), (2.5, 1, 4),   (4, .5, 2), (4.5, .5, 2), (5, .5, 4), (5.5, 1, 2), (6.5, 1, -1),
-         (8, .5, 0), (8.5, .5, 4), (9, 1, 9), (10, .5, 7), (10.5, 1.2, 12),   (12, .5, 11), (12.5, .5, 9), (13, 1, 7), (14, .5, 5), (14.5, 1, 2),
+         (8, .5, 0), (8.5, .5, 4), (9, 1, 9), (10, .5, 7), (10.5, 1.2, 12),   (12, .5, 9), (12.5, .5, 11), (13, 1, 7), (14, .5, 5), (14.5, 1, 2),
          (16, .5, 5), (16.5, .5, 5), (17, .5, 9), (17.5, .5, 9), (18, 1, 7), (19, .8, 5),   (20, .5, 4), (20.5, .5, 4), (21, .5, 7), (21.5, .5, 7), (22, 1, 5), (23, .8, 4),
          (24, .5, 2), (24.5, .5, 4), (25, .5, 5), (25.5, .5, 7), (26, 1, 9), (27, 1, 11),   (28, 1.4, 12), (29.5, .5, 7), (30, 1, 12)]
 HOP_A = [(0, 0, 'M', 0), (4, 7, 'M', 11), (8, 9, 'm', 9), (12, 5, 'M', 5), (14, 7, 'M', 7), (16, 5, 'M', 5), (20, 0, 'M', 4), (24, 2, 'm', 2), (26, 7, '7', 7), (28, 0, 'M', 0)]      # phách, gốc, loại, nốt trầm
@@ -98,32 +98,9 @@ def _bo(m, d, v, r, so, lech, loc, vao, ra, rung=0., rong=.8):
     e = np.minimum(1, t/vao)*np.where(t > d, np.maximum(0, 1-(t-d)/ra)**2, 1); return _mep(x*e[:, None].astype(F4), .0005, .005)
 
 
-DANG = {'n': ((260, 90, 1.), (1100, 260, .09), (2500, 400, .05), (3600, 500, .02)), 'a': ((980, 190, 1.), (1560, 220, .62), (3150, 340, .3), (4500, 500, .17)), 'e': ((560, 130, 1.), (2450, 280, .5), (3300, 380, .32), (4600, 500, .15))}
-
-
-def _giong(m, d, v, r, dau='n', chinh='a', so=5, truot=0.):
-    """Tốp trẻ em hát "na": hòa âm của thanh quản đi qua cộng hưởng khoang miệng nhỏ, mở từ âm mũi sang nguyên âm. Tổng hợp hoàn toàn, không giống giọng ai."""
-    t = _t(d+.09); x = np.zeros((len(t), 2), F4); mo = np.clip((t-.035)/.06, 0, 1)**1.3; mo = mo.astype(F4) if dau else np.ones_like(t)
-    for s in range(so):
-        co = 1+r.uniform(-.05, .05); tre = r.uniform(0, .014); lech = r.uniform(-11, 11); u = np.maximum(t-tre, 0); f = _hz(m)*2**((lech-45*np.exp(-u/.045)+truot*100*np.minimum(u/d, 1)+13*np.sin(2*pi*r.uniform(5, 6)*t+r.uniform(0, 6))*np.clip((u-.15)/.25, 0, 1))/1200)
-        p = np.cumsum(f)/HZ+r.random(); y = np.zeros(len(t), F4); f0 = _hz(m)
-        for i in range(1, 40):
-            g = f0*i
-            if g > 9000: break
-            a, n = (sum(b*math.exp(-.5*((g-c*co)/w)**2)+.025*b/(1+((g-c*co)/(2.5*w))**2) for c, w, b in DANG[q]) for q in (chinh, dau or chinh)); y += (F4(n*.5)*(1-mo)+F4(a)*mo)*np.sin(2*pi*((p*i) % 1)).astype(F4)/i**.35
-        y += .05*_loc(r.standard_normal(len(t)).astype(F4), 2500, 7000)*mo; q = r.uniform(-.8, .8)
-        x += np.stack([y*math.cos((q+1)*pi/4), y*math.sin((q+1)*pi/4)], 1)
-    e = np.minimum(1, t/.022)*np.where(t > d, np.maximum(0, 1-(t-d)/.085), 1); return _mep(x*e[:, None].astype(F4))
-
-
 def _huyt(m, d, v, r):
     t = _t(d+.08); f = _hz(m)*2**((-90*np.exp(-t/.022)+14*np.sin(2*pi*5.6*t)*np.clip((t-.12)/.2, 0, 1))/1200); p = np.cumsum(f)/HZ
     x = np.sin(2*pi*(p % 1))+.05*np.sin(2*pi*(2*p % 1))+.1*_loc(r.standard_normal(len(t)).astype(F4), min(_hz(m)*.8, 9000), min(_hz(m)*1.6, 16000)); return _mep((x*np.minimum(1, t/.03)*np.where(t > d, np.maximum(0, 1-(t-d)/.075), 1)).astype(F4))
-
-
-def _sao(m, d, v, r):
-    t = _t(d+.1); f = _hz(m)*2**((-30*np.exp(-t/.03)+11*np.sin(2*pi*5.2*t)*np.clip((t-.18)/.25, 0, 1))/1200); p = np.cumsum(f)/HZ; h = np.minimum(1, t/.045)*np.where(t > d, np.maximum(0, 1-(t-d)/.095), 1)
-    x = sum(a*np.sin(2*pi*(p*i % 1)) for i, a in enumerate((1, .3, .13, .04), 1))+.12*_loc(r.standard_normal(len(t)).astype(F4), min(_hz(m)*1.2, 8000), min(_hz(m)*4, 18000))*(1+2*np.exp(-t/.03)); return _mep((x*h).astype(F4))
 
 
 def _tram(m, d, v, r):
@@ -132,61 +109,77 @@ def _tram(m, d, v, r):
     x = np.tanh(2.3*(.6*y+.8*np.sin(2*pi*(f*t % 1))))+.12*np.sin(2*pi*(3*f*t % 1))+.08*np.sin(2*pi*(4*f*t % 1))+.12*np.exp(-t/.006)*np.sin(2*pi*1900*t); return _mep((x*(.72+.28*np.exp(-t/.16))*np.exp(-np.maximum(t-d, 0)/.012)).astype(F4), .002, .012)
 
 
-def _tuba(m, d, v, r):
-    t = _t(d+.05); f = _hz(m)*2**(-35*np.exp(-t/.03)/1200); p = np.cumsum(f)/HZ; x = sum(a*np.sin(2*pi*(p*i % 1))*(1-np.exp(-t/(.006*i))) for i, a in enumerate((1, .85, .6, .38, .22, .13, .07), 1))
-    return _mep((x*np.minimum(1, t/.014)*(.7+.3*np.exp(-t/.1))*np.exp(-np.maximum(t-d, 0)/.018)).astype(F4), .002, .012)
-
-
-def _dan(m, d, v, r):
-    """Đàn phím: mỗi nốt hai dây lệch nhẹ, búa gõ, hòa âm cao tắt nhanh."""
-    a, b = (_day(m+c, d, v, r, 22, 1.5, .12, .75, .00025, .12) for c in ((-.02, .025) if m >= 55 else (0., 0.))); n = min(len(a), len(b)); return np.stack([a[:n]+.5*b[:n], .5*a[:n]+b[:n]], 1)
-
-
 def _chop(m, d, v, r): t = _t(d+.25); f = _hz(m); return _mep((np.sin(2*pi*(f*t % 1)+2.2*v*np.exp(-t/.09)*np.sin(2*pi*(f*3.01*t % 1)))*np.exp(-t/.28)+.5*np.exp(-t/.05)*_rang(f*2, t, r, 5)).astype(F4), .001, .03)      # tiếng gảy điện tử sáng
 
 
+# ───────────────────────── mẫu thu ─────────────────────────
+@lru_cache(1)
+def _kho():
+    """mau_nhac.bin: 4 byte dài, bảng JSON, rồi dữ liệu nén LZMA (hiệu hai mẫu liền nhau, byte thấp trước byte cao sau)."""
+    import lzma
+    with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'mau_nhac.bin'), 'rb') as f: b = f.read()
+    n = int.from_bytes(b[:4], 'little'); j = json.loads(b[4:4+n]); w = np.frombuffer(lzma.decompress(b[4+n:]), 'u1').reshape(2, -1).T.copy().view('<i2').ravel()
+    return j['tin'], {k: np.cumsum(w[i:i+a*c].reshape(c, a), axis=1, dtype=np.int32).T.astype(F4)/4096 for k, (i, a, c) in j['mau'].items()}
+
+
+def _choi(ten, m, d, v, r, vao=.001, ra=.05, bo=0., trong=0, sang=1.):
+    """Chơi một mẫu thu ở nốt m. bo: bỏ mấy giây đầu mẫu; trong: lấy mẫu của nốt thấp hơn mấy nửa cung cho tiếng nhỏ, trẻ hơn; sang: nhẹ tay thì tối tiếng hơn."""
+    tin, mau = _kho(); p, goc, h, a, b = min(tin[ten], key=lambda q: abs(q[1]-(m-trong if m else q[1]))); x = mau[f'{ten}_{p}']; k = 2**(((m-goc if m else 0)+r.uniform(-.04, .04))/12)*h/HZ
+    n = int((d+ra)*HZ); u = np.arange(n)*k+bo*h
+    if b: u = np.where(u > b, a+(u-a) % (b-a), u)
+    elif u[-1] > len(x): n = max(64, int((len(x)-bo*h)/k)); u = u[:n]
+    y = np.stack([map_coordinates(x[:, c], [u], order=3, mode='constant') for c in range(x.shape[1])], 1).astype(F4); t = np.arange(n, dtype=F4)/HZ
+    if sang and v < .9: y = _loc(y, None, min(18000, 2500+12000*v), 1)
+    y *= (np.minimum(1, t/vao)*np.clip((d+ra-t)/ra, 0, 1)**1.5)[:, None]; return y if y.shape[1] == 2 else y[:, 0]
+
+
+def _hai(*ds):
+    """Chồng vài lớp (tiếng, to)."""
+    n = max(len(x) for x, _ in ds); ra = np.zeros((n, 2), F4)
+    for x, g in ds: ra[:len(x)] += (x if x.ndim == 2 else x[:, None])*F4(g/_to_tai(x))
+    return ra
+
+
+def _na(m, d, v, r):
+    """Tốp giọng hát "na": mẫu hợp xướng thu thật lấy từ nốt thấp hơn cho giọng nhỏ tuổi hơn, mở từ âm mũi."""
+    x = _choi('hop_ca', m+.18, d, 1, r, .02, .09, trong=4); t = np.arange(len(x), dtype=F4)/HZ; k = np.clip((t-.03)/.06, 0, 1)[:, None]; return x*k+.8*_loc(x, None, 600)*(1-k)
+
+
+_m = lambda ten, **k: lambda m, d, v, r: _choi(ten, m, d, v, r, **k)
 NC = {
-    'uke': (lambda m, d, v, r: _day(m, d, v, r, 18, .42, .23, .85, .00003, .35, ((290, 1.25, 1.2), (560, 1.3, .6))), -14.),
-    'guitar': (lambda m, d, v, r: _day(m, d, v, r, 26, .8, .17, .8, .00005, .3, ((110, 1.3, .8), (230, 1.3, .7))), -14.),
-    'bup': (lambda m, d, v, r: _day(m, min(d, .12), v, r, 16, .17, .29, .8, .00008, .25, ((300, 1.4, .9), (900, 1.3, .3))), -11.),      # dây bật (pizzicato)
-    'moc': (lambda m, d, v, r: _thanh(m, d, v, r, (1, 3.93, 9.2), (1, .3, .1), .2, .25, 1800), -11.), 'xylo': (lambda m, d, v, r: _thanh(m, d, v, r, (1, 3., 6.1), (1, .45, .2), .13, .5, 3500), -13.),
-    'chuong': (lambda m, d, v, r: _thanh(m, d, v, r, (1, 2.76, 5.4), (1, .35, .12), .75, .15, 6000), -18.), 'hop_nhac': (lambda m, d, v, r: _thanh(m, d, v, r, (1, 2.01, 6.2), (1, .2, .1), .9, .12, 5000), -14.),
-    'dan': (_dan, -13.), 'gay': (_chop, -16.), 'tram': (_tram, -10.), 'tuba': (_tuba, -11.), 'huyt': (_huyt, -14.),
-    'ken': (lambda m, d, v, r: _bo(m, d, v, r, 3, 9, ((0, 900), (.035, 5200), (.3, 3400), (1, 2600)), .012, .07, .0025, .5), -13.),
-    'ken_to': (lambda m, d, v, r: _bo(m, d, v, r, 3, 8, ((0, 500), (.05, 1900), (1, 1100)), .018, .08, 0, .3), -13.),
-    'day': (lambda m, d, v, r: _bo(m, d, v, r, 5, 13, ((0, 2600), (1, 3400)), .09, .28, .0035, .9), -17.), 'day_ngat': (lambda m, d, v, r: _bo(m, min(d, .13), v, r, 4, 12, ((0, 5200), (1, 1500)), .006, .08, 0, .8), -14.),
+    'uke': (_m('uke', ra=.06), -14.), 'guitar': (_m('guitar', ra=.06), -14.), 'bup': (lambda m, d, v, r: _choi('bup', m-.15*(m < 77), max(d, .35), v, r, ra=.2), -11.),      # dây bật (pizzicato)
+    'moc': (lambda m, d, v, r: _choi('moc', m, max(d, .4), v, r, ra=.15), -11.), 'xylo': (lambda m, d, v, r: _choi('xylo', m, max(d, .3), v, r, ra=.15), -13.),
+    'chuong': (lambda m, d, v, r: _choi('chuong', m, max(d, .6), v, r, ra=.3), -18.), 'hop_nhac': (lambda m, d, v, r: _hai((_choi('hop_nhac', m, max(d, .5), v, r, ra=.2), 1.), (_thanh(m, d, v, r, (1, 2.01, 6.2), (1, .2, .1), .9, .12, 5000), .6)), -14.),
+    'dan': (_m('dan', ra=.18), -13.), 'gay': (_chop, -16.), 'tuba': (_m('tuba', vao=.008, ra=.06), -11.), 'huyt': (_huyt, -14.),
+    'tram': (lambda m, d, v, r: _hai((_choi('tram', m, d, v, r, ra=.04), 1.), (_tram(m, d, v, r), .7)), -10.),      # trầm điện thật chồng trầm điện tử
+    'ken': (lambda m, d, v, r: _hai((_choi('ken', m, d, v, r, .004, .08), 1.), (_choi('kenle', m, d, v, r, .01, .07), .5)), -13.), 'ken_to': (_m('tromb', vao=.008, ra=.07), -13.),
+    'day': (_m('day', vao=.07, ra=.3, sang=0), -17.), 'day_ngat': (lambda m, d, v, r: _choi('day', m, min(d, .13), v, r, .004, .1, bo=.05), -14.),
     'nen': (lambda m, d, v, r: _bo(m, d, v, r, 5, 15, ((0, 900), (.5, 1500), (1, 1000)), .22, .5, .002, 1.), -20.), 'sieu': (lambda m, d, v, r: _bo(m, d, v, r, 7, 22, ((0, 7500), (1, 4200)), .004, .09, 0, 1.), -17.),
-    'thep': (lambda m, d, v, r: _thanh(m+.12*r.uniform(-1, 1), d, v, r, (1, 2.003, 3.01, 4.2), (1, .75, .3, .12), .55, .2, 2600), -13.), 'sao': (_sao, -15.), 'tranh': (lambda m, d, v, r: _day(m, d, v, r, 24, .75, .1, .7, .00004, .4, ((420, 1.3, .6),)), -14.), 'phong_cam': (lambda m, d, v, r: _bo(m, d, v, r, 3, 10, ((0, 3200), (1, 4200)), .02, .06, 0, .5), -15.),
-    'na': (_giong, -13.), 'he': (lambda m, d, v, r: _giong(m, d, v, r, '', 'e', 7, -3.), -13.),
+    'thep': (lambda m, d, v, r: _hai((_choi('thep', m, max(d, .4), v, r, ra=.15), 1.), (_thanh(m, d, v, r, (1, 2.003, 3.01, 4.2), (1, .75, .3, .12), .55, .2, 2600), .5)), -13.), 'sao': (_m('sao', vao=.03, ra=.09), -15.), 'tranh': (lambda m, d, v, r: _day(m, d, v, r, 24, .75, .1, .7, .00004, .4, ((420, 1.3, .6),)), -14.),
+    'phong_cam': (lambda m, d, v, r: _bo(m, d, v, r, 3, 10, ((0, 3200), (1, 4200)), .02, .06, 0, .5), -15.), 'na': (_na, -13.),
 }
 
 
 # trống: (tiếng, dB)
 def _tr_cai(v, r): t = _t(.38); p = 47*t+5.2*(1-np.exp(-t/.016))*.5+1.1*(1-np.exp(-t/.05)); return np.tanh(1.7*np.sin(2*pi*p)*np.exp(-t/.13))+.5*v*_loc(r.standard_normal(len(t)).astype(F4), 2000, 9000)*np.exp(-t/.004)+.25*np.sin(2*pi*(170*t+1.5*(1-np.exp(-t/.006))))*np.exp(-t/.03)
 def _tr_con(v, r): t = _t(.26); n = r.standard_normal(len(t)).astype(F4); return .8*np.sin(2*pi*(188*t+.9*(1-np.exp(-t/.01))))*np.exp(-t/.055)+.4*np.sin(2*pi*331*t)*np.exp(-t/.035)+.75*_loc(n, 1400, 9500)*np.exp(-t/(.05+.03*v))+.5*_loc(n, 5000)*np.exp(-t/.012)
-def _vo_tay(v, r):
-    t = _t(.3); x = np.zeros((len(t), 2), F4)
-    for i in range(7):      # nhiều đôi tay, không đều tăm tắp
-        s = r.uniform(0, .022); e = np.where(t >= s, np.exp(-(t-s).clip(0)/r.uniform(.006, .018)), 0); q = r.uniform(-.9, .9); f = r.uniform(950, 1900); y = _loc(r.standard_normal(len(t)).astype(F4), f*.7, f*1.9)*e; x += np.stack([y*(1-q), y*(1+q)], 1).astype(F4)
-    return x+.16*_loc(r.standard_normal((len(t), 2)).astype(F4), 1200, 6000)*np.exp(-t/.07)[:, None]
-def _mu(v, r, dai=.035): t = _t(dai*6); k = sum(np.sign(np.sin(2*pi*f*t+r.uniform(0, 6))) for f in (3217, 4421, 5233, 6011, 7349, 8117)); return _loc((.35*k+r.standard_normal(len(t))).astype(F4), 7200, None, 3)*np.exp(-t/dai)
-def _xoc(v, r): t = _t(.09); return _loc(r.standard_normal(len(t)).astype(F4), 5200, 13000)*np.sin(pi*np.clip(t/.085, 0, 1)**.55)**2
-def _luc_lac(v, r): t = _t(.2); k = sum(np.sin(2*pi*f*t+r.uniform(0, 6))*np.exp(-t/r.uniform(.03, .08)) for f in r.uniform(6000, 12500, 9)); return .3*k+.7*_loc(r.standard_normal(len(t)).astype(F4), 7000)*np.exp(-t/.03)
-def _cham(v, r, dai=1.9):
-    t = _t(dai); k = sum(np.sin(2*pi*f*t+r.uniform(0, 6))*np.exp(-t/r.uniform(.2, .7)) for f in r.uniform(2800, 11000, 24)); x = np.stack([.12*k+_loc(r.standard_normal(len(t)).astype(F4), 3200)*np.exp(-t/(dai*.24)) for _ in (0, 1)], 1); return x
-def _tom(v, r, f=110): t = _t(.45); return np.sin(2*pi*(f*t+1.3*(1-np.exp(-t/.03))))*np.exp(-t/.13)+.25*_loc(r.standard_normal(len(t)).astype(F4), 800, 5000)*np.exp(-t/.012)
-def _go(v, r, f=880): t = _t(.12); return (np.sin(2*pi*f*t)+.5*np.sin(2*pi*f*2.57*t))*np.exp(-t/.022)+.3*_loc(r.standard_normal(len(t)).astype(F4), 1500, 6000)*np.exp(-t/.003)
 def _bung_tay(v, r): t = _t(.14); return _loc(r.standard_normal(len(t)).astype(F4), 1700, 3600)*np.exp(-t/.011)+.5*np.sin(2*pi*2250*t)*np.exp(-t/.008)
 def _dang_len(v, r, d=1.): t = _t(d); u = t/d; x = np.stack([A.loc_dong(r.standard_normal(len(t)).astype(F4), HZ, 500*(16**u), 'dai', 1.2) for _ in (0, 1)], 1); return x*(u**2.2)[:, None]
 
 
-def _conga(v, r, f=210): t = _t(.3); return np.sin(2*pi*(f*t+.35*(1-np.exp(-t/.012))))*np.exp(-t/.075)+.4*np.sin(2*pi*f*2.4*t)*np.exp(-t/.02)+.35*_loc(r.standard_normal(len(t)).astype(F4), 1200, 5000)*np.exp(-t/.006)
-def _chuong_xe(v, r): t = _t(.28); return sum(np.sin(2*pi*f*t+r.uniform(0, 6))*np.exp(-t/r.uniform(.05, .12)) for f in r.uniform(4200, 9500, 14))*(1+.5*np.sin(2*pi*31*t))
+def _vo_tay(v, r):
+    """Mấy đôi tay cùng vỗ, không đều tăm tắp."""
+    x = np.zeros((int(.5*HZ), 2), F4)
+    for i in range(4): a = int(r.uniform(0, .016)*HZ)*(i > 0); y = _choi('t_vo', 0, .4, 1, r, .0003, .03)[:, ::1 if i % 2 else -1]; k = 2**(r.uniform(-2.5, 2.5)/12); y = np.stack([np.interp(np.arange(0, len(y)-1, k), np.arange(len(y)), y[:, c]) for c in (0, 1)], 1); y = y[:len(x)-a]; x[a:a+len(y)] += y*F4(1 if i == 0 else .6)
+    return x
 
 
-TRONG = {'cai': (_tr_cai, -6., 0), 'con': (_tr_con, -9., .03), 'vo': (_vo_tay, -11., 0), 'mu': (_mu, -24., .28), 'mu_mo': (lambda v, r: _mu(v, r, .13), -22., .28), 'xoc': (_xoc, -25., -.4), 'lac': (_luc_lac, -23., .5), 'cham': (_cham, -16., -.15),
-         'tom1': (lambda v, r: _tom(v, r, 165), -12., .35), 'tom2': (lambda v, r: _tom(v, r, 122), -11., 0), 'tom3': (lambda v, r: _tom(v, r, 88), -10., -.35), 'go': (_go, -19., .35), 'go2': (lambda v, r: _go(v, r, 640), -19., -.35), 'bung': (_bung_tay, -17., -.2), 'dang': (lambda v, r: _dang_len(v, r, 1.8), -20., 0), 'conga': (_conga, -14., -.35), 'conga2': (lambda v, r: _conga(v, r, 155), -14., .3), 'chuong_xe': (_chuong_xe, -23., .3)}
-BE = {'tram': 'tram', 'tuba': 'tram', 'na': 'giong', 'he': 'giong', **dict.fromkeys(('uke', 'guitar', 'dan', 'sieu', 'gay', 'nen', 'day', 'day_ngat'), 'hoa')}      # còn lại là 'giai'; trống là 'trong'
+_t_ = lambda ten, d=.6, **k: lambda v, r: _choi('t_'+ten, 0, d, .4+.6*v, r, .0003, .04, **k)
+TRONG = {'cai': (lambda v, r: _hai((_choi('t_cai', 0, .3, 1, r, .0003), .55), (_tr_cai(v, r), 1.)), -6., 0), 'con': (lambda v, r: _hai((_choi('t_con' if r.random() < .6 else 't_con2', 0, .5, .4+.6*v, r, .0003), 1.), (_tr_con(v, r), .5)), -9., .03), 'vo': (_vo_tay, -11., 0),
+         'mu': (_t_('mu', .12), -24., .28), 'mu_mo': (_t_('mu_mo', .3), -22., .28), 'xoc': (_t_('xoc2', .15), -24., -.4), 'lac': (_t_('luc_lac', .35), -23., .5), 'cham': (lambda v, r: _choi('t_cham' if r.random() < .6 else 't_cham2', 0, 2., 1, r, .0003, .2), -16., -.15),
+         'tom1': (_t_('tom1'), -12., .35), 'tom2': (_t_('tom2'), -11., 0), 'tom3': (_t_('tom3'), -10., -.35), 'go': (_t_('go', .25), -19., .35), 'go2': (_t_('go2', .25), -19., -.35), 'bung': (_bung_tay, -17., -.2), 'dang': (lambda v, r: _dang_len(v, r, 1.8), -20., 0),
+         'conga': (_t_('conga', .4), -14., -.35), 'conga2': (_t_('conga2', .4), -14., .3), 'chuong_xe': (_t_('chuong_xe', .35), -23., .3)}
+BE = {'tram': 'tram', 'tuba': 'tram', 'na': 'giong', **dict.fromkeys(('uke', 'guitar', 'dan', 'sieu', 'gay', 'nen', 'day', 'day_ngat'), 'hoa')}      # còn lại là 'giai'; trống là 'trong'
 VANG = {'giai': .2, 'hoa': .16, 'giong': .26, 'tram': 0., 'trong': .07}
 LECH = {'uke': -.45, 'guitar': .45, 'chuong': .3, 'xylo': .25, 'moc': -.1, 'bup': .15, 'huyt': -.15, 'gay': .25}
 
@@ -284,7 +277,7 @@ def _chu_de(p, goc, muc=2, **k):
         b = 'AB'[i % 2] if p.B > 40 else 'A'; H = hop(b, p.thu(False)); M = cau(b, p.thu(False)); _nen_vui(p, t0, H, goc, muc+(i > 0))
         for t, d, n in M:
             m = goc+n; ns = _hop_tai(H, t)[2]; p.n('moc', t0+t, d, m, .85); p.n('chuong', t0+t, d, m+12, .6)
-            if b == 'B' or t >= 16 or i: p.n('na', t0+t, d*.92, m if m <= 79 else m-12, .8)
+            if b == 'B' or t >= 16 or i: p.n('na', t0+t, d*.92, m-12, .8)
             if b == 'B' or i: p.n('ken', t0+t, d*.8, m-12, .65)
             if d >= 1: p.n('huyt', t0+t, d*.9, m+12, .6) if b == 'B' else p.n('bup', t0+t, .2, _duoi_bac(m, ns, goc), .6)
         for o in range(8): p.mau(t0+4*o, TRONG_VUI, .95)
@@ -313,11 +306,11 @@ def _ron_ren(p, goc, **k):
         H = hop('A', p.thu(True)); M = cau('A', p.thu(True))
         for t, d, ns, tr in H:
             a = goc-24+tr; a = a-12 if a > 47 else a
-            for u, x in ((0, 0), (1, 7), (2, 12), (3, 6)):      # bước chân rón rén, có nốt lạc nửa cung
+            for u, x in ((0, 0), (1, 7), (2, 12), (3, 6)) if t % 16 < 12 else ((0, 0), (3, 6)):      # bước chân rón rén, có nốt lạc nửa cung
                 if u < d: p.n('bup', t0+t+u, .2, a+12+x, .8); p.n('tuba', t0+t+u, .28, a, .45) if u % 2 == 0 else None
             [p.n('nen', t0+t, d, m, .5) for m in _the(ns, goc, 55, 66)[:2]]
         for t, d, n in M:
-            if t % 8 < 4: p.n('moc', t0+t, .3, goc+n-12, .7); p.n('hop_nhac', t0+t, .4, goc+n+12, .45)      # chỉ hỏi, để trống câu trả lời
+            if t % 8 < 4: p.n('moc', t0+t, .3, goc+n-12, .7); p.n('ken_to', t0+t, .16, goc+n-24, .5)      # chỉ hỏi, để trống câu trả lời
             elif t % 8 >= 6.5: p.n('hop_nhac', t0+t, .8, goc+n+12, .5)
         for o in range(8):
             p.mau(t0+4*o, {'go': 'x.......x.......', 'go2': '....x.......x...', 'xoc': '..o...o...o...o.'}, .75)
@@ -341,30 +334,38 @@ def _buon(p, goc, **k):      # chậm một nửa: một ô của chủ đề tr
 
 
 def _mung(p, goc, **k):
+    """Ăn mừng. Cứ ba câu một lượt: đầy đủ; câu đáp bớt nhạc cụ bốn ô rồi dồn lên; trở lại dày hơn."""
     for i, t0 in _khoi(p):
-        b = 'ABA'[i % 3]; H = hop(b, p.thu(False)); M = cau(b, p.thu(False)); _nen_vui(p, t0, H, goc, 2)
+        b = 'ABA'[i % 3]; H = hop(b, p.thu(False)); M = cau(b, p.thu(False)); mong = t0+16 if b == 'B' else t0; q = Ban(p.B); q.tu = max(p.tu, mong); _nen_vui(q, t0, H, goc, 2)
         for t, d, ns, tr in H:
             V = _the(ns, goc, 60, 73)
             for u, l, v in ((0, .6, .95), (.75, .55, .8), (1.5, .4, .9), (2.5, .4, .85), (3.25, .6, .9)):
-                if u < d: [p.n('sieu', t0+t+u, l, m, v) for m in V]; [p.n('ken', t0+t+u, l*.7, m, v*.8) for m in V[-2:]] if i or t >= 16 else None
-            L = [*V, V[0]+12]; [p.n('gay', t0+t+j*.25, .2, L[(j*3) % len(L)]+12, .7 if j % 4 == 0 else .48) for j in range(int(d*4))]
+                if u < d: [q.n('sieu', t0+t+u, l, m, v) for m in V]; [q.n('ken', t0+t+u, l*.7, m, v*.8) for m in V[-2:]] if i or t >= 16 else None
+            L = [*V, V[0]+12]; [q.n('gay', t0+t+j*.25, .2, L[(j*3) % len(L)]+12, .7 if j % 4 == 0 else .48) for j in range(int(d*4))]
+            if b == 'B' and t < 16: [p.n('uke', t0+t+u+c*.02, .4, m, .8) for u in (0, 1, 1.5, 2.5, 3.5) if u < d for c, m in enumerate(V)]; p.n('tuba', t0+t, .6, goc-36+tr if goc-36+tr > 30 else goc-24+tr, .7)
+            if i % 3 == 2: [p.n('day', t0+t, d, m+12, .7) for m in V[-2:]]
         for t, d, n in M:
-            m = goc+n; c = m if m <= 79 else m-12; ns = _hop_tai(H, t)[2]; p.n('na', t0+t, d*.92, c, .95); p.n('na', t0+t, d*.92, _duoi_bac(c, ns, goc), .6); p.n('ken', t0+t, d*.8, m-12, .65); p.n('moc', t0+t, d, m, .7); p.n('chuong', t0+t, d, m+12, .7)
+            m = goc+n; c = m-12; ns = _hop_tai(H, t)[2]; p.n('na', t0+t, d*.92, c, .95); p.n('moc', t0+t, d, m, .7)
+            if b == 'B' and t < 16: p.n('huyt', t0+t, d*.9, m+12, .6); continue
+            p.n('na', t0+t, d*.92, _duoi_bac(c, ns, goc), .6); p.n('ken', t0+t, d*.8, m if i % 3 == 2 else m-12, .7); p.n('chuong', t0+t, d, m+12, .7)
+            if i % 3 == 2: p.n('xylo', t0+t, .2, m+12, .6)
         for o in range(8):
-            p.mau(t0+4*o, TRONG_MUNG, 1.)
-            if o % 4 == 3: p.n('he', t0+4*o+3, .42, goc+4, .95); p.n('he', t0+4*o+3, .42, goc-3, .7)
-        p.t('cham', p.tu, 1.); p.t('cham', t0+16, .7); _lan_trong(p, t0+32)
+            u = t0+4*o
+            if u < mong: p.mau(u, {'vo': 'x...X...x...X...', 'lac': 'x.x.x.x.x.x.x.x.', 'bung': '......x.......x.'}, .8 if o < 2 else 1.); o == 2 and p.mau(u, {'cai': 'X...X...X...X...'}, .8); o == 3 and p.mau(u, {'con': 'o.o.o.o.xxxxXXXX'}, .9)
+            else: q.mau(u, TRONG_MUNG, 1.)
+            if o % 4 == 3 and u >= mong: p.n('na', u+3, .42, goc+4, .9); p.n('na', u+3, .42, goc-5, .8); p.t('vo', u+3, 1.)
+        p.not_ += q.not_; p.trong += q.trong; p.t('cham', max(p.tu, mong), 1.); b != 'B' and p.t('cham', t0+16, .7); _lan_trong(p, t0+32)
 
 
 def _ket(p, goc, **k):
     """Câu chót: nửa sau chủ đề rồi một cú dừng, ngân tới hết."""
     B = p.B; n = max(0, min(16, int((B-4)//4)*4)); H = hop('A', p.thu(False)); M = cau('A', p.thu(False)); ba = 3 if p.thu(False) else 4; t0 = n-28      # ô 8 của chủ đề rơi đúng vào nốt dừng
     for t, d, m in M:
-        if 0 <= t0+t < n: p.n('na', t0+t, d*.9, goc+m, .9); p.n('ken', t0+t, d*.8, goc+m, .85); p.n('moc', t0+t, d, goc+m, .8); p.n('chuong', t0+t, d, goc+m+12, .7)
+        if 0 <= t0+t < n: p.n('na', t0+t, d*.9, goc+m-12, .9); p.n('ken', t0+t, d*.8, goc+m, .85); p.n('moc', t0+t, d, goc+m, .8); p.n('chuong', t0+t, d, goc+m+12, .7)
     q = Ban(n)
     if n: _nen_vui(q, t0, H, goc, 2); [q.mau(4*o, TRONG_MUNG, 1.) for o in range(n//4)]; _lan_trong(q, n)
     p.not_ += q.not_; p.trong += q.trong
-    for nc, ms, v in (('sieu', (0, ba, 7, 12), .9), ('ken', (0, ba, 7, 12), 1.), ('uke', (0, ba, 7), 1.), ('dan', (-24, -12, 0, ba, 7), 1.), ('tram', (-24,), 1.), ('chuong', (12, 12+ba, 24), .8), ('na', (ba, 7, 0), .9)):
+    for nc, ms, v in (('sieu', (0, ba, 7, 12), .9), ('ken', (0, ba, 7, 12), 1.), ('uke', (0, ba, 7), 1.), ('dan', (-24, -12, 0, ba, 7), 1.), ('tram', (-24,), 1.), ('chuong', (12, 12+ba, 24), .8), ('na', (ba-12, -5, 0), .9)):
         for m in ms: p.n(nc, n, B-n if nc in ('dan', 'uke', 'chuong') else min(1.1 if nc != 'na' else 2., B-n), goc+m+(12 if nc == 'tram' and goc+m < 33 else 0), v)
     for x in ('cai', 'con', 'vo', 'cham'): p.t(x, n, 1.)
 
@@ -410,7 +411,7 @@ def xep(doan):
         if d.get('kieu') not in KIEU: raise ValueError(f"không có kiểu nhạc '{d.get('kieu')}', chọn trong: {', '.join(KIEU)}")
         den = float(d['den']); dai = den-t
         if not .9 <= dai <= 900: raise ValueError(f"chặng {d['kieu']} dài {dai:.1f} giây, cần từ 0,9 giây trở lên")
-        nhip = float(d.get('nhip') or KIEU[d['kieu']]); B = max(2, round(dai*nhip/60)); ra.append((d['kieu'], t, den, B, dai/B, d)); t = den
+        nhip = float(d.get('nhip') or KIEU[d['kieu']]); B = max(2, round(dai*nhip/60)); B4 = 4*round(B/4); B = B4 if B4 >= 4 and abs(B4*60/dai/nhip-1) < .06 else B; ra.append((d['kieu'], t, den, B, dai/B, d)); t = den
     return ra
 
 

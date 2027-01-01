@@ -13,7 +13,7 @@ G = 2      # phách mỗi giây
 NGHI = [(2., 2.5), (50., 52.), (56., 58.), (62., 64.), (154., 155.5)]
 CHUONG = (17., 70., 95., 126.)
 # độ to từng đoạn (giây, dB)
-TO = [(0, -2), (3, -1.5), (8, -3), (10, 0), (20, -1), (39, .5), (44, -.5), (72, -1), (84, -1), (90, -.5), (97, -1), (100, -1), (114, 0), (126, 1), (130, -.5), (134, 0), (138, .5), (142, 1), (146, -2), (148, 1), (153, 0), (155.5, 1.5), (162, -1), (166, 1.5), (178, 1.5)]
+TO = [(0, -2), (3, -1.5), (8, -3), (10, 0), (20, -1), (39, .5), (44, -.5), (72, -1), (84, -1), (90, -.5), (97, -1), (100, -1), (114, 0), (126, 1), (130, -.5), (134, 0), (138, .5), (142, 1), (146, -2), (148, 1), (153, 1), (155.5, 1.5), (162, -1), (166, 1.5), (178, 1.5)]
 
 
 def chu(p, t0, tu, den, nc, goc, cau='A', thu=False, gian=1., rong=.95, them=0):
@@ -22,7 +22,7 @@ def chu(p, t0, tu, den, nc, goc, cau='A', thu=False, gian=1., rong=.95, them=0):
     for t, d, n in N.cau(cau, thu):
         if tu <= t < den:
             for c, o, v in nc:
-                m = goc+n+(o if o != 'hai' else 0); m = N._duoi_bac(m, N._hop_tai(H, t)[2], goc) if o == 'hai' else m; m = m-12 if c == 'na' and m > 79 else m
+                m = goc+n+(o if o != 'hai' else 0); m = N._duoi_bac(m, N._hop_tai(H, t)[2], goc) if o == 'hai' else m; m = m-12 if c == 'na' else m
                 p.n(c, t0+(t-tu)*gian, d*gian*rong, m, v*(1. if t % 2 == 0 else .92))
     return t0+(den-tu)*gian
 
@@ -161,9 +161,9 @@ def viet():
     for i in range(4):
         t = 260+8*i; chu(p, t, 8*i, 8*i+8, lop[i], C); dem(p, t, hoa(8*i, 8*i+8), C, 'dinh' if i else 'duoi', .85+.05*i); trong(p, t, 8, DUOI if i == 0 else DINH if i < 3 else DINH | {'xoc': 'xxxxxxxxxxxxxxxx', 'vo': '....X.......X...'}, .85+.05*i); p.t('cham', t, .7+.1*i); N._lan_trong(p, t+8, 'nhe')
     p.n('day', s(146), 4, C+7, .5); p.n('day', s(146), 4, C+17, .5); cuon(p, s(146), 4, .05, 1.); bay_len(p, s(146), 4); chay_len(p, s(147), 8, C, 'day_ngat', tu=-5, v=.9)
-    dam(p, s(148), C, 1., lon=True); H = [(0, 4, [5, 9, 12, 19], 5), (4, 4, [0, 4, 7, 14], 4), (8, 2, [7, 11, 14], 7)]; dem(p, 296, H, C, 'rong', 1.)
-    for t, l, m in ((0, 2, 9), (2, 1, 12), (3, 1, 16), (4, 2.5, 19), (6.5, 1.5, 16), (8, 2, 14)): p.n('na', 296+t, l, C+m-(12 if m > 7 else 0), .85); p.n('day', 296+t, l, C+m, .9); p.n('sao', 296+t, l, C+m+(12 if m < 12 else 0), .7); p.n('ken', 296+t, l, C+m-12, .6)
-    dam(p, s(153), C, 1.); [p.n('xylo', 306.5+i*.25, .15, C+24-2*i, .8-.1*i) for i in range(6)]
+    dam(p, s(148), C, 1., lon=True); H = [(0, 4, [5, 9, 12, 19], 5), (4, 4, [0, 4, 7, 14], 4), (8, 1.25, [7, 11, 14], 7)]; dem(p, 296, H, C, 'rong', 1.)
+    for t, l, m in ((0, 2, 9), (2, 1, 12), (3, 1, 16), (4, 2.5, 19), (6.5, 1.5, 16), (8, 1.25, 14)): p.n('na', 296+t, l, C+m-12, .85); p.n('day', 296+t, l, C+m, .9); p.n('sao', 296+t, l, C+m+(12 if m < 12 else 0), .7); p.n('ken', 296+t, l, C+m-12, .6)
+    dam(p, s(153), C, 1.); [p.t(x, s(153), 1.) for x in ('con', 'vo', 'tom2')]; p.n('tram', s(153), 1., tram(C, 0), 1.); [p.n('sieu', s(153), .5, C+m, 1.) for m in (-12, 0, 4, 7)]; [p.n('xylo', 306.5+i*.25, .15, C+24-2*i, .8-.1*i) for i in range(6)]
     k.n('bup', 309, .2, C+7, .4); k.n('bup', 310, .2, C+7, .5)
     # 155,5: đèn sáng
     dam(p, 311, C, 1., lon=True); [p.t('vo', 311.5+i*.25, .5) for i in range(2)]
@@ -177,7 +177,7 @@ def viet():
     full = [('na', 0, 1.), ('na', 'hai', .75), ('ken', 0, .85), ('moc', 0, .8), ('chuong', 12, .75), ('huyt', 12, .6)]; dam(p, 332, E, 1., lon=True)
     for t0, tu, den in ((332, 0, 16), (348, 24, 32)):
         chu(p, t0, tu, den, full, E); dem(p, t0, hoa(tu, den), E, 'mung'); trong(p, t0, den-tu, NHAY)
-    for t in (335, 343, 351): p.n('he', t, .42, E+4, 1.); p.n('he', t, .42, E-3, .8)
+    for t in (335, 343, 351): p.n('na', t, .42, E+4, 1.); p.n('na', t, .42, E-5, .9); p.t('vo', t, 1.)
     p.t('cham', 340, .8); p.t('cham', 348, 1.); N._lan_trong(p, 348); N._lan_trong(p, 356)
     dam(p, 356, E, 1., lon=True); [p.n(c, 357.5, .4, E+m, .9) for c, m in (('ken', 7), ('moc', 7), ('day_ngat', -5))]
     dam(p, 358, E, 1.); p.t('vo', 358, 1.); p.n('dan', 358, 1.6, E-24, .9); [p.n(c, 358, 1.4, E+m, .8) for c in ('dan', 'uke', 'chuong') for m in (0, 4, 7)]
