@@ -546,12 +546,10 @@ def di_tren(x, t, lon, den=None, tu=None, toi=None, cho=None, quay=None):
     if not di_: h0 = huong_(truc) if quay is None else None; h0 = h0 if h0 is not None else x._toa(_nguoc(x, m.goc)[0], 0.)[1]+math.radians(quay); diem, _, A_ = ung_vien(cho or 'bụng', h0, 1)[0]; B_ = A_
     else:
         v = _cho_tren(m, toi or 'ngực')-_cho_tren(m, tu or 'chân'); h0 = huong_(truc if v@truc >= 0 else -truc); tot = None
-        for e1, _, p in ung_vien(tu or 'chân', h0, 7):
-            for e2, _, q in ung_vien(toi or 'ngực', h0, 7):
-                l = np.linalg.norm(q-p)
-                if l < .12*b.dai or (q-p)@v <= 0: continue
-                h = huong_(q-p); e = e1+e2+sum(cham(p+(q-p)*u, h)[0] for u in (0, .2, .4, .6, .8, 1))*.5-.5*l
-                if tot is None or e < tot[0]: tot = (e, p, q, h)
+        doi_ = sorted(((e1+e2-2.6*min(l, .5*b.dai), i_, j_, p, q) for i_, (e1, _, p) in enumerate(ung_vien(tu or 'chân', h0, 45)) for j_, (e2, _, q) in enumerate(ung_vien(toi or 'ngực', h0, 45)) for l in (float(np.linalg.norm(q-p)),) if l > .12*b.dai and (q-p)@v > .7*l*np.linalg.norm(v)), key=lambda w: w[:3])
+        for e, _, _, p, q in doi_[:160]:      # quãng dài mà suốt đường không vướng ai
+            h = huong_(q-p); e = e+sum(cham(p+(q-p)*u, h)[0] for u in (0, .2, .4, .6, .8, 1))*.5
+            if tot is None or e < tot[0]: tot = (e, p, q, h)
         if tot is None: raise ValueError(f"trên mình {lon.ten} không đủ chỗ cho {x.ten} đi từ {tu or 'chân'} tới {toi or 'ngực'}: cho đứng yên bằng cho='bụng' hoặc thu nhỏ co=")
         _, A_, B_, h0 = tot
     def duong(a_, b_):
@@ -568,26 +566,32 @@ def di_tren(x, t, lon, den=None, tu=None, toi=None, cho=None, quay=None):
         ra, j = [], n-1
         while j > 0: ra.append(nut[j]); j = tu_[j]
         return ra[::-1]
-    def cho_dat(q, gan=None):      # chỗ đất trống gần nhất để lấy đà, để đáp; đường bay không vắt qua đầu ai
+    def cho_dat(q, h_, gan=None):      # chỗ đất trống gần nhất để lấy đà, để đáp; đường bay không vắt qua đầu ai
         z0 = float(k.cao(q[None], None)[0]); tot = None
         for g in range(-180, 180, 15):
-            v = quanh(LEN, math.radians(g))[:2, :2]@-truc; be = A((-v[1], v[0]))*.5*a.rong
+            v = quanh(LEN, math.radians(g))[:2, :2]@-truc; hv = huong_(v if gan is None else -v); be = A((-v[1], v[0]))*.5*a.rong
             for l in np.arange(.2, 4., .08):
                 p = q+v*l
                 if not (cham.trong(p, huong_(-v)) and cham.trong(p, huong_(v))): continue
-                w = np.linspace(.08, .95, 24); ben = np.concatenate([q+v*l*w[:, None]+e for e in (0, be, -be)]); cao = max(0., float((k.cao(ben, None)-(z0*(1-np.tile(w, 3))+k.san*np.tile(w, 3))).max())-.15*a.cao); e = l+4*cao+abs(g)*.0008+(.25*np.linalg.norm(p-gan) if gan is not None else 0)
+                w = np.linspace(.08, .95, 24); ben = np.concatenate([q+v*l*w[:, None]+e for e in (0, be, -be)]); cao = max(0., float((k.cao(ben, None)-(z0*(1-np.tile(w, 3))+k.san*np.tile(w, 3))).max())-.15*a.cao); e = l+4*cao+(.25*min(1.5, cham(q, hv)[0])+.5*abs(math.remainder(hv-h_, 2*math.pi))/math.pi)+(.25*np.linalg.norm(p-gan) if gan is not None else 0)
                 if tot is None or e < tot[0]: tot = (e, p, v)
                 break
         return tot[1:] if tot else (q-truc*3, -truc)
     x.tren = [*x.tren, k]; q0, n0 = _nguoc(x, A((*A_, 0.))); q1, n1 = _nguoc(x, A((*B_, 0.))); doi = lambda g, q: math.degrees(g-x._toa(q, 0.)[1]); len0 = t if k.san_sang else t+LEN_
     if k.san_sang: x.s0, x.lan = q0, n0; x.huong0 = math.radians(doi(h0, q0))
     else:
-        luc = lambda v: A(x._toa(x.s0+x._s(v), x._lan(v))[0], float)[:2]; g0, v = cho_dat(A_, luc(t)); s_, n_ = _nguoc(x, A((*g0, 0.))); ray = duong(luc(t), g0); xa = np.linalg.norm(np.diff([luc(t), *ray], axis=0), axis=1); het_ = max(.3, t-.12); dai_ = max(.8, min(5., xa.sum()/1.1)); luc_ = max(0., het_-dai_); moc = luc_+(het_-luc_)*np.r_[0, np.cumsum(xa)]/max(xa.sum(), 1e-6)
+        luc = lambda v: A(x._toa(x.s0+x._s(v), x._lan(v))[0], float)[:2]; g0, v = cho_dat(A_, h0, luc(t)); s_, n_ = _nguoc(x, A((*g0, 0.))); ray = duong(luc(t), g0); xa = np.linalg.norm(np.diff([luc(t), *ray], axis=0), axis=1); het_ = max(.3, t-.12); dai_ = max(.8, min(5., xa.sum()/1.1)); luc_ = max(0., het_-dai_); moc = luc_+(het_-luc_)*np.r_[0, np.cumsum(xa)]/max(xa.sum(), 1e-6)
         for p, a0, b0 in zip(ray, moc, moc[1:]):
             if b0-a0 > .02: q_, l_ = _nguoc(x, A((*p, 0.))); x.di(a0, s=q_, ngang=l_, den=b0)
         x.quay(max(0., t-.4), goc=doi(huong_(-v), s_), trong=.35); x.di(t, s=q0, ngang=n0, den=t+LEN_); x.quay(t+LEN_*.6, goc=doi(h0, q0), trong=.4); k.nhay.append((g0, A_))
-    if di_: x.di(len0+.3, s=q1, ngang=n1, den=(het if cuoi else het-LEN_)-.3)
-    if not cuoi: g1, v = cho_dat(B_); s_, n_ = _nguoc(x, A((*g1, 0.))); x.quay(het-LEN_-.25, goc=doi(huong_(v), s_), trong=.35); x.di(het-LEN_, s=s_, ngang=n_, den=het); k.nhay.append((B_, g1))
+    h1 = h0
+    if di_:      # thong thả tới nơi; dư giờ mà chỗ đủ rộng để quay mình thì đi qua đi lại, không thì đứng lại ngó nghiêng
+        a0, b0 = len0+.25, (het if cuoi else het-LEN_)-.3; l = float(np.linalg.norm(B_-A_)); di1 = max(.7, l/(.55*max(a.dai, .7*a.cao))); rong_ = l > .3*b.dai and max(cham(q, h0+math.radians(g))[0] for q in (A_, B_) for g in (45, 90, 135)) < .8; so = int(np.clip((b0-a0+.5)/(di1+.5), 1, 5)) if rong_ else 1; nhip = (b0-a0+.5)/so if rong_ else min(b0-a0+.5, 2.2*di1+.5)
+        for i in range(so):
+            c0 = a0+i*nhip; q_, n__ = (q1, n1) if i % 2 == 0 else (q0, n0); x.di(c0, s=q_, ngang=n__, den=c0+nhip-.5)
+            if i+1 < so: x.quay(c0+nhip-.5, goc=doi(h0+(math.pi if i % 2 == 0 else 0), q_), trong=.45)
+        if so % 2 == 0: B_, h1 = A_, h0+math.pi
+    if not cuoi: g1, v = cho_dat(B_, h1); s_, n_ = _nguoc(x, A((*g1, 0.))); x.quay(het-LEN_-.25, goc=doi(huong_(v), s_), trong=.35); x.di(het-LEN_, s=s_, ngang=n_, den=het); k.nhay.append((B_, g1))
     x._kq = None; x._cho = (None,); return round(het, 3)
 
 
