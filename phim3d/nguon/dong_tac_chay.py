@@ -190,7 +190,7 @@ class DuongDi:
     def _pha(s):
         X, L = s.X, s.X.L*s.to; v = np.gradient(s.pos[:, :2], s.dt, axis=0) if len(s.t) > 1 else np.zeros((1, 2)); v = np.linalg.norm(v, axis=1); w = abs(np.gradient(np.unwrap(s.h), s.dt)) if len(s.t) > 1 else v*0; s.v = v
         for a, b in s.rieng: v[a:b+1] = 0; w[a:b+1] = 0      # đoạn đi theo động tác riêng: bước chân do động tác đó lo
-        g = lambda k: A([DANG_DI[q][k] for q in s.kieu]); chuan_ = g('chuan')*math.sqrt(L/.8)*1.0; ti = np.clip(v/np.maximum(chuan_*L/.8, 1e-3), .02, 4); sai = g('sai')*(.74 if X.kieu == 'bon_chan' else 1.)*L*np.clip(ti, .15, 2.4)**.45; f = np.maximum(v/sai, np.minimum(w/math.radians(95), 1.6)); f = np.where(v+w*.2 < .02, 0, f); ch = g('cham'); ph = np.zeros(len(v)); nho = 99
+        g = lambda k: A([DANG_DI[q][k] for q in s.kieu]); chuan_ = g('chuan')*math.sqrt(L/.8)*1.0; ti = np.clip(v/np.maximum(chuan_*L/.8, 1e-3), .02, 4); sai = g('sai')*(.74 if X.kieu == 'bon_chan' else 1.)*L*np.clip(ti, .15, 2.4)**.45; f = np.maximum(v/sai, np.minimum(w/math.radians(95), 1.6) if not getattr(X, 'chan_them', ()) else np.minimum(w/math.radians(34), 3.2)); f = np.where(v+w*.2 < .02, 0, f); ch = g('cham'); ph = np.zeros(len(v)); nho = 99
         for i in range(1, len(v)):      # cất bước: một chân nhấc lên ngay, vài bước đầu ngắn và nhanh hơn
             nho = nho+1 if f[i] > 0 else 0; ph[i] = ph[i-1]+(f[i]+f[i-1])/2*s.dt*(1.45 if nho < .45/s.dt and i > 2 else 1)
             if nho == 1 and i > 2: ph[i] += (ch[i]-.02-ph[i]) % .5
