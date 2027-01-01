@@ -127,3 +127,16 @@ Bản kế chỉ lấy việc đạt và được người khác soi; việc ch�
 | Nhân vật cầm, ném, đá đồ vật (bóng, hoa, quà, bóng bay) | Con vật, hỏi Cảm xúc trước khi đụng dien_vien.py | claude/ntv-con-vat | Xem phim chạy, người khác soi đạt |
 | Cửa xe mở, đóng khi người lên xuống; mí mắt xe loang đen lúc chớp | Thêm xe | claude/ntv-them-xe | Ảnh trước, sau; người khác soi đạt |
 | Chép, xóa trong kho tài nguyên, hủy và duyệt phim dài không làm đứng trang; việc Cover xếp hàng chung trên máy ít RAM | Giao diện, phần cover.mjs hỏi Cover | claude/ntv-cover-giao-dien | Đo trang vẫn bấm được lúc chép 2 GB |
+
+### Việc thêm từ 17h trở đi
+Số đo từ máy người dùng (Radeon 780M, 31 GB RAM, bản 68d4e7d): phim 12 giây chờ 4 phút 29, trong đó Claude 4 phút 22; phim 300 giây, 14 chương chờ 2 giờ 32 vì viết nối tiếp.
+
+| Việc | Ai | Nhánh | Thế nào là xong |
+|---|---|---|---|
+| Phim dài viết nhiều chương cùng lúc: mặc định 3, chọn 1 tới 5 trong Cài đặt, ít RAM tự giảm, hết lượt Claude thì giữ chương đã xong và làm tiếp (người dùng đã chốt) | Phiên mới: Phim dài song song | claude/ntv-phim-dai-song-song | Phim 14 chương thật nhanh hơn rõ, truyện và màu khớp, hủy và làm tiếp đúng, người khác soi đạt |
+| Phim ngắn dưới 180 giây: bản xem trước, dựng cảnh nhanh, màn kết quả tách giờ | Tốc độ; Thử app soi | claude/ntv-toc-do | Bảng đo 10 lượt, người dùng đo lại trên máy thật |
+| Hát: chồng nhạc nền khi phim nhiều đoạn, ai hát cũng giọng em bé, máy quay lệch lúc có giọng, giọng con vật, lời thiếu | Nhảy hát; Soi lỗi 2 soi | claude/ntv-nhay-hat | Hai lời kể mẫu đạt với Claude thật |
+| Chín lỗi từ 6 phim thử đầu (ô, ba lô, quà, pháo hoa, khói đen, đồ tự hiện, nến, miệng cười, ghi chú, số phút) | Con vật, Xe rẽ, Người, Robot, Soi lỗi 1 | theo phiên | Dựng lại đúng phim lỗi thấy hết |
+| Ba lỗi chặn của phần xe: bay xuyên xe, người lớn teo lại, rô bốt chìm đầu | Robot; Soi lỗi 1 soi | claude/ntv-may-moc | Người khác soi đạt, rồi mới gộp cửa xe |
+| Nằm ngửa bắt sai dáng, trượt lúc vào chống đẩy | Bắt chuyển động | claude/ntv-cover-dong-tac | Thân lệch dưới 10 độ, trượt dưới 5 cm/giây |
+| Đồ vật tự lăn, nảy, bay, trôi, rơi | Con vật | claude/ntv-con-vat | Xem phim chạy, không xuyên đất |
