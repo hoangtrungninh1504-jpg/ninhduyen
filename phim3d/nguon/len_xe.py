@@ -527,7 +527,7 @@ def tron(s, T, K, M, tron_lop, nen, truot, can):
             for a, _ in ds.values(): a *= 1-wt*(1-gi[k[-1]])
         for ten, V in N['dt'].dich.items(): P = np.stack([np.interp(x, N['dt'].b, V[:, j]) for j in range(3)], 1); g = np.clip(wt*1.6-.6, 0, 1)*(1-gi[ten[-1]]); dich.setdefault(ten, []).append((P, g))
         if r.cho and not {'xe_may', 'xe_dap'} & {_kieu(r.xe)}:      # qua thành xe, ngưỡng cửa: co hai chân lên
-            co_ = np.sin(math.pi*np.clip((u-.12)/.80, 0, 1))**2*khung(s, r, T)*CO_CHAN
+            co_ = np.sin(math.pi*np.clip((u-.12)/.80, 0, 1))**2*khung(s, r, T)*CO_CHAN*(.25 if _kieu(r.xe) == 'dom_dom' else 1)      # Đom Đóm thấp, không có thành: bước lên là tới, co nhiều thì giày ngang bàn tay
             for b in 'TP': K['chan_'+b] = K['chan_'+b]+np.stack([0*co_, 0*co_, co_], 1)
         # lấy đà; chạm đất thì gối nhún xuống ngay khi bàn chân tới đất, không khựng cứng
         for t_, a in ((r.t0, not r.san), (r.t3-.16*(r.t3-r.t2), r.t3 < VO_CUC)):
