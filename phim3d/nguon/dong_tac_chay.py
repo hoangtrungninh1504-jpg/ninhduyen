@@ -144,6 +144,8 @@ def tron_lop(X, lop, t):
             if 'tay_'+ben in dt.duong:
                 for k in ('khuyu_', 'long_', 'gap_', 'ngon_', 'huong_'):
                     if k+ben not in dt.duong: K[k+ben][q] = K[k+ben][q]*(1-wq)+A(MAC_DINH[k+ben], float)*wq
+                for k in K:
+                    if k[:6] == '@ngon_' and k[-3:-1] == f'{ben}_' and k not in dt.duong: K[k][q] = K[k][q]*(1-wq)      # dáng ngón riêng của lớp trước thì buông ra
     return K, {k: {m: v for m, v in d.items() if v[0].max() > 1e-3} for k, d in M.items()}, truot, can
 
 

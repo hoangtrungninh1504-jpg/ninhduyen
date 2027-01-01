@@ -183,7 +183,7 @@ def giai(X, K, T, dich=None, chan_dat=None):
 
     # 3. tay, và chân trước của con bốn chân
     for c in X.chi.values():
-        if c.loai == 'tay' or c.goc != v['hong']: _tay(X, R, c, k, T, dich.get(c.ten), ban.get(c.ten), dung if bon else None)
+        if c.loai == 'tay' or c.goc != v['hong']: _tay(X, R, c, k, T, dich.get(c.ten), ban.get(c.ten), dung if bon else None, K)
     # 4. chân
     for c in X.chi.values():
         if c.loai == 'chan' and c.goc == v['hong']: _chan(X, R, c, k, ban[c.ten])
@@ -230,7 +230,7 @@ def hai_doan(a, c, d1, d2, be, gon=.995):
     b = chuan(be-u*(be*u).sum(-1, keepdims=True)); return a+u*x[..., None]+b*y[..., None], a+u*m[..., None], d-m, b
 
 
-def _tay(X, R, c, k, T, dich, ban, dung):
+def _tay(X, R, c, k, T, dich, ban, dung, K):
     t = c.ten[-1]; nguc = R.G[:, c.goc]; o = k('tay_'+t); khuyu, long_, gap = k('khuyu_'+t)[:, 0], k('long_'+t), k('gap_'+t)
     N = nguc @ X.he_nguc[None]                    # cột: trái, trước, lên của lồng ngực (con bốn chân thì "lên" là về phía đầu)
     w = np.stack([c.ben*o[:, 0], o[:, 1], o[:, 2]], 1); cao = o[:, 2]/np.maximum(np.linalg.norm(o, axis=1), 1e-6)
@@ -255,7 +255,7 @@ def _tay(X, R, c, k, T, dich, ban, dung):
     elif ban is None: G2 = _xoan(G2, Gb, C-B, .45); R.dat(c.duoi, G2); R.P[:, c.duoi] = B; R.dat(c.ban, Gb); R.P[:, c.ban] = C      # không có xương xoắn riêng: cẳng tay xoay theo một nửa, cổ tay khỏi thắt
     else: R.dat(c.ban, Gb); R.P[:, c.ban] = C
     if c.mui is not None: R.dat(c.mui, Gb if ban is None else tron_xoay(Gb, ban['G0'], q*(ban['g'] > 0)))
-    _ngon(X, R, c, k('ngon_'+t), Gb)
+    _ngon(X, R, c, k('ngon_'+t), Gb, K, T)
 
 
 def _xoan(G, Gb, truc, phan):
@@ -263,13 +263,22 @@ def _xoan(G, Gb, truc, phan):
     d = chuan(truc); r = Gb @ T_(G); q = quat(r); g = 2*np.arctan2((q[..., 1:]*d).sum(-1), q[..., 0]); g = (g+math.pi) % (2*math.pi)-math.pi; return quanh(d, np.clip(g, -2.6, 2.6)*phan) @ G
 
 
-def _ngon(X, R, c, cuon, Gb):
+def ngon_rieng(X, c, cuon):
+    """Góc riêng từng đốt ngón (so với đốt trước) theo kênh cuộn, xoè: [[đốt gốc, đốt ngọn], ...] như c.ngon."""
+    ra = []
     for j, ds in enumerate(c.ngon):      # [xương gốc, xương ngọn], ngón đầu tiên là ngón cái
-        i = min(4, c.so_ngon[j]); cu = np.clip(cuon[:, i], -.5, 1.15); Gp = Gb
-        if not ds: continue
+        i = min(4, c.so_ngon[j]); cu = np.clip(cuon[:, i], -.5, 1.15)
+        if not ds: ra.append([]); continue
         n = X.long0[c.ten[-1]]; truc = chuan(np.cross(X.C[ds[0]]-X.D[ds[0]], n)); xoe = cuon[:, 5]*c.lech_ngon[j]
-        for m, b in enumerate(ds):
-            g = cu*(1.25 if m else 1.35)*(.62 if i == 0 else 1.); Gp = Gp @ quanh(truc, g) if m else Gp @ quanh(n, xoe) @ quanh(truc, g); R.dat(b, Gp)
+        ra.append([quanh(truc, cu*1.25*(.62 if i == 0 else 1.)) if m else quanh(n, xoe) @ quanh(truc, cu*1.35*(.62 if i == 0 else 1.)) for m in range(len(ds))])
+    return ra
+
+
+def _ngon(X, R, c, cuon, Gb, K, T):
+    for ds, L0 in zip(c.ngon, ngon_rieng(X, c, cuon)):
+        Gp = Gb
+        for b, l0 in zip(ds, L0):
+            q = K.get('@'+X.ten[b]); Gp = Gp @ l0 if q is None else Gp @ l0 @ cnx(np.broadcast_to(q, (T, 3))); R.dat(b, Gp)
 
 
 def _chan(X, R, c, k, b):

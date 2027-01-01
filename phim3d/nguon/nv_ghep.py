@@ -9,7 +9,7 @@ import bpy
 from mathutils import Matrix, Vector
 from mathutils.bvhtree import BVHTree
 from xuong import *
-NGON_TEN = (('ngon_cai', 0), ('ngon_tro', 1), ('ngon_giua', 2), ('ngon_ut', 4))
+NGON_TEN = (('ngon_cai', 0), ('ngon_tro', 1), ('ngon_giua', 2), ('ngon_nhan', 3), ('ngon_ut', 4))
 CHA = {'lung': 'hong', 'nguc': 'lung', 'co': 'nguc', 'dau': 'co', **{f'{a}_{t}': (f'{b}_{t}' if b not in ('nguc', 'hong') else b) for t in 'TP' for a, b in (('vai', 'nguc'), ('khuyu', 'vai'), ('co_tay', 'khuyu'), ('ban_tay', 'co_tay'), ('hang', 'hong'), ('goi', 'hang'), ('co_chan', 'goi'), ('mui_chan', 'co_chan'))},
        **{f'{n}_{t}_{i}': (f'ban_tay_{t}' if i == 1 else f'{n}_{t}_1') for t in 'TP' for n, _ in NGON_TEN for i in (1, 2)}, 'duoi_1': 'hong', **{f'duoi_{i}': f'duoi_{i-1}' for i in range(2, 9)}, 'tai_T': 'dau', 'tai_P': 'dau', **{f'canh_{t}_{i}': ('nguc' if i == 1 else f'canh_{t}_1') for t in 'TP' for i in (1, 2)}, 'vay_T': 'nguc', 'vay_P': 'nguc'}
 
@@ -67,7 +67,7 @@ class Ghep:
                     q.so_ngon, q.lech_ngon = [], []
                     for n, j in NGON_TEN:
                         k1, k2 = f'{n}_{t}_1', f'{n}_{t}_2'
-                        if k1 in kh: q.ngon.append(co(k1, k2)); q.so_ngon.append(j); q.lech_ngon.append(sg*{0: .3, 1: .16, 2: 0., 4: -.18}[j])
+                        if k1 in kh: q.ngon.append(co(k1, k2)); q.so_ngon.append(j); q.lech_ngon.append(sg*{0: .3, 1: .16, 2: 0., 3: -.09, 4: -.18}[j])
         # bán kính phần thịt quanh từng xương, đo từ da thật
         X.xong()
         if not any(c.loai == 'chan' for c in X.chi.values()): X.L = max(.1, float(X.D[0][2]))
@@ -191,13 +191,20 @@ def kenh_tu_dt(X, dt, he_so=None):
             if sau:      # gối lệch so với chỗ mặc định
                 Zf = nhan(Z, np.broadcast_to(c.be, (n, 3))); hh = chuan(nhan(Gh, np.broadcast_to(c.be, (n, 3)))*A((1, 1, .3))); be = chuan(Zf*.55+hh*.45); K['goi_'+t] = _lech_goc(e-a, m-a, be, -c.ben, K, 'goi')
         else:
-            w = nhan(T_(N), e-a)/(c.dai*.995); K['tay_'+t] = w*(c.ben, 1, 1); be = nhan(N, np.broadcast_to(A((c.ben*.42, -.62, -.62)), (n, 3))); K['khuyu_'+t] = _lech_goc(e-a, m-a, be, c.ben*-1, K, 'khuyu'); Gb = R.G[:, c.ban]; K['long_'+t] = nhan(T_(N), nhan(Gb, X.long0[t]))*(c.ben, 1, 1); fd = nhan(Gb, X.C[c.ban]-X.D[c.ban]); K['huong_'+t] = nhan(T_(N), chuan(fd))
+            w = nhan(T_(N), e-a)/(c.dai*.995); K['tay_'+t] = w*(c.ben, 1, 1); be = nhan(N, np.broadcast_to(A((c.ben*.42, -.62, -.62)), (n, 3))); K['khuyu_'+t] = _lech_goc(e-a, m-a, be, c.ben*-1, K, 'khuyu'); Gb = R.G[:, c.ban]; K['long_'+t] = nhan(T_(N), nhan(Gb, X.long0[t]))*(c.ben, 1, 1); fd = nhan(Gb, X.C[c.ban]-X.D[c.ban]); K['huong_'+t] = nhan(T_(N), chuan(fd))*(c.ben, 1, 1)
             K['gap_'+t] = np.zeros((n, 2)); g = {}
-            for ds, j in zip(c.ngon, c.so_ngon): q = np.stack([np.degrees(np.arccos(np.clip((np.einsum('nii->n', G.get(X.ten[i], I))-1)/2, -1, 1))) for i in ds], 1); g[j] = np.clip(q.max(1)/82, 0, 1.1)
-            f = lambda j: g.get(j, g.get(2, g.get(1, np.full(n, .2)))); K['ngon_'+t] = np.stack([f(0)*1.3, f(1), f(2), (f(2)+f(4))/2, f(4), np.clip(1-np.max([f(1), f(2), f(4)], 0)*4, 0, 1)*.35], 1)
+            for ds, j in zip(c.ngon, c.so_ngon):
+                if not any(X.ten[i] in G for i in ds): continue      # động tác không tả ngón này (áp út): theo ngón bên cạnh
+                q = np.stack([np.degrees(np.arccos(np.clip((np.einsum('nii->n', G.get(X.ten[i], I))-1)/2, -1, 1))) for i in ds], 1); g[j] = np.clip(q.max(1)/82, 0, 1.1)
+            f = lambda j: g.get(j, g.get(2, g.get(1, np.full(n, .2)))); K['ngon_'+t] = np.stack([f(0)*1.3, f(1), f(2), g.get(3, (f(2)+f(4))/2), f(4), np.clip(1-np.max([f(1), f(2), f(4)], 0)*4, 0, 1)*.35], 1)
+            if dt.get('cu_chi'):      # dáng tay riêng (OK, tim, chữ V...): kênh ngón chỉ có cuộn và xoè, phần còn lại ghi thêm theo từng đốt
+                for ds, L0 in zip(c.ngon, ngon_rieng(X, c, K['ngon_'+t])):
+                    for i, l0 in zip(ds, L0): K['@'+X.ten[i]] = goc_cnx(T_(l0)@G.get(X.ten[i], I))
     for k, i in co.items():
         if i not in da and k in G: K['@'+k] = goc_cnx(G[k])
-    K.pop('@chia', None); return KenhDT(dt, b, K)
+    K.pop('@chia', None); k = KenhDT(dt, b, K)
+    if dt.get('cu_chi'): them_dich(X, dt, k)      # tim, chắp tay, suỵt: bàn tay phải tới đúng chỗ
+    return k
 
 
 def _lech_goc(u, m, be, dau, K, ten):
