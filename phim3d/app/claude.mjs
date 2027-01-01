@@ -131,7 +131,7 @@ export function docThay(chu) {
 
 /* Việc hay bị kể quá trong câu trả lời, và dấu vết phải có trong canh.py nếu việc đó diễn thật. Hộp quà của app không mở nắp được nên không có dấu vết nào. */
 const KE_QUA = [
-  ['trao, tặng đồ', /(?:^|[^\p{L}])(?:trao|tặng)(?![\p{L}])(?!\s+đổi)/iu, /dua_nhan/], ['mở quà', /(?:^|[^\p{L}])mở\s+(?:\p{L}+\s+){0,2}(?:quà|hộp(?!\s+số))(?![\p{L}])/iu, null],
+  ['trao, tặng đồ', /(?:^|[^\p{L}])(?:trao|tặng)(?![\p{L}])(?!\s+đổi)/iu, /dua_nhan|do_vat\([^\n]*theo=/], ['mở quà', /(?:^|[^\p{L}])mở\s+(?:\p{L}+\s+){0,2}(?:quà|hộp(?!\s+số))(?![\p{L}])/iu, null],
   ['bắt tay', /bắt tay(?!\s+(?:vào|làm|ngay))/iu, /bat_tay|bắt tay/], ['khiêu vũ', /khiêu vũ/iu, /khieu_vu/], ['khoác vai', /khoác vai/iu, /khoac_vai/], ['đập tay', /đập tay/iu, /dap_tay/],
   ['pháo hoa', /pháo hoa/iu, /phao_hoa|pho_dem/],
 ];

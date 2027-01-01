@@ -12,6 +12,7 @@ test('việc kể mà cảnh không có lệnh nào làm thì bị nêu ra, vi�
   const canh = '"""Bé Na mở quà"""\n# CÚ 1 | 0-3 | cận | đứng | ông bà trao quà, pháo hoa\nna.noi(1, "pháo hoa kìa, bắt tay nào")\np.do_vat("dv_hopqua", 0, 0)\n';
   assert.deepEqual(keQua('Bé Na được ông bà trao quà rồi mở hộp quà. Cả nhà xem pháo hoa!', canh), ['trao, tặng đồ', 'mở quà', 'pháo hoa'], 'chữ trong chú thích, lời thoại không phải là bằng chứng');
   assert.deepEqual(keQua('Ông trao quà cho bé. Hai bạn bắt tay, pháo hoa nổ.', "p.tuong_tac('dua_nhan', 1, ong, na)\np.tuong_tac('bat_tay', 3, a, b)\np.hieu_ung(4, 'phao_hoa')"), []);
+  assert.deepEqual(keQua('Ông bà mang hộp quà tới trao cho bé.', "p.do_vat('dv_hopqua', .42, 0, cao=.7, theo=ong)"), [], 'quà gắn theo người đi tới trao cũng là có thật');
   assert.deepEqual(keQua('Phim chưa có cảnh mở quà. App không có pháo hoa nên dùng pháo giấy.', canh), []);
   assert.deepEqual(keQua('Hổ bắt tay vào việc, hai xe trao đổi vài câu, gấu mở hộp số.', ''), []);
   assert.deepEqual(keQua('Hổ chạy qua rừng, tuyết rơi trắng trời.', ''), []); assert.deepEqual(keQua(undefined, undefined), []);
