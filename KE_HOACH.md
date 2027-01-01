@@ -126,7 +126,8 @@ Tốc độ trên card thật và mốc 15 giây trong 3 phút; cảnh báo củ
 Bản kế chỉ lấy việc đạt và được người khác soi; việc chưa kịp để bản sau, không giữ cả bản để chờ.
 | Việc | Ai làm | Nhánh | Thế nào là xong |
 |---|---|---|---|
-| Sửa do_san.test trượt trên Windows (lượt 53115214408) | Phiên ghép đã làm | claude/ntv-ghep fe776a4 | Đã sửa ở bài kiểm, tái hiện đúng Node 26.15.1; chờ lượt 53118705874 |
+| Sửa do_san.test trượt trên Windows (lượt 53115214408) | Phiên ghép đã làm | claude/ntv-ghep fe776a4 | Đã sửa ở bài kiểm, tái hiện đúng Node 26.15.1; lượt 53118705874 đạt trên Windows |
+| LỖI CHẶN trang Làm phim: lấy cảnh mẫu, kể chuyện khác rồi bấm Làm phim thì không gửi (màn 1366x650 câu báo đè nút; cỡ khác mất cú bấm đầu) | Soi lỗi 2 tìm ra, phiên ghép sửa | claude/ntv-ghep | Bài chuột thật ở ba cỡ màn trong chon_kho.test; phiên khác soi lại |
 | Bài bấm nút chạy thật trên Windows bằng Edge; đọc và sửa lỗi Windows | Phiên mới: Windows | claude/ntv-windows | Lượt Windows đạt, danh sách bỏ qua có lý do từng bài |
 | Phim 15 giây xong trong 3 phút | Phiên mới: Tốc độ | claude/ntv-toc-do | 5 lượt Claude thật, trung bình dưới 180 giây cả viết và vẽ, điểm hình không thấp hơn bản hiện tại |
 | Cover video trên 2 phút, trọn phim | Phiên mới: Cover dài | claude/ntv-cover-dai | Hai phim trên 2 phút bằng Claude thật, tắt giữa chừng làm tiếp được |

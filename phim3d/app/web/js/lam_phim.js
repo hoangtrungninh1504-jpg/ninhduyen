@@ -102,7 +102,9 @@ const mauDung = (m) => { const co = new Set([...dsNhanVat(), ...dsBoiCanh()].map
 const tuMau = (m) => { const x = mauDung(m); return { ke: x.ke, nv: x.nv.map((ten) => ({ ten, cuoi: null })), bc: x.bc, dai: x.dai, mau: { ke: x.ke, ma: [...x.nv, ...x.bc] } }; };
 /** Lời kể đã thành chuyện khác với cảnh mẫu: dưới một phần ba số cặp chữ liền nhau của mẫu còn lại. Sửa vài chữ thì vẫn là chuyện cũ. */
 export function laChuyenKhac(mau, ke) { const cap = (t) => { const c = boDau(t).match(/[a-z0-9]+/g) ?? []; return new Set(c.slice(1).map((x, i) => `${c[i]} ${x}`)); }, a = cap(mau), b = cap(ke); return [...a].filter((x) => b.has(x)).length < a.size / 3; }
-let hMau;
+let hMau, dangNhan = false;
+// Bỏ món của cảnh mẫu làm hàng thẻ co lại, nút bên dưới nhảy chỗ: không làm giữa lúc đang nhấn chuột, kẻo cú bấm rơi ra ngoài nút.
+for (const [k, v] of [['pointerdown', true], ['pointerup', false], ['pointercancel', false], ['blur', false]]) addEventListener(k, () => { dangNhan = v; }, true);
 /** Kể chuyện khác thì bỏ những món cảnh mẫu đã điền; món người dùng tự chọn và món lời kể mới có nhắc tên thì giữ. */
 function boMonMau() {
   clearTimeout(hMau); if (!S.mau || !S.ke.trim() || !laChuyenKhac(S.mau.ke, S.ke)) return;
@@ -111,14 +113,15 @@ function boMonMau() {
   const viec = [bo.length && `bỏ ${ten.join(', ')} của cảnh mẫu`, S.dai !== cu.dai && `đặt lại phim dài ${daiPhim(S.dai)}`].filter(Boolean);
   doi(); if (viec.length) bao(`Bạn kể chuyện khác nên app đã ${viec.join(' và ')}.`, { nut: 'Giữ lại', lam: () => { Object.assign(S, cu); doi(); } });
 }
-const choBoMau = () => { clearTimeout(hMau); if (S.mau) hMau = setTimeout(() => { if (S.ke.trim().split(/\s+/).length >= 4) boMonMau(); }, 1200); };
+const boKhiNha = () => { clearTimeout(hMau); if (dangNhan) hMau = setTimeout(boKhiNha, 150); else boMonMau(); };
+const choBoMau = () => { clearTimeout(hMau); if (S.mau) hMau = setTimeout(() => { if (S.ke.trim().split(/\s+/).length >= 4) boKhiNha(); }, 1200); };
 let gy = 0; const TIEU_MAU = 'Chưa nghĩ ra chuyện? Lấy một cảnh mẫu';
 
 /* ── Trang ── */
 let giua = 0, khoaMan = '', goKhung = null;
 export function dung(k) {
   goKhung = k; don(); if (nhapCu && !S.mau && S.ke) { const m = MAU.map(tuMau).find((x) => JSON.stringify([x.nv, x.bc]) === JSON.stringify([S.nv, S.bc])); if (m) S.mau = { ...m.mau, dai: m.dai, dai_cu: TRANG().dai }; } giua = 0; khoaMan = '';
-  const loiKe = el('textarea', { id: 'loi-ke', maxlength: keNhieuNhat() + 200000, 'aria-describedby': 'loi-loi da-luu', placeholder: 'Ví dụ: Hổ Vằn Lửa đòi vượt Bác Buýt trên đường rừng, bị bác nhắc khéo nên ngượng ngùng chạy theo sau.', value: S.ke, oninput: (e) => { S.ke = e.target.value; $('#loi-loi').hidden = true; e.target.removeAttribute('aria-invalid'); capO(e.target); luu(); goiAm(); goiMon(); choBoMau(); }, onchange: boMonMau, onkeydown: (e) => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) $('#ke').requestSubmit(); } });
+  const loiKe = el('textarea', { id: 'loi-ke', maxlength: keNhieuNhat() + 200000, 'aria-describedby': 'loi-loi da-luu', placeholder: 'Ví dụ: Hổ Vằn Lửa đòi vượt Bác Buýt trên đường rừng, bị bác nhắc khéo nên ngượng ngùng chạy theo sau.', value: S.ke, oninput: (e) => { S.ke = e.target.value; $('#loi-loi').hidden = true; e.target.removeAttribute('aria-invalid'); capO(e.target); luu(); goiAm(); goiMon(); choBoMau(); }, onchange: boKhiNha, onkeydown: (e) => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) $('#ke').requestSubmit(); } });
   capO(loiKe);
   k.append(el('h1', { class: 'an' }, 'Làm phim'),
     el('section', { class: 'san', 'aria-label': 'Phim của bạn' }, NETNEN(), el('div', { class: 'man-ds', id: 'man-ds' })),
@@ -242,7 +245,7 @@ export function timGoi(ke) {
   for (const [ds, tu, muc] of [[nv, TU_NV, 'nhan_vat'], [bc, TU_BC, 'boi_canh']]) for (const t of tu) if (coTu(cau, t)) { const [a, b] = [...new Set([...ds.filter((x) => DONG_NGHIA[t]?.includes(x.ma)), ...ds.filter((x) => coTu(thuong(x.ten), t))])]; them(a, muc); if (b) sau.push([b, muc]); bo(t); }
   const dau = [...ra.values()], co = new Set(ra.keys()); for (const k of sau) them(...k); return [...dau.filter((g) => g.muc !== 'do_vat'), ...dau.filter((g) => g.muc === 'do_vat'), ...[...ra.values()].filter((g) => !co.has(g.x.ma))];
 }
-function goiMon(cho = 350) { clearTimeout(hGoi); hGoi = setTimeout(() => { const moi = S.ke.trim() ? timGoi(S.ke) : []; if (moi.map((g) => g.x.ma).join() === goiDang.map((g) => g.x.ma).join()) return; goiDang = moi; capChon(); }, cho); }
+function goiMon(cho = 350) { clearTimeout(hGoi); hGoi = setTimeout(() => { if (dangNhan) return goiMon(150); const moi = S.ke.trim() ? timGoi(S.ke) : []; if (moi.map((g) => g.x.ma).join() === goiDang.map((g) => g.x.ma).join()) return; goiDang = moi; capChon(); }, cho); }
 function capUoc() {
   const u = $('#uoc'); if (!u) return; const x = uocPhim(S), cho = TT.viec.filter((v) => ['cho', 'claude', 'render'].includes(v.trang_thai)).length;
   const b = x.giay === null ? laDai(S.dai) ? `Phim ${daiPhim(S.dai)}, chừng ${x.chuong} chương` : 'Phim đầu tiên trên máy này' : `Xong sau khoảng ${lau(Math.max(60, Math.round(x.giay / 60) * 60))}`;
