@@ -1,5 +1,5 @@
 // Bảng điểm: so phim cover với bản dựng đã duyệt và với video mẫu. Chỉ dùng số đo được, chỗ nào không đo được thì nói là không đo được.
-import { CO, FPS, so3 } from './cover_viet.mjs';
+import { CO, FPS, canPhan, so3 } from './cover_viet.mjs';
 
 /** Cỡ cảnh trong bảng phân cảnh của app là đo từ hình thật; mỗi cỡ của mẫu chấp nhận những cỡ đo này.
  *  Thước của app đo theo chiều cao nhân vật nên khá thô: cú 'trung' do chính app đặt máy hay đo ra 'Cận cảnh', xe thấp thì đo ra xa hơn mắt thấy. Vì vậy chỉ bắt lỗi khi lệch hẳn. */
@@ -29,7 +29,7 @@ export function chamDiem({ bd, pc, do_ = null, sl = null, canh = '', edit = true
   });
   if (n > 1) them('cat', `Giây cắt, lệch tối đa ${LECH_CAT} khung`, n - 1, lechCat, mo ? `${mo} chỗ cắt không thấy rõ trên hình, lấy giờ ghi trong cảnh.` : '');
   const ung = (c) => pc.cu.reduce((a, x) => { const chung = Math.min(x.den, c.den) - Math.max(x.tu, c.tu); return chung > (a?.chung ?? 0) ? { x, chung } : a; }, null)?.x;
-  them('co', 'Cỡ cảnh', n, bd.cu.flatMap((c) => { const x = ung(c); return x && CO_DO[c.co].includes(x.co) ? [] : [{ giay: c.tu, chu: `Cú ${c.so} ở giây ${s(c.tu)} cần ${CO[c.co]}, đang là ${x?.co ?? 'không có hình'}.`, cho_claude: `Cú ${c.so} ở giây ${s(c.tu)} cần co='${c.co}', đang là ${x?.co ?? 'không có hình'}.` }]; }));
+  them('co', 'Cỡ cảnh', n, bd.cu.flatMap((c) => { const x = ung(c); if (x && canPhan(c, sl?.cu?.find((g) => (g.goc ?? g.so) === c.goc))) return []; /* cận tay, cận chân: thước đo cỡ theo mặt nên không chấm được */ return x && CO_DO[c.co].includes(x.co) ? [] : [{ giay: c.tu, chu: `Cú ${c.so} ở giây ${s(c.tu)} cần ${CO[c.co]}, đang là ${x?.co ?? 'không có hình'}.`, cho_claude: `Cú ${c.so} ở giây ${s(c.tu)} cần co='${c.co}', đang là ${x?.co ?? 'không có hình'}.` }]; }));
   if (do_ && sl && edit && !phu?.muc.some((m) => m.ma === 'may_quay')) { // có phần đo máy quay kỹ hơn thì thôi mục này
     const co = sl.cu.map((c, i) => [c, bd.cu.find((b) => b.goc && b.goc === (c.goc ?? c.so)) ?? (bd.cu[i]?.goc ? null : bd.cu[i])]).filter(([c, b]) => b && c.may && Math.abs(c.may.ngang) > .07);
     if (co.length) them('huong', 'Hướng hình trôi', co.length, co.flatMap(([c, b]) => { const x = do_.cu.reduce((a, y) => { const q = Math.min(y.den, b.den) - Math.max(y.tu, b.tu); return q > (a?.q ?? 0) ? { y, q } : a; }, null)?.y; return x?.may && Math.abs(x.may.ngang) > .02 && cung(x.may.ngang, c.may.ngang) ? [] : [{ giay: b.tu, chu: `Cú ${b.so} ở giây ${s(b.tu)}: mẫu trôi sang ${c.may.ngang > 0 ? 'phải' : 'trái'}, phim ${!x?.may ? 'không đo được' : Math.abs(x.may.ngang) <= .02 ? 'gần như đứng yên' : 'trôi ngược lại'}.` }]; }));
