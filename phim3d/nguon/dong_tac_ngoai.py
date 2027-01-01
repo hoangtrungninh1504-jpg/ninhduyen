@@ -175,6 +175,8 @@ def doc(tep):
             goc = _muot(goc, np.ones(len(goc)))
     R, goc, doi = _noi_huong(R, goc, cat_may)
     if doi: nhac.append('video đổi góc máy: '+', '.join(f'giây {i/24:.1f} lệch {g:.0f} độ' for i, g in doi)+'. Nhân vật vẫn đứng nguyên hướng, muốn giống video thì đổi chỗ đặt máy ở đúng giây đó')
+    for a, b in _khoang(nua):      # chân bị bàn, người khác che mà còn trong hình (tin từ 0,16) thì dáng đoán vẫn dùng được; chỉ chân nằm ngoài hình (tin dưới 0,05) mới cho đứng vững
+        if tin[a:b][:, CO_CHAN].mean() > .1: nua[a:b] = False
     return dict(P=R, goc=goc, tin=tin, cat=cat_may, nua=nua, ngon=_ngon(tep, len(R)), net_mat=_net_mat(tep, len(R)), ten=str(tep.get('ten') or ten)[:80], bpm=tep.get('bpm'), nhip_dau=float(tep.get('nhip_dau') or 0), lap=bool(tep.get('lap')), ghi_chu=nhac)
 
 
@@ -301,11 +303,14 @@ def kenh(d, X, giu_cho=True):
         for t in 'TP': c = K['chan_'+t]; c0 = g[:, :2]/L; c[:, 0] -= BEN[t]*em(c0[:, :1], 36)[:, 0]; c[:, 1] += em(c0[:, 1:], 36)[:, 0]
     nua = d.get('nua'); nua = nua if nua is not None and nua.any() else None
     if nua is not None:      # chỉ thấy nửa người trên: chân là đoán, cho đứng vững dưới hông
-        w = np.zeros((n, 1)); w[nua] = 1; w = em(w, 4); h0 = K['hong'].copy()
-        for a, b in _khoang(nua): h0[a:b] = (*np.median(h0[a:b, :2], 0), -.01)
-        h0 = np.where(nua[:, None], h0, K['hong']); K['hong'] = K['hong']*(1-w)+h0*w
-        for t in 'TP':
-            for q, v in (('chan_', np.stack([BEN[t]*h0[:, 0]+.05, h0[:, 1], 0*h0[:, 0]], 1)), ('ban_', A((0., 8.))), ('goi_', 0.)): K[q+t] = K[q+t]*((1-w) if K[q+t].ndim == 2 else (1-w[:, 0]))+v*(w if K[q+t].ndim == 2 else w[:, 0])
+        w = np.zeros((n, 1)); w[nua] = 1; w = em(w, 4); h0 = K['hong'].copy(); C0 = {q+t: np.zeros_like(K[q+t]) for q in ('chan_', 'ban_', 'goi_') for t in 'TP'}
+        for a, b in _khoang(nua):
+            x = np.median(h0[a:b, :2], 0); ke = [i for i in (*range(b+6, min(b+30, n)), *range(max(a-30, 0), a-6)) if not nua[i]]; ngoi = len(ke) > 5 and np.median(K['hong'][ke, 2]) < -.2      # ngay trước hoặc sau đó đang ngồi: quãng không thấy chân cũng ngồi như vậy
+            hk = np.median(K['hong'][ke], 0) if ngoi else A((0, 0, -.01)); h0[a:b] = (*x, hk[2])
+            for t in 'TP':
+                lech = A((BEN[t]*(x[0]-hk[0]), x[1]-hk[1], 0)); C0['chan_'+t][a:b] = np.median(K['chan_'+t][ke], 0)+lech if ngoi else (BEN[t]*x[0]+.05, x[1], 0); C0['ban_'+t][a:b] = np.median(K['ban_'+t][ke], 0) if ngoi else (0., 8.); C0['goi_'+t][a:b] = np.median(K['goi_'+t][ke], 0) if ngoi else 0.
+        xa = np.abs(np.arange(n)[:, None]-np.flatnonzero(nua)[None]).argmin(1); gan = np.flatnonzero(nua)[xa]; K['hong'] = K['hong']*(1-w)+h0[gan]*w
+        for q, v in C0.items(): u = w if v.ndim == 2 else w[:, 0]; K[q] = K[q]*(1-u)+v[gan]*u
         cham = cham | nua[:, None]
     for t, j in (('T', 0), ('P', 1)): K['chan_'+t] = _ghim(K['chan_'+t], cham[:, j])
     for i in d.get('cat') or []:      # chỗ cắt máy: dáng hai bên khác nhau, trộn nhanh trong một phần tư giây thay vì giật

@@ -56,6 +56,7 @@ if phan == 'chung':
     if not h > 2: loi.append('hát xong quá sớm')
     sai('thú bốn chân bắt tay', lambda: p.tuong_tac('bat_tay', 1, a, p.dien_vien('Ngựa Nâu', s=85)), 'không có đủ hai tay'); sai('điệu lạ', lambda: p.nhay('dieu_la', nhom), 'điệu'); p.hoan_tat()
 if phan == 'tep':
+    G_ = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'cover_dong_tac', 'mau_that')
     import dong_tac_ngoai as N
     p = Phim('phong', giay=4); a = p.dien_vien('anh_tuan', s=90); a.lam(.5, 'vẫy', den=3.5); t = os.path.join(tam, 'vay.dongtac.json'); k = lanh(a); P, goc = N.tu_nhan_vat(a.X, k['R'], k['pos'], k['h'], a.co); N.ghi(P, t, ten='Vẫy', goc=goc)
     j = json.load(open(t, encoding='utf-8'))
@@ -111,5 +112,9 @@ if phan == 'tep':
         M = c._dung_san()['R'].ma_tran()[12:70:6, :, 2]; D, J, W = c._mau_da(); san_ = np.einsum('tvkj,vk,vj->tv', M[:, J], W, D).min(1)
         if san_.max() > .04 or san_.min() < -.04: loi.append(f'gập bụng ({ten}): thân cách sàn {san_.min():.2f} tới {san_.max():.2f} m')
         if goc_ > 45: loi.append(f'gập bụng ({ten}): tay chân lật {goc_:.0f} độ trong một khung')
+    # tệp khớp bắt từ người quay thật: ngồi thì ngồi suốt qua chỗ cắt, hít đất không bật dậy, nhảy không lật tay chân
+    for ten, thap_, cao_ in (('hai_nguoi_ngoi_cat_1', .6, .8), ('quy_va_hit_dat_2', .15, .5), ('nhay_dang_1', .7, 1.0)):
+        c5 = p.dien_vien('anh_tuan', s=70); d = N.doc(os.path.join(G_, ten+'.dongtac.json')); c5.lam(0, N.kenh(d, c5.X)); R = c5._dung_san()['R']; m = min(len(d['P'])-3, 92); h = R.P[4:m, 0, 2]; g = R.G[4:m][:, [q for t_ in 'TP' for q in (c5.X.chi['chan_'+t_].duoi, c5.X.chi['tay_'+t_].ban)]]; lat = np.degrees(np.arccos(np.clip((np.einsum('tkij,tkij->tk', g[1:], g[:-1])-1)/2, -1, 1))).max()
+        if h.min() < thap_ or h.max() > cao_ or lat > 50: loi.append(f'{ten}: hông {h.min():.2f} tới {h.max():.2f} m, lật {lat:.0f} độ')
     f = os.path.join(tam, 'hong.dongtac.json'); open(f, 'w').write('{hong'); sai('tệp hỏng', lambda: N.doc(f), 'hỏng'); sai('bốn chân', lambda: p.dien_vien('Ngựa Nâu', s=85).lam(1, t), 'không có hai tay'); p.hoan_tat()
 print(json.dumps(dict(loi=loi), ensure_ascii=False))
