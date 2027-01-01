@@ -1,0 +1,8 @@
+chuong_*/*
+!chuong_*/canh.py
+!chuong_*/viec.json
+!chuong_*/chuong.json
+*.npz
+*.wav
+*.mp4
+chung/tai_nguyen.json

@@ -1,0 +1,32 @@
+{
+ "nv_boti01": {
+  "ma": "nv_boti01",
+  "nhom": "nhan_vat",
+  "loai": "xe",
+  "ten": "Bọ Tí",
+  "tinh": "bé tí, háo hức",
+  "gia_tri": {
+   "kieu": "dom_dom",
+   "banh": "goc",
+   "mau_than": "#e8232b",
+   "mau_phu": "#ff5a2a",
+   "mau_ke": "#1d1d24",
+   "mau_mieng": "#ffd9b0",
+   "mau_moi": "#ff6a4a",
+   "mau_mam": "#ffd23f",
+   "mau_mat": "#2f7fe8",
+   "mat_to": 1.2,
+   "net": "vui",
+   "long_mi": true,
+   "may": "thuong",
+   "ria": "khong",
+   "chu": "BỌ TÍ",
+   "mu": "khong",
+   "tai": "khong",
+   "noc": "khong",
+   "co": false,
+   "mau_pk": "#e23b3b",
+   "mau_pk2": "#ffd23f"
+  }
+ }
+}
