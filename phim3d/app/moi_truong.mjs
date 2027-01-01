@@ -138,8 +138,8 @@ export async function taiPython({ nguon = PY_LINUX, dich = PY_RIENG, bao = () =>
   } finally { rmSync(tam, { recursive: true, force: true }); }
 }
 
-/** Ubuntu tách venv ra gói riêng: có python3.13 mà thiếu phần này thì không tạo được môi trường, coi như chưa có. */
-const THU_PY = `import sys${WIN ? '' : ',venv,ensurepip'};print("PY",*sys.version_info[:3])`;
+/** Ubuntu tách ensurepip ra gói python3.13-venv: có python3.13 mà thiếu nó thì không tạo được môi trường, coi như chưa có. */
+const THU_PY = `import sys${WIN ? '' : ',ensurepip'};print("PY",*sys.version_info[:3])`;
 
 async function timPython() {
   const nha = homedir(), la = process.env.LOCALAPPDATA, pf = process.env.ProgramFiles;

@@ -34,7 +34,7 @@ BAT_BUOC = [
     "app/HUONG_DAN_CLAUDE.md", "app/DAO_DIEN.md", "app/TRA_CUU.md", "app/DIEN_VIEN.md", "app/chay.sh",
     "app/thu_vien.mjs", "app/web/index.html", "app/web/dang_mo.html", "app/web/logo.png",
     *(f"app/web/css/{t}.css" for t in ("chung", "lam_phim", "dang_ve", "phan_canh", "thu_vien", "phong_chieu", "kho", "cai_dat", "cover", "man_hep")),
-    *(f"app/web/js/{t}.js" for t in ("nen", "app", "api", "trang_thai", "chung", "tuy_chon", "lam_phim", "dang_ve", "phan_canh", "thu_vien", "phong_chieu", "kho", "dong_tac", "xuong", "cai_dat", "card", "mo_app", "cover", "cong_cu", "dang_mo")),
+    *(f"app/web/js/{t}.js" for t in ("nen", "app", "api", "trang_thai", "chung", "tuy_chon", "lam_phim", "dang_ve", "phan_canh", "thu_vien", "phong_chieu", "kho", "dong_tac", "xuong", "cai_dat", "card", "mo_app", "cover", "cong_cu", "dang_mo", "tach_giong")),
     "app/mo_app.mjs", "app/cua_so.mjs", "app/tro_app.mjs", "app/ban_cu.mjs", "app/loi_tat.mjs", "app/powershell.mjs",
     "app/web/logo.ico", "app/chu_mo/khoi_dong.txt", "app/chu_mo/thieu_node.txt", "app/chu_mo/dang_cai_node.txt",
     "app/chu_mo/node_cu.txt", "app/chu_mo/co_loi.txt", "app/chu_mo/giai_nen.txt", "app/chu_mo/nhan_phim.txt", "app/chu_mo/duong_dan_dai.txt",
@@ -47,7 +47,7 @@ BAT_BUOC = [
     "anh/ho.png", "anh/te.png",
     "app/ben_vung.mjs", "app/anh_nho.mjs", "app/khoi_phuc.mjs", "app/nhat_ky.mjs", "app/ho_tro.mjs", "app/o_dia.mjs", "app/con_sot.mjs", "app/mot_app.mjs", "app/nap_dan.mjs",
     "app/khong_dung.mjs", "app/giu_thuc.mjs", "app/giu_thuc.py", "app/canh_cha.py", "app/card.mjs", "app/khoa_nang.mjs", "app/do_card.py", "app/mau/1_ruot_duoi.py",
-    "app/cover.mjs", "app/cover_viet.mjs", "app/cover_diem.mjs", "app/cover_tai.mjs", "app/cover_do.py", "app/cover_ai.py", "app/cover_bung.py",
+    "app/cover.mjs", "app/cover_viet.mjs", "app/cover_diem.mjs", "app/cover_tai.mjs", "app/tach_giong.mjs", "app/cover_do.py", "app/cover_ai.py", "app/cover_bung.py",
     # giao diện ghép tên các ảnh này lúc chạy nên không dò được từ mã; ảnh của mẫu tạo sẵn thì anh_mau() lo
     "app/web/hinh/khung.jpg", *(f"app/web/hinh/nv-{t}.webp" for t in ("ho", "te", "sau", "soi", "gio", "lam_lam", "bac_buyt", "cuu_hoa", "dom_dom", "ben_ut")),
     *(f"app/web/hinh/bc-{t}.jpg" for t in ("rung", "pho")), *(f"app/web/hinh/hu-{t}.jpg" for t in ("nhe", "vua", "ruc_ro")),
