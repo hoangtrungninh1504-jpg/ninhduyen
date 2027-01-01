@@ -17,6 +17,8 @@ from dong_tac_chay import DongTac, Lop
 
 F_ = 24; LAI_MAX = .56      # góc lái lớn nhất của xe (rad), xem THUOC_TINH của xe_song
 VO_CUC = 1e6
+SOM = {'may_bay': 1.9, 'thuyen': 1.45, 'tau_hoa': 1.5}      # thành cao, có cánh: vọt lên trước rồi mới vào ghế, khỏi chui qua cánh, mạn thuyền, vách buồng lái
+CO_CHAN = .30      # co chân lúc nhảy qua thành xe, phần của cỡ người
 TEN_CHO = {'lai': 'ghế lái', 'ben': 'ghế cạnh người lái', 'sau': 'ghế sau'}
 
 
@@ -283,7 +285,7 @@ def dat_cho(s, T, pos, h):
             j = min(i[-1]+1, n-1) if xuong else max(i[0]-1, 0); dat = pos[j].copy(); hd = h[j]; q = r.c.get('qua')
             if q is not None: q = ve(A(q, float)-A((0, 0, N['cao']+.42*N['ngoi'])))
             else: q = (ghe+dat)/2; q[:, 2] = np.maximum(ghe[:, 2], dat[2])+.30
-            c = 2*q-(ghe+dat)/2; k = u[m][:, None]; k = k*.72+muot(k)*.28; P[m] = ((1-k)**2*dat+2*k*(1-k)*c[m]+k*k*ghe[m]); kh = muot(np.clip((u[m]-.1)/.7, 0, 1)); hq = hd+np.remainder(hx[m]-hd+math.pi, 2*math.pi)-math.pi
+            c = 2*q-(ghe+dat)/2; k = u[m][:, None]; k = k*.72+muot(k)*.28; k = np.concatenate([k, k, 1-(1-k)**SOM.get(_kieu(r.xe), 1.)], 1); P[m] = ((1-k)**2*dat+2*k*(1-k)*c[m]+k*k*ghe[m]); kh = muot(np.clip((u[m]-.1)/.7, 0, 1)); hq = hd+np.remainder(hx[m]-hd+math.pi, 2*math.pi)-math.pi
             H[m] = hd+(hq-hd)*kh; nga = G[m]@np.swapaxes(quanh(LEN, hx[m]), 1, 2); nga = np.eye(3)+(nga-np.eye(3))*muot(u[m])[:, None, None]; nga = nga/np.linalg.norm(nga, axis=1, keepdims=True); R[m] = nga@quanh(LEN, H[m])
         H = np.unwrap(H); H += 2*math.pi*round((h[max(i[0]-1, 0)]-H[0])/(2*math.pi)) if i[0] else 0; pos[i] = P; h[i] = H; s._nghieng[i] = R; uu = muot(u)[:, None]; bep = np.linalg.norm(W[:, :3, :3], axis=1); bep = bep[:, [1, 0, 2]] if abs(math.sin(N['quay'])) > .7 else bep; s._co_xe[i] = (1+(N['f']-1)*uu)*(1+(bep-1)*uu)      # xe bẹt, giãn lúc nhảy thì người co giãn theo
         if i[-1]+1 < n: h[i[-1]+1:] += 2*math.pi*round((h[i[-1]]-h[i[-1]+1])/(2*math.pi))
@@ -329,6 +331,9 @@ def tron(s, T, K, M, tron_lop, nen, truot, can):
         for k, ds in M.items():
             for a, _ in ds.values(): a *= 1-wt*(1-gi[k[-1]])
         for ten, V in N['dt'].dich.items(): P = np.stack([np.interp(x, N['dt'].b, V[:, j]) for j in range(3)], 1); g = np.clip(wt*1.6-.6, 0, 1)*(1-gi[ten[-1]]); dich.setdefault(ten, []).append((P, g))
+        if r.cho and not {'xe_may', 'xe_dap'} & {_kieu(r.xe)}:      # qua thành xe, ngưỡng cửa: co hai chân lên
+            co_ = np.sin(math.pi*np.clip((u-.12)/.80, 0, 1))**2*khung(s, r, T)*CO_CHAN
+            for b in 'TP': K['chan_'+b] = K['chan_'+b]+np.stack([0*co_, 0*co_, co_], 1)
         # lấy đà, chạm đất
         for t_, a in ((r.t0, not r.san), (r.t3-.16*(r.t3-r.t2), r.t3 < VO_CUC)):
             if a: q = np.clip((T-t_+.12)/.34, 0, 1); q = np.sin(math.pi*q)**2*(1-wt); K['hong'] = K['hong']-np.stack([0*q, 0*q, .17*q], 1); K['lung'] = K['lung']+np.stack([14*q, 0*q, 0*q], 1); K['tay_T'] = K['tay_T']+np.stack([0*q, -.35*q, .15*q], 1); K['tay_P'] = K['tay_P']+np.stack([0*q, -.35*q, .15*q], 1)

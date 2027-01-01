@@ -46,6 +46,15 @@ if ds != ['--loi']:
         q = a._dung_san(); r = a.chuyen_xe[0]; i = np.flatnonzero((q['T'] > r.t0-.15) & (q['T'] < r.t0+.15))
         for v in (v for ten, v in q['dat'].items() if ten.startswith('chan')):
             W = q['pos']+nhan(quanh(LEN, q['h']), v[0]*a.co); lon('chan_coc_'+k, np.linalg.norm(np.diff(W[i, :2], axis=0), axis=1).max())
+    for k, x, a, b, t0, d in nhom:      # lúc nhảy lên, nhảy xuống: phần người nằm sâu trong vỏ xe (cánh máy bay, mạn thuyền, vách buồng lái)
+        if k not in ('may_bay', 'thuyen', 'tau_hoa'): continue
+        r = a.chuyen_xe[0]; vo = next(o for o in x.xe.children_recursive if o.type == 'MESH' and o.name.split('.')[0].endswith('_VO')); cay = None
+        for t in np.r_[np.arange(r.t0+.2, r.t1, 1/24), np.arange(r.t2+.15, r.t3, 1/24)]:
+            sc.frame_set(round(t*24)+1); dg = bpy.context.evaluated_depsgraph_get(); cay = cay or BVHTree.FromObject(vo, dg); I = np.array(vo.evaluated_get(dg).matrix_world.inverted()); V = np.concatenate([dinh(o, dg)[::9] for o in a.luoi])@I[:3, :3].T+I[:3, 3]
+            n = 0
+            for p_ in map(Vector, V):
+                P, N_, _, xa = cay.find_nearest(p_); n += xa > .04 and (p_-P).dot(N_) < 0
+            lon('xuyen_vo_'+k, n/len(V))
     for k, x, a, b, t0, d in nhom:      # liền mạch: gốc người không nhảy cóc, xuống xong đứng trên mặt đường
         P = a._dung_san()['pos']; X = np.array([q['P'][:] for q in x.vet])[:len(P)]; q = np.linalg.norm(np.diff(P-X[:len(P)], axis=0), axis=1)*24; lon('nhanh_nhat_'+k, q.max()); lon('cao_cuoi_'+k, abs(P[-1, 2])); goc = [p.duong(a._xep_di()[-1]['b'][0])[0]]; lon('xa_dich_'+k, abs(np.linalg.norm(P[-1, :2]-np.array(goc[0])[:2])-4.6))
     print(json.dumps(do)); raise SystemExit
