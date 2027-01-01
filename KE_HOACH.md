@@ -22,9 +22,16 @@ Cập nhật 01/01/2027. Trạng thái: **Xong** (đã ở nhánh chính, đạt
 | Cover: câu thoại hết gọi tên người thật | claude/ntv-cover-video | Xong | Có bài kiểm; dùng giọng gốc thì giữ tên |
 | Mang video cover từ bản app cũ sang | claude/ntv-cover-video | Xong | Có bài kiểm; chưa thử thư mục cũ thật của người dùng |
 | Bắt chuyển động người thật | claude/ntv-cover-dong-tac | Xong (13d6fb2) | Giữ cả phần sửa của phiên nhân vật |
-| Cover: góc máy, cận mặt giống mẫu hơn | claude/ntv-cover-hinh | Đã gộp ở máy ghép cho bản sau (f1c7004), chờ kiểm | Điểm máy quay tăng trên 5 mẫu, không sửa thước đo |
-| Cover: mẫu quay cận tay, cận chân thì phim không thành cận mặt; không nhấc nhân vật để bù cho máy | claude/ntv-cover-video | Đang làm | Bài kiểm đạt và xem hình một phim thật có cú cận chân |
-| Cover: máy quăng đầu cú khi diễn viên đổi sang động tác bắt được | claude/ntv-cover-hinh | Đang làm | may=(0, 0, 1) thì máy không dời; phim 2 diễn viên trên 90 điểm máy quay |
+| Cover: góc máy, cận mặt giống mẫu hơn | claude/ntv-cover-hinh, đã gộp ở claude/ntv-cover-video | Đã gộp ở nhánh ban-ke, chờ kiểm | Phim thật: xe 40 giây 3 chương 56 lên 94, 2 diễn viên 11 giây 100; không sửa thước đo |
+| Cover: mẫu quay cận tay, cận chân thì phim không thành cận mặt; không nhấc nhân vật để bù cho máy | claude/ntv-cover-video | Đã gộp ở nhánh ban-ke, chờ kiểm | Bài kiểm đạt; phim thật có cú cận chân đã xem hình, đúng mẫu; cận tay chưa thử phim thật |
+| Cover: máy quăng đầu cú khi diễn viên đổi sang động tác bắt được | claude/ntv-cover-hinh, đã gộp ở claude/ntv-cover-video | Đã gộp ở nhánh ban-ke, chờ kiểm | Máy dời 0 m; vẽ lại phim thật 28 lên 100 điểm máy quay |
+| Cover: tự sửa lỗi hoạt ảnh một lần sau khi vẽ xong | claude/ntv-cover-video | Xong ở claude/ntv-ghep | Chạy thật một lần trên phim 9 giây: sửa được, thêm khoảng 3 phút; phim nhiều chương chưa thử thật |
+| Cover ca thật của người dùng (ếch, heo, sói): khung khẩu hiệu không in ở mọi cú; mẫu ít câu thì phim ít câu; một cú đủ 5, 6 con; ô dặn riêng luôn hiện | claude/ntv-cover-video | Đã gộp ở nhánh ban-ke, chờ kiểm | Mẫu tự tạo 44 giây 32 cú vẽ trọn bằng Claude thật 95 điểm, đã xem hình; chưa thử các con nằm đè, tựa lên nhau |
+| Cover: cận mặt cả nhóm 2, 3 con bị quay rộng thành toàn thân | claude/ntv-cover-hinh | Chưa làm | Cú 3, 7, 24 của mẫu tự tạo ra đúng cỡ cận |
+| Cover: chạy trọn đường "Làm thử 15 giây đầu" rồi "Lấy cả video" trên mẫu tự vẽ trên 2 phút, có khẩu hiệu suốt | claude/ntv-cover-video | Đã gộp chung ở nhánh ban-ke, chờ chạy thử | Claude thật ra trọn phim, xem hình, đo thời gian |
+| Các con nằm tựa vào nhau; con nhỏ đi trên lưng, bụng con lớn | Chờ phiên chính chia: động tác mới cần phiên nhân vật, động tác; phần nhận ra từ mẫu và dặn Claude thì claude/ntv-cover-video | Chưa làm, đã đề xuất | Hình thật: thân chạm nhau, không xuyên, không lơ lửng |
+| Ôm, bắt tay đặt ở giây 0: khung đầu người thứ hai ngồi thụp rồi bật dậy, tóc văng xuyên nón; ôm khi người thứ nhất quay lưng lại thì người thứ hai đi xuyên qua, app không báo (lỗi cũ) | claude/ntv-cam-xuc | Chưa làm | Cảnh tái hiện: anh_tuan ngang=3.9 quay=90, co_lan ngang=2.9 quay=-90, om ở giây 0 và 0,7 |
+| Cầm ô: trước, sau động tác toàn thân ô biến mất rồi hiện lại đột ngột | claude/ntv-cam-xuc | Chưa làm, nhỏ | Xem khung chạy liền |
 | Cover: nút cất động tác bắt được vào Kho | claude/ntv-cover-video | Chưa làm | Bấm ở trang Cover, thấy món trong ngăn Động tác |
 | Cover: nghe đủ câu khi nhạc nền to | claude/ntv-cover-tieng | Xong; chưa thử phim thật | Số trước, sau ở COVER.md; chưa thử phim thật, chưa chạy Windows |
 | Claude viết cảnh nhanh hơn: xem thử ít lần hơn | claude/ntv-thu-app-that | Xong; chưa đo lại bằng Claude thật sau khi gộp | So 2 phim mỗi bên, chất lượng không giảm |

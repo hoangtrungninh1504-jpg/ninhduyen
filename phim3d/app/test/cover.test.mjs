@@ -348,6 +348,14 @@ test('mẫu quay cận chân, cận tay: phim quay đúng phần đó, không th
   assert.match(V.loiKe({ bd, doan: [{ noi: 'pho', tu: 0, den: 10 }], tenNv: {}, sl, tenBc: (m) => m }), /không nhấc, hạ hay phóng to nhân vật/);
 });
 
+test('khung khẩu hiệu hiện suốt chỉ tính một lần; mẫu ít câu thì phim không nói thêm; một cú đủ cả đàn', () => {
+  const c = (...ds) => V.boChuLap(ds.map((chu) => ({ chu }))).map((x) => x.chu), K1 = 'LƯỜI MỘT HÔM CŨNG CHẲNG SAO';
+  assert.deepEqual(c(K1, K1, 'Lười một hôm cũng chẳng sao!', '', 'LƯỜI MỘT HÔM CŨNG CHẲNG SAU', K1), [K1, '', '', '', '', '']); assert.deepEqual(c('VÒNG 1', 'VÒNG 2', '', 'BÙM!', 'BÙM!'), ['VÒNG 1', 'VÒNG 2', '', 'BÙM!', '']); assert.deepEqual(c('MỞ', '', '', '', '', 'MỞ'), ['MỞ', '', '', '', '', 'MỞ'], 'cách xa thì là chữ mới'); assert.deepEqual(c(), []);
+  const l = (...t) => t.map((tu) => ({ tu, chu: `c${tu}` })), g = (a, b) => V.giuSoCau(a, b).map((x) => x.tu); assert.deepEqual(g(l(6.2, 9, 14.3, 20), l(6.2, 14.2)), [6.2, 14.3]); assert.deepEqual(g(l(1, 2, 3), []), []); assert.deepEqual(g(l(1, 1.4), l(1.3)), [1.4]); assert.deepEqual(g(l(10), l(1)), []);
+  const nhac = (loi, dungCau) => V.nhacViet({ sl: SL, loi, pt: { tom_tat: 'x', cu: SL.cu.map(() => ({ vai: [], noi: 'b1', co: 'can', may: '', huong: 'khong', ke: 'x', chu: '' })) }, cd: V.docCheDo(['toan_bo']), cua: 'khac', vaiNv: {}, noiBc: { b1: 'rung' }, kho: { nhan_vat: [], boi_canh: [] }, tieng: 'vi', yeu_cau: '', dai: 10, them: 0, tenNv: { ho: 'Hổ' }, chep: null, dungCau }); assert.match(nhac([{ tu: 1, den: 2, chu: 'Wow', ai: 'n1' }], true), /viết đúng 1 câu/); assert.match(nhac([], true), /Mẫu không có lời/); assert.ok(!/viết đúng/.test(nhac([{ tu: 1, den: 2, chu: 'Wow', ai: 'n1' }], false)));
+  const dan = ['be_na', 'anh_tuan', 'chi_linh', 'cv_heo', 'cv_ech', 'cv_meo4', 'ho', 'soi', 'te', 'gio', 'sau'], nv = V.docBanDung({ cu: cuBd(4).map((x) => ({ ...x, nv: dan })) }, { sl: SL, co: true, dai: 10, nv: dan, bc: ['rung'] }).cu[0].nv; assert.equal(nv.length, 8); assert.ok(nv.includes('cv_meo4'), 'con thứ năm, thứ sáu không bị bỏ'); assert.ok(nv.filter((m) => !K.laDV(m)).length <= 4);
+});
+
 test('tông màu: nhạt mà sáng thì không thành buồn', () => { assert.equal(V.tongMau({ sang: .75, tuoi: .12, am: .1 }), null); assert.equal(V.tongMau({ sang: .4, tuoi: .1, am: 0 }), 'buon'); });
 
 test('phim nói tiếng nào thì chữ lớn trên hình viết tiếng đó', () => {
