@@ -36,7 +36,10 @@ Cập nhật 01/01/2027. Trạng thái: **Xong** (đã ở nhánh chính, đạt
 | Con vật mới: cua, rùa biển, nhện, ốc sên, trâu, hươu cao cổ... | claude/ntv-may-moc | Chờ ghép | Xem hình từng con |
 | Claude nói rõ khi phải thay con vật, đồ vật; hiện khung báo ở Đang vẽ, Phân cảnh, Phòng chiếu | claude/ntv-may-moc | Chờ ghép | 6 phim Claude thật: gọi đúng con mới, báo đúng món thay |
 | Chim, dơi vỗ cánh đập thật; thú bốn chân vẫy đuôi | claude/ntv-may-moc | Chờ ghép | Bài kiểm kiem_dap_canh.py, xem hình |
-| Soi hình mọi thứ khác người (8 xe, con vật, robot, đồ vật, chim, cá): lún chân, mảng đen, quay ngược, xuyên, méo | claude/ntv-may-moc, 5 agent mỗi người một nhóm | Đang làm | Trả lời trước 04:55 UTC: đã soi gì, chưa soi gì; lỗi nhỏ sửa luôn, lỗi lớn nêu mẫu cần ẩn |
+| Soi hình mọi thứ khác người (8 xe, con vật, robot, đồ vật, chim, cá): lún chân, mảng đen, quay ngược, xuyên, méo | claude/ntv-may-moc, 5 agent mỗi người một nhóm | Xong, chờ ghép (va_gop/) | Trả lời trước 04:55 UTC: đã soi gì, chưa soi gì; lỗi nhỏ sửa luôn, lỗi lớn nêu mẫu cần ẩn |
+| Soi lúc lên, xuống xe; phim chạy liền (giật, nhấp nháy) | claude/ntv-may-moc | Đang làm | Đo bằng số mọi khung và xem hình |
+| Bé lái xe đạp hụt tay lái; Khủng Long Ba Sừng thiếu một sừng; nhào lộn xong trượt lùi | claude/ntv-may-moc | Đang làm | Xem hình trước, sau; bài kiểm |
+| Thỏ Bông, Kỳ Lân Mơ, Bướm Xuân: váy lật thì có lớp quần trong | claude/ntv-may-moc | Đang làm | Theo cách của 3ff7309; xem hình lúc lộn, ngồi |
 | Xe rẽ, lùi, quay đầu, ngược chiều, va chạm vui | claude/ntv-xe-re | Đang làm | Cảnh cũ không đổi |
 | Người, thú, robot lên xe lái, xuống xe | claude/ntv-them-xe | Đang làm | Tay đúng vô lăng, không lún |
 | Xe máy, xe đạp, cảnh sát, cứu thương, máy xúc, tàu hỏa, máy bay, thuyền | claude/ntv-them-xe | Đang làm | Chọn được trong Kho |

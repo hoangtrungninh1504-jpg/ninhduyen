@@ -1,0 +1,87 @@
+From 9ae23f3e9c83350fdafd53921c3f520444f3ecf1 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Fri, 1 Jan 2027 05:00:57 +0000
+Subject: [PATCH 5/5] =?UTF-8?q?Cua,=20c=C3=B2ng,=20=E1=BB=91c=20m=C6=B0?=
+ =?UTF-8?q?=E1=BB=A3n=20h=E1=BB=93n=20l=E1=BB=99n=20tr=E1=BB=8Dn=20v=C3=B2?=
+ =?UTF-8?q?ng,=20kh=C3=B4ng=20gi=E1=BA=ADt=20108=20=C4=91=E1=BB=99;=20b?=
+ =?UTF-8?q?=C3=A0i=20ki=E1=BB=83m=20l=E1=BB=99n=20ng=C6=B0=E1=BB=9Di=20cho?=
+ =?UTF-8?q?=20m=E1=BB=8Di=20d=C3=A1ng=20th=C3=A2n?=
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01L5JeYn4Ac1sbYeDtgV4zda
+---
+ phim3d/app/test/con_vat.test.mjs |  3 +++
+ phim3d/app/test/kiem_lon_giat.py | 18 ++++++++++++++++++
+ phim3d/nguon/chan_phu.py         | 10 ++++++++--
+ 3 files changed, 29 insertions(+), 2 deletions(-)
+ create mode 100644 phim3d/app/test/kiem_lon_giat.py
+
+diff --git a/phim3d/app/test/con_vat.test.mjs b/phim3d/app/test/con_vat.test.mjs
+index a71f2ae..cb8dd69 100644
+--- a/phim3d/app/test/con_vat.test.mjs
++++ b/phim3d/app/test/con_vat.test.mjs
+@@ -25,6 +25,9 @@ test('dựng mỗi loại một con: khớp đủ, trọng số đúng, miệng
+ test('vẹt, dơi vỗ cánh thì cánh đập thật, lượn thì giang cánh', { skip: !coBpy && 'máy này chưa có bộ dựng hình (đặt NTV_PYTHON_BPY)', timeout: 300e3 }, async () => {
+   const [ma, s] = await chayTep('kiem_dap_canh.py'); assert.equal(ma, 0, s.slice(-900));
+ });
++test('lộn người xong không giật, không xoay thừa: cua, ốc, thú, chim, đồ vật', { skip: !coBpy && 'máy này chưa có bộ dựng hình (đặt NTV_PYTHON_BPY)', timeout: 300e3 }, async () => {
++  const [ma, s] = await chayTep('kiem_lon_giat.py'); assert.equal(ma, 0, s.slice(-900));
++});
+ // NTV_KIEM_HET=1: thêm mọi mẫu và mọi lựa chọn, mất chừng mười phút.
+ test('mọi mẫu, mọi lựa chọn trong bảng', { skip: !(coBpy && process.env.NTV_KIEM_HET) && 'chỉ chạy khi đặt NTV_KIEM_HET=1' }, async () => {
+   for (const [k, n] of [['mau', 4], ['chon', 4]]) for (const [ma, s] of await Promise.all([...Array(n).keys()].map((i) => chay(k, `${i}`, `${n}`)))) assert.equal(ma, 0, s.slice(-1500));
+diff --git a/phim3d/app/test/kiem_lon_giat.py b/phim3d/app/test/kiem_lon_giat.py
+new file mode 100644
+index 0000000..e9d8430
+--- /dev/null
++++ b/phim3d/app/test/kiem_lon_giat.py
+@@ -0,0 +1,18 @@
++"""Lộn xong, nhảy xong không con nào giật xoay trong một khung hay xoay thừa sau khi chạm đất.  python kiem_lon_giat.py [tên...]; không ghi tên thì đo các dáng thân tiêu biểu."""
++import sys
++from pathlib import Path
++sys.path.insert(0, str(Path(__file__).resolve().parents[2]/'nguon'))
++import numpy as np
++from phim import Phim
++
++def do(ten, dt):      # (xoay hông nhiều nhất trong một khung, tổng xoay sau khi đã đứng yên), độ
++    p = Phim('phong', giay=5); a = p.dien_vien(ten, s=93, ngang=0); a.lam(.5, dt); G = a._dung_san()['R'].G[:, a.X.vai_tro['hong']]
++    g = np.degrees(np.arccos(np.clip((np.einsum('tij,tij->t', G[1:], G[:-1])-1)/2, -1, 1))); return float(g.max()), float(g[62:110].sum())
++
++if __name__ == '__main__':
++    loi = []
++    for ten in sys.argv[1:] or ('Cua Càng Đỏ', 'Ốc Mượn Hồn', 'Chó Đốm', 'Vẹt Xanh', 'Hổ Lửa', 'dv_tra_sua'):
++        for dt in ('nhào lộn', 'lộn trên không'):
++            m, s = do(ten, dt); print(ten, dt, round(m), round(s))
++            if m > 45 or s > 60: loi.append(f'{ten} {dt}: giật {m:.0f} độ một khung, xoay thừa {s:.0f} độ')
++    assert not loi, loi
+diff --git a/phim3d/nguon/chan_phu.py b/phim3d/nguon/chan_phu.py
+index 0ecd739..606b9c8 100644
+--- a/phim3d/nguon/chan_phu.py
++++ b/phim3d/nguon/chan_phu.py
+@@ -6,12 +6,18 @@ import numpy as np
+ from xuong import A, LEN, chuan, khung, nhan, quanh, hai_doan, T_
+ 
+ 
++def _bot_nghieng(x, c):
++    """Nghiêng ít thì bớt còn c phần; lộn trọn vòng 360 độ thì vẫn trọn vòng, kẻo tiếp đất xong còn dở vòng rồi giật về."""
++    v = 360*np.floor(x/360); return v+np.interp(x-v, (0, 60, 300, 360), (0, 60*c, 360-60*c, 360))
++
++
+ def hop_dang(K, r):
+     """Đổi kênh tay, chân cho con thân thấp: tay buông thành càng giơ trước ngực, vẫn vẫy, nhảy theo cùng động tác."""
+     if r.get('chan_phu'):      # chân đã xoè rộng: thế đứng của người không được kéo chân vào giữa, kẻo vướng các chân khác
+-        for t in 'TP': K['chan_'+t] = np.asarray(K['chan_'+t])*(.3, .3, 1.)
++        toi = (np.asarray(K['chan_T'])[:, 1]+np.asarray(K['chan_P'])[:, 1])/2*.7      # cả thân đi tới (lộn nhào, nhảy xa) thì chân đi theo đủ, không tụt lại
++        for t in 'TP': K['chan_'+t] = np.asarray(K['chan_'+t])*(.3, .3, 1.)+np.stack([0*toi, toi, 0*toi], 1)
+         z = np.asarray(K['hong'])[:, 2]; K['hong'] = np.c_[np.asarray(K['hong'])[:, :2], np.where(z < 0, -.17*np.tanh(-z/.17), z)]      # ngồi, nhún sâu: bụng sát đất là vừa
+-        for q in ('hong_x', 'lung'): K[q] = np.asarray(K[q])*(.3, .6, .35)      # thân bẹt cúi nhiều là miệng chúi xuống đất
++        for q in ('hong_x', 'lung'): K[q] = np.stack([_bot_nghieng(np.asarray(K[q])[:, i], c) for i, c in enumerate((.3, .6, .35))], 1)      # thân bẹt cúi nhiều là miệng chúi xuống đất
+     k = r.get('tay_nang')
+     if not k: return
+     for t in 'TP':
+-- 
+2.43.0
+
