@@ -342,7 +342,7 @@ class DienVien(NhanVat):
                 if abs(v).max() > .003: day[k] = day.get(k, 0)+em(v*1.15, 2)
         if s.ghep: chan_phu.buoc_theo(X, R, s.t.r, dat)
         for ten in X.chuoi:
-            if ten.startswith(('toc', 'phu')) and not any('@'+X.ten[i] in K for i in X.chuoi[ten]): lo_xo_chuoi(X, R, ten, pos, h, F_, 55, 7.5, 1.0)
+            if ten.startswith(('toc', 'phu')) and not any('@'+X.ten[i] in K for i in X.chuoi[ten]): lo_xo_chuoi(X, R, ten, pos, h, F_, 55, 7.5, 1.0, lech=.7 if ten.startswith('phu_voi') else None)
             elif ten.startswith('tai'): lo_xo_chuoi(X, R, ten, pos, h, F_, 140, 13, 0., s._dang_tai(ten, K, T))
             elif ten == 'duoi' and not any('@'+X.ten[i] in K for i in X.chuoi[ten]): 
                 lo_xo_chuoi(X, R, ten, pos, h, F_, 75, 9, 0., s._dang_duoi(K, T)); he_d = float(((s.t.r.get('he_so') or {}) if s.ghep else {}).get('duoi', 1))

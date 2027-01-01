@@ -297,9 +297,10 @@ def _chan(X, R, c, k, b):
 
 
 # ───────────────────────── đuôi, tai, tóc: lắc theo quán tính ─────────────────────────
-def lo_xo_chuoi(X, R, ten, goc, huong, fps=24., cung=70., can=9., nang=0., dung=None):
+def lo_xo_chuoi(X, R, ten, goc, huong, fps=24., cung=70., can=9., nang=0., dung=None, lech=None):
     """Chuỗi xương mềm kéo theo sau. goc, huong: chỗ và hướng quay thật của nhân vật ngoài đời để cảm được gió, đà.
-    dung (T, m, 3, 3): dáng riêng của từng khúc (vẫy, cong) trước khi thêm quán tính."""
+    dung (T, m, 3, 3): dáng riêng của từng khúc (vẫy, cong) trước khi thêm quán tính.
+    lech: góc lệch lớn nhất (radian) so với dáng nghỉ; vòi voi lộn nhào không văng xuyên qua mặt."""
     ds = X.chuoi[ten]; Z = quanh(LEN, huong); cha = X.cha[ds[0]]; n = len(ds); h = 1/fps/4
     Gc = Z @ R.G[:, cha]; g0 = goc+nhan(Z, R.diem(cha, X.D[ds[0]])); do = A([X.C[i]-X.D[i] for i in ds]); dai = np.linalg.norm(do, axis=1); goc_, van = None, np.zeros((n, 3)); ra = np.empty((R.T, n, 3))
     for t in range(R.T):
@@ -310,7 +311,9 @@ def lo_xo_chuoi(X, R, ten, goc, huong, fps=24., cung=70., can=9., nang=0., dung=
         for b in range(4):
             g = truoc+(g0[t]-truoc)*(b+1)/4; p = g; moi = []
             for j in range(n):
-                dich = p+muon[j]*dai[j]; f = (dich-goc_[j])*cung-van[j]*can+A((0, 0, -nang)); vv = van[j]+f*h; q = goc_[j]+vv*h; q = p+chuan(q-p)*dai[j]; van[j] = (q-goc_[j])/h; moi.append(q); p = q
+                dich = p+muon[j]*dai[j]; f = (dich-goc_[j])*cung-van[j]*can+A((0, 0, -nang)); vv = van[j]+f*h; q = goc_[j]+vv*h; d = chuan(q-p); ham = 1.
+                if lech is not None and (c := float(d @ muon[j])) < math.cos(lech): v_ = d-c*muon[j]; d = muon[j]*math.cos(lech)+v_/max(float(np.linalg.norm(v_)), 1e-6)*math.sin(lech); ham = .2
+                q = p+d*dai[j]; van[j] = (q-goc_[j])/h*ham; moi.append(q); p = q
             goc_ = A(moi)
         truoc = g0[t]; p = g0[t]
         for j in range(n): ra[t, j] = goc_[j]-p; p = goc_[j]
