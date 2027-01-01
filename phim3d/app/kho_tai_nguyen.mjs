@@ -5,22 +5,27 @@
 //             docThe(thẻ, ma, tenTrong) -> thẻ sạch để ghi khi nhập, kiemTep(tên, đường dẫn)?, sua(ma, d) -> việc làm thêm sau khi lưu?, chepDi(ma, đích)?, chepVe(nguồn, ma)? }
 //
 // API (server.mjs), lỗi trả về { loi }:
+//   Động tác (muc 'dong_tac'): món có sẵn mã ds_..., món của người dùng mã dt_xxxxxx thêm từ tệp *.dongtac.json; anh là 16 dáng xếp 4 x 4, giay là số giây một lượt, khung là dáng đại diện.
 //   GET  /api/kho-tn                      { muc: [{ ma, ten }], mon: [{ ma, muc, loai, ten, tinh, nguon: 'san'|'rieng', an, anh, luc,
 //                                           đồ vật: goc, kich [ngang, dài, cao] mét, chinh { co, xoay, lat, mau }, tam_giac; hình ảnh: rong, cao }], rac: [... xoa_luc, con_ngay], gioi_han }
 //   POST /api/kho-tn/nhap                 thân là tệp, đầu x-ten-tep (mã hóa URI) -> { mon: [mã], nhac, trung: [{ i, ma, ten }] }
 //                                         trung: món thứ i trong tệp đã có trong kho nên chưa thêm; gửi lại kèm đầu x-van-them: 0,2 để vẫn thêm đúng các món đó
 //   POST /api/kho-tn/{xoa|khoi-phuc|xoa-han|xuat}   { ma: [...] }; xuat -> { tep } để tải
-//   POST /api/kho-tn/<mã>/sua             { ten?, chinh? };   GET /api/kho-tn/<mã>/luoi
+//   POST /api/kho-tn/<mã>/sua             { ten?, chinh?, nhan_vat? (động tác: vẽ hình xem thử trên nhân vật mẫu này, vẽ xong mới trả lời) };   GET /api/kho-tn/<mã>/luoi
+import { KHOA } from './khoa_nang.mjs';
 import { createHash, randomBytes } from 'node:crypto';
 import { closeSync, copyFileSync, cpSync, createReadStream, existsSync, fstatSync, mkdirSync, openSync, readFileSync, readSync, readdirSync, renameSync, rmSync, statSync, writeFileSync, writeSync } from 'node:fs';
 import { open } from 'node:fs/promises';
 import path from 'node:path';
 import zlib from 'node:zlib';
 import { chay, doiTen } from './tien_trinh.mjs';
-import { MOI_TRUONG, PHIM3D, envDung, pythonMoiTruong, timFfmpeg } from './moi_truong.mjs';
+import { MOI_TRUONG, PHIM3D, coNhanh, envDung, pythonMoiTruong, timFfmpeg } from './moi_truong.mjs';
 import { AN, BOI_CANH, SaiYeuCau, THU, TN, XE, kichLat } from './kho.mjs';
 import { MAU } from './mau_san.mjs';
 import { docCongThuc } from './tu_tao.mjs';
+import { chuanBiCanh } from './canh_nhanh.mjs';
+import { NGUOI_MAU, docDongTac, dsSanDT, thamSoGhep, theSan, xemCuaToi } from './dong_tac_kho.mjs';
+import { veNhanh } from './ve_nhanh.mjs';
 
 export const KHO_TN = process.env.NTV_KHO_TN || path.join(PHIM3D, 'kho_tn');
 export const NANG_NHAT = 200 * 1024 * 1024, NGAY_GIU = 30;
@@ -177,14 +182,14 @@ export const nganLogo = ({ tepLogo, tepCai }) => {
 };
 
 export class KhoTaiNguyen {
-  constructor({ thuMuc = KHO_TN, xuong, dungDoVat } = {}) {
+  constructor({ thuMuc = KHO_TN, xuong, dungDoVat, veDongTac, don = true } = {}) {
     this.goc = thuMuc; this.xuong = xuong; this.ds = new Map(); this.rac = new Map(); this.ngan = new Map(); this.goiXuat = new Map(); this.doi = Promise.resolve(); this.mayDung = Promise.resolve(); this.tatHan = new AbortController(); this.dangLam = new Set();
-    this.dungDoVat = dungDoVat ?? ((...t) => this.chayDoVat(...t));
+    this.dungDoVat = dungDoVat ?? ((...t) => this.chayDoVat(...t)); this.veDongTac = veDongTac ?? ((...t) => this.chayDongTac(...t)); this.dangVe = new Map();
     AN.clear(); try { for (const m of docJson(path.join(thuMuc, 'an.json'))) if (this.san(m)) AN.add(m); } catch { /* chưa ẩn món nào */ }
     this.napLai();
     if (xuong) { this.cam(nganTuTao(xuong, 'nhan_vat', 'Nhân vật')); this.cam(nganTuTao(xuong, 'boi_canh', 'Bối cảnh')); }
-    this.cam(this.nganNhap('do_vat', 'Đồ vật 3D', 'dv')); this.cam(this.nganNhap('hinh_anh', 'Hình ảnh', 'ha'));
-    this.donRac();
+    this.cam(this.nganNhap('do_vat', 'Đồ vật 3D', 'dv')); this.cam(this.nganNhap('hinh_anh', 'Hình ảnh', 'ha')); this.cam(this.nganNhap('dong_tac', 'Động tác', 'dt'));
+    if (don) this.donRac();
   }
 
   /** Đọc món và thùng rác từ ổ đĩa; gọi lại sau khi lấy kho từ bản cũ. */
@@ -192,7 +197,7 @@ export class KhoTaiNguyen {
     const thuMuc = this.goc;
     for (const ma of existsSync(thuMuc) ? readdirSync(thuMuc) : []) { // kho chỉ được tạo khi có món đầu tiên
       if (/^tam_[a-f0-9]{8}$/.test(ma)) { try { if (Date.now() - statSync(this.d(ma)).mtimeMs > 3600e3) xoaHet(this.d(ma)); } catch { /* đang bị giữ: lần sau dọn */ } continue; }
-      if (/^(dv|ha)_[a-z0-9]{6}$/.test(ma)) try { if (this.laVo(this.d(ma))) xoaHet(this.d(ma)); else this.docMon(ma); } catch { /* thư mục hỏng: bỏ qua, không xóa */ }
+      if (/^(dv|ha|dt)_[a-z0-9]{6}$/.test(ma)) try { if (this.laVo(this.d(ma))) xoaHet(this.d(ma)); else this.docMon(ma); } catch { /* thư mục hỏng: bỏ qua, không xóa */ }
     }
     for (const ma of existsSync(this.r()) ? readdirSync(this.r()) : []) {
       if (!/^[a-z]{2,8}(_[a-z0-9]{6})?$/.test(ma)) continue;
@@ -206,7 +211,7 @@ export class KhoTaiNguyen {
   /** Thẻ của món trong thùng rác. Lúc xóa mà đĩa đầy thì không ghi được thẻ này: dựng lại từ thẻ của chính món đó. */
   docRac(ma) {
     try { const x = docJson(this.r(ma, 'rac.json')); if (typeof x.muc === 'string' && x.mon?.ma === ma && Number.isFinite(x.xoa_luc)) return x; } catch { /* thiếu hoặc dở */ }
-    const muc = { dv: 'do_vat', ha: 'hinh_anh', nv: 'nhan_vat', bc: 'boi_canh', am: 'am_thanh' }[ma.slice(0, 2)], the = ['tn.json', 'cong_thuc.json', 'am.json'].find((f) => existsSync(this.r(ma, f)));
+    const muc = { dv: 'do_vat', ha: 'hinh_anh', dt: 'dong_tac', nv: 'nhan_vat', bc: 'boi_canh', am: 'am_thanh' }[ma.slice(0, 2)], the = ['tn.json', 'cong_thuc.json', 'am.json'].find((f) => existsSync(this.r(ma, f)));
     if (!muc || !the) return null;
     const ten = chu(docJson(this.r(ma, the)).ten, 60); return ten ? { muc, mon: { ma, ten }, xoa_luc: Math.min(Date.now(), statSync(this.r(ma)).ctimeMs) } : null;
   }
@@ -234,28 +239,34 @@ export class KhoTaiNguyen {
   /* Đồ vật và hình ảnh */
   docMon(ma, thuMuc = this.d(ma)) { this.ds.set(ma, this.docTheTn(docJson(path.join(thuMuc, 'tn.json')), ma, thuMuc)); }
   docTheTn(t, ma, thuMuc) {
-    const vat = ma.startsWith('dv_'), ten = chu(t?.ten, 60); if (!ten || t.ma !== ma) throw new Error('thẻ hỏng');
-    const c = { ma, muc: vat ? 'do_vat' : 'hinh_anh', ten, luc: Number(t.luc) || 0, dau: docDau(t.dau) };
+    const vat = ma.startsWith('dv_'), dong = ma.startsWith('dt_'), ten = chu(t?.ten, 60); if (!ten || t.ma !== ma) throw new Error('thẻ hỏng');
+    const c = { ma, muc: vat ? 'do_vat' : dong ? 'dong_tac' : 'hinh_anh', ten, luc: Number(t.luc) || 0, dau: docDau(t.dau) };
+    if (dong) { if (!existsSync(path.join(thuMuc, 'dong_tac.json'))) throw new Error('thiếu động tác'); return { ...c, ...this.theDT(t) }; }
     if (!vat) { const k = coPng(path.join(thuMuc, 'goc.png')); if (!k) throw new Error('ảnh hỏng'); return { ...c, ...k }; }
     if (!existsSync(path.join(thuMuc, 'luoi.npz'))) throw new Error('thiếu lưới');
     const goc = this.docGoc(t.goc); return { ...c, goc, chinh: vuaCo(goc, docChinh(t.chinh)), tam_giac: Math.round(so(t.tam_giac, 0, 1e8) ?? 0) };
   }
   docGoc(g) { if (!Array.isArray(g) || g.length !== 3 || !g.every((x) => typeof x === 'number' && x >= 0 && x < 1e4)) throw new Error('cỡ hỏng'); return g.map(soGon); }
-  dangKy() { TN.clear(); for (const c of this.ds.values()) TN.set(c.ma, { ...c, nhom: c.muc, duong: this.d(c.ma, c.muc === 'do_vat' ? 'luoi.npz' : 'goc.png') }); }
+  /** Phần riêng của thẻ động tác: số giây thật, lặp được không, hình xem thử đang đứng trên ai và một lượt dài bao lâu. */
+  theDT(t) { return { dai: so(t.dai, 0, 300) ?? 0, lap: t.lap === true, mau: Object.hasOwn(NGUOI_MAU, t.mau) ? t.mau : null, giay: so(t.giay, .1, 10) ?? 3 }; }
+  dangKy() {
+    TN.clear(); for (const c of theSan()) TN.set(c.ma, c);
+    for (const c of this.ds.values()) TN.set(c.ma, { ...c, nhom: c.muc, duong: this.d(c.ma, { do_vat: 'luoi.npz', dong_tac: 'dong_tac.json' }[c.muc] ?? 'goc.png'), ...(c.muc === 'dong_tac' ? { goi: 'tep', giay: c.dai } : {}) });
+  }
   trungTen(muc, ten, tru) { return this.ngan.get(muc).danhSach().some((c) => c.ma !== tru && thuong(c.ten) === thuong(ten)); }
   tenTrong(muc, ten, dai = 60) { const san = this.dsSan().filter((c) => c.muc === muc && !MAU.has(c.ma)).map((c) => thuong(c.ten)); let t = ten.slice(0, dai), i = 2; while (this.trungTen(muc, t) || san.includes(thuong(t))) t = `${ten.slice(0, dai - 5).trim()} ${i++}`; return t; }
 
   tenCho(ngan) { return (ten, dai) => this.tenTrong(ngan.ma, ten, dai); }
 
   nganNhap(ma, ten, dau) {
-    const vat = dau === 'dv';
+    const vat = dau === 'dv', dong = dau === 'dt';
     return {
-      ma, ten, mau: new RegExp(`^${dau}_[a-z0-9]{6}$`), the: 'tn.json', tep: vat ? ['luoi.npz', 'anh.png'] : ['goc.png'], d: (...t) => this.d(...t),
-      danhSach: () => [...this.ds.values()].filter((c) => c.muc === ma).map(({ dau: _, ...c }) => ({ ...c, ...(vat ? { kich: nhan3(kichLat(c.goc, c.chinh.lat), c.chinh.co) } : {}), anh: this.lanAnh(c.ma) })),
+      ma, ten, mau: new RegExp(`^${dau}_[a-z0-9]{6}$`), the: 'tn.json', tep: vat ? ['luoi.npz', 'anh.png'] : dong ? ['dong_tac.json', 'anh.png'] : ['goc.png'], d: (...t) => this.d(...t),
+      danhSach: () => [...this.ds.values()].filter((c) => c.muc === ma).map(({ dau: _, ...c }) => ({ ...c, ...(vat ? { kich: nhan3(kichLat(c.goc, c.chinh.lat), c.chinh.co) } : {}), anh: this.lanAnh(c.ma), ...(dong ? { khung: 6, tinh: `${String(+c.dai.toFixed(1)).replace('.', ',')} giây`, dang_ve: this.dangVe.has(c.ma) || undefined } : {}) })),
       quen: (m) => { this.ds.delete(m); this.dangKy(); },
       nap: async (m, tenTrong) => { this.kiemCho(); const t = docJson(this.d(m, 'tn.json')), moi = tenTrong(chu(t.ten, 60), 60); if (moi !== t.ten) await ghiJson(this.d(m, 'tn.json'), { ...t, ten: moi }); this.docMon(m); this.dangKy(); },
-      docThe: (t, m, tenTrong) => { const n = chu(t?.ten, 60); if (!n) throw HONG_NTV(); return { ma: m, muc: ma, ten: tenTrong(n, 60), luc: Date.now(), dau: docDau(t.dau), ...(vat ? { goc: this.docGoc(t.goc), chinh: docChinh(t.chinh), tam_giac: Math.round(so(t.tam_giac, 0, 1e8) ?? 0) } : {}) }; },
-      kiemTep: (t, f) => t !== 'luoi.npz' || npzLanh(f),
+      docThe: (t, m, tenTrong) => { const n = chu(t?.ten, 60); if (!n) throw HONG_NTV(); return { ma: m, muc: ma, ten: tenTrong(n, 60), luc: Date.now(), dau: docDau(t.dau), ...(vat ? { goc: this.docGoc(t.goc), chinh: docChinh(t.chinh), tam_giac: Math.round(so(t.tam_giac, 0, 1e8) ?? 0) } : dong ? this.theDT(t) : {}) }; },
+      kiemTep: (t, f) => (dong ? t !== 'dong_tac.json' || !!this.docTepDT(f).d : t !== 'luoi.npz' || npzLanh(f)),
       sua: (m, d, th) => this.suaTn(m, d, th),
     };
   }
@@ -272,7 +283,9 @@ export class KhoTaiNguyen {
     const cu = this.ds.get(ma), c = { ...cu };
     if (d.ten !== undefined) { c.ten = chu(d.ten, 60); if (!c.ten) throw new SaiYeuCau('Tên không được để trống.'); if (this.trungTen(c.muc, c.ten, ma)) throw new SaiYeuCau(`Đã có món tên “${c.ten}”. Chọn tên khác.`); }
     if (d.chinh !== undefined && c.muc === 'do_vat') c.chinh = vuaCo(c.goc, docChinh(d.chinh, cu.chinh));
+    if (d.nhan_vat !== undefined && c.muc === 'dong_tac' && (typeof d.nhan_vat !== 'string' || !Object.hasOwn(NGUOI_MAU, d.nhan_vat))) throw new SaiYeuCau('Nhân vật này chưa làm mẫu được. Chọn người khác.');
     await ghiJson(this.d(ma, 'tn.json'), c); this.ds.set(ma, c); this.dangKy();
+    if (d.nhan_vat !== undefined && c.muc === 'dong_tac') return () => this.xemDongTac(ma, d.nhan_vat);
     // Ảnh nhỏ chụp lại theo màu và hướng mới; chụp không được thì giữ ảnh cũ, món vẫn dùng đúng như đã chỉnh.
     if (JSON.stringify(c.chinh) !== JSON.stringify(cu.chinh)) return () => this.chupLai(ma, c, th).catch((e) => { if (!this.tatHan.signal.aborted) console.error('Chưa chụp lại được ảnh món:', e.message); });
   }
@@ -283,6 +296,49 @@ export class KhoTaiNguyen {
       await this.dungDoVat(['anh', tam], th);
       await this.lanLuot(async () => { if (existsSync(path.join(tam, 'anh.png')) && JSON.stringify(this.ds.get(ma)?.chinh) === JSON.stringify(c.chinh)) await doiTen(path.join(tam, 'anh.png'), this.d(ma, 'anh.png')); });
     });
+  }
+
+  /* Động tác */
+  docTepDT(f) { try { return docDongTac(docJson(f)); } catch { return docDongTac({ loai: 'ntv_dong_tac', phien_ban: 1 }); } }
+  /** Vẽ hình xem thử trên một nhân vật mẫu. Hai trang cùng xin một hình thì chờ chung; đóng trang thì vẫn vẽ nốt để lần sau có sẵn. */
+  xemDongTac(ma, nguoi) {
+    const dang = this.dangVe.get(ma); if (dang?.nguoi === nguoi) return dang.xong;
+    const xong = (dang ? dang.xong.catch(() => {}) : Promise.resolve()).then(() => this.voiTam(async (tam) => {
+      const c = this.ds.get(ma); if (!c) throw this.khong();
+      copyFileSync(this.d(ma, 'dong_tac.json'), path.join(tam, `${ma}.dongtac.json`));
+      const giay = await this.veDongTac({ tam, ma, dai: c.dai, nguoi }, this.gopDung());
+      await this.lanLuot(async () => {
+        const nay = this.ds.get(ma); if (!nay || !existsSync(path.join(tam, 'anh.png'))) return; // món vừa bị bỏ: không dựng lại thư mục của nó
+        await doiTen(path.join(tam, 'anh.png'), this.d(ma, 'anh.png')); const moi = { ...nay, mau: nguoi, giay }; await ghiJson(this.d(ma, 'tn.json'), moi); this.ds.set(ma, moi); this.dangKy();
+      });
+    })).finally(() => { if (this.dangVe.get(ma)?.xong === xong) this.dangVe.delete(ma); });
+    this.dangVe.set(ma, { nguoi, xong }); xong.catch(() => {}); return xong;
+  }
+  /** Dựng cảnh, chụp 16 dáng, ghép thành tam/anh.png. Trả về số giây một lượt. Mỗi lúc một việc dựng, chung hàng với đồ vật. */
+  chayDongTac({ tam, ma, dai, nguoi }, tinHieu) {
+    const r = this.mayDung.then(async () => {
+      if (tinHieu.aborted) throw DA_DUNG();
+      if (!existsSync(pythonMoiTruong())) throw new SaiYeuCau('Bộ dựng hình chưa được cài nên chưa xem thử được. Mở mục Cài đặt rồi bấm Cài phần còn thiếu. Động tác vẫn nằm trong kho.');
+      if (!coNhanh()) throw new SaiYeuCau('Máy này chưa vẽ nhanh được nên không có hình xem thử. Động tác vẫn đưa vào phim được.');
+      const x = xemCuaToi(ma, dai, nguoi), [khung, giay] = x.khung; writeFileSync(path.join(tam, 'canh.py'), x.canh);
+      try {
+        const c = await chuanBiCanh({ canh: path.join(tam, 'canh.py'), dai: x.dai, rong: 320, cao: 320, kho: path.join(MOI_TRUONG, 'xem_dong_tac'), chayPy: (l, t, o) => chay(l, t, { ...o, hanGiay: 600, tinHieu }).xong });
+        await veNhanh({ thuMucCanh: c.thuMuc, tepRa: path.join(tam, 'k_%02d.png'), rong: 320, cao: 320, tong: 1, anhTai: khung, ffmpeg: timFfmpeg(), tinHieu });
+      } catch (e) {
+        if (tinHieu.aborted) throw DA_DUNG(); console.error('Xem thử động tác lỗi:', e.message);
+        throw new SaiYeuCau(e.taiCanh ? 'Nhân vật này không làm được động tác đó. Chọn người khác để xem thử.' : 'Chưa vẽ được hình xem thử. Bấm Xem thử lại. Động tác vẫn đưa vào phim được.');
+      }
+      const dau = readdirSync(tam).filter((f) => /^k_\d+\.png$/.test(f)).sort()[0], g = await chay(timFfmpeg(), thamSoGhep(+/\d+/.exec(dau)[0], 'anh.png', 240), { cwd: tam, env: envDung(), hanGiay: 60, tinHieu }).xong;
+      if (g.ma !== 0) { console.error('Ghép hình xem thử lỗi:', g.duoi.join(' ').slice(0, 300)); throw new SaiYeuCau('Chưa ghép được hình xem thử. Bấm Xem thử lại.'); }
+      return giay;
+    });
+    this.mayDung = r.catch(() => {}); return r;
+  }
+  async nhapDongTac(vao, tam, ten, dau) {
+    if (statSync(vao).size > 60e6) throw new SaiYeuCau('Tệp động tác này nặng quá. Cắt ngắn đoạn video rồi lấy lại.');
+    const r = this.docTepDT(vao), mon = path.join(tam, 'mon'); if (r.loi) throw new SaiYeuCau(r.loi);
+    mkdirSync(mon); writeFileSync(path.join(mon, 'dong_tac.json'), JSON.stringify(r.d));
+    return { mon: [await this.cat(mon, this.ngan.get('dong_tac'), { ten: chu(r.d.ten, 60) || tenTuTep(ten.replace(/(\.dongtac)?\.json$/i, '')) || 'Động tác mới', dau, dai: r.giay, lap: r.d.lap })], nhac: '' };
   }
 
   /** Tín hiệu dừng chung cho lệnh của người dùng và lúc tắt app. */
@@ -302,7 +358,7 @@ export class KhoTaiNguyen {
       const tinHieu = this.gopDung(th); if (tinHieu?.aborted) throw DA_DUNG();
       if (!existsSync(pythonMoiTruong())) throw new SaiYeuCau('Bộ dựng hình chưa được cài. Mở mục Cài đặt rồi bấm Cài phần còn thiếu.');
       let loi = null, tin = {};
-      const k = await chay(pythonMoiTruong(), [path.join(PHIM3D, 'nguon', 'do_vat.py'), ...ts], { cwd: this.goc, env: { ...envDung(), TMPDIR: tam, TEMP: tam, TMP: tam }, hanGiay: 600, tinHieu, dong: (s) => { if (s.startsWith('@@NTV ')) try { const e = JSON.parse(s.slice(6)); loi = e.loi ?? loi; tin = e.tin ?? tin; } catch { /* dòng nhật ký */ } } }).xong;
+      const k = await KHOA.giu('đọc mô hình 3D', () => chay(pythonMoiTruong(), [path.join(PHIM3D, 'nguon', 'do_vat.py'), ...ts], { cwd: this.goc, env: { ...envDung(), TMPDIR: tam, TEMP: tam, TMP: tam }, hanGiay: 600, tinHieu, dong: (s) => { if (s.startsWith('@@NTV ')) try { const e = JSON.parse(s.slice(6)); loi = e.loi ?? loi; tin = e.tin ?? tin; } catch { /* dòng nhật ký */ } } }).xong, { loai: 'mo_hinh', tinHieu }).catch((e) => { throw tinHieu?.aborted ? DA_DUNG() : e; });
       if (tinHieu?.aborted) throw DA_DUNG();
       if (k.ma === 0 && !loi) return tin;
       console.error('Bộ đọc mô hình lỗi:', loi ?? k.loi ?? k.duoi.slice(-5).join(' | '));
@@ -314,9 +370,9 @@ export class KhoTaiNguyen {
   /* Danh sách cho trang web */
   tomTat() {
     this.donRac();
-    const mon = [...this.dsSan(), ...[...this.ngan.values()].flatMap((n) => n.danhSach().map((c) => ({ ...c, muc: n.ma, nguon: 'rieng', an: false })).sort((a, b) => b.luc - a.luc))];
+    const mon = [...this.dsSan(), ...dsSanDT(), ...[...this.ngan.values()].flatMap((n) => n.danhSach().map((c) => ({ ...c, muc: n.ma, nguon: 'rieng', an: false })).sort((a, b) => b.luc - a.luc))];
     const rac = [...this.rac.values()].filter((x) => this.ngan.has(x.muc)).sort((a, b) => b.xoa_luc - a.xoa_luc).map((x) => ({ ...x.mon, muc: x.muc, nguon: 'rieng', anh: existsSync(this.r(x.mon.ma, 'anh.png')) ? `/anh-rac/${x.mon.ma}.png` : null, tieng: undefined, anh_trong: undefined, xoa_luc: x.xoa_luc, con_ngay: Math.max(1, Math.ceil(NGAY_GIU - (Date.now() - x.xoa_luc) / NGAY)) }));
-    return { muc: [...this.ngan.values()].map(({ ma, ten }) => ({ ma, ten })), mon, rac, gioi_han: { mb: NANG_NHAT / 1048576, duoi: [...DUOI_3D, 'zip', ...DUOI_ANH, 'ntv'], cach: CACH } };
+    return { muc: [...this.ngan.values()].map(({ ma, ten }) => ({ ma, ten })), mon, rac, gioi_han: { mb: NANG_NHAT / 1048576, duoi: [...DUOI_3D, 'zip', ...DUOI_ANH, 'dongtac.json', 'ntv'], cach: CACH }, nguoi_mau: NGUOI_MAU };
   }
   anh(ma) { return this.ds.has(ma) ? this.d(ma, 'anh.png') : null; }
   anhRac(ma) { return this.rac.has(ma) ? this.r(ma, 'anh.png') : null; }
@@ -407,7 +463,7 @@ export class KhoTaiNguyen {
     const tinHieu = this.gopDung(th);
     const duoi = (/\.([a-z0-9]{1,5})$/i.exec(ten)?.[1] ?? '').toLowerCase();
     if (Object.hasOwn(CACH, duoi) && !['heic', 'heif', 'avif'].includes(duoi)) throw new SaiYeuCau(CACH[duoi]);   // ảnh đuôi .heic có khi thật ra là JPG: xem nội dung đã
-    if (![...DUOI_3D, ...DUOI_ANH, 'zip', 'ntv', 'heic', 'heif', 'avif'].includes(duoi)) throw new SaiYeuCau('App chưa nhận loại tệp này. Đồ vật: GLB, GLTF, FBX, OBJ, PLY, STL hoặc ZIP. Hình ảnh: PNG, JPG, WEBP.');
+    if (![...DUOI_3D, ...DUOI_ANH, 'zip', 'ntv', 'json', 'heic', 'heif', 'avif'].includes(duoi)) throw new SaiYeuCau('App chưa nhận loại tệp này. Đồ vật: GLB, GLTF, FBX, OBJ, PLY, STL hoặc ZIP. Hình ảnh: PNG, JPG, WEBP. Động tác: tệp .dongtac.json.');
     return this.voiTam(async (tam) => {
       const vao = path.join(tam, 'vao'), ghi = await open(vao, 'w'), b = createHash('sha256'); let n = 0;
       try { for await (const c of luong) { if ((n += c.length) > NANG_NHAT) throw QUA_NANG(); b.update(c); await ghi.writeFile(c); } }
@@ -415,8 +471,9 @@ export class KhoTaiNguyen {
       if (tinHieu?.aborted) throw DA_DUNG();
       if (!n) throw new SaiYeuCau('Tệp này rỗng.');
       if (duoi === 'ntv') return this.nhapGoi(vao, tam, tinHieu, vanThem);
-      this.kiemCho(); const vat = DUOI_3D.includes(duoi) || duoi === 'zip', dau = [b.digest('hex')], co = !vanThem && this.timTrung(this.ngan.get(vat ? 'do_vat' : 'hinh_anh'), dau);
+      this.kiemCho(); const vat = DUOI_3D.includes(duoi) || duoi === 'zip', dong = duoi === 'json', dau = [b.digest('hex')], co = !vanThem && this.timTrung(this.ngan.get(vat ? 'do_vat' : dong ? 'dong_tac' : 'hinh_anh'), dau);
       if (co) return { mon: [], nhac: '', trung: [{ i: 0, ma: co.ma, ten: co.ten }] };
+      if (dong) return this.nhapDongTac(vao, tam, ten, dau);
       if (!vat && !loaiAnh(vao) && Object.hasOwn(CACH, duoi)) throw new SaiYeuCau(CACH[duoi]);
       return vat ? this.nhapDoVat(vao, tam, duoi, ten, dau, tinHieu) : this.nhapAnh(vao, tam, ten, dau, tinHieu);
     });
@@ -510,7 +567,8 @@ export class KhoTaiNguyen {
           const tin = await this.dungDoVat(['kiem', noi], tinHieu); Object.assign(the, { goc: tin.goc, tam_giac: tin.tam_giac });
           if (!existsSync(path.join(noi, 'anh.png'))) { writeFileSync(path.join(noi, 'tn.json'), JSON.stringify({ chinh: docChinh(the.chinh) })); await this.dungDoVat(['anh', noi], tinHieu); }
         }
-        if (['do_vat', 'hinh_anh'].includes(n.ma)) this.kiemCho();
+        if (['do_vat', 'hinh_anh', 'dong_tac'].includes(n.ma)) this.kiemCho();
+        if (n.ma === 'dong_tac') { const r = this.docTepDT(path.join(noi, 'dong_tac.json')); Object.assign(the, { dai: r.giay, lap: r.d.lap }); writeFileSync(path.join(noi, 'dong_tac.json'), JSON.stringify(r.d)); } // thẻ theo đúng tệp, tệp chỉ giữ trường đã biết
         ra.push(await this.cat(noi, n, the));
       } catch (e) { if (e.code === 'ENOSPC') throw e; hong++; loi = e; if (!(e instanceof SaiYeuCau)) console.error('Món trong gói không dùng được:', e.message); }
     }

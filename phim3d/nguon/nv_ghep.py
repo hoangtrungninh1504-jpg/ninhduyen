@@ -9,7 +9,7 @@ import bpy
 from mathutils import Matrix, Vector
 from mathutils.bvhtree import BVHTree
 from xuong import *
-NGON_TEN = (('ngon_cai', 0), ('ngon_tro', 1), ('ngon_giua', 2), ('ngon_ut', 4))
+NGON_TEN = (('ngon_cai', 0), ('ngon_tro', 1), ('ngon_giua', 2), ('ngon_nhan', 3), ('ngon_ut', 4))
 CHA = {'lung': 'hong', 'nguc': 'lung', 'co': 'nguc', 'dau': 'co', **{f'{a}_{t}': (f'{b}_{t}' if b not in ('nguc', 'hong') else b) for t in 'TP' for a, b in (('vai', 'nguc'), ('khuyu', 'vai'), ('co_tay', 'khuyu'), ('ban_tay', 'co_tay'), ('hang', 'hong'), ('goi', 'hang'), ('co_chan', 'goi'), ('mui_chan', 'co_chan'))},
        **{f'{n}_{t}_{i}': (f'ban_tay_{t}' if i == 1 else f'{n}_{t}_1') for t in 'TP' for n, _ in NGON_TEN for i in (1, 2)}, 'duoi_1': 'hong', **{f'duoi_{i}': f'duoi_{i-1}' for i in range(2, 9)}, 'tai_T': 'dau', 'tai_P': 'dau', **{f'canh_{t}_{i}': ('nguc' if i == 1 else f'canh_{t}_1') for t in 'TP' for i in (1, 2)}, 'vay_T': 'nguc', 'vay_P': 'nguc'}
 
@@ -67,10 +67,12 @@ class Ghep:
                     q.so_ngon, q.lech_ngon = [], []
                     for n, j in NGON_TEN:
                         k1, k2 = f'{n}_{t}_1', f'{n}_{t}_2'
-                        if k1 in kh: q.ngon.append(co(k1, k2)); q.so_ngon.append(j); q.lech_ngon.append(sg*{0: .3, 1: .16, 2: 0., 4: -.18}[j])
+                        if k1 in kh: q.ngon.append(co(k1, k2)); q.so_ngon.append(j); q.lech_ngon.append(sg*{0: .3, 1: .16, 2: 0., 3: -.09, 4: -.18}[j])
+        from types import SimpleNamespace; X.chan_them = [SimpleNamespace(ten=n, loai='chan', tren=X.so(a), duoi=X.so(b), ban=X.so(c), goc=X.so(cha[a]), lech=float(l)) for n, (a, b, c, l) in (s.r.get('chan_them') or {}).items()]      # chân thứ 5 tới 8: dien_vien._chan_them giải sau cùng
         # bán kính phần thịt quanh từng xương, đo từ da thật
         X.xong()
         if not any(c.loai == 'chan' for c in X.chi.values()): X.L = max(.1, float(X.D[0][2]))
+        X.L *= float(s.r.get('sai_chan') or 1)
         X.do.setdefault('ban_tay', .1); X.do.setdefault('ban_chan', .1); X.do['vai_x'] = abs(kh['vai_T'][0]) if 'vai_T' in kh else .1; X.do['tay'] = X.chi['tay_T'].dai if 'tay_T' in X.chi else .3
         for (o, w), V in zip(s.da, s.V):
             for k, u in w.items():
@@ -97,13 +99,15 @@ class Ghep:
 
     def _len(s, ma, col, goc):
         """Dựng Armature và gắn da, vật cứng."""
-        X = s.X; d = bpy.data.armatures.new(ma+'_xuong'); ox = s.ox = bpy.data.objects.new(ma+'_xuong', d); col.objects.link(ox); vl = bpy.context.view_layer; cu = vl.objects.active; vl.objects.active = ox; bpy.ops.object.mode_set(mode='EDIT')
+        X = s.X; d = bpy.data.armatures.new(ma+'_xuong'); ox = s.ox = bpy.data.objects.new(ma+'_xuong', d); col.objects.link(ox); vl = bpy.context.view_layer; cu = vl.objects.active; vl.objects.active = ox
+        with bpy.context.temp_override(active_object=ox, object=ox): bpy.ops.object.mode_set(mode='EDIT')
         for i in range(X.n):
             b = d.edit_bones.new(X.ten[i]); b.head, b.tail = X.D[i], X.C[i]
             if X.cha[i] >= 0: b.parent = d.edit_bones[X.cha[i]]
         ten = {}
         for i, b in enumerate(list(d.edit_bones)): ten[X.ten[i]] = b.name
-        bpy.ops.object.mode_set(mode='OBJECT'); vl.objects.active = cu; ox.hide_render = True; ox.parent = goc; s.luoi = []
+        with bpy.context.temp_override(active_object=ox, object=ox): bpy.ops.object.mode_set(mode='OBJECT')      # cảnh tạm (kho_nv.canh_rieng) không gắn với cửa sổ nên phải chỉ rõ vật đang sửa
+        vl.objects.active = cu; ox.hide_render = True; ox.parent = goc; s.luoi = []
         for o, w in s.da:
             M = o.matrix_world.copy(); o.parent = goc; o.matrix_parent_inverse = Matrix.Identity(4); o.matrix_basis = M; o.vertex_groups.clear(); ds = [k for k in w if k in X.ten]; n = len(o.data.vertices); W = np.stack([np.asarray(w[k], float) for k in ds], 1); j = np.argsort(-W, 1)[:, :4]; Q = np.zeros_like(W); np.put_along_axis(Q, j, np.take_along_axis(W, j, 1), 1); Q /= np.maximum(Q.sum(1, keepdims=True), 1e-9)
             for c, k in enumerate(ds):
@@ -189,15 +193,25 @@ def kenh_tu_dt(X, dt, he_so=None):
             sau = c.ten.startswith('chan'); xoay = R.G[:, c.ban]; g = goc_cnx(xoay); yaw = np.arctan2(xoay[:, 0, 1]*0+(xoay@(-TRUOC))[:, 0]*-1, (xoay@(-TRUOC))[:, 1]); pit = np.degrees(np.arcsin(np.clip(-(xoay@TRUOC)[:, 2], -1, 1))); san = A((X.D[c.ban][0], X.D[c.ban][1], 0.)); mui, got = A(c.mui_diem)-san, A(c.got_diem)-san; tua = np.where(pit[:, None] > 0, mui, got); Z = quanh(LEN, yaw); P = e-nhan(Z, tua+nhan(quanh(TRAI, np.radians(pit)), X.D[c.ban]-san-tua)); d = (P-san)/X.L
             K[('chan_' if sau else 'truoc_')+t] = np.stack([c.ben*d[:, 0], -d[:, 1], d[:, 2]], 1); K[('ban_' if sau else 'ban_truoc_')+t] = np.stack([pit, c.ben*np.degrees(np.unwrap(yaw))], 1)
             if sau:      # gối lệch so với chỗ mặc định
-                Zf = nhan(Z, np.broadcast_to(c.be, (n, 3))); hh = chuan(nhan(Gh, np.broadcast_to(c.be, (n, 3)))*A((1, 1, .3))); be = chuan(Zf*.55+hh*.45); K['goi_'+t] = _lech_goc(e-a, m-a, be, -c.ben, K, 'goi')
+                Zf = nhan(Z, np.broadcast_to(c.be, (n, 3))); be = huong_goi(Zf, Gh, c.be, chuan(e-a)); K['goi_'+t] = _lech_goc(e-a, m-a, be, -c.ben, K, 'goi')
         else:
-            w = nhan(T_(N), e-a)/(c.dai*.995); K['tay_'+t] = w*(c.ben, 1, 1); be = nhan(N, np.broadcast_to(A((c.ben*.42, -.62, -.62)), (n, 3))); K['khuyu_'+t] = _lech_goc(e-a, m-a, be, c.ben*-1, K, 'khuyu'); Gb = R.G[:, c.ban]; K['long_'+t] = nhan(T_(N), nhan(Gb, X.long0[t]))*(c.ben, 1, 1); fd = nhan(Gb, X.C[c.ban]-X.D[c.ban]); K['huong_'+t] = nhan(T_(N), chuan(fd))
+            w = nhan(T_(N), e-a)/(c.dai*.995); K['tay_'+t] = w*(c.ben, 1, 1); be = nhan(N, np.broadcast_to(A((c.ben*.42, -.62, -.62)), (n, 3))); K['khuyu_'+t] = _lech_goc(e-a, m-a, be, c.ben*-1, K, 'khuyu'); Gb = R.G[:, c.ban]; K['long_'+t] = nhan(T_(N), nhan(Gb, X.long0[t]))*(c.ben, 1, 1); fd = nhan(Gb, X.C[c.ban]-X.D[c.ban]); K['huong_'+t] = nhan(T_(N), chuan(fd))*(c.ben, 1, 1)
             K['gap_'+t] = np.zeros((n, 2)); g = {}
-            for ds, j in zip(c.ngon, c.so_ngon): q = np.stack([np.degrees(np.arccos(np.clip((np.einsum('nii->n', G.get(X.ten[i], I))-1)/2, -1, 1))) for i in ds], 1); g[j] = np.clip(q.max(1)/82, 0, 1.1)
-            f = lambda j: g.get(j, g.get(2, g.get(1, np.full(n, .2)))); K['ngon_'+t] = np.stack([f(0)*1.3, f(1), f(2), (f(2)+f(4))/2, f(4), np.clip(1-np.max([f(1), f(2), f(4)], 0)*4, 0, 1)*.35], 1)
+            for ds, j in zip(c.ngon, c.so_ngon):
+                if not any(X.ten[i] in G for i in ds): continue      # động tác không tả ngón này (áp út): theo ngón bên cạnh
+                q = np.stack([np.degrees(np.arccos(np.clip((np.einsum('nii->n', G.get(X.ten[i], I))-1)/2, -1, 1))) for i in ds], 1); g[j] = np.clip(q.max(1)/82, 0, 1.1)
+            f = lambda j: g.get(j, g.get(2, g.get(1, np.full(n, .2)))); K['ngon_'+t] = np.stack([f(0)*1.3, f(1), f(2), g.get(3, (f(2)+f(4))/2), f(4), np.clip(1-np.max([f(1), f(2), f(4)], 0)*4, 0, 1)*.35], 1)
+            if dt.get('cu_chi'):      # dáng tay riêng (OK, tim, chữ V...): kênh ngón chỉ có cuộn và xoè, phần còn lại ghi thêm theo từng đốt
+                for ds, L0 in zip(c.ngon, ngon_rieng(X, c, K['ngon_'+t])):
+                    for i, l0 in zip(ds, L0): K['@'+X.ten[i]] = goc_cnx(T_(l0)@G.get(X.ten[i], I))
     for k, i in co.items():
         if i not in da and k in G: K['@'+k] = goc_cnx(G[k])
-    K.pop('@chia', None); return KenhDT(dt, b, K)
+    if getattr(X, 'chan_them', ()) and 'cóc' not in dt['ten']:      # nhện, bọ chân xoè ngang: góc chân của thú đứng thẳng làm gãy dáng, nên bàn chân đứng yên, thân nhún theo nhạc, chân trước chỉ nhấc lên
+        for c in X.chi.values():
+            sau = c.ten.startswith('chan'); t = c.ten[-1]; k = ('chan_' if sau else 'truoc_')+t; K[k] = np.stack([0*b, 0*b, 0*b if sau else np.clip(K[k][:, 2]-.10, 0, .6)], 1); K[('ban_' if sau else 'ban_truoc_')+t] = np.zeros((n, 2)); K.pop('goi_'+t, None)
+    K.pop('@chia', None); k = KenhDT(dt, b, K)
+    if dt.get('cu_chi'): them_dich(X, dt, k)      # tim, chắp tay, suỵt: bàn tay phải tới đúng chỗ
+    return k
 
 
 def _lech_goc(u, m, be, dau, K, ten):

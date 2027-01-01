@@ -183,7 +183,7 @@ def giai(X, K, T, dich=None, chan_dat=None):
 
     # 3. tay, và chân trước của con bốn chân
     for c in X.chi.values():
-        if c.loai == 'tay' or c.goc != v['hong']: _tay(X, R, c, k, T, dich.get(c.ten), ban.get(c.ten), dung if bon else None)
+        if c.loai == 'tay' or c.goc != v['hong']: _tay(X, R, c, k, T, dich.get(c.ten), ban.get(c.ten), dung if bon else None, K)
     # 4. chân
     for c in X.chi.values():
         if c.loai == 'chan' and c.goc == v['hong']: _chan(X, R, c, k, ban[c.ten])
@@ -230,7 +230,7 @@ def hai_doan(a, c, d1, d2, be, gon=.995):
     b = chuan(be-u*(be*u).sum(-1, keepdims=True)); return a+u*x[..., None]+b*y[..., None], a+u*m[..., None], d-m, b
 
 
-def _tay(X, R, c, k, T, dich, ban, dung):
+def _tay(X, R, c, k, T, dich, ban, dung, K):
     t = c.ten[-1]; nguc = R.G[:, c.goc]; o = k('tay_'+t); khuyu, long_, gap = k('khuyu_'+t)[:, 0], k('long_'+t), k('gap_'+t)
     N = nguc @ X.he_nguc[None]                    # cột: trái, trước, lên của lồng ngực (con bốn chân thì "lên" là về phía đầu)
     w = np.stack([c.ben*o[:, 0], o[:, 1], o[:, 2]], 1); cao = o[:, 2]/np.maximum(np.linalg.norm(o, axis=1), 1e-6)
@@ -245,7 +245,8 @@ def _tay(X, R, c, k, T, dich, ban, dung):
     if ban is not None:      # chân trước: 0 = đứng trên bốn chân, 1 = làm tay
         q = 1-muot(dung); C2 = ban['co']; be2 = nhan(ban['G0'], np.broadcast_to(c.be, (T, 3))); C = C*(1-q[:, None])+C2*q[:, None]; be = chuan(be*(1-q[:, None])+be2*q[:, None])
     B, C, hut, be = hai_doan(a, C, c.d1, c.d2, be); R.loi['hut_'+c.ten] = hut
-    G1 = khung(B-a, be) @ c.F1.T; G2 = khung(C-B, be) @ c.F2.T; R.G[:, c.tren] = G1; R.dat(c.duoi, G2); R.P[:, c.duoi] = B
+    ban_le = np.cross(C-a, be); G1 = khung(B-a, np.cross(ban_le, B-a)) @ c.F1.T; G2 = khung(C-B, np.cross(ban_le, C-B)) @ c.F2.T;      # tính theo trục bản lề nên tay, chân gập sát cũng không lật
+    R.G[:, c.tren] = G1; R.dat(c.duoi, G2); R.P[:, c.duoi] = B
     # bàn tay: ngón nối theo cẳng tay (hoặc hướng cho sẵn), lòng quay theo long_, xoắn chia dần lên cẳng tay
     d = chuan(C-B); hg = k('huong_'+t); l = np.linalg.norm(hg, axis=1, keepdims=True); d = chuan(d*(1-np.clip(l, 0, 1))+nhan(N, hg*(c.ben, 1, 1))) if l.max() > 1e-3 else d; d = chuan(d if ngon_h is None else d*(1-.85*m)+ngon_h*.85*m); n = nhan(N, np.stack([c.ben*long_[:, 0], long_[:, 1], long_[:, 2]], 1)); g = np.radians(gap)
     n = n-d*(n*d).sum(1, keepdims=True); l = np.linalg.norm(n, axis=1, keepdims=True); phu = nhan(G2, np.broadcast_to(X.long0[t], (T, 3))); phu = phu-d*(phu*d).sum(1, keepdims=True); tin = muot(l/.35); n = chuan(chuan(phu)*(1-tin)+n/np.maximum(l, 1e-6)*tin)
@@ -255,7 +256,7 @@ def _tay(X, R, c, k, T, dich, ban, dung):
     elif ban is None: G2 = _xoan(G2, Gb, C-B, .45); R.dat(c.duoi, G2); R.P[:, c.duoi] = B; R.dat(c.ban, Gb); R.P[:, c.ban] = C      # không có xương xoắn riêng: cẳng tay xoay theo một nửa, cổ tay khỏi thắt
     else: R.dat(c.ban, Gb); R.P[:, c.ban] = C
     if c.mui is not None: R.dat(c.mui, Gb if ban is None else tron_xoay(Gb, ban['G0'], q*(ban['g'] > 0)))
-    _ngon(X, R, c, k('ngon_'+t), Gb)
+    _ngon(X, R, c, k('ngon_'+t), Gb, K, T)
 
 
 def _xoan(G, Gb, truc, phan):
@@ -263,28 +264,43 @@ def _xoan(G, Gb, truc, phan):
     d = chuan(truc); r = Gb @ T_(G); q = quat(r); g = 2*np.arctan2((q[..., 1:]*d).sum(-1), q[..., 0]); g = (g+math.pi) % (2*math.pi)-math.pi; return quanh(d, np.clip(g, -2.6, 2.6)*phan) @ G
 
 
-def _ngon(X, R, c, cuon, Gb):
+def ngon_rieng(X, c, cuon):
+    """Góc riêng từng đốt ngón (so với đốt trước) theo kênh cuộn, xoè: [[đốt gốc, đốt ngọn], ...] như c.ngon."""
+    ra = []
     for j, ds in enumerate(c.ngon):      # [xương gốc, xương ngọn], ngón đầu tiên là ngón cái
-        i = min(4, c.so_ngon[j]); cu = np.clip(cuon[:, i], -.5, 1.15); Gp = Gb
-        if not ds: continue
+        i = min(4, c.so_ngon[j]); cu = np.clip(cuon[:, i], -.5, 1.15)
+        if not ds: ra.append([]); continue
         n = X.long0[c.ten[-1]]; truc = chuan(np.cross(X.C[ds[0]]-X.D[ds[0]], n)); xoe = cuon[:, 5]*c.lech_ngon[j]
-        for m, b in enumerate(ds):
-            g = cu*(1.25 if m else 1.35)*(.62 if i == 0 else 1.); Gp = Gp @ quanh(truc, g) if m else Gp @ quanh(n, xoe) @ quanh(truc, g); R.dat(b, Gp)
+        ra.append([quanh(truc, cu*1.25*(.62 if i == 0 else 1.)) if m else quanh(n, xoe) @ quanh(truc, cu*1.35*(.62 if i == 0 else 1.)) for m in range(len(ds))])
+    return ra
+
+
+def _ngon(X, R, c, cuon, Gb, K, T):
+    for ds, L0 in zip(c.ngon, ngon_rieng(X, c, cuon)):
+        Gp = Gb
+        for b, l0 in zip(ds, L0):
+            q = K.get('@'+X.ten[b]); Gp = Gp @ l0 if q is None else Gp @ l0 @ cnx(np.broadcast_to(q, (T, 3))); R.dat(b, Gp)
+
+
+def huong_goi(mui, G, be, u):
+    """Gối chĩa về đâu khi chưa xoay thêm: theo mũi bàn chân và hông. Chân duỗi song song với hướng đó (nằm ngửa, đá thẳng chân) thì theo mặt trước, rồi phía trên của hông, nên gối không lật."""
+    vg = lambda q: q-u*(q*u).sum(-1, keepdims=True); truoc = nhan(G, np.broadcast_to(be, mui.shape)); a = vg(chuan(mui*.55+chuan(truoc*A((1, 1, .3)))*.45)); w = 1-muot(np.linalg.norm(a, axis=-1, keepdims=True)/.55)
+    return chuan(a+vg(truoc+.35*nhan(G, np.broadcast_to(LEN, mui.shape)))*w)
 
 
 def _chan(X, R, c, k, b):
-    R.dat(c.tren, R.G[:, X.cha[c.tren]]); a = R.P[:, c.tren]; goi = np.radians(k('goi_'+c.ten[-1])[:, 0]); hg = R.G[:, X.vai_tro['hong']]
-    mui = nhan(b['G0'], np.broadcast_to(c.be, (R.T, 3))); hh = nhan(hg, np.broadcast_to(c.be, (R.T, 3))); hh = chuan(hh*A((1, 1, .3))); be = chuan(mui*.55+hh*.45)      # gối theo mũi chân và hông
-    u = chuan(b['co']-a); be = nhan(quanh(-u, c.ben*goi), chuan(be-u*(be*u).sum(1, keepdims=True)))
+    R.dat(c.tren, R.G[:, X.cha[c.tren]]); a = R.P[:, c.tren]; goi = np.radians(k('goi_'+c.ten[-1])[:, 0]); hg = R.G[:, X.vai_tro['hong']]; u = chuan(b['co']-a)
+    be = huong_goi(nhan(b['G0'], np.broadcast_to(c.be, (R.T, 3))), hg, c.be, u); be = nhan(quanh(-u, c.ben*goi), be)
     B, C, hut, be = hai_doan(a, b['co'], c.d1, c.d2, be); R.loi['hut_'+c.ten] = hut
-    R.G[:, c.tren] = khung(B-a, be) @ c.F1.T; R.dat(c.duoi, khung(C-B, be) @ c.F2.T); R.P[:, c.duoi] = B; R.dat(c.ban, b['G']); R.P[:, c.ban] = C
+    ban_le = np.cross(C-a, be); R.G[:, c.tren] = khung(B-a, np.cross(ban_le, B-a)) @ c.F1.T; R.dat(c.duoi, khung(C-B, np.cross(ban_le, C-B)) @ c.F2.T); R.P[:, c.duoi] = B; R.dat(c.ban, b['G']); R.P[:, c.ban] = C
     if c.mui is not None: R.dat(c.mui, tron_xoay(b['G'], b['G0'], (b['g'] > 0)*1.))      # nhấc gót thì ngón chân vẫn áp đất
 
 
 # ───────────────────────── đuôi, tai, tóc: lắc theo quán tính ─────────────────────────
-def lo_xo_chuoi(X, R, ten, goc, huong, fps=24., cung=70., can=9., nang=0., dung=None):
+def lo_xo_chuoi(X, R, ten, goc, huong, fps=24., cung=70., can=9., nang=0., dung=None, lech=None):
     """Chuỗi xương mềm kéo theo sau. goc, huong: chỗ và hướng quay thật của nhân vật ngoài đời để cảm được gió, đà.
-    dung (T, m, 3, 3): dáng riêng của từng khúc (vẫy, cong) trước khi thêm quán tính."""
+    dung (T, m, 3, 3): dáng riêng của từng khúc (vẫy, cong) trước khi thêm quán tính.
+    lech: góc lệch lớn nhất (radian) so với dáng nghỉ; vòi voi lộn nhào không văng xuyên qua mặt."""
     ds = X.chuoi[ten]; Z = quanh(LEN, huong); cha = X.cha[ds[0]]; n = len(ds); h = 1/fps/4
     Gc = Z @ R.G[:, cha]; g0 = goc+nhan(Z, R.diem(cha, X.D[ds[0]])); do = A([X.C[i]-X.D[i] for i in ds]); dai = np.linalg.norm(do, axis=1); goc_, van = None, np.zeros((n, 3)); ra = np.empty((R.T, n, 3))
     for t in range(R.T):
@@ -295,7 +311,9 @@ def lo_xo_chuoi(X, R, ten, goc, huong, fps=24., cung=70., can=9., nang=0., dung=
         for b in range(4):
             g = truoc+(g0[t]-truoc)*(b+1)/4; p = g; moi = []
             for j in range(n):
-                dich = p+muon[j]*dai[j]; f = (dich-goc_[j])*cung-van[j]*can+A((0, 0, -nang)); vv = van[j]+f*h; q = goc_[j]+vv*h; q = p+chuan(q-p)*dai[j]; van[j] = (q-goc_[j])/h; moi.append(q); p = q
+                dich = p+muon[j]*dai[j]; f = (dich-goc_[j])*cung-van[j]*can+A((0, 0, -nang)); vv = van[j]+f*h; q = goc_[j]+vv*h; d = chuan(q-p); ham = 1.
+                if lech is not None and (c := float(d @ muon[j])) < math.cos(lech): v_ = d-c*muon[j]; d = muon[j]*math.cos(lech)+v_/max(float(np.linalg.norm(v_)), 1e-6)*math.sin(lech); ham = .2
+                q = p+d*dai[j]; van[j] = (q-goc_[j])/h*ham; moi.append(q); p = q
             goc_ = A(moi)
         truoc = g0[t]; p = g0[t]
         for j in range(n): ra[t, j] = goc_[j]-p; p = goc_[j]

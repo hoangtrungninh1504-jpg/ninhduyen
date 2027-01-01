@@ -37,6 +37,14 @@ def nhay():
         json.dumps(N.goi_gon(dt)); c = N.nhay(ma, than[0], so_cau=12, co_mat=False)['cau']; assert all(x != y for x, y in zip(c, c[1:])) and len(set(c)) >= 4, f'{ma}: bài dài lặp chán'
     kh = nguoi(); del kh['mui_chan_T'], kh['mui_chan_P']; dt = N.nhay('hip_hop', kh, so_cau=2); assert 'mui_chan_T' not in dt['moc'][0][1] and 'vai_T' in dt['moc'][0][1]
     assert N.nhay('hip_hop', N.so_do_tu(None, 'bon_chan'), so_cau=2)['ma'] == 'bon_chan'
+    # mặc váy: điệu nào cũng không nhấc đùi cao; hai bàn tay vỗ thì gặp nhau chứ không bắt chéo
+    for ma in N.DIEU:
+        if ma == 'bon_chan': continue
+        sd = N.so_do_tu(vay=True); dt = N.nhay(ma, sd, cau=[(i, 0) for i in range(len(N.DIEU[ma]['cau']))]); tr, g, gt = soi(dt, sd); assert tr < .008 and g < 72; dui = 0.
+        for m in dt['moc']: R = N.ma_tran(m[1]['hong']); v = R@N.ma_tran(m[1]['hang_T'])@[0, 0, -1.]; w = R@N.ma_tran(m[1]['hang_P'])@[0, 0, -1.]; dui = max(dui, *(np.degrees(np.arccos(np.clip(-q[2], -1, 1))) for q in (v, w)))
+        assert dui < 55, f'{ma}: mặc váy mà đùi nhấc {dui:.0f} độ'
+    for kh in (None, nguoi(.7, .5, 1.6, .7), nguoi(1.2, 1.35, .8, 1.2)):
+        sd = N.so_do_tu(kh); d = N.lay(N.nhay('thieu_nhi', sd, cau=[(0, 0)]), 1.); P, W = N.vi_tri_khop(sd, d); dau = [P['ban_tay_'+b]+W['ban_tay_'+b]@np.array([s_*.16*sd['tay'], 0, 0]) for b, s_ in (('T', 1), ('P', -1))]; x = (dau[0]-dau[1])[0]/sd['tay']; assert -.12 < x < .22 and P['co_tay_T'][0] > P['co_tay_P'][0], f'vỗ tay mà hai bàn tay lệch {x:.2f}'
     # nhảy đôi: hai người cao thấp khác nhau, tay vẫn chạm nhau ở câu nắm tay
     a, b = N.so_do_tu(), N.so_do_tu(nguoi(.88))
     for ma in ('khieu_vu_doi', 'van_xo_doi'):
@@ -102,5 +110,38 @@ def hat():
     r = H.nhep((k['tieng'], 48000)); t = np.arange(0, k['dai'], .04); co = lambda ds: np.array([any(a <= v < b_ for a, b_, *_ in ds) for v in t]); print(f"chỗ có giọng đoán đúng {(co(r['quang']) == co(k['chu'])).mean():.0%} thời gian"); assert (co(r['quang']) == co(k['chu'])).mean() > .8
 
 
+def tach():
+    """Nhép theo bài hát có nhạc nền. Bộ tách thật (80 MB) có thì thử thật; không có thì kiểm phần quanh nó bằng giọng tách giả."""
+    import tempfile
+    H_ = 44100; n = np.arange(12*H_)/H_; r = np.random.default_rng(3); hat_ = ((n > 2) & (n < 5)) | ((n > 7) & (n < 10)); bao = hat_*(.55+.45*np.sin(2*np.pi*3*n)); giong = .12*bao*sum(np.sin(2*np.pi*220*k*n)/k for k in range(1, 9))
+    ken = .2*sum(np.sin(2*np.pi*f*k*n+k)/k for f in (233, 349, 466) for k in range(1, 8))*(.7+.3*np.sign(np.sin(2*np.pi*2*n))); bai = np.stack([ken+giong, .9*ken+giong], 1).astype('f4'); ri = (.004*ken+.0005*r.standard_normal(len(n))).astype('f4')
+    cu, kho, dem = H._tach, H._bo_tach, os.environ.get('NTV_KHO_DEM'); goi = []
+    with tempfile.TemporaryDirectory() as d:
+        os.environ['NTV_KHO_DEM'] = d; H._bo_tach = lambda: ('uvr', 'gia', [])
+        try:
+            ty = .9/np.abs(bai).max(); H._tach = lambda x, bo: goi.append(1) or np.stack([giong*ty+ri]*2, 1).astype('f4'); m = H.nhep((bai, H_)); t = np.arange(0, 12, .02); c = np.array([any(a <= v < b for a, b in m['quang']) for v in t]); that = ((t > 2) & (t < 5)) | ((t > 7) & (t < 10)); mo = np.interp(t, *zip(*m['nut']['ham']))
+            assert m['tach'] and (c == that).mean() > .95 and mo[~that & (np.abs(t-5) > .3) & (np.abs(t-10) > .3) & (np.abs(t-2) > .2) & (np.abs(t-7) > .2)].max() < .1, 'nhạc rỉ sang mà miệng vẫn mở'
+            H.nhep((bai, H_)); assert len(goi) == 1, 'bài đã tách rồi thì không tách lại'
+            bai2 = np.stack([ken, ken], 1).astype('f4'); H._tach = lambda x, bo: np.stack([ri*3]*2, 1); m = H.nhep((bai2, H_)); assert m['quang'] == [] and m['tin'] == 1. and max(v for _, v in m['nut']['ham']) == 0, 'nhạc không lời mà vẫn nhép'
+            def hong(x, bo): raise RuntimeError('thử')
+            H._tach = hong; m = H.nhep((bai2*.5, H_)); assert not m['tach'] and m['tin'] <= .4, 'bộ tách hỏng thì đoán như cũ, không sập'
+            H._bo_tach = lambda: ('spleeter', 'gia', []); H._tach = lambda x, bo: goi.append(1) or np.stack([giong*ty+ri*4]*2, 1).astype('f4'); m = H.nhep((bai, H_)); assert len(goi) == 2 and m['tach'] and m['quang'], 'đổi bộ tách thì phải tách lại'
+            H._bo_tach = lambda: None; m = H.nhep((bai, H_)); assert not m['tach'] and m['tin'] <= .4
+        finally: H._tach, H._bo_tach = cu, kho; os.environ.pop('NTV_KHO_DEM'); dem is None or os.environ.__setitem__('NTV_KHO_DEM', dem)
+    with tempfile.TemporaryDirectory() as d:      # chọn bộ tách: có UVR (người dùng tự tải trong Cover) thì UVR, không thì Spleeter, thiếu một tệp thì coi như chưa có
+        cu_cc, cu_mt = os.environ.get('NTV_COVER_CONG_CU'), os.environ.get('NTV_MOI_TRUONG'); os.environ['NTV_COVER_CONG_CU'] = d; os.environ['NTV_MOI_TRUONG'] = d
+        def tep(t): f = os.path.join(d, *t.split('/')); os.makedirs(os.path.dirname(f), exist_ok=True); open(f, 'w').close()
+        try:
+            tep('goi/sherpa_onnx/__init__.py'); tep('mo_hinh/spleeter/vocals.fp16.onnx'); assert H._bo_tach() is None
+            tep('mo_hinh/spleeter/accompaniment.fp16.onnx'); assert H._bo_tach()[0] == 'spleeter' and len(H._bo_tach()[2]) == 2
+            tep('mo_hinh/uvr_hq4.onnx'); assert H._bo_tach()[0] == 'uvr'
+        finally:
+            for k_, v_ in (('NTV_COVER_CONG_CU', cu_cc), ('NTV_MOI_TRUONG', cu_mt)): os.environ.pop(k_); v_ is None or os.environ.__setitem__(k_, v_)
+    if not H.co_tach(): print('BỎ QUA phần tách thật: máy chưa có bộ tách giọng'); return
+    import giong_noi as G
+    if not G.co_giong(): print('BỎ QUA phần tách thật: máy chưa có bộ giọng'); return
+    k = H.tu_hat('mua_roi', 'nu', dem=False); x = k['tieng']; nen = A.tao({'loai': 'nhac', 'gia_tri': {'khong_khi': 'chien_thang', 'dai': len(x)/48000}}, 48000)[:len(x)]; x = x[:len(nen)]; to = lambda v: np.sqrt((v**2).mean()); m = H.nhep((x+nen*to(x)/to(nen)*1.4, 48000)); t = np.arange(0, len(x)/48000, .04); co = lambda ds: np.array([any(a <= v < b for a, b, *_ in ds) for v in t]); dung = (co(m['quang']) == co(k['chu'])).mean(); print(f'nhạc kèn to hơn giọng 3 dB: đúng {dung:.0%} thời gian'); assert dung > .8
+
+
 if __name__ == '__main__':
-    for ten in sys.argv[1:] or ('nhay', 'nhac', 'hat'): {'nhay': nhay, 'nhac': nhac, 'hat': hat}[ten](); print('đạt', ten)
+    for ten in sys.argv[1:] or ('nhay', 'nhac', 'hat', 'tach'): {'nhay': nhay, 'nhac': nhac, 'hat': hat, 'tach': tach}[ten](); print('đạt', ten)

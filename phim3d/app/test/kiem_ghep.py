@@ -56,6 +56,7 @@ if phan == 'chung':
     if not h > 2: loi.append('hát xong quá sớm')
     sai('thú bốn chân bắt tay', lambda: p.tuong_tac('bat_tay', 1, a, p.dien_vien('Ngựa Nâu', s=85)), 'không có đủ hai tay'); sai('điệu lạ', lambda: p.nhay('dieu_la', nhom), 'điệu'); p.hoan_tat()
 if phan == 'tep':
+    G_ = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'cover_dong_tac', 'mau_that')
     import dong_tac_ngoai as N
     p = Phim('phong', giay=4); a = p.dien_vien('anh_tuan', s=90); a.lam(.5, 'vẫy', den=3.5); t = os.path.join(tam, 'vay.dongtac.json'); k = lanh(a); P, goc = N.tu_nhan_vat(a.X, k['R'], k['pos'], k['h'], a.co); N.ghi(P, t, ten='Vẫy', goc=goc)
     j = json.load(open(t, encoding='utf-8'))
@@ -94,5 +95,37 @@ if phan == 'tep':
     for q, t_ in enumerate('TP'):
         l = c2.X.chi['chan_'+t_]; F = np.stack([R.diem(l.ban, np.array(l.got_diem)), R.diem(l.ban, np.array(l.mui_diem))], 1)[:84]; v.append(np.linalg.norm(np.gradient(F[..., :2], axis=0), axis=2).min(1)[12:76][that[12:76, q]]*24)
     if np.concatenate(v).mean() > .13: loi.append(f'đi bộ theo tệp động tác mà chân lết {np.concatenate(v).mean()*100:.0f} cm/s')
+    # động tác hết lúc đang ngồi: ngồi nguyên tới việc sau, đứng lên từ từ
+    a3 = p.dien_vien('anh_tuan', s=70); a3.lam(0, [(0, dict(dang='đứng')), (1.2, dict(dang='ngồi xổm')), (4, dict(dang='ngồi xổm'))], den=4, bpm=60); k = a3._dung_san(); P0, g0 = N.tu_nhan_vat(a3.X, k['R'], k['pos'], k['h'], a3.co); d = N.doc(N.ghi(P0[:48], goc=g0[:48]))
+    for viec in (None, 'di', 'nhay'):
+        c3 = p.dien_vien('chi_linh', s=70); c3.lam(0, N.kenh(d, c3.X))
+        if viec == 'di': c3.di(2.6, s=73)
+        if viec == 'nhay': p.nhay('nhay_vui', [c3], t=2.6)
+        z = lanh(c3)['R'].P[:, c3.X.so('dau'), 2]; len_ = np.diff(z[:95]).max()*24; cao_ = z[92]-z[45]
+        if viec is None and abs(cao_) > .05: loi.append(f'hết động tác ngồi thì bật dậy {cao_:.2f} m')
+        if viec and not (cao_ > .25 and len_ < 1.15): loi.append(f'ngồi rồi {viec}: đứng lên {cao_:.2f} m, nhanh {len_:.2f} m/s')
+    # gập bụng, nằm duỗi chân: gối và cẳng chân không lật
+    a4 = p.dien_vien('anh_tuan', s=70); a4.lam(0, [(0, dict(dang='nằm ngửa')), (1.2, dict(dang='ngồi bệt')), (2.4, dict(dang='nằm ngửa')), (4, dict(dang='nằm ngửa'))], den=4, bpm=60); k = a4._dung_san(); P0, g0 = N.tu_nhan_vat(a4.X, k['R'], k['pos'], k['h'], a4.co)
+    c4 = p.dien_vien('chi_linh', s=70); c4.lam(0, N.kenh(N.doc(N.ghi(P0[6:84]+nh(78, 33, 3), goc=g0[6:84])), c4.X))
+    for ten, c in (('thư viện', a4), ('bắt từ video', c4)):
+        G = c._dung_san()['R'].G[10:70][:, [q for t_ in 'TP' for q in (c.X.chi['chan_'+t_].tren, c.X.chi['chan_'+t_].duoi, c.X.chi['tay_'+t_].ban)]]; goc_ = np.degrees(np.arccos(np.clip((np.einsum('tkij,tkij->tk', G[1:], G[:-1])-1)/2, -1, 1))).max()
+        M = c._dung_san()['R'].ma_tran()[12:70:6, :, 2]; D, J, W = c._mau_da(); san_ = np.einsum('tvkj,vk,vj->tv', M[:, J], W, D).min(1)
+        if san_.max() > .04 or san_.min() < -.04: loi.append(f'gập bụng ({ten}): thân cách sàn {san_.min():.2f} tới {san_.max():.2f} m')
+        if goc_ > 45: loi.append(f'gập bụng ({ten}): tay chân lật {goc_:.0f} độ trong một khung')
+    # người mặc váy, kể cả đầm dài: ngồi, nằm thì thân (không tính váy) sát sàn, không lơ lửng trên lớp vải
+    for ten, ct in (('đầm dài', dict(mau='chi_linh', ma='thu_dam', ten='thu_dam', ao='dam_cong_chua')), ('váy ngắn', 'chi_linh')):
+        for dang in ('ngồi bệt', 'ngồi xổm', 'nằm ngửa'):
+            c6 = p.dien_vien(ct, s=70); c6.lam(0, [(0, dict(dang=dang)), (2, dict(dang=dang))], den=4, bpm=60); M = c6._dung_san()['R'].ma_tran()[24:70:6]; cao = np.inf
+            for o in c6.luoi:
+                g = [c6.X.so(v.name) for v in o.vertex_groups]
+                for v in list(o.data.vertices)[::5]:
+                    q = [(g[x.group], x.weight) for x in v.groups]
+                    if not q or any(c6.X.ten[j].startswith('vay_') for j, _ in q): continue
+                    cao = np.minimum(cao, sum(w*(M[:, j, 2]@np.array((*v.co, 1.))) for j, w in q)/sum(w for _, w in q))
+            if np.max(cao) > .05 or np.min(cao) < -.05: loi.append(f'mặc {ten} {dang}: thân cách sàn {np.min(cao):.2f} tới {np.max(cao):.2f} m')
+    # tệp khớp bắt từ người quay thật: ngồi thì ngồi suốt qua chỗ cắt, hít đất không bật dậy, nhảy không lật tay chân
+    for ten, thap_, cao_ in (('hai_nguoi_ngoi_cat_1', .6, .8), ('quy_va_hit_dat_2', .15, .5), ('nhay_dang_1', .7, 1.0)):
+        c5 = p.dien_vien('anh_tuan', s=70); d = N.doc(os.path.join(G_, ten+'.dongtac.json')); c5.lam(0, N.kenh(d, c5.X)); R = c5._dung_san()['R']; m = min(len(d['P'])-3, 92); h = R.P[4:m, 0, 2]; g = R.G[4:m][:, [q for t_ in 'TP' for q in (c5.X.chi['chan_'+t_].duoi, c5.X.chi['tay_'+t_].ban)]]; lat = np.degrees(np.arccos(np.clip((np.einsum('tkij,tkij->tk', g[1:], g[:-1])-1)/2, -1, 1))).max()
+        if h.min() < thap_ or h.max() > cao_ or lat > 50: loi.append(f'{ten}: hông {h.min():.2f} tới {h.max():.2f} m, lật {lat:.0f} độ')
     f = os.path.join(tam, 'hong.dongtac.json'); open(f, 'w').write('{hong'); sai('tệp hỏng', lambda: N.doc(f), 'hỏng'); sai('bốn chân', lambda: p.dien_vien('Ngựa Nâu', s=85).lam(1, t), 'không có hai tay'); p.hoan_tat()
 print(json.dumps(dict(loi=loi), ensure_ascii=False))

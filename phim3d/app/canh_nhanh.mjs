@@ -4,6 +4,7 @@ import { copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync,
 import path from 'node:path';
 import { APP, MOI_TRUONG, PHIM3D, envDung, pythonMoiTruong, thuMucGiong } from './moi_truong.mjs';
 import { chay, doiTen } from './tien_trinh.mjs';
+import { chepTep } from './khong_dung.mjs';
 
 const KHO_PHIM = path.join(MOI_TRUONG, 'canh_nhanh'), GIU = 3;
 /** Cảnh đủ tệp và đọc được. Mất điện lúc vừa ghi có thể để lại tệp rỗng hoặc cụt: coi như chưa có để dựng lại. */
@@ -43,10 +44,18 @@ export function khoaCanh(canh, dai, cao = 1080, rong = Math.round((cao * 16) / 9
   return h.digest('hex').slice(0, 24);
 }
 
+/** Bản cảnh đang được vẽ thì không dọn: Claude viết chương sau có thể dựng nhiều bản trong lúc app vẽ chương này. Trả về hàm thôi giữ. */
+const DANG_DUNG = /^dang_dung\.(\d+)\.\w+$/;
+export function giuCanh(thuMuc) {
+  const f = path.join(thuMuc, `dang_dung.${process.pid}.${randomBytes(3).toString('hex')}`); try { writeFileSync(f, ''); } catch { /* không đánh dấu được thì vẫn vẽ */ }
+  return () => { try { rmSync(f, { force: true }); } catch { /* Windows đang giữ: app thoát là hết hiệu lực */ } };
+}
+const dangDung = (d) => { try { return readdirSync(d).some((t) => { const m = DANG_DUNG.exec(t); if (!m || Date.now() - statSync(path.join(d, t)).mtimeMs > 24 * 3600e3) return false; try { process.kill(+m[1], 0); return true; } catch (e) { return e.code === 'EPERM'; } }); } catch { return false; } };
+
 function don(giu, KHO) {
   const ds = readdirSync(KHO).map((t) => { const f = path.join(KHO, t); try { return { t, f, luc: statSync(f).mtimeMs }; } catch { return null; } }).filter(Boolean).sort((a, b) => b.luc - a.luc);
   let n = 0;
-  for (const x of ds) if (x.t.endsWith('.dang') ? Date.now() - x.luc > 3600e3 : x.t !== giu && ++n >= GIU) try { rmSync(x.f, { recursive: true, force: true }); } catch { /* đang bị giữ: lần sau dọn */ }
+  for (const x of ds) if (x.t.endsWith('.dang') ? Date.now() - x.luc > 3600e3 : x.t !== giu && !dangDung(x.f) && ++n >= GIU) try { rmSync(x.f, { recursive: true, force: true }); } catch { /* đang bị giữ: lần sau dọn */ }
 }
 
 /** Đọc các dòng @@NTV của chay_canh.py. */
@@ -69,7 +78,7 @@ export async function chuanBiCanh({ canh, dai, rong, cao, bao, kho: KHO = KHO_PH
     // Tiếng nằm sẵn trong bản cất này. Cảnh cất từ bản app cũ chưa có thì lấy trong thư mục việc hiện tại.
     const tieng = t.tieng.map(([g, f, ...q]) => { const ten = path.basename(f.replace(/\\/g, '/')); return [g, [path.join(dich, ten), path.join(path.dirname(canh), ten)].find((o) => existsSync(o)) ?? f, ...q]; });
     const kh = path.join(dich, 'ke_hoach.json'); if (existsSync(kh)) copyFileSync(kh, path.join(path.dirname(canh), 'ke_hoach.json')); // chương của phim dài: tiếng trộn sau, từ đúng kế hoạch của bản cảnh này
-    return { thuMuc: dich, tieng, nhac: t.nhac, nhacAm: t.nhac_am ?? [], amKho: t.am_kho, amQuen: t.am_quen ?? null, phanCanh: t.phan_canh ?? null, coSan }; };
+    return { thuMuc: dich, tieng, nhac: t.nhac, nhacAm: t.nhac_am ?? [], amKho: t.am_kho, amQuen: t.am_quen ?? null, phanCanh: t.phan_canh ?? null, gioThat: t.gio_that ?? [], coSan }; };
   if (du(dich) && duGiong(dich, path.dirname(canh))) return doc(true);
   const tam = `${dich}.${randomBytes(4).toString('hex')}.dang`; mkdirSync(tam, { recursive: true });
   try {
@@ -79,7 +88,7 @@ export async function chuanBiCanh({ canh, dai, rong, cao, bao, kho: KHO = KHO_PH
     if (!du(tam)) throw new Error('bộ dựng hình không ghi đủ tệp cảnh');
     // Cất tiếng cùng cảnh: tieng_phim.wav cạnh canh.py bị ghi đè ở lần dựng sau, và mất khi phim gốc bị xóa.
     const them = path.join(tam, 'them.json'), t = JSON.parse(readFileSync(them, 'utf8'));
-    t.tieng = t.tieng.map(([g, f], i) => { const ten = `tieng_${i + 1}${path.extname(f)}`; copyFileSync(path.resolve(path.dirname(canh), f), path.join(tam, ten)); return [g, ten]; });
+    for (const [i, x] of t.tieng.entries()) { const [g, f] = x, ten = `tieng_${i + 1}${path.extname(f)}`; await chepTep(path.resolve(path.dirname(canh), f), path.join(tam, ten)); t.tieng[i] = [g, ten]; }
     writeFileSync(them, JSON.stringify(t));
     // Máy trục trặc nên thiếu tiếng: vẫn dùng cho lần này, nhưng cất dưới tên riêng để lần sau dựng lại chứ không lấy bản câm.
     if (t.thieu_tieng) dich = path.join(KHO, `${khoa}.thieu.${randomBytes(4).toString('hex')}`);

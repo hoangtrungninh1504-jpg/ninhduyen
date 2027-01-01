@@ -1,0 +1,359 @@
+"""Diễn viên có tay chân lên xe, ngồi lái hoặc ngồi sau, đi cùng xe, xuống xe.
+
+    xong = na.len_xe(2, xe)             # đi tới cửa, nhảy lên ghế lái (ghế trống đầu tiên); t=0: ngồi sẵn từ đầu phim
+    ba.len_xe(2, xe, 'sau')             # 'lai' 'ben' 'sau' 'sau_2'...
+    na.xuong_xe(9)                      # nhảy xuống cạnh cửa, rồi đi tiếp như thường
+
+Cách làm: tư thế ngồi giải một lần bằng Kich (tuong_tac.py) theo đúng thân người đó và đúng ghế, vô lăng của xe; nhịp của động tác là góc lái nên tay luôn bám vành.
+Chỗ ngồi tính trong hệ thân xe (gốc xe và các nút nhún, nghiêng, chúi, kể cả nút riêng trong driver của THAN), nên xe nhảy, xoay, bay kiểu gì người cũng bám theo.
+Xe cũ có cabin kín: lần đầu có người lên thì đổi vỏ sang bản khoét rỗng (khoang_xe.py), xe không ai lên giữ nguyên.
+"""
+import bpy, json, math
+import numpy as np
+from mathutils import Matrix, Vector
+import khoang_xe as KX, tuong_tac as TT, nv_ghep
+from xuong import A, em, muot, quanh, nhan, LEN
+from dong_tac_chay import DongTac, Lop
+
+F_ = 24; LAI_MAX = .56      # góc lái lớn nhất của xe (rad), xem THUOC_TINH của xe_song
+VO_CUC = 1e6
+TEN_CHO = {'lai': 'ghế lái', 'ben': 'ghế cạnh người lái', 'sau': 'ghế sau'}
+
+
+# ───────────────────────── xe: chỗ ngồi, khoét cabin ─────────────────────────
+def _kieu(xe): return xe.p._kieu_xe(xe)
+
+
+def cac_cho(xe):
+    """{tên chỗ: số đo} của một xe biết nói."""
+    if getattr(xe, 'la_nguoi', False): raise ValueError(f'{xe.ten} không phải là xe')
+    if xe.xe_cam: raise ValueError(f'xe bánh lớn của {xe.ten} không có chỗ cho người khác; lên được mọi xe biết nói')
+    return KX.CHO.get(_kieu(xe)) or json.loads(xe.xe.get('cho_ngoi') or '{}')
+
+
+def _chon_cho(xe, cho):
+    ds = cac_cho(xe); ban = {r.cho for n in xe.p.nv for r in getattr(n, 'chuyen_xe', ()) if r.xe is xe and r.t2 >= VO_CUC}
+    if not ds: raise ValueError(f'{xe.ten} không có chỗ ngồi')
+    if cho is None: cho = next((k for k in ds if k not in ban), None)
+    if cho not in ds: raise ValueError(f"{xe.ten} {'đã hết chỗ' if cho is None else f'không có chỗ {cho!r}'}; các chỗ: {', '.join(ds)}")
+    if cho in ban: raise ValueError(f"{TEN_CHO.get(cho, cho)} của {xe.ten} đang có người; còn trống: {', '.join(k for k in ds if k not in ban) or 'không chỗ nào'}")
+    return cho, ds[cho]
+
+
+def _dung_khoang(ten, ct, col):
+    """Dựng cả xe ở bản khoét rỗng, tên vật có đuôi _khoang."""
+    import xe_song as X
+    X.KHOANG = True
+    try:
+        if ct is None: KX.KIEU, X.TUY = ten, {'ma': ten+'_khoang'}; return X.XE[ten][0](col).goc
+        import tu_tao_nv as T
+        ma, _, g = T.du(ct, 'xe'); KX.KIEU, X.TUY = g['kieu'], T._tuy_xe(ma+'_khoang', g); return X.XE[g['kieu']][0](col).goc
+    finally: X.KHOANG, X.TUY, KX.KIEU = False, None, None
+
+
+def mo_khoang(xe):
+    """Đổi vỏ xe cũ sang bản cabin khoét rỗng; chỉ làm một lần."""
+    k = _kieu(xe)
+    if getattr(xe, '_mo_khoang', False) or k not in KX._MO: return
+    xe._mo_khoang = True; import kho_dem
+    ma = xe.ma[1]; ct = xe.p.rieng.get(ma); cot = bpy.data.collections.new('KHOANG_TAM'); bpy.context.scene.collection.children.link(cot)
+    chu = '' if ct is None else json.dumps({a: b for a, b in ct.items() if a not in ('tinh', 'nhom')}, ensure_ascii=False, sort_keys=True, default=str)
+    g2 = kho_dem.lay(f'xe_{ma}_khoang', 'xe_song' if ct is None else 'tu_tao_nv', cot, lambda: (0, [_dung_khoang(ma, ct, cot)]), them=chu)[1][0]; g1 = xe.xe
+    duoi = lambda o: o.name.split('.')[0].split('_khoang_')[-1] if '_khoang_' in o.name else None; cu = {}
+    for o in g1.children_recursive:
+        for d in ('VO', 'CHITIET', 'THAN'):
+            if o.name.split('.')[0].endswith('_'+d): cu[d] = o
+    goc_vl = {m.name.split('.')[0].split('_', 1)[-1] if False else m.name.split('.')[0]: m for o in g1.children_recursive if o.type == 'MESH' for m in o.data.materials if m}
+    moi = {duoi(o): o for o in g2.children_recursive}
+    for d in ('VO', 'CHITIET'):
+        me = moi[d].data; cu[d].data = me
+        for i, m in enumerate(me.materials):      # đèn của xe phải theo nút sang của chính xe này
+            q = goc_vl.get(m.name.split('.')[0].replace('_khoang', ''))
+            if q is not None and d == 'CHITIET': me.materials[i] = q
+    giu = []
+    for o in list(g2.children_recursive):
+        t = duoi(o) or ''
+        if t.startswith('TRUCLAI'): o.parent = cu['THAN']; giu.append(o); giu += list(o.children_recursive)
+    for o in giu:
+        for c in list(o.users_collection): c.objects.unlink(o)
+        cu['VO'].users_collection[0].objects.link(o)
+        for f in (o.animation_data.drivers if o.animation_data else ()):
+            for v in f.driver.variables: v.targets[0].id = g1
+    for o in [*g2.children_recursive, g2]: o not in giu and bpy.data.objects.remove(o)
+    def don(c):
+        for x in list(c.children): don(x)
+        bpy.data.collections.remove(c)
+    don(cot); bpy.context.view_layer.update()
+    for k_ in ('_than_', '_kt'):
+        if k_ in xe.__dict__ and k_ != '_kt': del xe.__dict__[k_]
+
+
+def _than_xe(xe):
+    return next(o for o in xe.xe.children_recursive if o.name.split('.')[0].endswith('_THAN'))
+
+
+class DuongXe:
+    """Ma trận gốc xe và thân xe theo khung. that=True: đọc từ mốc đã ghi (sau khi xe _chay), còn lại là ước theo đường chạy để máy quay ngắm trước."""
+    def __init__(s, xe, T, that):
+        n = len(T); s.M = np.tile(np.eye(4), (n, 1, 1)); s.lai = np.zeros(n); s.v = A([xe._s(max(0., t)) for t in T]); th = _than_xe(xe); tam = .5; s.goc = A((0, 0, tam)); s.B = np.tile(np.eye(4), (n, 1, 1)); s.q = np.zeros(n)
+        if that:
+            nut = _nut_theo_khung(xe.xe, n); s.lai = nut('lai'); s.q = nut('quang_duong')
+            for i in range(n): s.M[i] = xe.vet[min(i, len(xe.vet)-1)]['M']
+            dk = {(f.data_path, f.array_index): f.driver for f in th.animation_data.drivers}; E = np.zeros((n, 3)); L = np.tile(A(th.location, float), (n, 1))
+            for (d, j), v in dk.items():
+                bien = {x.name: nut(x.targets[0].data_path[2:-2]) for x in v.variables}; ma = compile(v.expression, 'driver', 'eval'); ham = {k: getattr(math, k) for k in ('sin', 'cos', 'tan', 'sqrt', 'pi', 'radians', 'exp', 'floor')} | dict(max=max, min=min, abs=abs, pow=pow)
+                (E if d == 'rotation_euler' else L)[:, j] = [eval(ma, {'__builtins__': {}}, {**ham, **{k: float(x[i]) for k, x in bien.items()}}) for i in range(n)]
+            for i in range(n): s.B[i] = np.array(Matrix.Translation(L[i]) @ Matrix.Rotation(E[i, 2], 4, 'Z') @ Matrix.Rotation(E[i, 1], 4, 'Y') @ Matrix.Rotation(E[i, 0], 4, 'X') @ Matrix.Translation((0, 0, -tam)))
+        else:
+            for i, t in enumerate(T): P, h, doc, _ = xe._vi_tri(t); s.M[i] = np.array(Matrix.Translation(P+Vector((0, 0, xe._bay(t)))) @ Matrix.Rotation(h, 4, 'Z') @ Matrix.Rotation(doc, 4, 'X'))
+        s.W = s.M @ s.B
+
+
+def _nut_theo_khung(o, n):
+    """Hàm đọc giá trị nút của gốc xe ở mọi khung (khung i là giờ (i-1)/24)."""
+    fc = {}
+    if o.animation_data and o.animation_data.action:
+        for l in o.animation_data.action.layers:
+            for st in l.strips:
+                for cb in st.channelbags: fc.update({(f.data_path, f.array_index): f for f in cb.fcurves})
+    def nut(k): f = fc.get((f'["{k}"]', 0)); return A([f.evaluate(i) for i in range(n)]) if f else np.full(n, float(o[k]))
+    return nut
+
+
+# ───────────────────────── một lần đi xe ─────────────────────────
+class ChuyenXe:
+    """t0 bắt đầu nhảy, t1 ngồi yên, t2 bắt đầu xuống, t3 chạm đất."""
+    def __init__(s, nv, xe, cho, c, t0, t1): s.nv, s.xe, s.cho, s.c, s.t0, s.t1, s.t2, s.t3 = nv, xe, cho, c, t0, t1, VO_CUC, VO_CUC; s.san = t1 <= 0; s._ng = None; s._d = {}
+
+    def __iter__(s): return iter((s.t0-(1 if s.san else 0), s.t3, True))      # nằm trong DienVien.cat: đồ cầm tay cất đi trong lúc ngồi xe
+    def khoa(s): x = s.xe; return s.t0, s.t1, s.t2, s.t3, tuple(x.moc_toc), tuple(x.moc_lan), str([(w['loai'], w['t']) for w in x.viec_hd]+[q[2].viec for (_, k), q in x.nut.items() if k == 'bay']), len(x.vet), len(x.p._cham)
+
+    def ngoi(s):
+        if s._ng is None: s._ng = giai_ngoi(s.nv, s.xe, s.cho, s.c)
+        return s._ng
+
+    def duong(s, T, that):
+        k = (s.khoa(), that, len(T), float(T[0]))
+        if s._d.get('k') != k: s._d = dict(k=k, D=DuongXe(s.xe, T, that))
+        return s._d['D']
+
+    def cua(s, t):
+        """Chỗ đứng cạnh cửa xe ở giây t: (mét dọc đường, lệch ngang)."""
+        P, h, _, _ = s.xe._vi_tri(max(0., t)); c, n = math.cos(h), math.sin(h); x, y = s.c['cua']; return nguoc_duong(s.xe.p, P+Vector((x*c-y*n, x*n+y*c, 0)), s.xe.s0+s.xe._s(max(0., t)))
+
+    def w(s, T):
+        """Độ ngồi 0..1 (tư thế) và độ rời đất: u 0 ở chỗ đứng, 1 ở ghế."""
+        D1, D2 = max(s.t1-s.t0, .01), max(s.t3-s.t2, .01); a, b = (T-s.t0)/D1, (T-s.t2)/D2
+        vao = np.ones(len(T)) if s.san else muot((a-.20)/.34); ra = 1-muot((b-.34)/.40); u1 = np.ones(len(T)) if s.san else np.clip((a-.20)/.68, 0, 1); u2 = 1-np.clip((b-.16)/.68, 0, 1)
+        return np.minimum(vao, ra), np.minimum(u1, u2)
+
+
+def nguoc_duong(p, P, s0):
+    """Điểm ngoài đời -> (mét dọc đường, lệch ngang)."""
+    s = s0
+    for _ in range(6):
+        Q, h = p.duong(min(max(s, 0.), p.dai)); d = Vector(P)-Q; s += d.x*math.sin(h)-d.y*math.cos(h)
+    s = min(max(s, 0.), p.dai); Q, h = p.duong(s); d = Vector(P)-Q; return s, d.x*math.cos(h)+d.y*math.sin(h)
+
+
+# ───────────────────────── tư thế ngồi ─────────────────────────
+def giai_ngoi(nv, xe, ten, c):
+    """Giải dáng ngồi của nv ở ghế c. Trả về dict(dt: động tác có nhịp là góc lái, goc: chỗ gốc nhân vật trong hệ xe, f: thu nhỏ, quay, dau: đầu thấp hơn lúc đứng bao nhiêu)."""
+    import dien_vien
+    if not hasattr(nv, '_than_tt'): nv._than_tt = dien_vien._than(nv)
+    th = nv._than_tt; B, gx, gy, gz = TT.BEN, *c['ngoi']; san = c['san']; qy = float(c.get('quay', 0)); tay = c.get('tay'); dh = TT.day_hong(th); ngoi_cao = th.cao-th.P['hong'][2]+dh; L = TT.tay_day(th); co0 = nv.co
+    f = co0
+    if c.get('tran'): f = min(f, (c['tran']-gz)/(ngoi_cao+.01))
+    rong = max(abs(float(nv._V[:, 0].max()))*.0, TT.nua_vai(th)+.05); f = min(f, co0*max(.6, .42/rong)) if rong*co0 > .42 else f
+    if c.get('mat'): f = min(f, max(.86*co0, (c['mat']+.13-gz)/(nv.X.mat['c'][2]-th.P['hong'][2]+dh)))      # cao quá khung cửa thì thu nhỏ một chút, không ai nhận ra
+    z = gz
+    if c.get('mat'):      # kê ghế cho mặt lọt khung cửa
+        mat = (nv.X.mat['c'][2]-th.P['hong'][2]+dh)*f; z = gz+min(c.get('ke', 0), max(0., c['mat']-gz-mat))
+        if c.get('tran'): z = min(z, max(gz, c['tran']-(ngoi_cao+.01)*f))
+    t0, t1 = c.get('truot', (0., 0.)); vai_z = z+(dh+TT.cao_vai(th)-th.P['hong'][2])*f; bung = TT.bung_truoc(th)*f; y = gy; vat = None; gap = 0.
+    if tay:
+        loai = tay[0]; tx, ty, tz = tay[1:4]
+        if loai == 'vanh':
+            r, nga, he = tay[4:]; dich = c.get('dich', .12); e = xe.__dict__.setdefault('_vo_lang_da', {}).get(ten)
+            if e is None:      # dời vô lăng (trục ống lồng) tới chỗ hợp người lái nhất trong phạm vi cho phép
+                my = gy-max(.70*L*f, bung+r*.55+.05); mz = vai_z-.40*L*f; e = (float(np.clip(my-ty, -dich, dich)), float(np.clip(mz-tz, -dich*.6, dich*.9))); xe._vo_lang_da[ten] = e; _doi_vo_lang(xe, (tx, ty, tz), e)
+            ty, tz = ty+e[0], tz+e[1]; truc = (tx, ty, tz); nam_ = A((tx+r*math.cos(.38), ty, tz)); can_y = ty+bung+r*.35+.02; nam_y, nam_z = ty+r*.18, tz+r*.2
+        else: truc, nga, he = tay[4:]; nam_y, nam_z, can_y = ty, tz, ty+bung*.6+.05
+        dx = abs(tx-gx if loai != 'vanh' else r*.93)-TT.nua_vai(th)*f; dz = vai_z-nam_z; d = math.sqrt(max((.86*L*f)**2-dz*dz-dx*dx, .0)); y = float(np.clip(max(min(nam_y+d, gy), can_y), gy+t0, gy+t1)); thieu = y-nam_y-math.sqrt(max((.95*L*f)**2-dz*dz-dx*dx, 0.))
+        if thieu > 0: gap = min(38., math.degrees(math.asin(min(.95, thieu*1.08/max((TT.cao_vai(th)-th.P['hong'][2])*f, .05)))))
+    goc = A((gx, y, san)); Rq = TT.quay(0, 0, qy); ve = lambda p: Rq.T@(A(p, float)-goc)/f*co0      # hệ xe -> hệ nhân vật (mét của thân chưa thu)
+    zg = (z-san)/f*co0; k = TT.Kich('ngồi xe', [th], 2, 60., True); k.tho = [0.]; zh = zg+dh; ho = (0, 0, (zh-th.P['hong'][2])/th.dai_chan)
+    A_lai = LAI_MAX*(he if tay else 0)
+    for i in range(5):
+        u = (i-2)/2*(1 if A_lai else 0); k.dang(0, i/2, {'hong': (-5+gap*.45, 0, 0), 'lung': (3+gap*.25, 0, u*4), 'nguc': (4+gap*.3, 0, u*6), 'dau': (-gap*.75, 0, u*8)}, ho)
+    # chân
+    hz = zh+th.P['hang_P'][2]-th.P['hong'][2]-th.P['co_chan_P'][2]; chan = {}; l = sum(th.chan['P'])
+    for b, g in (('T', 1), ('P', -1)):
+        x0 = th.P[f'hang_{b}'][0]
+        if c.get('chan'):
+            cx, cy, cz = c['chan']; p = ve((gx+g*cx, cy, cz))
+        else:
+            xa = .93*l if hz < .9*l else l*.985; yc = -math.sqrt(max(xa*xa-min(hz, .97*xa)**2, (.25*l)**2)); gioi = (c['truoc'] if qy else c['truoc']-y)/f*co0+.55*abs(th.P[f'mui_chan_{b}'][1]-th.P[f'co_chan_{b}'][1])+.03 if 'truoc' in c else -9.; p = A((x0*1.15, max(yc, gioi), max(0., hz-math.sqrt(max(xa*xa-yc*yc, 0)))))
+        v = p+A((0, 0, th.P[f'co_chan_{b}'][2]))-A((x0, 0, zh+th.P['hang_P'][2]-th.P['hong'][2])); n = np.linalg.norm(v)
+        if n > l*.975: p = p-v*(1-l*.975/n)      # chân ngắn không tới: buông lơ lửng theo hướng chỗ để chân
+        chan[b] = (float(p[0]), float(p[1]), g*6. if not c.get('yen') else g*10., float(max(p[2], 0.)))
+    k.ban_dau[0] = chan; k.goi_mo[0] = .55 if c.get('yen') else (.25 if c.get('chan') else .05)
+    # tay
+    if tay:
+        P0 = ve(truc); R0 = TT.quay(-(90-nga), 0, 0); k.vat['vo_lang'] = dict(loai='vo_lang', chan=False, duong=[(i/2, TT.cho(P0, R0 @ TT.quay(0, 0, math.degrees((i-2)/2*A_lai)))) for i in range(5)], hinh=[('vong', (r if loai == 'vanh' else .01)/f*co0, .016/f*co0)])
+        for b, g in (('T', 1), ('P', -1)):
+            if loai == 'vanh':
+                rr, tr = r/f*co0, .016/f*co0; a = .38; d = A((g*math.cos(a), math.sin(a), 0)); ph = .72*d+A((0, 0, .69)); hg = .69*d-A((0, 0, .72)); k.tay(0, b, TT.cho(d*rr+ph*tr, th.xoay_tay(b, hg, -ph), ('vat', 'vo_lang')), 0, 0, 2, 2, ban_kinh=tr)
+            else:
+                q = R0.T@(ve((tx if g > 0 else 2*truc[0]-tx, ty, tz))-P0); ph = A((0, .18, 1)); ph /= np.linalg.norm(ph); rn = .018/f*co0; k.tay(0, b, TT.cho(q+R0.T@(ph*rn), R0.T @ th.xoay_tay(b, (0, -1, -.15), -ph), ('vat', 'vo_lang')), 0, 0, 2, 2, ban_kinh=rn)
+        k.chon_khuyu()
+    else:
+        for b, g in (('T', 1), ('P', -1)):
+            j = f'goi_{b}'; q = th.khoi[th.theo_khop[f'hang_{b}'][0]]; u = .62; s_ = A(q[3], float)*(1-u)+A(q[4], float)*u; day = float(np.median(s_))
+            st = k.tinh(1.)['the'][0]; P_, R_ = st[f'hang_{b}']; doc = R_ @ th.lech[j]; doc = doc/np.linalg.norm(doc); n = A((0, 0, 1.))-doc*doc[2]; n = n/np.linalg.norm(n); p = P_+R_ @ th.lech[j]*u+n*day; d = k.tay(0, b, TT.cho(p, th.xoay_tay(b, doc-g*A((.35, 0, 0)), -n)), 0, 0, 2, 2, nam_tay=.2)
+            tam = np.linalg.norm(p-st[f'vai_{b}'][0]); dai = th.dai_tay+th.dai_ban*.5
+            if tam > dai*.97: d['dich']['p'] = tuple(p+(st[f'vai_{b}'][0]-p)*(1-dai*.93/tam))
+        k.chon_khuyu()
+    k._nho.clear(); dt = k.nuong(6)[0]; dt['lap'] = False; kc = nv_ghep.kenh_tu_dt(nv.X, dt); nv_ghep.them_dich(nv.X, dt, kc); kc.truot = True
+    st = k.tinh(1.)['the'][0]; p, R = st['dau']; lech = (R @ th.dau_c+p)-(th.P['dau']+th.dau_c)
+    hut = max(k.tinh(t)['qua'][j] for t in (0, 1, 2) for j in range(len(k.dich)))*f/co0 if tay else 0.
+    return dict(dt=kc, goc=goc, f=f/co0, quay=math.radians(qy), dau=A(lech)*f, hut=float(hut), cao=zg*f/co0, ngoi=ngoi_cao*f, A=A_lai, he=he if tay else 0., z=z, k=k, mat_lech=(z-gz))
+
+
+def _doi_vo_lang(xe, tam, e):
+    for o in xe.xe.children_recursive:
+        if '_TRUCLAI' in o.name and (o.location+o.parent.matrix_basis.translation-Vector(tam)).length < .6: o.location += Vector((0, e[0], e[1]))
+
+
+# ───────────────────────── móc vào DienVien ─────────────────────────
+def len_xe(s, t, xe, cho=None):
+    from phim import _so
+    import dien_vien
+    if not s.ghep or s.X.kieu != 'hai_chan' or 'tay_T' not in s.X.chi: raise ValueError(f'{s.ten} không có hai tay hai chân nên không ngồi xe được; thú bốn chân thì chở bằng p.them hoặc cho chạy theo xe')
+    if xe not in s.p.nv: raise ValueError('xe phải là xe biết nói do p.them(...) trả về')
+    t = _so(t, 'thời điểm')
+    if s.chuyen_xe and s.chuyen_xe[-1].t2 >= VO_CUC: raise ValueError(f'{s.ten} đang ngồi trên {s.chuyen_xe[-1].xe.ten}, gọi xuong_xe trước')
+    if not hasattr(s, '_than_tt'): s._than_tt = dien_vien._than(s)
+    if s._than_tt.bon_chan: raise ValueError(f'{s.ten} đứng bốn chân nên không ngồi xe được')
+    cho, c = _chon_cho(xe, cho); mo_khoang(xe)
+    if cho == 'lai':
+        for o in xe.xe.children_recursive:
+            if o.name.split('.')[0].endswith('_RAU'): o.hide_render = True      # râu che mặt người lái
+    nv = s.p.nv
+    if nv.index(xe) > nv.index(s): nv.remove(s); nv.insert(nv.index(xe)+1, s)      # xe phải chạy trước để người bám theo
+    r = ChuyenXe(s, xe, cho, c, t, t); s._kq = None
+    if t <= 0: s.chuyen_xe.append(r); s.cat.append(r); return 0.
+    a = s._xep_di(); den = max([t, *(d['den'] for d in a)]) if a and a[-1]['den'] > t else t; q = r.cua(den); o = a[-1]['b'] if a else (s.s0, s.lan); xa = math.dist(q, o)
+    if xa > .2: den = s.di(den, s=q[0], ngang=q[1], toc=None if xa < 8 else 2.6, kieu='di' if xa < 8 else 'chay')
+    r.t0 = den; r.t1 = round(den+.95+.12*max(0., c['ngoi'][2]-.6), 3); s.chuyen_xe.append(r); s.cat.append(r); s._kq = None; return r.t1
+
+
+def xuong_xe(s, t):
+    from phim import _so
+    t = _so(t, 'thời điểm')
+    if not s.chuyen_xe or s.chuyen_xe[-1].t2 < VO_CUC: raise ValueError(f'{s.ten} đang không ngồi trên xe nào')
+    r = s.chuyen_xe[-1]
+    if t < r.t1: raise ValueError(f'{s.ten} tới giây {r.t1:g} mới ngồi xong, xuống xe sau đó')
+    r.t2, r.t3 = t, round(t+.95+.10*max(0., r.c['ngoi'][2]-.6), 3); s._kq = None
+    P, h, _, _ = r.xe._vi_tri(r.t3); x, y = r.c['cua']; g = math.atan2(x, -(y-r.c['ngoi'][1])) if abs(x) < .3 else math.copysign(math.pi/2, x); s.quay_.append((t, h+g-s.p.duong(min(max(r.xe.s0+r.xe._s(r.t3), 0), s.p.dai))[1], None, .3)); return r.t3
+
+
+def doan(s):
+    """Các quãng ngồi xe, chen vào chuỗi đi của DienVien._xep_di."""
+    return [dict(chuyen=r, t=-1. if r.san else r.t0, den=min(r.t3, s.p.giay+9.)) for r in s.chuyen_xe]
+
+
+def khoa(s): return tuple(r.khoa() for r in s.chuyen_xe)
+
+
+def khung(s, r, T): return (T >= (-9 if r.san else r.t0)) & (T <= r.t3)
+
+
+def dat_cho(s, T, pos, h):
+    """Ghi đè chỗ đứng trong lúc đi xe: gốc nhân vật nằm trên sàn xe dưới chỗ ngồi. Ghi s._nghieng (xoay đủ ba trục), s._co_xe, s._ha."""
+    n = len(T); s._nghieng = quanh(LEN, h); s._co_xe = np.ones((n, 3)); s._ha = np.zeros((n, 3))
+    for r in s.chuyen_xe:
+        g = khung(s, r, T); i = np.flatnonzero(g)
+        if not len(i): continue
+        D = r.duong(T, getattr(s, '_that', False)); N = r.ngoi(); wt, u = r.w(T[i]); W = D.W[i]; Rq = quanh(LEN, np.full(len(i), N['quay'])); ve = lambda p: nhan(W[:, :3, :3], np.broadcast_to(p, (len(i), 3)))+W[:, :3, 3]
+        ghe = ve(N['goc']); G = W[:, :3, :3]@Rq; G = G/np.linalg.norm(G, axis=1, keepdims=True); hx = np.unwrap(np.arctan2(G[:, 1, 0], G[:, 0, 0])); P = ghe.copy(); H = hx.copy(); R = G.copy()
+        for xuong in (False, True):      # lúc nhảy lên, lúc nhảy xuống
+            m = (T[i] > r.t2) if xuong else (T[i] < r.t1) & (not r.san)
+            if not m.any(): continue
+            j = min(i[-1]+1, n-1) if xuong else max(i[0]-1, 0); dat = pos[j].copy(); hd = h[j]; q = r.c.get('qua')
+            if q is not None: q = ve(A(q, float)-A((0, 0, N['cao']+.42*N['ngoi'])))
+            else: q = (ghe+dat)/2; q[:, 2] = np.maximum(ghe[:, 2], dat[2])+.30
+            c = 2*q-(ghe+dat)/2; k = u[m][:, None]; k = k*.72+muot(k)*.28; P[m] = ((1-k)**2*dat+2*k*(1-k)*c[m]+k*k*ghe[m]); kh = muot(np.clip((u[m]-.1)/.7, 0, 1)); hq = hd+np.remainder(hx[m]-hd+math.pi, 2*math.pi)-math.pi
+            H[m] = hd+(hq-hd)*kh; nga = G[m]@np.swapaxes(quanh(LEN, hx[m]), 1, 2); nga = np.eye(3)+(nga-np.eye(3))*muot(u[m])[:, None, None]; nga = nga/np.linalg.norm(nga, axis=1, keepdims=True); R[m] = nga@quanh(LEN, H[m])
+        H = np.unwrap(H); H += 2*math.pi*round((h[max(i[0]-1, 0)]-H[0])/(2*math.pi)) if i[0] else 0; pos[i] = P; h[i] = H; s._nghieng[i] = R; uu = muot(u)[:, None]; bep = np.linalg.norm(W[:, :3, :3], axis=1); bep = bep[:, [1, 0, 2]] if abs(math.sin(N['quay'])) > .7 else bep; s._co_xe[i] = (1+(N['f']-1)*uu)*(1+(bep-1)*uu)      # xe bẹt, giãn lúc nhảy thì người co giãn theo
+        if i[-1]+1 < n: h[i[-1]+1:] += 2*math.pi*round((h[i[-1]]-h[i[-1]+1])/(2*math.pi))
+        s._ha[i] = nhan(R, np.broadcast_to(N['dau'], (len(i), 3)))*wt[:, None]
+
+
+def euler(R, h):
+    """Ma trận xoay -> góc Euler XYZ liền mạch, góc z theo h."""
+    ra = np.empty((len(R), 3)); cu = None
+    for i, M in enumerate(R): e = Matrix(M).to_euler('XYZ', cu) if cu else Matrix(M).to_euler('XYZ'); cu = e; ra[i] = e[:]
+    ra[:, 2] += 2*math.pi*round((h[0]-ra[0, 2])/(2*math.pi)); return ra
+
+
+def tron(s, T, K, M, tron_lop, nen, truot, can):
+    """Thân, chân theo dáng ngồi; tay, đầu vẫn nhận động tác khác. K, M là kết quả đã chồng mọi động tác thường. Trả về phần bám vô lăng của từng tay."""
+    dich = {}
+    for r in s.chuyen_xe:
+        N = r.ngoi(); D = r.duong(T, getattr(s, '_that', False)); wt, u = r.w(T); wt = wt*khung(s, r, T)
+        if wt.max() <= 0: continue
+        x = 1+np.clip(D.lai/LAI_MAX, -1, 1) if N['A'] else np.ones(len(T)); K2, _, _, _ = tron_lop(s.X, [nen, Lop(N['dt'], -9, 1e9, 60, vao=.01, pha=lambda t, x=x: np.interp(t, T, x))], T); w = wt[:, None]
+        v = em(np.gradient(D.v, 1/F_), 2); gia = em(np.gradient(v, 1/F_), 5); rung = np.clip(v/10, 0, 1); phu = np.zeros((len(T), 3)); phu[:, 0] = np.clip(-gia*.9, -9, 9)+rung*(1.2*np.sin(D.v*2.1)+.7*np.sin(D.v*5.3+1)); phu[:, 1] = rung*1.5*np.sin(D.v*1.3+2)
+        lai = r.cho == 'lai'; gi = {}
+        for b in 'TP':
+            g = np.zeros(len(T))
+            for l in s.lenh:
+                if any(k[:3] == 'tay' and k[-1] == b for k in l.dt.duong) and (not l.chi or any(k in l.chi for k in ('tay', 'tay_'+b))): g = np.maximum(g, l.nang(T))
+            gi[b] = g*(0 if lai and b == 'T' else 1)*muot((T-r.t1+.1)/.3)*(1 if r.t2 >= VO_CUC else 1-muot((T-r.t2+.2)/.3))      # người lái luôn giữ một tay trên vô lăng
+        for k in K:
+            if k not in K2: continue
+            q = k.split('_')[0]; b = k[-1]
+            if q in ('tay', 'khuyu', 'long', 'gap', 'huong', 'ngon'): g = (w*(1-gi[b][:, None])); K[k] = K[k]*(1-g)+K2[k]*g
+            elif k == 'dau': K[k] = K[k]+w*(K2[k]-phu*.6)
+            elif k == 'lung': K[k] = K[k]*(1-.55*w)+w*(K2[k]+phu)
+            elif k in ('gian', 'giu_dau', 'duoi', 'tai') or k[0] == '@' or q == 'canh': pass
+            else: K[k] = K[k]*(1-w)+K2[k]*w
+        if r.c.get('tran'):      # giơ tay, vẫy trong cabin thì không chọc thủng trần
+            th = s._than_tt; cao = (r.c['tran']-N['z'])/(N['f']*s.co)-TT.day_hong(th)-(TT.cao_vai(th)-th.P['hong'][2])-1.1*th.dai_ban
+            for b in 'TP': z = K['tay_'+b][:, 2]; K['tay_'+b] = np.stack([K['tay_'+b][:, 0], K['tay_'+b][:, 1], z-np.maximum(z-max(cao/th.dai_tay, -.2), 0)*wt], 1)
+        if r.cho == 'lai' and _kieu(r.xe) == 'xe_dap':      # chân đạp theo đùi đĩa
+            import xe_hai_banh as HB
+            a = HB.goc_dap(D.q); R_ = HB.BAN_DAP['dai']
+            for b, sg in (('T', 1), ('P', -1)): K['chan_'+b] = K['chan_'+b]+np.stack([0*a, sg*np.cos(a), -sg*np.sin(a)], 1)*R_/(N['f']*s.co*s.X.L)*wt[:, None]
+        for k, ds in M.items():
+            for a, _ in ds.values(): a *= 1-wt*(1-gi[k[-1]])
+        for ten, V in N['dt'].dich.items(): P = np.stack([np.interp(x, N['dt'].b, V[:, j]) for j in range(3)], 1); g = np.clip(wt*1.6-.6, 0, 1)*(1-gi[ten[-1]]); dich.setdefault(ten, []).append((P, g))
+        # lấy đà, chạm đất
+        for t_, a in ((r.t0, not r.san), (r.t3-.16*(r.t3-r.t2), r.t3 < VO_CUC)):
+            if a: q = np.clip((T-t_+.12)/.34, 0, 1); q = np.sin(math.pi*q)**2*(1-wt); K['hong'] = K['hong']-np.stack([0*q, 0*q, .17*q], 1); K['lung'] = K['lung']+np.stack([14*q, 0*q, 0*q], 1); K['tay_T'] = K['tay_T']+np.stack([0*q, -.35*q, .15*q], 1); K['tay_P'] = K['tay_P']+np.stack([0*q, -.35*q, .15*q], 1)
+        truot[:] = np.maximum(truot, khung(s, r, T)); can *= 1-khung(s, r, T)
+    return {k: (sum(P*g[:, None] for P, g in ds)/np.maximum(sum(g for _, g in ds), 1e-6)[:, None], np.clip(sum(g for _, g in ds), 0, 1)) for k, ds in dich.items()}
+
+
+def dam_bao(s, loi):
+    """Lời nhắc sửa cho người viết cảnh."""
+    for r in s.chuyen_xe:
+        x = r.xe; v = lambda t: abs(x._s(t+.1)-x._s(t))*10
+        if not r.san and max(v(r.t0), v(r.t1)) > .6: loi.append(f'{s.ten} lên {x.ten} lúc xe đang chạy (giây {r.t0:g} đến {r.t1:g}): cho xe đứng yên, sau giây {r.t1:g} hãy nv.toc')
+        if r.t3 < VO_CUC and max(v(r.t2), v(r.t3)) > .6: loi.append(f'{s.ten} xuống {x.ten} lúc xe đang chạy (giây {r.t2:g}): phanh cho xe dừng hẳn trước đó')
+        if r._ng and r._ng['hut'] > .03: loi.append(f'{s.ten} tay ngắn, với chưa tới tay lái của {x.ten} ({r._ng["hut"]*100:.0f} cm): cho ngồi ghế khác hoặc đổi xe')
+    return loi
+
+
+def cung_xe(a, b, t=None):
+    """Hai nhân vật này là xe và người đang ngồi trên nó, hoặc hai người cùng xe."""
+    x = lambda n: {r.xe for r in getattr(n, 'chuyen_xe', ()) if t is None or (r.san or t >= r.t0) and t <= r.t3}
+    return a in x(b) or b in x(a) or bool(x(a) & x(b))
+
+
+def dang_goc(s):
+    """{tên vật: ma trận so với gốc nhân vật} ở dáng dựng hình, chưa tạo dáng."""
+    a = s.ox.data; cu = a.pose_position; a.pose_position = 'REST'; bpy.context.view_layer.update(); I = s.xe.matrix_world.inverted()
+    try: return {o.name: np.array(I @ o.matrix_world) for o in s.xe.children_recursive if o.type == 'MESH' and o not in [q[0] for q in s.cam_do]}
+    finally: a.pose_position = cu; bpy.context.view_layer.update()

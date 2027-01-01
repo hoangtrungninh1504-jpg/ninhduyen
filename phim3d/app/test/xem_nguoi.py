@@ -13,8 +13,8 @@ def R(g):
     x, y, z = (math.radians(a) for a in g); c, s = math.cos, math.sin
     return np.array([[c(z), -s(z), 0], [s(z), c(z), 0], [0, 0, 1]])@np.array([[c(y), 0, s(y)], [0, 1, 0], [-s(y), 0, c(y)]])@np.array([[1, 0, 0], [0, c(x), -s(x)], [0, s(x), c(x)]])
 
-TAY_XUOI = {'vai_T': (0, 74, 0), 'vai_P': (0, -74, 0), 'khuyu_T': (0, 0, -14), 'khuyu_P': (0, 0, 14), **{f'ngon_{n}_{b}_{i}': (0, s*(16 if i == 1 else 22), 0) for n in ('tro', 'giua', 'ut') for b, s in (('T', 1), ('P', -1)) for i in (1, 2)}}
-def nam(b, k=1.): s = 1 if b == 'T' else -1; return {**{f'ngon_{n}_{b}_{i}': (0, s*(80 if i == 1 else 95)*k, 0) for n in ('tro', 'giua', 'ut') for i in (1, 2)}, f'ngon_cai_{b}_1': (0, s*35*k, s*30*k), f'ngon_cai_{b}_2': (0, 0, s*45*k)}
+TAY_XUOI = {'vai_T': (0, 74, 0), 'vai_P': (0, -74, 0), 'khuyu_T': (0, 0, -14), 'khuyu_P': (0, 0, 14), **{f'ngon_{n}_{b}_{i}': (0, s*(16 if i == 1 else 22), 0) for n in ('tro', 'giua', 'nhan', 'ut') for b, s in (('T', 1), ('P', -1)) for i in (1, 2)}}
+def nam(b, k=1.): s = 1 if b == 'T' else -1; return {**{f'ngon_{n}_{b}_{i}': (0, s*(80 if i == 1 else 95)*k, 0) for n in ('tro', 'giua', 'nhan', 'ut') for i in (1, 2)}, f'ngon_cai_{b}_1': (0, s*35*k, s*30*k), f'ngon_cai_{b}_2': (0, 0, s*45*k)}
 DANG = {
     'T': {}, 'dung': TAY_XUOI,
     'xom': {**TAY_XUOI, 'hong': (8, 0, 0), 'lung': (14, 0, 0), 'nguc': (10, 0, 0), 'hang_T': (-118, 0, 14), 'hang_P': (-118, 0, -14), 'goi_T': (128, 0, 0), 'goi_P': (128, 0, 0), 'co_chan_T': (-22, 0, 0), 'co_chan_P': (-22, 0, 0), 'vai_T': (0, 50, -55), 'vai_P': (0, -50, 55), 'khuyu_T': (0, 0, -50), 'khuyu_P': (0, 0, 50), 'dau': (-20, 0, 0)},
@@ -40,6 +40,9 @@ def the(khop, cha, dang, doi_=(0, 0, 0)):
         else: L[:3, 3] = p+np.array(doi_); M[k] = L
         return M[k]
     for k in khop: tinh(k)
+    if 'vay_0_1' in khop:      # khung váy tính theo đùi như trong phim
+        G = nguoi.xoay_vay(khop, M['hong'][:3, :3], {k: M[k][:3, 3] for k in khop}, set(khop))
+        for k in sorted(G, key=lambda k: k[-1]): L = np.eye(4); L[:3, :3] = G[k]; c = cha[k]; L[:3, 3] = M[c][:3, 3]+M[c][:3, :3]@(np.array(khop[k], float)-np.array(khop[c], float)); M[k] = L
     return {k: m@np.block([[np.eye(3), -np.array(khop[k], float)[:, None]], [np.zeros((1, 3)), np.ones((1, 1))]]) for k, m in M.items()}
 
 def dat_dang(nv, dang, G0=np.eye(4), dat_dat=True):
@@ -71,7 +74,7 @@ def ve(ds, tep, may, dich, fov=30, rong=1400, cao=900, nen=(.62, .80, .95), dat=
     w = bpy.data.worlds.new('W'); s.world = w; w.use_nodes = True; b = w.node_tree.nodes['Background']; b.inputs[0].default_value = (*nen, 1); b.inputs[1].default_value = .7
     mat_troi(42, -32, 2.5, (1, .95, .88)); me = mesh('San', [(-30, -30, 0), (30, -30, 0), (30, 30, 0), (-30, 30, 0)], [(0, 1, 2, 3)], [vat_lieu('San', dat, .9)]); vat_the('San', me, s.collection)
     m = may_quay(may, dich); m.data.sensor_fit = 'VERTICAL'; m.data.angle = math.radians(fov); bpy.context.view_layer.update()
-    P = NS(hoan_tat=lambda: None, hinh_goc=[(1, None)], so_khung=1, cot=cot, may_luc=None, _tk=None, gio=lambda t: t, cu_hien=lambda: [dict(khung=0)], nv=[NS(xe=nv['mat'], mat=nv['mat'], _vi_tri=lambda t: (NS(z=0.),)) for nv in nvs]); hieu_ung.xuat = lambda *a: None
+    P = NS(hoan_tat=lambda: None, hinh_goc=[(1, None)], so_khung=1, cot=cot, may_luc=None, _tk=None, _tt_troi=None, gio=lambda t: t, cu_hien=lambda: [dict(khung=0)], nv=[NS(xe=nv['mat'], mat=nv['mat'], _vi_tri=lambda t: (NS(z=0.),)) for nv in nvs]); hieu_ung.xuat = lambda *a: None
     tm = tempfile.mkdtemp(prefix='ntv_ng_'); xuat_nhanh.xuat_canh(P, tm, rong, cao); tep = os.path.abspath(tep)
     js = f"import {{veNhanh}} from {json.dumps('file://'+os.path.join(G, 'app', 've_nhanh.mjs'))}; await veNhanh({{thuMucCanh:{json.dumps(tm)},tepRa:{json.dumps(tep)},rong:{rong},cao:{cao},tong:1,anhTai:1,hanMoMs:120000,hanKhungMs:240000}}); process.exit(0)"
     r = subprocess.run(['node', '--input-type=module', '-e', js], capture_output=True, text=True); print(so, r.stderr[-600:] if r.returncode else 'ok', flush=True)

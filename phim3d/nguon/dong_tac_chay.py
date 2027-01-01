@@ -65,8 +65,8 @@ class DongTac:
     """nhip: dài mấy nhịp. khoa: {nhịp: tư thế}. lap: lặp lại; guong: diễn xong thì diễn tiếp bản lật trái phải.
     kieu: 'muot' (mềm, mặc định), 'giat' (bật nhanh rồi khựng, kiểu robot, hip hop), 'deu' (đều tăm tắp), 'nay' (nảy theo nhịp).
     truot: bàn chân được lướt trên sàn (moonwalk). bpm: tốc độ hợp nhất khi không có nhạc. can: có tự giữ thăng bằng không."""
-    def __init__(s, ten, nhip, khoa, lap=True, guong_=False, kieu='muot', truot=False, bpm=120, can=True, ta='', nhom='', mem=1., **bo):
-        s.ten, s.lap, s.kieu, s.truot, s.bpm, s.can, s.ta, s.nhom, s.mem = ten, bool(lap), kieu, bool(truot), float(bpm), bool(can), ta, nhom, float(mem)
+    def __init__(s, ten, nhip, khoa, lap=True, guong_=False, kieu='muot', truot=False, bpm=120, can=True, ta='', nhom='', mem=1., di=None, **bo):
+        s.ten, s.lap, s.kieu, s.truot, s.bpm, s.can, s.ta, s.nhom, s.mem = ten, bool(lap), kieu, bool(truot), float(bpm), bool(can), ta, nhom, float(mem); s.di = di      # di: quãng dời (ngang, tới) mỗi vòng, theo bề dài chân
         if bo.get('guong') is not None: guong_ = bo.pop('guong')
         if bo: raise _loi(next(iter(bo)), ['nhip', 'khoa', 'lap', 'guong', 'kieu', 'truot', 'bpm', 'can', 'ta'], 'tuỳ chọn')
         if kieu not in ('muot', 'giat', 'deu', 'nay'): raise _loi(kieu, ['muot', 'giat', 'deu', 'nay'], 'kiểu nối')
@@ -134,6 +134,9 @@ def tron_lop(X, lop, t):
             if l.chi and k.split('_')[0] not in l.chi and k not in l.chi: continue
             tre = TRE.get(k, 0)*dt.mem if dt.kieu != 'giat' else TRE.get(k, 0)*.3; v = dt.lay(k, l.nhip(tq-tre), thay)
             if l.to != 1 and k in ('hong', 'hong_x', 'lung', 'dau', 'bay', 'gian'): v = v*l.to
+            if k in ('hong_x', 'lung', 'dau'):      # vừa lộn trọn vòng thì 360 độ cũng là 0: nối theo đường ngắn, kẻo tiếp đất xong người quay tít ngược lại một vòng
+                r0 = np.searchsorted(tq, l.t1-l.ra*.35)-1; v = v+360*np.round((K[k][i0]-v[0])/360)
+                if 0 < r0 < len(tq)-1 and wq[r0, 0] > .99: v[r0:] += 360*np.round((K[k][i0+r0]-v[r0])/360)
             K[k][q] = K[k][q]*(1-wq)+v*wq
             if k in M:
                 moi = dt.trong_moc(k, l.nhip(tq-tre)) if k in dt.mocs else {}
@@ -144,6 +147,8 @@ def tron_lop(X, lop, t):
             if 'tay_'+ben in dt.duong:
                 for k in ('khuyu_', 'long_', 'gap_', 'ngon_', 'huong_'):
                     if k+ben not in dt.duong: K[k+ben][q] = K[k+ben][q]*(1-wq)+A(MAC_DINH[k+ben], float)*wq
+                for k in K:
+                    if k[:6] == '@ngon_' and k[-3:-1] == f'{ben}_' and k not in dt.duong: K[k][q] = K[k][q]*(1-wq)      # dáng ngón riêng của lớp trước thì buông ra
     return K, {k: {m: v for m, v in d.items() if v[0].max() > 1e-3} for k, d in M.items()}, truot, can
 
 
@@ -180,7 +185,8 @@ def dich_tay(X, R, M, K):
 
 # ───────────────────────── bước chân ─────────────────────────
 DANG_DI = {      # sải (theo chiều dài chân ở tốc độ chuẩn), phần chạm đất, nhấc cao, nhịp nhún, bay, nghiêng tới
-    'di': dict(sai=1.62, cham=.60, cao=.13, nhun=.035, bay=0., cui=3., lac=.045, chuan=1.6), 'chay': dict(sai=2.9, cham=.34, cao=.38, nhun=.05, bay=.10, cui=11., lac=.02, chuan=4.2), 'ron_ren': dict(sai=.95, cham=.68, cao=.26, nhun=.05, bay=0., cui=14., lac=.05, chuan=.8), 'nhun_nhay': dict(sai=1.5, cham=.40, cao=.26, nhun=.05, bay=.16, cui=4., lac=.03, chuan=2.2), 'hung_dung': dict(sai=1.35, cham=.56, cao=.22, nhun=.05, bay=0., cui=-3., lac=.08, chuan=1.7), 'met': dict(sai=.85, cham=.70, cao=.07, nhun=.04, bay=0., cui=14., lac=.07, chuan=.9)}
+    'di': dict(sai=1.62, cham=.60, cao=.13, nhun=.035, bay=0., cui=3., lac=.045, chuan=1.6), 'chay': dict(sai=2.9, cham=.34, cao=.38, nhun=.05, bay=.10, cui=11., lac=.02, chuan=4.2), 'ron_ren': dict(sai=.95, cham=.68, cao=.26, nhun=.05, bay=0., cui=14., lac=.05, chuan=.8), 'nhun_nhay': dict(sai=1.5, cham=.40, cao=.26, nhun=.05, bay=.16, cui=4., lac=.03, chuan=2.2), 'hung_dung': dict(sai=1.35, cham=.56, cao=.22, nhun=.05, bay=0., cui=-3., lac=.08, chuan=1.7), 'met': dict(sai=.85, cham=.70, cao=.07, nhun=.04, bay=0., cui=14., lac=.07, chuan=.9),
+    'bo_ngang': dict(sai=.80, cham=.58, cao=.20, nhun=.025, bay=0., cui=0., lac=.0, chuan=1.1), 'truon': dict(sai=1.25, cham=.62, cao=.20, nhun=.05, bay=0., cui=0., lac=.06, chuan=.75)}      # cua bò ngang; rùa biển, hải cẩu trườn bằng vây
 
 
 class DuongDi:
@@ -190,7 +196,7 @@ class DuongDi:
     def _pha(s):
         X, L = s.X, s.X.L*s.to; v = np.gradient(s.pos[:, :2], s.dt, axis=0) if len(s.t) > 1 else np.zeros((1, 2)); v = np.linalg.norm(v, axis=1); w = abs(np.gradient(np.unwrap(s.h), s.dt)) if len(s.t) > 1 else v*0; s.v = v
         for a, b in s.rieng: v[a:b+1] = 0; w[a:b+1] = 0      # đoạn đi theo động tác riêng: bước chân do động tác đó lo
-        g = lambda k: A([DANG_DI[q][k] for q in s.kieu]); chuan_ = g('chuan')*math.sqrt(L/.8)*1.0; ti = np.clip(v/np.maximum(chuan_*L/.8, 1e-3), .02, 4); sai = g('sai')*(.74 if X.kieu == 'bon_chan' else 1.)*L*np.clip(ti, .15, 2.4)**.45; f = np.maximum(v/sai, np.minimum(w/math.radians(95), 1.6)); f = np.where(v+w*.2 < .02, 0, f); ch = g('cham'); ph = np.zeros(len(v)); nho = 99
+        g = lambda k: A([DANG_DI[q][k] for q in s.kieu]); chuan_ = g('chuan')*math.sqrt(L/.8)*1.0; ti = np.clip(v/np.maximum(chuan_*L/.8, 1e-3), .02, 4); sai = g('sai')*(.74 if X.kieu == 'bon_chan' else 1.)*L*np.clip(ti, .15, 2.4)**.45; f = np.maximum(v/sai, np.minimum(w/math.radians(95), 1.6) if not getattr(X, 'chan_them', ()) else np.minimum(w/math.radians(34), 3.2)); f = np.where(v+w*.2 < .02, 0, f); ch = g('cham'); ph = np.zeros(len(v)); nho = 99
         for i in range(1, len(v)):      # cất bước: một chân nhấc lên ngay, vài bước đầu ngắn và nhanh hơn
             nho = nho+1 if f[i] > 0 else 0; ph[i] = ph[i-1]+(f[i]+f[i-1])/2*s.dt*(1.45 if nho < .45/s.dt and i > 2 else 1)
             if nho == 1 and i > 2: ph[i] += (ch[i]-.02-ph[i]) % .5
@@ -225,7 +231,7 @@ class DuongDi:
 
     def giai(s):
         """{tên chân: (chỗ ngoài đời, hướng rad, nhấc gót độ, chạm, cao)}. Chân chạm đất đứng yên tuyệt đối."""
-        X = s.X; T = len(s.t); L = X.L*s.to; ds = [c for c in X.chi.values() if c.loai == 'chan']; lech = lech_chan(X, s.kieu); ra = {}
+        X = s.X; T = len(s.t); L = X.L*s.to; ds = [*(c for c in X.chi.values() if c.loai == 'chan'), *getattr(X, 'chan_them', ())]; lech = {**lech_chan(X, s.kieu), **{c.ten: c.lech for c in getattr(X, 'chan_them', ())}}; ra = {}      # chân thừa của nhện, bọ cũng có chỗ đặt riêng
         for so, c in enumerate(ds):
             san = A((X.D[c.ban][0], X.D[c.ban][1], 0.))*s.to; quang = s._buoc_gon(s.chan(lech[c.ten]), san, so); quang = s._chen(quang); cho = lambda f: s.pos[min(max(int(f), 0), T-1)]+nhan(quanh(LEN, s.h[min(max(int(f), 0), T-1)]), san); P = np.empty((T, 3)); H = np.empty(T); G = np.zeros(T); cham = np.ones(T); cao = np.zeros(T)
             moc = [0, *[(b+a2)//2 if b < a2 else b for (_, b), (a2, _) in zip(quang, quang[1:])], *([T-1] if quang else [])]      # chỗ đặt chân: ngay dưới người ở giữa quãng chạm đất
@@ -257,7 +263,7 @@ class DuongDi:
 def lech_chan(X, kieu):
     k = kieu[len(kieu)//2] if len(kieu) else 'di'; chan = [c for c in X.chi.values() if c.loai == 'chan']
     if len(chan) == 2: return {'chan_T': .0, 'chan_P': .5}
-    if X.kieu == 'bon_chan': return dict(chan_T=0., truoc_T=.25, chan_P=.5, truoc_P=.75) if k != 'chay' else dict(chan_T=0., chan_P=.10, truoc_T=.48, truoc_P=.60)
+    if X.kieu == 'bon_chan': return dict(chan_T=0., truoc_T=.25, chan_P=.5, truoc_P=.75) if k != 'chay' or getattr(X, 'chan_them', ()) else dict(chan_T=0., chan_P=.10, truoc_T=.48, truoc_P=.60)
     return {c.ten: (.5*((i//2+i) % 2)) for i, c in enumerate(chan)}
 
 
