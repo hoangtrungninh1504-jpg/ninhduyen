@@ -28,3 +28,22 @@ Nền: claude/ntv-ghep-do 1b147ab. Cây tệp là 8fe9dec (7d39927, mí mắt, h
 - claude/ntv-con-vat e15b7a5: cầm, tung, sút, trao quà, đồ tự lăn; chưa chạy đủ bộ, chưa soi.
 - claude/ntv-dong-tac (nằm tựa nhau), claude/ntv-cam-xuc, claude/ntv-cover-*: xem lời ghi commit cuối của từng nhánh.
 - 12 chuyện thử còn lại (claude/ntv-thu-24), cover trọn phim 3 phút (claude/ntv-cover-dai).
+
+## Vì sao đợt trước lâu, tốn hạn mức mà việc không xong: đừng lặp lại
+
+Kết quả thật ngày 01/01: gửi được bốn bản (13h, 15h41, 16h50, 17h38), nhưng lúc dừng còn hơn mười nhánh dở, chưa vào app.
+
+| Nguyên nhân | Bằng chứng | Phiên sau làm thế nào |
+|---|---|---|
+| Mở hơn 25 phiên cùng lúc | Nhiều phiên cùng sửa dien_vien.py, viec.mjs, mặt đất; mất công hỏi nhau, gộp lại | Một phiên, một việc. Tối đa 2 agent, chỉ khi hai phần không chung tệp |
+| Phiên quá dài | Nhiều phiên giữ 300 tới 780 nghìn token; phiên Robot đọc lại khoảng 365 triệu token, viết ra 1,5 triệu | Xong một việc thì cập nhật tệp này rồi mở phiên mới. Lọc nhật ký, chỉ đọc đoạn cần |
+| Nhắn tin liên tục | Mỗi tin đánh thức một phiên dài; phiên điều phối trả lời từng tin và báo người dùng từng chút | Không báo giữa chừng. Chờ lượt kiểm bằng một lệnh nền, không hỏi lặp |
+| Phạm vi cứ phình ra | Soi ra lỗi nhỏ là giao sửa ngay, sửa xong lại sinh lỗi mới (sửa đợi cửa xe 2f0b417 gây lỗi người bay xuyên xe) | Chốt danh sách trước khi làm. Lỗi mới ghi vào mục Gác lại. Chỉ sửa ngay lỗi làm hỏng phim, mất dữ liệu, hở hang |
+| Làm nhiều, gộp ít | Chỉ một phiên ghép, mỗi lượt kiểm khoảng 30 phút; nhánh nằm chờ rồi cũ đi, phải gộp lại | Không bắt đầu việc mới khi việc trước chưa vào bản gửi |
+| Bấm kiểm khi chưa thử ở máy | a5761b3 trượt ở bước đóng gói; ebdbb67 bị hủy vì thiếu bản sửa nút | Trước khi đẩy: chạy bài liên quan và dong_goi.py. Gom đủ rồi mới bấm một lượt |
+| Báo xong quá sớm | Nút Làm phim sửa ba lần; hát báo đạt rồi lại lộ giọng con vật sai | Dựng lại đúng lỗi, sửa, thử lại đúng lỗi đó bằng thao tác thật rồi mới nói xong |
+| Tối ưu sai chỗ | Lo tốc độ vẽ trong khi máy người dùng mất 97% thời gian chờ Claude. Có tệp hỗ trợ mới biết | Xin số đo từ máy người dùng trước. Cần thì nhờ gửi tệp ở Cài đặt, Lưu tệp hỗ trợ |
+| Hứa giờ sát quá | Nhiều lần trễ, phải báo lại | Tính cả 30 phút lượt kiểm và một lần trượt |
+| Máy tạm đầy đĩa, nhiều bài nặng chạy chung | Bài kiểm trượt hoặc hết giờ giả, mất công dò | Xem ổ đĩa trước, chạy từng nhóm bài |
+
+Dấu hiệu phải dừng và hỏi người dùng: sửa cùng một lỗi tới lần thứ ba; một việc quá 2 giờ chưa có gì gộp được; sắp cần mở thêm agent; việc mới không nằm trong danh sách đã chốt.
