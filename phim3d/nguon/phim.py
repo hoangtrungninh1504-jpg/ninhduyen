@@ -882,6 +882,8 @@ class Phim(_AmThanh, mq.MayQuay, hieu_ung.CuaPhim, thoi_tiet.CuaPhim):
         if s.ct or s._tk: s.ghi_ke = s._lap_ke()
         for n in s.nv: n._chay(s.giay+s._dau_duoi/KHUNG_GIAY)
         s.kho_tn.don_cho(); s._sau_khi_chay()
+        for n in s.nv:
+            if getattr(n, 'ke', None): n._soi_chung()
         for x in getattr(s, '_do_roi', ()): import do_roi; do_roi.tung(s, *x)
         if s._khung_vua: s._ngam_khung()
         sc = bpy.context.scene; sc.frame_start, sc.frame_end = 1, s.so_khung
