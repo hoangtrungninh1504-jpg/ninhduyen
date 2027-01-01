@@ -144,7 +144,7 @@ function capChu(v) {
   if (gd === 'ghep') d.push(...(v.ghep ? [v.buoc, v.con_lai ? `Còn khoảng ${lau(v.con_lai)}` : ''] : [v.buoc || 'Đang ghép giọng, nhạc và tiếng động vào phim', `Đã làm ${lau(da)}`]));
   }
   if (gd === 'duyet') d.push(v.sua_hong ? v.buoc : `${bang ? `${bang.cu.length} cảnh quay ngắn (cú máy). ` : ''}Xem qua từng cú, ưng thì bấm Vẽ cả phim.`);
-  if (gd === 'xong') d.push(`${daiPhim(v.dai)}, ${tenNet(v)}. Đã cất vào Thư viện.`, v.giay_lam ? `Làm trong ${lau(v.giay_lam)}.` : '');
+  if (gd === 'xong') d.push(`${daiPhim(v.dai)}, ${tenNet(v)}. Đã cất vào Thư viện.`, v.giay_cho || v.giay_lam ? `${v.giay_cho ? 'Làm' : 'Vẽ'} trong ${lau(v.giay_cho || v.giay_lam)}.` : '');
   if (gd === 'huy') d.push(v.chuong?.xong ? `${v.chuong.xong} trên ${v.chuong.tong} chương đã xong vẫn còn. Bấm Làm tiếp là chạy tiếp.` : v.ghep ? 'Các phim gốc vẫn còn nguyên. Bấm Làm lại để ghép lại.' : v.co_canh ? 'Lời kể và phần đã làm vẫn còn. Bấm Làm tiếp là chạy tiếp.' : 'Lời kể vẫn còn. Bấm Làm lại, Claude viết lại từ đầu.'); if (gd === 'gian_doan') d.push(v.ghep ? 'App đã tắt khi đang ghép. Bấm Làm lại để ghép lại.' : v.co_canh ? 'App đã tắt khi đang làm. Bấm Làm tiếp để chạy tiếp từ chỗ dở.' : 'App đã tắt khi Claude chưa viết xong. Bấm Làm lại để viết lại.');
   if (TT.mat) { d.length = 0; d.push('Mất kết nối, chưa biết phim đang tới đâu.'); }
   const c = d.filter(Boolean); if (o.dataset.c === c.join('\n')) return; o.dataset.c = c.join('\n'); o.classList.toggle('con-lai', gd === 've' && !TT.mat); o.replaceChildren(...c.flatMap((x, i) => (i ? [el('br'), x] : [el('b', {}, x)])));

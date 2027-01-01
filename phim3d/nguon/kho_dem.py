@@ -12,6 +12,7 @@ Tổng kiểm băm từ nội dung file: file hỏng hay chép dở thì bỏ qu
 Nạp hàng nghìn vật thể từ .blend chậm hơn dựng lại (bpy 5.3 mất 10-35 giây), nên vật thể đơn giản (cây, nhà...) chỉ
 được ghi thành bảng số cạnh mesh; vật có cha, driver, đèn... thì cất nguyên trong .blend.
 """
+import contextlib
 import bpy, os, sys, re, json, time, glob, hashlib, tempfile
 import numpy as np
 GOC_NGUON = os.path.dirname(os.path.abspath(__file__))
@@ -197,10 +198,29 @@ def _nap(tep, col):
 
 # ───────────────────────── một món ─────────────────────────
 def _ten_trung(truoc):
-    """Có thứ mới dựng bị Blender đổi tên vì trùng thứ có sẵn không? Có thì bản này không phải bản gốc để cất."""
-    for kho, cu in truoc.items():
-        for x in getattr(bpy.data, kho):
-            if x.name not in cu and re.search(r'\.\d{3,}$', x.name) and x.name.rsplit('.', 1)[0] in cu: return x.name
+    """Những thứ mới dựng bị Blender đổi tên vì trùng thứ có sẵn trong cảnh (hai con cùng mẫu khác màu): [(kho, thứ mới, tên gốc)]."""
+    return [(kho, x, x.name.rsplit('.', 1)[0]) for kho, cu in truoc.items() for x in getattr(bpy.data, kho) if x.name not in cu and re.search(r'\.\d{3,}$', x.name) and x.name.rsplit('.', 1)[0] in cu]
+
+
+@contextlib.contextmanager
+def _tra_ten_goc(truoc, tin):
+    """Trong lúc cất: thứ mới mang đúng tên gốc, như khi dựng nó ở cảnh trống; cất xong trả tên cũ cho cả hai bên."""
+    ds = sorted(_ten_trung(truoc), key=lambda v: (v[0], v[2], len(v[1].name), v[1].name)); chu = json.dumps(tin, default=str); tam, moi, dat = [], [], set()
+    for _, x, goc in ds:
+        if x.name in chu: raise RuntimeError(f'cảnh đã có {goc}')      # thông tin cất kèm có ghi tên đã đổi
+    try:
+        for kho, x, goc in ds:
+            n = 0; ten = goc      # con có hai cái khuy thì ở cảnh trống là khuy, khuy.001
+            while (kho, ten) in dat: n += 1; ten = f'{goc}.{n:03d}'
+            dat.add((kho, ten)); moi.append((x, x.name, ten)); cu = getattr(bpy.data, kho).get(ten)
+            if cu: tam.append((cu, ten))
+        for i, (o, _) in enumerate([*tam, *((x, 0) for x, *_ in moi)]): o.name = f'NTV_tam_{i}'
+        for x, _, ten in moi: x.name = ten
+        yield
+    finally:
+        for i, (x, *_) in enumerate(moi): x.name = f'NTV_tra_{i}'
+        for cu, ten in tam: cu.name = ten
+        for x, sau, _ in moi: x.name = sau
 
 
 def lay(mon, mo_dun, col, dung_moi, the_gioi=False, them='', ten_rieng=('objects', 'collections', 'meshes', 'materials')):
@@ -221,9 +241,8 @@ def lay(mon, mo_dun, col, dung_moi, the_gioi=False, them='', ten_rieng=('objects
     tin, goc = dung_moi(); tam = None
     try:
         if _khoa(mo_dun) != goc_khoa: raise RuntimeError('mã nguồn vừa đổi')
-        if t := _ten_trung(truoc): raise RuntimeError(f'cảnh đã có {t}')
         d = _kho(); os.makedirs(d, exist_ok=True); h, tam = tempfile.mkstemp('.blend', 'tam_', d); os.close(h)
-        _cat(tam, col, tru, vat_tru, dict(tin=tin, goc=[o.name for o in goc]), bpy.context.scene.world if the_gioi else None)
+        with _tra_ten_goc(truoc, tin): _cat(tam, col, tru, vat_tru, dict(tin=tin, goc=[o.name for o in goc]), bpy.context.scene.world if the_gioi else None)
         if not _tim(mon, khoa): os.chmod(tam, 0o644); os.replace(tam, os.path.join(d, f'{mon}-{khoa}-{_tong(tam)}.blend')); _don(d, mon, khoa)
     except Exception as e: _bao(f'chưa cất được {mon} ({type(e).__name__}: {e})')
     finally:
