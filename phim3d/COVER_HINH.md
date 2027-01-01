@@ -101,6 +101,7 @@ Chỗ hay sót: quét, vòng tròn, hòa mờ khi máy cũng đang lia nhanh. Ch
 - `may`: cho **cả cú**, không phải mỗi giây. Lia phải, ngẩng lên là dương; `phong` là cuối cú to gấp mấy lần đầu cú. Nhân vật luôn được giữ trong hình (trọn đầu, cận quá thì giữ mắt): lia quá xa thì bị bớt lại; vừa lia vừa phóng lớn thì hai đầu cú được tính riêng. Phóng tối đa 4 lần.
 - Claude ước lượng `mat`, `than` lúc xem ảnh mẫu (`phan_tich.json`); chuyển động lấy từ `hinh.json`. `loiKe` viết sẵn cả lệnh để Claude chép vào cảnh. Người dùng đổi cỡ cảnh trên trang thì bỏ `mat`, `than` của cú đó.
 - Xe phải đứng ở các cú này: máy bám xe đang chạy thì nền tự trôi, không khớp mẫu được.
+- Diễn viên tay chân thì nhảy, đi, xoay thoải mái: máy neo giữa khoảng người đi qua, tính cả quãng dời trong tệp động tác, rồi mới lia và phóng theo mẫu. Người đi quá xa khỏi khung thì máy theo một phần.
 
 Kiểm: `app/test/cover_may.test.mjs`.
 

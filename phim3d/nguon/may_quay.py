@@ -361,7 +361,7 @@ class Cu:
     def _hai(s, ten, kia=None):
         """Khối bao của hai nhân vật trong hệ của giá máy, theo từng khung."""
         ra = []
-        for n in (s.nv, kia or s.toi): P, h, _ = vet(s.p, n)[s.F]; ra.append(xoay(-s.H0, xoay(h, np.repeat(getattr(s._than(n), ten)[None], len(h), 0))+P[:, None]-s.P0[:, None]))
+        for n in (s.nv, kia or s.toi): P, h = s._cho(n, False); ra.append(xoay(-s.H0, xoay(h, np.repeat(getattr(s._than(n), ten)[None], len(h), 0))+P[:, None]-s.P0[:, None]))
         return ra
 
     def _theo_xe(s, X):
@@ -387,9 +387,11 @@ class Cu:
     def _bac(s, co, tc, h):
         """Lùi ra hay lại gần thêm mấy lần để thứ tự cỡ cảnh luôn đúng. Con đầu to thì 'nửa người' cũng chỉ là cái đầu, con cá thì cả thân cũng là cái đầu:
         tính mỗi cỡ một mình sẽ ra trung to hơn cận. Mốc là cận; đặc tả to hơn cận nhưng hai mắt vẫn vừa bề ngang hình."""
-        h = h[len(h)//2:len(h)//2+1]; tc = np.broadcast_to(tc, (1,)).astype(float); T = s._than(s.nv); th, tv = tan_khung(tc); R, U = truc(-h)
+        i = len(h)//2; h = h[i:i+1]; L = s.L
+        if L is not None: h = xoay(-L[i:i+1] if i else -L[len(L)//2:len(L)//2+1], h)      # xe đang rẽ: nhìn trong hệ của chính chiếc xe
+        tc = np.broadcast_to(tc, (1,)).astype(float); T = s._than(s.nv); th, tv = tan_khung(tc); R, U = truc(-h)
         def do(X, A, x, truc_, t): r = X[None]-(A+h*x); z = np.maximum(-np.einsum('nmk,nk->nm', r, h), .05); y = np.einsum('nmk,nk->nm', r, truc_)/z; return float((y.max()-y.min())/2/t[0])
-        tho = {c: s._nguon(c, tc, h, tho=True)[:2] for c in BAC}; to = {c: do(T.mat, A, x[0], U, tv) for c, (A, x) in tho.items()}
+        s.L = None; tho = {c: s._nguon(c, tc, h, tho=True)[:2] for c in BAC}; s.L = L; to = {c: do(T.mat, A, x[0], U, tv) for c, (A, x) in tho.items()}
         A, x = tho['dac_ta']; tran = to['dac_ta']*max(1., .93/max(do(T.nhin, A, x[0], R, th), do(T.nhin, A, x[0], U, tv), 1e-3)); moi = dict(to)      # to nhất mà hai mắt, miệng còn trong hình
         moi['dac_ta'] = min(max(to['dac_ta'], to['can']*1.25), tran); truoc = 'dac_ta'
         for c in ('can', 'trung', 'toan', 'dai_canh'): moi[c] = min(to[c], moi[truoc]/CACH[c]); truoc = c
@@ -436,6 +438,7 @@ class Cu:
         if e0 is None:      # máy đặt ở độ cao cố định sát đất
             z = th['z']*max(.6, s._than(s.nv).cao/4); nang = np.degrees(np.arcsin(np.clip((z-A[:, 2])/np.maximum(d, 1), -.6, .6))); h = huong(phi, nang+m['nang']*.5)
         T = s._than(s.nv); hai = s.toi and s.kieu in DOI
+        if hai and s._khoa(): t = s.trong; A = np.repeat((A[t].min(0)+A[t].max(0))[None]/2, n, 0); d = np.full(n, d[t].max()); X, X0 = [np.repeat(q[t].mean(0)[None], n, 0) for q in (X, X0)]
         if s.khop: d = d/m['d']*(s._do_co(A, h, d/m['d'], lens) if not hai else 1.)
         if not hai:
             tt = s._ra(T, A, h)+.9+.04*T.dai; dd = _mem(np.maximum(d, tt), 3); lens = lens*np.maximum(1, dd/d); d = dd
@@ -445,7 +448,7 @@ class Cu:
             sh, sw = CO[c1][1:3]; giua = s._theo_xe(s._than(s.nv).giua(CO[c1][0])[None])[:, 0]; l1 = np.minimum(s._ong(s._theo_xe(getattr(s._than(s.nv), CO[c1][0])), giua, A+h*d[:, None], sh, sw), 135.); x = (s.t-s.tu-s._giay_phong())/.30
             z = muot(x)*(1+.05*np.exp(-np.maximum(x-1, 0)*1.6)*np.sin(np.minimum(np.maximum(x-1, 0)*2.6, np.pi))); lens = np.exp(np.log(lens)+(np.log(np.maximum(l1, lens*1.15))-np.log(lens))*z); kb = z; A = A+(giua-A)*z[:, None]; mo = mo0+(mo1-mo0)*muot(x)
         C = A+h*(d*(.62 if s.kieu == 'lia_nhanh' and s.toi else 1.))[:, None]; r = dict(C=C, A=A, lens=lens, mo=mo, phi=phi, X=X, X0=X0, kb=np.clip(kb, 0, 1), tre=th.get('tre', 4.6), rung=th.get('rung', 'chan_may'), cy=th.get('cy'), lan=np.zeros(n), co=c1, co0=c0)
-        if 'lan' in th: a, b = th['lan']; r['lan'] = (a+(b-a)*k)*ben*min(M, 1.4)
+        if 'lan' in th: a, b = th['lan'] if not s.khop else [sum(th['lan'])/2]*2; r['lan'] = (a+(b-a)*k)*ben*min(M, 1.4)
         if s.kieu == 'lia_nhanh': s._lia(r, c1)
         if s.kieu == 'doi_net': r['doi'] = muot((s.u-.5)*s.dai_giay/.55+.5); r['mo'] = 0*mo+2.
         if hai and s.kieu in ('hai_nguoi', 'tren_cao'): r['mo'] = 0*mo+8.
@@ -455,7 +458,7 @@ class Cu:
         """Máy ở A+h*d, ngắm thẳng vào A: phải lùi xa gấp mấy lần để đầu (mat) hoặc cả thân (than) cao đúng phần hình đã đo ở mẫu."""
         ten = 'mat' if s.khop['mat'] else 'than' if s.khop['than'] else None
         if not ten: return 1.
-        C = A+h*d[:, None]; X = getattr(s._than(s.nv), ten)[None]-C[:, None]; U = truc(-h)[1]; z = np.maximum(-np.einsum('nmk,nk->nm', X, h), .05); y = np.einsum('nmk,nk->nm', X, U)/z; return (y.max(1)-y.min(1))/2/tan_khung(lens)[1]/s.khop[ten]
+        C = A+h*d[:, None]; X = s._theo_xe(getattr(s._than(s.nv), ten))-C[:, None]; U = truc(-h)[1]; z = np.maximum(-np.einsum('nmk,nk->nm', X, h), .05); y = np.einsum('nmk,nk->nm', X, U)/z; return (y.max(1)-y.min(1))/2/tan_khung(lens)[1]/s.khop[ten]
 
     def _di_theo_mau(s, r):
         """Cho cả khung hình lia, ngẩng, phóng, xoay đúng như máy của video mẫu, tính từ giữa cú; mắt nhân vật vẫn phải ở trong hình."""
@@ -464,10 +467,11 @@ class Cu:
         if (y[s.trong].max(1)-y[s.trong].min(1)).max()*max(z0, z1) > 1.2: x, y, _ = s.chieu(r, s._khoi(s.nv, 'nhin'))      # cận quá thì chỉ giữ mắt, còn lại giữ trọn đầu
         tb = (z1-z0)/np.log(k['phong']) if abs(z1-z0) > .01 else 1.      # đầu cú, cuối cú to nhỏ khác nhau; tb: trung bình cả cú
         for q, v, le in ((x, -k['ngang'], .97), (y, -k['doc'], .95)):      # v: hình trôi bao nhiêu nửa khung về mỗi phía
-            a, b = q[s.trong].min(), q[s.trong].max(); ga, gb = 2*z1/(z0+z1), 2*z0/(z0+z1); v = v/tb      # đầu nào đang phóng to thì nhân vật lệch khỏi chỗ cũ ít hơn, trên hình hai đầu lệch bằng nhau
-            def vua(v): L = [max(-le/z0-a+v*ga, -le/z1-a-v*gb), min(le/z0-b+v*ga, le/z1-b-v*gb)]; return L, L[1]-L[0]+.2*(le/max(z0, z1)-(b-a)/2)
+            a, b = q[s.trong].min(1), q[s.trong].max(1); ga, gb = 2*z1/(z0+z1), 2*z0/(z0+z1); v = v/tb; kh = le/k['phong']**u[s.trong]      # đầu nào đang phóng to thì nhân vật lệch khỏi chỗ cũ ít hơn, trên hình hai đầu lệch bằng nhau
+            di_ = lambda v, u: v*(ga+gb)*u+v*(gb-ga)/2
+            def vua(v): w = di_(v, u[s.trong]); L = (-kh-a-w).max(), (kh-b-w).min(); return L, L[1]-L[0]+.2*(kh.min()-(b-a).mean()/2)
             v = next((v*f for f in np.linspace(1, 0, 101) if vua(v*f)[1] >= 0), 0.) or np.sign(v)*min(abs(v), .02)
-            (lo, hi), _ = vua(v); o = np.clip(0., lo, hi) if hi > lo else (lo+hi)/2; di.append(o+v*(ga+gb)/2*2*u+v*(gb-ga)/2)
+            (lo, hi), _ = vua(v); o = np.clip(0., lo, hi) if hi > lo else (lo+hi)/2; di.append(o+di_(v, u))
         r['yaw'] = r['yaw']+np.arctan(di[0]*th); r['pitch'] = r['pitch']-np.arctan(di[1]*tv); r['lens'] = r['lens']*k['phong']**u; r['lan'] = r['lan']+np.radians(k['xoay'])*u
 
     def _giay_phong(s):
@@ -556,8 +560,13 @@ class Cu:
 
     # ── ráp thành vị trí, hướng máy trong thế giới
     def _rap(s, m, tre=1., xa=1.):
-        m = {**m, 'xa': xa, 'd': m['d']*(xa if s.kieu in QUANH else 1)}; s.P0, s.H0, _ = s._gia(None); s._lech_huong(); r = s._quanh(m) if s.kieu in QUANH else s._duong(m); n = len(s.F); w = r['tre']
-        if w: Y = s._gia(w)[2]; Z = s._gia(w*2.2)[2]; Y, Z = [np.c_[s.P0, s.H0]+(q-np.c_[s.P0, s.H0])*tre for q in (Y, Z)]
+        m = {**m, 'xa': xa, 'd': m['d']*(xa if s.kieu in QUANH else 1)}; s.P0, s.H0, _ = s._gia(None); khoa = s._khoa() and s.kieu in QUANH; n = len(s.F)
+        if khoa:
+            ds = [s._cho(q, False) for q in (s.nv, s.toi if s.kieu in DOI else None) if q]; di = np.mean([P for P, _ in ds], 0); t = s.trong; s.P0 = np.repeat((di[t].min(0)+di[t].max(0))[None]/2, n, 0); s.H0 = np.full(n, np.mean([np.median(h[t]) for _, h in ds]))
+        s._lech_huong(); s.L = None if khoa else s.L
+        r = s._quanh(m) if s.kieu in QUANH else s._duong(m); w = r['tre']
+        if khoa: Y = Z = np.c_[s.P0+s._theo_bot(r, di-s.P0), s.H0]
+        elif w: Y = s._gia(w)[2]; Z = s._gia(w*2.2)[2]; Y, Z = [np.c_[s.P0, s.H0]+(q-np.c_[s.P0, s.H0])*tre for q in (Y, Z)]
         else: Y = Z = np.c_[s.P0, s.H0]
         if s.truot:      # xe đổi làn: máy chỉ theo một phần, để thấy xe trượt ngang trong khung
             x = np.array([s.nv._lan(t) for t in s.t]); x = (s.truot*(-1 if lai(s.nv) and s.nv._chieu(s.tu) < 0 else 1)*(x-(x[s.trong].min()+x[s.trong].max())/2))[:, None]*np.stack([np.cos(s.H0), np.sin(s.H0)], 1); Y, Z = Y.copy(), Z.copy(); Y[:, :2] -= x; Z[:, :2] -= x
@@ -594,6 +603,12 @@ class Cu:
         if s.khop: s._di_theo_mau(r)
         s._net(r); return r
 
+    def _theo_bot(s, r, di):
+        """Người đi quá xa chỗ máy nhắm (đã trừ phần máy lia theo mẫu) thì máy theo bớt, vừa đủ để còn trong hình."""
+        f = xoay(s.H0, r['A']-r['C']); d = np.linalg.norm(f, axis=1); R = truc(f/d[:, None])[0]; t = s.trong; X = s._than(s.nv).mat; th = tan_khung(r['lens'])[0]; u = np.clip((s.F-s.k0)/max(1, s.k1-1-s.k0), 0, 1)-.5
+        ngang = (di*R).sum(1)/(d*th); rong = np.ptp(X[:, 0])/(d*th).mean(); sau = (di*f).sum(1)/d
+        giu = min(1., max(.3, 1.7-rong)/max(np.ptp((ngang-2*s.khop['ngang']*u)[t]), 1e-6), .6*d.mean()/max(np.ptp(sau[t]), 1e-6)); return _mem(di, 6)*(1-giu) if giu < 1 else 0*di
+
     def _net(s, r):
         """Khoảng nét: mặt nhân vật chính, hoặc chuyển từ người này sang người kia."""
         d = lambda n: np.einsum('nk,nk->n', s._diem(n)[:, 0]-r['C'], truc_nhin(r)[0])
@@ -602,9 +617,21 @@ class Cu:
         if r.get('doi') is not None and s.toi: g = 1/(1/np.maximum(g, .3)+(1/np.maximum(d(s.toi), .3)-1/np.maximum(g, .3))*r['doi'])
         r['net'] = np.maximum(g, .3)
 
-    def _diem(s, nv): P, h, _ = vet(s.p, nv)[s.F]; return P[:, None]+xoay(h, np.repeat(s._than(nv).diem[None], len(h), 0))
+    def _khoa(s):
+        """Cú theo số đo của mẫu mà toàn diễn viên tay chân: máy đứng một chỗ, không chạy theo người nhảy múa, đi lại. Xe thì vẫn bám."""
+        return bool(s.khop) and all(hasattr(n, '_dung_san') for n in (s.nv, s.toi if s.kieu in DOI else None) if n)
 
-    def _khoi(s, nv, ten): P, h, _ = vet(s.p, nv)[s.F]; return P[:, None]+xoay(h, np.repeat(getattr(s._than(nv), ten)[None], len(h), 0))
+    def _cho(s, nv, dau):
+        """(P, h) từng khung. Cú theo mẫu thì tính cả quãng hông (dau: đầu) dời đi trong động tác, chỗ mà vet không biết."""
+        P, h, _ = vet(s.p, nv)[s.F]
+        if not s.khop or not hasattr(nv, '_dung_san'): return P, h
+        kho = s.__dict__.setdefault('_cho_nho', {}); k = id(nv), dau
+        if k not in kho: q = nv._dung_san(); i = np.clip(s.F+1, 0, len(q['T'])-1); x = nv.X.vai_tro['dau' if dau else 'hong']; D = (q['R'].P[i, x]-nv.X.D[x])*nv.co; kho[k] = D if dau else D*[1, 1, 0]
+        return P+xoay(h, kho[k]), h
+
+    def _diem(s, nv): P, h = s._cho(nv, True); return P[:, None]+xoay(h, np.repeat(s._than(nv).diem[None], len(h), 0))
+
+    def _khoi(s, nv, ten): P, h = s._cho(nv, ten != 'than'); return P[:, None]+xoay(h, np.repeat(getattr(s._than(nv), ten)[None], len(h), 0))
 
     def chieu(s, r, X):
         """Toạ độ -1..1 trong khung và độ sâu của các điểm X (n,m,3)."""
