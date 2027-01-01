@@ -1004,6 +1004,17 @@ def _giai(nhip, bpm, lap, dai, di, sd, tho, chong):
         # chỉ hạ khi còn chạm đất; lúc rời đất thì chân co theo
         ha = np.minimum(_loc(_noi_rong(can, 2, lap), 1.2, lap), .5 * L); goc_H = hong.copy(); hong = hong - ha[:, None] * np.array([0, 0, 1.]); Rg, X = than_nguoi(cui)
         del goc_H
+    if sd.loai == 'bon_chan' and not lap and xoay[:, 0].min() < -5:                     # chân ngắn ngồi ngửa lưng thì chân trước hụt đất: bớt ngửa cho tới khi bàn chân chạm
+        tay_dai = max(abs(X['co_chan_T'][0, 1] - X['co_tay_T'][0, 1]) if 'co_tay_T' in X else 0, .3 * L); dau0 = dau
+        for _ in range(8):
+            hut = np.zeros(F)
+            for chi in chi_dat:
+                if chi[:3] == 'tay':
+                    c = giai_chan(chi, Rg, X); hut = np.maximum(hut, np.where(c['hai_dat'] & (c['nen'][:, 2] < .03 * L), np.linalg.norm(c['P'] - c['neo'], axis=1) - .995 * c['Lc'], 0))
+            if hut.max() < .01 * L:
+                break
+            cui = np.minimum(cui + np.degrees(_loc(_noi_rong(hut, 2, lap), 1.5, lap) / tay_dai), np.maximum(-xoay[:, 0], 0))
+            dau = dau0 - .8 * cui[:, None] * np.array([1, 0, 0]); Rg, X = than_nguoi(cui)
     K.cham = {}
     for chi in chi_dat:
         c = giai_chan(chi, Rg, X); ten = c['ten']; RH = Rg[sd.cha[ten[0]]]; doan = _dv(_ap(_tv(RH), c['P'] - c['neo']), (0, 0, -1))
