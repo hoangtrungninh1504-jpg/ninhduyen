@@ -65,8 +65,12 @@ if __name__=='__main__':
         if 'xe' in NHOM and hasattr(DV.DienVien,'len_xe'):
             import len_xe as LX
             def di_xe(a,k,c): x=p.them(k,s=100,toc_do=0); a.len_xe(1.,x,c); a._dung_san()
-            for k in ('dom_dom','lam_lam','bac_buyt','cuu_hoa','ben_ut','gio','ho'):
-                x=p.them(k,s=60,toc_do=0); viec+=[(f'xe:{k}:{c}',lambda a,k=k,c=c:di_xe(a,k,c)) for c in LX.cac_cho(x)]; p.nv.remove(x)
+            import xe_song
+            for k in (*xe_song.XE,'ho'):
+                x=p.them(k,s=60,toc_do=0)
+                try: cho=list(LX.cac_cho(x))
+                except ValueError: cho=[]      # bản chưa cho khách lên xe thú
+                viec+=[(f'xe:{k}:{c}',lambda a,k=k,c=c:di_xe(a,k,c)) for c in cho]; p.nv.remove(x)
         if 'tep' in NHOM: viec+=[('tep:'+os.path.basename(f)[:-13],lambda a,f=f:a.lam(0,N.kenh(N.doc(f),a.X))) for f in sorted(glob.glob(os.path.join(TEP,'*.dongtac.json')))]
         viec=[v for v in viec if (v[0] in NANG)==bool(nhanh)] if nhanh in ('1','') or nhanh else viec
         for iv,(ten,f) in enumerate(viec):
