@@ -91,6 +91,13 @@ def cat_mat():
     for c, i in F: x, y, _ = c.chieu(c.r, c._khoi(b, 'mat')); j = np.flatnonzero(c.trong)[i]; assert np.abs(x[j]).max() < 1 and np.abs(y[j]).max() < 1, (c.kieu, i)
 
 
+def dau_that():
+    """Diễn viên cõng, cúi: máy tự đặt giữ được hai mắt ở chỗ đầu thật, không phải chỗ đầu lúc đứng thẳng. Cú không có đầu nào bị cắt thì giữ nguyên từng con số."""
+    def mat(c, n): q = n._dung_san(); P, h, _ = mq.vet(c.p, n)[c.F]; i = np.clip(c.F+1, 0, len(q['T'])-1); d = n.X.vai_tro['dau']; X = P[:, None]+mq.xoay(h, (q['R'].P[i, d]-n.X.D[d])*n.co)[:, None]+mq.xoay(h, np.repeat(c._than(n).nhin[None], len(h), 0)); x, y, _ = c.chieu(c.r, X); return float(np.maximum(np.abs(x).max(1), np.abs(y).max(1))[c.trong].max())
+    phim.TI_LE = 16/9; p = phim.Phim('rung', giay=6); x = p.dien_vien('anh_tuan', s=100, ngang=3.9, quay=90); y = p.dien_vien('be_na', s=100, ngang=2.9, quay=-90); p.tuong_tac('cong', 1, x, y); p.dao_dien(); cu = xong(p); xa = [round(mat(c, c.nv), 2) for c in cu]; assert max(xa) < 1, xa
+    p = phim.Phim('pho', giay=3); p.dien_vien('anh_tuan', s=100, ngang=1); p.quay('ngang_mat', p.nv[0], tu=0, co='toan'); c = xong(p)[0]; assert c._giu_dau(c.r) is c.r
+
+
 def bang_va_loi():
     """Gọi noi() bằng tên tham số; hai con cùng loại; cú đầu không từ giây 0."""
     p, (a, b) = dung('phong', 5, [('ho', 60, -1.8, 0), ('ho', 80, 1.8, 0)]); assert a.noi(t=1.2, loi='Chào cả nhà!') > 1.2; b.noi(3, loi='Chào')
@@ -103,7 +110,7 @@ def bang_va_loi():
 
 if __name__ == '__main__':
     hong = 0
-    for f in (song_song, tu_dong, sung_te, phong_dung_luc, khong_quat, moi_kieu, cat_mat, bang_va_loi):
+    for f in (song_song, tu_dong, sung_te, phong_dung_luc, khong_quat, moi_kieu, cat_mat, dau_that, bang_va_loi):
         try: f(); print('ĐẠT', f.__name__, flush=True)
         except Exception as e:
             hong += 1; print('HỎNG', f.__name__, type(e).__name__, e, flush=True)
