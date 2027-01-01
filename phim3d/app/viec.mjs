@@ -7,6 +7,7 @@ import { docHelp, docSuKien, giaiThichLoi, khongCoModel, maLoi, thamSoClaude, ti
 import { APP, DU_AN, MOI_TRUONG, PHIM3D, coNhanh, envClaude, envDung, kieuVe, mayVe, pythonMoiTruong, thieuNhanh, thuMayVe, timFfmpeg } from './moi_truong.mjs';
 import { chuanBiCanh, khoaCanh } from './canh_nhanh.mjs';
 import { laHetDia, veNhanh } from './ve_nhanh.mjs';
+import { KHOA, cauCho } from './khoa_nang.mjs';
 import { chepAm } from './am_thanh.mjs';
 import { mauTrongCanh } from './mau_san.mjs';
 import { AM, BOI_CANH, CHAT_LUONG, HIEU_UNG, SaiYeuCau, TI_LE, TN, chonModel, coHinh, docAm, docModel, docSua, docTen, docTn, docYeuCau, gioiHan, laDai, loiNhac, monNhacTen, tenCua, tieuDe } from './kho.mjs';
@@ -441,8 +442,14 @@ export class HangDoi {
     };
   }
 
+  /** Máy ít bộ nhớ: chờ xưởng hay mô hình 3D làm xong mới vẽ, và giữ chỗ tới khi vẽ xong. Hủy được cả lúc đang chờ. */
+  async giuMay(v, lan, f) {
+    const a = new AbortController(), t = lan.t = { huy: () => a.abort() };
+    try { return await KHOA.giu(`vẽ phim “${v.tieu_de || 'Phim'}”`, () => { if (lan.t === t) lan.t = null; if (lan.huy || this.tatHan) throw new Error('Đã hủy'); return f(); }, { loai: 'phim', tinHieu: a.signal, khiCho: (ten) => Object.assign(v, { trang_thai: 'render', khung: 0, con_lai: undefined, buoc: cauCho(ten) }) }); } catch (e) { throw a.signal.aborted ? new Error('Đã hủy') : e; } finally { if (lan.t === t) lan.t = null; }
+  }
+  render(v, lan) { return this.giuMay(v, lan, () => this.renderThat(v, lan)); }
   /** Máy vẽ nhanh trước; không chạy được thì nói rõ lý do rồi dựng bằng Blender. Lỗi nằm trong cảnh thì để Claude sửa. */
-  async render(v, lan) {
+  async renderThat(v, lan) {
     const q = this.coHinh(v);
     for (const f of ['phim_sach.mp4', 'phim.srt', 'phan_canh_tho.json']) rmSync(this.d(v.id, f), { force: true }); // của lượt vẽ trước
     v.nhac_ve = undefined; v.nhac_am = undefined; v.am_dung = undefined; v.card = undefined; v.giay_dung = undefined;
@@ -520,7 +527,8 @@ export class HangDoi {
   }
 
   /** Vẽ mỗi cú máy một ảnh trước khi vẽ cả phim. */
-  async bangPhanCanh(v, lan) {
+  bangPhanCanh(v, lan) { return this.giuMay(v, lan, () => this.bangThat(v, lan)); }
+  async bangThat(v, lan) {
     Object.assign(v, { trang_thai: 'render', buoc: 'Đang dựng bảng phân cảnh', khung: undefined, tong: undefined, con_lai: undefined, nhac_ve: undefined }); this.luu(v);
     const canh = this.d(v.id, 'canh.py'), [rong, cao] = coHinh({ ...v, chat_luong: 'nhap', nhap_net: undefined });
     this.xoaAnhCu(v.id); rmSync(this.d(v.id, 'phan_canh_tho.json'), { force: true });

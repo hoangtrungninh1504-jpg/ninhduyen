@@ -24,6 +24,7 @@ import { batLoiLa, moNhatKy } from './nhat_ky.mjs';
 import { donKhungHuy, trongGB } from './o_dia.mjs';
 import { Cover, NANG_NHAT as NANG_NHAT_CV } from './cover.mjs';
 import { Card } from './card.mjs';
+import { KHOA } from './khoa_nang.mjs';
 import { KhoTaiNguyen, nganAmThanh, NANG_NHAT as NANG_NHAT_TN } from './kho_tai_nguyen.mjs';
 
 const CONG = 4173, SO_CONG = 20;
@@ -107,7 +108,7 @@ export function taoServer({ hang = new HangDoi(), xuong = new Xuong(), am = new 
         }
         if (url === '/api/thu-vien') return json({ ...await thuVien.tongQuan(), phien_ban: hang.phienThuVien(), viec: hang.danhSach((v) => v.trang_thai === 'xong') });
         if (url === '/api/ho-tro') { const t = tepHoTro({ hang, xuong, moiTruong: mt, cai: caiVao }); return gui(200, 'text/plain', t.than, { 'content-disposition': `attachment; filename="${t.ten}"` }); }
-        if (url === '/api/trang-thai') { if (!mt) kiem(); const nhe = /[?&]nhe=1\b/.test(req.url); return json({ viec: hang.danhSach(nhe ? (v) => v.trang_thai !== 'xong' : undefined), thu_vien: hang.phienThuVien(), trong_gb: trongGB(hang.goc), nhap_net: hang.nhapNet(), dang_ghep: Object.fromEntries(hang.tienGhep ?? []), moi_truong: mt, dang_kiem: !!mtDang || dangThu > 0, cai: caiVao, giong }); }
+        if (url === '/api/trang-thai') { if (!mt) kiem(); const nhe = /[?&]nhe=1\b/.test(req.url); return json({ viec: hang.danhSach(nhe ? (v) => v.trang_thai !== 'xong' : undefined), thu_vien: hang.phienThuVien(), trong_gb: trongGB(hang.goc), nhap_net: hang.nhapNet(), dang_ghep: Object.fromEntries(hang.tienGhep ?? []), cho_nang: KHOA.dsCho(), moi_truong: mt, dang_kiem: !!mtDang || dangThu > 0, cai: caiVao, giong }); }
         if ((m = /^\/api\/viec\/([a-z0-9]{6,40})\/(kich-ban|phim|tai|bia|tai-bia|phan-canh|dan-y|srt)$/.exec(url))) {
           if (m[2] === 'phan-canh') return json(hang.phanCanh(m[1]));
           const v = hang.lay(m[1]);

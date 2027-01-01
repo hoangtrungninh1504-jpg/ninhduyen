@@ -87,6 +87,9 @@ export async function taiKho() {
   [KHO, TN] = await Promise.all([api.kho(), api.khoTn()]); phat('kho');
 }
 
+/** Máy ít bộ nhớ làm từng việc nặng một: câu cho chỗ đang phải chờ. */
+export const cauCho = (ten) => `Đang chờ ${ten} xong. Máy này ít bộ nhớ nên app làm từng việc nặng một.`;
+
 /* ── Máy đã đủ chưa ── */
 export const conThieu = () => (TT.moi_truong?.muc ?? []).filter((m) => !m.tot && m.ma !== 'may_ve');
 /** Ba bước cho người mở app lần đầu. */

@@ -5,6 +5,7 @@ import path from 'node:path';
 import { APP, MOI_TRUONG, envDung, pythonMoiTruong, thieuNhanh, timFfmpeg } from './moi_truong.mjs';
 import { chuanBiCanh } from './canh_nhanh.mjs';
 import { CHAT_LUONG, SaiYeuCau } from './kho.mjs';
+import { KHOA, cauCho } from './khoa_nang.mjs';
 import { ghiBen } from './ben_vung.mjs';
 import { hoi } from './tien_trinh.mjs';
 import { dsTrinhDuyet, tenTrinhDuyet, thuTrinhDuyet, veNhanh } from './ve_nhanh.mjs';
@@ -92,7 +93,7 @@ export class Card {
   batDau(kieu, buoc, viec) {
     if (this.viec) throw new SaiYeuCau('App đang thử card. Chờ xong đã.'); if (this.hang?.dang || this.hang?.dangChay?.()) throw new SaiYeuCau('App đang làm phim nên đo lúc này không đúng. Chờ phim xong đã.');
     const v = this.viec = { kieu, buoc, phan: null, dung: new AbortController() }; this.loi = null;
-    v.xong = viec(v).catch((e) => { if (!v.dung.signal.aborted) { this.loi = e instanceof SaiYeuCau ? e.message : `Chưa làm được: ${String(e.message).slice(0, 300)}`; console.error('Mục card đồ họa:', e.message); } }).finally(() => { this.viec = null; });
+    v.xong = KHOA.giu('đo tốc độ card', () => viec(v), { loai: 'card', tinHieu: v.dung.signal, khiCho: (ten) => { v.buoc = cauCho(ten); } }).catch((e) => { if (!v.dung.signal.aborted) { this.loi = e instanceof SaiYeuCau ? e.message : `Chưa làm được: ${String(e.message).slice(0, 300)}`; console.error('Mục card đồ họa:', e.message); } }).finally(() => { this.viec = null; });
   }
   dungLai() { this.viec?.dung.abort(); return this.viec?.xong; }
   /** ma: 'tu_dong' | 'cpu' | mã card. Mở thử từng cách cho tới khi trình duyệt báo đúng card đó. */
