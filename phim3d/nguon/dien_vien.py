@@ -125,7 +125,9 @@ class DienVien(NhanVat):
         if ten.endswith('.dongtac.json'):      # động tác bắt từ video
             import dong_tac_ngoai as N
             if s.X.kieu != 'hai_chan' or 'tay_T' not in s.X.chi: raise ValueError(f'{s.ten} không có hai tay hai chân nên không theo được động tác của người')
-            d = N.doc(_tim_tep(ten)); d, giu = N.bo_co_goi(d) if 'vay_0_1' in s.X.ten else (d, False); ra = N.kenh(d, s.X); giu and canh_bao(f'{ten}: {s.ten} mặc váy nên quãng co gối sát ngực được giữ ở dáng trước đó cho váy khỏi tốc. Muốn đủ động tác thì cho mặc quần'); [canh_bao(f'{ten}: {c}') for c in d['ghi_chu']]; return ra
+            d = N.doc(_tim_tep(ten)); vi = N.ho_vay(d) if 'vay_0_1' in s.X.ten else None
+            if vi: raise ValueError(f'{ten}: động tác này {vi}, {s.ten} đang mặc váy nên váy sẽ mở ra trước máy. Bỏ tệp này, dùng động tác đứng hay ngồi ghế khác, hoặc cho {s.ten} mặc quần dài')
+            ra = N.kenh(d, s.X); [canh_bao(f'{ten}: {c}') for c in d['ghi_chu']]; return ra
         kho = s.p.__dict__.setdefault('_dt_kho', {}); k = (s.ma, ten)
         if k not in kho:
             import nhay_mua, dong_tac
