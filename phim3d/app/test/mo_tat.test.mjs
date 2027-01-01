@@ -44,7 +44,7 @@ test('app đang mở ở cổng khác vẫn nhận ra, dù cổng đầu vừa t
 });
 
 test('app chết ngang: lần mở sau dừng đúng tiến trình vẽ còn sót rồi làm tiếp được', async () => {
-  const cong = GOC_CONG + 530, a = mo('sot', cong); await cho(() => dangChay(a), 'mở'); const { id } = await hoi(cong, '/api/viec', YC), F = path.join(GOC, 'sot', 'mt', 'dang_ve.json'), khung = () => { try { return readdirSync(path.join(GOC, 'sot', 'du_an', id, 'phim')).length; } catch { return 0; } };
+  const dat = GOC_CONG + 530, a = mo('sot', dat); await cho(() => dangChay(a), 'mở'); let cong = dangChay(a); /* cổng đặt có thể đang bị tiến trình khác giữ */ const { id } = await hoi(cong, '/api/viec', YC), F = path.join(GOC, 'sot', 'mt', 'dang_ve.json'), khung = () => { try { return readdirSync(path.join(GOC, 'sot', 'du_an', id, 'phim')).length; } catch { return 0; } };
   await cho(() => khung() > 3, 'vẽ vài khung'); a.kill('SIGKILL'); await a.het;
   if (WIN) {   // Windows tự tắt tiến trình con trực tiếp của app; tiến trình sót là loại tách riêng, nên tự tạo một cái
     const c = spawn(process.execPath, [path.join(T, 've_gia.mjs'), path.join(APP, 'chay_canh.py'), 'xuat', path.join(GOC, 'sot', 'du_an', id, 'canh.py'), '32', '18', '1', '20'], { stdio: 'ignore', detached: true }); con.push(c);
@@ -55,7 +55,7 @@ test('app chết ngang: lần mở sau dừng đúng tiến trình vẽ còn só
   // Mồi: pid còn sống nhưng là phim khác, hoặc không phải chay_canh.py, thì không được đụng; pid lạ không được làm hỏng lần mở.
   const ngu = (...ts) => { const c = spawn(process.execPath, ['-e', 'setTimeout(() => {}, 60000)', ...ts], { stdio: 'ignore', detached: !WIN }); con.push(c); return c; }, m1 = ngu('chay_canh.py', 'xuat', path.join('du_an', '20260101000000ffffff', 'canh.py')), m3 = ngu('chay_canh.py', 'xuat', path.join(GOC, 'ban chep', 'du_an', id, 'canh.py')), m2 = ngu('khac.py', path.join('du_an', id, 'canh.py'));
   writeFileSync(F, JSON.stringify({ ds: [...ds, { pid: m1.pid, ma: id }, { pid: m2.pid, ma: id }, { pid: m3.pid, ma: id }, { pid: -1, ma: id }, { pid: 1, ma: id }, { pid: 0, ma: '.*' }, null] }));
-  const b = mo('sot', cong); await cho(() => dangChay(b), 'mở lại'); assert.ok(!song(ds[0].pid), 'đã dừng'); assert.ok(song(m1.pid) && song(m2.pid) && song(m3.pid), 'không dừng nhầm, kể cả bản app khác có cùng phim'); assert.deepEqual(JSON.parse(readFileSync(F, 'utf8')).ds, []);
+  const b = mo('sot', dat); await cho(() => dangChay(b), 'mở lại'); cong = dangChay(b); assert.ok(!song(ds[0].pid), 'đã dừng'); assert.ok(song(m1.pid) && song(m2.pid) && song(m3.pid), 'không dừng nhầm, kể cả bản app khác có cùng phim'); assert.deepEqual(JSON.parse(readFileSync(F, 'utf8')).ds, []);
   const v = (await hoi(cong, '/api/trang-thai')).viec[0]; assert.equal(v.trang_thai, 'gian_doan'); assert.match(readFileSync(path.join(GOC, 'sot', 'mt', 'nhat_ky', 'ntv.log'), 'utf8'), /tắt ngang/);
   await hoi(cong, `/api/viec/${id}/lam-lai`, {}); await cho(async () => (await hoi(cong, '/api/trang-thai')).viec[0].trang_thai === 'render', 'làm tiếp'); await hoi(cong, `/api/viec/${id}/huy`, {}); await cho(async () => (await hoi(cong, '/api/trang-thai')).viec[0].trang_thai === 'huy', 'hủy'); assert.deepEqual(JSON.parse(readFileSync(F, 'utf8')).ds, []);
   if (!WIN) { b.kill('SIGTERM'); await b.het; assert.equal(b.ma, 0); assert.ok(!existsSync(path.join(GOC, 'sot', 'mt', 'dang_mo.json'))); }
