@@ -47,6 +47,7 @@ Cập nhật 01/01/2027. Trạng thái: **Xong** (đã ở nhánh chính, đạt
 | Cover: làm thử rồi lấy cả video thì nhân vật không được đổi người đóng; đoạn thử cắt từ bản đã xem, khỏi gọi Claude lại | claude/ntv-cover-video | Xong, chờ kiểm trọn bộ | Bài kiểm: cùng vai, cùng người đóng, không thêm lượt Claude |
 | App chết đột ngột thì tiến trình Claude còn chạy tiếp | Chưa giao, phiên chính quyết | Chưa làm | Tắt ngang app thì không còn tiến trình Claude nào của app |
 | Cover: nghe đủ câu khi nhạc nền to | claude/ntv-cover-tieng | Xong; chưa thử phim thật | Số trước, sau ở COVER.md; chưa thử phim thật, chưa chạy Windows |
+| Cover: phim không lời hay rất ít lời, nghe không được bịa ra câu | claude/ntv-cover-tieng | Chờ ghép | Bài không lời 0 câu, 72 bài người thật không đổi; phiên phim dài thử trên tieng.wav đã sai; chưa chạy Windows |
 | Claude viết cảnh nhanh hơn: xem thử ít lần hơn | claude/ntv-thu-app-that | Xong; chưa đo lại bằng Claude thật sau khi gộp | So 2 phim mỗi bên, chất lượng không giảm |
 | Dựng cảnh bằng Python nhanh hơn | agent trong phiên chính | Xong (981ccef, kho_tinh đạt) | Đầu ra giống hệt trước khi sửa |
 | Đóng gói đủ bản nặng, bản nhẹ, mã nguồn | nhánh chính | Xong, lượt 53111451292 (18ec1ba) ra đủ ba gói, đã gửi; lượt trước 53094743332 (68d4e7d) | Lượt kiểm ra đủ ba gói |

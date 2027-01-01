@@ -161,6 +161,18 @@ print(json.dumps([' '.join(w for w, _ in c._tron_viet(a, b.split())) for a, b in
   assert.deepEqual(JSON.parse(r.stdout || 'null'), ['Chào anh, hôm nay trời đẹp quá! Mình cùng ra bờ sông chơi.', 'Quảng trường Thánh Peter năm 2024.', 'Đi thôi các bạn', 'Đi thôi.', '', 'Đuổi kịp thì tôi trả, bác Hổ ơi!'], r.stderr);
 });
 
+test('phim không lời: tiếng kêu bị đoán thành chữ thì bỏ, khúc không phải tiếng người thì khỏi nghe; lời thật giữ nguyên', can, () => {
+  const ma = `import sys, json, types, numpy as np; sys.path.insert(0, ${JSON.stringify(path.dirname(T))}); import cover_ai as c
+print(json.dumps([c._gon_chu(x) for x in ('*Dogogogogogogogo', 'Mmmmmmmmmm', 'Ha ha ha ha ha!', 'hihihihihi vui quá', 'Nooooo!', 'Đi nào *nhạc* thôi')]))
+so = types.ModuleType('sherpa_onnx'); sys.modules['sherpa_onnx'] = so; W = types.SimpleNamespace
+so.VadModelConfig = lambda: W(silero_vad=W()); so.OfflineRecognizer = W(from_whisper=lambda *a, **k: W(create_stream=lambda: W(set_option=lambda *a: 0, accept_waveform=lambda *a: 0, result=W(text='Whoa there', lang='en', segment_texts=[], segment_timestamps=[], segment_durations=[])), decode_stream=lambda s: 0))
+t = np.arange(16000*6)/16000; x = (.2*np.sin(2*np.pi*200*t)*((t % 2) < 1)).astype(np.float32); c.ghi_wav(sys.argv[1]+'/k.wav', x, 16000); c._do_giong = lambda so, cf, x: [(i*32000, x[i*32000:i*32000+16000]) for i in range(3)]
+for d in ([.9, .9, .9], [.004, .9, .003], [.01, .05, .01], None):
+    c._nghe_ra_nguoi = lambda goc, d=d: d and (lambda x, q=iter(d): next(q, .9)); c.nghe(sys.argv[1], sys.argv[1]+'/k.wav', sys.argv[1]+'/k.json'); print('@', len(json.load(open(sys.argv[1]+'/k.json'))['cau']))`;
+  const r = spawnSync(PY, ['-c', ma, GOC], { encoding: 'utf8', env: { ...process.env, PYTHONUTF8: '1' } }), d = (r.stdout ?? '').split('\n');
+  assert.deepEqual(JSON.parse(d[0] || 'null'), ['', '', 'Ha ha ha ha ha!', 'vui quá', 'Nooooo!', 'Đi nào thôi'], r.stderr); assert.deepEqual(d.filter((s) => s.startsWith('@ ')), ['@ 3', '@ 1', '@ 0', '@ 3'], r.stderr);
+});
+
 test('Claude sửa lời theo phụ đề: chỉ nhận câu có thật, bỏ câu viết dài thêm', () => {
   const loi = [{ tu: 0, den: 1, chu: 'Bác Quýt ơi' }, { tu: 1, den: 2, chu: 'Đi thôi' }], pt = V.docPhanTich({ tom_tat: 'Hổ đuổi theo sói qua phố.', cu: SL.cu.map((c) => ({ so: c.so, co: 'can', vai: [] })), sua_loi: [{ so: 1, chu: 'Bác Buýt ơi' }, { so: 2, chu: 'Một câu rất dài do Claude tự nghĩ ra thêm cho hay hơn' }, { so: 9, chu: 'x' }, null], vai: [{ ma: 'a', ten: 'Hổ' }, { ma: 'b', ten: 'Gió' }] }, { sl: SL, loi, kho: { nhan_vat: [{ ma: 'ho' }], boi_canh: [{ ma: 'rung' }] } });
   assert.deepEqual(pt.sua_loi, [{ i: 0, chu: 'Bác Buýt ơi' }]);
