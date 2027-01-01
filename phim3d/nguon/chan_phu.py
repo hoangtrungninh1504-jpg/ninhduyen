@@ -6,8 +6,11 @@ import numpy as np
 from xuong import A, LEN, chuan, khung, nhan, quanh, hai_doan, T_
 
 
-def nang_tay(K, r):
-    """Đổi kênh tay cho con thân thấp: tay buông thành càng giơ trước ngực, vẫn vẫy, nhảy theo cùng động tác."""
+def hop_dang(K, r):
+    """Đổi kênh tay, chân cho con thân thấp: tay buông thành càng giơ trước ngực, vẫn vẫy, nhảy theo cùng động tác."""
+    if r.get('chan_phu'):      # chân đã xoè rộng: thế đứng của người không được kéo chân vào giữa, kẻo vướng các chân khác
+        for t in 'TP': K['chan_'+t] = np.asarray(K['chan_'+t])*(.3, .3, 1.)
+        z = np.asarray(K['hong'])[:, 2]; K['hong'] = np.c_[np.asarray(K['hong'])[:, :2], np.where(z < 0, -.26*np.tanh(-z/.26), z)]      # ngồi, nhún sâu: bụng sát đất là vừa
     k = r.get('tay_nang')
     if not k: return
     for t in 'TP':

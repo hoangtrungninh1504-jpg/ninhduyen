@@ -65,8 +65,8 @@ class DongTac:
     """nhip: dài mấy nhịp. khoa: {nhịp: tư thế}. lap: lặp lại; guong: diễn xong thì diễn tiếp bản lật trái phải.
     kieu: 'muot' (mềm, mặc định), 'giat' (bật nhanh rồi khựng, kiểu robot, hip hop), 'deu' (đều tăm tắp), 'nay' (nảy theo nhịp).
     truot: bàn chân được lướt trên sàn (moonwalk). bpm: tốc độ hợp nhất khi không có nhạc. can: có tự giữ thăng bằng không."""
-    def __init__(s, ten, nhip, khoa, lap=True, guong_=False, kieu='muot', truot=False, bpm=120, can=True, ta='', nhom='', mem=1., **bo):
-        s.ten, s.lap, s.kieu, s.truot, s.bpm, s.can, s.ta, s.nhom, s.mem = ten, bool(lap), kieu, bool(truot), float(bpm), bool(can), ta, nhom, float(mem)
+    def __init__(s, ten, nhip, khoa, lap=True, guong_=False, kieu='muot', truot=False, bpm=120, can=True, ta='', nhom='', mem=1., di=None, **bo):
+        s.ten, s.lap, s.kieu, s.truot, s.bpm, s.can, s.ta, s.nhom, s.mem = ten, bool(lap), kieu, bool(truot), float(bpm), bool(can), ta, nhom, float(mem); s.di = di      # di: quãng dời (ngang, tới) mỗi vòng, theo bề dài chân
         if bo.get('guong') is not None: guong_ = bo.pop('guong')
         if bo: raise _loi(next(iter(bo)), ['nhip', 'khoa', 'lap', 'guong', 'kieu', 'truot', 'bpm', 'can', 'ta'], 'tuỳ chọn')
         if kieu not in ('muot', 'giat', 'deu', 'nay'): raise _loi(kieu, ['muot', 'giat', 'deu', 'nay'], 'kiểu nối')
