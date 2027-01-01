@@ -3,6 +3,7 @@ import { BANG_DV, laLoaiDV, MAU, nhacMau } from './mau_san.mjs';
 
 import { duongViec } from './ma_viec.mjs';
 import { monDongTac, nhacDongTac } from './dong_tac_kho.mjs';
+import { nhacDoSan } from './do_san.mjs';
 export const THU = {
   ho: { ten: 'Hổ Vằn Lửa', tinh: 'Gầm gừ, thích thể hiện' },
   soi: { ten: 'Sói Khói', tinh: 'Ranh mãnh, hay cười nham hiểm' },
@@ -269,7 +270,7 @@ const boDauDai = (s) => s.replace(/[^\u0000-\u007f]/g, (c) => { const x = c.norm
  *  Tên dài xét trước, để "Ghế đá" không kéo theo cả "Ghế". */
 export function tnNhacTen(s) {
   let ke = String(s).normalize('NFC'); const dauDu = goCoDau(tachTieng(ke)), dem = new Map(); for (const c of [...RIENG.values(), ...TN.values()]) { const k = boDau(tenGoi(c.ten)); dem.set(k, (dem.get(k) ?? 0) + 1); }
-  return [...TN.values()].filter((c) => !c.san).sort((a, b) => b.ten.length - a.ten.length).filter((c) => { // động tác có sẵn tên là từ thường (vẫy, ngồi): chỉ tính khi tự tay chọn
+  return [...TN.values()].filter((c) => !c.san).sort((a, b) => b.ten.length - a.ten.length).filter((c) => { // món có sẵn tên là từ thường (vẫy, ngồi): chỉ tính khi tự tay chọn
     const ten = tenGoi(c.ten), khongDau = boDauDai(ten) === ten, mot = !/\s/.test(ten), tat = !mot && !dauDu && dem.get(boDau(ten)) === 1, mau = new RegExp(`(?<![\\p{L}\\p{N}_])${mauTen(tat ? boDauDai(ten) : ten)}(?![\\p{L}\\p{N}_])`, 'giu'); let co = false;
     for (const { 0: m, index: i } of [...(khongDau || tat ? boDauDai(ke) : ke).matchAll(mau)]) {
       const that = ke.slice(i, i + m.length), truoc = ke.slice(0, i), ngoac = /["“'‘]$/.test(truoc), hoa = !/^\p{Ll}/u.test(that), khacDau = tenGoi(that).toLowerCase() !== ten.toLowerCase();
@@ -383,7 +384,7 @@ function nhacTn(v) {
   const so = (x) => String(x).replace('.', ','), bat = (x) => (x.chon ? '. Người dùng tự tay chọn, bắt buộc phải thấy rõ trong phim' : ''), tat = Object.values(v.tai_nguyen ?? {}), dt = nhacDongTac(tat.filter((x) => x.nhom === 'dong_tac')), ds = tat.filter((x) => x.nhom !== 'dong_tac'); if (!ds.length) return dt;
   const vat = ds.filter((x) => x.nhom === 'do_vat'), anh = ds.filter((x) => x.nhom === 'hinh_anh');
   return `
-Đồ vật và hình ảnh trong kho của người dùng. Món không ghi bắt buộc mà chỉ trùng một từ thường thì bỏ qua:
+Đồ vật và hình ảnh người dùng chọn hoặc nhắc tên. Món không ghi bắt buộc mà chỉ trùng một từ thường thì bỏ qua:
 ${vat.map((x) => `- Đồ vật "${x.ten}": mã '${x.ma}', ngang ${so(x.kich[0])} m, dài ${so(x.kich[1])} m, cao ${so(x.kich[2])} m${bat(x)}`).concat(anh.map((x) => `- Hình ảnh "${x.ten}": mã '${x.ma}', ${x.rong}x${x.cao} điểm, rộng gấp ${so(+(x.rong / x.cao).toFixed(2))} lần cao${bat(x)}`)).join('\n')}
 ${vat.length ? `Đặt đồ vật: p.do_vat('${vat[0].ma}', s, ngang, cao=0, co=1, xoay=0, theo=None). s là quãng đường, ngang là mét lệch khỏi tim đường, cao là mét trên mặt đất, co nhân thêm vào cỡ trên (để 1 là đúng cỡ người dùng muốn), xoay tính bằng độ. ngang dương là bên trái, âm là bên phải. xoay=0 thì mặt trước của món quay theo chiều xe chạy, nên máy quay đặt phía sau nhìn tới chỉ thấy lưng: món có mặt đẹp (cửa nhà, quầy hàng, bảng chữ) thì đặt xoay=180 để mặt trước quay về máy đó, hoặc quay vào đường bằng xoay=-90 khi đứng bên trái, xoay=90 khi đứng bên phải. Bên đường thì |ngang| từ 5 cộng nửa bề ngang của nó trở lên; trên đường thì chọn làn không có xe chạy qua. theo=nhân vật thì món gắn vào xe đó và s, ngang, cao là mét lệch so với xe (s dương là phía trước). Gọi nhiều lần được để đặt nhiều cái.
 ` : ''}${anh.length ? `Dựng ảnh: p.tam_anh('${anh[0].ma}', s, ngang, rong). rong là bề ngang tấm ảnh tính bằng mét, chiều cao tự theo ảnh và không quá 14 m. Biển bên đường: rong 3 đến 7, |ngang| từ 5 cộng nửa rong trở lên. Băng rôn vắt qua đường: ngang=0, app tự treo cao cho xe chui qua.
@@ -461,7 +462,7 @@ Hiệu ứng: người dùng chọn mức "${(HIEU_UNG[v.hieu_ung] ?? HIEU_UNG.v
 Lời thoại: ${thoai.length ? `giữ nguyên từng chữ\n${thoai.join('\n')}${canNoi > v.dai - .5 ? `\nLời thoại này cần khoảng ${Math.ceil(canNoi)} giây mà cảnh chỉ dài ${v.dai} giây. Làm lần lượt tới khi vừa: câu đầu nói ngay trong nửa giây đầu, các câu nối sát nhau; tăng toc của noi() tới 5.5; vẫn thừa thì bỏ trọn câu ít cần nhất cho câu chuyện, không cắt giữa câu, rồi nói rõ trong câu trả lời đã bỏ câu nào và cần bao nhiêu giây để đủ` : ''}` : 'người dùng không nhập riêng, theo câu chuyện bên dưới'}${mon.length ? `
 Món người dùng tự tạo hoặc đã chọn, hợp lệ dù không có trong tài liệu. Món chưa được nêu ở mục Bối cảnh, Nhân vật thì chỉ dùng khi cảnh hiện tại đã có nó hoặc người dùng thật sự nói tới nó, không phải trùng một từ thường:\n${mon.join('\n')}` : ''}
 ${nhacMau({ boi_canh: sua || v.boi_canh === 'tu_chon', nhan_vat: sua || !nv.length, an: AN })}${nhacAm(v)}
-${nhacTn(v)}${v.phan_dai ?? ''}
+${nhacTn(v)}${nhacDoSan(AN, [v.prompt, v.yeu_cau].filter(Boolean).join('\n'))}${v.phan_dai ?? ''}
 CÂU CHUYỆN NGƯỜI DÙNG VIẾT
 <cau_chuyen>
 ${v.prompt}
