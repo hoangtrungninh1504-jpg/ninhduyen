@@ -18,5 +18,5 @@ if (co('DOI') || co('DOI_NGAY')) { writeFileSync(canh, than('bản chỉnh')); x
 if (co('LAU')) await new Promise((r) => setTimeout(r, 30000));
 if (co('CANH_HU')) { for (let i = 0; i < 400 && !existsSync(path.join(d, 'ban_dau.mp4')); i++) await new Promise((r) => setTimeout(r, 50)); writeFileSync(canh, `# LOI ${Math.random()}\n`); }
 if (co('GIU')) await new Promise((r) => setTimeout(r, 900));
-if (co('HONG')) { await new Promise((r) => setTimeout(r, 900)); ra({ type: 'result', subtype: 'success', is_error: true, result: "You've hit your usage limit" }); process.exit(1); }
+if (co('HONG')) { for (let i = 0; i < 400 && !existsSync(path.join(d, 'ban_dau.mp4')); i++) await new Promise((r) => setTimeout(r, 50)); await new Promise((r) => setTimeout(r, 300)); ra({ type: 'result', subtype: 'success', is_error: true, result: "You've hit your usage limit" }); process.exit(1); }
 ra({ type: 'result', subtype: 'success', is_error: false, result: 'Hổ chạy qua phố.', session_id: '11111111-2222-4333-8444-555555555555' });

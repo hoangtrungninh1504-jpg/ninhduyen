@@ -12,15 +12,15 @@ Máy người dùng: Windows, Ryzen 7 H 255, Radeon 780M, 31 GB RAM. Bản cũ: 
 - Việc 1: giọng con vật đúng loài (`nguon/kho_nv.py`, `giong_noi.py`, bài `kiem_giong_con_vat.py`), gộp pháo hoa, trang Làm phim, Kho, Cover.
 - Việc 2, tốc độ: đã gộp vào `claude/ntv-ghep` (8e3389f), đạt trên Linux. Claude giả: phim 15 giây xem được sau 159 đến 199 giây (trước 306 đến 392); phim 120 giây còn khoảng 95 giây (trước 197).
 
+- Việc 3, lỗi xe: đã gộp. Người lên xe giữ nguyên cỡ và cúi vào, rô bốt nhào lộn không chìm đầu, cửa xe không quét qua người. Đã xem ảnh trước và sau.
+
 ## Đang dở
-- Việc 2 trên Windows: lượt lặp bài mới 53175551010.
-- Việc 3, lỗi xe: agent làm ở nhánh tại máy `viec-3`, chưa đẩy. Người lớn teo khi lên xe, rô bốt chìm đầu, cửa xe quét qua người: đã có bản sửa, đang chạy đủ bộ kiểm.
+- Gói kế gồm Việc 2 và Việc 3: kiểm ở máy, rồi một lượt `ntv-windows.yml` đầy đủ trên `claude/ntv-ghep`.
+- Giao diện trang Làm phim hai cột, bảng "Phim này sẽ có" luôn hiện bên phải: đã gửi bản xem thử, CHỜ người dùng duyệt mới sửa vào app (`app/web/js/lam_phim.js`).
 
 ## Bước tiếp theo
-1. Việc 3 xong: xem ảnh trước và sau. Xét commit 2465c58 (bài kiểm bỏ phần đuôi bật lúc nhào lộn): giữ hay trả lại.
-2. Gộp `viec-3`, thêm bài kiểm mới của nó vào `ntv-windows.yml` ở cả Windows và Ubuntu.
-3. Chạy bài liên quan, `thu_may.mjs`, `dong_goi.py`, rồi bấm một lượt `ntv-windows.yml` đầy đủ.
-4. Đạt thì gửi đủ ba gói, cập nhật tệp này, dừng hỏi người dùng.
+1. Lượt Windows đạt thì tải ba gói, soi, gửi người dùng, cập nhật tệp này.
+2. Người dùng duyệt giao diện thì làm vào app, ra gói sau.
 
 ## Quyết định đã chốt
 - Phim dài viết cùng lúc: mặc định 3 chương, chọn 1 tới 5, ít RAM tự giảm, hết lượt Claude thì giữ chương đã xong.
@@ -40,7 +40,12 @@ Máy người dùng: Windows, Ryzen 7 H 255, Radeon 780M, 31 GB RAM. Bản cũ: 
 - Viết 3 chương có thể mở tới 6 trình duyệt ngắn hạn: để ý máy 14 đến 16 GB.
 - Chưa gộp: cầm, tung, trao đồ (`ntv-con-vat`), nằm tựa nhau (`ntv-dong-tac`), `ntv-cam-xuc`, `ntv-cover-*`, 12 chuyện thử (`ntv-thu-24`).
 
+- Claude hỏng lúc bản xem trước chưa vẽ xong thì bỏ luôn bản đó, phim báo lỗi; có thể vẽ nốt để cứu phim.
+- Xe: người lớn sau Lam Lam cúi rất thấp; Hươu Cao Ráo lòi sừng 4 cm; đổi cỡ nhân vật thì lệch ghế 4 đến 7 cm; app nhắc nhầm trà sữa, dưa hấu chìm đất lúc nhào lộn; đuôi ba con vung gắt lúc nhào lộn.
+
 ## Lỗi cần tránh
+- Windows dùng lại số tiến trình rất nhanh: bài kiểm phải xem dòng lệnh trước khi tắt, kẻo tắt nhầm bài khác.
+- Claude giả phải chờ sự kiện, không chờ số giây cố định.
 - Không mở nhiều phiên cùng sửa một tệp; xong phần nào gộp ngay phần đó.
 - Không đẩy khi chưa chạy `thu_may.mjs kho`: lượt đầu Việc 1 trượt vì vậy.
 - Bài kiểm trên Windows: tách dòng bằng `/\r?\n/`; không xóa thư mục đang đứng trong đó.
