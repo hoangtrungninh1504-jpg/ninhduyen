@@ -357,11 +357,12 @@ class DienVien(NhanVat):
         return v+s._dang_doi(t, 1, q)
 
     def _dung_san(s):
-        if s._kq is None: s._kq = s._giai(round((s.p.giay+s.p._dau_duoi/F_)*F_)+3)
+        n = round((s.p.giay+s.p._dau_duoi/F_)*F_)+3
+        if s._kq is None or len(s._kq['T']) != n: s._kq = s._giai(n)
         return s._kq
     def _vi_tri(s, t):
         k = s._noi_cho(); i = min(max(t*F_+1, 0), len(k[0])-1); a = int(i); b = min(a+1, len(k[0])-1); u = i-a; P = k[0] if not s.chuyen_xe else k[0]+s._ha; return Vector(P[a]*(1-u)+P[b]*u), float(k[1][a]*(1-u)+k[1][b]*u), 0., s._s(t)
-    def _khoa_cho(s): return (len(s.di_), len(s.quay_), len(s.ke), len(s.lui), str([(d['t'], d['s'], d['ngang'], d['kieu'], d['toc'], d['den']) for d in s.di_]), LX.khoa(s), tuple((id(l), l.t0, l.t1, l.bpm, l.to) for l in s.lenh) if any(_do_doi(s.X, l) is not None for l in s.lenh) else 0, s.p.giay, [(m.s0, m.lan) for m in s.p.nv] if s.ke else 0)
+    def _khoa_cho(s): return (len(s.di_), len(s.quay_), len(s.ke), len(s.lui), str([(d['t'], d['s'], d['ngang'], d['kieu'], d['toc'], d['den']) for d in s.di_]), LX.khoa(s), tuple((id(l), l.t0, l.t1, l.bpm, l.to) for l in s.lenh) if any(_do_doi(s.X, l) is not None for l in s.lenh) else 0, s.p.giay, s.p._dau_duoi, [(m.s0, m.lan) for m in s.p.nv] if s.ke else 0)      # _dau_duoi: khung hòa với đoạn sau, viết xong đoạn mới biết
     def _noi_cho(s):
         khoa = s._khoa_cho()
         if getattr(s, '_cho', (None,))[0] != khoa: s._cho = khoa, s._cho_dung((np.arange(round((s.p.giay+s.p._dau_duoi/F_)*F_)+3)-1)/F_)
@@ -727,7 +728,7 @@ def _vai(x): return float(x.X.do['vai_x'])+.10      # nửa bề ngang người 
 def _hop_dat(m):
     """Khung bao con vật, xe trong hệ của nó: (góc thấp, góc cao)."""
     if getattr(m, 'la_nguoi', False): return m._V.min(0), m._V.max(0)
-    I = np.linalg.inv(np.array(m.xe.matrix_world)); B = [np.array([c[:] for c in o.bound_box])@(I@np.array(o.matrix_world))[:3, :3].T+(I@np.array(o.matrix_world))[:3, 3] for o in m.xe.children_recursive if o.type == 'MESH' and not o.hide_render]
+    I = np.linalg.inv(np.array(m.xe.matrix_world)); B = [np.array([c[:] for c in o.bound_box])@(I @ np.array(o.matrix_world))[:3, :3].T+(I @ np.array(o.matrix_world))[:3, 3] for o in m.xe.children_recursive if o.type == 'MESH' and not o.hide_render]
     return (np.concatenate(B).min(0), np.concatenate(B).max(0)) if B else None
 def _than(x):
     import tuong_tac as TT
