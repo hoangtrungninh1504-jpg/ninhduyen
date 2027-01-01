@@ -741,9 +741,9 @@ class Ghep {
   }
   /** Hình của đoạn d còn cần sau khi đã đổi đoạn: chép về bộ nhớ máy. Quá nhiều (4K) thì chép cỡ nhỏ hơn một chút. */
   async chep(d, tu, den) {
-    const p = this.p, can = []; for (let i = tu; i < den; i++) { const a = p.hinh[i][2]?.a; if (a && a[0] === d && p.hinh[i][0] !== d) can.push(a[1]); }
+    const p = this.p, can = []; let du = 0; for (let i = tu; i < den; i++) { const a = p.hinh[i][2]?.a; if (a && a[0] === d && p.hinh[i][0] !== d) { du++; if (!this.chi || this.chi.has(i)) can.push(a[1]); } }      // chi: trang này chỉ vẽ một số khung (vẽ xen kẽ cùng trang khác), cỡ chép vẫn tính theo cả chỗ hòa để hình giống nhau
     if (!can.length) return;
-    const k = Math.min(1, Math.sqrt(6e8 / (can.length * p.rong * p.cao * 4))), w = Math.max(2, Math.round(p.rong * k)), h = Math.max(2, Math.round(p.cao * k)), b = this.buf(w, h), dem = [];
+    const k = Math.min(1, Math.sqrt(6e8 / (du * p.rong * p.cao * 4))), w = Math.max(2, Math.round(p.rong * k)), h = Math.max(2, Math.round(p.cao * k)), b = this.buf(w, h), dem = [];
     for (const f of can) { ve(f); gl.bindFramebuffer(gl.READ_FRAMEBUFFER, S.fRa); gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, b.f); gl.blitFramebuffer(0, 0, p.rong, p.cao, 0, 0, w, h, gl.COLOR_BUFFER_BIT, k < 1 ? gl.LINEAR : gl.NEAREST);
       const o = new Uint8Array(w * h * 4); gl.bindFramebuffer(gl.FRAMEBUFFER, b.f); gl.pixelStorei(gl.PACK_ALIGNMENT, 4); gl.readPixels(0, 0, w, h, gl.RGBA, gl.UNSIGNED_BYTE, o); dem.push([f, { o, w, h }]); await this.nhip(); }
     for (const [f, o] of dem) this.cat.set(`${d}/${f}`, o);
@@ -777,7 +777,7 @@ function thuHieu(e, w, h, moi, cu) {
 }
 async function xuat(viec, tu = 0, den = null, ds = null, coPhim = false) {   // ds: chỉ vẽ những khung trong danh sách, cho bảng phân cảnh
   const H = { 'x-viec': viec }, gui = async (d, body, h = {}) => { const r = await fetch(d, { method: 'POST', body, headers: { ...H, ...h } }); if (!r.ok) throw new Loi(`Máy chủ từ chối ${d} (${r.status})`); await r.arrayBuffer(); };
-  let G = null, s; if (coPhim) { const r = await fetch('/phim.json', { headers: H, cache: 'no-store' }); if (!r.ok) throw new Loi(`Không tải được phim.json (${r.status})`); const p = await r.json(); G = new Ghep(p, H); s = { w: p.rong, h: p.cao, N: p.hinh.length }; } else { await nap('/', H); s = S; }
+  let G = null, s; if (coPhim) { const r = await fetch('/phim.json', { headers: H, cache: 'no-store' }); if (!r.ok) throw new Loi(`Không tải được phim.json (${r.status})`); const p = await r.json(); G = new Ghep(p, H); s = { w: p.rong, h: p.cao, N: p.hinh.length }; if (ds) G.chi = new Set(ds); } else { await nap('/', H); s = S; }
   const co = s.w * s.h * 4, IT = q_('it') === '1', SO = IT ? 2 : 4, GUI = IT ? 1 : 3; den = Math.min(den ?? s.N, s.N); const ro = [], cho = [], dangGui = new Set(); let hong = null, daGui = 0; const DON = q_('don') === '0' ? Infinity : q_('don') === '1' ? 0 : 128e6, t0 = performance.now(); let tDoc = 0, tCho = 0;
   for (let k = 0; k < SO; k++) { const b = gl.createBuffer(); gl.bindBuffer(gl.PIXEL_PACK_BUFFER, b); gl.bufferData(gl.PIXEL_PACK_BUFFER, co, gl.STREAM_READ); ro.push(b); } gl.bindBuffer(gl.PIXEL_PACK_BUFFER, null); const dem = new Uint8Array(co);
   const lay = async () => { const { b, f, i } = cho.shift(); const a = performance.now();
@@ -785,7 +785,7 @@ async function xuat(viec, tu = 0, den = null, ds = null, coPhim = false) {   // 
     tCho += performance.now() - a; gl.deleteSync(f); while (dangGui.size >= GUI) await Promise.race(dangGui); if (hong) throw hong;
     const c = performance.now(); gl.bindBuffer(gl.PIXEL_PACK_BUFFER, b); gl.getBufferSubData(gl.PIXEL_PACK_BUFFER, 0, dem); gl.bindBuffer(gl.PIXEL_PACK_BUFFER, null); if (gl.isContextLost()) throw MAT_NGU || new Loi(LOI_MAT); ro.push(b); const p = gui('/khung/' + i, dem, { 'x-lat': '1', 'content-type': 'application/octet-stream' }).catch(e => { hong ??= e; }).finally(() => dangGui.delete(p)); dangGui.add(p); tDoc += performance.now() - c;
     if ((daGui += co) > DON) { daGui = 0; window.gc?.(); } };      // mỗi lần fetch chép riêng cả khung; phim nhiều đoạn thì trình duyệt để dồn mãi không dọn, 4K là 33 MB một khung
-  for (let j = 0, i; (i = ds ? ds[j] : tu + j) < den; j++) { if (!ro.length) await lay(); let f = s.fRa; if (G) f = await G.khung(i, ds ? i : tu, ds ? i + 1 : den); else ve(i); const b = ro.shift(); gl.bindFramebuffer(gl.FRAMEBUFFER, f); gl.bindBuffer(gl.PIXEL_PACK_BUFFER, b); gl.pixelStorei(gl.PACK_ALIGNMENT, 4); gl.readPixels(0, 0, s.w, s.h, gl.RGBA, gl.UNSIGNED_BYTE, 0); gl.bindBuffer(gl.PIXEL_PACK_BUFFER, null); cho.push({ b, i, f: gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0) }); gl.flush();
+  for (let j = 0, i; (i = ds ? ds[j] : tu + j) < den; j++) { if (!ro.length) await lay(); let f = s.fRa; if (G) f = await G.khung(i, ds ? i : tu, ds ? ds.at(-1) + 1 : den); else ve(i); const b = ro.shift(); gl.bindFramebuffer(gl.FRAMEBUFFER, f); gl.bindBuffer(gl.PIXEL_PACK_BUFFER, b); gl.pixelStorei(gl.PACK_ALIGNMENT, 4); gl.readPixels(0, 0, s.w, s.h, gl.RGBA, gl.UNSIGNED_BYTE, 0); gl.bindBuffer(gl.PIXEL_PACK_BUFFER, null); cho.push({ b, i, f: gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0) }); gl.flush();
     if (q_('trong')) try { const a = await tachNen(i); if (a) await gui('/trong', a); } catch (e) { console.warn('Không tách được nền:', e); } }
   while (cho.length) await lay(); await Promise.all(dangGui); if (hong) throw hong; const n = ds ? ds.length : Math.max(1, den - tu); Object.assign(tk, { tongMs: Math.round(performance.now() - t0), msMoiKhung: +((performance.now() - t0) / n).toFixed(1), choCard: +(tCho / n).toFixed(1), docMs: +(tDoc / n).toFixed(1) });
   await gui('/xong', JSON.stringify(thong_tin()), { 'content-type': 'application/json' });

@@ -6,6 +6,7 @@ if (kieu === 'chet') { console.error('thiếu thư viện'); process.exit(7); }
 setInterval(() => {}, 1000);
 if (kieu === 'im') await new Promise(() => {});
 const goi = (d, than, them = {}) => fetch(new URL(d, url), { method: than === undefined ? 'GET' : 'POST', body: than, headers: { 'x-viec': ma, ...them } });
+const danhDau = () => { try { writeFileSync(process.env.NTV_GIA_CO, '', { flag: 'wx' }); return true; } catch { return false; } }; // nhiều trình duyệt cùng chạy: chỉ một cái được hỏng
 const json = (d, x) => goi(d, JSON.stringify(x), { 'content-type': 'application/json' });
 const trang = await (await fetch(url)).text();
 if (!trang.includes('_giup.js')) await json('/loi', { loi: 'thiếu mã giúp' });
@@ -21,7 +22,13 @@ if (kieu === 'nhip') for (let i = 0; i < 12; i++) { await goi('/nhip', ''); awai
 if (c?.khung) {
   await (await goi('/canh.bin')).arrayBuffer();
   const khung = (i) => { const b = Buffer.alloc(c.rong * c.cao * 4, 255); for (let y = 0; y < c.cao; y++) for (let x = 0; x < c.rong; x++) { const o = (y * c.rong + x) * 4, duoi = y < c.cao / 2; b[o] = Math.round(((i) * 255) / 48); b[o + 1] = duoi ? 0 : 200; b[o + 2] = duoi ? 200 : 0; } return b; };
-  const ds = url.searchParams.get('ds')?.split(',').map(Number); if (ds) for (const k of ds) await goi(`/khung/${k}`, khung(k), { 'x-lat': '1' }); // bảng phân cảnh: chỉ vài khung
+  const ds = url.searchParams.get('ds')?.split(',').map(Number); if (ds) for (const [n, k] of ds.entries()) {
+    if (kieu === 'dung' && n >= 4) await new Promise(() => {});
+    if (kieu === 'sap' && n === 3 && danhDau()) { goi(`/khung/${k}`, new ReadableStream({ start(c) { c.enqueue(new Uint8Array(100)); } }), {}).catch(() => {}); setTimeout(() => process.exit(9), 50); await new Promise(() => {}); }
+    if (kieu === 'sap_mai' && n === 3) process.exit(9);
+    if (kieu === 'cham') await new Promise((r) => setTimeout(r, 100));
+    await goi(`/khung/${k}`, khung(k), { 'x-lat': '1' });
+  } // bảng phân cảnh: chỉ vài khung
   // Gửi lệch thứ tự từng cặp như ba khung gửi cùng lúc.
   const tu = +(url.searchParams.get('tu') ?? 0), den = +(url.searchParams.get('den') ?? c.khung);
   for (let i = ds ? den : tu; i < den; i += 2) {

@@ -68,6 +68,19 @@ test('card bị ngắt hoặc trình duyệt sập giữa phim: mở lại một
   }
 });
 
+test('vẽ bằng bộ xử lý: nhiều trình duyệt vẽ xen kẽ ra đúng từng byte như một cái; một cái sập thì chỉ nó vẽ lại khung của nó; hủy thì tắt hết', can, async () => {
+  const f = (t) => path.join(GOC, t), mo = (tu) => nhatKy().slice(tu), ds = (x) => new URL(x.ts.at(-1)).searchParams.get('ds')?.split(',').map(Number); let truoc = nhatKy().length;
+  await ve({ tepRa: f('mot.mp4') }); assert.equal(nhatKy().length, truoc + 1, 'card thật thì vẫn một trình duyệt'); const mot = readFileSync(f('mot.mp4')); truoc++;
+  const n = [], r = await ve({ tepRa: f('bon.mp4'), soMay: 4, baoKhung: (x) => n.push(x) }); assert.equal(r.soDo.so_trinh_duyet, 4); assert.ok(readFileSync(f('bon.mp4')).equals(mot)); assert.deepEqual(n, Array.from({ length: 48 }, (_, i) => i + 1));
+  assert.deepEqual(mo(truoc).map(ds).sort((a, b) => a[0] - b[0]).map((x) => [x.length, ...x.slice(0, 2)]), [0, 1, 2, 3].map((k) => [12, k, k + 4])); await Promise.all(mo(truoc).map((x) => cho(() => !song(x.pid), 'tắt đủ bốn cái')));
+  truoc = nhatKy().length; process.env.NTV_GIA_CO = f('co_nhieu'); await gia('sap', () => ve({ tepRa: f('sap.mp4'), soMay: 4 })); assert.ok(readFileSync(f('sap.mp4')).equals(mot), 'sập giữa khung mà phim vẫn đúng từng byte');
+  const lai = mo(truoc); assert.equal(lai.length, 5, 'chỉ mở lại một cái'); assert.equal(ds(lai[4]).length, 9, 'ba khung đã xong không vẽ lại'); assert.equal(new Set(ds(lai[4]).map((k) => k % 4)).size, 1);
+  truoc = nhatKy().length; await gia('sap_mai', () => ve({ tepRa: f('mai.mp4'), soMay: 4 })); assert.ok(readFileSync(f('mai.mp4')).equals(mot), 'sập mãi thì vẽ lại bằng một trình duyệt'); assert.equal(ds(mo(truoc).at(-1)), undefined); await Promise.all(mo(truoc).map((x) => cho(() => !song(x.pid), 'sập mãi cũng không sót cái nào')));
+  truoc = nhatKy().length; const h = new AbortController(); setTimeout(() => h.abort(), 700); await assert.rejects(gia('cham', () => ve({ tepRa: f('huy.mp4'), soMay: 4, tinHieu: h.signal })), /Đã hủy/); await Promise.all(mo(truoc).map((x) => cho(() => !song(x.pid), 'hủy thì tắt hết'))); assert.ok(!existsSync(f('huy_tam.mp4')));
+  await ve({ tepRa: f('a_%02d.png'), anhTai: [1, 5, 9, 20, 30, 40, 47] }); await ve({ tepRa: f('b_%02d.png'), anhTai: [1, 5, 9, 20, 30, 40, 47], soMay: 3 }); for (let i = 1; i < 8; i++) assert.ok(readFileSync(f(`a_0${i}.png`)).equals(readFileSync(f(`b_0${i}.png`))), `ảnh ${i}`);
+  assert.deepEqual([[4, 12], [16, 12], [4, 4], [4, 2], [4, .5], [1, 12]].map(([nhan, trong]) => V.soTrinhDuyetCpu({ nhan, trong, moi: 1 })), [4, 6, 2, 1, 1, 1], 'máy 8 GB đang trống 4 GB chỉ mở hai cái');
+});
+
 test('độ dài lẻ: đủ khung, tiếng không làm phim dài hay ngắn đi', can, async () => {
   const wav = path.join(GOC, 'dai.wav'), d = path.join(GOC, 'le'); mkdirSync(d); await hoi('ffmpeg', ['-y', '-loglevel', 'error', '-f', 'lavfi', '-i', 'sine=r=44100:d=9', wav]); writeFileSync(path.join(d, 'canh.bin'), Buffer.alloc(64));
   for (const tong of [1, 7, 61, 175]) {
