@@ -59,9 +59,13 @@ void main(){ gl_Position=vec4(2.,2.,2.,1.); int K=int(a5.y); float u=(K==4?uGioT
   float s=mix(a2.z,a2.w,1.-(1.-k)*(1.-k)),mo=a3.w,g=a4.w+a5.x*u; int neo=int(a5.w); vec4 N=uNeo[neo]; if(neo>0){ float co=cos(N.w),si=sin(N.w); if(K==${4}) P+=N.xyz; else { P=N.xyz+vec3(P.x*co-P.y*si,P.x*si+P.y*co,P.z); W=vec3(W.x*co-W.y*si,W.x*si+W.y*co,W.z); } }
   bool nam=P.z<a6.x+s*.35&&K!=3&&K!=6; if(nam){ P.z=a6.x+(K==1?.02:s*.35); if(K==1) g=a4.w+a5.x*.6; }
   if(K==7){ vec3 H=vec3(20.,20.,11.),O=uMat-uB*8.; O.z+=1.5; P=a0.xyz*H+V*u+vec3(sin(u*1.3+a6.y*40.),cos(u*1.1+a6.y*60.),0.)*.35; P=O+mod(P-O+H*.5,H)-H*.5; vec3 q=abs(P-O)/(H*.5); mo*=smoothstep(1.,.8,max(q.x,max(q.y,q.z)))*min(1.,u*3.)*min(1.,(a1.w-u)*3.); s=a2.w; if(P.z<a6.x) return; float g_=-dot(P-uMat,uB); mo*=smoothstep(2.2,4.5,g_); s=min(s,g_*min(uCh.y,uCh.x*.5625)*.045); if(a6.z<0.) mo*=.12+.88*pow(.5+.5*sin(u*(1.4+2.2*a6.y)+a6.y*60.),1.6); }
+  if(K==8){ vec3 H=vec3(18.,18.,12.),O=uMat-uB*7.; O.z+=1.; P=a0.xyz*H+V*u; P=O+mod(P-O+H*.5,H)-H*.5; vec3 q=abs(P-O)/(H*.5); float g_=-dot(P-uMat,uB); mo*=smoothstep(1.,.85,max(q.x,q.y))*min(1.,u*1.5)*min(1.,(a1.w-u)*1.5)*smoothstep(1.4,3.6,g_); }     // sát ống kính thì bỏ, khỏi che mặt nhân vật
+  if(K==9){ float c=u/.55+a6.y*7.,n=floor(c); k=fract(c); vec2 b=fract(sin(vec2(n*12.9+a6.y*78.2,n*39.3+a6.y*11.1))*43758.5); P.xy=a0.xy+(b-.5)*1.4; P.z=a0.z; mo*=(1.-k)*min(1.,u*1.5)*min(1.,(a1.w-u)*1.5); vX.x=k; vK.x=9; }
   vec3 L=P-uMat; float z=-dot(L,uB); if(z<.35&&K!=4) return; vec3 X=uR,Y=uT; vec2 q=vQ;
   if(K==0||K==5) mo*=smoothstep(.6,2.6,z);
-  if(K==3||K==6){ X=vec3(V.xy,0.); if(K==3){ X=normalize(X)*length(V.xy)*.5; Y=normalize(vec3(-V.y,V.x,0.))*s; mo*=1.-smoothstep(.55,1.,k); } else { float r=mix(a2.z,a2.w,1.-(1.-k)*(1.-k)*(1.-k)); X=vec3(r,0.,0.); Y=vec3(0.,r,0.); mo*=1.-k; } s=1.; X.z=0.; }
+  if(K==8){ Y=normalize(V)*a2.w; X=normalize(cross(uB,V))*max(a2.z,z*uCh.y*.0013); s=1.; }
+  else if(K==9){ float r=mix(a2.z,a2.w,sqrt(k)); X=vec3(max(r,z*.004),0.,0.); Y=vec3(0.,max(r,z*.004),0.); s=1.; mo*=smoothstep(34.,12.,z); }
+  else if(K==3||K==6){ X=vec3(V.xy,0.); if(K==3){ X=normalize(X)*length(V.xy)*.5; Y=normalize(vec3(-V.y,V.x,0.))*s; mo*=1.-smoothstep(.55,1.,k); } else { float r=mix(a2.z,a2.w,1.-(1.-k)*(1.-k)*(1.-k)); X=vec3(r,0.,0.); Y=vec3(0.,r,0.); mo*=1.-k; } s=1.; X.z=0.; }
   else if(K==2&&a6.z<.5&&K!=7){ vec3 h=W; h-=uB*dot(h,uB); float l=length(h); if(l>.3){ X=h/l*(1.+min(l*.045/max(s,.01),7.)); Y=normalize(cross(uB,h)); } mo*=1.-k*k; }
   else if(K==4){ float vao=han(u/.22),ra_=smoothstep(0.,.18,(a1.w-u)); s=min(s,min(uCh.y,uCh.x*.5625)*z*.19)*vao*ra_; float lac=g+.16*sin(u*7.)*exp(-u*1.6); X=uR*cos(lac)+uT*sin(lac); Y=uT*cos(lac)-uR*sin(lac); vec3 Q=vec3(dot(L,uR),dot(L,uT),z); if(z<1.||abs(Q.x)>uCh.x*z+s||Q.y<-uCh.y*z-2.*s) return; vec2 bi=vec2(uCh.x,uCh.y)*z-s*1.05; Q.xy=clamp(Q.xy,-bi,bi); L=uR*Q.x+uT*Q.y-uB*z; P=uMat+L; }
   else { float co=cos(g),si=sin(g); X=uR*co+uT*si; Y=uT*co-uR*si; if(K==1||K==7){ float n=a5.x!=0.&&(vK.y==9||vK.y==10||vK.y==12)?cos(u*abs(a5.x)*1.7+a6.y*9.):1.; if(nam&&vK.y==12){ X=vec3(co,si,0.); Y=vec3(-si,co,0.); } else X*=abs(n)<.18?.18:n; vX.w=n; if(K==1) mo*=1.-smoothstep(.75,1.,k); } }
@@ -69,6 +73,8 @@ void main(){ gl_Position=vec4(2.,2.,2.,1.); int K=int(a5.y); float u=(K==4?uGioT
   L+=(X*q.x+Y*q.y)*s; vM=vec4(a3.rgb,mo); vM2=a4.rgb; vX.z=s; vZ=-dot(L,uB); gl_Position=uVP*vec4(L,1.); }`;
 const FS_HAT = DAU + SAU_Z + `in vec2 vQ; in vec4 vM; in vec3 vM2; flat in ivec2 vK; in float vZ; flat in vec4 vX; flat in vec2 vG; out vec4 ra; uniform sampler2DArray uSDF, uKhoi; uniform vec2 uNangMh; uniform float uTam; uniform vec2 uCo;
 void main(){ int K=vK.x; float s=zz(texelFetch(uSau,ivec2(gl_FragCoord.xy),0).r),d=s-vZ,a=vM.w; vec2 q=vQ; vec3 c=vM.rgb;
+  if(K==9){ float r=length(q),e=vX.x; a*=smoothstep(-.08-vZ*.010,-.01-vZ*.004,d)*(smoothstep(1.,.90,r)*smoothstep(.66,.84,r)+.9*smoothstep(.34,.0,r)*(1.-smoothstep(0.,.3,e))); if(a<.004) discard; ra=vec4(c*a,a); return; }
+  if(K==8){ a*=(1.-abs(q.x))*smoothstep(1.,.35,abs(q.y))*clamp(d*8.+.5,0.,1.); if(a<.004) discard; ra=vec4(c*a,a*.8); return; }
   if(K==3||K==6){ a*=smoothstep(-.10-vZ*.012,-.02-vZ*.006,d); if(a<.004) discard;
     if(K==3) a*=smoothstep(1.,.62,abs(q.y)); else { float r=length(q),k=vX.x; a*=smoothstep(1.,.93,r)*smoothstep(.62+.3*k,.86+.1*k,r); }
     ra=vec4(c*a,a); return; }

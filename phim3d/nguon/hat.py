@@ -376,12 +376,12 @@ def _mo_tieng(x, co_hong, cuoi=''):
     from fractions import Fraction
     from scipy.signal import resample_poly
     x = np.pad(x, (int(.01*G.HZ_GOC), int(.02*G.HZ_GOC))); f0, co = G._cao_do(x, G.HZ_GOC); ti = Fraction(G.HZ/G.HZ_GOC/co_hong).limit_denominator(320); y = resample_poly(x, ti.numerator, ti.denominator); r = float(ti)/(G.HZ/G.HZ_GOC); buoc = len(y)/len(f0); M, V = G._moc_chu_ky(y, G.HZ, f0/r, co, buoc); d = 1/G.HZ
-    if not V.any(): return dict(y=y, M=M, V=V, a=0., h0=len(y)*d*.3, h1=len(y)*d*.6, e=len(y)*d, r=r, dau=0., mui=False)
+    if not V.any(): return dict(y=y, M=M, V=V, a=0., h0=len(y)*d*.3, h1=len(y)*d*.6, e=len(y)*d, r=r, dau=0., mui=False, b=-1.)
     n5 = int(.005*G.HZ); e = np.sqrt(np.convolve(y*y, np.ones(4*n5)/(4*n5), 'same'))[::n5]; tv = M[V]*d; ds = np.split(tv, np.flatnonzero(np.diff(tv) > .035)+1); ds = max(ds, key=lambda q: np.interp(q, np.arange(len(e))*.005, e).sum()); a, b = ds[0], ds[-1]
     i0, i1 = int(a/.005), max(int(a/.005)+3, int(b/.005)); k = e[i0:i1]; dinh = np.percentile(k, 90); va = a+.005*int(np.argmax(k > .62*dinh)); vb = b-.005*int(np.argmax(k[::-1] > .30*dinh)); L = max(.04, vb-va)
     # quãng ngân: chỗ tiếng đều nhất trong phần đầu và giữa nguyên âm
     w = min(.10, L*.4); ung = np.linspace(va+min(.045, L*.18), max(va+.05*L, va+L*.62-w), 9); do = [np.std(np.log(e[int(u/.005):int((u+w)/.005)+2]+1e-5))-.55*np.log(np.mean(e[int(u/.005):int((u+w)/.005)+2])/dinh+1e-3)*.3 for u in ung]; h0 = float(ung[int(np.argmin(do))])
-    return dict(y=y, M=M, V=V, a=va, h0=h0, h1=h0+w, e=min(len(y)*d, b+.05), r=r, dau=max(0., va-max(0., M[0]*d)), to=dinh, mui=cuoi in ('m', 'n', 'ng', 'nh'))
+    return dict(y=y, M=M, V=V, b=b, a=va, h0=h0, h1=h0+w, e=min(len(y)*d, b+.05), r=r, dau=max(0., va-max(0., M[0]*d)), to=dinh, mui=cuoi in ('m', 'n', 'ng', 'nh'))
 
 
 CHAM = 2.8      # Piper đọc chậm lại mấy lần trước khi đặt vào nốt: càng ít phải kéo giãn thì lời càng rõ
@@ -396,16 +396,17 @@ def _hat_tieng(p, dai, f_dich, g, rng):
     dau = min(.20, p['dau']); vao = (p['h0']-p['a'])/toc; ra_ = min(.32 if p['mui'] else .24, (p['e']-p['h1'])/toc*(1.15 if p['mui'] else 1.)); con = dai-vao-ra_      # phụ âm cuối m n ng nh giữ dài, nuốt mất là nghe ra chữ khác
     if con < .03: k = max(.3, (dai-.03-.8*ra_)/vao) if ra_*.8+.03 < dai*.75 else max(.3, (dai-.03)/(vao+ra_)); k2 = min(1., max(.3, (dai-.03-vao*min(k, 1))/ra_)); vao *= min(k, 1); ra_ *= k2; con = max(.03, dai-vao-ra_)
     X = np.array([-dau, 0, vao, vao+con, vao+con+ra_]); Y = np.array([p['a']-p['dau'], p['a'], p['h0'], p['h1'], p['e']]); X[2:4] += KEO*(np.interp(Y[2:4], [p['a'], p['e']], [0, X[4]])-X[2:4]); vao, con = X[2], X[3]-X[2]; goc = int(.03*H); truoc = int(dau*H)+goc; out = np.zeros(truoc+int((dai+.06)*H)+goc); n = len(y)
-    kh = np.diff(M); trai = np.concatenate([[kh[0]], kh]); phai = np.concatenate([kh, [kh[-1]]]); giua = (M[1:]+M[:-1])/2; t = -dau; tre = 0.
+    kh = np.diff(M); trai = np.concatenate([[kh[0]], kh]); phai = np.concatenate([kh, [kh[-1]]]); giua = (M[1:]+M[:-1])/2; rung_ = np.flatnonzero(V); t = -dau
     while t < dai+.02 and t < X[-1]:
         q = np.interp(t, X, Y)
         if vao < t < vao+con: lac = .30*(p['h1']-p['h0'])*np.sin(2*np.pi*1.9*(t-vao)); q = min(p['h1'], max(p['h0'], q+lac))      # đi qua đi lại một chút cho tiếng ngân khỏi đơ như máy
         i = int(np.searchsorted(giua, q*H))
+        if not V[i] and p['a'] <= q <= p['b']: i = int(rung_[np.argmin(np.abs(M[rung_]-q*H))])      # khe nhỏ giữa nguyên âm bị nghe là vô thanh: dùng chu kỳ rung gần nhất, không thì tiếng ngân tụt về 200 Hz
         if V[i]:
             T = H/max(50., f_dich(t))*(1+.0025*rng.standard_normal()); a, b = trai[i], phai[i]
             if a > 1.6*b or b > 1.6*a: a = b = max(a, b) if max(a, b) < H/90 else min(a, b)
             w = min(1.3, max(.7, (T/((a+b)/2))**.5))
-        else: T, a, b, w = H*.005, trai[i], phai[i], 1.
+        else: T, a, b, w = H*.005*rng.uniform(.6, 1.4), trai[i], phai[i], 1.      # bước không đều để tiếng xì không thành một cao độ
         a, b = int(min(a, H*.018)), int(min(b, H*.018)); c = int(M[i]); d0 = truoc+t*H; e = int(d0); le = d0-e; t += T/H
         if c-a < 1 or c+b+1 >= n or a < 2 or b < 2 or e-a < 0 or e+b+1 >= len(out): continue
         o = y[c-a:c+b]*(1-le)+y[c-a-1:c+b-1]*le; cua = np.concatenate([.5-.5*np.cos(np.pi*np.arange(a)/a), .5+.5*np.cos(np.pi*np.arange(b)/b)]); out[e-a:e+b] += o*cua*w
@@ -492,7 +493,7 @@ def tu_hat(bai='nang_sang', giong='be', ra=None, dem=True, chu_am=None, to_nhac=
 
 
 def do_cao_do(x, cao, hz=48000):
-    """Đo lại cao độ thật của từng nốt trên giọng hát chưa có nhạc đệm: [(chữ thứ mấy, lệch tính bằng phần trăm nửa cung, tỉ lệ thời gian có thanh)]."""
+    """Đo lại cao độ thật của từng nốt trên giọng hát chưa có nhạc đệm (chu kỳ ngắn nhất giống gần bằng chu kỳ giống nhất; mốc .96 thấp hơn nữa thì bắt nhầm hòa âm bậc hai): [(chữ thứ mấy, lệch tính bằng phần trăm nửa cung, tỉ lệ thời gian có thanh)]."""
     from scipy.signal import resample_poly
     y = np.asarray(x, float); y = y.mean(1) if y.ndim > 1 else y; y = resample_poly(y, 1, 3); h = hz/3; ra = []
     for i, (a, b, f, lau) in enumerate(cao):
@@ -504,7 +505,9 @@ def do_cao_do(x, cao, hz=48000):
             if len(s) < 2*w: continue
             s = (s-s.mean())*np.hanning(len(s)); q = np.fft.irfft(np.abs(np.fft.rfft(s, 4*w))**2)[:2*w]; hs = np.hanning(2*w); q0 = np.fft.irfft(np.abs(np.fft.rfft(hs, 4*w))**2)[:2*w]; q = q/(q[0]+1e-12)/np.maximum(q0/q0[0], .05); lo, hi = int(T0*.45), min(len(q)-2, int(T0*2.3)); z = q[lo:hi]
             if not len(z) or z.max() < .5: continue
-            dinh = [m for m in range(lo+1, hi-1) if q[m] >= q[m-1] and q[m] > q[m+1] and q[m] > .88*z.max()]; m = dinh[0] if dinh else lo+int(z.argmax()); d = q[m-1]-2*q[m]+q[m+1]; m = m+(.5*(q[m-1]-q[m+1])/d if abs(d) > 1e-9 else 0); do.append(1200*math.log2(h/m/f))
+            m = np.arange(lo+1, hi-1); m = m[(q[m] >= q[m-1]) & (q[m] > q[m+1])]
+            if not len(m): continue
+            d = np.minimum(q[m-1]-2*q[m]+q[m+1], -1e-9); le = .5*(q[m-1]-q[m+1])/d; cao_ = q[m]-.25*(q[m-1]-q[m+1])*le; k = int(np.argmax(cao_ > .96*cao_.max())); m = m[k]+le[k]; do.append(1200*math.log2(h/m/f))
         ra.append((i, float(np.median(do)) if do else float('nan'), len(do)/max(1, tong)))
     return ra
 
