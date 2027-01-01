@@ -241,14 +241,14 @@ class DienVien(NhanVat):
         return ra, tho, quang
 
     def _mau_da(s):
-        """Khoảng năm trăm điểm da kèm bốn xương nặng nhất, để biết thân đang cao thấp ra sao."""
+        """Khoảng năm trăm điểm da kèm bốn xương nặng nhất, để biết thân đang cao thấp ra sao. Vải váy không tính: váy quét đất thì người vẫn phải ngồi sát sàn."""
         if getattr(s, '_mau_d', None) is None:
             D, J, W = [], [], []
             for o in s.luoi:
                 g = [s.X.so(v.name) for v in o.vertex_groups]; n = len(o.data.vertices)
                 for i in range(0, n, max(1, n*len(s.luoi)//500)):
                     v = o.data.vertices[i]; q = sorted(((x.weight, g[x.group]) for x in v.groups), reverse=True)[:4]
-                    if q: q += [(0., q[0][1])]*(4-len(q)); D.append((*v.co, 1.)); W.append([x for x, _ in q]); J.append([x for _, x in q])
+                    if q and not any(s.X.ten[j].startswith('vay_') for _, j in q): q += [(0., q[0][1])]*(4-len(q)); D.append((*v.co, 1.)); W.append([x for x, _ in q]); J.append([x for _, x in q])
             W = A(W, float).reshape(-1, 4); s._mau_d = A(D, float).reshape(-1, 4), A(J, int).reshape(-1, 4), W/np.maximum(W.sum(1, keepdims=True), 1e-9)
         return s._mau_d
     def _ap_san(s, K, dat, pos, bay):
@@ -256,7 +256,7 @@ class DienVien(NhanVat):
         X = s.X; thap = K['hong'][:, 2] < -.42
         for r in s.chuyen_xe: thap = thap & ~(LX.khung(s, r, s._T+.3) | LX.khung(s, r, s._T-.3))      # đang trên xe thì ghế lo
         if X.kieu != 'hai_chan' or not s.ghep or not thap.any() or not s.luoi: return
-        i = np.flatnonzero(em(thap*1., 6) > 1e-3); q = {k: (v[0][i], v[1][i], v[2][i]) for k, v in dat.items()}; R = giai(X, {k: v[i] for k, v in K.items()}, len(i), {}, q); s._xoay_vay(R); M = R.ma_tran()[:, :, 2]; D, J, W = s._mau_da(); z = np.full(len(i), np.inf)
+        i = np.flatnonzero(em(thap*1., 6) > 1e-3); q = {k: (v[0][i], v[1][i], v[2][i]) for k, v in dat.items()}; R = giai(X, {k: v[i] for k, v in K.items()}, len(i), {}, q); M = R.ma_tran()[:, :, 2]; D, J, W = s._mau_da(); z = np.full(len(i), np.inf)
         for a in range(0, len(D), 128): z = np.minimum(z, np.einsum('tvkj,vk,vj->tv', M[:, J[a:a+128]], W[a:a+128], D[a:a+128]).min(1))
         c = np.zeros(len(thap)); c[i] = np.where(abs(z) > .01, -z, 0)*(bay[i] < .01); c = em(np.clip(c, -.3*X.L, .3*X.L), 2)*np.clip(em(thap*1., 5)*1.6, 0, 1); K['hong'] = K['hong']+np.stack([0*c, 0*c, c/X.L], 1)
         for k, v in dat.items(): v[0][:, 2] = np.maximum(v[0][:, 2]+c, 0)
@@ -458,17 +458,12 @@ class DienVien(NhanVat):
             x = (d1*d1-d2*d2+l*l)/(2*l); y = np.sqrt(np.maximum(d1*d1-x*x, 0)); goi = a+u*x[:, None]+v*y[:, None]; co = a+u*l[:, None]
             R.dat(c.tren, kh(chuan(goi-a), n_)@kh(chuan(B0-A0), n0).T); R.dat(c.duoi, kh(chuan(co-goi), n_)@kh(chuan(C0-B0), n0).T); R.dat(c.ban, quanh(LEN, H-h))
 
-    def _xoay_vay(s, R):
-        """Khung váy của người: nan nằm trên đùi, váy không lật, không lọt giữa hai chân."""
-        X = s.X
-        if not s.ghep or 'vay_0_1' not in X.ten: return
-        import nguoi
-        for k, M in nguoi.xoay_vay(s.t.r['khop'], R.G[:, X.so('hong')], {k: R.P[:, X.so(k)] for k in X.ten if k[:5] in ('hang_', 'goi_T', 'goi_P', 'co_ch')}, set(X.ten)).items(): R.dat(X.so(k), M)
-
     def _theo(s, R):
         """Khớp phụ bắt chước khớp chính (cặp tay thứ hai của quái vật)."""
         X = s.X; th = (s.t.r.get('theo') or {}) if s.ghep else {}
-        s._xoay_vay(R)
+        if s.ghep and 'vay_0_1' in X.ten:      # khung váy của người: nan nằm trên đùi, váy không lật, không lọt giữa hai chân
+            import nguoi
+            for k, M in nguoi.xoay_vay(s.t.r['khop'], R.G[:, X.so('hong')], {k: R.P[:, X.so(k)] for k in X.ten if k[:5] in ('hang_', 'goi_T', 'goi_P', 'co_ch')}, set(X.ten)).items(): R.dat(X.so(k), M)
         if not th: return
         I = np.broadcast_to(np.eye(3), (R.T, 3, 3)); rieng = {i: T_(R.G[:, X.cha[i]])@R.G[:, i] for i in range(X.n) if X.cha[i] >= 0}
         for i in range(X.n):
