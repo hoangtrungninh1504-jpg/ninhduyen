@@ -150,16 +150,16 @@ def duoi_cong(B, g, c, T):
     nga_ = rad(20); nz, ny = A((0, sin(nga_), cos(nga_))), A((0, -cos(nga_), sin(nga_)))
     for hang, (so, dai, goc, lui) in enumerate(((15, .84, 1.62, .030), (14, .66, 1.50, .0), (11, .47, 1.36, -.030))):
         for i, a in enumerate(np.linspace(-goc, goc, so)):
-            r = A((sin(a), 0, 0))+nz*cos(a); w = A((cos(a), 0, 0))-nz*sin(a); L = dai*t*(1-.10*abs(a)/goc); o = g0-ny*(lui*t+.006*(i % 2)); S = np.linspace(0, 1, 10); W = t*(.018+.060*S**1.3)*np.sqrt(np.clip(1-((S-.80)/.2001)**2*(S > .80), 0, 1))+.002
+            r = A((sin(a), 0, 0))+nz*cos(a); w = A((cos(a), 0, 0))-nz*sin(a); L = dai*t*(1-.10*abs(a)/goc); o = g0-ny*(lui*t+.006*(i % 2)); S = A((0, .2, .45, .7, .82, .92, 1.)); W = t*(.018+.060*S**1.3)*np.sqrt(np.clip(1-((S-.80)/.2001)**2*(S > .80), 0, 1))+.002
             P = [o+r*L*s_+w*x*w_-ny*(.05*t*s_**2)+ny*(.010*(1-abs(x)) if m else -.004) for m in (0, 1) for s_, w_ in zip(S, W) for x in (-1, -.4, .4, 1)]; f = []
             for m in (0, 1):
-                for j in range(9):
-                    for k in range(3): q = [m*40+j*4+k, m*40+j*4+k+1, m*40+(j+1)*4+k+1, m*40+(j+1)*4+k]; f.append(q if m else q[::-1])
+                for j in range(6):
+                    for k in range(3): q = [m*28+j*4+k, m*28+j*4+k+1, m*28+(j+1)*4+k+1, m*28+(j+1)*4+k]; f.append(q if m else q[::-1])
             for k in (0, 3):
-                for j in range(9): q = [j*4+k, (j+1)*4+k, 40+(j+1)*4+k, 40+j*4+k]; f.append(q if k else q[::-1])
-            f += [[36, 37, 38, 39, 79, 78, 77, 76]]; sm = .80+.20*(hang % 2)-.10*(i % 2); them(P, f, tuple(x*sm for x in xanh))
+                for j in range(6): q = [j*4+k, (j+1)*4+k, 28+(j+1)*4+k, 28+j*4+k]; f.append(q if k else q[::-1])
+            f += [[24, 25, 26, 27, 55, 54, 53, 52]]; sm = .80+.20*(hang % 2)-.10*(i % 2); them(P, f, tuple(x*sm for x in xanh))
             for (e, rw, rl, m) in ((.0, .050, .062, mat), (.006, .037, .046, (.02, .42, .50)), (.012, .023, .029, dam)):      # mắt công: ba đĩa chồng
-                tm = o+r*L*.80-ny*(.05*t*.64)+ny*(.014+e); k_ = np.arange(14)*2*pi/14; them([tm+ny*.003]+[tm+w*rw*t*sin(x)+r*rl*t*cos(x) for x in k_]+[tm-ny*.004+w*rw*t*.9*sin(x)+r*rl*t*.9*cos(x) for x in k_], [(0, 1+j, 1+(j+1) % 14) for j in range(14)]+[(1+j, 15+j, 15+(j+1) % 14, 1+(j+1) % 14) for j in range(14)], m)
+                tm = o+r*L*.80-ny*(.05*t*.64)+ny*(.014+e); k_ = np.arange(14)*2*pi/14; them([tm+ny*.003]+[tm+w*rw*t*sin(x)+r*rl*t*cos(x) for x in k_], [(0, 1+j, 1+(j+1) % 14) for j in range(14)], m)
     o = vat_the(T('duoi_cong'), mesh(T('duoi_cong'), np.concatenate(V_), F_, [vat_lieu('DuoiCong_'+B.ma, nham=.9, thuoc_tinh='Mau')], mau=np.concatenate(M_), muot=False), c)
     from bpy import context; import bmesh; b = bmesh.new(); b.from_mesh(o.data); bmesh.ops.recalc_face_normals(b, faces=b.faces); b.to_mesh(o.data); b.free(); B.noi('phu_duoi_cong', 'hong', g0); B.da_them.append((o, {'phu_duoi_cong': np.ones(len(o.data.vertices))}))
 
