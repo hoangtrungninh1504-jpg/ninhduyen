@@ -224,6 +224,7 @@ class DauTuTao(N_.Thu):
     def _sung(s, c, than, T, V):
         if s.mao_rieng: K_.mao_cong(s, c, than, V, T)
         if s.g['sung'] == 'trau': K_.sung_trau(s, c, than, V, T)
+        elif s.g['sung'] == 'ba_sung': K_.ba_sung(s, c, than, V, T)
         else: super()._sung(c, than, T, V)
     def _gai(s, *a): pass
     def mau(s, p):
