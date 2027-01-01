@@ -491,7 +491,7 @@ export class Cover {
   }
   /** Câu nói với người dùng về lần tự sửa đó. */
   baoSuaHinh(p) {
-    const s = p?.sua_hinh; if (!s) return null; const v = this.hang.ds.get(s.moi); if (s.con === 0) return `App thấy ${s.loi} lỗi hoạt ảnh nên đã tự sửa và vẽ lại, bản này không còn lỗi đó.`; if (s.con > 0) return `App đã tự sửa lỗi hoạt ảnh một lần, vẫn còn ${s.con} chỗ. Xem ở danh sách chỗ lệch.`;
+    const s = p?.sua_hinh; if (!s) return null; const v = this.hang.ds.get(s.moi); if (s.con === 0) return `App thấy ${s.loi} lỗi hoạt ảnh nên đã tự sửa và vẽ lại, bản này không còn lỗi rõ.${(p.diem?.them?.lech ?? []).some((l) => l.hoat_anh < 45) ? ' Chỗ nhẹ, có khi máy chấm nhầm, ghi ở danh sách bên dưới.' : ''}`; if (s.con > 0) return `App đã tự sửa lỗi hoạt ảnh một lần, vẫn còn ${s.con} chỗ. Xem ở danh sách chỗ lệch.`;
     return !v || ['loi', 'huy'].includes(v.trang_thai) ? `App thấy ${s.loi} lỗi hoạt ảnh, thử tự sửa nhưng chưa được. Đây là bản đã vẽ trước đó.` : `App thấy ${s.loi} lỗi hoạt ảnh nên đang tự sửa và vẽ lại một lần. Bản trước vẫn còn trong Thư viện.`;
   }
   async doPhim(v, th, x, p) {

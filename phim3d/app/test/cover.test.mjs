@@ -103,6 +103,7 @@ test('bảng điểm: phim tự thêm câu nói ngoài bản dựng thì bị b�
 test('bảng điểm nhận thêm số đo trên hình: máy quay, màu, lỗi hoạt ảnh; số lạ thì bỏ', () => {
   const bd = V.docBanDung({ cu: cuBd(4) }, { sl: SL, co: true, dai: 10, nv: ['ho'], bc: ['rung'] }), pc = { cu: bd.cu.map((c) => ({ tu: c.tu, den: c.den, co: 'Cận cảnh' })), loi: [] }, d = { diem_hoat_anh: 100, loi_hoat_anh: [{ tu: 4, cau: 'Giây 4: hình đứng khựng.' }], muc: { may_quay: { diem: 40 }, mau: { diem: null } }, lech: [{ muc: 'may_quay', tu: 3.3, nang: .7, cau: 'Giây 3,3 đến 6: máy mẫu lia sang phải, máy trong phim tiến vào.' }, { muc: 'nhip_cat', tu: 1, cau: 'x' }] };
   const them = docCham(d, { edit: true }), k = chamDiem({ bd, pc, them }), t = choTrang(k, bd); assert.equal(k.diem, Math.round((7 + .8 + 2) / 11 * 100)); assert.deepEqual(t.muc.slice(-2).map((m) => [m.ma, m.diem]), [['may_quay', 40], ['hoat_anh', 100]]); assert.deepEqual(t.lech.map((l) => [l.tu, l.den, l.nang]), [[3.3, 6, 2], [4, 6, 3]]); assert.match(t.lech[0].ta, /^Máy mẫu lia sang phải/); assert.match(loiSua(k, bd), /máy trong phim tiến vào/i);
+  assert.deepEqual(docCham({ ...d, loi_hoat_anh: [.3, .45, .9].map((nang) => ({ tu: 4, cau: 'x', nang })) }, { edit: false }).lech.map((l) => l.nang), [1, 3, 3], 'lỗi nhẹ không báo như lỗi nặng');
   assert.deepEqual(docCham(d, { edit: false }).muc.map((m) => m.ma), ['hoat_anh']); for (const x of [null, 'x', {}, { diem_hoat_anh: 'x', muc: 3, lech: 5 }]) assert.equal(docCham(x, { edit: true }), null);
 });
 
