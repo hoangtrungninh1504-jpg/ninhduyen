@@ -33,6 +33,7 @@ Cập nhật 01/01/2027. Trạng thái: **Xong** (đã ở nhánh chính, đạt
 | Các con nằm tựa vào nhau; con nhỏ đi trên lưng, bụng con lớn | Phiên Động tác (dáng tựa trước, đi trên mình con khác sau); claude/ntv-cover-video nhận ra từ mẫu và dặn Claude | Đang làm | Hình thật: thân chạm nhau, không xuyên, không lơ lửng |
 | Cover: nút cất động tác bắt được vào Kho | claude/ntv-cover-video | Chưa làm | Bấm ở trang Cover, thấy món trong ngăn Động tác |
 | Cover: nghe đủ câu khi nhạc nền to | claude/ntv-cover-tieng | Xong; chưa thử phim thật | Số trước, sau ở COVER.md; chưa thử phim thật, chưa chạy Windows |
+| Cover: phim không lời hay rất ít lời, nghe không được bịa ra câu | claude/ntv-cover-tieng | Chờ ghép | Bài không lời 0 câu, 72 bài người thật không đổi; phiên phim dài thử trên tieng.wav đã sai; chưa chạy Windows |
 | Claude viết cảnh nhanh hơn: xem thử ít lần hơn | claude/ntv-thu-app-that | Xong; chưa đo lại bằng Claude thật sau khi gộp | So 2 phim mỗi bên, chất lượng không giảm |
 | Dựng cảnh bằng Python nhanh hơn | agent trong phiên chính | Xong (981ccef, kho_tinh đạt) | Đầu ra giống hệt trước khi sửa |
 | Đóng gói đủ bản nặng, bản nhẹ, mã nguồn | nhánh chính | Xong, lượt 53094743332 ra đủ ba gói, đã gửi (68d4e7d) | Lượt kiểm ra đủ ba gói |

@@ -4,13 +4,13 @@ Mục "Cover video" mổ một video mẫu thành số liệu, rồi dựng phim
 
 ## 1. Công cụ đã chọn
 
-Tải riêng một lần trong Cài đặt, khoảng 892 MB, chia bốn phần, thêm phần tách giọng 59 MB để tắt sẵn, thiếu phần nào thì chỉ mất phần đó. Tất cả chạy bằng bộ xử lý, nên card NVIDIA, AMD, Intel hay không có card đều như nhau. Đổi lại, máy có card mạnh cũng không nhanh hơn.
+Tải riêng một lần trong Cài đặt, khoảng 940 MB, chia bốn phần, thêm phần tách giọng 59 MB để tắt sẵn, thiếu phần nào thì chỉ mất phần đó. Tất cả chạy bằng bộ xử lý, nên card NVIDIA, AMD, Intel hay không có card đều như nhau. Đổi lại, máy có card mạnh cũng không nhanh hơn.
 
 | Phần | Công cụ | Giấy phép | Tải | Đo thật |
 |---|---|---|---|---|
 | Chung | sherpa-onnx 2.0.4 (chạy cả nghe, tách, đọc) | Apache-2.0 | 17 đến 21 MB | |
 | Nghe lời | Whisper large-v3-turbo bản int8, cắt câu bằng Silero VAD | MIT, MIT | 564 MB | 14,4 giây tiếng mất 4,4 giây |
-| Nghe rõ hơn, thêm cho phần nghe lời | VietASR Zipformer bản 2025-04-20 cho tiếng Việt; Spleeter 2 stems lọc nhạc trước khi nghe | Apache-2.0; MIT (xem lưu ý) | 60 và 35 MB | 10 giây tiếng mất khoảng 0,2 giây và 0,6 giây |
+| Nghe rõ hơn, thêm cho phần nghe lời | VietASR Zipformer bản 2025-04-20 cho tiếng Việt; Spleeter 2 stems lọc nhạc trước khi nghe; CED mini nhận tiếng người | Apache-2.0; MIT (xem lưu ý); Apache-2.0 | 60, 35 và 48 MB | 10 giây tiếng mất khoảng 0,2 giây và 0,6 giây |
 | Tách giọng khỏi nhạc | UVR-MDX-NET Inst HQ 4 | MIT, phải ghi công UVR (xem lưu ý) | 59 MB | 14,4 giây tiếng mất 7,4 giây |
 | Đọc 31 thứ tiếng, có tiếng Việt | Supertonic 3 bản int8, 10 giọng | mã MIT, mô hình OpenRAIL-M | 129 MB | 3,8 giây tiếng mất 1,1 giây |
 | Bắt thân, tay, mặt | LiteRT 2.5.1 chạy bốn mô hình của Google (tìm người, thân, tay, mặt) | Apache-2.0 | 20 MB và 65 MB | 1,5 giây video mất 10,7 giây |
@@ -30,6 +30,7 @@ Không cần tải thêm gì cho: chỗ cắt, cỡ và chuyển động máy, t
 | Tiếng Việt, sau | 4,7% | 6,7% | 8,4% | 15,8% | 8,9% | 0/96 |
 
 Nửa số đoạn để riêng, không dùng khi chỉnh: tiếng Việt 35,0% còn 12,3%; sáu tiếng kia 16,7% còn 11,4% (lỗi lặp câu tiếng Nhật, Trung được vá sau khi xem nửa này). Có UVR: 24 bài, 13,5% còn 7,8% (đo trước lần chỉnh ghép chữ cuối).
+Phim không lời: Whisper hay đoán tiếng kêu thành "Whoa!", "Mmmm", "Go go go". CED chấm từng khúc có giống tiếng người không, dưới 0,02 thì bỏ; cả video không khúc nào tới 0,1 thì coi là không có lời. Năm bài chỉ có tiếng động, nhạc của app (425 giây): ba bài đã đo bằng bản trước ra 20 câu bịa, nay cả năm bài 0 câu. Bốn bài chỉ hai câu nói thật chen giữa tiếng động: đủ cả tám câu, không câu thừa. 72 bài trên không đổi số nào. Máy chưa tải CED thì chỉ dọn được chữ kiểu "Mmmmmm", vẫn có thể còn câu bịa.
 Với giọng máy rõ, nhạc vừa (8 bài, 16 câu) hai bản ngang nhau, 2,5%: bộ tiếng Việt thỉnh thoảng nhầm một dấu hay một vần gần giống (Hổ thành Hồ, trả thành chà) mà Whisper nghe đúng. Đã thử ưu tiên Whisper khi bộ kia kém chắc, và cho bỏ phiếu ba bản nghe: không hơn, hoặc làm giọng người thật sai nhiều hơn.
 Đổi lại: bài 36 giây tiếng Việt mất 18 giây thay vì 14; bộ nhớ không tăng. Tiếng Việt 30 phút, nhạc to suốt, 16 kHz: 748 giây thay vì 491, bộ nhớ cao nhất 2,3 GB thay vì 3,0 GB; bản cũ nhanh hơn một phần vì bỏ sót nhiều câu (199 dòng so với 336). Lúc đo bản mới máy còn chạy bài kiểm khoảng hơn một phút. Chưa đo với nhạc có người hát, phim ảnh thật, giọng vùng miền.
 
