@@ -24,6 +24,7 @@ export const TEP = {
   // Chỉ dùng đúng bản 2025-04-20: bản zipformer-vi-30M trên cùng trang lấy từ mô hình cấm kinh doanh (CC BY-NC-ND).
   viet: { url: `${SHERPA}asr-models/sherpa-onnx-zipformer-vi-int8-2025-04-20.tar.bz2`, ma: '48d0fdc9b3515eb9b00c4dfec2883207ee5ebe5c95b1959e7afce87fc3391938', nang: 60181038, lay: { [`${ZV}encoder-epoch-12-avg-8.int8.onnx`]: 'mo_hinh/viet/encoder.onnx', [`${ZV}decoder-epoch-12-avg-8.onnx`]: 'mo_hinh/viet/decoder.onnx', [`${ZV}joiner-epoch-12-avg-8.int8.onnx`]: 'mo_hinh/viet/joiner.onnx', [`${ZV}tokens.txt`]: 'mo_hinh/viet/tokens.txt' } },
   loc_nhac: { url: `${SHERPA}source-separation-models/sherpa-onnx-spleeter-2stems-fp16.tar.bz2`, ma: 'd54561979bd2e08a51e7dbd99ac36bb47564e089eefd403636dbca93e811bba2', nang: 35271738, lay: Object.fromEntries(['vocals.fp16.onnx', 'accompaniment.fp16.onnx'].map((t) => [SP + t, `mo_hinh/tach/${t}`])) },
+  loai_tieng: { url: `${SHERPA}audio-tagging-models/sherpa-onnx-ced-mini-audio-tagging-2024-04-19.tar.bz2`, ma: 'bec8bfa0af2c20ec3a9e7c6dd6c92d0fb6e96d6b25370ebe7a48e7283a60a02c', nang: 47658399, lay: Object.fromEntries(['model.int8.onnx', 'class_labels_indices.csv'].map((t) => [`sherpa-onnx-ced-mini-audio-tagging-2024-04-19/${t}`, `mo_hinh/loai/${t}`])) },
   uvr: { url: `${SHERPA}source-separation-models/UVR-MDX-NET-Inst_HQ_4.onnx`, ma: 'af6de857b80f3ea7c4fd7b0380e7138f5ecf91da3e5f140c463b5aa6d927636f', nang: 59074650, dat: 'mo_hinh/uvr_hq4.onnx' },
   supertonic: { url: `${SHERPA}tts-models/sherpa-onnx-supertonic-3-tts-int8-2026-05-11.tar.bz2`, ma: '82fa96f91c4ef8abaae3a14a3f4153facf88bed821d1f7331cec2700f432c427', nang: 128774318, lay: Object.fromEntries(['duration_predictor.int8.onnx', 'text_encoder.int8.onnx', 'vector_estimator.int8.onnx', 'vocoder.int8.onnx', 'tts.json', 'unicode_indexer.bin', 'voice.bin', 'LICENSE'].map((t) => [S + t, `mo_hinh/supertonic/${t}`])) },
   nguoi: { url: `${MP}object_detector/efficientdet_lite2/float32/1/efficientdet_lite2.tflite`, ma: 'ad2abbf2b4e10585e15176fd7b5ef03c28dda959ae26fc142549fdd1814db91d', nang: 23096891, dat: 'mo_hinh/efficientdet_lite2.tflite' },
@@ -34,7 +35,7 @@ export const TEP = {
 export const PHAN = {
   nghe: { ten: 'Nghe lời trong video', ta: 'Chép lời thành chữ có mốc giây, gần 100 thứ tiếng', tep: ['sherpa', 'sherpa_loi', 'vad', 'whisper'] },
   // Để riêng, đừng gộp vào nghe: máy đã tải nghe từ bản trước vẫn nghe được trong lúc chưa tải phần này.
-  nghe_ro: { ten: 'Nghe rõ hơn', ta: 'Tiếng Việt đúng chữ hơn, lọc nhạc nền to trước khi nghe', tep: ['sherpa', 'sherpa_loi', 'viet', 'loc_nhac'] },
+  nghe_ro: { ten: 'Nghe rõ hơn', ta: 'Tiếng Việt đúng chữ hơn, lọc nhạc nền to, không nhầm tiếng động thành lời', tep: ['sherpa', 'sherpa_loi', 'viet', 'loc_nhac', 'loai_tieng'] },
   tach: { ten: 'Tách giọng khỏi nhạc', ta: 'Để nghe lời rõ hơn và dùng lại nhạc trong video của bạn', chon_them: 'Không bắt buộc, không có thì cover vẫn chạy trọn. Mô hình này (UVR) được tác giả cho dùng kèm ghi công, nhưng không có giấy phép riêng cho tệp mô hình. Bạn đồng ý thì tải.', tep: ['sherpa', 'sherpa_loi', 'uvr'] },
   doc: { ten: 'Giọng đọc 31 thứ tiếng', ta: 'Nhân vật nói đúng thứ tiếng của video mẫu', tep: ['sherpa', 'sherpa_loi', 'supertonic'] },
   dong_tac: { ten: 'Bắt chuyển động người', ta: 'Thân, tay, nét mặt của người trong video', tep: ['litert', 'nguoi', 'than', 'tay', 'mat'] },
@@ -47,6 +48,7 @@ Whisper large-v3-turbo của OpenAI, MIT: https://github.com/openai/whisper
 Silero VAD, MIT: https://github.com/snakers4/silero-vad
 VietASR (Zipformer tiếng Việt), Apache-2.0: https://huggingface.co/zzasdf/viet_iter3_pseudo_label
 Spleeter 2 stems của Deezer, MIT: https://github.com/deezer/spleeter
+CED mini nhận loại tiếng, Apache-2.0: https://github.com/RicherMans/CED
 UVR-MDX-NET Inst HQ 4 của Ultimate Vocal Remover (Anjok07, aufr33 và cộng sự), dùng theo lời ghi công MIT: https://github.com/Anjok07/ultimatevocalremovergui
 Supertonic 3 của Supertone: mã MIT, mô hình OpenRAIL-M: https://huggingface.co/Supertone/supertonic-3
   Không được dùng để giả giọng người khác khi họ chưa đồng ý, để lừa dối hay làm hại ai.

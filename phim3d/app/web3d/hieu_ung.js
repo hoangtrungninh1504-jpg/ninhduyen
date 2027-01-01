@@ -87,7 +87,7 @@ void main(){ int K=vK.x; float s=zz(texelFetch(uSau,ivec2(gl_FragCoord.xy),0).r)
       c=h<.28?loi:h<.5?mix(loi,nong,smoothstep(.28,.42,h)):mix(nong,lua,smoothstep(.5,.66,h)); if(to) c=mix(c,tro,smoothstep(.26,.52,k+(.5-t.b)*.25)); a*=an*(1.-smoothstep(.72,1.,k)); }
     ra=vec4(c*a,a); return; }
   if(K==2&&vX.y>1.5){ float r=length(q),k=vX.x; a*=smoothstep(1.,.9,r)*smoothstep(.55+.3*k,.9,r)*(1.-k); ra=vec4(mix(vM2,vec3(1.),.5)*a,a*.35); return; }     // vòng sóng quay về ống kính
-  if(K==2||(K==7&&vX.y<0.)){ float r=length(q),h=max(0.,1.-r); h=h*h*(3.-2.*h); float loi=smoothstep(.55,.95,h); a*=K==7?h*h*.6+.4*h:h; ra=vec4(mix(mix(vM2,c,h),vec3(1.),loi*(K==7?.4:.8))*a*1.15,a*.25); return; }
+  if(K==2||(K==7&&vX.y<0.)){ float r=length(q),h=max(0.,1.-r); h=h*h*(3.-2.*h); float loi=smoothstep(.55,.95,h); a*=K==7?h*h*.6+.4*h:h; bool dam=K==2&&vX.y>.2&&vX.y<.6; ra=dam?vec4(mix(mix(vM2,c,h),vec3(1.),loi*.35)*min(a*1.5,1.),min(a*1.5,1.)*.96):vec4(mix(mix(vM2,c,h),vec3(1.),loi*(K==7?.4:.8))*a*1.15,a*.25); return; }     // dam: tia pháo hoa ban ngày, che nền trời sáng
   vec2 e=q*.5+.5; float t=(texture(uSDF,vec3(e.x,1.-e.y,float(vK.y))).r-.5)*2.*uTam,w=max(fwidth(t),1e-4),day=vX.y*.05;
   if(vX.y>0.){ float bo=clamp((t+day+.03)/w+.5,0.,1.),vi=clamp((t+day)/w+.5,0.,1.),lo=clamp(t/w+.5,0.,1.); vec3 m=mix(vM2,c,smoothstep(-.55,.5,q.y)); m=mix(m,vec3(1.),.55*smoothstep(.035,.06,t)*smoothstep(.1,.55,q.y-q.x*.4)*step(.5,vX.y)); c=mix(mix(vec3(.16,.09,.20),vec3(1.),vi),m,lo); a*=bo; }
   else { a*=clamp(t/w+.5,0.,1.); float sg=vK.y==13?1.:.80+.25*abs(vX.w); c=mix(vM2,c,.5+.5*q.y)*sg; if(vK.y==13){ float r=length(q)/.7; a*=.22+.75*smoothstep(.72,1.,r)+.9*smoothstep(.22,.05,length(q-vec2(-.24,.28))); c=mix(c,vec3(1.),.5); } }

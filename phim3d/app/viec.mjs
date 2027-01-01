@@ -1,10 +1,10 @@
 // Hàng đợi: mỗi lần một việc. Claude viết canh.py, sau đó app tự render; dừng giữa chừng thì làm tiếp được.
 import { createHash, randomBytes } from 'node:crypto';
 import { copyFileSync, cpSync, existsSync, lstatSync, mkdirSync, openSync, readSync, closeSync, fstatSync, readFileSync, readdirSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
-import { mkdir, readFile, readdir } from 'node:fs/promises';
+import { mkdir, readFile, readdir, rename } from 'node:fs/promises';
 import path from 'node:path';
 import { chay, dangXemThu, doiTen } from './tien_trinh.mjs';
-import { docThay, docHelp, docSuKien, giaiThichLoi, khongCoModel, maLoi, thamSoClaude, timClaude } from './claude.mjs';
+import { docThay, docHelp, docSuKien, giaiThichLoi, keQua, khongCoModel, maLoi, thamSoClaude, timClaude } from './claude.mjs';
 import { APP, DU_AN, MOI_TRUONG, PHIM3D, coNhanh, envClaude, envDung, kieuVe, mayVe, pythonMoiTruong, thieuNhanh, thuMayVe, timFfmpeg } from './moi_truong.mjs';
 import { chuanBiCanh, giuCanh, khoaCanh } from './canh_nhanh.mjs';
 import { laHetDia, veNhanh } from './ve_nhanh.mjs';
@@ -14,7 +14,7 @@ import { mauTrongCanh } from './mau_san.mjs';
 import { AM, BOI_CANH, CHAT_LUONG, HIEU_UNG, canhCoHat, coHat, SaiYeuCau, TI_LE, TN, XE_MOT_CANH, chonModel, coHinh, coTrongKho, docAm, docModel, docSua, docTen, docTn, docYeuCau, gioiHan, laDai, loiNhac, monNhacTen, tenCua, tieuDe } from './kho.mjs';
 import { banMoi, caNhom, docDoan, ghepPhim, nhomCua, suyBan, traBia } from './thu_vien.mjs';
 import { chac, ghiBen, loiDia } from './ben_vung.mjs';
-import { chacDan, chepTep, xoaDan } from './khong_dung.mjs';
+import { chacDan, chepTep, nhipNghi, xoaDan } from './khong_dung.mjs';
 import { CHUONG, duongViec } from './ma_viec.mjs';
 import { PhimDai, chepChuong, docDy, khoaSua, maChuong, ngansangDai } from './phim_dai.mjs';
 import { cauGianDoan, docPhim } from './khoi_phuc.mjs';
@@ -26,6 +26,10 @@ import { docCachDat, hoanThien, layLogo, lechKet, lechMoDau, lenhMotKhung, nhoCa
 
 export const MA = /^[a-z0-9]{6,40}$/;
 const DANG = new Set(['claude', 'render']);
+/** Người dùng chờ bao lâu: từ lúc bấm tới lúc xong, gồm chờ lượt, Claude viết, dựng, vẽ. Không tính lúc phim đứng chờ người dùng duyệt bảng phân cảnh. Làm tiếp phim dở thì tính từ lúc bấm Làm tiếp. */
+export function tinhCho(v, duyet, nay = Date.now()) {
+  const giay = (v.giay_truoc ?? 0) + Math.max(0, Math.round((nay - Math.max(v.xep_luc ?? nay, v.cho_tu ?? 0)) / 1000)); Object.assign(v, duyet ? { giay_truoc: giay } : { giay_cho: giay, giay_truoc: undefined }); v.cho_tu = undefined;
+}
 const FPS = 24, DAU_CHEP = 'dang_chep'; // tệp đánh dấu trong thư mục phim đang chép dở
 /** Giây mỗi khung, đo từ khung thứ năm: trang vẽ gửi dồn mấy khung đầu một lượt nên tính cả chúng thì "còn vài giây" mà thật ra còn cả chục phút. */
 export const nhipVe = (moc) => (moc.length > 6 ? (moc.at(-1)[0] - moc[4][0]) / 1000 / (moc.at(-1)[1] - moc[4][1]) : null);
@@ -338,14 +342,31 @@ export class HangDoi {
     for (const f of this.tepDuyetNgan(d)) await chepTep(path.join(d, f), path.join(g, f));
     v.truoc_sua = Object.fromEntries(KHOA_SUA.map((k) => [k, v[k]]));
   }
+  async boBanDuyetDan(v) { v.truoc_sua = undefined; await xoaDan(this.d(v.id, 'truoc_sua')).catch((e) => console.error(`Phim ${v.id}: chưa dọn được bản trước khi sửa, lần sửa sau dọn:`, e.message)); }
   boBanDuyet(v) { v.truoc_sua = undefined; rmSync(this.d(v.id, 'truoc_sua'), { recursive: true, force: true }); }
   /** hong: trả về vì Claude sửa không được, để trang nói rõ lý do thay vì báo như đã sửa xong. */
   traBanDuyet(v, buoc, hong) {
-    const d = this.d(v.id), g = this.d(v.id, 'truoc_sua'); if (!v.truoc_sua || !['canh.py', 'dan_y.json'].some((f) => existsSync(path.join(g, f)))) return false;
-    const co = this.tepDuyet(g); // chuyển chứ không chép: ổ đang đầy vẫn trả lại được
-    for (const f of co) try { mkdirSync(path.dirname(path.join(d, f)), { recursive: true }); renameSync(path.join(g, f), path.join(d, f)); } catch { cpSync(path.join(g, f), path.join(d, f)); }
+    const d = this.d(v.id), g = this.d(v.id, 'truoc_sua'), co = this.canTra(v); if (!co) return false; // chuyển chứ không chép: ổ đang đầy vẫn trả lại được
+    for (const f of co) try { mkdirSync(path.dirname(path.join(d, f)), { recursive: true }); renameSync(path.join(g, f), path.join(d, f)); } catch { if (existsSync(path.join(g, f))) cpSync(path.join(g, f), path.join(d, f)); } // không còn ở đây: lần trước đã chuyển xong
     for (const f of this.tepDuyet(d)) if (!co.includes(f)) rmSync(path.join(d, f), { force: true });
-    Object.assign(v, Object.fromEntries(KHOA_SUA.map((k) => [k, v.truoc_sua[k]])), { trang_thai: 'duyet', buoc, canh_xong: true, loi: undefined, ma_loi: undefined, loi_ky_thuat: undefined, con_lai: undefined, sua_hong: hong, cu_luc: Date.now() }); this.boBanDuyet(v); return true;
+    this.veBanCu(v, buoc, hong); this.boBanDuyet(v); return true;
+  }
+  veBanCu(v, buoc, hong) { Object.assign(v, Object.fromEntries(KHOA_SUA.map((k) => [k, v.truoc_sua[k]])), { trang_thai: 'duyet', buoc, canh_xong: true, loi: undefined, ma_loi: undefined, loi_ky_thuat: undefined, con_lai: undefined, sua_hong: hong, cu_luc: Date.now() }); }
+  /** Những tệp phải trả về, hoặc null khi không có bản trước. Ghi lại danh sách trước khi chuyển: app tắt giữa chừng thì lần sau vẫn biết tệp nào đã trả, không coi là tệp thừa mà xóa. */
+  canTra(v) {
+    const g = this.d(v.id, 'truoc_sua'), so = path.join(g, 'dang_tra.json'); if (!v.truoc_sua) return null;
+    try { const ds = JSON.parse(readFileSync(so, 'utf8')); if (Array.isArray(ds) && ds.length) return ds; } catch { /* chưa trả lần nào */ }
+    if (!['canh.py', 'dan_y.json'].some((f) => existsSync(path.join(g, f)))) return null;
+    const ds = this.tepDuyet(g); try { writeFileSync(so, JSON.stringify(ds)); } catch { try { rmSync(so, { force: true }); } catch { /* ổ đầy: vẫn trả được, chỉ là không nhớ nếu tắt ngang */ } } return ds;
+  }
+  /** Như traBanDuyet, làm dần: phim dài có hàng nghìn tệp nhỏ. Phim ngắn thì đi đường cũ. */
+  async traBanDuyetDan(v, buoc, hong) {
+    if (!v.chuong) return this.traBanDuyet(v, buoc, hong);
+    const d = this.d(v.id), g = this.d(v.id, 'truoc_sua'), co = this.canTra(v), nghi = nhipNghi(); if (!co) return false; const giu = new Set(co);
+    for (const c of new Set(co.map((f) => path.dirname(f)))) await mkdir(path.join(d, c), { recursive: true });
+    for (const f of co) try { await rename(path.join(g, f), path.join(d, f)); } catch { if (existsSync(path.join(g, f))) await chepTep(path.join(g, f), path.join(d, f)); }
+    for (const f of this.tepDuyet(d)) { await nghi(); if (!giu.has(f)) rmSync(path.join(d, f), { force: true }); }
+    this.veBanCu(v, buoc, hong); await this.boBanDuyetDan(v); return true;
   }
 
   /** Lời dẫn khi chỉ sửa một cú máy trong bảng phân cảnh. */
@@ -355,11 +376,11 @@ export class HangDoi {
     return `Chỉ sửa cú máy số ${cu}, từ giây ${c.tu.toFixed(1)} đến giây ${c.den.toFixed(1)}. Giữ nguyên các cú khác, lời thoại và độ dài ${ten}, trừ khi điều dưới đây bắt buộc phải đổi theo. `;
   }
 
-  /** Người dùng đã xem bảng phân cảnh và ưng. */
+  /** Người dùng đã xem bảng phân cảnh và ưng. Phim dài phải đọc mọi chương nên trả về lời hứa. */
   ve(id) {
-    const v = this.lay(id); if (v.trang_thai !== 'duyet') throw new SaiYeuCau('Phim này không chờ duyệt.'); this.khongChep(id);
-    this.doiVaGhi(v, { sua_hong: undefined, da_duyet: this.dauCanh(v), trang_thai: 'cho', buoc: 'Đang chờ tới lượt', xep_luc: Date.now() });
-    this.keTiep(); return v;
+    const v = this.lay(id); if (v.trang_thai !== 'duyet') throw new SaiYeuCau('Phim này không chờ duyệt.'); if (!v.chuong) this.khongChep(id); // phim dài: bấm đúp thì chepMotLan cho cả hai chung một kết quả
+    const lam = (dau) => { if (v.trang_thai !== 'duyet' || v.xoa_luc) throw new SaiYeuCau('Phim này không chờ duyệt.'); this.doiVaGhi(v, { sua_hong: undefined, da_duyet: dau, trang_thai: 'cho', buoc: 'Đang chờ tới lượt', xep_luc: Date.now() }); this.keTiep(); return v; };
+    return v.chuong ? this.chepMotLan(id, 've', async () => lam(await new PhimDai(this, v).dauCanhDan())) : lam(this.dauCanh(v));
   }
 
   banDep(id, d) {
@@ -377,13 +398,14 @@ export class HangDoi {
     const suaCanh = v.ve_lai && v.trang_thai === 'loi'; if (suaCanh && existsSync(this.d(id, 'canh.py'))) copyFileSync(this.d(id, 'canh.py'), this.d(id, 'canh_goc.py'));
     // Phim đang làm dở mà app bị tắt thì làm nốt trước các phim còn chờ.
     const xep_luc = v.trang_thai === 'gian_doan' ? Math.min(Date.now(), ...[...this.ds.values()].filter((x) => x.trang_thai === 'cho').map((x) => x.xep_luc - 1)) : Date.now();
-    this.doiVaGhi(v, { trang_thai: 'cho', buoc: 'Đang chờ tới lượt', xep_luc, loi: undefined, ma_loi: undefined, loi_ky_thuat: undefined, con_lai: undefined, ve_lai: suaCanh ? undefined : v.ve_lai },
+    this.doiVaGhi(v, { trang_thai: 'cho', buoc: 'Đang chờ tới lượt', xep_luc, cho_tu: Date.now(), loi: undefined, ma_loi: undefined, loi_ky_thuat: undefined, con_lai: undefined, ve_lai: suaCanh ? undefined : v.ve_lai },
       () => { if (!v.hieu_ung) { v.hieu_ung = v.canh_xong ? 'tat' : 'vua'; this.ghiHieuUng(v); } }); // phim cũ đã viết xong cảnh thì không tự thêm hiệu ứng
     this.keTiep(); return v;
   }
 
   huy(id) {
     const v = this.lay(id);
+    if (v.trang_thai === 'cho' && v.chuong && v.truoc_sua) { v.buoc = 'Đang trả lại bảng phân cảnh trước đó'; return this.chepMotLan(id, 'tra', async () => { if (!await this.traBanDuyetDan(v, 'Đã bỏ lần sửa. Đây là bảng phân cảnh trước đó.')) Object.assign(v, { trang_thai: 'huy', buoc: 'Đã hủy' }); await this.luu(v); return v; }); }
     if (v.trang_thai === 'cho') { if (!this.traBanDuyet(v, 'Đã bỏ lần sửa. Đây là bảng phân cảnh trước đó.')) Object.assign(v, { trang_thai: 'huy', buoc: 'Đã hủy' }); this.luu(v); }
     else if (this.dang?.v === v) { v.buoc = 'Đang dừng'; ngat(this.dang); }
     else throw new SaiYeuCau('Phim này không chạy.');
@@ -404,7 +426,7 @@ export class HangDoi {
     const v = this.lay(id), f = this.d(id, 'canh.py');
     if (v.chuong) { const p = new PhimDai(this, v), ds = p.dy.chuong; return (async () => ({ ma: (await Promise.all(ds.map(async (c, i) => `# ════ Chương ${i + 1}: ${c.ten} ════\n${await readFile(this.d(p.id(i), 'canh.py'), 'utf8').catch(() => '# chưa viết\n')}`))).join('\n'), ghi_chu: ds.map((c, i) => `${i + 1}. ${c.ten} (${c.dai} giây): ${c.viec}${c.lan_sua?.length ? ` Đã sửa: ${c.lan_sua.join('; ')}.` : ''}`).join('\n'), prompt: v.prompt, loi_thoai: v.loi_thoai, yeu_cau: v.yeu_cau ?? '' }))(); }
     if (!existsSync(f)) throw Object.assign(new SaiYeuCau('Claude chưa viết xong cảnh này.'), { ma: 404 });
-    return { ma: readFileSync(f, 'utf8'), ghi_chu: v.ghi_chu ?? '', prompt: v.prompt, yeu_cau: v.yeu_cau ?? '' };
+    const ma = readFileSync(f, 'utf8'); return { ma, ghi_chu: v.ghi_chu ?? '', ghi_ngo: keQua(v.ghi_chu, ma), prompt: v.prompt, yeu_cau: v.yeu_cau ?? '' };
   }
 
   keTiep() {
@@ -413,11 +435,11 @@ export class HangDoi {
     if (!v) return;
     const lan = this.dang = { v, huy: false, t: null };
     giuThuc(() => this.lam(v, lan)).then(
-      (kq) => { this.boBanDuyet(v); traBia(this, v); Object.assign(v, kq === 'duyet' ? { trang_thai: 'duyet', buoc: 'Bảng phân cảnh đã sẵn sàng, chờ bạn xem.', con_lai: undefined } : { ve_lai: undefined, trang_thai: 'xong', buoc: 'Xong', xong_luc: Date.now(), con_lai: undefined }); },
-      (e) => {
+      async (kq) => { await this.boBanDuyetDan(v); traBia(this, v); tinhCho(v, kq === 'duyet'); Object.assign(v, kq === 'duyet' ? { trang_thai: 'duyet', buoc: 'Bảng phân cảnh đã sẵn sàng, chờ bạn xem.', con_lai: undefined } : { ve_lai: undefined, trang_thai: 'xong', buoc: 'Xong', xong_luc: Date.now(), con_lai: undefined }); },
+      async (e) => {
         if (e.taiCanh) console.error(`Phim ${v.id}: ${e.message}`);
         if (this.tatHan) Object.assign(v, { buoc: cauGianDoan(v), trang_thai: 'gian_doan' });
-        else if (this.traBanDuyet(v, lan.huy ? 'Đã bỏ lần sửa. Đây là bảng phân cảnh trước đó.' : `Chưa sửa được: ${e.taiCanh ? 'cảnh Claude sửa chưa chạy được, dù đã tự sửa thêm một lần. Gửi lại, hoặc nói cách khác.' : e.message.slice(0, 300).replaceAll('bấm Làm lại', 'gửi sửa lại')} Bảng phân cảnh trước đó vẫn còn.`, !lan.huy || undefined)) { /* chờ duyệt như cũ */ }
+        else if (await this.traBanDuyetDan(v, lan.huy ? 'Đã bỏ lần sửa. Đây là bảng phân cảnh trước đó.' : `Chưa sửa được: ${e.taiCanh ? 'cảnh Claude sửa chưa chạy được, dù đã tự sửa thêm một lần. Gửi lại, hoặc nói cách khác.' : e.message.slice(0, 300).replaceAll('bấm Làm lại', 'gửi sửa lại')} Bảng phân cảnh trước đó vẫn còn.`, !lan.huy || undefined)) { /* chờ duyệt như cũ */ }
         else if (lan.huy) Object.assign(v, { trang_thai: 'huy', buoc: 'Đã hủy' });
         else Object.assign(v, { trang_thai: 'loi', buoc: 'Có lỗi', loi: e.message, ma_loi: maCua(e), loi_ky_thuat: (e.kyThuat ?? e.message).slice(0, 4000) });
         v.con_lai = undefined;
@@ -545,6 +567,7 @@ export class HangDoi {
     this.luu(v);
   }
 
+  async dauVanTayDan(f) { try { return createHash('sha256').update(await readFile(f)).digest('hex'); } catch { return null; } }
   dauVanTay(f) { try { return createHash('sha256').update(readFileSync(f)).digest('hex'); } catch { return null; } }
 
   /** Đổi dòng trạng thái theo tin của bộ dựng hình. */

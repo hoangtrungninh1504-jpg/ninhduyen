@@ -1,5 +1,5 @@
 // Khung app: chuyển trang theo #địa-chỉ, thanh đầu, nền sáng tối, báo mất kết nối, báo phim xong.
-import { $, $$, bao, docTo, el, ic, itDong, nho } from './chung.js';
+import { $, $$, bao, docTo, el, ic, itDong, nho, sangTrang } from './chung.js';
 import { KHO, TT, capNhat, chuaXem, dangLam, datKhiXong, giaiDoan, layViec, phanTram, tenPhim, theoDoi } from './trang_thai.js';
 import * as lamPhim from './lam_phim.js';
 import * as dangVe from './dang_ve.js';
@@ -63,7 +63,7 @@ $('#tat-app').append(ic('tat')); $('#tat-app').onclick = hoiTat;
 $('#nhay').onclick = (e) => { e.preventDefault(); $('#noi-dung').focus(); };
 $('.hieu').onclick = () => { if (nay === 'lam-phim') scrollTo({ top: 0, behavior: itDong() ? 'auto' : 'smooth' }); };
 // Bấm Quay lại khi tờ đang mở có việc chưa lưu: ở lại trang cũ, tờ tự hỏi có rời đi không.
-addEventListener('hashchange', (e) => { const d = $('#to'); if (d.open && !d.dispatchEvent(new Event('cancel', { cancelable: true }))) return history.replaceState(null, '', e.oldURL); ve(); });
+addEventListener('hashchange', (e) => { const d = $('#to'); if (d.open && !d.dispatchEvent(new Event('cancel', { cancelable: true }))) return history.replaceState(null, '', e.oldURL); ve(); sangTrang(); });
 // Mất kết nối thì mọi nút cần máy chủ đều khóa, kể cả bấm bằng bàn phím. Nút Làm phim tự báo ngay dưới ô kể nên bỏ qua.
 document.addEventListener('click', (e) => { const n = TT.mat && e.target.closest?.('.can-mang'); if (!n || n.id === 'lam') return; e.preventDefault(); e.stopImmediatePropagation(); bao('App đang mất kết nối. Mở lại tệp NTVRenderVideoGame rồi bấm lại.', { xau: true }); }, true);
 // Thả nhầm tệp ở trang nào cũng không làm trình duyệt rời khỏi app; trang Kho tự nhận tệp.

@@ -122,3 +122,59 @@ test('mục Cover gọi sửa mà không chờ: phim dài vẫn cho biết mã n
     await thay({ copyFile: () => async () => { throw Object.assign(new Error('ENOSPC'), { code: 'ENOSPC' }); } }, async () => { h.sua(id, { yeu_cau: 'khác', chuong: 1 }); await cho(() => !h.dangChep.size, 'chép hỏng'); await ngu(20); }); assert.deepEqual(la, []);
   } finally { process.off('unhandledRejection', nghe); }
 });
+
+/** Phim dài đang chờ duyệt vừa được gửi sửa: có bản trước nằm trong truoc_sua, Claude đã kịp viết lại vài chương. Hàng đợi bị giữ để phim đứng ở trạng thái chờ. */
+async function vuaSua(n = 4) {
+  await ranh(); const id = phimDai(n, { trang_thai: 'duyet', duyet: true, yeu_cau: 'cũ' }), d = srv.hang.d(id), cu = con(d); srv.hang.dang = { v: {} };
+  await srv.hang.sua(id, { yeu_cau: 'Thêm mèo' }); assert.equal(srv.hang.ds.get(id).trang_thai, 'cho'); for (const f of ['chuong_0001/canh.py', 'chuong_0002/canh.py', 'dan_y.json']) writeFileSync(path.join(d, f), 'bản mới'); writeFileSync(path.join(d, 'chuong_0001', 'cu_02.jpg'), 'thừa'); return { id, d, cu };
+}
+const nhaHang = () => { srv.hang.dang = null; }, con = (d) => { const x = anh(d); delete x['viec.json']; delete x['viec.json.cu']; return x; };
+
+test('phim dài vừa gửi sửa rồi hủy: trả lại bảng trước dần dần, trang vẫn được trả lời, bấm đúp không hỏng, không vẽ chen vào', async () => {
+  const { id, d, cu } = await vuaSua(), c = cong(), lam = daLam.length;
+  await thay({ rename: (that) => async (a, b) => (String(a).includes('truoc_sua') ? c.boc(that)(a, b) : that(a, b)) }, async () => {
+    const h1 = goi(`/api/viec/${id}/huy`, {}), h2 = goi(`/api/viec/${id}/huy`, {}); await cho(() => c.cho > 0, 'đang trả'); nhaHang(); srv.hang.keTiep();
+    const t = await tt(), v = t.viec.find((x) => x.id === id); assert.match(v.buoc, /Đang trả lại/); assert.deepEqual(t.dang_chep, {}, 'không báo nhầm là đang chép phim'); assert.equal(daLam.length, lam, 'chưa trả xong thì chưa được vẽ'); c.mo(); assert.deepEqual([(await h1).ma, (await h2).ma], [200, 200]);
+  });
+  const v = srv.hang.ds.get(id); assert.deepEqual([v.trang_thai, v.yeu_cau, v.truoc_sua], ['duyet', 'cũ', undefined]); assert.deepEqual(con(d), cu, 'đúng từng tệp như trước khi sửa, không thừa'); assert.ok(!existsSync(path.join(d, 'truoc_sua')));
+});
+
+test('Claude sửa phim dài bị lỗi: cũng trả lại dần', async () => {
+  const { id, d, cu } = await vuaSua(), c = cong();
+  await thay({ rename: (that) => async (a, b) => (String(a).includes('truoc_sua') ? c.boc(that)(a, b) : that(a, b)) }, async () => { nhaHang(); srv.hang.keTiep(); await cho(() => c.cho > 0, 'đang trả'); assert.equal((await goi('/api/song')).ma, 200); c.mo(); await ranh(); });
+  const v = srv.hang.ds.get(id); assert.equal(v.trang_thai, 'duyet'); assert.match(v.buoc, /Chưa sửa được/); assert.deepEqual(con(d), cu);
+});
+
+test('app tắt ngang giữa lúc trả bảng phân cảnh cũ: lần sau trả nốt, phần đã trả không bị coi là thừa mà xóa', async () => {
+  const { id, d, cu } = await vuaSua(), ds = srv.hang.canTra(srv.hang.ds.get(id)); assert.ok(ds.includes('dan_y.json')); nhaHang(); srv.hang.ds.delete(id);
+  for (const f of ['dan_y.json', 'chuong_0001/canh.py', 'chuong_0003/chuong.json']) fs.renameSync(path.join(d, 'truoc_sua', f), path.join(d, f));
+  const h = new HangDoi(), v = h.ds.get(id); h.dang = { v: {} }; assert.equal(v.trang_thai, 'cho'); await h.huy(id); assert.equal(v.trang_thai, 'duyet'); assert.deepEqual(con(d), cu);
+});
+
+test('duyệt phim dài: đọc mọi chương dần dần, bấm đúp chung một kết quả, dấu đúng như đọc một mạch', async () => {
+  await ranh(); srv.hang.dang = { v: {} }; const id = phimDai(5, { trang_thai: 'duyet', duyet: true }), v = srv.hang.ds.get(id), dau = srv.hang.dauCanh(v), c = cong((f) => String(f).endsWith('canh.py'));
+  await thay({ readFile: c.boc }, async () => { const a = goi(`/api/viec/${id}/ve`, {}), b = goi(`/api/viec/${id}/ve`, {}); await cho(() => c.cho > 0, 'đang đọc'); assert.equal((await goi('/api/song')).ma, 200); assert.equal(v.trang_thai, 'duyet'); assert.ok((await goi(`/api/viec/${id}/sua`, { yeu_cau: 'khác' })).ma >= 400, 'đang duyệt thì không sửa chồng'); c.mo(); assert.deepEqual([(await a).ma, (await b).ma], [200, 200]); });
+  assert.deepEqual([v.trang_thai, v.da_duyet], ['cho', dau]); v.trang_thai = 'huy'; nhaHang();
+});
+
+/* ── Kho tài nguyên ── */
+function doVat(ma, ten, byte = 10) { const d = srv.kho.d(ma); mkdirSync(d, { recursive: true }); writeFileSync(path.join(d, 'tn.json'), JSON.stringify({ ma, muc: 'do_vat', ten, luc: 1, dau: [], goc: [1, 1, 1], chinh: {}, tam_giac: 1 })); writeFileSync(path.join(d, 'luoi.npz'), Buffer.alloc(byte, 7)); srv.kho.docMon(ma); srv.kho.dangKy(); return ma; }
+const racKho = async () => (await goi('/api/kho-tn')).j.rac.map((x) => x.ma);
+
+test('kho tài nguyên: xóa hẳn món nặng thì trang vẫn được trả lời; khôi phục đúng món đang xóa thì báo không còn', async () => {
+  const ma = doVat('dv_aaaaaa', 'Bàn nặng'); assert.equal((await goi('/api/kho-tn/xoa', { ma: [ma] })).ma, 200); assert.deepEqual(await racKho(), [ma]); const c = cong((f) => String(f).includes('thung_rac'));
+  await thay({ rm: c.boc }, async () => { const x = goi('/api/kho-tn/xoa-han', { ma: [ma] }); await cho(() => c.cho > 0, 'đang xóa'); assert.equal((await goi('/api/kho-tn')).ma, 200); const k = goi('/api/kho-tn/khoi-phuc', { ma: [ma] }); c.mo(); assert.equal((await x).ma, 200); assert.equal((await k).ma, 404); });
+  assert.ok(!existsSync(srv.kho.r(ma))); assert.deepEqual(await racKho(), []);
+});
+
+test('kho tài nguyên: món quá hạn trong thùng rác thôi hiện ngay, xóa dần ở phía sau; món còn hạn ở lại', async () => {
+  const [a, b] = [doVat('dv_bbbbbb', 'Ghế cũ'), doVat('dv_cccccc', 'Ghế mới')]; await goi('/api/kho-tn/xoa', { ma: [a, b] }); srv.kho.rac.get(a).xoa_luc = Date.now() - 31 * 86400e3; const c = cong((f) => String(f).includes(a));
+  await thay({ rm: c.boc }, async () => { assert.deepEqual(await racKho(), [b]); await cho(() => c.cho > 0, 'đang dọn'); assert.deepEqual(await racKho(), [b]); assert.equal(c.cho, 1, 'không dọn chồng'); c.mo(); await srv.kho.dangDon; }); assert.ok(!existsSync(srv.kho.r(a))); assert.ok(existsSync(srv.kho.r(b)));
+});
+
+test('kho tài nguyên: xuất gói nặng, trong lúc xuất trang vẫn được trả lời, gói đúng từng byte; ổ đầy thì không để lại tệp dở', async () => {
+  const ma = doVat('dv_dddddd', 'Tủ nặng', 60e6); let xong = false, lan = 0; const x = goi('/api/kho-tn/xuat', { ma: [ma] }).then((r) => { xong = true; return r; }); while (!xong) { assert.equal((await goi('/api/song')).ma, 200); if (!xong) lan++; } assert.ok(lan >= 3, `chỉ trả lời được ${lan} lần`);
+  const { ma: m, j } = await x; assert.equal(m, 201); const r = await fetch(goc + j.tep), b = Buffer.from(await r.arrayBuffer()), n = b.readUInt32LE(8), ml = JSON.parse(b.toString('utf8', 12, 12 + n)); assert.equal(ml.mon[0].tep[0].dai, 60e6); assert.equal(b.length, 12 + n + 60e6); assert.ok(b.subarray(12 + n).equals(Buffer.alloc(60e6, 7)));
+  const goiCu = readdirSync(path.join(process.env.NTV_MOI_TRUONG, 'xuat_ntv')).length; await thay({ open: (that) => async (f, ...t) => { const h = await that(f, ...t); if (String(f).endsWith('.ntv')) h.writeFile = async () => { throw Object.assign(new Error('đầy'), { code: 'ENOSPC' }); }; return h; } }, async () => { const l = await goi('/api/kho-tn/xuat', { ma: [ma] }); assert.ok(l.ma >= 400); assert.match(l.j.loi, /đầy|chỗ/); });
+  assert.equal(readdirSync(path.join(process.env.NTV_MOI_TRUONG, 'xuat_ntv')).length, goiCu);
+});

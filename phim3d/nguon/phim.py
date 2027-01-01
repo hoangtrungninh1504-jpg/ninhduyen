@@ -632,6 +632,7 @@ class _AmThanh:
                     if d[f] < 10 and d[f] == d[f-4:f+5].min() and d[f] < d[f-4] and d[f] < d[f+4] and may[f-4][0] == may[f+4][0] and max(-g[f-4:f+1].min(), g[f:f+5].max()) > 5 and not gan('vut', f/KHUNG_GIAY):
                         ra.append(dict(kieu='am', ten='vut_qua', t=f/KHUNG_GIAY, den=s.giay, to=float(min(1., .35+v[f]*.03)), toc=1., lap=False, dinh=True, mo=True, nv=nv)); break
         if s._tu['phanh'] and any(getattr(nv, 'viec_lai', ()) for nv in s.nv): import do_roi; ra += do_roi.am_tu_dong(s, CO, gan)
+        ra += s._am_phao(CO, gan)
         return ra
 
     def lam_tieng(s, thu_muc=None, kh=0):

@@ -56,3 +56,5 @@ body[data-mat] .ve .lo *{animation-play-state:paused!important}
 .dung-doc .ocu{max-width:140px}.dung-doc .dai-cu{justify-content:safe center}
 @media(min-width:1021px) and (max-height:680px){.ve{--cao:60px}.ve .giua{padding:14px 56px}.ve h1{font-size:32px}.ve .so-lon{margin-top:8px;font-size:16px}.ve .hang{margin-top:14px}.ve .nut{min-height:44px;padding:0 18px}}
 .cuon.dung-doc .cu{max-width:140px}.cuon.dung-doc .cu .k{background:#050d2b}.cuon.dung-doc .cu .k img{object-fit:contain}
+/* chữ của chặng chưa tới lượt vẫn phải đọc được */
+.ocu.cho .kh .trang-ke{opacity:1;background:#a9bff2}.ocu.cho .kh .trang-ke p{color:#0b2872}

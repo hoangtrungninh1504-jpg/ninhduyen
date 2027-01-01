@@ -35,6 +35,7 @@ Cập nhật 01/01/2027. Trạng thái: **Xong** (đã ở nhánh chính, đạt
 | Tới chỗ làm chung mà có người thứ ba chắn: người thứ hai đi xuyên qua; giờ đã có câu báo cho Claude (6bf366e), chưa tự tránh. Đồ vật chắn cũng chỉ báo | claude/ntv-cam-xuc | Chưa làm phần tự tránh | Chọn phía trống, tâm hai người cách trên 0,5 m |
 | Cover: nút cất động tác bắt được vào Kho | claude/ntv-cover-video | Chưa làm | Bấm ở trang Cover, thấy món trong ngăn Động tác |
 | Cover: nghe đủ câu khi nhạc nền to | claude/ntv-cover-tieng | Xong; chưa thử phim thật | Số trước, sau ở COVER.md; chưa thử phim thật, chưa chạy Windows |
+| Cover: phim không lời hay rất ít lời, nghe không được bịa ra câu | claude/ntv-cover-tieng | Chờ ghép | 26 bài không lời 0 câu, có cả phim 3 phút; 72 bài người thật không đổi; chưa chạy Windows |
 | Claude viết cảnh nhanh hơn: xem thử ít lần hơn | claude/ntv-thu-app-that | Xong; chưa đo lại bằng Claude thật sau khi gộp | So 2 phim mỗi bên, chất lượng không giảm |
 | Dựng cảnh bằng Python nhanh hơn | agent trong phiên chính | Xong (981ccef, kho_tinh đạt) | Đầu ra giống hệt trước khi sửa |
 | Đóng gói đủ bản nặng, bản nhẹ, mã nguồn | nhánh chính | Xong, lượt 53111451292 (18ec1ba) ra đủ ba gói, đã gửi; lượt trước 53094743332 (68d4e7d) | Lượt kiểm ra đủ ba gói |
@@ -60,6 +61,9 @@ Cập nhật 01/01/2027. Trạng thái: **Xong** (đã ở nhánh chính, đạt
 | Động tác kết thúc ở tư thế ngồi thì đứng lên đột ngột | claude/ntv-nhan-vat-dong-tac | Chưa làm | Đo và xem hình trên video người thật |
 | Người mặc váy, nhất là trẻ em: váy lật ở động tác ngồi, đá, nhảy | claude/ntv-nguoi | Xong. Đo lại bằng hai bộ đo riêng: không thấy da hở ở nửa trên đùi, cả khi ngồi xe; váy còn phồng nhẹ khi trồng chuối, lăn, nhặt. Chưa quét mọi mẫu với mọi động tác ở phiên ghép | Bài kiểm quét mọi mẫu mặc váy; người khác đo lại bằng số và hình |
 | Hát khi cầm lồng đèn, muôi: đồ che mặt | claude/ntv-cam-xuc | Xong, vào nhánh chính ở 18ec1ba | Xem hình trước, sau |
+| L7: ghi chú chỉ kể việc có trên hình; trang ghi đúng tổng thời gian chờ | claude/ntv-soi-loi | Xong. Phim Claude thật: ghi chú nói rõ nắp hộp quà không mở, nến chưa tắt hẳn; chờ 1026 giây, trang ghi đúng | ghi_chu.test.mjs; phim sinh nhật có trao quà, mở quà, pháo hoa |
+| Hai con cùng mẫu khác màu không cất được vào kho đệm nên lần nào cũng dựng lại | claude/ntv-soi-loi | Xong, chờ ghép | kho_tinh.test.mjs: bản nạp lại giống hệt bản dựng mới |
+| Soi độc lập ad1354d so với fe776a4, sáu mục | claude/ntv-soi-loi (hai agent con) | Soi xong, CHƯA ĐẠT: teo người khi lên xe có mui; rô bốt nhào lộn chìm đầu. Các mục khác đạt, trừ gót chọc váy lúc trồng chuối, ông nội lòi đầu ở xe cảnh sát | Ảnh từng mục, xếp loại |
 | Cô Lan ngồi ghế: tóc văng ra trước, quấn cằm | claude/ntv-cam-xuc | Xong, vào nhánh chính ở 18ec1ba | Xem hình trước, sau |
 | Tương tác dua: tay không chạm hông | claude/ntv-cam-xuc | Xong, vào nhánh chính ở 18ec1ba | Xem hình trước, sau |
 | Ôm: vành mũ đầu bếp cấn đầu người kia | claude/ntv-cam-xuc | Xong, vào nhánh chính ở 18ec1ba | Xem hình trước, sau |
@@ -106,6 +110,7 @@ Cập nhật 01/01/2027. Trạng thái: **Xong** (đã ở nhánh chính, đạt
 | Làm chung: nhắc Claude khi app dời chỗ đứng quá 0,5 m, lối tới bị người, con vật, đồ vật chắn, đang ngồi mà được ôm; chỗ dời tới có người thì chọn chỗ khác | claude/ntv-cam-xuc | Xong ở nhánh, chờ ghép | dang_nguoi.test phần nhac; chạy qua chay_canh xem |
 | Cõng, ôm với máy quay tự đặt có lúc dừng hẳn vì KeyError co0 (may_quay.py, lỗi ẩn từ trước) | claude/ntv-cam-xuc | Xong ở nhánh, chờ ghép | dang_nguoi.test phần nhac, may_quay.test |
 | Tới ôm, bắt tay: tự vòng qua người thứ ba, con vật, xe, đồ vật trong kho; đang ngồi thì đứng dậy rồi mới ôm | claude/ntv-cam-xuc | Xong ở nhánh, chờ ghép | dang_nguoi.test phần tranh, xem khung chạy liền |
+| Cầm ô mà vẫy, chỉ, nhảy, ngồi thì ô co lại rồi mất | claude/ntv-cam-xuc | Xong ở nhánh, chờ ghép | Giữ ô, tay kia làm thay; dang_nguoi.test phần o, xem khung chạy liền |
 | Cõng khi cả hai đội nón lá thì bé lơ lửng (lỗi mới của e328faa) | claude/ntv-cam-xuc | Xong, vào nhánh chính ở 18ec1ba (c2056e1) | Xem hình, dang_nguoi.test |
 | Lượt kiểm trên GitHub về dưới 30 phút: bài nặng ra 7 máy Windows, 7 máy Linux song song; ôm khi đội mũ chia nhỏ; ve_nhanh.test chạy một mình | phiên ghép | Xong: lượt 53111451292 đạt 20 job trong 29 phút | Không bớt bài nào; đóng gói vẫn chờ mọi job đạt |
 | Bài có trình duyệt thật (khoảng 14 tệp) và một phần bài dựng hình trên Windows trước giờ tự bỏ qua trên GitHub, chỉ chạy ở máy ghép: cài trình duyệt ở Ubuntu, trỏ Python có bpy ở Windows | phiên ghép | Đã viết ở nhánh ban-ke, chưa chạy thử | Nhật ký không còn bỏ qua các bài đó vì thiếu trình duyệt, thiếu bpy |

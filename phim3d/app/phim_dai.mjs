@@ -443,12 +443,14 @@ export class PhimDai {
     v.sua_dai = undefined; this.capNhat({ luc: Date.now() }); h.luu(v);
   }
 
+  /** Như dauCanh, đọc dần: phim vài trăm chương trên ổ quay mất mấy giây. Hai hàm phải ra cùng một dấu. */
+  async dauCanhDan() { const b = createHash('sha256'); for (let i = 0; i < this.dy.chuong.length; i++) b.update(`${this.dy.chuong[i].ma} ${await this.h.dauVanTayDan(this.h.d(this.id(i), 'canh.py'))}\n`); return b.digest('hex'); }
   dauCanh() { const b = createHash('sha256'); for (let i = 0; i < this.dy.chuong.length; i++) b.update(`${this.dy.chuong[i].ma} ${this.h.dauVanTay(this.h.d(this.id(i), 'canh.py'))}\n`); return b.digest('hex'); }
 
   async lam(lan) {
     const { h, v } = this; Object.assign(v, { khung: 0, tong: v.dai * FPS, con_lai: undefined }); this.so = { viet: [], ve: [], dai: [] };
     await this.apSua(lan); await this.lapDanY(lan); this.san = await this.timSan();
-    const n = this.dy.chuong.length, duyet = v.duyet && v.da_duyet !== this.dauCanh(); this.da = this.dy.chuong.map(() => ({}));
+    const n = this.dy.chuong.length, duyet = v.duyet && v.da_duyet !== await this.dauCanhDan(); this.da = this.dy.chuong.map(() => ({}));
     try {
       if (duyet) { await this.chayQua(lan, true); this.gopPhanCanh(); v.khung = undefined; return 'duyet'; }
       await this.chayQua(lan, false); v.khung = v.tong; this.capNhat({ xong: n, nay: undefined, ten: undefined });
