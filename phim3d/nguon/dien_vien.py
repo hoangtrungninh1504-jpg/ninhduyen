@@ -234,10 +234,10 @@ class DienVien(NhanVat):
             if len(v) == 2: pos[:, :2] += muot((T-v[0])/.8)[:, None]*v[1]; continue      # xong việc trước thì lùi ra, việc sau tính từ chỗ đã lùi
             t0, t1, X_, H_, tt, vong = v; i0, i1 = np.searchsorted(T, t0), min(np.searchsorted(T, t1), n-1)
             if i0 >= n: continue
-            di_ = _loi_vong(pos[i0, :2], X_[0], *vong['tranh']); can_ = s._giay_toi(di_[1]); san = not vong['ban'] and t0 < .6*can_      # san: chưa bận gì mà không đủ giờ đi tới, mở phim đã ở gần hoặc đứng sẵn tại chỗ
+            di_ = _loi_vong(pos[i0, :2], X_[0], *vong['tranh']); can_ = s._giay_toi(di_[1]); san = not vong['ban'] and t0 < .9*can_      # san: chưa bận gì mà không đủ giờ đi tới, mở phim đã ở gần hoặc đứng sẵn tại chỗ
             a = 0 if san else min(max(0, i0-int(can_*F_)), i0); doi = pos[a:i0, :2].copy(); q = np.linspace(0, 1, i0-a) if i0 > a else np.zeros(0)
             if i0 > a: di_ = _loi_vong(doi[0], X_[0], *vong['tranh'])
-            xa = di_[1]; f0 = max(0., 1-t0/(.6*can_)) if san else 0.
+            xa = di_[1]; f0 = max(0., 1-t0/(.9*can_)) if san else 0.
             if san and (t0 < 1. or xa < .25):
                 pos[:i0, :2] = X_[0]; h[:i0] = H_[0]; c_, r_, *g_ = vong['tranh']
                 if t0 >= .3 and g_ and g_[0] is not None: pos[:i0, :2] += .9*r_*A((math.cos(g_[0]), math.sin(g_[0])))*(1-muot((T[:i0]-t0+.5)/.5))[:, None]      # sắp được cõng: đứng sau lưng rồi mới lên

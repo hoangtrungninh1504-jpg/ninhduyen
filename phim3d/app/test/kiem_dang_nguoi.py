@@ -123,6 +123,10 @@ if muc == 'toi':
             if t < 1: bao(f'{ten_}, tóc giật', toc_giat(y, 0, 2), .8)
             if t == 0 and ten != 'cong': bao(f'{ten_}, người tụt xuống', float(np.ptp(B_[g][:, 2])), .09)
             if t == 4: d = np.linalg.norm((A_-B_)[:, :2], axis=1); g = T < t-(.9 if ten == 'cong' else .5); bao(f'{ten_}, lấn vào người kia', .44-float(d[g].min()), 0)      # cõng thì gần cuối phải áp vào lưng
+    for ten in ('om', 'bat_tay'):      # đứng sát sau lưng nhau, thời gian từ không có tới thừa
+        for t in (0, .7, 1.2, 1.6, 2, 3):
+            p = phim(6); x = p.dien_vien('anh_tuan', s=100, ngang=3.9, quay=90); y = p.dien_vien('toi_non', s=100, ngang=2.9, quay=-90); p.tuong_tac(ten, t, x, y); A_, B_ = hong(x), hong(y); T = x._dung_san()['T']; g = (T >= 0) & (T < t+.3)
+            bao(f'{ten} giây {t}, đứng sau lưng, hông tụt', float(np.ptp(B_[g][:, 2])), .1); bao(f'{ten} giây {t}, đứng sau lưng, lấn vào người kia', .44-float(np.linalg.norm((A_-B_)[:, :2], axis=1)[g].min()), 0)
     p = phim(14); x = p.dien_vien('anh_tuan', s=95, quay=90); y = p.dien_vien('co_lan', s=95, ngang=2); h1 = p.tuong_tac('om', 2, x, y); h2 = p.tuong_tac('om', h1+1.5, x, y); d = np.linalg.norm((hong(x)-hong(y))[:, :2], axis=1); T = x._dung_san()['T']; d1, d2 = (float(np.interp(h-1.5, T, d)) for h in (h1, h2)); bao('ôm hai lần liền, lần sau đứng lệch', abs(d1-d2), .02)
     p = phim(14); x = p.dien_vien(mau('toi_o', 'anh_tuan', cam_phai='o'), s=95); x.lam(3, 'vẫy', den=5); x.lam(7, 'vẫy', den=8.5); p.hoan_tat(); T = x._dung_san()['T']; mo, can = x._ga_o(T); bao('ô cụp, bung nhanh nhất', float(np.abs(np.diff(mo)).max()), .12); bao('cán ô thu nhanh nhất', float(np.abs(np.diff(can)).max()), .17); bao('ô mở ra giữa hai việc sát nhau', float(mo[(T > 3) & (T < 8.4)].max()), .01); bao('ô chưa mở lại khi xong', 1-float(mo[T > 11].min()), .01)
     kh = x.cam_do[0][0].data.shape_keys; bao('ô thiếu hình cụp', 0 if kh and kh.animation_data else 1, 0)
