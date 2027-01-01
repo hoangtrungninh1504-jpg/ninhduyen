@@ -209,19 +209,31 @@ def _tron_viet(w_chu, z, tin=()):
     return ra
 
 
-TIENG_NGUOI = re.compile(r'speech|speaking|conversation|monologue|singing|rapping|whisper|shout|yell|chant|humming|choir|vocal music|capella|babbling|song$', re.I)
-NGUONG_NGUOI = .02      # đo trên 331 câu người nói thật và 20 tiếng động bị đoán thành lời: câu thật thấp nhất 0,04, tiếng động cao nhất 0,013 trừ một cái 0,06
+NOI = re.compile(r'speech|speaking|conversation|monologue|whisper|babbling|shout|yell', re.I)
+HAT = re.compile(r'^(male |female |child )?singing$|rapping|choir|chant|vocal music|capella', re.I)      # bỏ "Synthetic singing", "Bird song", "Singing bowl": nhạc và chim cũng ra các nhãn này
+
+
+def _la_loi(diem):
+    """diem: [(điểm nói, điểm hát, giây)] của từng khúc -> khúc nào có lời.
+    Đo trên 420 khúc người nói thật và 108 khúc tiếng động, nhạc của app: tiếng động giả lời đều dài từ 1,8 giây và dưới 0,15, trừ một tiếng cười 0,41; khúc nói thật dài thấp nhất 0,20, khúc nói ngắn thì có khi chỉ 0,03."""
+    if not any(n >= .5 or h >= .45 for n, h, _ in diem): return [False]*len(diem)      # cả video không chỗ nào rõ là tiếng người
+    return [max(n, .5*h) >= (.18 if dai >= 1.8 else .03) for n, h, dai in diem]
+
+
+def _thua_chu(chu, giay):
+    """Quá ít chữ so với độ dài: "Oh, oh, oh" kéo bốn giây. Chỉ hỏi tới khi khúc đó không rõ là tiếng người."""
+    n = sum(c.isalnum() for c in chu); return giay >= 2 and n < giay*(1.5 if re.search(r'[\u3040-\u30ff\u3400-\u9fff\uac00-\ud7a3]', chu) else 3.5)
 
 
 def _nghe_ra_nguoi(goc):
-    """Hàm chấm một khúc 16 kHz giống tiếng người nói hay hát tới đâu, 0 tới 1. None khi chưa tải bộ nhận loại tiếng (CED)."""
+    """Hàm chấm một khúc 16 kHz: (giống tiếng nói, giống tiếng hát), mỗi số 0 tới 1. None khi chưa tải bộ nhận loại tiếng (CED)."""
     import sherpa_onnx as so
     D = os.path.join(goc, 'mo_hinh', 'loai'); f = [os.path.join(D, t) for t in ('model.int8.onnx', 'class_labels_indices.csv')]
     if not all(map(os.path.isfile, f)): return None
-    may = so.AudioTagging(so.AudioTaggingConfig(model=so.AudioTaggingModelConfig(ced=f[0], num_threads=LUONG), labels=f[1], top_k=30))
+    may = so.AudioTagging(so.AudioTaggingConfig(model=so.AudioTaggingModelConfig(ced=f[0], num_threads=LUONG), labels=f[1], top_k=60))
     def cham(x):
-        x = x[:160000]; x = x*min(30., .1/(float(np.sqrt((x**2).mean())) if len(x) else 1.) if x.any() else 1.); s = may.create_stream(); s.accept_waveform(16000, np.pad(x, (0, max(0, 16000-len(x)))).astype(np.float32)); return max([e.prob for e in may.compute(s) if TIENG_NGUOI.search(e.name)] or [0.])
-    return lambda x: max(cham(x[i:i+160000]) for i in range(0, max(1, len(x)-8000), 160000))
+        x = x[:160000]; x = x*min(30., .1/(float(np.sqrt((x**2).mean())) if len(x) else 1.) if x.any() else 1.); s = may.create_stream(); s.accept_waveform(16000, np.pad(x, (0, max(0, 16000-len(x)))).astype(np.float32)); ds = [(e.name, e.prob) for e in may.compute(s)]; return [max([p for t, p in ds if k.search(t) and 'synthesizer' not in t] or [0.]) for k in (NOI, HAT)]
+    return lambda x: tuple(max(k) for k in zip(*(cham(x[i:i+160000]) for i in range(0, max(1, len(x)-8000), 160000))))
 
 
 def _do_giong(so, c, x):
@@ -257,8 +269,9 @@ def nghe(goc, vao, ra, tieng='', tep_goc=''):
     doan = _do_giong(so, c, x); chat = []
     doan = _noi_doan(x, doan, co_nen=co_nen)
     # Chó sủa, ếch kêu, tiếng rô bốt hay lọt qua bộ dò giọng, rồi Whisper đoán thành "Whoa", "Mmm". Khúc nào không có vẻ gì là tiếng người thì khỏi nghe.
-    ra_nguoi = _nghe_ra_nguoi(goc); lat = lambda d, n: x[max(0, d-1600):d+n+1600]; diem = [ra_nguoi(lat(d, len(s))) for d, s in doan] if ra_nguoi else []
-    if ra_nguoi: doan = [q for q, p in zip(doan, diem) if p >= NGUONG_NGUOI] if max(diem, default=0) >= .1 else []      # cả video không chỗ nào rõ là tiếng người: không có lời
+    ra_nguoi = _nghe_ra_nguoi(goc); ngo = set()
+    if ra_nguoi:
+        diem = [(*ra_nguoi(x[max(0, d-1600):d+len(s)+1600]), len(s)/16000) for d, s in doan]; ngo = {d for (d, _), (n, h, _) in zip(doan, diem) if max(n, h) < .5}; doan = [q for q, co in zip(doan, _la_loi(diem)) if co]
     if not doan:
         return ghi_json(ra, {'tieng': None, 'cau': []})
     def doan_nghe(d, s, khac=False):
@@ -315,7 +328,7 @@ def nghe(goc, vao, ra, tieng='', tep_goc=''):
             if co_nen: a0, b0 = _siet(a0, b0, chat)
             if _bia(chu): bo.append(chu[:400]); continue
             if not chu or b0-a0 < .15 or not any(k.isalnum() for k in chu): continue
-            if ra_nguoi and ra_nguoi(lat(int(a0*16000), int((b0-a0)*16000))) < NGUONG_NGUOI: bo.append(chu[:400]); continue
+            if d in ngo and _thua_chu(chu, b0-a0): bo.append(chu[:400]); continue
             cau.append(dict(tu=round(a0, 2), den=round(b0, 2), chu=chu[:400], tieng=r.lang or chinh, cao=cao_do(x[int(a0*16000):int(b0*16000)])))
     ghi_json(ra, {'tieng': chinh, 'cau': cau, 'bo': bo})
 
