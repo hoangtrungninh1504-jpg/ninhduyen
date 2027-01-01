@@ -5,6 +5,7 @@ import { HINH_DU, KHO, NGAN, TN, layBC, layNV, monNgan, nganNV, taiKho, timMon }
 import { S, dienForm, duaVao, luu } from './lam_phim.js';
 import { chonTepLogo } from './tuy_chon.js';
 import { moXuong } from './xuong.js';
+import { hoiTach } from './tach_giong.js';
 
 export const TEN = 'Kho tài nguyên';
 let khung = null, ngan = 'nhan_vat', q = '', loaiAm = '', loaiNV = '', chonNhieu = null;   // chonNhieu: Set mã khi đang chọn nhiều món
@@ -82,14 +83,15 @@ const xuatTep = (ds) => lam(async () => { const r = await api.tnXuat(ds.map((x) 
 async function napTep(ds) {
   if (!ds.length) return;
   if (ngan === 'logo') return lam(async () => { await chonTepLogo(ds[0]); bao('Đã lưu logo. Phim sau sẽ dùng logo này.'); });
-  const o = el('ul', { class: 'nap-ds' }), xong = [], trung = []; let nhac = ''; $('#kho-than').before(o); $('.kho').classList.add('dang-nap');
+  const o = el('ul', { class: 'nap-ds' }), xong = [], trung = []; let nhac = '', baiHat = null; $('#kho-than').before(o); $('.kho').classList.add('dang-nap');
   for (const t of ds) {
     const chu = el('span', {}, `Đang thêm ${t.name}`), tk = el('div', { class: 'thanh', role: 'progressbar', 'aria-label': `Đang thêm ${t.name}`, 'aria-valuemin': 0, 'aria-valuemax': 100 }, el('i')), l = el('li', {}, chu, tk), amT = ngan === 'am_thanh' && !/\.ntv$/i.test(t.name); o.append(l);
     let dem = null; const phan = (p) => { tk.style.setProperty('--p', p * 100); tk.setAttribute('aria-valuenow', Math.round(p * 100)); if (p === 1 && !dem) { const t0 = Date.now(); tk.className = 'go'; dem = setInterval(() => { chu.textContent = `Đang chuyển đổi ${t.name}, đã ${lau((Date.now() - t0) / 1000)}. Tệp nặng có thể mất vài phút.`; }, 1000); chu.textContent = `Đang chuyển đổi ${t.name}`; } };
-    try { const max = amT ? KHO.am.nang_nhat : TN.gioi_han.mb * 1048576; if (t.size > max) throw new Error(`Tệp này nặng hơn ${Math.round(max / 1048576)} MB. Hãy dùng bản nhẹ hơn.`); const r = amT ? await api.amNhap(t, loaiAm, phan) : await api.tnNhap(t, phan); l.remove(); if (r.trung?.length) trung.push({ t, ds: r.trung }); else xong.push(r.ten ?? t.name); if (r.nhac) nhac = r.nhac; await taiKho(); }
+    try { const max = amT ? KHO.am.nang_nhat : TN.gioi_han.mb * 1048576; if (t.size > max) throw new Error(`Tệp này nặng hơn ${Math.round(max / 1048576)} MB. Hãy dùng bản nhẹ hơn.`); const r = amT ? await api.amNhap(t, loaiAm, phan) : await api.tnNhap(t, phan); l.remove(); if (r.trung?.length) trung.push({ t, ds: r.trung }); else { xong.push(r.ten ?? t.name); if (amT && r.loai === 'nhac') baiHat = r; } if (r.nhac) nhac = r.nhac; await taiKho(); }
     catch (e) { l.className = 'xau'; tk.remove(); chu.textContent = `${t.name}: ${e.message}`; l.append(nutHinh('dong', 'Ẩn dòng này', () => { l.remove(); if (!o.children.length) o.remove(); })); } finally { clearInterval(dem); }
   }
   if (!o.children.length) o.remove(); $('.kho')?.classList.toggle('dang-nap', !!$('.nap-ds')); if (nhac) bao(nhac); else if (xong.length) bao(xong.length === 1 ? `Đã thêm ${xong[0].replace(/\.[^.]+$/, '')} vào kho` : `Đã thêm ${xong.length} tệp vào kho`);
+  if (baiHat && !trung.length) hoiTach(baiHat.ten);
   if (trung.length) { const ten = trung.flatMap((x) => x.ds.map((m) => m.ten)); hoi({ ten: ten.length > 1 ? `${ten.length} món đã có trong kho` : 'Món này đã có trong kho', than: el('p', {}, `${ten.slice(0, 6).join(', ')}${ten.length > 6 ? '...' : ''}. App chưa thêm lần nữa.`), nut: 'Vẫn thêm', dong: 'Thôi', lam: async () => { for (const x of trung) await api.tnNhap(x.t, undefined, x.ds.map((m) => m.i)); await taiKho(); bao('Đã thêm vào kho'); } }); }
 }
 

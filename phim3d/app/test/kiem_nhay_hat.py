@@ -117,7 +117,7 @@ def tach():
     ken = .2*sum(np.sin(2*np.pi*f*k*n+k)/k for f in (233, 349, 466) for k in range(1, 8))*(.7+.3*np.sign(np.sin(2*np.pi*2*n))); bai = np.stack([ken+giong, .9*ken+giong], 1).astype('f4'); ri = (.004*ken+.0005*r.standard_normal(len(n))).astype('f4')
     cu, kho, dem = H._tach, H._bo_tach, os.environ.get('NTV_KHO_DEM'); goi = []
     with tempfile.TemporaryDirectory() as d:
-        os.environ['NTV_KHO_DEM'] = d; H._bo_tach = lambda: ('gia', 'gia')
+        os.environ['NTV_KHO_DEM'] = d; H._bo_tach = lambda: ('uvr', 'gia', [])
         try:
             ty = .9/np.abs(bai).max(); H._tach = lambda x, bo: goi.append(1) or np.stack([giong*ty+ri]*2, 1).astype('f4'); m = H.nhep((bai, H_)); t = np.arange(0, 12, .02); c = np.array([any(a <= v < b for a, b in m['quang']) for v in t]); that = ((t > 2) & (t < 5)) | ((t > 7) & (t < 10)); mo = np.interp(t, *zip(*m['nut']['ham']))
             assert m['tach'] and (c == that).mean() > .95 and mo[~that & (np.abs(t-5) > .3) & (np.abs(t-10) > .3) & (np.abs(t-2) > .2) & (np.abs(t-7) > .2)].max() < .1, 'nhạc rỉ sang mà miệng vẫn mở'
@@ -125,8 +125,18 @@ def tach():
             bai2 = np.stack([ken, ken], 1).astype('f4'); H._tach = lambda x, bo: np.stack([ri*3]*2, 1); m = H.nhep((bai2, H_)); assert m['quang'] == [] and m['tin'] == 1. and max(v for _, v in m['nut']['ham']) == 0, 'nhạc không lời mà vẫn nhép'
             def hong(x, bo): raise RuntimeError('thử')
             H._tach = hong; m = H.nhep((bai2*.5, H_)); assert not m['tach'] and m['tin'] <= .4, 'bộ tách hỏng thì đoán như cũ, không sập'
+            H._bo_tach = lambda: ('spleeter', 'gia', []); H._tach = lambda x, bo: goi.append(1) or np.stack([giong*ty+ri*4]*2, 1).astype('f4'); m = H.nhep((bai, H_)); assert len(goi) == 2 and m['tach'] and m['quang'], 'đổi bộ tách thì phải tách lại'
             H._bo_tach = lambda: None; m = H.nhep((bai, H_)); assert not m['tach'] and m['tin'] <= .4
         finally: H._tach, H._bo_tach = cu, kho; os.environ.pop('NTV_KHO_DEM'); dem is None or os.environ.__setitem__('NTV_KHO_DEM', dem)
+    with tempfile.TemporaryDirectory() as d:      # chọn bộ tách: có UVR (người dùng tự tải trong Cover) thì UVR, không thì Spleeter, thiếu một tệp thì coi như chưa có
+        cu_cc, cu_mt = os.environ.get('NTV_COVER_CONG_CU'), os.environ.get('NTV_MOI_TRUONG'); os.environ['NTV_COVER_CONG_CU'] = d; os.environ['NTV_MOI_TRUONG'] = d
+        def tep(t): f = os.path.join(d, *t.split('/')); os.makedirs(os.path.dirname(f), exist_ok=True); open(f, 'w').close()
+        try:
+            tep('goi/sherpa_onnx/__init__.py'); tep('mo_hinh/spleeter/vocals.fp16.onnx'); assert H._bo_tach() is None
+            tep('mo_hinh/spleeter/accompaniment.fp16.onnx'); assert H._bo_tach()[0] == 'spleeter' and len(H._bo_tach()[2]) == 2
+            tep('mo_hinh/uvr_hq4.onnx'); assert H._bo_tach()[0] == 'uvr'
+        finally:
+            for k_, v_ in (('NTV_COVER_CONG_CU', cu_cc), ('NTV_MOI_TRUONG', cu_mt)): os.environ.pop(k_); v_ is None or os.environ.__setitem__(k_, v_)
     if not H.co_tach(): print('BỎ QUA phần tách thật: máy chưa có bộ tách giọng'); return
     import giong_noi as G
     if not G.co_giong(): print('BỎ QUA phần tách thật: máy chưa có bộ giọng'); return

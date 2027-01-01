@@ -23,6 +23,7 @@ import { docDangMo, ghiDangMo, giuCho } from './mot_app.mjs';
 import { batLoiLa, moNhatKy } from './nhat_ky.mjs';
 import { donKhungHuy, trongGB } from './o_dia.mjs';
 import { Cover, NANG_NHAT as NANG_NHAT_CV } from './cover.mjs';
+import { TachGiong } from './tach_giong.mjs';
 import { Card } from './card.mjs';
 import { KhoTaiNguyen, nganAmThanh, NANG_NHAT as NANG_NHAT_TN } from './kho_tai_nguyen.mjs';
 
@@ -52,8 +53,8 @@ const tenTep = (s) => s.replace(/[\\/:*?"<>|\u0000-\u001f]/g, ' ').replace(/[. ]
 /** Tên tệp tải về có dấu tiếng Việt; trình duyệt cũ dùng tên không dấu. */
 const taiVe = (ten, phu) => `attachment; filename="${phu}"; filename*=UTF-8''${encodeURIComponent(ten).replace(/['()*]/g, (c) => `%${c.charCodeAt(0).toString(16).toUpperCase()}`)}`;
 
-export function taoServer({ hang = new HangDoi(), xuong = new Xuong(), am = new KhoAm(), kho = new KhoTaiNguyen({ xuong }).cam(nganAmThanh(am, { docCongThucAm, docWav })), xemGiong = kiemGiong, xemMoiTruong = kiemTra, cai = caiDat, moClaude = moCuaSoClaude, thuLai = () => mayNhanh({ lai: true }), moThuMuc, may, cover: coverSan } = {}) {
-  const cover = coverSan ?? new Cover({ hang, am, coGiong: () => giong?.co !== false });
+export function taoServer({ hang = new HangDoi(), xuong = new Xuong(), am = new KhoAm(), kho = new KhoTaiNguyen({ xuong }).cam(nganAmThanh(am, { docCongThucAm, docWav })), xemGiong = kiemGiong, xemMoiTruong = kiemTra, cai = caiDat, moClaude = moCuaSoClaude, thuLai = () => mayNhanh({ lai: true }), moThuMuc, may, cover: coverSan, tachGiong: tachSan } = {}) {
+  const cover = coverSan ?? new Cover({ hang, am, coGiong: () => giong?.co !== false }), tachGiong = tachSan ?? new TachGiong({ ban: () => !!cover.congCu?.dang });
   const thuVien = new ThuVien(hang, { mo: moThuMuc });
   const caiVao = { chay: false, tien_do: null, loi: null };
   let mt = null, mtDang = null, dangThu = 0, giong = null, giongDang = null;
@@ -99,6 +100,7 @@ export function taoServer({ hang = new HangDoi(), xuong = new Xuong(), am = new 
         if (url === '/logo-rieng.png') return tep(tepLogo(), 'image/png');
         if (/^\/api\/cover(?:\/|$)/.test(url) && cover.xemDuong(url, { json, tep, taiVe })) return;
         if (await tro.xem(url, res, json)) return;
+        if (url === '/api/tach-giong') return json(tachGiong.xem());
         if (url === '/api/card') return json(await card.xem());
         if (url === '/api/song') return json({ app: 'ntv-render-video-game', dau: DAU });
         if (url === '/api/kho') {
@@ -156,6 +158,9 @@ export function taoServer({ hang = new HangDoi(), xuong = new Xuong(), am = new 
       if (d === null || typeof d !== 'object') return json({ loi: 'JSON không hợp lệ' }, 400);
       if (await tro.lam(url, d ?? {}, json)) return;
       if (await card.lam(url, d ?? {}, json)) return;
+      if (url === '/api/cover/cong-cu/tai' && tachGiong.bo.dang) throw new SaiYeuCau('App đang tải bộ nghe giọng hát. Chờ tải xong rồi bấm lại.'); // hai bên dùng chung một thư mục
+      if (url === '/api/tach-giong/tai') return json(tachGiong.tai());
+      if (url === '/api/tach-giong/dung') return json(tachGiong.dung());
       const tatGiong = () => { if (d?.am_thanh && giong?.co === false) d.am_thanh.giong = false; }; // máy không đọc được thì không hứa với Claude là có tiếng nói
       if (url === '/api/viec') { tatGiong(); return json({ id: hang.tao(d).id }, 201); }
       if (url === '/api/logo') { if (d.xoa === true) { xoaLogo(); return json(null); } return json(await luuLogo(d)); }

@@ -7,7 +7,7 @@
     k = tu_hat(b, giong='be', ra='hat.wav')              # ra tiếng hát có nhạc đệm; k có 'nut' để nhép miệng, 'nhip' để đưa cho nhay_mua.nhay_theo_nhac()
     python hat.py "Lời câu một / Lời câu hai" be hat.wav
 
-Bài hát trộn sẵn: app tách giọng khỏi nhạc bằng UVR-MDX-NET (tải cùng phần Cover) rồi mới nghe. Máy chưa có phần đó thì chỉ đoán được gần đúng, kèn và đàn dây dễ bị nhầm là giọng: nên đưa `giong_rieng`
+Bài hát trộn sẵn: app tách giọng khỏi nhạc rồi mới nghe, bằng Spleeter (app/tach_giong.mjs, tải riêng khi người dùng đồng ý) hoặc UVR nếu người dùng đã tự tải trong phần Cover. Máy chưa có bộ nào thì chỉ đoán được gần đúng, kèn và đàn dây dễ bị nhầm là giọng: nên đưa `giong_rieng`
 hoặc đưa lời kèm mốc giây. Tiếng tự hát chỉ dùng giọng Piper đi kèm app (CC BY 4.0) và nhạc cụ tổng hợp trong am_thanh.py; không bắt chước giọng người thật.
 """
 import json, math, os, re, sys, time, unicodedata
@@ -191,16 +191,19 @@ def nghe_giong(tep, rieng=False):
 
 
 # ───────────────────────── tách giọng khỏi nhạc ─────────────────────────
-HZ_TACH, RI = 44100, -27.      # RI: giọng tách ra nhỏ hơn cả bài chừng ấy dB thì chỉ là nhạc rỉ sang, không phải người hát
+HZ_TACH = 44100
+RI = {'uvr': (-27., 6.), 'spleeter': (-20., 9.)}      # giọng tách ra nhỏ hơn cả bài chừng ấy dB thì chỉ là nhạc rỉ sang; cả bài không chỗ nào vượt mức đó thêm mấy dB nữa thì không có ai hát
 
 
 def _bo_tach():
-    """(thư mục gói sherpa-onnx, mô hình UVR) do app tải: dùng chung với phần Cover. Chưa có thì None."""
-    o = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..'); mt = os.environ.get('NTV_MOI_TRUONG') or os.path.join(o, '.moi_truong')
-    ds = [os.environ.get('NTV_COVER_CONG_CU'), os.path.join(mt, 'cover'), os.path.join(o, 'bo_chay', 'cover')]
-    for d in (os.path.abspath(q) for q in ds if q):
-        g, m = os.path.join(d, 'goi'), os.path.join(d, 'mo_hinh', 'uvr_hq4.onnx')
-        if os.path.isfile(os.path.join(g, 'sherpa_onnx', '__init__.py')) and os.path.isfile(m): return g, m
+    """(tên bộ tách, thư mục gói sherpa-onnx, các tệp mô hình) đã có trên máy, chưa có thì None. Ai đã tự tải UVR trong phần Cover thì dùng UVR vì sạch hơn, không thì Spleeter do app tải khi người dùng đồng ý."""
+    o = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..'); mt = os.environ.get('NTV_MOI_TRUONG') or os.path.join(o, '.moi_truong'); ds = [os.path.abspath(q) for q in (os.environ.get('NTV_COVER_CONG_CU'), os.path.join(mt, 'cover')) if q]
+    goi = next((g for g in (os.path.join(d, 'goi') for d in ds) if os.path.isfile(os.path.join(g, 'sherpa_onnx', '__init__.py'))), None)
+    if not goi: return None
+    for ten, tep in (('uvr', ('uvr_hq4.onnx',)), ('spleeter', ('spleeter/vocals.fp16.onnx', 'spleeter/accompaniment.fp16.onnx'))):
+        for d in ds:
+            f = [os.path.join(d, 'mo_hinh', *t.split('/')) for t in tep]
+            if all(map(os.path.isfile, f)): return ten, goi, f
     return None
 
 
@@ -211,14 +214,14 @@ def co_tach():
 
 def _tach(x, bo):
     """(n, 2) ở 44100 Hz -> giọng hát cùng cỡ. Từng khúc 30 giây, mép chồng nhau một giây; đệm nửa giây im hai đầu vì mô hình hay nổ ở mép."""
-    goi, mo = bo
+    ten, goi, mo = bo; uvr = ten == 'uvr'
     if goi not in sys.path: sys.path.append(goi)
     dll = os.path.join(goi, 'sherpa_onnx', 'lib', 'onnxruntime.dll')
     if os.name == 'nt' and os.path.isfile(dll): import ctypes; ctypes.CDLL(dll)      # Windows có sẵn một onnxruntime.dll cũ, phải nạp đúng bản đi kèm trước
     import sherpa_onnx as S
-    may = S.OfflineSourceSeparation(S.OfflineSourceSeparationConfig(model=S.OfflineSourceSeparationModelConfig(num_threads=max(1, min(8, (os.cpu_count() or 2)-1)), uvr=S.OfflineSourceSeparationUvrModelConfig(mo)))); H = HZ_TACH; D = H//2; n = len(x); ra = np.zeros_like(x); i = 0
+    may = S.OfflineSourceSeparation(S.OfflineSourceSeparationConfig(model=S.OfflineSourceSeparationModelConfig(num_threads=max(1, min(8, (os.cpu_count() or 2)-1)), **({'uvr': S.OfflineSourceSeparationUvrModelConfig(*mo)} if uvr else {'spleeter': S.OfflineSourceSeparationSpleeterModelConfig(*mo)})))); H = HZ_TACH; D = H//2; n = len(x); ra = np.zeros_like(x); i = 0
     while i < n:
-        a, b = max(0, i-H), min(n, i+30*H); k = may.process(H, np.ascontiguousarray(np.pad(x[a:b], ((D, D+max(0, H-(b-a))), (0, 0))).T)); y = np.asarray(k.stems[1].data, 'f4').T[D:D+b-a]; y = np.clip(np.nan_to_num(np.pad(y, ((0, b-a-len(y)), (0, 0)))), -1.5, 1.5)
+        a, b = max(0, i-H), min(n, i+30*H); k = may.process(H, np.ascontiguousarray(np.pad(x[a:b], ((D, D+max(0, H-(b-a))), (0, 0))).T)); y = np.asarray(k.stems[1 if uvr else 0].data, 'f4').T[D:D+b-a]; y = np.clip(np.nan_to_num(np.pad(y, ((0, b-a-len(y)), (0, 0)))), -1.5, 1.5)
         if a < i: v = np.linspace(0, 1, i-a, dtype='f4')[:, None]; ra[a:i] = ra[a:i]*(1-v)+y[:i-a]*v
         ra[i:b] = y[i-a:]; i = b
     return ra
@@ -231,7 +234,7 @@ def _giong_trong_bai(tep):
     import hashlib
     x = _doc_nhac(tep, HZ_TACH).astype('f4')
     if len(x) < .3*HZ_TACH or np.abs(x).max() < 1e-4: return nghe_giong((x, HZ_TACH), rieng=True)
-    d = os.environ.get('NTV_KHO_DEM', ''); kho = None if d.lower() in ('tat', '0') else os.path.join(os.path.abspath(d or os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '.kho_dem')), 'giong_hat'); f = kho and os.path.join(kho, hashlib.sha256(b'tach 1'+x.tobytes()).hexdigest()[:24]+'.npy')
+    d = os.environ.get('NTV_KHO_DEM', ''); kho = None if d.lower() in ('tat', '0') else os.path.join(os.path.abspath(d or os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '.kho_dem')), 'giong_hat'); f = kho and os.path.join(kho, hashlib.sha256(b'tach 2 '+bo[0].encode()+x.tobytes()).hexdigest()[:24]+'.npy')
     v = None
     if f and os.path.isfile(f):
         try: v = np.load(f).astype('f4')/32767; os.utime(f)
@@ -248,14 +251,14 @@ def _giong_trong_bai(tep):
                 os.replace(tam, f); cu = sorted((e for e in os.scandir(kho) if e.name.endswith('.npy')), key=lambda e: e.stat().st_mtime)
                 for e in cu[:-30]: os.remove(e.path)
             except OSError: pass
-    return _bo_ri(v, x/max(1e-6, float(np.abs(x).max()))*.9)
+    return _bo_ri(v, x/max(1e-6, float(np.abs(x).max()))*.9, *RI[bo[0]])
 
 
-def _bo_ri(v, x):
+def _bo_ri(v, x, ri, them):
     """v: giọng đã tách ở 22050 Hz, x: cả bài ở 44100 Hz. Tắt những chỗ giọng chỉ là nhạc rỉ sang rồi mới nghe."""
-    b = 441; m = min(len(v)//b, len(x)//(2*b)); ev = np.sqrt((v[:m*b].reshape(-1, b)**2).mean(1)); ex = np.sqrt((x[:2*m*b].mean(1).reshape(-1, 2*b)**2).mean(1)); san = np.percentile(ex, 90)*10**(RI/20); mo = maximum_filter1d(gaussian_filter1d(ev, 2), 15) > san; co = gaussian_filter1d(mo.astype(float), 2)
+    b = 441; m = min(len(v)//b, len(x)//(2*b)); ev = np.sqrt((v[:m*b].reshape(-1, b)**2).mean(1)); ex = np.sqrt((x[:2*m*b].mean(1).reshape(-1, 2*b)**2).mean(1)); san = np.percentile(ex, 90)*10**(ri/20); mo = maximum_filter1d(gaussian_filter1d(ev, 2), 15) > san; co = gaussian_filter1d(mo.astype(float), 2)
     g = np.interp(np.arange(len(v))/b-.5, np.arange(m), co) if m else np.zeros(len(v)); k = nghe_giong((v*g, HZ_NGHE), rieng=True)
-    if not mo.any() or np.percentile(ev[mo], 95) < 2*san: k = {**k, **{q: k[q]*0 for q in ('co', 'to', 'tron', 'bat')}, 'quang': [], 'tin': 1.}      # cả bài không có ai hát, và biết chắc điều đó
+    if not mo.any() or np.percentile(ev[mo], 95) < san*10**(them/20): k = {**k, **{q: k[q]*0 for q in ('co', 'to', 'tron', 'bat')}, 'quang': [], 'tin': 1.}      # cả bài không có ai hát, và biết chắc điều đó
     return k
 
 
