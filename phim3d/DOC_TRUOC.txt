@@ -196,6 +196,9 @@ Gõ một câu mô tả, app dựng thành video hoạt hình 3D trên máy củ
      CC BY 4.0 (creativecommons.org/licenses/by/4.0). Làm từ bộ tiếng
      nói VAIS-1000 (Truong Do) và Hi-Fi TTS (Bakhturina và cộng sự).
      App có đổi cao độ, âm sắc, tốc độ để làm giọng từng nhân vật.
+   - Giọng tiếng Anh: en_US-ljspeech-medium, dự án Piper voices, Bryce
+     Beattie làm từ bộ tiếng nói LJ Speech (Keith Ito, Linda Johnson);
+     bộ tiếng nói và giọng đều thuộc phạm vi công cộng.
    - Bộ đọc: Piper (giấy phép MIT), ONNX Runtime của Microsoft (MIT),
      espeak-ng (GNU GPL phiên bản 3).
    - Giấy phép đầy đủ và nơi lấy mã nguồn espeak-ng nằm trong thư mục

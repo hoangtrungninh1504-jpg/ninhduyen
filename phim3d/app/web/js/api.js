@@ -76,6 +76,7 @@ class Api {
   /* Máy */
   kiemTra() { return this.goi('/api/kiem-tra', {}); }
   caiDat() { return this.goi('/api/cai-dat', {}); }
+  taiGiongAnh() { return this.goi('/api/cai-dat', { phan: 'giong_anh' }); }
   kieuVe(kieu) { return this.goi('/api/kieu-ve', { kieu }); }
   moClaude(viec) { return this.goi(`/api/claude/${viec}`, {}); }
   capNhatClaude() { return this.goi('/api/claude/cap-nhat', {}); }

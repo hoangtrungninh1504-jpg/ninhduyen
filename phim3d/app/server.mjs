@@ -5,10 +5,10 @@ import { pipeline } from 'node:stream';
 import { createHash } from 'node:crypto';
 import { createReadStream, existsSync, readFileSync, statSync } from 'node:fs';
 import path from 'node:path';
-import { APP, LUONG, MOI_TRUONG, PHIM3D, caiDat, datKieuVe, datSoLuong, gioBuoc, kiemTra, mayNhanh, moCuaSoClaude, pythonMoiTruong, soLuong } from './moi_truong.mjs';
+import { APP, LUONG, MOI_TRUONG, PHIM3D, caiDat, datKieuVe, datSoLuong, gioBuoc, kiemTra, mayNhanh, moCuaSoClaude, pythonMoiTruong, soLuong, taiGiongAnh } from './moi_truong.mjs';
 import { luongTheoRam } from './phim_song.mjs';
 import { MAU } from './mau_san.mjs';
-import { AN, BOI_CANH, CHAT_LUONG, CHUYEN_CANH, DAI, HIEU_UNG, KIEU_QUAY, MODEL, NHIEU_BOI_CANH, NHIEU_NHAT, SaiYeuCau, THU, TI_LE, XE, amGoiTen, gioiHan } from './kho.mjs';
+import { AN, BOI_CANH, CHAT_LUONG, CHUYEN_CANH, DAI, HIEU_UNG, KIEU_QUAY, MODEL, NHIEU_BOI_CANH, NHIEU_NHAT, SaiYeuCau, THU, TI_LE, XE, amGoiTen, gioiHan, noiAnh } from './kho.mjs';
 import { layLogo, luuLogo, tepLogo, xoaLogo } from './hau_ky.mjs';
 import { HangDoi } from './viec.mjs';
 import { tepBanDau } from './ban_dau.mjs';
@@ -61,7 +61,7 @@ const taiVe = (ten, phu) => `attachment; filename="${phu}"; filename*=UTF-8''${e
 
 const taoKhoTn = (xuong, am, don) => new KhoTaiNguyen({ xuong, don }).cam(nganAmThanh(am, { docCongThucAm, docWav }));
 
-export function taoServer({ hang = new HangDoi(), xuong = new Xuong(), am = new KhoAm(), kho = taoKhoTn(xuong, am), xemGiong = kiemGiong, xemMoiTruong = kiemTra, cai = caiDat, moClaude = moCuaSoClaude, thuLai = () => mayNhanh({ lai: true }), moThuMuc, may, dem, don = true, cover: coverSan, tachGiong: tachSan } = {}) { // don: false thì người gọi tự dọn thùng rác sau
+export function taoServer({ hang = new HangDoi(), xuong = new Xuong(), am = new KhoAm(), kho = taoKhoTn(xuong, am), xemGiong = kiemGiong, xemMoiTruong = kiemTra, cai = caiDat, caiAnh = taiGiongAnh, moClaude = moCuaSoClaude, thuLai = () => mayNhanh({ lai: true }), moThuMuc, may, dem, don = true, cover: coverSan, tachGiong: tachSan } = {}) { // don: false thì người gọi tự dọn thùng rác sau
   const cover = coverSan ?? new Cover({ hang, am, coGiong: () => giong?.co !== false }), tachGiong = tachSan ?? new TachGiong({ ban: () => !!cover.cc?.dang });
   const thuVien = new ThuVien(hang, { mo: moThuMuc, don });
   const caiVao = { chay: false, tien_do: null, loi: null };
@@ -172,7 +172,7 @@ export function taoServer({ hang = new HangDoi(), xuong = new Xuong(), am = new 
       if (url === '/api/cover/cong-cu/tai' && tachGiong.bo.dang) throw new SaiYeuCau('App đang tải bộ nghe giọng hát. Chờ tải xong rồi bấm lại.'); // hai bên dùng chung một thư mục
       if (url === '/api/tach-giong/tai') return json(tachGiong.tai());
       if (url === '/api/tach-giong/dung') return json(tachGiong.dung());
-      const tatGiong = () => { if (d?.am_thanh && giong?.co === false) d.am_thanh.giong = false; }; // máy không đọc được thì không hứa với Claude là có tiếng nói
+      const tatGiong = (v) => { if (d?.am_thanh && typeof d.am_thanh === 'object' && (noiAnh(d) || (d.am_thanh.ngon_ngu === undefined && noiAnh(v)) ? giong?.anh?.co === false : giong?.co === false)) d.am_thanh.giong = false; }; // máy không đọc được thì không hứa với Claude là có tiếng nói
       if (url === '/api/viec') { tatGiong(); return json({ id: (await hang.tao(d)).id }, 201); }
       if (url === '/api/logo') { if (d.xoa === true) { xoaLogo(); return json(null); } return json(await luuLogo(d)); }
       if (url === '/api/am-thanh/goi-ten') { const g = amGoiTen(String(d?.ke ?? '').slice(0, 6000)); return json({ dung: g.dung.map((c) => c.ten), gan: g.gan.map((c) => c.ten), thieu: g.thieu }); }
@@ -206,7 +206,7 @@ export function taoServer({ hang = new HangDoi(), xuong = new Xuong(), am = new 
       if (url === '/api/cai-dat') {
         if (caiVao.chay) return json({ loi: 'Đang cài rồi' }, 409);
         Object.assign(caiVao, { chay: true, loi: null, tien_do: gioBuoc({ buoc: 'Bắt đầu', phan: null }) });
-        cai((t) => { caiVao.tien_do = gioBuoc(t, caiVao.tien_do); }, (t) => { srv.dangCai = t; }).catch((e) => { caiVao.loi = e.message; }).then(kiem).finally(() => { caiVao.chay = false; srv.dangCai = null; });
+        (d?.phan === 'giong_anh' ? caiAnh : cai)((t) => { caiVao.tien_do = gioBuoc(t, caiVao.tien_do); }, (t) => { srv.dangCai = t; }).catch((e) => { caiVao.loi = e.message; }).then(kiem).finally(() => { caiVao.chay = false; srv.dangCai = null; });
         return json(null, 202);
       }
       if ((m = /^\/api\/viec\/([a-z0-9]{6,40})\/(huy|giu-ban-dau|lam-lai|doi-ten|xoa|sua|ban-dep|ve|bia|hoan-thien)$/.exec(url))) {
@@ -219,7 +219,7 @@ export function taoServer({ hang = new HangDoi(), xuong = new Xuong(), am = new 
         if (lam === 'lam-lai') hang.lamLai(id);
         if (lam === 'doi-ten') hang.doiTen(id, d.ten);
         if (lam === 'xoa') await hang.xoa(id);
-        if (lam === 'sua') tatGiong();
+        if (lam === 'sua') tatGiong(hang.lay(id));
         if (lam === 'sua') return json({ id: (await hang.sua(id, d)).id }, 201); // phim dài: chép xong mới trả lời
         if (lam === 'ban-dep') return json({ id: (await hang.banDep(id, d)).id }, 201);
         return json(null);

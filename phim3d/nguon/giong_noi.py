@@ -7,6 +7,7 @@
 Giọng gốc là một giọng nữ của Piper (bo_chay/giong/, hoặc thư mục trong biến NTV_GIONG). Từ giọng đó, mã này đổi riêng rẽ
 cao độ (dây thanh rung nhanh chậm) và âm sắc (cổ họng dài ngắn) theo từng chu kỳ tiếng, nên giọng trầm không bị ồm ồm.
 Đường cong lên xuống của sáu thanh giữ nguyên, chỉ dời cả câu. Tệp ra: WAV 16 bit, một kênh, 48 kHz.
+Phim nói tiếng Anh: thêm ngon_ngu='en', giọng gốc là một giọng nữ tiếng Anh cũng của Piper, đổi giọng y như trên.
 """
 import atexit, hashlib, json, os, queue, re, shutil, stat, subprocess, sys, tempfile, threading, time, unicodedata
 from fractions import Fraction
@@ -17,6 +18,8 @@ O_DAY = os.path.dirname(os.path.abspath(__file__))
 MO_HINH, CHAY = 'vi_VN-vais1000-medium.onnx', 'piper.exe' if os.name == 'nt' else 'piper'
 with open(os.path.join(O_DAY, 'giong_can.json'), encoding='utf-8') as _f: _can = json.load(_f)      # app/moi_truong.mjs đọc cùng danh sách này
 CAN_CO = (*_can['windows' if os.name == 'nt' else 'linux'], *_can['chung'])
+MO_HINH_ANH = _can['anh'][0]
+CAN_TIENG = {'vi': CAN_CO, 'en': (*(t for t in CAN_CO if not t.startswith(MO_HINH)), *_can['anh'])}      # giọng tiếng Anh dùng chung Piper, chỉ khác mô hình
 
 
 class LoiGiong(RuntimeError): pass
@@ -254,34 +257,74 @@ def chuan_chu(chu):
     return cau
 
 
+# ---------------------------------------------------------------- tiếng Anh
+CHU_VIET = re.compile('[àáâãèéêìíòóôõùúýăđĩũơưạ-ỹ]')
+LA_VIET = re.compile(r'[fjwz]|(?<![cn])h$|(?<!n)g$|[bdklqrsvx]$|[aeiouy][^aeiouy]+[aeiouy]')      # từ không dấu mà tiếng Việt không viết như vậy
+KEU_ANH = {'grr': 'gerr', 'gr': 'gerr', 'hmm': 'hum', 'hm': 'hum', 'mmm': 'hum', 'mm': 'hum', 'shh': 'shush', 'sh': 'shush', 'brr': 'burr', 'zz': 'zizz', 'psst': 'pist', 'pst': 'pist', 'pff': 'puff', 'tsk': 'tisk'}
+GIU_HOA = {'TV', 'OK', 'USA', 'US', 'UK', 'UFO', 'DJ', 'VIP', 'NTV', 'ABC', 'AI', 'FBI', 'CEO', 'ID', 'PC', 'SUV', 'GPS'}
+
+
+def cau_viet(chu):
+    """Câu này viết bằng tiếng Việt có dấu: từ hai phần năm số từ trở lên có chữ riêng của tiếng Việt, nhiều hơn từ nước ngoài. Câu người dùng tự gõ trong phim tiếng Anh vẫn được đọc đúng giọng Việt. Sửa thì sửa cả laCauViet trong app/kho.mjs."""
+    tu = re.findall(r'[^\W\d_]+', unicodedata.normalize('NFC', str(chu)).lower()); v = [t for t in tu if CHU_VIET.search(t)]
+    return bool(v) and len(v)*5 >= len(tu)*2 and len(v) > sum(bool(LA_VIET.search(t)) for t in tu if t not in v)
+
+
+def tieng_anh(tu):
+    """Một từ tiếng Anh -> các tiếng của nó: "beautiful!" -> ["beau", "ti", "ful!"]. Chữ e câm cuối từ bỏ đi, mỗi chữ số một tiếng. Sửa thì sửa cả tiengAnh trong app/kho.mjs."""
+    k = unicodedata.normalize('NFD', tu.lower().replace('đ', 'd')); duoi = re.search(r'[,.!?…:;]?$', k)[0]; ra = []
+    for m in re.findall(r'[a-z]+|\d', re.sub(r"[^a-z\d\s-]", '', k)):
+        m = re.sub(r'(?<![tscx])ia|(?<![tscxgl])io|^lio', lambda x: x[0][:-1]+'h'+x[0][-1], re.sub(r'^(some|every)(?=.)', lambda x: {'some': 'som', 'every': 'evry'}[x[0]], m))      # li-on, gi-ant: hai nguyên âm liền nhau mà hai tiếng
+        if len(re.findall('[aeiouy]+', m)) > 1: m = re.sub(r'(?<=[^aeiouyl])e$|(?<=[aeiouy]l)e$|(?<=[^aeiouytd])e(?=d$)|(?<=[^aeiouysxzcgh])e(?=s$)', '', m)
+        ra += re.findall(r'[^aeiouy]*[aeiouy]+(?:[^aeiouy]+$|[^aeiouy]*(?=[^aeiouy][aeiouy]))?', m) or [m]
+    if ra: ra[-1] += duoi
+    return ra or [tu]
+
+
+def chuan_chu_anh(chu):
+    """Lời thoại tiếng Anh -> danh sách (câu, dấu kết), như chuan_chu. Số, tiền, giờ thì espeak-ng trong Piper tự đọc."""
+    s = unicodedata.normalize('NFC', str(chu)); s = re.sub(r'https?://\S+', ' ', s); s = re.sub('[\u2018\u2019\u02bc`]', "'", s)
+    s = ''.join(c for c in unicodedata.normalize('NFD', s.replace('đ', 'd').replace('Đ', 'D')) if not unicodedata.combining(c)).replace('…', ' ... ').replace('&', ' and ')
+    s = re.sub(r'\b(Mr|Mrs|Ms|Dr|St|Prof)\.', r'\1', s); s = re.sub(r'[;:](?!\d)|[()\[\]{}–—|\n\r]+|\s-+\s|-{2,}|\.{2,}(?=\s*[a-z])', ' , ', s); s = re.sub(r"[^A-Za-z0-9\s.,!?:'$%€£/-]|(?<![A-Za-z])'|'(?![A-Za-z])", ' ', s)
+    def tu(m):
+        t = m[0]
+        if t.isupper() and len(t) > 1 and t not in GIU_HOA and re.search('[AEIOUY]', t): t = t.lower()
+        t = re.sub(r'([ezrfml])\1{2,}', r'\1\1', re.sub(r'([^ezrfml])\1{2,}', r'\1', t, flags=re.I), flags=re.I); return KEU_ANH.get(t.lower(), t)      # Nooooo, Grrrr
+    cau = []
+    for m in re.finditer(r'(.+?)([.!?]+(?=\s|$)|$)', re.sub(r'[A-Za-z]+', tu, s), re.S):
+        c = re.sub(r'\s*,[\s,]*', ', ', re.sub(r'\s+', ' ', m[1])).strip(" ,.!?-/:"); d = m[2]
+        if re.search('[A-Za-z0-9]', c): cau.append((c, '?' if '?' in d else '!' if '!' in d else '.'))
+    return cau
+
+
 # ---------------------------------------------------------------- Piper
-def _du(d):
-    try: return all(os.path.getsize(os.path.join(d, t)) > 0 for t in CAN_CO)
+def _du(d, nn='vi'):
+    try: return all(os.path.getsize(os.path.join(d, t)) > 0 for t in CAN_TIENG[nn])
     except OSError: return False
 
 
-def _thu_muc():
-    ds = [os.environ.get('NTV_GIONG'), os.path.join(O_DAY, '..', 'bo_chay', 'giong')]
-    return next((os.path.abspath(d) for d in ds if d and _du(d)), None)
+def _thu_muc(nn='vi'):
+    ds = [nn == 'en' and os.environ.get('NTV_GIONG_ANH'), os.environ.get('NTV_GIONG'), os.path.join(O_DAY, '..', 'bo_chay', 'giong')]
+    return next((os.path.abspath(d) for d in ds if d and _du(d, nn)), None)
 
 
-def co_giong():
-    """Máy có sẵn bộ giọng đọc hay không."""
-    return _thu_muc() is not None
+def co_giong(nn='vi'):
+    """Máy có sẵn bộ giọng đọc hay không. nn: 'vi' hoặc 'en'."""
+    return _thu_muc(nn) is not None
 
 
 class _Piper:
     """Một tiến trình Piper sống suốt phiên: nạp giọng một lần, sau đó mỗi câu chỉ tốn thời gian đọc.
     Piper và espeak-ng mở tệp bằng bảng mã cũ của Windows nên hỏng khi đường dẫn có dấu. Vì vậy: đứng ngay trong thư mục giọng,
     mọi đường dẫn đưa cho Piper đều tương đối và không dấu, chữ gửi đi viết dạng \\uXXXX."""
-    def __init__(s, d):
+    def __init__(s, d, mo_hinh=MO_HINH):
         s.d, s.n, s.loi = d, 0, []
         chay = os.path.join(d, CHAY); k = {}
         if os.name == 'nt': k['creationflags'] = 0x08000000                # không bật cửa sổ đen
         elif not os.access(chay, os.X_OK): os.chmod(chay, os.stat(chay).st_mode | stat.S_IXUSR)
         _don_tam(d)
         thu = os.path.join(d, f'tam_{os.getpid()}_thu'); open(thu, 'wb').close(); os.remove(thu)      # thư mục chỉ đọc thì báo ngay
-        s.p = subprocess.Popen([chay, '--model', MO_HINH, '--config', MO_HINH+'.json', '--espeak_data', 'espeak-ng-data', '--json-input', '--sentence_silence', '0',
+        s.p = subprocess.Popen([chay, '--model', mo_hinh, '--config', mo_hinh+'.json', '--espeak_data', 'espeak-ng-data', '--json-input', '--sentence_silence', '0',
                                 '--noise_scale', '0.4', '--noise_w', '0.333', '--output_dir', '.'], cwd=d, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE, **k)
         s.q = queue.Queue()
         threading.Thread(target=s._nghe, daemon=True).start(); threading.Thread(target=s._ghi_loi, daemon=True).start()
@@ -321,7 +364,7 @@ class _Piper:
         except (OSError, subprocess.SubprocessError): pass
 
 
-_may, _khoa = None, threading.Lock()
+_may, _khoa = {}, threading.Lock()      # _may: mỗi thứ tiếng một tiến trình Piper
 
 
 def _doc_wav(tep):
@@ -341,42 +384,42 @@ def _don_tam(d, gio=1.):
         except OSError: pass
 
 
-def _ban_sao(d):
+def _ban_sao(d, mo_hinh=MO_HINH):
     """Chép bộ giọng ra một thư mục tên không dấu mà ghi được, dùng khi thư mục app không cho ghi hoặc Piper vẫn không mở được."""
     for g in (tempfile.gettempdir(), os.environ.get('ProgramData'), os.environ.get('PUBLIC')):
         if not g or not g.isascii(): continue
-        m = os.path.join(g, 'ntv_giong_'+hashlib.sha256((d+str(os.path.getmtime(os.path.join(d, MO_HINH)))).encode()).hexdigest()[:10])
+        m = os.path.join(g, 'ntv_giong_'+hashlib.sha256((d+str(os.path.getmtime(os.path.join(d, mo_hinh)))).encode()).hexdigest()[:10])
         try:
             if not os.path.isfile(os.path.join(m, 'xong')):
                 for t in os.listdir(g):      # bản sao của bộ giọng cũ, đã lâu không ai dùng
                     x = os.path.join(g, t)
                     if re.fullmatch(r'ntv_giong_[0-9a-f]{10}', t) and x != m and time.time()-os.path.getmtime(x) > 3600: shutil.rmtree(x, ignore_errors=True)
-                shutil.rmtree(m, ignore_errors=True); shutil.copytree(d, m, ignore=shutil.ignore_patterns('tam_*')); open(os.path.join(m, 'xong'), 'w').close()
+                shutil.rmtree(m, ignore_errors=True); shutil.copytree(d, m, ignore=shutil.ignore_patterns('tam_*', *(t+'*' for t in (MO_HINH, MO_HINH_ANH) if t != mo_hinh))); open(os.path.join(m, 'xong'), 'w').close()
             os.utime(m); return m
         except OSError: pass
     raise LoiGiong('không có chỗ để chạy bộ đọc')
 
 
-def _goi_piper(cac_cau):
-    global _may
-    d = _thu_muc()
-    if not d: raise LoiGiong('Chưa có bộ giọng đọc (thư mục bo_chay/giong)')
+def _goi_piper(cac_cau, nn='vi'):
+    d = _thu_muc(nn); mh = MO_HINH_ANH if nn == 'en' else MO_HINH
+    if not d: raise LoiGiong('Chưa có bộ giọng đọc tiếng Anh' if nn == 'en' else 'Chưa có bộ giọng đọc (thư mục bo_chay/giong)')
     loi = sao = None
     for lan in range(3):                                    # 1: tại chỗ; 2: mở lại; 3: bản sao ở thư mục tên không dấu
         try:
-            if _may is None or not _may.song():
-                _dong()
-                if lan == 2: sao = _ban_sao(d)
-                _may = _Piper(sao or d)
-            return _may.doc(cac_cau)
-        except (LoiGiong, OSError) as e: loi = e; _dong()
+            if nn not in _may or not _may[nn].song():
+                _dong(nn)
+                if lan == 2: sao = _ban_sao(d, mh)
+                _may[nn] = _Piper(sao or d, mh)
+            return _may[nn].doc(cac_cau)
+        except (LoiGiong, OSError) as e: loi = e; _dong(nn)
     if sao: shutil.rmtree(sao, ignore_errors=True)          # bản sao cũng không chạy được thì đừng để lại 84 MB
     raise LoiGiong(f'Không đọc được lời thoại: {loi}')
 
 
-def _dong():
-    global _may
-    if _may: _may.dong(); _may = None
+def _dong(nn=None):
+    for k in [nn] if nn else list(_may):
+        m = _may.pop(k, None)
+        if m: m.dong()
 
 
 atexit.register(_dong)
@@ -528,25 +571,26 @@ def _so(v, ten, a, b):
 
 
 def noi_nhieu(viec):
-    """Đọc cả loạt lời thoại một lượt. viec: danh sách {chu, giong, toc, cao, ra}. Trả về số giây từng câu."""
+    """Đọc cả loạt lời thoại một lượt. viec: danh sách {chu, giong, toc, cao, ra, ngon_ngu}. Trả về số giây từng câu."""
     ket, can, kho = [None]*len(viec), [], _kho()
     for i, v in enumerate(viec):
-        g = chon_giong(v.get('giong') or 'nu'); toc = _so(v.get('toc', 1.), 'toc', .5, 2.); cao = _so(v.get('cao', 0.), 'cao', -12., 12.); cau = chuan_chu(v['chu'])
-        ma = hashlib.sha256(json.dumps([PHIEN_BAN, cau, {k: g[k] for k in GOC}, toc, cao], sort_keys=True).encode()).hexdigest()[:24]
+        g = chon_giong(v.get('giong') or 'nu'); toc = _so(v.get('toc', 1.), 'toc', .5, 2.); cao = _so(v.get('cao', 0.), 'cao', -12., 12.); nn = 'en' if v.get('ngon_ngu') == 'en' else 'vi'; cau = (chuan_chu_anh if nn == 'en' else chuan_chu)(v['chu'])
+        ma = hashlib.sha256(json.dumps([*(['en'] if nn == 'en' else []), PHIEN_BAN, cau, {k: g[k] for k in GOC}, toc, cao], sort_keys=True).encode()).hexdigest()[:24]
         q = kho and os.path.join(kho, ma+'.wav')
         if q and os.path.isfile(q):
             try:
                 x = _doc_wav(q); os.utime(q); os.makedirs(os.path.dirname(os.path.abspath(v['ra'])), exist_ok=True); shutil.copyfile(q, v['ra']); ket[i] = len(x)/HZ; continue
             except (OSError, LoiGiong): pass
-        can.append((i, v['ra'], g, toc, cao, cau, q))
+        can.append((i, v['ra'], g, toc, cao, cau, q, nn))
     if not can: return ket
-    with _khoa: tho = _goi_piper([c.capitalize()+'.' for *_, cau, _ in can for c, _ in cau]) if any(c[5] for c in can) else []
-    tho = iter(tho); moi = False
-    for i, ra, g, toc, cao, cau, q in can:
+    gui = {'vi': [c.capitalize()+'.' for *_, cau, _, nn in can if nn == 'vi' for c, _ in cau], 'en': [c+d for *_, cau, _, nn in can if nn == 'en' for c, d in cau]}      # giọng tiếng Anh tự lên giọng theo dấu ! và ?
+    with _khoa: tho = {nn: iter(_goi_piper(ds, nn) if ds else ()) for nn, ds in gui.items()}
+    moi = False
+    for i, ra, g, toc, cao, cau, q, nn in can:
         khuc = []
         for k, (c, d) in enumerate(cau):
             if k: khuc.append(np.zeros(int(g['nghi']/toc*HZ)))
-            khuc.append(_cat_lang(doi_giong(_cat_lang(next(tho), HZ_GOC), g, cao, toc, d, len(c.split())), HZ))
+            khuc.append(_cat_lang(doi_giong(_cat_lang(next(tho[nn]), HZ_GOC), g, cao, toc, *((d, len(c.split())) if nn == 'vi' else ('.', sum(len(tieng_anh(w)) for w in c.split())))), HZ))
         x = _deu(np.concatenate(khuc)) if khuc else np.zeros(int(.3*HZ)); _ghi(ra, x); ket[i] = len(x)/HZ      # lời không có chữ nào: một nhịp lặng
         if q:
             try: _ghi(q, x); moi = True
@@ -555,11 +599,12 @@ def noi_nhieu(viec):
     return ket
 
 
-def noi(chu, giong='nu', toc=1., cao=0., ra=None):
+def noi(chu, giong='nu', toc=1., cao=0., ra=None, ngon_ngu='vi'):
     """Đọc chu bằng giọng của nhân vật ra tệp WAV, trả về số giây. toc: nhân tốc độ riêng của nhân vật (1.2 nhanh hơn);
-    cao: cộng thêm nửa cung (2 là cao hơn một chút, -2 là trầm hơn). Chưa có bộ giọng thì báo LoiGiong."""
+    cao: cộng thêm nửa cung (2 là cao hơn một chút, -2 là trầm hơn). Chưa có bộ giọng thì báo LoiGiong.
+    ngon_ngu: 'vi' hoặc 'en'."""
     if not ra: raise ValueError('thiếu tên tệp ra')
-    return noi_nhieu([dict(chu=chu, giong=giong, toc=toc, cao=cao, ra=ra)])[0]
+    return noi_nhieu([dict(chu=chu, giong=giong, toc=toc, cao=cao, ra=ra, ngon_ngu=ngon_ngu)])[0]
 
 
 if __name__ == '__main__':

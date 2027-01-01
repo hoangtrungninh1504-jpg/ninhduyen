@@ -219,9 +219,9 @@ class NhanVat(hieu_ung.CuaNhanVat, lai_xe.CuaXe):
         s.loi.setdefault(o.name, []).append((t, den, *(tuple(np.array(_moc(q)).T) for q in (ham, tron))))
 
     def noi(s, t, loi, toc=4.6, luc=1., _xe=False):
-        """Khớp miệng theo từng tiếng của lời thoại tiếng Việt; giọng đọc bật thì nói ra tiếng. Trả về thời điểm nói xong."""
+        """Khớp miệng theo từng tiếng của lời thoại tiếng Việt, hoặc tiếng Anh khi phim nói tiếng Anh; giọng đọc bật thì nói ra tiếng. Trả về thời điểm nói xong."""
         o = s._mat(_xe); t = t0 = _so(t, 'thời điểm'); H, T = [(t, 0.)], [(t, 0.)]
-        for tu in _tieng_cua(str(loi)):
+        for tu in s.p._tieng_cau(str(loi)):
             goc = ''.join(c for c in unicodedata.normalize('NFD', tu.lower()) if not unicodedata.combining(c))
             if any(c.isalnum() for c in goc):
                 na = [c for c in goc if c in NGUYEN_AM] or ['i']; d = 1/toc
@@ -422,6 +422,7 @@ class _AmThanh:
         s._mon = {str(k): v for k, v in m.items() if isinstance(v, dict)} if isinstance(m, dict) else {}
         s._lop, s._tao, s._loi, s._may_q, s._cat_may, s._hat = [], {}, [], {}, [], []      # _hat: các quãng đang hát có nhạc đệm, nhạc nền khác im đi
         s._tu = dict.fromkeys(('dong_co', 'phanh', 'vut', 'nen'), d.get('tu_dong') is True)
+        s._anh = d.get('ngon_ngu') == 'en'      # phim nói tiếng Anh
         s._bc = boi_canh; s._giong = None; s._da_tron = False; s.nhac_am = []
         s.thieu_tieng = False; s._am_hong = set()      # thieu_tieng: máy trục trặc nên phim thiếu tiếng, lần dựng sau phải thử lại
 
@@ -485,21 +486,27 @@ class _AmThanh:
         s._tu.update({k: bool(v) for k, v in rieng.items()})
 
     # ── lời thoại ra tiếng
+    def _tieng_cau(s, loi):
+        """Các tiếng của một câu để khớp miệng và ước giờ nói. Phim tiếng Anh thì một từ có thể nhiều tiếng; câu người dùng gõ tiếng Việt vẫn tính như tiếng Việt."""
+        if not s._anh: return _tieng_cua(loi)
+        import giong_noi as G; return _tieng_cua(loi) if G.cau_viet(loi) else [t for tu in loi.split() for t in G.tieng_anh(tu)]
+
     def _co_giong(s):
         if s._giong is None:
             s._giong = False
             if s._cd.get('giong') is True:
-                try: import giong_noi; s._giong = giong_noi if giong_noi.co_giong() else False
+                try: import giong_noi; s._giong = giong_noi if giong_noi.co_giong(*(['en'] if s._anh else [])) else False
                 except ImportError: pass
-                if not s._giong: s._nhac_loi('chưa có bộ giọng đọc trên máy nên lời thoại chỉ mấp máy miệng, không ra tiếng')
+                if not s._giong: s._nhac_loi(f'chưa có bộ giọng đọc{" tiếng Anh" if s._anh else ""} trên máy nên lời thoại chỉ mấp máy miệng, không ra tiếng')
         return s._giong
 
     def _doc_cau(s, v):
         """Đọc câu v với tốc độ v['toc'], cất cạnh canh.py, cập nhật độ dài và khẩu hình."""
         d = os.path.join(os.getcwd(), 'giong_doc'); os.makedirs(d, exist_ok=True)
-        khoa = hashlib.sha256(json.dumps([v['chu'], v['giong'], round(v['toc'], 3)], ensure_ascii=False).encode()).hexdigest()[:16]
+        anh = ['en'] if s._anh and not s._giong.cau_viet(v['chu']) else []
+        khoa = hashlib.sha256(json.dumps([v['chu'], v['giong'], round(v['toc'], 3), *anh], ensure_ascii=False).encode()).hexdigest()[:16]
         tep = os.path.join(d, f'noi_{khoa}.wav')
-        s._giong.noi(v['chu'], giong=v['giong'], toc=round(v['toc'], 3), ra=tep)
+        s._giong.noi(v['chu'], giong=v['giong'], toc=round(v['toc'], 3), ra=tep, **({'ngon_ngu': 'en'} if anh else {}))
         a = _doc_tep(tep).mean(1); e = np.abs(a); co = np.flatnonzero(e > max(e.max()*.02, 1e-4))
         if not len(co): raise ValueError('giọng đọc không ra tiếng')
         # bỏ khoảng lặng hai đầu để miệng mở đúng giây t và câu sau không phải chờ
@@ -518,7 +525,7 @@ class _AmThanh:
         import giong_noi; return giong_noi.giong_hop(getattr(nv.t, 'ct', None), nv.ma)
 
     def _noi_ra_tieng(s, nv, o, t, chu, uoc, luc, tron):
-        if not s._giong.chuan_chu(chu): return None      # "..." hay dấu câu trơ trọi: nhân vật im lặng, không có gì để đọc
+        if not (s._giong.chuan_chu_anh if s._anh else s._giong.chuan_chu)(chu): return None      # "..." hay dấu câu trơ trọi: nhân vật im lặng, không có gì để đọc
         giong = s._giong_cua(nv, o)
         ds = nv.loi[o.name]
         v = dict(nv=nv, t=t, chu=chu, giong=giong, toc=1., uoc=uoc, luc=luc, tron=list(tron), o_loi=ds, i_loi=len(ds)-1)
@@ -711,7 +718,11 @@ class Phim(_AmThanh, mq.MayQuay, hieu_ung.CuaPhim, thoi_tiet.CuaPhim):
     def hat(self, nv, t, tep=None, loi=None, bai=None, giong=None, den=None, kieu=None):
         """Hát thành bài có giai điệu, nhạc đệm, miệng khớp từng chữ. nv: một nhân vật (người, thú, xe đều được) hoặc danh sách để cùng hát. bai: lời, các câu cách nhau bằng '/'. den: bài phải xong trước giây này.
         kieu: vui, em, ru, soi_dong, bỏ trống thì đoán theo lời. tep: hát nhép theo bài có sẵn thay cho bai. Trả về giây xong; .cau là [(từ, tới, câu)], .nhip đưa cho nhay(nhac=...)."""
-        import hat_phim; return hat_phim.hat(self, nv, t, tep, loi, bai, giong, den, kieu)
+        import hat_phim
+        if not self._anh or tep: return hat_phim.hat(self, nv, t, tep, loi, bai, giong, den, kieu)
+        canh_bao('app chưa hát được tiếng Anh: đoạn hát này chỉ có nhạc, nhân vật nhép miệng theo lời'); cu, self._giong = self._giong, False      # như máy chưa có giọng: đàn đánh thay giai điệu
+        try: return hat_phim.hat(self, nv, t, tep, loi, bai, giong, den, kieu)
+        finally: self._giong = cu
 
     def tuong_tac(self, ten, t, a, b=None, **ts):
         """Động tác làm chung: bat_tay, dap_tay, om, khoac_vai, khieu_vu... a đứng tại chỗ, b tự đi tới. Trả về giây xong."""

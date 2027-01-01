@@ -2,7 +2,7 @@
 import { createHash, randomBytes } from 'node:crypto';
 import { copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync, utimesSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
-import { APP, MOI_TRUONG, PHIM3D, envDung, pythonMoiTruong, thuMucGiong } from './moi_truong.mjs';
+import { APP, MOI_TRUONG, PHIM3D, envDung, pythonMoiTruong, thuMucGiong, thuMucGiongAnh } from './moi_truong.mjs';
 import { chay, doiTen } from './tien_trinh.mjs';
 import { chepTep } from './khong_dung.mjs';
 
@@ -23,9 +23,9 @@ const duGiong = (d, noi) => {
 };
 
 /** Giọng đọc đang có trên máy: cài thêm giọng thì cảnh phải dựng lại mới có tiếng nói. */
-function dauGiong() {
-  const g = thuMucGiong(); if (!g) return '';
-  try { return readdirSync(g, { recursive: true }).filter((f) => f.endsWith('.onnx')).sort().map((f) => `${f}|${statSync(path.join(g, f)).size}`).join('\n'); } catch { return ''; }
+function dauGiong(anh) {
+  const g = anh ? thuMucGiongAnh() : thuMucGiong(); if (!g) return '';
+  try { return readdirSync(g, { recursive: true }).filter((f) => f.endsWith('.onnx') && f.startsWith('en_') === anh).sort().map((f) => `${f}|${statSync(path.join(g, f)).size}`).join('\n'); } catch { return ''; }
 }
 
 /** Mọi tệp quyết định hình và tiếng dựng ra: mã Python và các bảng tùy chọn. */
@@ -40,7 +40,7 @@ export function khoaCanh(canh, dai, cao = 1080, rong = Math.round((cao * 16) / 9
   // Cảnh không tả máy quay thì app tự dựng theo kiểu quay của phim, nên kiểu quay cũng quyết định hình.
   try { h.update(`${JSON.parse(readFileSync(path.join(d, 'viec.json'), 'utf8')).kieu_quay ?? ''}|`); } catch { /* cảnh nằm ngoài thư mục phim */ }
   for (const f of [canh, ...readdirSync(d).filter((f) => /^(giong_\d+\.wav|tu_tao\.json|hieu_ung\.json|am_thanh\.json|am_[a-z0-9]{6}\.wav|tai_nguyen\.json|chuong\.json|dv_[a-z0-9]{6}\.npz|ha_[a-z0-9]{6}\.png)$/.test(f)).sort().map((f) => path.join(d, f)), ...tepMaDung()]) h.update(`${path.basename(f)}\0`).update(readFileSync(f));
-  if (existsSync(path.join(d, 'am_thanh.json'))) h.update(dauGiong());
+  if (existsSync(path.join(d, 'am_thanh.json'))) { h.update(dauGiong(false)); if (/"ngon_ngu":\s*"en"/.test(readFileSync(path.join(d, 'am_thanh.json'), 'utf8'))) h.update(dauGiong(true)); }
   return h.digest('hex').slice(0, 24);
 }
 

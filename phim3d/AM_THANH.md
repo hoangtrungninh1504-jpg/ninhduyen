@@ -43,6 +43,7 @@ Lời nhắc gửi Claude phải tách hai trường hợp này: có tên trong 
 ## Bộ giọng đọc và kiểm tra
 - `nguon/giong_can.json`: các tệp bộ giọng bắt buộc phải có, dùng chung cho Python và app. Thiếu một tệp thì coi như chưa có giọng.
 - `app/tai_giong.py`: tải và đối chiếu bộ giọng. Bản đầy đủ để ở `bo_chay/giong`; bản nhẹ tải về `.moi_truong/giong` khi bấm Cài đặt. `thuMucGiong()` trong `app/moi_truong.mjs` chọn chỗ và báo cho Python qua NTV_GIONG.
+- Phim nói tiếng Anh: `am_thanh.json` có thêm `"ngon_ngu": "en"` (tiếng Việt thì không ghi). Giọng gốc `en_US-ljspeech-medium` của Piper, phạm vi công cộng, đổi cao độ và âm sắc y như giọng Việt. Bản đầy đủ để chung `bo_chay/giong`; bản nhẹ bấm nút ở trang Làm phim thì tải về `.moi_truong/giong_anh` (`POST /api/cai-dat` với `phan: 'giong_anh'`, `python tai_giong.py anh ...`), báo cho Python qua NTV_GIONG_ANH. Câu người dùng gõ bằng tiếng Việt vẫn đọc giọng Việt. `p.hat(bai=...)` chỉ có nhạc.
 - `node app/test/ci/thu_may.mjs am_thanh`: tạo âm, nhập mp3, đọc tiếng Việt, làm phim 4 giây bằng cả hai cách vẽ rồi đo lại tiếng trong phim. Chạy trên cả Windows và Linux ở GitHub.
 
 ## Nghe giọng trong bài hát người dùng đưa vào (`nguon/hat.py`, `app/tach_giong.mjs`)

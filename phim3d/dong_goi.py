@@ -59,7 +59,7 @@ BO_CHAY_BAT_BUOC = ["bo_chay/node/node.exe", "bo_chay/python/python.exe", "bo_ch
                     *("bo_chay/giong/" + t for t in (
                         "piper.exe", "espeak-ng.dll", "onnxruntime.dll", "piper_phonemize.dll",
                         "msvcp140.dll", "vcruntime140.dll", "vcruntime140_1.dll",
-                        "vi_VN-vais1000-medium.onnx", "vi_VN-vais1000-medium.onnx.json",
+                        "vi_VN-vais1000-medium.onnx", "vi_VN-vais1000-medium.onnx.json", "en_US-ljspeech-medium.onnx", "en_US-ljspeech-medium.onnx.json",
                         "espeak-ng-data/vi_dict", "espeak-ng-data/phontab",
                         # bắt buộc theo giấy phép: phải đi cùng gói
                         "giay_phep/DOC_GIAY_PHEP.txt", "giay_phep/piper.txt", "giay_phep/onnxruntime.txt", "giay_phep/espeak-ng-COPYING.txt"))]
