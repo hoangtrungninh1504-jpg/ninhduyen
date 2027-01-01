@@ -29,4 +29,15 @@ for ma, q, n in (('dv_dongho', 288, 5.3), ('dv_dongho', 288, -5.3), ('dv_banhkm'
     P = p.ven_duong(q, n, 0); d = math.hypot(o.location.x - P.x, o.location.y - P.y)
     if d > 2.7: loi.append(f'{ten}: bị dời {d:.1f} m')
     if ma == 'dv_bongda' and d > 1e-3: loi.append(f'{ten}: chỗ trống mà vẫn bị dời')
+# trên xe: ghi cao dư thì món tự hạ xuống chạm mặt xe, món sau chồng lên món trước; chỗ không có gì bên dưới thì giữ nguyên
+from mathutils import Vector
+for i, t in enumerate(('xe_dap', 'thuyen', 'ben_ut')):
+    n = p.them(t, s=330+i*25, lan=1.7, toc_do=3); cao_ = []
+    for ma in ('dv_hopqua', 'dv_bongda'):
+        K.do_vat(ma, 0, 0, 3.4, 1., 0., n); o = K.vat[-1]['o']; bpy.context.view_layer.update(); z = (n.xe.matrix_world.inverted() @ o.matrix_world.translation).z; cao_.append(z); m = n.xe.matrix_world
+        ho = min((o.matrix_world @ Vector(v.co)-q.matrix_world @ c).length for v in list(o.data.vertices)[::3] for q in n.xe.children_recursive if q.type == 'MESH' and q is not o and not q.hide_render for k, c, _, _ in [q.closest_point_on_mesh(q.matrix_world.inverted() @ (o.matrix_world @ v.co))] if k)
+        if ho > .06: loi.append(f'{ma} trên {t}: hở {ho:.2f} m')
+    if not .3 < cao_[1]-cao_[0] < .8: loi.append(f'{t}: bóng không chồng trên hộp quà, {cao_}')
+K.do_vat('dv_bongda', 6, 0, 2., 1., 0., n); bpy.context.view_layer.update()
+if abs((n.xe.matrix_world.inverted() @ K.vat[-1]['o'].matrix_world.translation).z-2) > .02: loi.append('không có gì bên dưới mà vẫn đổi cao')
 print(json.dumps(dict(so=len(K.vat), loi=loi), ensure_ascii=False))

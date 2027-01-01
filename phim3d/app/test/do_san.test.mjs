@@ -77,6 +77,6 @@ test('cảnh gọi thẳng p.do_vat với mã có sẵn, không cần khai trư�
   const r = await chay('dv_ruongk'); assert.equal(r.ma, 0, r.duoi.join('\n')); const nang = () => statSync(path.join(d, 'ra', 'canh.bin')).size, to = nang(), r2 = await chay('dv_tangda'); assert.equal(r2.ma, 0, r2.duoi.join('\n')); assert.ok(to - nang() > 100e3, `cảnh có rương ${to} byte, có tảng đá ${nang()} byte`); const h = await chay('dv_abcxyz'); assert.notEqual(h.ma, 0); assert.match(h.ra, /không có đồ vật 'dv_abcxyz'/);
 });
 
-test('đặt bên đường rừng: đứng trên đất, không đứng trên đỉnh cọc tiêu, không chạm rào', { skip: coBpy && existsSync(path.join(T, '..', '..', '.kho_dem')) ? false : 'chưa có bpy hoặc kho dựng sẵn' }, async () => {
-  const r = await hoi(PY, [path.join(T, 'kiem_dat_do.py')], { hanGiay: 300 }); assert.equal(r.ma, 0, r.duoi.join('\n')); const k = JSON.parse(r.ra.trim().split('\n').at(-1)); assert.deepEqual(k.loi, []); assert.equal(k.so, 8);
+test('đặt bên đường rừng: đứng trên đất, không đứng trên đỉnh cọc tiêu, không chạm rào; trên xe: nằm chạm mặt xe, chồng được', { skip: coBpy && existsSync(path.join(T, '..', '..', '.kho_dem')) ? false : 'chưa có bpy hoặc kho dựng sẵn' }, async () => {
+  const r = await hoi(PY, [path.join(T, 'kiem_dat_do.py')], { hanGiay: 300 }); assert.equal(r.ma, 0, r.duoi.join('\n')); const k = JSON.parse(r.ra.trim().split('\n').at(-1)); assert.deepEqual(k.loi, []); assert.equal(k.so, 15);
 });

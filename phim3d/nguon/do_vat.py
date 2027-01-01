@@ -973,11 +973,23 @@ class Kho:
         me, ten = s.lay(ma, 'do_vat'); V = np.array([v.co[:] for v in me.vertices]); r = float(np.linalg.norm(V[:, :2], axis=1).max()) * co; h = float(V[:, 2].max()) * co
         if max(2 * r, h) > (12 if theo else 80): raise ValueError(f'{ten} to quá ({max(2 * r, h):.0f} m), giảm co')
         if theo is not None:      # gắn vào thân xe để nhún theo; toạ độ tính từ tâm xe trên mặt đất, s dương là phía trước
-            than = _than(theo.xe); bpy.context.view_layer.update(); M = than.matrix_world.inverted() @ theo.xe.matrix_world; P = M @ Vector((ngang, -q, cao)); s.them(me, ten, P, xoay, co, than); s.vat[-1]['nv'] = theo
+            than = _than(theo.xe); bpy.context.view_layer.update(); M = than.matrix_world.inverted() @ theo.xe.matrix_world; cao = s.ha_xuong_xe(theo, V * co, q, ngang, cao, xoay); P = M @ Vector((ngang, -q, cao)); s.them(me, ten, P, xoay, co, than); s.vat[-1]['nv'] = theo
             return theo._vi_tri(0.)[0] + Vector((0, 0, cao + h / 2))
         if abs(ngang) >= 4.2 and cao < 1.2: q, ngang = s.ne_rao(V * co, q, ngang, xoay)
         D = V[V[:, 2] <= .1 * V[:, 2].max() + .02]; P = s.tren_mat_dat(q, ngang, min(float(np.linalg.norm(D[:, :2], axis=1).max()) * co, 3)); P.z += cao;      # dò đất trong vùng chân, không theo tán cây
         _, g = s.p.duong(q); s.them(me, ten, P, g + xoay, co, q=q); return P + Vector((0, 0, h / 2))
+
+    def ha_xuong_xe(s, nv, V, q, ngang, cao, xoay):
+        """Món đặt trên xe mà dưới chân còn hở thì hạ xuống chạm mặt xe, hay chạm món đã xếp trước đó. Dưới chân không có gì thì giữ cao như đã ghi."""
+        from mathutils import Vector
+        xe = nv.xe; D = V[V[:, 2] <= .1 * V[:, 2].max() + .02]; D = np.concatenate([D[::max(1, len(D) // 60)] * k for k in (.95, .5)] + [[[0, 0, 0]]]); c, d = math.cos(xoay), math.sin(xoay); W = xe.matrix_world; n = W.to_3x3() @ Vector((0, 0, -1)); tot = None
+        for o in xe.children_recursive:
+            if o.type != 'MESH' or o.hide_render or not o.data.polygons: continue
+            m = o.matrix_world.inverted()
+            for x, y, z in D:
+                k, p, _, _ = o.ray_cast(m @ (W @ Vector((ngang + c * x - d * y, -q + d * x + c * y, cao + .05 + z))), (m.to_3x3() @ n).normalized())
+                if k: a = (W.inverted() @ (o.matrix_world @ p)).z - z; tot = a if tot is None else max(tot, a)
+        return cao if tot is None or tot > cao else float(tot)
 
     def tam_anh(s, ma, q, ngang, rong, cao, xoay):
         """Biển hai cột bên đường; vắt qua đường thì thành băng rôn treo cao, cột ở hai lề."""
