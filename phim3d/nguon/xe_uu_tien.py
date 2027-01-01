@@ -146,9 +146,9 @@ def canh_sat(col):
     G.them(hop((.36, .32, .05), .045, (0, .62, 1.985)), s.M('dem'))      # đệm nóc cho bạn thú
     s.ghe((0, .38, 2.040), .55)
     V = lambda x, y: dict(san=.46, tran=1.82, mat=1.34)
-    s.cho_ngoi('lai', (gx, gy, gz), cua=(1.42, -.10), qua=(.90, -.10, 1.36), tay=('vanh', gx, gy - .42, gz + .34, .17, 30, 1.8), chan=(.10, gy - .50, .46), truot=(-.08, .0), truoc=-.70, **V(0, 0))
-    s.cho_ngoi('ben', (-gx, gy, gz), cua=(-1.42, -.10), qua=(-.90, -.10, 1.36), truoc=-.70, **V(0, 0))
-    for t, sg in (('sau', 1), ('sau_2', -1)): s.cho_ngoi(t, (sg * .34, .84, gz), cua=(sg * 1.42, .88), qua=(sg * .90, .86, 1.36), truoc=.46, **V(0, 0))
+    s.cho_ngoi('lai', (gx, gy, gz), cua=(1.42, -.10), qua=(.90, .08, 1.36), tay=('vanh', gx, gy - .42, gz + .34, .17, 30, 1.8), chan=(.10, gy - .50, .46), truot=(-.08, .0), truoc=-.70, **V(0, 0))
+    s.cho_ngoi('ben', (-gx, gy, gz), cua=(-1.42, -.10), qua=(-.90, .08, 1.36), truoc=-.70, **V(0, 0))
+    for t, sg in (('sau', 1), ('sau_2', -1)): s.cho_ngoi(t, (sg * .34, .84, gz), cua=(sg * 1.42, 1.04), qua=(sg * .90, 1.04, 1.36), truoc=.46, **V(0, 0))
     s.vo(TR, .0195, 48000); return s
 
 

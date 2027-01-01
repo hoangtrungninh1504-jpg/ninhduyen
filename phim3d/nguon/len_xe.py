@@ -69,7 +69,7 @@ def _duong_vong(s, r, o, t, xa_them=0.):
     from scipy.sparse.csgraph import dijkstra
     P = s.p; X, h, _, _ = r.xe._vi_tri(max(0., t)); R = A([[math.cos(h), -math.sin(h)], [math.sin(h), math.cos(h)]]); goc = A(X[:2]); cao = s._than_tt.cao*s.co
     def toa(q): Q, g = P.duong(min(max(q[0], 0.), P.dai)); return A((Q[0]+math.cos(g)*q[1], Q[1]+math.sin(g)*q[1]))
-    a = (toa(o)-goc)@R; b = A(r.c['cua'])+r.lech_len; V = [_vet_xe(r.xe, cao)]; M = []; nua = float(np.clip(TT.nua_vai(s._than_tt)*s.co+.06, .16, .42))
+    a = (toa(o)-goc)@R; b = A(r.c['cua'])+r.lech_len; import cua_xe; V = [_vet_xe(r.xe, cao), cua_xe.canh_mo(_kieu(r.xe), r.cho, float(r.xe._do()['hi'][0]))]; M = []; nua = float(np.clip(TT.nua_vai(s._than_tt)*s.co+.06, .16, .42))
     for n in P.nv:
         if n is s or n is r.xe: continue
         if getattr(n, 'la_nguoi', False):      # người còn đứng đó thì đi tránh ra
@@ -173,15 +173,20 @@ def mo_khoang(xe):
         for i, m in enumerate(me.materials):      # đèn của xe phải theo nút sang của chính xe này
             q = goc_vl.get(m.name.split('.')[0].replace('_khoang', ''))
             if q is not None and d == 'CHITIET': me.materials[i] = q
-    giu = []
+    import cua_xe; giu = cua_xe.lap(g1, g2, cu); co_lai = any('TRUCLAI' in o.name for o in g1.children_recursive)
+    for o in giu:
+        if 'CUACT' in o.name or '_CUA' not in o.name:
+            for i, m in enumerate(o.data.materials):
+                if (q := goc_vl.get(m.name.split('.')[0].replace('_khoang', ''))) is not None: o.data.materials[i] = q
     for o in list(g2.children_recursive):
         t = duoi(o) or ''
-        if t.startswith('TRUCLAI'): o.parent = cu['THAN']; giu.append(o); giu += list(o.children_recursive)
+        if t.startswith('TRUCLAI') and not co_lai: o.parent = cu['THAN']; giu.append(o); giu += list(o.children_recursive)
     for o in giu:
         for c in list(o.users_collection): c.objects.unlink(o)
         cu['VO'].users_collection[0].objects.link(o)
         for f in (o.animation_data.drivers if o.animation_data else ()):
             for v in f.driver.variables: v.targets[0].id = g1
+            f.driver.expression = f.driver.expression
     for o in [*g2.children_recursive, g2]: o not in giu and bpy.data.objects.remove(o)
     def don(c):
         for x in list(c.children): don(x)
@@ -535,8 +540,11 @@ def tron(s, T, K, M, tron_lop, nen, truot, can):
             for a, _ in ds.values(): a *= 1-wt*(1-gi[k[-1]])
         for ten, V in N['dt'].dich.items(): P = np.stack([np.interp(x, N['dt'].b, V[:, j]) for j in range(3)], 1); g = np.clip(wt*1.6-.6, 0, 1)*(1-gi[ten[-1]]); dich.setdefault(ten, []).append((P, g))
         if r.cho and not {'xe_may', 'xe_dap'} & {_kieu(r.xe)}:      # qua thành xe, ngưỡng cửa: co hai chân lên
-            co_ = np.sin(math.pi*np.clip((u-.12)/.80, 0, 1))**2*khung(s, r, T)*CO_CHAN
+            co_ = np.sin(math.pi*np.clip((u-.12)/.80, 0, 1))**2*khung(s, r, T)*CO_CHAN*(.25 if _kieu(r.xe) == 'dom_dom' else 1)      # Đom Đóm thấp, không có thành: bước lên là tới, co nhiều thì giày ngang bàn tay
             for b in 'TP': K['chan_'+b] = K['chan_'+b]+np.stack([0*co_, 0*co_, co_], 1)
+        if r.c.get('co_goi'):      # xe mui trần: ôm gối hạ xuống ghế, ngồi yên rồi mới duỗi chân vào gầm, khỏi quét qua vô lăng, kính gió; lúc xuống thì rút chân ra trước
+            cg = muot((u-.2)/.25)*(muot((r.t1+.22-T)/.30) if not r.san else 0*T)+(muot((T-r.t2+.28)/.28)*muot((u-.2)/.25) if r.t2 < VO_CUC else 0); cg = np.clip(cg, 0, 1)*khung(s, r, T)*r.c['co_goi']; tha = .62*cg/r.c['co_goi']*muot((u-.26)/.18)*muot((1-u)/.28)      # đã qua thành xe thì buông bàn chân xuống dưới gối, tới ghế mới đặt lên sàn
+            for b in 'TP': q = K['chan_'+b]; K['chan_'+b] = np.stack([q[:, 0], q[:, 1]*(1-cg), q[:, 2]-tha], 1)
         # lấy đà; chạm đất thì gối nhún xuống ngay khi bàn chân tới đất, không khựng cứng
         for t_, a in ((r.t0, not r.san), (r.t3-.16*(r.t3-r.t2), r.t3 < VO_CUC)):
             if a: qt = np.sin(math.pi*np.clip((T-t_+.12)/.34, 0, 1))**2*(1-wt); x_ = np.clip(T-t_, 0, 9)/.085; q = qt if t_ == r.t0 else 1.1*x_*np.exp(1-x_)*(1-wt); K['hong'] = K['hong']-np.stack([0*q, 0*q, .17*q], 1); K['lung'] = K['lung']+np.stack([14*qt, 0*q, 0*q], 1); K['tay_T'] = K['tay_T']+np.stack([0*q, -.35*qt, .15*qt], 1); K['tay_P'] = K['tay_P']+np.stack([0*q, -.35*qt, .15*qt], 1)
