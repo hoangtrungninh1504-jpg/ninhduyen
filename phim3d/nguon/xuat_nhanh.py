@@ -847,10 +847,19 @@ def xuat_canh(phim, thu_muc, rong, cao, bao=None):
         xe_cua, troi_cua = {}, {}      # nhân vật của mỗi vật; ô khối che trời, dựng ở khung miệng há vừa
         for q, nv_ in enumerate(phim.nv):
             for o in [nv_.xe, *nv_.xe.children_recursive]: xe_cua[o.name] = q
+        da_cua = {}      # vật có da uốn đầu tiên của mỗi bộ xương: cho biết bộ xương đang đứng ở đâu
+        for i, o in enumerate(dong):
+            if o.name in da.vat: da_cua.setdefault(da.vat[o.name].name, i)
+        def mt_goc(f, i):
+            """Chỗ của vật khi người đứng ở dáng dựng hình. Lưới da lấy ở dáng đó, nên đầu đang cúi phải trả về theo, không thì mặt lún vào vai làm cổ và ngực áo đen một mảng."""
+            c = dong[i]
+            while c and c.parent_type != 'BONE': c = c.parent
+            if c is None or c.parent.name not in da_cua: return Mt[f, i]
+            a = c.parent; S = np.eye(4); S[:3] = da.M[a.name][f][a.pose.bones.find(c.parent_bone)]; A = Mt[f, da_cua[a.name]]; return A @ np.linalg.inv(A @ S) @ Mt[f, i]
         goc_ngoi = {}      # người ngồi xe: da tính ở dáng dựng nên đầu, tay cứng cũng phải ở dáng dựng, không thì đầu cúi thấp in vệt tối lên ngực
         for nv_ in phim.nv:
             if getattr(nv_, 'chuyen_xe', None): import len_xe; goc_ngoi.update(len_xe.dang_goc(nv_))
-        def dat_o(f, i): o = dong[i]; return Mt[f, i] if o.name not in goc_ngoi else phim.nv[xe_cua[o.name]].vet[HINH[f][0]]['M'] @ goc_ngoi[o.name]
+        def dat_o(f, i): o = dong[i]; return mt_goc(f, i) if o.name not in goc_ngoi else phim.nv[xe_cua[o.name]].vet[HINH[f][0]]['M'] @ goc_ngoi[o.name]
         def che_cua(q):
             if q not in troi_cua:
                 f = int((np.abs(Hm[:, q] - .6 * Hm[:, q].max()) + phim.nv[q].tay_che([a for a, _ in HINH])).argmin()) if getattr(phim.nv[q], 'viec_dt', None) else int(np.abs(Hm[:, q] - .6 * Hm[:, q].max()).argmin()); V, T, n = [], [], 0
