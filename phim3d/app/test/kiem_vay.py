@@ -82,7 +82,7 @@ cu = None
 for m, (loai, k) in CAP:
     if (m, loai in ('nhay', 'tep')) != cu or loai == 'len_xe':      # điệu nhảy cần phim dài cho đủ tám câu
         cu = m, loai in ('nhay', 'tep'); canh = Phim('phong', giay=33 if loai == 'nhay' else 12 if loai == 'tep' else 4.); x = canh.dien_vien(m, s=94); y = canh.dien_vien('anh_tuan', s=94, ngang=1.2); c = chuan_bi(x); q = kiem_luoi(m, c, x)
-    for n in (x, y): n.lenh, n.di_, n.ke, n.cat, n.lui, n.hat_, n.quay_, n._kq = [], [], [], [], [], [], [], None
+    for n in (x, y): n.lenh, n.di_, n.ke, n.cat, n.lui, n.hat_, n.quay_, n.ganh, n._kq = [], [], [], [], [], [], [], [], None
     try:
         if loai == 'lam': x.lam(.1, k, den=3.9)
         elif loai == 'dang': x.lam(.1, [(0, dict(dang=k)), (1, dict(dang=k))], bpm=60, den=3.9)
