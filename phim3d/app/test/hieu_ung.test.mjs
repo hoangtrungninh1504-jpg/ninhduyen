@@ -37,7 +37,7 @@ test('tài liệu cho Claude khớp với mã', () => {
   const muc = ['HUONG_DAN_CLAUDE.md', 'TRA_CUU.md', 'DAO_DIEN.md'].map((f) => doc('app', f)).join('\n'), m = doc('nguon', 'hieu_ung.py'), ham = new Set([...['hieu_ung.py', 'phim.py', 'may_quay.py', 'thoi_tiet.py', 'lai_xe.py'].map((f) => doc('nguon', f)).join('\n').matchAll(/^ {4}def ([a-z]\w*)\(/gm)].map((x) => x[1]));
   const goi = [...muc.matchAll(/\b(?:p|nv|a|ho|x)\.(\w+)\(/g)].map((x) => x[1]); assert.ok(goi.length > 15); for (const g of goi) assert.ok(ham.has(g), g);
   const cac = (ten) => [...new RegExp(`^${ten} = \\((.*)\\)$`, 'm').exec(m)[1].matchAll(/'(\w+)'/g)].map((x) => x[1]);
-  for (const t of [...cac('NO_TAI_CHO'), ...cac('QUANH_MAY'), ...cac('MAN_HINH')]) assert.match(muc, new RegExp(`\\b${t}\\b`), t);
+  for (const t of [...cac('NO_TAI_CHO'), ...cac('QUANH_MAY'), ...cac('MAN_HINH'), 'phao_hoa']) assert.match(muc, new RegExp(`\\b${t}\\b`), t);
   for (const [, t] of /^KIEU = \((.*)\)$/m.exec(doc('nguon', 'thoi_tiet.py'))[1].matchAll(/'(\w+)'/g)) assert.match(muc, new RegExp(`thoi_tiet.*\`${t}\``), t);
   assert.ok(!/chưa vẽ được mưa|mưa chỉ có tiếng/.test(muc + doc('app', 'phim_dai.mjs'))); assert.match(doc('app', 'phim_dai.mjs'), /p\.thoi_tiet\('mua'\)/);
   assert.ok(!/—/.test(muc));
@@ -70,4 +70,10 @@ test('mưa, tuyết, trời u ám ở mọi nơi; hát giữ micro; mặt diễn
   let n = 0, do_ = 0;      // áo hồng của bé đứng trong bóng nhà ở Phố Tết: không có ánh sáng bù thì chỉ còn khoảng 160
   for (let y = 100; y < 150; y++) for (let x = 190; x < 250; x++) { const [r, g, b] = sang.subarray((y * 320 + x) * 3, (y * 320 + x) * 3 + 3); if (r > g * 1.5 && r > b * 1.05 && b > g) { n++; do_ += r; } }
   assert.ok(n > 300 && do_ / n > 195, `nhân vật đứng trong bóng bị tối: ${n} điểm, ${do_ / n}`);
+});
+
+test('pháo hoa ở mọi nơi, ngày lẫn đêm, có tiếng; tia lửa nhận màu; khói dưới mưa không đen', { timeout: 300000 }, async (t) => {
+  if (!PY || /\.mjs$/.test(PY)) return t.skip('đặt NTV_PYTHON_THAT trỏ tới Python có bpy để chạy bài này');
+  const kho = process.env.NTV_KHO_DEM ?? path.join(GOC, 'kho'); mkdirSync(kho, { recursive: true });
+  const r = await hoi(PY, [path.join(T, 'kiem_phao_hoa.py')], { hanGiay: 280, env: { ...process.env, NTV_KHO_DEM: kho, PYTHONDONTWRITEBYTECODE: '1' } }); assert.equal(r.ma, 0, r.duoi.join('\n')); assert.deepEqual(JSON.parse(r.ra.trim().split('\n').at(-1)).loi, []);
 });

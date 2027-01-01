@@ -34,6 +34,8 @@ TU_MAT = {'ngac_nhien': 'cham_than', 'so': 'mo_hoi', 'gian': 'gian', 'ngu': 'ngu
 NO_TAI_CHO = ('no', 'tia_lua', 'khoi', 'bui', 'nuoc', 'lua', 'phao_giay', 'lap_lanh')
 QUANH_MAY = ('la', 'canh_hoa', 'tuyet', 'bong_bong', 'dom_sang', 'phao_giay')
 MAN_HINH = ('loe_sang', 'rung_may', 'vach_toc')
+TREN_TROI = ('phao_hoa',)      # nở trên trời, app tự chọn khoảng trời thấy được trong khung máy
+MAU_PHAO = (((1, .24, .30), (1, .80, .25)), ((.20, .62, 1), (.75, .95, 1)), ((1, .70, .12), (1, .95, .62)), ((.95, .30, .85), (1, .72, .92)), ((.22, .85, .38), (.88, 1, .45)), ((.60, .38, 1), (1, .55, .75)))
 MAU_SAC = {      # bão hòa, tương phản, nhuộm (đỏ, lục, lam), viền tối
     'thuong': (1.06, 1.03, (1, 1, 1), .10), 'ruc_ro': (1.2, 1.06, (1.02, 1, .99), .10), 'am': (1.1, 1.03, (1.06, 1, .9), .16), 'mat': (1.02, 1.03, (.93, 1, 1.07), .14),
     'vui': (1.18, 1.04, (1.04, 1.02, .95), .06), 'buon': (.62, .98, (.93, .98, 1.08), .28), 'cang_thang': (.95, 1.16, (1.05, .96, .92), .34), 'mo_mong': (1.05, .93, (1.05, .98, 1.06), .12)}
@@ -348,7 +350,7 @@ class CuaPhim:
         if ten in BIEU_TUONG:
             if nv is None: raise ValueError(f"biểu tượng '{ten}' cần tai=nhân vật")
             return nv.bieu_tuong(t, ten, to, dai)
-        if ten not in NO_TAI_CHO+QUANH_MAY+MAN_HINH: raise ValueError(f"không có hiệu ứng '{ten}', chọn một trong: {', '.join(dict.fromkeys(NO_TAI_CHO+QUANH_MAY+MAN_HINH))}, {', '.join(BIEU_TUONG)}")
+        if ten not in NO_TAI_CHO+QUANH_MAY+MAN_HINH+TREN_TROI: raise ValueError(f"không có hiệu ứng '{ten}', chọn một trong: {', '.join(dict.fromkeys(NO_TAI_CHO+QUANH_MAY+MAN_HINH+TREN_TROI))}, {', '.join(BIEU_TUONG)}")
         if tai is None and ten in NO_TAI_CHO and ten not in QUANH_MAY: raise ValueError(f"hiệu ứng '{ten}' cần tai=nhân vật hoặc tai=(x, y, z)")
         if tai is not None and nv is None:
             try: tai = Vector([_so(v, 'tai') for v in tai])
@@ -356,6 +358,7 @@ class CuaPhim:
             if len(tai) != 3: raise ValueError('tai cần đủ ba số (x, y, z)')
         if lech is not None: lech = tuple(_so(v, 'lech') for v in lech)
         if mau is not None: mau = tuple(_so(v, 'mau', 0, 1) for v in mau)[:3]
+        if mau is not None and len(mau) != 3: raise ValueError('mau cần đủ ba số (đỏ, lục, lam) từ 0 đến 1')
         if len(s._viec_hu) >= 60: raise ValueError('quá nhiều hiệu ứng trong một cảnh (tối đa 60)')
         if not 0 <= t < s.giay: _bao_loi(s, f"hiệu ứng '{ten}' đặt ở giây {t:g}, ngoài đoạn dài {s.giay:g} giây")
         s._viec_hu.append(dict(t=t, ten=ten, tai=tai, to=to, dai=dai, lech=lech, mau=mau))
@@ -461,6 +464,53 @@ class CuaPhim:
             n.viec_hd.append(dict(loai='bi_no', t=t, phia=-1. if q[0] > 0 else 1., manh=manh))
             if not any(t-.15 < m < t+.7 for m, _ in n.mat_doi): n.cam_xuc(t, 'ngac_nhien', trong=.1)
             if 'ham' in n.mat: g = n._nut(n.mat, 'ham'); g.them(t, .85, .07); g.them(t+.75, 0., .4)
+
+    def _xep_phao(s, v):
+        """Chọn chỗ nở cho từng bông của một lệnh phao_hoa: v['bong'] = [(giây, tâm, bán kính)]. tai là tọa độ, hoặc có lech, thì nở đúng chỗ đó;
+        không thì dò khoảng trời trống trong khung máy, tránh người, xe, nhà, cây và các bông đang nở. Trả về câu nhắc hoặc None."""
+        import may_quay as mq
+        co_dinh = v['lech'] is not None or v['tai'] is not None and v['tai'] not in s.nv; cu, lac, kin = [], [], []; hy, hx = _nua_cao(), 8/9; can = mq.can(s)
+        if can: can.gan_ = np.arange(len(can.R))
+        for i, t in enumerate(luc_phao(v, s.giay)):
+            f = min(s.so_khung-1, max(0, round((t+.35)*24))); o, tt = s._may_o_k(f); L = s._quay.get((o, f)); rg = _hat('troi', i, v['t'])
+            if co_dinh:
+                nv = v['tai'] if v['tai'] in s.nv else None; C = (nv.vet[f+1]['M'] @ [*(v['lech'] or (0, 0, 0)), 1])[:3] if nv else np.array(v['tai'] if v['tai'] is not None else s.duong(min(s.dai, 90))[0])+(v['lech'] or (0, 0, 0))
+                C = C+np.array([*rg.uniform(-9, 9, 2), rg.uniform(-3, 5)])*(i > 0); q = s._chieu(f, C); cu.append((t, C, 9.))
+                if q is not None and (q[2] < 1 or abs(q[0]) > hx or abs(q[1]) > hy): lac.append(t)
+                continue
+            if L is None: continue
+            M = np.array(L[1].to_matrix()); O = np.array(L[0]); k = s._tc.get((o, f), tt.get('tieu_cu', 35))/36*_ong_khung()
+            huong = lambda x, y: M @ (np.array([x/k, y/k, -1.])/math.sqrt((x/k)**2+(y/k)**2+1))
+            if huong(0, hy)[2] < .07: lac.append(t); continue      # máy nhìn xuống, không có trời
+            nguoi = []
+            for g in (f, min(s.so_khung-1, f+12)):      # cả thân người, xe, không kể đang quay mặt hay lưng
+                if s._may_o_k(g)[0] != o: continue
+                for n in s.nv:
+                    K, N = n._do(), n.vet[g+1]['M']; q = s._chieu(g, np.array([[x, y, z] for x in (K['lo'][0], K['hi'][0]) for y in (K['lo'][1], K['hi'][1]) for z in (0., K['hi'][2])]) @ N[:3, :3].T+N[:3, 3])
+                    if q is not None and q[:, 2].min() > .3: nguoi.append((q[:, 0].min(), q[:, 1].min(), q[:, 0].max(), q[:, 1].max()))
+            gan = [q for a, C, _ in cu if t-a < 1.5 for q in [s._chieu(f, C)] if q is not None]; tot = None
+            for j in range(42):
+                r = hy*(.44, .36, .27)[j % 3]; x, y = (((j*.618+.31*i+.2) % 1)*2-1)*.80*hx, hy*(.12+.72*((j*.381+.17*i) % 1)); gia = .55*max(0, .5-y/hy)+.8*(.44-r/hy)
+                gia += sum(1.6*max(0, min(x+r, a1)-max(x-r, a0))*max(0, min(y+r, b1)-max(y-r, b0))/(4*r*r) for a0, b0, a1, b1 in nguoi)+sum(.9*max(0, 1-math.hypot(x-q[0], y-q[1])/(1.7*r)) for q in gan)
+                if tot and gia >= tot[0]: continue
+                che = [can.tia(O, O+huong(x+ax*r, y+ay*r)*75.) for ax, ay in ((0, 0), (-.9, 0), (.9, 0), (0, .9), (0, -.9), (-.65, -.65), (.65, -.65))] if can else [0]*7; gia += .5*che[0]+.28*sum(che[1:])
+                if tot is None or gia < tot[0]: tot = gia, x, y, r, sum(che)
+            _, x, y, r, che = tot; D = 75.
+            if che > 3: kin.append(t); D, r, y = 26., hy*.30, max(y, hy*.58)      # nhà, cây che kín: nở gần hơn ở phần trên khung
+            cu.append((t, O+huong(x, y)*D, r*D/k))
+        v['bong'] = cu; cu_dep = "dùng cú ngước lên trời, vd p.quay('bam_sau', nv, co='toan', cao=-12)"
+        if lac: return f'pháo hoa ở giây {lac[0]:.1f} nằm ngoài khung hình: '+('đổi tai, lech, hoặc bỏ đi để app tự chọn chỗ' if co_dinh else 'máy đang nhìn xuống, '+cu_dep)
+        if kin: return f'pháo hoa ở giây {kin[0]:.1f} không có khoảng trời trống, phải nở trước nhà, cây: '+cu_dep
+
+    def _am_phao(s, CO, gan):
+        """Tiếng nổ của pháo hoa, trễ một chút vì ở xa; cảnh tự đặt tiếng nổ lúc đó thì thôi."""
+        ra = []
+        for v in s._viec_hu:
+            if v['ten'] != 'phao_hoa' or 'tieng_no' not in CO: continue
+            for i, t in enumerate(luc_phao(v, s.giay)):
+                t += .12
+                if t < s.giay and not gan('tieng_no', t): ra.append(dict(kieu='am', ten='tieng_no', t=t, den=s.giay, to=(.42, .30, .36)[i % 3], toc=(1.5, 1.9, 1.7)[i % 3], lap=False, mo=True, nv=None))
+        return ra
 
     def _may_o_k(s, f):
         if s._may_k is None: s._may_k = [s._may_o(i) for i in range(s.so_khung)]
@@ -570,6 +620,8 @@ class CuaPhim:
             K = lambda n: n._do()['sau']; x = max([next((f for f in range(s.so_khung) if n.s0+n._s(f/24)-K(n) >= e.het), s.so_khung) for n in s.nv for e in n.doc if abs(e.s-d.s) < .01], default=0); cat = next((f for f in range(max(1, x), s.so_khung) if s._may_o_k(f)[0] != s._may_o_k(f-1)[0]), None)
             if cat is not None: vat.keyframe_insert('location', frame=cat); vat.location.z -= 60; vat.keyframe_insert('location', frame=cat+1)
         s._do_va(); s._dat_chu()
+        for v in s._viec_hu:
+            if v['ten'] == 'phao_hoa' and (q := s._xep_phao(v)): _bao_loi(s, q)
         if s._quay: s._vuong()
         chui = set()
         for f in range(0, s.so_khung, 3):
@@ -639,6 +691,14 @@ class CuaPhim:
         return s.hu
 
 
+def luc_phao(v, giay):
+    """Giây nở của từng bông trong một lệnh phao_hoa: bông đầu đúng giây t, rồi nối nhau không đều nhịp."""
+    rg = _hat('luc', v['t'], v['dai']); ra, t, het = [], v['t'], min(giay, v['t']+(2.4 if v['dai'] is None else v['dai']))
+    gian = max(1., (het-t)/21)      # bắn rất lâu thì thưa ra cho đủ tới cuối, tổng không quá khoảng 40 bông
+    while not ra or t < het-.1: ra.append(round(t, 3)); t += float(rg.uniform(.38, .72))*gian
+    return ra
+
+
 # ───────────────────────── dựng số liệu ─────────────────────────
 class Dung:
     def __init__(d, p):
@@ -646,6 +706,9 @@ class Dung:
         d.may = [p._may_o(f) for f in range(d.N)]
         den = next((o for o in bpy.context.scene.objects if o.type == 'LIGHT' and o.data.type == 'SUN'), None); m = np.array(den.data.color[:]) if den else np.ones(3); r = min(1., float(m @ [.3, .59, .11])*den.data.energy/2.9) if den else 1.
         toi = den and r < .8; d.anh_sang = ((.35+.65*m/m.max())*min(1., r*1.35) if toi else .8+.2*m/m.max()) if den else m      # khói, bụi theo màu nắng của cảnh; đêm trăng còn hơn nửa, ngả xanh
+        d.anh_mua = d.anh_sang; tt_ = getattr(p, '_tt_troi', None) or {}
+        if den and tt_.get('kieu') in ('mua', 'u_am'):      # mây che nắng nhưng ánh trời vẫn soi khói, bụi: không lấy theo nắng còn lại mà đen kịt
+            km = .55+.45*min(1., tt_['manh']); d.anh_sang = np.minimum(1., np.asarray(d.anh_sang)/(1-.3*km)) if p.mon_bc.get('gio') == 'dem' else np.array((.79, .81, .84))
         d.dat_, d.duong_ = ((.93, .84, .69), (.74, .65, .52)) if p.loai_bc == 'rung' else ((.90, .90, .93), (.66, .67, .72))      # màu bụi đường, bụi lúc tan
         if toi: d.dat_, d.duong_ = (tuple(.5*x+.44 for x in q) for q in (d.dat_, d.duong_))      # ban đêm bụi nhạt màu đi, không ngả nâu
         tt = getattr(p, '_tt_troi', None) or {}
@@ -779,9 +842,24 @@ class Dung:
         g = np.arange(m)/max(m, 1)*6.283+rg.random(); kh = rg.random((m, 3)); hu = np.c_[np.cos(g), np.sin(g), np.zeros(m)]
         d.them(m, C+hu*.25*to+[0, 0, .12], u, hu*(2.6+1.6*kh[:, :1])*to+[math.sin(h)*v, -math.cos(h)*v, 0]+np.c_[0*g, 0*g, .5+.7*kh[:, 1]], .55+.35*kh[:, 2], -.2, 3.2, .28*to, .85*to, d.dat_ if d.tuyet_ else np.array(d.dat_)*.5+.5, .62, d.dat_, quay=(kh[:, 0]-.5)*3, hinh=rg.integers(0, 4, m), san=float(C[2]), rg=rg)
     def vong(d, C, u, r, song, mau, dam): d.them(1, C, u, (1, 0, 0), song, c0=.15*r, c1=r, mau=mau, dam=dam, kieu=VONG)
-    def tia(d, C, u, m, to, rg):
+    def tia(d, C, u, m, to, rg, mau=None):
         m = max(4, round(m*min(1.3, d.k+.3))); V = rg.normal(size=(m, 3)); V /= np.linalg.norm(V, axis=1)[:, None]; V[:, 2] = abs(V[:, 2])*.9+.15
-        d.them(m, C, u, V*rg.uniform(3, 8, (m, 1))*to, rg.uniform(.3, .65, m), 9, 1.2, .07*to, .02, (1, .95, .7), 1., (1, .5, .1), kieu=SANG, san=float(C[2])-2, rg=rg)
+        d.them(m, C, u, V*rg.uniform(3, 8, (m, 1))*to, rg.uniform(.3, .65, m), 9, 1.2, .07*to, .02, mau or (1, .95, .7), 1., mau or (1, .5, .1), kieu=SANG, san=float(C[2])-2, rg=rg)
+    def phao_hoa(d, v, rg):
+        """Pháo hoa: mỗi bông một vệt phóng lên rồi bung tròn, tia kéo đuôi, sa xuống. Ngày thì tia đậm màu kèm khói màu, đêm thì tia phát sáng."""
+        p = d.p; ngay = p.mon_bc.get('gio') != 'dem'; vien = .3 if ngay else 0.; k = min(1.2, d.k+.3)
+        for i, (t, C, R) in enumerate(v.get('bong', ())):
+            u = p.gio(t); R *= v['to']*(1., .78, .9)[i % 3]; xa = R/10; a, b = (tuple(x+(1-x)*max(0., .55-max(v['mau']))*.9 for x in v['mau']),)*2 if v['mau'] else MAU_PHAO[(i*5+int(rg.integers(0, 6)))%6]
+            if v['mau'] and i % 2: b = tuple(.45*x+.55 for x in a)      # một màu thì bông xen tia nhạt cho khỏi đơn điệu
+            n = round(64*k); j = np.arange(n)+.5; f = np.arccos(1-2*j/n); g = j*2.39996+rg.random()*6; D = np.c_[np.sin(f)*np.cos(g), np.sin(f)*np.sin(g), np.cos(f)]*rg.uniform(.86, 1.06, (n, 1)); D[::3] *= .58      # lớp trong nhỏ hơn
+            mau = np.where((np.arange(n) % 3 == 0)[:, None], b, a); song = rg.uniform(1.35, 1.95, n)
+            for h in range(7):      # cùng một đường bay, mỗi hạt sinh trễ một chút: thành đuôi tia nhỏ dần
+                d.them(n, C, u+.045*h, D*R*2.6, song-.03*h, .30*R/10*4, 2.6, (.60-.055*h)*xa, (.26-.025*h)*xa, mau*(1-.05*h) if ngay else mau, 1-.10*h if ngay else .62-.07*h, mau, kieu=SANG, vien=vien, rg=rg)
+            d.them(1, C, u, (0, 0, 0), .30, 0, 0, *((3.2*xa, 7.5*xa, (1, .98, .88), .95, a) if ngay else (1.6*xa, 7.*xa, b, .8, a)), kieu=SANG, vien=.5 if ngay else 0., rg=rg)      # chớp lúc bung
+            m = round(16*k); d.them(m, C+rg.normal(size=(m, 3))*R*.42, u+rg.uniform(.7, 1.5, m), (0, 0, -1.2*xa), .45, 0, 0, 1.1*xa, .2*xa, (1, .98, .80), 1., b, 0., 0., HINH, d.ohinh('lap_lanh'), rg=rg)      # tia lép bép cuối bông
+            m = 9; d.them(m, C, u-.5+np.arange(m)*.055, (0, 0, 0), .34, 0, 0, .34*xa, .08*xa, (1, .95, .70), .9, (1, .70, .30), kieu=SANG, vien=vien, rg=rg); q = d.hat[KHOI][-1]; q[:, 2] -= (1-np.arange(m)/(m-1))*R*1.5; q[:, 0] += np.sin(np.arange(m)*.9)*.12*xa      # vệt phóng lên
+            if ngay: m = round(11*k); d.them(m, C+rg.normal(size=(m, 3))*R*.18, u+.05+rg.random(m)*.1, rg.normal(size=(m, 3))*R*.55, rg.uniform(1.5, 2.3, m), .3, 2.2, 1.6*xa, 4.2*xa, np.array(a)*.55+.42, .5, np.array(a)*.25+.72, quay=rg.uniform(-.5, .5, m), hinh=rg.integers(0, 4, m), rg=rg)
+
     def manh_hinh(d, C, u, hinh, m, to, rg, mau=None):
         b = BIEU_TUONG.get(hinh); c0 = mau or (b[1] if b else (1, 1, 1)); V = rg.normal(size=(m, 3)); V /= np.linalg.norm(V, axis=1)[:, None]; V[:, 2] = abs(V[:, 2])
         d.them(m, C, u, V*rg.uniform(2, 4.2, (m, 1))*to+[0, 0, 1.4*to], rg.uniform(.6, .95, m), 5, 1.4, .24*to, .10*to, c0, 1., b[2] if b else c0, rg.uniform(-.5, .5, m), rg.uniform(-4, 4, m), HINH, d.ohinh(b[0] if b else hinh), vien=1., rg=rg)
@@ -822,7 +900,7 @@ class Dung:
         p = d.p; t0 = -6. if w['t'] <= 0 else p.gio(w['t']); het = p.gio(p.giay+1) if w['den'] is None else p.gio(w['den'])+.6; rg = _hat('troi', w['kieu'])
         if w['kieu'] == 'tuyet': d.bay('tuyet', round(620*w['manh']), w['t'] if w['t'] > 0 else -6, None if w['den'] is None else w['den']-(w['t'] if w['t'] > 0 else -6), .8, 'troi'); return
         if w['kieu'] != 'mua': return
-        m = round(2200*w['manh']); kh = rg.random((m, 6)); mau = np.array((.84, .91, 1.))*(.55+.45*np.minimum(1, d.anh_sang))
+        m = round(2200*w['manh']); kh = rg.random((m, 6)); mau = np.array((.84, .91, 1.))*(.55+.45*np.minimum(1, d.anh_mua))
         d.them(m, kh[:, :3], t0, np.c_[.7+.5*kh[:, 3], .25+.3*kh[:, 4], -(9.5+3.5*kh[:, 5])], het-t0, 0, 0, .006+.004*kh[:, 3], .34+.26*kh[:, 4], mau, .50+.22*kh[:, 5], kieu=MUA, goc=0., rg=rg, nhom=BAY)
         import thoi_tiet; a, b = thoi_tiet._vung(p); m = min(1600, round((b-a)*13*w['manh'])); q = rg.uniform(a, b, m); x = rg.uniform(-5.2, 5.2, m); C = np.empty((m, 3))
         for i in range(m): P, h = p.duong(float(q[i])); C[i] = P.x+math.cos(h)*x[i], P.y+math.sin(h)*x[i], P.z+.02-(.0025*x[i]**2 if p.loai_bc == 'rung' else 0)
@@ -843,6 +921,7 @@ class Dung:
         for j, v in enumerate(p._viec_hu):
             ten, t, to, rg = v['ten'], v['t'], v['to'], _hat('goi', j, v['ten']); u = p.gio(t); nv = v['tai'] if v['tai'] in p.nv else None
             if ten in MAN_HINH: continue
+            if ten == 'phao_hoa': d.phao_hoa(v, rg); continue
             if v['tai'] is None: d.bay(ten, round({'tuyet': 260, 'phao_giay': 150, 'la': 90, 'canh_hoa': 100, 'bong_bong': 40, 'dom_sang': 70}[ten]*to*max(.5, min(1.3, d.k))), t, v['dai'], 1, j); continue
             if nv is not None:
                 K = nv._do(); phia = K['lo'][0]-.9 if nv._lan(t) < 0 else K['hi'][0]+.9; L = v['lech'] or {'no': cho_no(nv), 'nuoc': (0, K['truoc'], 0), 'bui': (0, K['sau'], .1), 'lua': (0, K['hi'][1], .5), 'phao_giay': (0, 0, K['hi'][2]+.2), 'lap_lanh': (0, 0, K['hi'][2]*.7)}.get(ten, (0, K['hi'][1]*.9, .5)); C = d.diem(nv, t, L)
@@ -852,7 +931,7 @@ class Dung:
             for t_, C_ in lan:
                 u_ = p.gio(t_)
                 if ten == 'no': d.no(C_, u_, to*1.25, rg, v['mau'], d.da(nv, t_), t_)
-                elif ten == 'tia_lua': d.tia(C_, u_, 20, to, rg)
+                elif ten == 'tia_lua': d.tia(C_, u_, 20, to, rg, v['mau'])
                 elif ten == 'bui': d.bui_vong(C_, u_, to, 12, rg)
                 elif ten == 'nuoc':
                     for x in ((K['lo'][0]-.25, K['hi'][0]+.25) if nv and not v['lech'] else (None,)): d.nuoc(C_ if x is None else d.diem(nv, t_, (x, K['truoc'], 0)), u_, to, rg, .6*d.da(nv, t_))
