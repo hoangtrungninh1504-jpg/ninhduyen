@@ -5,7 +5,7 @@ Dùng: python3.13 gop_bo_chay.py <thư mục đích> [thư mục lưu tạm]   (
 import hashlib, json, os, re, shutil, subprocess, sys, urllib.request, zipfile, time
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), 'app'))
-from tai_giong import ESPEAK, GIAY_PHEP, MO_HINH, gop_giong, tai, tai_dung
+from tai_giong import ESPEAK, GIAY_PHEP, MO_HINH, MO_HINH_ANH, gop_giong, tai, tai_dung
 
 PY, GOI = '3.13.9', ['bpy==5.3.1', 'numpy', 'scipy', 'scikit-image', 'pillow', 'imageio-ffmpeg', 'msvc-runtime']
 
@@ -105,8 +105,8 @@ def main(dich, tam):
     os.makedirs(f'{dich}/ffmpeg', exist_ok=True); b = f'{sp}/imageio_ffmpeg/binaries'
     exe = next(x for x in os.listdir(b) if x.endswith('.exe')); shutil.move(f'{b}/{exe}', f'{dich}/ffmpeg/ffmpeg.exe')
     ghi_giay_phep(dich, tam)
-    gop_giong(f'{dich}/giong', tam, 'windows', p)
-    json.dump({'node': v, 'python': PY, 'giong': 'piper 2023.11.14-2, '+MO_HINH[:-5], 'goi': sorted(os.listdir(wh))}, open(f'{dich}/phien_ban.json', 'w'), indent=1)
+    gop_giong(f'{dich}/giong', tam, 'windows', p, ('vi', 'en'))
+    json.dump({'node': v, 'python': PY, 'giong': 'piper 2023.11.14-2, '+MO_HINH[:-5]+', '+MO_HINH_ANH[:-5], 'goi': sorted(os.listdir(wh))}, open(f'{dich}/phien_ban.json', 'w'), indent=1)
 
 
 if __name__ == '__main__':
