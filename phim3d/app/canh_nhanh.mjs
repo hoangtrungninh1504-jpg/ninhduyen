@@ -74,8 +74,8 @@ export async function chuanBiCanh({ canh, dai, rong, cao, bao, kho: KHO = KHO_PH
   const tam = `${dich}.${randomBytes(4).toString('hex')}.dang`; mkdirSync(tam, { recursive: true });
   try {
     const [kq, dong] = docBao(bao);
-    const r = await chayPy(pythonMoiTruong(), [path.join(APP, 'chay_canh.py'), 'nhanh', canh, String(rong), String(cao), String(dai), tam], { cwd: path.dirname(canh), env: envDung(), dong, hanGiay: 900 });
-    if (r.ma !== 0) throw Object.assign(new Error(kq.loi ?? (r.hetGio ? 'dựng cảnh quá 15 phút' : r.loi ?? r.duoi.slice(-3).join(' '))), { taiCanh: kq.taiCanh });
+    const r = await chayPy(pythonMoiTruong(), [path.join(APP, 'chay_canh.py'), 'nhanh', canh, String(rong), String(cao), String(dai), tam], { cwd: path.dirname(canh), env: envDung(), dong, hanGiay: 2400 });
+    if (r.ma !== 0) throw Object.assign(new Error(kq.loi ?? (r.hetGio ? 'dựng cảnh quá 40 phút' : r.loi ?? r.duoi.slice(-3).join(' '))), { taiCanh: kq.taiCanh });
     if (!du(tam)) throw new Error('bộ dựng hình không ghi đủ tệp cảnh');
     // Cất tiếng cùng cảnh: tieng_phim.wav cạnh canh.py bị ghi đè ở lần dựng sau, và mất khi phim gốc bị xóa.
     const them = path.join(tam, 'them.json'), t = JSON.parse(readFileSync(them, 'utf8'));
