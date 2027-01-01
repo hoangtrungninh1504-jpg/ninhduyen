@@ -3,7 +3,8 @@
   toc   mọi kiểu tóc dài khi ngồi, cúi, nhảy: không văng ra trước mặt, quấn cằm
   dua   dựa tường: lòng bàn tay đặt đúng trên hông, không lơ lửng
   mu    ôm khi đội mũ rộng vành: mũ không cấn vào đầu người kia, mà vẫn là ôm chứ không đổi thành nắm tay
-    python kiem_dang_nguoi.py hat|toc|dua|mu        in số đo từng trường hợp, thoát 1 nếu có lỗi"""
+  cong  cõng: người trên lưng áp sát lưng kể cả khi cả hai đội nón, chân không đạp như đi bộ, thả xuống thì đứng riêng ra
+    python kiem_dang_nguoi.py hat|toc|dua|mu|cong        in số đo từng trường hợp, thoát 1 nếu có lỗi"""
 import math, os, sys
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'nguon'))
 import numpy as np
@@ -73,6 +74,14 @@ if muc == 'dua':
         for b in 'TP':
             pt, Rt = st['the'][0]['co_tay_'+b]; P = pt+Rt@(th.bam['long_'+b]-0*th.P['co_tay_'+b]); d = min(abs(float(TT.sdf_khoi(q_, ((P-st['the'][0][q_[0]][0])@st['the'][0][q_[0]][1])[None])[0])) for q_ in th.khoi if q_[0] in ('hong', 'lung', 'nguc', 'hang_'+b)); bao(f'{m} dựa, lòng tay {b} cách hông', d/th.cao, .012)
         nguoi_ = m in nguoi.MAU; bao(f'{m} dựa, lún', q['lun']/th.cao, .016 if nguoi_ else .05); q['dat'] or not nguoi_ or loi.append(f"{m} dựa: {q['loi']}")      # thú bụng to, tay ngắn: khuỷu còn chìm vào lông, chỉ đòi bàn tay đặt đúng chỗ
+if muc == 'cong':
+    def noi(x, i): k = x._dung_san(); return k['pos']+nhan(quanh(LEN, k['h']), k['R'].P[:, i])*x.co
+    mau('cong_non', 'anh_tuan', mu='non_la'); mau('be_non', 'be_na', mu='non_la', cam_phai='khong'); mau('be_ao', 'be_na', cam_phai='khong')
+    for a, b in (('anh_tuan', 'be_ao'), ('cong_non', 'be_non'), ('cong_non', 'be_ao'), ('anh_tuan', 'be_non'), ('dau_bep_tam', 'cu_ti'), ('chi_linh', 'be_bong'), ('chu_nam_nong_dan', 'be_non')):
+        p = phim(8); x = p.dien_vien(a, s=95); y = p.dien_vien(b, s=93.4); het = p.tuong_tac('cong', 1, x, y); T = x._dung_san()['T']; g = (T > 1.6) & (T < het-.5); X, Y = x.X, y.X
+        d = np.linalg.norm(noi(x, X.vai_tro['nguc'])-noi(y, Y.vai_tro['nguc']), axis=1)[g]/x._cao; bao(f'{a} cõng {b}, ngực cách lưng', float(d.max()), .20)
+        R = y._dung_san()['R']; q = [(R.P[:, c.ban]-R.P[:, Y.vai_tro['hong']])[g] for c in Y.chi.values() if c.loai == 'chan']; bao(f'{a} cõng {b}, chân người được cõng đạp', max(float(np.ptp(v, axis=0).max()) for v in q)/Y.L, .25)
+        xa = np.linalg.norm((noi(x, X.vai_tro['hong'])-noi(y, Y.vai_tro['hong']))[T > het+1.2][:, :2], axis=1).min(); bao(f'{a} cõng {b}, xong còn đứng lọt vào nhau', .30-float(xa), 0., ' m')
 if muc == 'mu':
     MU = ('non_la', 'rom', 'phot', 'tai_beo', 'bao_ho', 'dau_bep', 'luoi_trai', 'sinh_nhat', 'len', 'mu_coi', 'mu_kepi', 'vong_hoa')
     for n, mu in enumerate(MU):

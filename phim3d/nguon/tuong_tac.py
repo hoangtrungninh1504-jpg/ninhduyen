@@ -1314,6 +1314,7 @@ def tao(ten, *than, **ts):
     n = TUONG_TAC[ten][1]
     if len(than) != n: raise ValueError(f"tương tác '{ten}' cần {n} nhân vật, đang có {len(than)}")
     if any(t.bon_chan for t in than): raise ValueError('con vật đứng bốn chân chưa làm được tương tác bằng tay, hãy chọn thân đứng hai chân')
+    if ten != 'om': than = [t.tran or t for t in than]      # chỉ cái ôm mới tránh vành mũ; cõng, khoác vai mà né mũ thì hai người đứng xa nhau, tay với hụt
     return chot_cham(TUONG_TAC[ten][2](*than, **ts))
 
 
