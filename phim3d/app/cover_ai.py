@@ -189,6 +189,7 @@ def _tron_viet(w_chu, z, tin=()):
     dau = [re.sub(r'[^.,!?…;:]', '', w_chu[e:(W[i+1][1]-len(W[i+1][0]) if i+1 < len(W) else len(w_chu))]) for i, (_, e) in enumerate(W)]
     import difflib
     ra = []
+    if not B: return ra
     for op, a, b, c, d in difflib.SequenceMatcher(None, A, B, autojunk=False).get_opcodes():
         if op == 'equal': ra += [(W[i][0]+dau[i], c+i-a) for i in range(a, b)]; continue
         ngoai = [i for i in range(a, b) if _la_ngoai(W[i][0])]; cuoi = ''.join(dau[a:b])[-1:]
@@ -196,8 +197,9 @@ def _tron_viet(w_chu, z, tin=()):
         if ngoai and len(ngoai)*2 >= b-a and d-c <= du: ra += [(W[i][0]+dau[i], c if i == a and c < d else None) for i in range(a, b)]; continue      # cả cụm là tên nước ngoài, con số
         x = [z[j].lower() for j in range(c, d)]
         if b-a == d-c: x = [q.capitalize() if W[a+k][0][:1].isupper() else q for k, q in enumerate(x)]; ra += [(q+dau[a+k], c+k) for k, q in enumerate(x)]; continue
-        if not x:      # Whisper có thêm mà bộ kia không nghe thấy: thường là chữ bịa, chỉ giữ dấu câu
-            if cuoi and ra and not ra[-1][0][-1:] in '.,!?…;:': ra[-1] = (ra[-1][0]+cuoi, ra[-1][1])
+        if not x:      # chỉ Whisper nghe thấy: một tới ba tiếng thường là tiếng bị lướt ở đầu câu, dài hơn thường là chữ bịa
+            if b-a <= 3: ra += [(W[i][0]+dau[i], None) for i in range(a, b)]
+            elif cuoi and ra and not ra[-1][0][-1:] in '.,!?…;:': ra[-1] = (ra[-1][0]+cuoi, ra[-1][1])
             continue
         if b > a and W[a][0][:1].isupper(): x[0] = x[0].capitalize()
         x[-1] += cuoi; ra += [(q, c+k) for k, q in enumerate(x)]

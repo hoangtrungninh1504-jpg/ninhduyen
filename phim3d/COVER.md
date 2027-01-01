@@ -25,11 +25,12 @@ Không cần tải thêm gì cho: chỗ cắt, cỡ và chuyển động máy, t
 | | Không nhạc | Nhạc nhỏ | Nhạc gần bằng giọng | Nhạc to hơn giọng | Chung | Câu bị sót |
 |---|---|---|---|---|---|---|
 | Tất cả, trước | 9,2% | 10,2% | 15,0% | 45,6% | 20,0% | 27/288 |
-| Tất cả, sau | 5,9% | 7,3% | 9,9% | 15,6% | 9,7% | 1/288 |
+| Tất cả, sau | 5,8% | 7,2% | 9,8% | 15,6% | 9,6% | 1/288 |
 | Tiếng Việt, trước | 12,8% | 14,0% | 20,7% | 65,7% | 28,3% | 16/96 |
-| Tiếng Việt, sau | 4,9% | 6,8% | 8,8% | 15,8% | 9,1% | 0/96 |
+| Tiếng Việt, sau | 4,7% | 6,7% | 8,4% | 15,8% | 8,9% | 0/96 |
 
-Nửa số đoạn để riêng, không dùng khi chỉnh: tiếng Việt 35,0% còn 12,7%; sáu tiếng kia 16,7% còn 11,4% (lỗi lặp câu tiếng Nhật, Trung được vá sau khi xem nửa này). Có UVR: 24 bài, 13,5% còn 7,8%.
+Nửa số đoạn để riêng, không dùng khi chỉnh: tiếng Việt 35,0% còn 12,3%; sáu tiếng kia 16,7% còn 11,4% (lỗi lặp câu tiếng Nhật, Trung được vá sau khi xem nửa này). Có UVR: 24 bài, 13,5% còn 7,8% (đo trước lần chỉnh ghép chữ cuối).
+Với giọng máy rõ, nhạc vừa (8 bài, 16 câu) hai bản ngang nhau, 2,5%: bộ tiếng Việt thỉnh thoảng nhầm một dấu hay một vần gần giống (Hổ thành Hồ, trả thành chà) mà Whisper nghe đúng. Đã thử ưu tiên Whisper khi bộ kia kém chắc, và cho bỏ phiếu ba bản nghe: không hơn, hoặc làm giọng người thật sai nhiều hơn.
 Đổi lại: bài 36 giây tiếng Việt mất 18 giây thay vì 14; bộ nhớ không tăng. Chưa đo với nhạc có người hát, phim ảnh thật, giọng vùng miền.
 
 ### Lưu ý về giấy phép
