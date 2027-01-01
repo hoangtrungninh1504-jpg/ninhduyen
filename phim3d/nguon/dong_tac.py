@@ -835,7 +835,7 @@ def _giai(nhip, bpm, lap, dai, di, sd, tho, chong):
         xoay = xoay * np.array([min(1, max(.25, tl)), min(1, max(.2, .55 * L / max(abs(sd.khop['co_chan_T'][0]), 1e-6))), 1.])
     than = ray('than', lambda v: _doc_goc(v, 'thân'), Z3, -.02)
     dau = ray('dau', lambda v: _doc_goc(v, 'đầu'), Z3, .03)
-    ap = np.clip(ray('ap', lambda v: float(v), 0.)[:, 0], 0, 1)
+    ap = K.ap = np.clip(ray('ap', lambda v: float(v), 0.)[:, 0], 0, 1)
     if tho:                                                                   # thở nhẹ
         ch = max(1, round(dai / giay / 3.2)) if lap else dai / giay / 3.2
         if not lap or dai / giay > 1.8:
@@ -1306,7 +1306,8 @@ def _xuat(K, sd, ten):
     bo = [j for j in g if np.abs(g[j]).max() < .02 and j != 'hong']
     H = np.round(K.H / sd.chan, 5); ten_j = [j for j in g if j not in bo]
     return dict(ten=ten, bpm=K.bpm, lap=bool(K.lap), dai=K.dai, than=sd.loai, di=tuple(float(round(x, 5)) for x in K.di / sd.chan),
-                moc=[(round(float(t), 5), {j: tuple(g[j][i].tolist()) for j in ten_j}, tuple(H[i].tolist())) for i, t in enumerate(K.t)],
+                moc=[(round(float(t), 5), {j: tuple(g[j][i].tolist()) for j in ten_j}, tuple(H[i].tolist())) for i, t in enumerate(K.t)], **({'ap': [round(float(x), 3) for x in K.ap]} if getattr(K, 'ap', None) is not None and K.ap.any() else {}),      # ap: lúc nào thân nằm, ngồi bệt trên đất
+               
                 cham=[(c, round(a, 4), round(b, 4)) for c, v in K.cham.items() for a, b in _doan(v, K.t)],
                 nut={k: list(v) for k, v in K.nut.items()}, su_kien=list(K.su_kien), **({'tua': True} if getattr(K, 'tua', False) else {}), **({'cu_chi': True} if getattr(K, 'cu_chi', False) else {}))
 

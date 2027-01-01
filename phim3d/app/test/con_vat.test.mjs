@@ -34,6 +34,9 @@ test('nhào lộn, nhảy xa, vồ xong thì đứng lại chỗ vừa tới: ng
 test('thu mình: mọi con bốn chân đều đứng đất bằng cả bốn chân, mõm không lún', { skip: !coBpy && 'máy này chưa có bộ dựng hình (đặt NTV_PYTHON_BPY)', timeout: 600e3 }, async () => {
   for (const [ma, s] of await Promise.all([1, 2, 3].map((i) => chayTep('kiem_ho_chan.py', `${i}/3`)))) assert.equal(ma, 0, s.slice(-900));
 });
+test('ngồi bệt, ngã, nằm, lăn: thú hai chân, robot, đồ vật chạm đất bằng thân, đuôi và tay không chui xuống; bốn chân ngồi, nằm thì đuôi nằm trên đất', { skip: !coBpy && 'máy này chưa có bộ dựng hình (đặt NTV_PYTHON_BPY)', timeout: 600e3 }, async () => {
+  for (const [ma, s] of await Promise.all([['hai', '1/2'], ['hai', '2/2'], ['bon']].map((t) => chayTep('kiem_cham_san.py', ...t)))) assert.equal(ma, 0, s.slice(-900));
+});
 // NTV_KIEM_HET=1: thêm mọi mẫu và mọi lựa chọn, mất chừng mười phút.
 test('mọi mẫu, mọi lựa chọn trong bảng', { skip: !(coBpy && process.env.NTV_KIEM_HET) && 'chỉ chạy khi đặt NTV_KIEM_HET=1' }, async () => {
   for (const [k, n] of [['mau', 4], ['chon', 4]]) for (const [ma, s] of await Promise.all([...Array(n).keys()].map((i) => chay(k, `${i}`, `${n}`)))) assert.equal(ma, 0, s.slice(-1500));
