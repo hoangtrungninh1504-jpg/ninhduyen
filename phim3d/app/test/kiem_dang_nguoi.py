@@ -5,8 +5,10 @@
   dua   dựa tường: lòng bàn tay đặt đúng trên hông, không lơ lửng
   hai_mu  hai người đều đội mũ ôm nhau: tay vẫn vòng ra sau lưng
   mu    ôm khi đội mũ rộng vành: mũ không cấn vào đầu người kia, mà vẫn là ôm chứ không đổi thành nắm tay
+  toi   tới chỗ làm chung: đặt ở giây 0 thì đứng sẵn, không giật, tóc không văng; người kia quay lưng thì đi vòng; làm hai việc liền vẫn đúng chỗ; ô cụp, bung từ từ
+  nhac  nhắc người viết cảnh: app dời chỗ đứng, lối tới bị người hay đồ vật chắn, đang ngồi mà được ôm; cảnh bình thường thì im
   cong  cõng: người trên lưng áp sát lưng kể cả khi cả hai đội nón, chân không đạp như đi bộ, thả xuống thì đứng riêng ra
-    python kiem_dang_nguoi.py hat|o|toc|dua|mu|hai_mu|cong        in số đo từng trường hợp, thoát 1 nếu có lỗi"""
+    python kiem_dang_nguoi.py hat|o|toc|dua|mu|hai_mu|cong|toi|nhac        in số đo từng trường hợp, thoát 1 nếu có lỗi"""
 import math, os, sys
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'nguon'))
 import numpy as np
@@ -49,6 +51,12 @@ def toc_venh(x, a, b):
     """Bím, chùm hai bên vểnh cao nhất: -1 rủ thẳng xuống, 0 đâm ngang, 1 dựng ngược (theo trục đầu)."""
     k = x._dung_san(); R, T, X = k['R'], k['T'], x.X; g = (T >= a) & (T <= b); G = R.G[:, X.vai_tro['dau']]
     return max((float(nhan(np.swapaxes(G, 1, 2), (R.diem(i, X.C[i])-R.diem(i, X.D[i]))/np.linalg.norm(X.C[i]-X.D[i]))[g, 2].max()) for ten, ds in X.chuoi.items() if ten in ('phu_toc_T', 'phu_toc_P') for i in ds), default=-1.)
+
+
+def toc_giat(x, a, b):
+    """Ngọn tóc dài văng nhanh nhất so với đầu: bao nhiêu lần chiều cao người trong một giây."""
+    k = x._dung_san(); R, T, X = k['R'], k['T'], x.X; g = (T >= a) & (T <= b); e = X.vai_tro['dau']; Gt = np.swapaxes(R.G[:, e], 1, 2); ds = [v for t, v in X.chuoi.items() if t.startswith(('toc', 'phu_toc'))]; assert ds, 'nhân vật thử không có tóc dài'
+    return max(float(np.linalg.norm(np.diff(nhan(Gt, R.P[:, v[-1]]-R.P[:, e])[g], axis=0), axis=1).max()) for v in ds)*24/x._cao
 
 
 def da_that(x, t, khop):
@@ -106,6 +114,50 @@ if muc == 'dua':
             bao(f'{m} dựa giây {t_}, đầu, búi tóc chui vào tường', -min(float(((dau_that(x, t_)-P0)@n).min()), 0)/x._cao, .006)
             if co_toc: bao(f'{m} dựa giây {t_}, tóc chui vào tường', -float(((da_that(x, t_, ('phu_toc',))-P0)@n).min())/x._cao, .006)
         bao(f'{m} dựa, lún', q['lun']/th.cao, .02 if nguoi_ else .05); q['dat'] or not nguoi_ or loi.append(f"{m} dựa: {q['loi']}")      # thú bụng to, tay ngắn: khuỷu còn chìm vào lông, chỉ đòi bàn tay đặt đúng chỗ
+if muc == 'toi':
+    def hong(x): k = x._dung_san(); return k['pos']+nhan(quanh(LEN, k['h']), k['R'].P[:, x.X.vai_tro['hong']])*x.co
+    mau('toi_non', 'co_lan', mu='non_la')
+    for ten in ('om', 'bat_tay', 'khoac_vai', 'khieu_vu', 'dap_tay', 'cong'):
+        for t, ngang, quay in ((0, 2.5, 90), (.5, 2.5, 90), (4, 2.2, 270), (4, 0, 180)):
+            p = phim(8); x = p.dien_vien('anh_tuan', s=95, quay=quay); y = p.dien_vien('toi_non', s=95 if ngang else 97.4, ngang=ngang); p.tuong_tac(ten, t, x, y); A_, B_ = hong(x), hong(y); T = x._dung_san()['T']; ten_ = f'{ten} giây {t}, người kia quay {quay} độ'
+            g = (T >= 0) & (T < t+.6); v = np.linalg.norm(np.diff(B_[:, :2][g], axis=0), axis=1).max()*24; bao(f'{ten_}, tốc độ đi tới', v, 2.6, ' m/giây'); bao(f'{ten_}, tóc lấn ra trước', toc_truoc(y, .05, t+1), .12)
+            if t < 1: bao(f'{ten_}, tóc giật', toc_giat(y, 0, 2), .8)
+            if t == 0 and ten != 'cong': bao(f'{ten_}, người tụt xuống', float(np.ptp(B_[g][:, 2])), .09)
+            if t == 4: d = np.linalg.norm((A_-B_)[:, :2], axis=1); g = T < t-(.9 if ten == 'cong' else .5); bao(f'{ten_}, lấn vào người kia', .44-float(d[g].min()), 0)      # cõng thì gần cuối phải áp vào lưng
+    for ten in ('om', 'bat_tay'):      # đứng sát sau lưng nhau, thời gian từ không có tới thừa
+        for t in (0, .7, 1.2, 1.6, 2, 3):
+            p = phim(6); x = p.dien_vien('anh_tuan', s=100, ngang=3.9, quay=90); y = p.dien_vien('toi_non', s=100, ngang=2.9, quay=-90); p.tuong_tac(ten, t, x, y); A_, B_ = hong(x), hong(y); T = x._dung_san()['T']; g = (T >= 0) & (T < t+.3)
+            bao(f'{ten} giây {t}, đứng sau lưng, hông tụt', float(np.ptp(B_[g][:, 2])), .1); bao(f'{ten} giây {t}, đứng sau lưng, lấn vào người kia', .44-float(np.linalg.norm((A_-B_)[:, :2], axis=1)[g].min()), 0)
+    p = phim(14); x = p.dien_vien('anh_tuan', s=95, quay=90); y = p.dien_vien('co_lan', s=95, ngang=2); h1 = p.tuong_tac('om', 2, x, y); h2 = p.tuong_tac('om', h1+1.5, x, y); d = np.linalg.norm((hong(x)-hong(y))[:, :2], axis=1); T = x._dung_san()['T']; d1, d2 = (float(np.interp(h-1.5, T, d)) for h in (h1, h2)); bao('ôm hai lần liền, lần sau đứng lệch', abs(d1-d2), .02)
+    p = phim(14); x = p.dien_vien(mau('toi_o', 'anh_tuan', cam_phai='o'), s=95); x.lam(3, 'vẫy', den=5); x.lam(7, 'vẫy', den=8.5); p.hoan_tat(); T = x._dung_san()['T']; mo, can = x._ga_o(T); bao('ô cụp, bung nhanh nhất', float(np.abs(np.diff(mo)).max()), .12); bao('cán ô thu nhanh nhất', float(np.abs(np.diff(can)).max()), .17); bao('ô mở ra giữa hai việc sát nhau', float(mo[(T > 3) & (T < 8.4)].max()), .01); bao('ô chưa mở lại khi xong', 1-float(mo[T > 11].min()), .01)
+    kh = x.cam_do[0][0].data.shape_keys; bao('ô thiếu hình cụp', 0 if kh and kh.animation_data else 1, 0)
+if muc == 'nhac':
+    import phim as PH
+    def nghe(ten, viec, co=(), may=True, khong=('mở phim đứng', 'xuyên vào', 'đang ngồi'), giay=8):
+        PH.DA_NHAC.clear(); p = phim(giay); viec(p); may and p.may_theo(p.nv[0], lech=(0, -6, 1.2), nhin=(0, 0, 1), tieu_cu=35, rung=0); p.hoan_tat(); ra = ' / '.join(PH.DA_NHAC); print(ten, '->', ra or '(im)', flush=True)
+        for c in co: c in ra or loi.append(f'{ten}: thiếu lời nhắc "{c}"')
+        for c in khong: c in ra and not any(c in x or x in c for x in co) and loi.append(f'{ten}: nhắc oan "{c}"')
+        return p
+    def hai(t=4, s=95, ngang=2.5, quay=90, truoc=None, viec='om'):
+        def f(p):
+            a = p.dien_vien('anh_tuan', s=95, quay=quay); b = p.dien_vien('co_lan', s=s, ngang=ngang)
+            if truoc: truoc(p, a, b)
+            p.tuong_tac(viec, t, a, b)
+        return f
+    for v in ('om', 'bat_tay', 'khoac_vai', 'cong'): nghe(f'{v} đủ giờ', hai(viec=v))
+    nghe('cõng, máy quay tự đặt', hai(viec='cong'), may=False)      # từng dừng hẳn vì KeyError trong may_quay
+    nghe('người thứ ba đứng xa', hai(truoc=lambda p, a, b: p.dien_vien('ban_mai', s=97, ngang=1)))
+    p = nghe('ôm ở giây 0', hai(t=0), ['mở phim đứng ở s=95.0']); b = p.nv[1]; P = np.array(b._vi_tri(0)[0]); q = next(float(x.split('ngang=')[2].split(' ')[0]) for x in PH.DA_NHAC if 'mở phim đứng' in x); bao('chỗ nhắc lệch chỗ đứng thật', float(np.linalg.norm(P[:2]-np.array(b._toa(95., q)[0])[:2])), .12)
+    nghe('ôm ở giây 0, đã đứng gần', hai(t=0, ngang=1))
+    nghe('người thứ ba chắn lối', hai(truoc=lambda p, a, b: p.dien_vien('ban_mai', s=95, ngang=1.5)), ['xuyên vào'])
+    nghe('người thứ ba đứng đúng chỗ ôm', hai(t=0, truoc=lambda p, a, b: p.dien_vien('ban_mai', s=95, ngang=.6)), ['mở phim đứng', 'xuyên vào'])
+    nghe('con vật chắn lối', hai(t=5, ngang=4, truoc=lambda p, a, b: p.dien_vien('Ngựa Nâu', s=95, ngang=2)), ['xuyên vào'])
+    nghe('đồ vật chắn lối', hai(t=5, ngang=4, truoc=lambda p, a, b: p.do_vat('dv_ruongk', s=95, ngang=2)), ['xuyên vào'])
+    nghe('đồ vật ở xa', hai(t=5, ngang=4, truoc=lambda p, a, b: p.do_vat('dv_ruongk', s=98, ngang=2)))
+    p = nghe('ít giờ, chỗ dời tới có người', hai(t=1.3, ngang=5, truoc=lambda p, a, b: p.dien_vien('ban_mai', s=95, ngang=1.4)), ['mở phim đứng']); b, c = p.nv[1], p.nv[2]; bao('chỗ trống khác, gần người thứ ba', .44-min(float(np.linalg.norm(np.array(b._vi_tri(t)[0])[:2]-np.array(c._vi_tri(t)[0])[:2])) for t in np.arange(0, 1.3, .1)), 0)
+    nghe('người đang ngồi được ôm', hai(truoc=lambda p, a, b: a.lam(.5, 'ngồi', den=3.8)), ['Anh Tuấn đang ngồi'])
+    nghe('người tới ôm đang ngồi', hai(truoc=lambda p, a, b: b.lam(.5, 'ngồi', den=3.8)), ['đang ngồi'])
+    nghe('ngồi xong đã đứng dậy', hai(t=5, truoc=lambda p, a, b: a.lam(.5, 'ngồi', den=2)))
 if muc == 'cong':
     def noi(x, i): k = x._dung_san(); return k['pos']+nhan(quanh(LEN, k['h']), k['R'].P[:, i])*x.co
     mau('cong_non', 'anh_tuan', mu='non_la'); mau('be_non', 'be_na', mu='non_la', cam_phai='khong'); mau('be_ao', 'be_na', cam_phai='khong')
