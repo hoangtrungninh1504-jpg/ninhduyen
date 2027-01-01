@@ -398,7 +398,7 @@ export class Cover {
     return this.xep(ma, 've', async (th) => {
       const bd = this.doc(x, 'ban_dung.json'), cua = x.cua_toi === true, { sl, tu } = this.layDoan(x), nhac = [], dai = bd.dai > DAI_NHAT; // hỏi lại câu của ai ngay lúc làm, không tin lựa chọn cũ
       if (!cua) { const k = chepBanDung(bd, this.chuGoc(x), true); if (k.soCau) nhac.push(`Đã bỏ ${k.soCau} câu vì giống lời của video gốc.`); for (const l of bd.loi) delete l.goc; }
-      if (KHONG_CHU_LON.has(ch.tieng) && bd.cu.some((c) => c.chu)) { for (const c of bd.cu) c.chu = ''; nhac.push(`App chưa vẽ được chữ lớn ${TIENG[ch.tieng].toLowerCase()} trên hình nên đã bỏ, phụ đề vẫn có.`); }
+      if (KHONG_CHU_LON.has(ch.tieng) && bd.cu.some((c) => c.chu)) { for (const c of bd.cu) c.chu = ''; nhac.push(`App chưa vẽ được chữ lớn ${TIENG[ch.tieng].replace(/^T/, 't')} trên hình nên đã bỏ, phụ đề vẫn có.`); }
       if (!dai) bd.loi = gopLoi(bd.loi); const chia = dai ? chiaPhan(bd) : null, { doan, gop } = dai ? { gop: chia.gopNoi } : chiaDoan(bd.cu), cau = dai ? chia.phan.flatMap((p) => p.loi) : bd.loi, luc = (l) => l.dau_phim ?? l.tu;
       const tam = this.d(ma, 'tam_ve'), kho_ = this.d(ma, 'giong_may'); rmSync(tam, { recursive: true, force: true }); mkdirSync(tam); mkdirSync(kho_, { recursive: true }); const tep = cau.map(() => null);
       try {
@@ -416,7 +416,7 @@ export class Cover {
           else if (coDoc) {
             const g = chiaGiong(nv), ds = conDoc.map((i) => ({ i, chu: cau[i].chu, tieng: ch.tieng, giong: g[cau[i].ai] ?? 0, dai: +Math.max(.4, (cau[i + 1] ? luc(cau[i + 1]) : bd.dai - .1) - luc(cau[i]) - .05).toFixed(1) })).map((o) => ({ ...o, ra: datTep(o.i, dau('may', o.chu, o.tieng, o.giong, Math.min(20, o.dai))) })).filter((o) => !existsSync(o.ra));
             for (let k = 0; k < ds.length; k += 40) { writeFileSync(path.join(tam, 'viec.json'), JSON.stringify(ds.slice(k, k + 40).map(({ i: _, ...o }) => o))); await this.py('cover_ai.py', [this.cc.goc, 'doc', path.join(tam, 'viec.json')], th); }
-          } else nhac.push(ch.tieng === 'vi' ? 'Máy chưa có giọng đọc nên nhân vật chỉ mấp máy miệng.' : `Chưa có giọng đọc ${(TIENG[ch.tieng] ?? '').toLowerCase()} nên nhân vật chỉ mấp máy miệng.`);
+          } else nhac.push(ch.tieng === 'vi' ? 'Máy chưa có giọng đọc nên nhân vật chỉ mấp máy miệng.' : `Chưa có giọng đọc ${(TIENG[ch.tieng] ?? '').replace(/^T/, 't')} nên nhân vật chỉ mấp máy miệng.`);
         }
         let maNhac = null;
         let nhacDai = null; if (cua && ch.nhac_goc) { const f = path.join(tam, 'nhac.wav'), lau = bd.dai > 540, r = await this.chayTt(timFfmpeg(), [...KHOA.slice(0, -2), '-y', '-loglevel', 'error', '-ss', String(tu), '-i', this.d(ma, 'nhac.wav'), '-t', String(bd.dai), ...(lau ? ['-ar', '32000'] : []), '-c:a', 'pcm_s16le', f], th); if (r.ma !== 0) throw new Error('cắt nhạc gốc không được');
