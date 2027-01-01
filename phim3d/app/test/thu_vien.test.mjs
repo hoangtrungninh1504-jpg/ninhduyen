@@ -34,7 +34,7 @@ const ghi = (d, v) => { mkdirSync(path.join(d, v.id), { recursive: true }); writ
 const ff = async (...ts) => { const r = await hoi(timFfmpeg(), ['-y', '-nostdin', '-loglevel', 'error', ...ts], { hanGiay: 60 }); assert.equal(r.ma, 0, r.duoi.join('\n')); return r.ra; };
 
 before(async () => { srv = taoServer({ xemMoiTruong: async () => ({ muc: [], san: true }), moThuMuc: async (d) => { daMo.push(d); } }); cong = (await moCong(srv, 20000 + ((process.pid + 7000) % 20000))).cong; });
-after(async () => { await srv.hang.tat(); srv.close(); srv.closeAllConnections?.(); rmSync(GOC, { recursive: true, force: true, maxRetries: 5 }); });
+after(async () => { await srv.hang.tat(); srv.close(); srv.closeAllConnections?.(); try { rmSync(GOC, { recursive: true, force: true, maxRetries: 5 }); } catch { /* Windows còn giữ tệp tạm */ } });
 
 test('sửa và xuất: cùng một phim, tên không đổi, có số bản và tên tải về', async () => {
   const a = await tao(); await toi(a, 'xong'); await lam(a, 'doi-ten', { ten: 'Hổ: đua xe' }, 200);
@@ -110,7 +110,7 @@ test('sửa một đoạn: kiểm khoảng, lời nhắc, đổi độ dài, m�
   const v = { dai: 6 };
   assert.deepEqual(docDoan({}, v), {}); assert.deepEqual(docDoan({ tu: '', den: null, dai: '6' }, v), {}); assert.deepEqual(docDoan({ tu: '1,5', den: 3 }, v), { tu: 1.5, den: 3 }); assert.deepEqual(docDoan({ tu: 4 }, v), { tu: 4, den: 6 }); assert.deepEqual(docDoan({ den: 2 }, v), { tu: 0, den: 2 }); assert.deepEqual(docDoan({ tu: 0, den: 6 }, v), {}, 'cả phim');
   assert.deepEqual(docDoan({ tu: 6, den: 8, dai: 8 }, v), { dai: 8, dai_cu: 6, tu: 6, den: 8 }, 'thêm đoạn cuối');
-  for (const x of [{ tu: -1 }, { tu: 'x' }, { tu: 3, den: 3 }, { tu: 4, den: 2 }, { den: 7 }, { tu: 6 }, { tu: NaN }, { tu: Infinity }, { tu: [1] }, { tu: {} }, { tu: '1e1' }, { dai: 1 }, { dai: 31 }, { dai: 2.5 }, { dai: '2; rm' }]) assert.throws(() => docDoan(x, v), /./, JSON.stringify(x));
+  for (const x of [{ tu: -1 }, { tu: 'x' }, { tu: 3, den: 3 }, { tu: 4, den: 2 }, { den: 7 }, { tu: 6 }, { tu: NaN }, { tu: Infinity }, { tu: [1] }, { tu: {} }, { tu: '1e1' }, { dai: 1 }, { dai: 90000 }, { dai: 2.5 }, { dai: '2; rm' }]) assert.throws(() => docDoan(x, v), /./, JSON.stringify(x));
   const a = await tao({ dai: 3, chat_luong: 'dep' }); await toi(a, 'xong'); assert.equal((await goi(`/api/viec/${a}/sua`, { yeu_cau: 'x', tu: 5 })).ma, 400);
   const { id: b } = await lam(a, 'sua', { yeu_cau: 'gầm', tu: 1, den: 2, dai: 4 }), n = loiNhac(viec(b)); await toi(b, 'xong');
   assert.equal(viec(b).chat_luong, 'nhap'); assert.equal(viec(b).khung, 96); assert.ok(n.includes('Chỉ sửa từ giây 1 đến giây 2') && n.includes('từ 3 thành 4 giây') && n.includes('đúng 4 giây'));
@@ -178,4 +178,17 @@ test('lấy khung làm bìa: đúng khung đang dừng', async () => {
   const sang = async (...t) => { const h = path.join(GOC, 's.raw'); await ff(...t, '-frames:v', '1', '-vf', 'scale=1:1,format=gray', '-f', 'rawvideo', h); return readFileSync(h)[0]; }; let truoc = -1;
   for (const k of [0, 1, 17, 47]) { await lam('gheph1', 'dat-bia', { giay: (k + .5) / 24 }, 200); const co = await sang('-i', srv.hang.d('gheph1', 'bia.png')), dung = (24 + k * 4) * 255 / 219; assert.ok(Math.abs(co - dung) < 2.5, `khung ${k}: ${co}, cần ${dung}`); assert.ok(co > truoc); truoc = co; }
   assert.ok(viec('gheph1').bia_luc); for (const giay of [-1, 99, '1', null, undefined]) assert.equal((await goi('/api/viec/gheph1/dat-bia', { giay })).ma, 400); assert.ok(!readdirSync(srv.hang.d('gheph1')).some((x) => /^bia_/.test(x)), 'không để lại tệp tạm');
+});
+
+test('phim.mp4 bị cụt: thư viện nhận ra, Vẽ lại bỏ tệp cụt; bản chưa chữ còn lành thì chỉ ghép lại', async () => {
+  const { mp4Cut } = await import('../khoi_phuc.mjs'), mau = path.join(GOC, 'mau.mp4');
+  for (const co of [[], ['-movflags', '+faststart']]) {
+    assert.equal((await hoi(timFfmpeg(), ['-y', '-loglevel', 'error', '-f', 'lavfi', '-i', 'testsrc=s=160x90:r=24:d=2', ...co, '-pix_fmt', 'yuv420p', mau])).ma, 0); assert.equal(mp4Cut(mau), false);
+    const b = readFileSync(mau), f = path.join(GOC, 'cut.mp4'); for (const n of [4, 20, 500, b.length >> 1, b.length - 3]) { writeFileSync(f, b.subarray(0, n)); assert.equal(mp4Cut(f), n > 8, `${co} ${n}`); }
+  }
+  writeFileSync(path.join(GOC, 'la.mp4'), '0123456789'); assert.equal(mp4Cut(path.join(GOC, 'la.mp4')), false, 'không phải mp4 thì không kết luận'); assert.equal(mp4Cut(path.join(GOC, 'khong.mp4')), false);
+  const a = await tao(); await toi(a, 'xong'); const f = srv.hang.d(a, 'phim.mp4'), s = srv.hang.d(a, 'phim_sach.mp4'), tot = readFileSync(mau), mat = async () => (await goi('/api/thu-vien')).j.mat_tep.includes(a), veLog = () => readFileSync(srv.hang.d(a, 've.log'), 'utf8').length;
+  writeFileSync(f, tot); assert.equal(await mat(), false); writeFileSync(f, tot.subarray(0, tot.length >> 1)); assert.equal(await mat(), true);
+  writeFileSync(s, tot); const n = veLog(); await lam(a, 've-lai', {}, 200); await toi(a, 'xong'); assert.equal(await mat(), false); assert.equal(veLog(), n, 'còn bản chưa chữ thì không vẽ lại'); assert.equal(mp4Cut(f), false);
+  writeFileSync(f, tot.subarray(0, 900)); writeFileSync(s, tot.subarray(0, 900)); await lam(a, 've-lai', {}, 200); await toi(a, 'xong'); assert.equal(await mat(), false); assert.equal(mp4Cut(f), false);
 });

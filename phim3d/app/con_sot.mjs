@@ -11,7 +11,7 @@ const ghi = (ds) => { try { mkdirSync(MOI_TRUONG, { recursive: true }); writeFil
 /** Gọi khi vừa mở một tiến trình; chỉ nhớ chay_canh.py. Trả về hàm quên, gọi khi tiến trình đã thoát. */
 export function nhoVe(pid, thamSo = []) {
   if (!pid || path.basename(String(thamSo[0])) !== 'chay_canh.py') return () => {};
-  ghi([...doc(), { pid, ma: path.basename(path.dirname(thamSo[2])), lenh: thamSo.slice(0, 3), luc: Date.now() }]);
+  ghi([...doc(), { pid, ma: path.relative(DU_AN, path.dirname(thamSo[2])).split(path.sep).join('/'), lenh: thamSo.slice(0, 3), luc: Date.now() }]);
   return () => ghi(doc().filter((x) => x?.pid !== pid));
 }
 
@@ -29,7 +29,7 @@ const song = (pid) => { try { process.kill(pid, 0); return true; } catch (e) { r
 export async function dungConSot() {
   const ds = doc(); if (!ds.length) return;
   await Promise.all(ds.map(async (x) => {
-    const pid = x?.pid, ma = x?.ma; if (!Number.isInteger(pid) || pid <= 1 || pid === process.pid || !/^[a-z0-9_]{6,40}$/.test(ma) || !song(pid) || !dungLenh(await dongLenh(pid), ma)) return;
+    const pid = x?.pid, ma = x?.ma; if (!Number.isInteger(pid) || pid <= 1 || pid === process.pid || !/^[a-z0-9_]{6,40}(\/chuong_\d{4})?$/.test(ma) || !song(pid) || !dungLenh(await dongLenh(pid), ma)) return;
     if (WIN) await hoi(heThong('taskkill.exe'), ['/pid', String(pid), '/T', '/F']);
     else try { process.kill(-pid, 'SIGKILL'); } catch { try { process.kill(pid, 'SIGKILL'); } catch { /* vừa thoát */ } }
     for (let i = 0; i < 50 && song(pid) && (WIN || dungLenh(await dongLenh(pid), ma)); i++) await new Promise((r) => setTimeout(r, 60)); // tắt hẳn rồi mới cho vẽ tiếp vào cùng thư mục

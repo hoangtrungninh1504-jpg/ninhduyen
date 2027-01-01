@@ -8,11 +8,13 @@ import { APP, MOI_TRUONG, PHIM3D, coNhanh, envClaude, envDung, pythonMoiTruong, 
 import { chuanBiCanh, docBao, tepMaDung } from './canh_nhanh.mjs';
 import { veNhanh } from './ve_nhanh.mjs';
 import { BOI_CANH, RIENG, SaiYeuCau, THU, XE, docModel } from './kho.mjs';
+import { BANG_DV, laLoaiDV } from './mau_san.mjs';
 import { docBen, ghiBen, thayHong } from './ben_vung.mjs';
 
 export const TU_TAO = process.env.NTV_TU_TAO || path.join(PHIM3D, 'tu_tao');
 const NHOM = { nhan_vat: ['nv_', 'tuy_chon_nv.json'], boi_canh: ['bc_', 'tuy_chon_bc.json'] };
 export const BANG = Object.fromEntries(Object.entries(NHOM).map(([k, [, f]]) => [k, JSON.parse(readFileSync(path.join(PHIM3D, 'nguon', f), 'utf8'))]));
+Object.assign(BANG.nhan_vat.loai, BANG_DV.loai); // người, thú đi bằng chân, robot, đồ vật sống nằm chung ngăn nhân vật
 export const MA_RIENG = /^(nv|bc)_[a-z0-9]{6}$/;
 const NHIEU_MON = 200;
 const TEN_CO_SAN = { nhan_vat: [...Object.values(THU), ...Object.values(XE)].map((x) => x.ten), boi_canh: ['Rừng', 'Đường rừng', 'Thành phố', ...Object.values(BOI_CANH)] };
@@ -21,7 +23,7 @@ let dau = null;
 /** Dấu vân tay của bộ dựng và máy vẽ: đổi bản app thì ảnh xem thử cũ không còn được tin. */
 const dauMa = () => (dau ??= [...tepMaDung(), path.join(APP, 've_nhanh.mjs'), ...readdirSync(path.join(APP, 'web3d')).sort().map((f) => path.join(APP, 'web3d', f)).filter((f) => statSync(f).isFile())]
   .reduce((h, f) => h.update(`${path.basename(f)}\0`).update(readFileSync(f)), createHash('sha256')).digest('hex'));
-const DA_DUNG = () => new SaiYeuCau('Đã dừng.');
+const DA_DUNG = () => new SaiYeuCau('Đã dừng.'), THAY = Symbol('thay');
 
 const chu = (s, dai) => String(s ?? '').normalize('NFC').replace(/[\u0000-\u001f\u007f<>`]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, dai);
 
@@ -52,6 +54,7 @@ export function canhThu(ct) {
       ? `from phim import Phim\n\ndef tao():\n    p = Phim('bc_xem000', giay=2)\n    p.them('dom_dom', s=52, lan=-1.7, toc_do=0)\n    p.may_dung(p.ven_duong(28, 1.6, 3.2), p.ven_duong(70, 0, 3.4), 24)\n    return p\n`
       : `from phim import Phim\n\ndef tao():\n    p = Phim('bc_xem000', giay=2)\n    p.them('dom_dom', s=88, lan=-1.7, toc_do=0)\n    p.may_dung(p.ven_duong(62, 1.6, 3), p.ven_duong(100, 0, 3), 24)\n    return p\n`;
   }
+  if (laLoaiDV(ct.loai)) return `from phim import Phim\n\ndef tao():\n    p = Phim('phong', giay=2)\n    n = p.dien_vien('nv_xem000', s=100, quay=${ct.loai === 'ca' ? 30 : 16})\n    n.cam_xuc(0, 'cuoi', trong=.05)\n    c = n.khung_anh()\n    p.may_theo(n, lech=(0, -c[1]*3.4, c[0]*1.05), nhin=(0, 0, c[0]*.5), tieu_cu=42, rung=0)\n    return p\n`;
   const may = ct.loai === 'thu' ? 'lech=(4.4, -8.6, 2.5), nhin=(0, -.4, 2), tieu_cu=34' : "lech=(3.4, -8.4, 2.2), nhin=(0, -.4, 1.1), tieu_cu=38";
   return `from phim import Phim\n\ndef tao():\n    p = Phim('phong', giay=2)\n    n = p.them('nv_xem000', s=100, toc_do=0)\n    n.cam_xuc(0, 'cuoi')\n    n.dat(0, nhin_x=.35)\n    n.dat(0, ham=.18)\n    p.may_theo(n, ${may}, rung=0)\n    return p\n`;
 }
@@ -88,19 +91,27 @@ export class Xuong {
 
   /** Mỗi lúc một gợi ý: bấm lại thì việc cũ dừng, việc mới thay chỗ. */
   async mot(loai, tinHieu, f) {
-    this.dang[loai]?.abort();
+    this.dang[loai]?.abort(THAY);
     const a = this.dang[loai] = new AbortController(), th = AbortSignal.any([a.signal, ...(tinHieu ? [tinHieu] : [])]);
-    try { const r = await f(th); if (th.aborted) throw new Error(); return r; } catch (e) { if (th.aborted) throw DA_DUNG(); throw e; } finally { if (this.dang[loai] === a) delete this.dang[loai]; }
+    try { const r = await f(th); if (th.aborted) throw new Error(); return r; } catch (e) { if (th.aborted) throw a.signal.reason === THAY && !tinHieu?.aborted ? new SaiYeuCau('Một cửa sổ khác vừa nhờ Claude việc mới nên lượt này dừng. Bấm lại một lần nữa.') : DA_DUNG(); throw e; } finally { if (this.dang[loai] === a) delete this.dang[loai]; }
   }
 
   dung() { for (const a of Object.values(this.dang)) a.abort(); this.hinh?.a.abort(); }
 
   /** Mỗi lúc dựng một hình. Cùng công thức thì chờ chung một lượt; khác thì lượt xem thử cũ dừng, còn lượt đang lưu không bao giờ bị cắt. */
   async xem(d, tinHieu, luu = false) {
+    for (;;) try { return await this.xemMot(d, tinHieu, luu); } catch (e) {
+      // Trang tự bỏ lượt cũ của nó nên bị thay mà vẫn còn chờ nghĩa là cửa sổ khác đang xem: nhường, rồi tự dựng lại.
+      if (!e.biThay || !tinHieu || tinHieu.aborted) throw e;
+      while (this.hinh && !tinHieu.aborted) await Promise.race([this.hinh.xong.catch(() => {}), new Promise((r) => tinHieu.addEventListener('abort', r, { once: true }))]);
+    }
+  }
+
+  async xemMot(d, tinHieu, luu) {
     const ct = docCongThuc(d), khoa = this.khoa(ct), cu = this.hinh;
     if (tinHieu?.aborted) throw DA_DUNG();
     if (cu?.khoa === khoa) return this.choHinh(cu, tinHieu, luu);
-    if (cu && !cu.luu) this.boHinh(cu);
+    if (cu && !cu.luu) { cu.biThay = true; this.boHinh(cu); }
     if (existsSync(this.tepThu(khoa))) return { khoa };
     if (this.hinh) throw new SaiYeuCau('App đang lưu một món khác. Chờ lưu xong rồi bấm lại.');
     const h = this.hinh = { khoa, a: new AbortController(), cho: 0, luu: false };
@@ -114,7 +125,7 @@ export class Xuong {
   async choHinh(h, tinHieu, luu) {
     h.cho++; h.luu ||= luu;
     let thoi; const bo = new Promise((_, hong) => { thoi = () => hong(DA_DUNG()); tinHieu?.addEventListener('abort', thoi, { once: true }); });
-    try { await Promise.race([h.xong, bo]); return { khoa: h.khoa }; } catch (e) { throw h.a.signal.aborted ? DA_DUNG() : e; } finally { tinHieu?.removeEventListener('abort', thoi); if (!--h.cho && this.hinh === h) this.boHinh(h); }
+    try { await Promise.race([h.xong, bo]); return { khoa: h.khoa }; } catch (e) { throw h.a.signal.aborted ? Object.assign(DA_DUNG(), { biThay: !!h.biThay }) : e; } finally { tinHieu?.removeEventListener('abort', thoi); if (!--h.cho && this.hinh === h) this.boHinh(h); }
   }
 
   async dungHinh(ct, khoa, th) {

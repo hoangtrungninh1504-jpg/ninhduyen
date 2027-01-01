@@ -31,7 +31,20 @@ const nhatKy = (id) => readFileSync(path.join(process.env.NTV_DU_AN, 'goi.jsonl'
 const wav = (kieu = 1, bit = 16) => { const b = Buffer.alloc(48); b.write('RIFF', 0); b.write('WAVEfmt ', 8); b.writeUInt32LE(16, 16); b.writeUInt16LE(kieu, 20); b.writeUInt16LE(1, 22); b.writeUInt16LE(bit, 34); b.write('data', 36); return b; };
 
 before(async () => { srv = taoServer({ xemMoiTruong: async () => ({ muc: [], san: true }), cai: async () => { throw new Error('thiếu mạng'); } }); cong = (await moCong(srv, 20000 + (process.pid % 20000))).cong; });
-after(async () => { await srv.hang.tat(); srv.close(); srv.closeAllConnections?.(); rmSync(GOC, { recursive: true, force: true }); });
+after(async () => { await srv.hang.tat(); srv.close(); srv.closeAllConnections?.(); try { rmSync(GOC, { recursive: true, force: true, maxRetries: 20, retryDelay: 250 }); } catch { /* Windows còn giữ tệp tạm */ } });
+
+test('sửa phim: góp ý chung thì cho dựng lại, chỉ một chỗ thì giữ phần còn lại; thoại quá dài thì nhắc cách xếp; quá mức thì báo chứ không cắt', async () => {
+  const { docYeuCau: doc, loiNhac: nhac, giayNoi, coHinh } = await import('../kho.mjs'), yc = { prompt: 'x', boi_canh: 'rung', chat_luong: 'nhap', dai: 6, nhan_vat: [{ ten: 'ho' }], loi_thoai: [] }, y = (t) => ({ ...doc({ ...yc, ...t }).yc, id: 'abcdef1' });
+  assert.match(nhac({ ...y(), yeu_cau: 'phim nhạt quá' }), /Phân cảnh lại như một đạo diễn/); for (const t of [{ yeu_cau: 'x', tu: 1, den: 2 }, { yeu_cau: 'Chỉ sửa cú máy số 2, từ' }]) assert.doesNotMatch(nhac({ ...y(), ...t }), /Phân cảnh lại như/);
+  const cau = { ai: 'ho', loi: 'một hai ba bốn năm sáu bảy tám chín mười, mười một mười hai mười ba.' }; assert.ok(Math.abs(giayNoi(cau.loi) - 4.14) < .05); assert.doesNotMatch(nhac(y({ loi_thoai: [cau] })), /Lời thoại này cần/); assert.match(nhac(y({ loi_thoai: [cau, cau] })), /cần khoảng 9 giây mà cảnh chỉ dài 6 giây/);
+  assert.throws(() => doc({ ...yc, prompt: 'a'.repeat(6001) }), /6000 chữ cái, đang có 6001/); assert.throws(() => doc({ ...yc, loi_thoai: Array(15).fill(cau) }), /12 câu thoại, đang có 15/); assert.equal(doc({ ...yc, dai: 40, loi_thoai: Array(15).fill(cau) }).yc.loi_thoai.length, 15);
+  assert.deepEqual([coHinh({ chat_luong: 'nhap', nhap_net: true, ti_le: 'doc' }).slice(0, 2), coHinh({ chat_luong: 'nhap' }).slice(0, 2), coHinh({ chat_luong: 'dep', nhap_net: true }).slice(0, 2)], [[720, 1280], [640, 360], [1920, 1080]]);
+});
+
+test('bản nháp nét hơn chỉ bật khi phim nháp gần nhất vẽ nhanh bằng card thật', async () => {
+  const { HangDoi } = await import('../viec.mjs'), h = Object.create(HangDoi.prototype), v = (t) => { h.ds = new Map([['a', { trang_thai: 'xong', may: 'NHANH', chat_luong: 'nhap', xong_luc: 1, phan_mem: false, giay_khung: .03, ...t }]]); return h.nhapNet(); };
+  assert.deepEqual([v(), v({ phan_mem: true }), v({ phan_mem: undefined }), v({ giay_khung: .1 }), v({ nhap_net: true, giay_khung: .1 }), v({ nhap_net: true, giay_khung: .3 }), v({ may: 'CYCLES' })], [true, false, false, false, true, false, false]);
+});
 
 test('luồng việc: Claude viết, app dựng, xem và tải được phim', async () => {
   const id = await tao(), v = await toi(id, 'xong', 'loi');
@@ -149,7 +162,7 @@ test('chỉ nhận Host và Origin của chính app', async () => {
 
 test('kiểm tra yêu cầu người dùng gửi', () => {
   const sai = (doi, re) => assert.throws(() => docYeuCau({ ...YC, ...doi }), re);
-  sai({ prompt: '  ' }, /viết vài dòng/); sai({ dai: 31 }, /Độ dài/); sai({ dai: '2; rm' }, /Độ dài/); sai({ boi_canh: 'constructor' }, /Bối cảnh/); sai({ nhan_vat: [{ ten: '__proto__' }] }, /không có trong kho/);
+  sai({ prompt: '  ' }, /viết vài dòng/); sai({ dai: 1 }, /Độ dài/); sai({ dai: '2; rm' }, /Độ dài/); sai({ boi_canh: 'constructor' }, /Bối cảnh/); sai({ nhan_vat: [{ ten: '__proto__' }] }, /không có trong kho/);
   sai({ nhan_vat: [{ ten: 'ho' }, { ten: 'gio', cuoi: 'ho' }] }, /hai lần/); sai({ nhan_vat: [{ ten: 'ho', cuoi: 'te' }] }, /ngồi lên xe/); sai({ loi_thoai: [{ ai: 'te', loi: 'x' }] }, /chưa được chọn/);
   sai({ loi_thoai: [{ loi: 'x', wav: Buffer.from('MP3').toString('base64') }] }, /WAV/);
   assert.ok(laWav16(wav()) && !laWav16(wav(3, 32)) && !laWav16(wav(1, 24)) && !laWav16(Buffer.alloc(3)));
@@ -189,6 +202,8 @@ test('Windows: claude.cmd được đổi thành chương trình thật, không 
 test('đọc luồng stream-json, giải thích lỗi, thời gian còn lại', () => {
   const b = (name, input = {}) => docSuKien(JSON.stringify({ type: 'assistant', message: { content: [{ type: 'tool_use', name, input }] } })).buoc;
   assert.match(b('Read', { file_path: 'C:\\a\\xem_thu.png' }), /soi ảnh/); assert.match(b('Write'), /viết cảnh/); assert.match(b('PowerShell', { command: 'node app/xem_thu.mjs a 1' }), /xem thử/); assert.match(b('Bash', { command: 'ls' }), /xem kho/);
+  const thu = (error_status, attempt = 3) => docSuKien(JSON.stringify({ type: 'system', subtype: 'api_retry', attempt, max_retries: 10, error_status })).buoc;
+  assert.match(thu(null), /Kiểm tra mạng.*\(lần 3\)/); assert.match(thu(529), /đang bận/); assert.match(thu(429), /giới hạn/); assert.doesNotMatch(thu(400), /mạng/); assert.doesNotMatch(thu(null, 'x'), /lần/);
   assert.equal(docSuKien('không phải JSON'), null); assert.equal(docSuKien('null'), null); assert.equal(docSuKien('{"type":"assistant"}'), null);
   assert.match(giaiThichLoi("You've hit your session limit · resets 3pm"), /giới hạn/); assert.match(giaiThichLoi(''), /không rõ/);
   assert.equal(giayKhung([[0, 1]]), null); assert.equal(giayKhung([[0, 1], [2000, 2], [4000, 3]]), 2); assert.equal(giayKhung([[0, 10], [400, 18]]), 0.05, 'nhiều khung trong một nhịp đếm');
@@ -215,4 +230,10 @@ test('chay_canh.py từ chối cảnh dùng thứ ngoài bộ công cụ', async
   for (const [ma, re] of [['import os\ndef tao(): pass', /import os/], ['from phim import *\ndef tao(): pass', /import \*/], ['from phim import subprocess\ndef tao(): pass', /subprocess/], [`${dau}def tao(): open("x")`, /open/], [`${dau}def tao(): return Phim.__init__`, /nội bộ/], [`${dau}def tao(): random._os`, /nội bộ/], [`${dau}def tao(): p.xuat("a")`, /xuat/], [`${dau}x=1`, /Thiếu hàm tao/], ['def tao(:', /cú pháp/]]) {
     const r = await thu(ma); assert.equal(r.ma, 3, ma); assert.match(r.ra, re);
   }
+});
+
+test('cả dải cổng quen đều bị hệ điều hành giữ thì vẫn mở được ở cổng khác', async () => {
+  const s = http.createServer(), nghe = s.listen.bind(s); let bi = 0;
+  s.listen = (c, ...x) => { if (c === 0) return nghe(0, ...x); bi++; setImmediate(() => s.emit('error', Object.assign(new Error('x'), { code: 'EACCES' }))); return s; };
+  const r = await moCong(s, 47200); assert.equal(bi, 20); assert.equal(r.coSan, false); assert.equal(r.cong, s.address().port); s.close();
 });

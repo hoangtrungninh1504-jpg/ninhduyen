@@ -1,0 +1,58 @@
+# Diễn viên có tay chân: người, con vật, robot, đồ vật sống
+
+Dùng khi câu chuyện cần **đi, chạy, nhảy múa, ôm, bắt tay, cầm đồ, ngồi, hát**. Xe và thú trên xe (`p.them`) vẫn dùng như cũ, hai loại chung một cảnh được.
+Tên lệnh, tên mẫu, tên động tác chỉ lấy trong tệp này. Tên gõ có dấu hay không dấu đều được.
+
+## 1. Đặt nhân vật
+```python
+na = p.dien_vien('be_na', s=200, ngang=.8)              # quay=180: quay mặt lại phía đầu đường
+meo = p.dien_vien('Mèo Vàng', s=203, ngang=-.6, quay=180)
+```
+`s` mét dọc đường, `ngang` lệch tim đường (dương là bên trái chiều đường, đi quá 5,5 là lên vỉa hè hoặc bãi cỏ), `quay` độ: 0 nhìn theo chiều đường, 90 quay trái, 180 quay lại. Người cao 1,1 đến 1,8 m, nhỏ hơn xe nhiều: hai người nói chuyện đứng cách 1,2 đến 2 m, đứng hàng cách nhau 1,3 m.
+
+**Người**: `be_bong` `cu_ti` `be_na` `ban_bin` `ban_mai` (trẻ em, học sinh) · `co_lan` cô giáo áo dài · `anh_tuan` `chi_linh` `bac_si_minh` `dau_bep_tam` `ca_si_vy` `nhac_cong_duy` `cong_nhan_hung` `cau_thu_long` `sieu_nhan_lua` `chu_nam_nong_dan` `ba_ngoai` `ong_noi` `giam_doc_khoa` `cong_chua_sen` `chi_hoa_the_thao` `anh_kiet_da_mau`
+**Thú đứng hai chân**: Hổ Lửa, Sói Khói, Tê Đá, Sấu Đầm Lầy, Gấu Nâu Bự, Thỏ Bông, Mèo Mướp, Cún Đốm, Heo Hồng, Sư Tử Con, Gấu Trúc Non, Cáo Lém, Khỉ Leo Trèo, Bò Sữa Tươi, Voi Con, Ếch Thể Thao, Rồng Nhí, Kỳ Lân Mơ, Chuột Nhắt Anh Hùng, Dê Núi, Hươu Cao Ráo
+**Thú bốn chân**: Chó Đốm, Mèo Vàng, Ngựa Nâu, Bò Sữa Đồng Cỏ, Hươu Sao, Voi Xám, Sói Rừng, Hổ Rừng, Rùa Đủng Đỉnh, Tắc Kè Hoa, Cá Sấu Sông, Khủng Long Ba Sừng, Ếch Cốm, Cóc Tía
+**Chim**: Gà Trống Gáy, Vịt Vàng, Chim Cánh Cụt, Vẹt Xanh, Cú Đêm · **Cá**: Cá Cảnh Sọc Vàng, Cá Heo Xanh, Cá Mập Răng Khểnh, Cá Voi Bự · **Khác**: Bạch Tuộc Tím, Rắn Lục, Hổ Mang Con, Sâu Non Tròn, Ong Mật, Bướm Xuân, Kiến Thợ, Bọ Rùa Đỏ
+**Robot, quái vật, người ngoài hành tinh**: `rb_ti_tach` `rb_tho_han` `rb_tivi` `rb_lan_banh` `rb_mot_mat` `rb_dua_hau` `qv_bong_xu` `qv_mot_mat` `qv_bon_tay` `qv_sung_bo` `qv_khung_long` `qv_tho_ma` `nh_sao_xanh` `nh_ba_mat` `nh_phi_hanh`
+**Đồ vật biết đi**: `dv_tra_sua` `dv_ca_phe` `dv_nuoc` `dv_lon` `dv_sua` `dv_dien_thoai` `dv_sach` `dv_qua` `dv_mi` `dv_pho` `dv_cam` `dv_tao` `dv_dau` `dv_dua_hau` `dv_thanh_long` `dv_dua` `dv_chuoi` `dv_banh_mi` `dv_banh_kem` `dv_banh_quy` `dv_banh_chung` `dv_kem` `dv_sao` `dv_tim` `dv_but` `dv_tui` `dv_den` `td_noi_com` `td_ong_vang`
+
+**Người dùng tự tạo**: mã `nv_` kèm 6 ký tự ghi trong lời nhắc, gọi y như mẫu: `p.dien_vien('nv_a1b2c3', s=60)`.
+**Tả một người riêng**: `p.dien_vien({'mau': 'ban_bin', 'ten': 'Bạn Tí', 'tuoi': 8, 'mau_ao': '#3fa7ff'}, s=60)`: lấy một mẫu rồi đổi vài trường. Trường: `tuoi` 1 đến 80, `beo` -1 đến 1, `mau_da` `mau_toc` `mau_ao` `mau_ao2` `mau_quan` `mau_giay` là mã màu. Không dựng người có thật hay nhân vật có chủ.
+
+## 2. Đi lại
+- `xong = nv.di(t, s=206, ngang=1, kieu='di')`: từ giây `t` đi tới chỗ đó, trả về giây tới nơi. Thêm `den=` để tới đúng giây, `toc=` mét mỗi giây. Chân tự bước khớp quãng đường.
+- `kieu`: `di` `chay` `ron_ren` `nhun_nhay` `hung_dung` `met`; hoặc `'đi vui'` `'đi buồn'` `'đi già'` `'đi giận'` `'đi đều bước'` `'đi tập tễnh'` `'chạy trốn'` `'nhảy chân sáo'`. Bốn chân: `'4 đi'` `'4 nước kiệu'` `'4 phi'` `'4 rình'`. Bướm, ong: `'côn trùng bay'`. Chim: `'chim vỗ cánh'` `'chim đi'`. Cá: `'cá bơi'`.
+- Đi bộ chừng 1 đến 1,5 m/giây, chạy 3 đến 4. Đừng bắt người đi 20 mét trong 3 giây.
+- `nv.quay(t, goc=90)` hoặc `nv.quay(t, nhin=ban)`. Đang đi thì mặt tự hướng theo đường đi.
+
+## 3. Động tác
+- `nv.lam(t, 'vẫy', den=3)`. Bỏ `den` thì làm một lượt. Trả về giây xong.
+- Có sẵn: đứng thở, nhảy lên, nhảy xa, ngồi, đứng dậy, cúi, nhặt, ném, bắt, đẩy, kéo, leo, ngã, lăn, nhào lộn, lộn trên không, đánh võ vui, đá bóng, vẫy, chỉ, vỗ tay, gật, lắc, khoanh tay, nấu ăn, nếm thử, gõ máy, uống nước, bơi, bò, reo mừng, nhún vai, suy nghĩ, chào khán giả. Bốn chân: `4 ngồi` `4 nằm` `4 lắc mình` `4 vồ`. Chim: `chim đậu` `chim lượn`.
+- **Động tác bất kỳ**: viết dáng ở từng nhịp, app tự nối êm, tự giữ chân:
+```python
+na.lam(2, [(0, dict(tay_P='giơ cao', hong=(.1, 0, 0))), (1, dict(tay_P='hông', tay_T='giơ cao', hong=(-.1, 0, 0))), (2, dict(tay='trước thấp'))], bpm=110, den=5)
+```
+  Từ dùng cho tay: `buông` `giơ cao` `dang ngang` `ra trước` `trước thấp` `trước cao` `thu` `hông` `gối` `miệng` `má` `đầu`, thêm `nắm` `xoè` `chỉ` `cầm`. `than='cúi 15'`, `dau='nghiêng trái 10'`, `dang='ngồi xổm'`, `chan_P='co gối'`.
+
+## 4. Mặt, lời, cảm xúc
+- `nv.cam_xuc(t, tên)`: `thuong vui cuoi cuoi_tit nham_hiem tu_tin gian buon khoc ngac_nhien so ngu met nghi_ngo suy_nghi ghet ngai yeu treu phung_phiu quyet_tam`. Trộn được: `nv.cam_xuc(2, {'vui': .6, 'ngac_nhien': .5})`.
+- `nv.dien(t, tên, den=5, muc=.8)`: đứng tại chỗ diễn cả mặt, tay, thân: `hao_hung cuoi_lan hanh_phuc xuc_dong nguong tu_hao thanh_than to_mo nghi_ngo ghen_ti chan met buon that_vong khoc gian tuc_dien so lo_lang hoang ngac_nhien ghe dau say buon_ngu boi_roi`. Đang đi thì dùng `cam_xuc`.
+- `nv.noi(t, 'Lời')`, `nv.chop(t)`, `nv.dat(t, nhin_x=.6)`, `nv.bieu_tuong(t, 'tim')` như nhân vật xe.
+
+## 5. Nhảy, hát, làm chung
+```python
+nhom = p.doi_hinh(['co_lan', 'be_na', 'rb_ti_tach'], s=228, kieu='chu_v', cach=1.4)      # hang_ngang hai_hang chu_v vong_tron so_le
+p.nhac('nhac_vui', to=.6)
+p.nhay('hip_hop', nhom, t=1, den=9, nhac='nhac_vui')      # đúng nhịp bài nhạc; lech=.5: người sau trễ nửa nhịp
+p.hat(co_lan, 1, bai='Trăng lên cao, soi sáng đường em về')      # app tự soạn, tự hát, nhép miệng; thiếu bộ giọng thì chỉ nhép miệng
+p.hat(co_lan, 1, tep='am_...')                            # hát nhép theo bài trong Kho âm thanh hoặc tệp cạnh canh.py; nhảy theo thì nhac='am_...'
+p.tuong_tac('om', 4, bo, be)                               # người đầu đứng tại chỗ, người sau tự đi tới; trả về giây xong
+```
+- Điệu: `nhay_vui hien_dai hip_hop mua_mem dan_gian co_dong lac_lu robot the_duc thieu_nhi an_mung`, bốn chân: `bon_chan`. Không chép bài nhảy có thật.
+- Hai người: `bat_tay` `dap_tay` `om` `khoac_vai` `dat_tay` `cong` `khieu_vu` `dua_nhan`. Một người: `cam` `uong` `go_cua` `ngoi_ghe` `lai_xe` `dua` `day_xe` (đồ vật tự hiện ra). Chỉ dành cho nhân vật có hai tay hai chân.
+- Đồ cầm sẵn trong tay (gậy, đèn lồng, mic) tự cất đi lúc diễn bằng tay, nhảy, bắt tay, ôm. Xong khiêu vũ, ôm thì hai người tự lùi nửa bước.
+- Đặt người sau cách người đầu khoảng 1,5 đến 3 m và chừa 2 giây để đi tới.
+
+## 6. Máy quay
+Người nhỏ hơn xe ba lần nên máy phải gần hơn: `p.may_theo(na, lech=(1.8, -3, 1.1), nhin=(0, 0, .8))`, `p.may_dung(p.ven_duong(206, 1.5, 1.2), na, 38)`. Mọi `p.quay('day_vao', na, ...)` tự tính theo cỡ người. Có xe và người chung hình thì đặt người gần máy.

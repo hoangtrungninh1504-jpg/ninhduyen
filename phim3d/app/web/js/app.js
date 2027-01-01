@@ -8,11 +8,12 @@ import * as thuVien from './thu_vien.js';
 import { capChieu, moChieu } from './phong_chieu.js';
 import { hoiTat } from './mo_app.js';
 import * as kho from './kho.js';
+import * as cover from './cover.js';
 import * as caiDat from './cai_dat.js';
 
 /* Mỗi trang: { TEN, dung(khung, tham), capNhat(loại)?, roi()? } */
-const TRANG = { 'lam-phim': lamPhim, 'dang-ve': dangVe, 'phan-canh': phanCanh, 'thu-vien': thuVien, kho, 'cai-dat': caiDat };
-const MENU = [['lam-phim', 'Làm phim', 'phim'], ['phan-canh', 'Phân cảnh', 'canh'], ['thu-vien', 'Thư viện', 'tv'], ['kho', 'Kho tài nguyên', 'kho'], ['cai-dat', 'Cài đặt', 'cd']];
+const TRANG = { 'lam-phim': lamPhim, 'dang-ve': dangVe, 'phan-canh': phanCanh, cover, 'thu-vien': thuVien, kho, 'cai-dat': caiDat };
+const MENU = [['lam-phim', 'Làm phim', 'phim'], ['phan-canh', 'Phân cảnh', 'canh'], ['cover', 'Cover video', 'cop'], ['thu-vien', 'Thư viện', 'tv'], ['kho', 'Kho tài nguyên', 'kho'], ['cai-dat', 'Cài đặt', 'cd']];
 const doc = () => { const [t, id = ''] = location.hash.slice(1).split('/'); let ma = ''; try { ma = decodeURIComponent(id); } catch { /* địa chỉ gõ sai thì coi như không có mã */ } return [Object.hasOwn(TRANG, t) ? t : 'lam-phim', ma]; };
 let nay = null, dau = true;
 

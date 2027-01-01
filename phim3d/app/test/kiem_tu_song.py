@@ -45,4 +45,7 @@ V, F = np.concatenate(V), np.concatenate(F); L = X.Luoi('van', V, np.tile((0., 0
 assert all(dt(q) > .6*dt(L) for q, _ in X.thua_khoi(L, 7.)), 'ván cầu mất ở lưới xa'
 
 m = chuyen_canh.Chuyen('quet', mau='#ff0000').bang_mau('rung'); assert m == [[1., 0., 0.]]*3, m
+t = np.arange(0, 12, 1/24)
+for k in range(6):      # pháo hoa trên trời: bung ra, tàn hẳn rồi mới nở lại
+    co, sang, _, tat = X.phao_no(t, k); no = np.flatnonzero(np.diff(co) < -.3); assert len(no) >= 2 and tat[no].all() and sang[no].max() < .01 and np.diff(co).max() < .2 and (~tat).mean() > .5, f'chùm pháo {k}'
 print('ổn')

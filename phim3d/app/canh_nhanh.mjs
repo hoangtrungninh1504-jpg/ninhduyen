@@ -15,6 +15,12 @@ const du = (d) => {
   } catch { return false; }
 };
 
+/** Chương của phim dài trộn tiếng sau, từ giong_doc cạnh canh.py: bản cất trỏ tới tệp giọng đã bị dọn thì phải dựng lại. */
+const duGiong = (d, noi) => {
+  let k; try { k = JSON.parse(readFileSync(path.join(d, 'ke_hoach.json'), 'utf8')); } catch { return true; } // phim ngắn: tiếng nằm sẵn trong bản cất
+  return k.lop.every((l) => !l.tep || existsSync(path.resolve(noi, l.tep)));
+};
+
 /** Giọng đọc đang có trên máy: cài thêm giọng thì cảnh phải dựng lại mới có tiếng nói. */
 function dauGiong() {
   const g = thuMucGiong(); if (!g) return '';
@@ -32,7 +38,7 @@ export function khoaCanh(canh, dai, cao = 1080, rong = Math.round((cao * 16) / 9
   const h = createHash('sha256').update(`2|${dai}|${rong}x${cao}|`), d = path.dirname(canh);
   // Cảnh không tả máy quay thì app tự dựng theo kiểu quay của phim, nên kiểu quay cũng quyết định hình.
   try { h.update(`${JSON.parse(readFileSync(path.join(d, 'viec.json'), 'utf8')).kieu_quay ?? ''}|`); } catch { /* cảnh nằm ngoài thư mục phim */ }
-  for (const f of [canh, ...readdirSync(d).filter((f) => /^(giong_\d+\.wav|tu_tao\.json|hieu_ung\.json|am_thanh\.json|am_[a-z0-9]{6}\.wav|tai_nguyen\.json|dv_[a-z0-9]{6}\.npz|ha_[a-z0-9]{6}\.png)$/.test(f)).sort().map((f) => path.join(d, f)), ...tepMaDung()]) h.update(`${path.basename(f)}\0`).update(readFileSync(f));
+  for (const f of [canh, ...readdirSync(d).filter((f) => /^(giong_\d+\.wav|tu_tao\.json|hieu_ung\.json|am_thanh\.json|am_[a-z0-9]{6}\.wav|tai_nguyen\.json|chuong\.json|dv_[a-z0-9]{6}\.npz|ha_[a-z0-9]{6}\.png)$/.test(f)).sort().map((f) => path.join(d, f)), ...tepMaDung()]) h.update(`${path.basename(f)}\0`).update(readFileSync(f));
   if (existsSync(path.join(d, 'am_thanh.json'))) h.update(dauGiong());
   return h.digest('hex').slice(0, 24);
 }
@@ -62,8 +68,9 @@ export async function chuanBiCanh({ canh, dai, rong, cao, bao, kho: KHO = KHO_PH
   const doc = (coSan) => { const n = new Date(); utimesSync(dich, n, n); don(path.basename(dich), KHO); const t = JSON.parse(readFileSync(path.join(dich, 'them.json'), 'utf8')); 
     // Tiếng nằm sẵn trong bản cất này. Cảnh cất từ bản app cũ chưa có thì lấy trong thư mục việc hiện tại.
     const tieng = t.tieng.map(([g, f, ...q]) => { const ten = path.basename(f.replace(/\\/g, '/')); return [g, [path.join(dich, ten), path.join(path.dirname(canh), ten)].find((o) => existsSync(o)) ?? f, ...q]; });
+    const kh = path.join(dich, 'ke_hoach.json'); if (existsSync(kh)) copyFileSync(kh, path.join(path.dirname(canh), 'ke_hoach.json')); // chương của phim dài: tiếng trộn sau, từ đúng kế hoạch của bản cảnh này
     return { thuMuc: dich, tieng, nhac: t.nhac, nhacAm: t.nhac_am ?? [], amKho: t.am_kho, amQuen: t.am_quen ?? null, phanCanh: t.phan_canh ?? null, coSan }; };
-  if (du(dich)) return doc(true);
+  if (du(dich) && duGiong(dich, path.dirname(canh))) return doc(true);
   const tam = `${dich}.${randomBytes(4).toString('hex')}.dang`; mkdirSync(tam, { recursive: true });
   try {
     const [kq, dong] = docBao(bao);

@@ -18,7 +18,7 @@ let py = null, coBpy = false;
 for (const p of PY) if (!p.endsWith('.mjs') && (await hoi(p, ['-c', 'import numpy'])).ma === 0) { py = p; coBpy = (await hoi(p, ['-c', 'import bpy'], { hanGiay: 60 })).ma === 0; break; }
 const trinhDuyet = V.dsTrinhDuyet({ env: { ...process.env, NTV_TRINH_DUYET: TRINH_DUYET ?? '' } })[0], coFf = (await hoi('ffmpeg', ['-version'])).ma === 0;
 const canPy = py ? {} : { skip: 'không có Python kèm numpy' };
-after(() => rmSync(GOC, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }));
+after(() => { try { rmSync(GOC, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }); } catch { /* Windows còn giữ tệp tạm */ } });
 /** Chạy một đoạn Python với chuyen_canh đã nhập sẵn, trả về JSON nó in ở dòng cuối. */
 async function python(ma, ts = []) {
   const f = path.join(GOC, `t${Math.random().toString(36).slice(2)}.py`);
@@ -145,6 +145,16 @@ def tao(): return [Doan('rung', 1, a), Doan('pho', 2.5, b, vao='hoa', trong=.5)]
   assert.match(nhac, /Đoạn 1: .*quá ngắn/); assert.match(nhac, /Đoạn 1: .*quá giống/); assert.match(nhac, /Đoạn 2: .*bỗng chạy sang/); assert.match(nhac, /Đoạn 2: .*nói dở/); assert.ok(existsSync(path.join(ra, 'doan_1', 'canh.bin')));
 });
 
+test('chỉ vẽ vài khung quanh chỗ hòa hai đoạn: đúng hình, và xem thử cả phim ra ảnh', coKho.skip || !trinhDuyet || !coFf ? { skip: 'thiếu bpy, trình duyệt hoặc ffmpeg' } : {}, async () => {
+  const id = 'thunoidoan', d = path.join(process.env.NTV_DU_AN, id), canh = path.join(d, 'canh.py'), env = { ...process.env, NTV_PYTHON: py, NTV_TRINH_DUYET: trinhDuyet }; mkdirSync(d, { recursive: true }); writeFileSync(path.join(d, 'viec.json'), JSON.stringify({ dai: 3, ti_le: 'ngang' }));
+  for (const k of ['hoa', 'quet']) {
+    writeFileSync(canh, CANH(`def a(p): x = p.them('gio', s=50, lan=-1.6, toc_do=8); p.quay('ngang_mat', x, tu=0, den=1.5)\ndef tao(): return [Doan('pho', 1.5, a), Doan('rung', 1.5, a, vao='${k}')]`)); rmSync(path.join(d, 'xem_dai.png'), { force: true });
+    const x = await hoi(process.execPath, [path.join(T, '..', 'xem_thu.mjs'), id, 'dai'], { hanGiay: 200, env }); assert.equal(x.ma, 0, x.duoi.join('\n')); assert.match(x.ra, /Đã dựng xong ảnh ghép/); assert.ok(existsSync(path.join(d, 'xem_dai.png')));
+    const c = await chuanBiCanh({ canh, dai: 3, rong: 640, cao: 360 }), ve = (ten, anhTai) => V.veNhanh({ thuMucCanh: c.thuMuc, tepRa: path.join(d, ten), rong: 160, cao: 90, anhTai, trinhDuyet }); assert.equal(c.coSan, true);
+    await ve('k_%02d.png', [30, 38, 40]); await ve('rieng.png', 38); assert.ok(readFileSync(path.join(d, 'k_02.png')).equals(readFileSync(path.join(d, 'rieng.png'))), `${k}: vẽ chung hay vẽ riêng phải ra một hình`);
+  }
+});
+
 test('lỗi trong cách nối đoạn quay về cho Claude sửa', coKho, async () => {
   const than = "    x = p.them('dom_dom', s=50); p.may_theo(x, tu=0)\n";
   for (const [ten, ma, re] of [
@@ -152,7 +162,7 @@ test('lỗi trong cách nối đoạn quay về cho Claude sửa', coKho, async 
     ['l2', `def tao():\n    p = Phim('rung', giay=3)\n${than}    p.chuyen(1.5, 'den'); return p`, /không có chỗ cắt máy nào ở giây 1\.5/],
     ['l3', `def tao():\n    p = Phim('rung', giay=3)\n${than}    p.chuyen(1.5, 'xoay'); return p`, /Dòng 5 của canh\.py: ValueError: không có kiểu chuyển cảnh/],
     ['l4', `def tao(): return [1, 2]`, /danh sách Doan/],
-    ['l5', `def a(p):\n${than}def tao(): return [Doan('bien', 3, a)]`, /Dòng \d+ của canh\.py: .*bối cảnh của đoạn/],
+    ['l5', `def a(p):\n${than}def tao(): return [Doan('bien', 3, a)]`, /Dòng \d+ của canh\.py: .*không có bối cảnh 'bien'/],
     ['l6', `def a(): pass\ndef tao(): return [Doan('rung', 3, a)]`, /Dòng \d+ của canh\.py: .*hàm a phải nhận đúng một tham số/],
     ['l7', `def a(p):\n    x = p.them('dom_dom', s=50); p.may_theo(x, tu=4)\ndef tao(): return [Doan('rung', 3, a)]`, /Đoạn .*3 giây|đoạn này chỉ dài 3 giây/],
     ['l8', `def a(p):\n${than}def b(p):\n    p.them('khong_co')\ndef tao(): return [Doan('rung', 1, a), Doan('rung', 2, b)]`, /Đoạn 2: Dòng \d+ của canh\.py: .*không có nhân vật/],

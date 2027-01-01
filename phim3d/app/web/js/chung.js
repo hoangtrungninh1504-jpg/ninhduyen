@@ -39,10 +39,14 @@ export const keo = (o) => { o.style.setProperty('--p', ((o.value - o.min) / (o.m
 export const so = (x, le = 1) => Number(x).toLocaleString('vi-VN', { maximumFractionDigits: le });
 export const nang = (b) => (b >= 1e9 ? `${so(b / 1e9)} GB` : b >= 1e6 ? `${so(b / 1e6, b < 1e7 ? 1 : 0)} MB` : `${so(Math.max(1, b / 1e3), 0)} KB`);
 export const giay = (x) => `${so(x)} giây`;
+/** Độ dài phim: "45 giây", "1 phút 30 giây", "1 giờ 5 phút". */
+export const daiPhim = (s) => { const t = Math.round(s), g = Math.floor(t / 3600), p = Math.floor(t % 3600 / 60), l = t % 60; return t < 60 ? giay(s) : [g && `${g} giờ`, p && `${p} phút`, l && `${l} giây`].filter(Boolean).join(' '); };
 export const lau = (s) => (s < 60 ? `${Math.max(1, Math.round(s))} giây` : s < 3600 ? `${Math.floor(s / 60)} phút${s < 600 && Math.round(s % 60) ? ` ${Math.floor(s % 60)} giây` : ''}` : `${Math.floor(s / 3600)} giờ ${Math.round((s % 3600) / 60)} phút`);
 export const phutGiay = (t) => `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, '0')}`;
 export const boDau = (s) => String(s ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/gi, 'd').toLowerCase();
 /** Vế đầu của một câu, để làm tên ngắn: "Trung thành, vui quá trớn" -> "Trung thành". */
+/** Lời kể để cho người xem: phim cover có kèm bảng dựng dài dành riêng cho Claude, không hiện ra. */
+export const keGon = (s) => String(s ?? '').split('\n\nBẢNG DỰNG ĐÃ DUYỆT')[0].trim();
 export const veDau = (s) => String(s ?? '').split(/[,;.!?:]\s|[.;]$/)[0].trim();
 export const hoaDau = (s) => (s ? s[0].toLocaleUpperCase('vi') + s.slice(1) : s);
 export function baoGio(luc) {

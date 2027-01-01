@@ -2,7 +2,7 @@
 Dùng: python3.13 gop_bo_chay.py <thư mục đích> [thư mục lưu tạm]   (chạy được trên Linux/macOS/Windows)
       python gop_bo_chay.py --ma_nguon <bo_chay đã tạo> <thư mục đích>   tải mã nguồn GPL đúng bản đang kèm, để đăng cạnh gói cài
       Chỉ cần bộ giọng đọc thì chạy app/tai_giong.py."""
-import hashlib, json, os, re, shutil, subprocess, sys, urllib.request, zipfile
+import hashlib, json, os, re, shutil, subprocess, sys, urllib.request, zipfile, time
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), 'app'))
 from tai_giong import ESPEAK, GIAY_PHEP, MO_HINH, gop_giong, tai, tai_dung
@@ -112,6 +112,11 @@ def main(dich, tam):
 if __name__ == '__main__':
     if sys.argv[1] == '--ma_nguon':
         os.makedirs(sys.argv[3], exist_ok=True)
-        for n, u in nguon_gpl(sys.argv[2]).items(): print('Đã tải', tai(u, os.path.join(sys.argv[3], n)))
+        for n, u in nguon_gpl(sys.argv[2]).items():
+            for lan in range(6):      # máy chủ mã nguồn có lúc từ chối tạm thời
+                try: print('Đã tải', tai(u, os.path.join(sys.argv[3], n)), flush=True); break
+                except OSError as e:
+                    if lan == 5: raise
+                    print(f'Chưa tải được {n}: {e}, thử lại', flush=True); time.sleep(30*(lan+1))
         sys.exit()
     main(sys.argv[1], sys.argv[2] if len(sys.argv) > 2 else os.path.join(sys.argv[1], '..', 'tam'))

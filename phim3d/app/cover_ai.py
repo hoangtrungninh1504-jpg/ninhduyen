@@ -1,0 +1,237 @@
+"""Phần nặng của Cover: nghe lời, tách giọng khỏi nhạc, đọc lời nhiều thứ tiếng.
+
+    python cover_ai.py <thư mục công cụ> tach <tieng.wav> <giong.wav> <nhac.wav>
+    python cover_ai.py <thư mục công cụ> nghe <giong.wav> <ra.json> [mã tiếng hoặc -] [tieng.wav gốc]
+    python cover_ai.py <thư mục công cụ> doc  <viec.json>          viec = [{chu, tieng, giong, dai, ra}]
+
+Mọi thứ chạy trên máy này, bằng bộ xử lý, không gọi mạng.
+"""
+import json, math, os, re, sys, wave
+import numpy as np
+
+bao = lambda **k: print('@@COVER ' + json.dumps(k, ensure_ascii=False), flush=True)
+LUONG = max(1, min(8, (os.cpu_count() or 4)-1))
+
+
+def doc_wav(tep):
+    with wave.open(tep, 'rb') as w:
+        if w.getsampwidth() != 2: raise ValueError('cần WAV 16 bit')
+        return np.frombuffer(w.readframes(w.getnframes()), '<i2').astype(np.float32).reshape(-1, w.getnchannels())/32768, w.getframerate()
+
+
+def ghi_wav(tep, a, hz):
+    a = a if a.ndim == 2 else a[:, None]
+    with wave.open(tep+'.dang', 'wb') as w: w.setparams((a.shape[1], 2, hz, 0, 'NONE', '')); w.writeframes((np.clip(a, -1, 1)*32767).astype('<i2').tobytes())
+    os.replace(tep+'.dang', tep)
+
+
+def ghi_json(tep, v):
+    with open(tep+'.dang', 'w', encoding='utf-8') as f: json.dump(v, f, ensure_ascii=False)
+    os.replace(tep+'.dang', tep)
+
+
+def doi_hz(x, tu, den):
+    from scipy.signal import resample_poly
+    g = math.gcd(int(tu), int(den)); return x if tu == den else resample_poly(x, den//g, tu//g, axis=0).astype(np.float32)
+
+
+# ---------------------------------------------------------------- tách giọng
+def tach(goc, vao, ra_giong, ra_nhac):
+    import sherpa_onnx as so
+    a, hz = doc_wav(vao); a = doi_hz(a if a.shape[1] == 2 else np.repeat(a[:, :1], 2, 1), hz, 44100); n = len(a)
+    s = so.OfflineSourceSeparation(so.OfflineSourceSeparationConfig(model=so.OfflineSourceSeparationModelConfig(uvr=so.OfflineSourceSeparationUvrModelConfig(os.path.join(goc, 'mo_hinh', 'uvr_hq4.onnx')), num_threads=LUONG)))
+    # Từng khúc 30 giây, gối nhau 1 giây, để video dài không ngốn hết bộ nhớ và người dùng thấy tiến độ.
+    K, G = 44100*30, 44100; V = np.zeros_like(a); W = np.zeros((n, 1), np.float32)
+    for i in range(0, max(1, n-G), K-G):
+        x = a[i:i+K]
+        if len(x) < 44100: x = np.pad(x, ((0, 44100-len(x)), (0, 0)))
+        o = s.process(44100, np.ascontiguousarray(x.T)); v = np.array(o.stems[1].data, np.float32).T; m = min(len(v), n-i, K)
+        w = np.ones((m, 1), np.float32)
+        if i: w[:G] = np.linspace(0, 1, min(G, m), dtype=np.float32)[:, None] if m >= G else 1
+        if i+K < n: w[-G:] = np.linspace(1, 0, G, dtype=np.float32)[:, None]
+        V[i:i+m] += v[:m]*w; W[i:i+m] += w; bao(phan=min(1, (i+m)/n))
+    V /= np.maximum(W, 1e-3); ghi_wav(ra_nhac, a-V, 44100); ghi_wav(ra_giong, V, 44100)      # giọng ghi sau cùng: có giong.wav là đủ cả hai
+
+
+# ---------------------------------------------------------------- nghe lời
+def cao_do(x, hz=16000):
+    """Cao độ giữa của giọng (Hz), 0 khi không đo được. Chỉ để đoán câu nào cùng người nói."""
+    N = 640; ra = []
+    for i in range(0, len(x)-N, N):
+        k = x[i:i+N]-x[i:i+N].mean(); e = float((k*k).sum())
+        if e < N*1e-5: continue
+        F = np.fft.rfft(k, 2*N); c = np.fft.irfft(F*np.conj(F))[:N]; a, b = hz//400, hz//70; j = a+int(c[a:b].argmax())
+        if c[j] > .5*c[0]: ra.append(hz/j)
+    return round(float(np.median(ra)), 0) if len(ra) > 3 else 0
+
+
+def _noi_doan(x, doan, hz=16000, co_nen=False):
+    """Giọng đã tách khỏi nhạc hay bị bộ dò cắt sớm ở chỗ ngắt nhẹ. Nới mỗi đoạn theo độ to: còn tiếng cách chưa tới 0,45 giây thì vẫn là câu đó.
+    co_nen: tiếng chưa tách, nhạc to suốt nên độ to không nói lên gì. Khi đó giữ mốc của bộ dò, chỉ nối hai đoạn sát nhau của một người."""
+    if not doan: return []
+    o = hz//20; n = len(x)//o; to = np.sqrt((x[:n*o].reshape(n, o)**2).mean(1)); co = to > max(.004, float(np.percentile(to, 98))*.08); ra = []
+    cao = [cao_do(s, hz) for _, s in doan]
+    for i in range(1, len(cao)): cao[i] = cao[i] or cao[i-1]
+    # Cao hay trầm hơn hẳn đoạn trước là người khác nói: đừng gộp hai người vào một câu.
+    doi = [i > 0 and cao[i-1] > 0 and max(cao[i], cao[i-1]) > 1.25*min(cao[i], cao[i-1]) and doan[i][0]-doan[i-1][0]-len(doan[i-1][1]) > .12*hz for i in range(len(doan))]
+    if co_nen:
+        for i, (d, s) in enumerate(doan):
+            het = d+len(s)
+            if ra and not doi[i] and d-ra[-1][1] < .45*hz and het-ra[-1][0] < 20*hz: ra[-1][1] = het
+            else: ra.append([d, het])
+        return [(a, x[a:b]) for a, b in ra]
+    for i, (d, s) in enumerate(doan):
+        a, b = d//o, min(n, -(-(d+len(s))//o)); sau = next((k for k in range(i+1, len(doan)) if doi[k]), None); het = n
+        if sau is not None:
+            het = doan[sau][0]//o
+            while het > b and co[het-1]: het -= 1  # bộ dò hay bắt đầu trễ: lùi về chỗ lặng ngay trước người sau
+        gioi = min((b-a)+int(6*hz/o), het-a)
+        while b < n and b-a < min(gioi, 22*hz//o) and co[b:b+9].any(): b += int(np.flatnonzero(co[b:b+9])[0])+1
+        b = max(a+1, min(b, het))
+        while a > 0 and co[max(0, a-3):a].any(): a -= 1
+        if ra and a <= ra[-1][1]+2 and not doi[i] and b-ra[-1][0] < 20*hz//o: ra[-1][1] = max(ra[-1][1], b)
+        else: ra.append([max(a, ra[-1][1]) if ra else a, b])
+    return [(a*o, x[a*o:b*o]) for a, b in ra if b > a]
+
+
+def _che_cau(x, t0, het, chu, hz=16000, san=None, viet=False):
+    """Một khúc có nhiều câu có thể là hai người nói sát nhau. Chẻ ở chỗ hết câu trong chữ; giờ chẻ là chỗ giọng lắng nhất gần nơi câu đó đáng lẽ hết.
+    san: các câu đã chẻ sẵn, chỉ cần tìm giờ. viet: tiếng Việt hay bị chép thiếu dấu câu, chữ hoa giữa dòng cũng là chỗ có thể hết câu, nhưng phải có chỗ lắng rõ."""
+    ds, tu_hoa = [], False
+    if viet and san is None and not re.search(r'[.!?…]\s', chu):
+        w = chu.split(); i = next((i for i in range(2, len(w)-1) if w[i][:1].isupper() and w[i-1][:1].islower() and w[i+1][:1].islower() and len(w)-i >= 2), None)
+        if i: ds, tu_hoa = [' '.join(w[:i]), ' '.join(w[i:])], True
+    for c in san or ([] if tu_hoa else re.split(r'(?<=[.!?…])\s+|(?<=[。！？])', chu)):
+        if not (c := c.strip()): continue
+        if san is None and ds and (sum(k.isalnum() for k in c) < 4 or sum(k.isalnum() for k in ds[-1]) < 4): ds[-1] += ' '+c      # tiếng đệm một chữ thì không đứng riêng
+        else: ds.append(c)
+    d = het-t0
+    if len(ds) < 2 or d < .5*len(ds): return [(chu, t0, het)]
+    o = hz//50; k = x[int(t0*hz):int(het*hz)]; n = len(k)//o
+    if n < 12: return [(chu, t0, het)]
+    F = np.abs(np.fft.rfft(k[:n*o].reshape(n, o)*np.hanning(o), axis=1)); f = np.fft.rfftfreq(o, 1/hz); E = np.sqrt((F[:, (f > 250) & (f < 3600)]**2).sum(1)); E = np.convolve(np.pad(E, 2, 'edge'), np.ones(5)/5, 'valid'); E /= np.percentile(E, 75)+1e-9
+    dai = np.array([len([w for w in c.split()]) if ' ' in c else max(1, len(c)/2) for c in ds], float); mong = np.cumsum(dai)[:-1]/dai.sum()*n; ra, dau = [], 0
+    for i, c in enumerate(ds[:-1]):
+        rong = max(15, .22*n); a, b = int(max(dau+8, mong[i]-rong)), int(min(n-8*(len(ds)-1-i), mong[i]+rong))
+        if b <= a: return [(chu, t0, het)]
+        t = np.arange(a, b); m = int(t[np.argmin(E[a:b]+.6*np.abs(t-mong[i])/rong)]); p = q = m
+        if tu_hoa and E[m] > .3: return [(chu, t0, het)]
+        while p > dau+8 and E[p-1] < E[m]+.12: p -= 1
+        while q < n-8 and E[q+1] < E[m]+.12: q += 1
+        ra.append((c, t0+dau*.02, t0+p*.02)); dau = q
+    return ra+[(ds[-1], t0+dau*.02, het)]
+
+
+# Câu bộ nghe hay bịa ra khi gặp nhạc hay chỗ lặng, học từ phụ đề trên mạng.
+BIA = re.compile(r'subscribe|đăng ký (cho )?kênh|la la school|ghiền mì gõ|cảm ơn (các bạn|quý vị|mọi người) đã (theo dõi|xem|lắng nghe)|hẹn gặp lại (các bạn|quý vị)|thanks? (you )?for watching|amara\.org|ご視聴ありがとう|チャンネル登録|시청해 ?주셔서|请不吝点赞|字幕', re.I)
+
+
+def _bia(chu):
+    """Cả câu chỉ là lời bịa quen thuộc. Câu dài có lẫn cụm đó thì là lời thật."""
+    m = BIA.search(chu); return bool(m) and (len(chu.split()) <= 8 or len(m.group(0)) > .6*len(chu))
+
+
+def _gon_chu(chu):
+    """Bỏ nhãn tiếng động như *music*, [nhạc]; bộ nghe bị lặp vòng thì giữ một lần. Lặp thật như "Cứu với, cứu với!" thì để nguyên."""
+    t = re.sub(r'\*[^*]*\*|\[[^\]]*\]|\([^)]*\)|[♪♫]', ' ', str(chu)).split(); k = lambda w: ''.join(c for c in w.lower() if c.isalnum()); n = 4
+    khoi = lambda i, n: [k(w) for w in t[i:i+n]]
+    while n <= len(t)//3:
+        i = 0
+        while i+3*n <= len(t):
+            if not khoi(i, n) == khoi(i+n, n) == khoi(i+2*n, n): i += 1; continue      # hát hay reo hai lần là lặp thật, từ ba lần mới là kẹt
+            while len(t) >= i+2*n and khoi(i, n) == khoi(i+n, n): del t[i+n:i+2*n]
+            duoi = t[i+n:]      # đuôi dở dang của vòng lặp, từ cuối hay bị đứt giữa chừng
+            if duoi and len(duoi) < n and [k(w) for w in duoi[:-1]] == khoi(i, len(duoi)-1) and k(t[i+len(duoi)-1]).startswith(k(duoi[-1])): del t[i+n:]
+        n += 1
+    return re.sub(r'([^\W\d_a-zA-ZÀ-ỹ]{4,40}?)(?:[、。，！!, ]*\1){2,}', r'\1', ' '.join(t))      # tiếng Trung, Nhật viết liền
+
+
+def nghe(goc, vao, ra, tieng='', tep_goc=''):
+    import sherpa_onnx as so
+    a, hz = doc_wav(vao); x = np.ascontiguousarray(doi_hz(a.mean(1), hz, 16000)).astype(np.float32); M = os.path.join(goc, 'mo_hinh'); W = os.path.join(M, 'whisper')
+    c = so.VadModelConfig(); c.silero_vad.model = os.path.join(M, 'silero_vad.onnx'); c.silero_vad.threshold = .5; c.silero_vad.min_silence_duration = .35; c.silero_vad.min_speech_duration = .2; c.silero_vad.max_speech_duration = 20; c.sample_rate = 16000
+    tieng = '' if tieng == '-' else tieng; g = None
+    if tep_goc: b, hz2 = doc_wav(tep_goc); g = doi_hz(b.mean(1), hz2, 16000).astype(np.float32); g = np.pad(g, (0, max(0, len(x)-len(g))))[:len(x)]
+    vad = so.VoiceActivityDetector(c, buffer_size_in_seconds=60); N = c.silero_vad.window_size; doan = []
+    def lay():
+        while not vad.empty(): doan.append((vad.front.start, np.array(vad.front.samples, np.float32))); vad.pop()
+    for i in range(0, len(x)-N+1, N): vad.accept_waveform(x[i:i+N]); lay()
+    vad.flush(); lay()
+    doan = _noi_doan(x, doan, co_nen=not tep_goc or os.path.abspath(tep_goc) == os.path.abspath(vao))
+    if not doan:
+        return ghi_json(ra, {'tieng': None, 'cau': []})
+    def doan_nghe(d, s, khac=False):
+        # Giờ giấc lấy ở giọng đã tách; chữ thì nghe bản gốc, vì tách hay làm mất tiếng nhỏ cuối câu. Nhạc to hơn giọng nhiều thì mới nghe bản đã tách.
+        sau = min((k for k, _ in doan if k >= d+len(s)), default=len(x)); a, b = max(0, d-1600), min(len(x), d+len(s)+6400, max(d+len(s), sau-800)); v = x[a:b]
+        if g is None: return v
+        n = g[a:b]-v; return g[a:b] if (float((v*v).mean()) > .25*float((n*n).mean())) != khac else v
+    may = {}
+    def nhan(s, t, khac=False):
+        if t not in may: bao(buoc='nap'); may[t] = so.OfflineRecognizer.from_whisper(*(os.path.join(W, f) for f in ('turbo-encoder.int8.onnx', 'turbo-decoder.int8.onnx', 'turbo-tokens.txt')), language=t, num_threads=LUONG, enable_segment_timestamps=True)
+        st = may[t].create_stream(); st.set_option('max_tokens_per_second', '12')  # mặc định 6 quá ít cho tiếng Việt, tiếng Nhật: câu nói nhanh bị cụt đuôi
+        st.accept_waveform(16000, np.concatenate([doan_nghe(*s, khac), np.zeros(4800, np.float32)])); may[t].decode_stream(st); return st.result
+    kq = []
+    for i, (d, s) in enumerate(doan): kq.append(nhan((d, s), tieng)); bao(phan=(i+1)/len(doan)*.95)
+    dem = {}
+    for (_, s), r in zip(doan, kq): dem[r.lang or tieng] = dem.get(r.lang or tieng, 0)+len(s)*(1 if len(s) > 24000 else .3)
+    chinh = tieng or max(dem, key=dem.get)
+    # Câu quá ngắn hay bị nhận nhầm tiếng: nghe lại bằng tiếng chính của video.
+    for i, (d, s) in enumerate(doan):
+        if not tieng and kq[i].lang != chinh and len(s) < 16000*2.5: kq[i] = nhan((d, s), chinh)
+    for i, (d, s) in enumerate(doan):      # câu bịa: nghe thử bản kia, vẫn vậy thì bỏ ở dưới
+        if g is not None and _bia(kq[i].text): kq[i] = nhan((d, s), chinh, True)
+    co_nen = not tep_goc or os.path.abspath(tep_goc) == os.path.abspath(vao)
+    def _che(m):
+        y = _che_cau(x, m[1], m[2], m[0], viet=chinh == 'vi')
+        if co_nen or len(y) < 2: return y      # còn nhạc thì cao độ không chắc: cứ chẻ, Claude nhìn hình rồi gán người
+        h = [cao_do(x[int(a*16000):int(b*16000)]) for _, a, b in y]; return y if any(p and q and max(p, q) > 1.25*min(p, q) for p, q in zip(h, h[1:])) else [m]
+    cau, bo = [], []
+    for (d, s), r in zip(doan, kq):
+        t0, het = d/16000, (d+len(s))/16000; khuc = list(zip(r.segment_texts, r.segment_timestamps, r.segment_durations)) if len(s) > 16000*6 and len(r.segment_texts) > 1 else [(r.text, 0, len(s)/16000)]
+        khuc = [m for chu, tu, dai in khuc for m in [(_gon_chu(chu), t0+max(0., float(tu)-.1), min(het, t0+float(tu)+float(dai)))]]
+        for chu, a0, b0 in [y for m in khuc for y in _che(m)]:
+            if _bia(chu): bo.append(chu[:400]); continue
+            if not chu or b0-a0 < .15 or not any(k.isalnum() for k in chu): continue
+            cau.append(dict(tu=round(a0, 2), den=round(b0, 2), chu=chu[:400], tieng=r.lang or chinh, cao=cao_do(x[int(a0*16000):int(b0*16000)])))
+    ghi_json(ra, {'tieng': chinh, 'cau': cau, 'bo': bo})
+
+
+def che(goc, vao, viec, ra):
+    """Claude đã chẻ chữ của một dòng thành nhiều câu: tìm giờ cho từng câu. viec: [{tu, den, ds: [chữ]}]."""
+    a, hz = doc_wav(vao); x = doi_hz(a.mean(1), hz, 16000).astype(np.float32); kq = []
+    with open(viec, encoding='utf-8') as f: ds = json.load(f)
+    for v in ds:
+        y = _che_cau(x, v['tu'], min(v['den'], len(x)/16000), '', san=v['ds'])
+        kq.append([dict(tu=round(p, 2), den=round(q, 2), cao=cao_do(x[int(p*16000):int(q*16000)])) for _, p, q in y] if len(y) == len(v['ds']) else None)
+    ghi_json(ra, kq)
+
+
+# ---------------------------------------------------------------- đọc lời
+def _gon(x, hz):
+    """Bỏ khoảng lặng hai đầu, chừa một chút cho êm."""
+    o = np.abs(x) > max(.004, float(np.abs(x).max())*.02); i = np.flatnonzero(o)
+    return x if not len(i) else x[max(0, i[0]-int(.02*hz)):i[-1]+int(.06*hz)]
+
+
+def doc(goc, viec):
+    import sherpa_onnx as so
+    D = os.path.join(goc, 'mo_hinh', 'supertonic'); m = so.OfflineTtsSupertonicModelConfig(*(os.path.join(D, f) for f in ('duration_predictor.int8.onnx', 'text_encoder.int8.onnx', 'vector_estimator.int8.onnx', 'vocoder.int8.onnx', 'tts.json', 'unicode_indexer.bin', 'voice.bin')))
+    t = so.OfflineTts(so.OfflineTtsConfig(model=so.OfflineTtsModelConfig(supertonic=m, num_threads=LUONG))); hz = t.sample_rate
+    with open(viec, encoding='utf-8') as f: ds = json.load(f)
+    ra = []
+    for i, v in enumerate(ds):
+        def ra_tieng(toc):
+            g = so.GenerationConfig(); g.sid = int(v.get('giong', 0)) % t.num_speakers; g.num_steps = 8; g.speed = toc; g.extra = {'lang': v['tieng']}
+            return _gon(np.array(t.generate(v['chu'], g).samples, np.float32), hz)
+        x = ra_tieng(1.); dai = v.get('dai'); toc = 1.
+        if dai and len(x)/hz > dai*1.03: toc = min(1.45, len(x)/hz/dai); x = ra_tieng(toc)      # quá chỗ thì đọc nhanh hơn, không quá 1,45 lần
+        x = x/max(1e-6, float(np.abs(x).max()))*.8; ghi_wav(v['ra'], doi_hz(x, hz, 48000), 48000); ra.append(dict(dai=round(len(x)/hz, 3), toc=round(toc, 2))); bao(phan=(i+1)/len(ds))
+    bao(xong=ra)
+
+
+if __name__ == '__main__':
+    for s in (sys.stdout, sys.stderr):
+        try: s.reconfigure(encoding='utf-8')
+        except Exception: pass
+    goc, viec, *con = sys.argv[1:]; sys.path.insert(0, os.path.join(goc, 'goi'))
+    {'tach': tach, 'nghe': nghe, 'che': che, 'doc': doc}[viec](goc, *con)

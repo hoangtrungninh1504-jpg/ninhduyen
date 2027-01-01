@@ -58,6 +58,38 @@ Gõ một câu mô tả, app dựng thành video hoạt hình 3D trên máy củ
      chỗ đang dừng, tải phụ đề, đổi tên. Không phải vẽ lại phim.
 
 
+   NGƯỜI, CON VẬT, ROBOT, ĐỒ VẬT CÓ TAY CHÂN (phần mới)
+
+   - Cứ kể trong lời kể, Claude tự gọi đúng nhân vật. Ví dụ: "Ông nội và
+     bé gái ôm nhau rồi cùng nhảy", "Robot thi nhảy với quả dưa hấu",
+     "Cô ca sĩ hát trên phố, hai bạn nhỏ nhảy theo".
+   - Có người từ em bé tới ông bà, thú hai chân, bốn chân, chim, cá, robot,
+     quái vật vui, đồ vật sống. Tả được tuổi, dáng, màu tóc, màu áo.
+   - Có bài hát của mình thì thêm vào kho âm thanh rồi gọi tên bài.
+   - Muốn chọn tận tay thì mở thẻ Nhân vật, tìm theo tên hoặc theo nhóm.
+     Muốn tạo riêng thì vào Kho tài nguyên, bấm "Tạo nhân vật".
+
+   PHIM DÀI (trên 30 giây, không giới hạn độ dài)
+
+   - Ở thẻ "Khung hình, độ dài", gõ số phút và giây. Trước khi bấm Làm
+     phim, app báo phim có mấy chương, cần bao nhiêu chỗ trống và mất
+     chừng bao lâu.
+   - App làm từng chương rồi tự nối lại. Tắt app, mất điện hay Claude hết
+     lượt thì bấm "Làm tiếp", các chương đã xong còn nguyên.
+   - Phim nhiều phút tốn nhiều lượt Claude. Nên thử phim 1 phút trước.
+
+   COVER VIDEO (phần mới, đang hoàn thiện)
+
+   - Mở mục "Cover video". Lần đầu vào Cài đặt tải bộ công cụ cover,
+     gần 1 GB.
+   - Nạp video mẫu, chọn muốn cover gì (nội dung, kịch bản, cách edit hay
+     toàn bộ) và chọn nhân vật, bối cảnh trong kho.
+   - Xem lại lời app nghe được và sửa chỗ sai trước khi bấm làm phim.
+   - Mỗi lần làm một đoạn tối đa 30 giây. Video dài thì làm từng đoạn rồi
+     ghép trong Thư viện.
+   - Chỉ dùng video, nhạc, giọng mà bạn được phép dùng.
+
+
 4. KHO TÀI NGUYÊN: THÊM, TẠO, XÓA
 
    - Mở mục "Kho tài nguyên", chọn ngăn bên trái. Bấm nút thêm ở góc

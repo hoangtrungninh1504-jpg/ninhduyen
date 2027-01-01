@@ -13,7 +13,7 @@ chmodSync(process.env.NTV_PYTHON, 0o755);
 const { HangDoi } = await import('../viec.mjs'), { ThuVien } = await import('../thu_vien.mjs'), { loiNhac } = await import('../kho.mjs'), { TroApp } = await import('../tro_app.mjs'), { hoi } = await import('../tien_trinh.mjs');
 const YC = { prompt: 'Hổ chạy trong rừng', boi_canh: 'rung', chat_luong: 'nhap', dai: 2, nhan_vat: [{ ten: 'ho' }], loi_thoai: [] };
 const h = new HangDoi(), D = process.env.NTV_DU_AN; let so = 0;
-after(async () => { await h.tat(); rmSync(GOC, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 }); });
+after(async () => { await h.tat(); try { rmSync(GOC, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 }); } catch { /* Windows còn giữ tệp tạm */ } });
 const cho = async (f, noi) => { for (let i = 0; i < 500; i++) { const x = await f(); if (x) return x; await new Promise((r) => setTimeout(r, 30)); } throw new Error(`Chờ quá lâu: ${noi}`); };
 const nghi = (id) => cho(() => !h.dang && !['cho', 'claude', 'render'].includes(h.ds.get(id).trang_thai) && h.ds.get(id), id);
 const them = (doi = {}, tep = {}) => { const id = `choNoi`.toLowerCase() + String(++so).padStart(3, '0'), v = { ...YC, id, tieu_de: id, nhom: id, ban: 1, hieu_ung: 'vua', trang_thai: 'xong', buoc: 'Xong', canh_xong: true, tao_luc: so, xep_luc: so, ...doi }; mkdirSync(h.d(id)); for (const [t, x] of Object.entries({ 'canh.py': '# cảnh\n', 'phim.mp4': 'x', 'viec.json': JSON.stringify(v), ...tep })) if (x !== null) writeFileSync(h.d(id, t), x); h.ds.set(id, v); return v; };
@@ -112,4 +112,20 @@ def lam(coc):
     p.may_theo(n, lech=(3.5, -9, 1.8), nhin=(0, -.3, 1.9), tu=0); p.hoan_tat(); return [s for s in p.nhac_hu if 'chắn' in s]
 print('KQ', json.dumps([lam(False), lam(True)]))`);
   assert.deepEqual(x[0], []); assert.equal(x[1].length, 1); assert.match(x[1][0], /cọc tiêu/);
+});
+
+test('tên món có biểu tượng cảm xúc vẫn được nhận khi lời kể không gõ biểu tượng', async () => {
+  const { TN, RIENG, tnNhacTen, monNhacTen } = await import('../kho.mjs');
+  const mon = [['ha_zzzzz1', 'Biển hội chợ 🎪'], ['ha_zzzzz2', 'Cờ 🇻🇳 đỏ'], ['ha_zzzzz3', '🎁'], ['ha_zzzzz4', 'Hộp 👍🏽'], ['ha_zzzzz5', 'Biển số 5']];
+  try {
+    for (const [ma, ten] of mon) TN.set(ma, { ma, nhom: 'hinh_anh', ten, rong: 1, cao: 1 });
+    const goi = (s) => tnNhacTen(s).map((c) => c.ma.at(-1)).sort().join('');
+    assert.equal(goi('Hổ chạy qua Biển hội chợ, vẫy cờ đỏ.'), '12');
+    assert.equal(goi('Hổ chạy qua biển hội chợ 🎪 rồi dừng'), '1');
+    assert.equal(goi('Tặng 🎁 cho Tê'), '3');
+    assert.equal(goi('Tê thấy Hộp rơi'), '4'); assert.equal(goi('một cái hộp rơi'), '');
+    assert.equal(goi('Đi biển hội chợ_cũ, biển số 55'), '');
+    RIENG.set('nv_zzzzz1', { ma: 'nv_zzzzz1', nhom: 'nhan_vat', ten: 'Gấu Mật 🐻' });
+    assert.deepEqual(monNhacTen('gấu mật ăn kem').map((c) => c.ma), ['nv_zzzzz1']);
+  } finally { for (const [ma] of mon) TN.delete(ma); RIENG.delete('nv_zzzzz1'); }
 });

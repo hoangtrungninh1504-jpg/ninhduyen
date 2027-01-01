@@ -14,7 +14,7 @@ chmodSync(path.join(T, 've_gia.mjs'), 0o755);
 const cho = async (f, noi, lan = 500) => { for (let i = 0; i < lan; i++) { const x = await f(); if (x) return x; await new Promise((r) => setTimeout(r, 30)); } throw new Error(`Chờ quá lâu: ${noi}`); };
 const song = (p) => { try { process.kill(p, 0); } catch { return false; } try { return !/^State:\s+Z/m.test(readFileSync(`/proc/${p}/status`, 'utf8')); } catch { return true; } };
 const con = [];
-after(async () => { for (const c of con) if (c.exitCode === null) c.kill('SIGKILL'); await new Promise((r) => setTimeout(r, 200)); rmSync(GOC, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 }); });
+after(async () => { for (const c of con) if (c.exitCode === null) c.kill('SIGKILL'); await new Promise((r) => setTimeout(r, 200)); try { rmSync(GOC, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 }); } catch { /* Windows còn giữ tệp tạm */ } });
 const env = (ten) => ({ ...process.env, NTV_KHONG_MO: '1', NTV_DU_AN: path.join(GOC, ten, 'du_an'), NTV_TU_TAO: path.join(GOC, ten, 'tu_tao'), NTV_MOI_TRUONG: path.join(GOC, ten, 'mt'), NTV_CLAUDE: path.join(T, 'claude_gia.mjs'), NTV_PYTHON: path.join(T, 've_gia.mjs'), PHIM_MAY_VE: 'CYCLES', NTV_KIEU_VE: 'ky', NTV_TRINH_DUYET: path.join(GOC, 'khong_co') });
 function mo(ten, cong, them = {}) {
   const c = spawn(process.execPath, [...VO, path.join(APP, 'server.mjs')], { env: { ...env(ten), NTV_CONG: String(cong), ...them }, stdio: ['ignore', 'pipe', 'pipe'] }); con.push(c); c.nk = '';

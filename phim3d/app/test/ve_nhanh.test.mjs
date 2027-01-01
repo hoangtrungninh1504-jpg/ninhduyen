@@ -26,7 +26,7 @@ const cho = async (f, noi) => { for (let i = 0; i < 400; i++) { if (await f()) r
 const nhatKy = () => readFileSync(LOG, 'utf8').trim().split('\n').map((l) => JSON.parse(l)), song = (pid) => { try { process.kill(pid, 0); return true; } catch { return false; } };
 /** Lần mở cuối: tiến trình đã tắt và hồ sơ tạm đã xóa. */
 const sach = async () => { const x = nhatKy().at(-1), hs = x.ts.find((a) => a.startsWith('--user-data-dir=')).slice(16); assert.ok(x.coHoSo); await cho(() => !song(x.pid), 'trình duyệt tắt'); assert.ok(!existsSync(hs), 'xóa hồ sơ tạm'); assert.ok(!existsSync(path.join(GOC, 'ra_tam.mp4'))); };
-after(() => rmSync(GOC, { recursive: true, force: true }));
+after(() => { try { rmSync(GOC, { recursive: true, force: true, maxRetries: 20, retryDelay: 250 }); } catch { /* Windows còn giữ tệp tạm */ } });
 
 test('đủ khung, đúng thứ tự, đúng chiều, có tiếng; trình duyệt tắt và hồ sơ được xóa', can, async () => {
   const wav = path.join(GOC, 'a.wav'); assert.equal((await hoi('ffmpeg', ['-y', '-loglevel', 'error', '-f', 'lavfi', '-i', 'sine=d=0.5', wav])).ma, 0);
