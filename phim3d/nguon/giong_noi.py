@@ -78,15 +78,19 @@ def _giong_con(ct, v, h):
     """Giọng theo loài, cỡ và cách gọi trong tên: mèo, thỏ cao; hổ, gấu, voi trầm; "con", "nhí", "non" thì cao hơn. Cùng loài vẫn lệch nhau chút ít."""
     ten = unicodedata.normalize('NFC', str(ct.get('ten') or '')).lower(); loai = ct.get('loai'); co = lambda s: re.search(rf'(?<!\w)(?:{s})(?!\w)', ten); cao = v.get('cao')
     xung = 'ong' if re.match(r'(ông|cụ)\s', ten) else 'ba' if co('bà nội|bà ngoại') or ten.startswith('bà ') else 'nu' if re.match(r'(cô|chị|dì|mẹ)\s', ten) else 'nam' if re.match(r'(anh|chú|bác|cậu|thầy|lính)\s', ten) else None
-    m = LOAI_TEN.search(ten) or LOAI_TEN.search({'ho': 'hổ', 'soi': 'sói', 'te': 'tê', 'sau': 'sấu'}.get(v.get('dau_rieng'), ''))
+    mau = unicodedata.normalize('NFC', str(ct.get('ten_mau') or '')).lower(); m = LOAI_TEN.search(ten)
+    if mau and (m or not xung): m = LOAI_TEN.search(mau) or m      # lấy mẫu có sẵn rồi đổi tên: loài theo mẫu
+    m = m or LOAI_TEN.search({'ho': 'hổ', 'soi': 'sói', 'te': 'tê', 'sau': 'sấu'}.get(v.get('dau_rieng'), ''))
     if xung and not m: g = dict(GIONG[xung])
     else:
         if m: b = LOAI_BAC[m[1]]
         else:
             b = {'robot': 2, 'quai_vat': 1, 'ngoai_hanh_tinh': 3, 'chim': 3, 'ca': 3, 'ech': 2, 'con_trung': 4, 'con_trung_bo': 4, 'do_vat': 2+(h[3] & 1)}.get(loai, 2)
             if isinstance(cao, (int, float)) and loai == 'hai_chan': b = 3 if cao < 1.3 else 2 if cao < 1.6 else 1
-        if co('nhí|non|tí hon|bé|baby') or re.search(r'(?<!bế )(?<!mẹ )(?<!gà )con$', ten): b = min(4, b+2)
-        elif co('bự|khổng lồ|to lớn|già'): b = max(0, b-1)
+        for x in (ten, mau):      # tên đang gọi xét trước, không nói gì về cỡ thì theo tên mẫu
+            co = lambda q: re.search(rf'(?<!\w)(?:{q})(?!\w)', x)
+            if co('nhí|non|tí hon|bé|baby') or re.search(r'(?<!bế )(?<!mẹ )(?<!gà )con$', x): b = min(4, b+2); break
+            if co('bự|khổng lồ|to lớn|già'): b = max(0, b-1); break
         f, c, them = BAC_GIONG[b]; g = {**GOC, **them, 'f0': f, 'co': c, 'ten': ct.get('ten') or ''}
     g['f0'] = g['f0']*2**((h[1]/255*2-1)*1.3/12); g['co'] = g['co']*(1+(h[2]/255*2-1)*.025); return g
 

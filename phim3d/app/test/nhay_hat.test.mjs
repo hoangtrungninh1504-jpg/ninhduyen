@@ -10,3 +10,9 @@ const BAI = [['nhay', 'mọi điệu: chân trụ không trượt, không giật
 test('nhảy múa, ca hát', { concurrency: 4, skip: !co && 'máy này chưa có numpy, scipy' }, (cha) => Promise.all(BAI.map(([ma, ten]) => cha.test(ten, (t) => new Promise((xong, hong) => {
   execFile(py, [path.join(APP, 'test', 'kiem_nhay_hat.py'), ma], { encoding: 'utf8', timeout: 300e3, env: { ...process.env, PYTHONIOENCODING: 'utf-8' } }, (loi, ra, ghi) => { t.diagnostic(ra.trim()); try { assert.equal(loi, null, ghi.slice(-900)); xong(); } catch (e) { hong(e); } });
 })))));
+
+const bpy = co && spawnSync(py, ['-c', 'import bpy']).status === 0;
+test('giọng con vật đúng loài, đổi tên vẫn đúng', { skip: !bpy && 'máy này chưa có bpy' }, (t) => {
+  const r = spawnSync(py, [path.join(APP, 'test', 'kiem_giong_con_vat.py')], { encoding: 'utf8', timeout: 600e3, env: { ...process.env, PYTHONIOENCODING: 'utf-8' } });
+  t.diagnostic((r.stdout || '').trim().slice(-900)); assert.equal(r.status, 0, (r.stderr || '').slice(-900));
+});

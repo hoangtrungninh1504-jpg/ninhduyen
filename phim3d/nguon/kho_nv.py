@@ -37,26 +37,30 @@ def _cam(t, ct):
     v = {**ct, **(ct.get('gia_tri') or {})} if isinstance(ct, dict) else {}; t.cam = {b: v.get(k) for b, k in (('T', 'cam_trai'), ('P', 'cam_phai'))}; t.ct = ct; return t      # đang cầm gì; ct: công thức, để chọn giọng hợp người
 
 
+def _goc(t, ma, ct):      # bốn mẫu đời đầu ghi công thức kiểu khác: ghi lại loài, tuổi, giới để chọn giọng
+    t.ct = {'loai': {'bip': 'robot'}.get(ma, 'hai_chan'), 'ten': ct['ten'], 'ten_mau': {'tho': 'Thỏ', 'cun': 'Cún'}.get(ma)} if ma != 'na' else {'ten': ct['ten'], 'gioi': ct.get('gioi', 'nu'), 'tuoi': {'be': 8}.get(ct.get('tuoi'), ct.get('tuoi', 8))}; return t
+
+
 def dung(ma, col):
     """-> (thân đã nặn, tên, mã gốc)."""
     if isinstance(ma, str) and (g := tim(ma)) and g[1] is None: ma = g[2]
     d = _kho()
     if isinstance(ma, dict) and ma.get('giong') in d:
-        f, ct = d[ma.get('giong', 'na')]; ct = {**ct, **{k: ({**ct[k], **v} if isinstance(v, dict) and isinstance(ct.get(k), dict) else v) for k, v in ma.items() if k != 'giong'}}; return f(ct), ct['ten'], _khoa(ma.get('ma', ct['ten']))
-    if isinstance(ma, str) and ma in d: f, ct = d[ma]; return f(ct), ct['ten'], ma
+        f, ct = d[ma.get('giong', 'na')]; ct = {**ct, **{k: ({**ct[k], **v} if isinstance(v, dict) and isinstance(ct.get(k), dict) else v) for k, v in ma.items() if k != 'giong'}}; return _goc(f(ct), ma['giong'], ct), ct['ten'], _khoa(ma.get('ma', ct['ten']))
+    if isinstance(ma, str) and ma in d: f, ct = d[ma]; return _goc(f(ct), ma, ct), ct['ten'], ma
     if isinstance(ma, dict):      # công thức riêng: nguoi (có tuoi, toc, ao...), con vật, robot, đồ vật (có loai)
         import nguoi, con_vat, may_moc, kho_dem, nv_ghep
         co = {**ma}; goc = tim(co.pop('mau')) if isinstance(co.get('mau'), str) else None; loai = co.get('loai')
         if goc: m = goc[1]; g0 = m.MAU[goc[0]]; ct = {**g0, **co} if m is nguoi else {**g0, **{k: v for k, v in co.items() if k != 'gia_tri'}, 'gia_tri': {**(g0.get('gia_tri') or {}), **(co.get('gia_tri') or {})}}
         else: m = nguoi if loai in (None, 'nguoi') else con_vat if loai in _loai('tuy_chon_con_vat.json') else may_moc if loai in _loai('tuy_chon_may_moc.json') else None; ct = co
         if m is None: raise ValueError(f"không có loại nhân vật '{loai}'; có: nguoi, {', '.join(_loai('tuy_chon_con_vat.json') + _loai('tuy_chon_may_moc.json'))}")
-        ten = str(ct.get('ten') or 'Nhân vật mới')[:40]; k = _khoa(ct.get('ma') or ten) or 'nv_moi'; ct = {**ct, 'ma': k}; return _cam(nv_ghep.Ghep(kho_dem.nhan_vat(m.__name__, ct, col), k), ct), ten, k
+        ten = str(ct.get('ten') or 'Nhân vật mới')[:40]; k = _khoa(ct.get('ma') or ten) or 'nv_moi'; ct = {**ct, 'ma': k}; t = _cam(nv_ghep.Ghep(kho_dem.nhan_vat(m.__name__, ct, col), k), ct); t.ct = {**ct, 'ten_mau': goc[3]} if goc else ct; return t, ten, k      # mèo đặt tên Miu vẫn nói giọng mèo
     g = tim(ma)
     if not g:
         import difflib; co = {_khoa(x): x for a, (_, _, t) in _ghep().items() for x in (a, t)}; co.update({k: k for k in d}); q = difflib.get_close_matches(_khoa(ma), co, 4, .45)
         raise ValueError(f"không có nhân vật '{ma}'" + (f", tên gần giống: {', '.join(co[x] for x in q)}" if q else '') + '. Nếu thay bằng con khác hay món khác thì phải nói rõ cho người dùng biết')
     a, m, ct, ten = g; import nv_ghep
-    import kho_dem; return _cam(nv_ghep.Ghep(kho_dem.nhan_vat(m.__name__, ct, col), _khoa(a)), ct), ten, _khoa(a)
+    import kho_dem; t = _cam(nv_ghep.Ghep(kho_dem.nhan_vat(m.__name__, ct, col), _khoa(a)), ct); t.ct = m.MAU[a] if isinstance(ct, str) else ct; return t, ten, _khoa(a)      # mẫu con vật dựng theo tên, còn giọng cần cả công thức mới biết loài
 
 
 def them(phim, ma, s, ngang, quay, co, ten):
