@@ -95,6 +95,7 @@ Cập nhật 01/01/2027. Trạng thái: **Xong** (đã ở nhánh chính, đạt
 | Tương tác đặt ở giây 0: người thứ hai ngồi thụp, bật dậy, tóc văng xuyên nón | claude/ntv-cam-xuc | Xong ở nhánh, chờ ghép | dang_nguoi.test phần toi, xem khung chạy liền |
 | Người thứ nhất quay lưng: người thứ hai đi xuyên qua, app không báo | claude/ntv-cam-xuc | Xong ở nhánh, chờ ghép | Đi vòng; không kịp giờ thì báo Claude; đo khoảng cách hai người |
 | Ô biến mất, hiện lại đột ngột quanh động tác toàn thân | claude/ntv-cam-xuc | Xong ở nhánh, chờ ghép | Cụp tán, thu cán; xem khung chạy liền |
+| Lượt kiểm trên GitHub: bài nặng ra 7 máy Windows, 7 máy Linux chạy song song; "ôm khi đội mũ" chia 12 phần (om_mu.test.mjs) vì bị cắt ở 20 phút lúc máy quá tải; ve_nhanh.test chạy một mình vì bài canh giờ 0,7 giây trượt oan trên Windows | phiên ghép | Đã viết, chờ chạy trên GitHub | Đủ mọi bài, mọi cặp, ngưỡng đo giữ nguyên; đóng gói chờ mọi job đạt |
 | Kho chừng 40 đồ vật 3D có sẵn (nguon/do_san.py) | claude/ntv-con-vat | Bản kế | Xem hình từng món, giấy phép |
 | Bắt chuyển động dừng hẳn với "max() iterable argument is empty" (cover_dong_tac.py dòng 550, 565); người chạy về phía máy bị xoay lưng dần | claude/ntv-cover-dong-tac | Bản kế, ưu tiên 1 | Đoạn video tái hiện của phiên Mổ hình chạy hết, hướng người không trôi |
 | Hướng người, góc máy theo mẫu cover | claude/ntv-cover-hinh | Xong ở nhánh (5f38f1c), ghép vào bản kế | Đo trên video người thật |
