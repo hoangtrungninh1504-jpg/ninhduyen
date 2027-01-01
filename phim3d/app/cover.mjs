@@ -110,7 +110,7 @@ export class Cover {
   }
   async py(tep, ts, tinHieu, bao) {
     let kq = null; const r = await this.chayTt(pythonMoiTruong(), [path.join(APP, tep), ...ts.map(String)], tinHieu, { dong: (d) => { if (!d.startsWith('@@COVER ')) return; try { const e = JSON.parse(d.slice(8)); if (e.xong) kq = e.xong; bao?.(e); } catch { /* dòng lạ */ } } });
-    if (r.ma !== 0) { console.error(`${tep} ${ts[0]}:`, r.loi ?? r.duoi.slice(-6).join(' | ')); throw new Error(r.loi ?? r.duoi.at(-1) ?? tep); } return kq;
+    if (r.ma !== 0) { console.error(`${tep} ${ts[0]}:`, r.loi ?? r.duoi.slice(-6).join(' | ')); if (/No module named '(numpy|scipy|PIL)/.test(r.duoi.join(' '))) throw new SaiYeuCau('Bộ dựng hình cài chưa xong. Mở mục Cài đặt, bấm Cài phần còn thiếu, xong rồi bấm Thử lại.'); throw new Error(r.loi ?? r.duoi.at(-1) ?? tep); } return kq;
   }
 
   /* ── Danh sách, chi tiết theo hợp đồng với trang ── */
