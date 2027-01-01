@@ -89,7 +89,8 @@ Cập nhật 01/01/2027. Trạng thái: **Xong** (đã ở nhánh chính, đạt
 | Tuyết ban đêm: bông xám, bụi bánh xe sẫm hơn đường (hieu_ung.py) | claude/ntv-phim-3-phut | Bản kế | Xem hình trước, sau |
 | "4 thu mình": thú không cúi đầu, không nhắm mắt nên không ra dáng sợ | claude/ntv-may-moc | Bản kế | Chân vẫn chạm đất, xem hình |
 | Thú mặc váy: mở thêm các con đã soi đạt ngoài 7 con đầu | claude/ntv-may-moc | Bản kế | Soi đủ góc, đủ dáng |
-| Hát cầm ô quét qua mặt; dựa tường còn cách tường | claude/ntv-cam-xuc | Bản kế | Xem hình trước, sau |
+| Hát cầm ô quét qua mặt; dựa tường còn cách tường | claude/ntv-cam-xuc | Chờ ghép, bài kiểm và khung chạy liền đã xem | Xem hình trước, sau |
+| Hai người đều đội mũ ôm nhau: tay không vòng ra lưng | claude/ntv-cam-xuc | Chờ ghép, bài kiểm và khung chạy liền đã xem | Phép đo hai_mu, xem phim chạy liền |
 | Cõng khi cả hai đội nón lá thì bé lơ lửng (lỗi mới của e328faa) | claude/ntv-cam-xuc | Đã gộp ở máy ghép cho bản sau (c2056e1), chờ kiểm | Xem hình, dang_nguoi.test |
 | Lượt kiểm trên GitHub về dưới 30 phút: 16 bài nặng ra năm máy Windows, năm máy Linux chạy song song | phiên ghép | Đã viết ở nhánh ban-ke, chưa chạy thử | Không bớt bài nào; đóng gói vẫn chờ mọi job đạt |
 | Kho chừng 40 đồ vật 3D có sẵn (nguon/do_san.py) | claude/ntv-con-vat | Đã gộp ở máy ghép cho bản kế (nhánh ban-ke), chờ kiểm: 55 món, c4351ec | Xem hình từng món, giấy phép |

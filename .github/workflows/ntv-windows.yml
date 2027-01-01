@@ -187,7 +187,7 @@ jobs:
           - { ten: nguoi, bai: 'app/test/dang_nguoi.test.mjs app/test/cam_xuc.test.mjs app/test/doi_thuong.test.mjs' }
           - { ten: thu, bai: 'app/test/vay_thu.test.mjs app/test/con_vat.test.mjs app/test/xe_tre_em.test.mjs' }
           - { ten: xe, bai: 'app/test/len_xe.test.mjs app/test/xe_re.test.mjs app/test/mau_xe.test.mjs app/test/dat_co.test.mjs' }
-          - { ten: may_quay, bai: 'app/test/co_canh.test.mjs app/test/cover_may.test.mjs app/test/dong_tac.test.mjs app/test/dong_tac_thu_vien.test.mjs app/test/nhay_hat.test.mjs' }
+          - { ten: may_quay, bai: 'app/test/co_canh.test.mjs app/test/cover_may.test.mjs app/test/dong_tac.test.mjs app/test/dong_tac_thu_vien.test.mjs app/test/nhay_hat.test.mjs app/test/om_mu.test.mjs' }
     defaults:
       run:
         shell: pwsh
@@ -306,7 +306,7 @@ jobs:
           - { ten: nguoi, bai: 'app/test/dang_nguoi.test.mjs app/test/cam_xuc.test.mjs app/test/doi_thuong.test.mjs' }
           - { ten: thu, bai: 'app/test/vay_thu.test.mjs app/test/con_vat.test.mjs app/test/xe_tre_em.test.mjs' }
           - { ten: xe, bai: 'app/test/len_xe.test.mjs app/test/xe_re.test.mjs app/test/mau_xe.test.mjs app/test/dat_co.test.mjs' }
-          - { ten: may_quay, bai: 'app/test/co_canh.test.mjs app/test/cover_may.test.mjs app/test/dong_tac.test.mjs app/test/dong_tac_thu_vien.test.mjs app/test/nhay_hat.test.mjs' }
+          - { ten: may_quay, bai: 'app/test/co_canh.test.mjs app/test/cover_may.test.mjs app/test/dong_tac.test.mjs app/test/dong_tac_thu_vien.test.mjs app/test/nhay_hat.test.mjs app/test/om_mu.test.mjs' }
     defaults:
       run:
         working-directory: phim3d
