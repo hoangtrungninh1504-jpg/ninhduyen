@@ -98,13 +98,13 @@ export class Card {
   /** ma: 'tu_dong' | 'cpu' | mã card. Mở thử từng cách cho tới khi trình duyệt báo đúng card đó. */
   async chon(ma) {
     if (this.viec) throw new SaiYeuCau('App đang thử card. Chờ xong đã.');
-    if (ma === 'tu_dong') { this.loi = null; await ghi({ chon: null, yeu: null, toc: null }); await this.kiem(); return; }
-    const c = ma === 'cpu' ? { ma, ten: 'bộ xử lý' } : (await this.ds({ lai: true })).find((x) => x.ma === ma); if (!c) throw new SaiYeuCau('Không thấy card này trên máy.');
+    if (ma === 'tu_dong') return void this.batDau('chon', 'Đang chuyển về tự động', async () => { await ghi({ chon: null, yeu: null, toc: null }); await this.kiem(); });
+    const c = ma === 'cpu' ? { ma, ten: 'bộ xử lý' } : (await this.ds()).find((x) => x.ma === ma); if (!c) throw new SaiYeuCau('Không thấy card này trên máy.');
     const tds = this.trinhDuyet(); if (!tds.length) throw new SaiYeuCau('Không thấy Microsoft Edge hay Google Chrome trên máy.');
     this.batDau('chon', `Đang thử vẽ bằng ${c.ten}`, async (v) => {
       let nay = null;
       for (const { kieu } of ma === 'cpu' ? [{ kieu: 'cpu' }] : cacCach(c, { nen: this.nen })) for (const td of tds) {
-        let r; try { r = await this.mo({ trinhDuyet: td, cach: raThamSo(kieu, c), tinHieu: v.dung.signal, hanMoMs: 25000 }); } catch (e) { if (v.dung.signal.aborted) return; console.error(`Thử ${c.ten} (${kieu}, ${tenTrinhDuyet(td)}):`, e.message); continue; }
+        let r; try { r = await this.mo({ trinhDuyet: td, cach: raThamSo(kieu, c), tinHieu: v.dung.signal, hanMoMs: 60000 }); } catch (e) { if (v.dung.signal.aborted) return; console.error(`Thử ${c.ten} (${kieu}, ${tenTrinhDuyet(td)}):`, e.message); continue; }
         nay ??= r.mayVe; if (!(ma === 'cpu' ? r.phanMem : !r.phanMem && laCard(r.chuoi, c))) continue;
         const khong = { ...doc().khong }; delete khong[ma]; await ghi({ chon: { ma, ten: c.ten, kieu, trinh_duyet: td }, yeu: null, toc: null, khong }); await this.kiem(); return;
       }

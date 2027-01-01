@@ -32,9 +32,11 @@ Khi người dùng tả góc mà `p.quay` không có, hoặc cho các pha trên.
 - Giữ một dấu x của `lech` cho cả phim, |x| dưới 6, z từ 0,4. Cách tâm xe thú từ 6 m; máy ngang hông thì |x| từ 5, không thì mất bánh. Máy cao ngang mắt: thú 2 đến 2,6 m, xe nhỏ 0,9 đến 1,4 m.
 - Xe chạy trước 10 đến 13 m cùng làn có thể lọt vào ống kính: giữ |x| từ 4, hoặc quay về phía làn trống.
 - Góc đẹp trong rừng: trảng nắng `may_dung(ven_duong(172, 6, 4.2), ven_duong(214, -30, -3), 22)`, xe ở mét 180 đến 215; cầu gỗ `may_dung(ven_duong(362, 1.5, 2.4), ven_duong(384, 0, .6), 28)`, xe ở 372 đến 395; vách đá `may_dung(ven_duong(560, 1.5, 9), ven_duong(512, -6, 3), 26)`, xe ở 500 đến 545. Hai góc đầu chỉ thấy lưng xe, không dùng khi có lời.
+- Góc thấy biển: `mau_dao_dua` `may_dung(ven_duong(s, 2, 2), ven_duong(s, -60, -1), 24)`, `s` từ 190 đến 310; `mau_pho_bien` `may_dung(ven_duong(440, 3, 20), ven_duong(440, -200, -5), 24)` nhìn từ trên cầu ra khơi, hoặc `ven_duong(445, 3, 3)` nhìn `ven_duong(445, -60, 0)` ngang tầm xe.
 
 ## Hiệu ứng, chi tiết
 - `p.hieu_ung(..., dai=giây, lech=(x, y, z), mau=(đỏ, lục, lam) từ 0 đến 1)`. `tai` cũng nhận tọa độ.
+- `p.thoi_tiet('mua', t=2, den=6, manh=1)`: mưa từ giây 2, tạnh ở giây 6, đường còn ướt. Trời xám suốt cả cảnh, nên đang nắng rồi đổ mưa thì tách hai `Doan`. Mỗi cảnh gọi một lần, trước `return p`. Mưa to thêm `p.nen('mua_giong')`. Mưa đã rơi khắp cảnh thì thôi `hieu_ung` bay khắp cảnh khác.
 - `p.chu(..., tai=nv)`: chữ bám trên đầu. `cho=(x, y)` từ -1 đến 1. `mau`: `cam do xanh la hong tim trang`. Tối đa 40 ký tự.
 - `p.mo_nen(t, den, manh=1)`: mờ hậu cảnh; cận mặt thì app đã tự mờ.
 - `nv.xoay(t, vong=1, trong=.9)`, số âm là chiều ngược lại; `nv.truot(..., goc=.55)`; `nv.lac_lu(t, den, nhip=120)`.
