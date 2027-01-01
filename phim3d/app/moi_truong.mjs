@@ -225,7 +225,9 @@ export async function caiDat(bao, giuViec) {
   if (!existsSync(py)) duCho();
   mkdirSync(MOI_TRUONG, { recursive: true });
   bao({ buoc: 'Tìm Python 3.13', phan: null });
-  if (!existsSync(py) || (await hoi(py, ['-c', 'import sys;sys.exit(sys.version_info[:2]!=(3,13))'])).ma !== 0) {
+  // Lần trước tắt app giữa lúc tạo thư mục riêng thì python đã có mà pip chưa: không làm lại bước này là kẹt mãi.
+  const rieng = py.startsWith(MOI_TRUONG + path.sep), xem = existsSync(py) ? await hoi(py, ['-c', `import sys\nif sys.version_info[:2]!=(3,13): sys.exit(1)${rieng ? '\nimport pip._internal.cli.main' : ''}`], { hanGiay: CHO_MAY }) : null;
+  if (!xem || (xem.ma !== 0 && !xem.hetGio)) {
     let p = await timPython();
     if (!p && WIN) {
       bao({ buoc: 'Đang cài Python 3.13 bằng winget', phan: null });
@@ -236,6 +238,8 @@ export async function caiDat(bao, giuViec) {
     if (!p && coPyLinux()) p = { lenh: await taiPython({ bao, giuViec }), truoc: [] };
     if (!p) throw new Error('Máy chưa có Python 3.13. Cài theo hướng dẫn ở mục Python 3.13 rồi bấm Cài phần còn thiếu lần nữa.');
     bao({ buoc: 'Tạo thư mục riêng cho bộ dựng hình', phan: null });
+    const kho = path.join(MOI_TRUONG, ...(WIN ? ['Lib'] : ['lib', 'python3.13']), 'site-packages'); // pip chép dở thì venv không tự vá được, phải bỏ trước
+    if (existsSync(kho)) for (const t of readdirSync(kho)) if (/^pip(-|$)/.test(t)) rmSync(path.join(kho, t), { recursive: true, force: true });
     const r = await goi(p.lenh, [...p.truoc, '-m', 'venv', MOI_TRUONG]);
     if (r.ma !== 0) throw loi('Không tạo được môi trường Python.', r);
   }

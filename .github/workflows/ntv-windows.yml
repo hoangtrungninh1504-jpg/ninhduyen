@@ -81,7 +81,7 @@ jobs:
         if: ${{ !cancelled() }}
         run: |
           $env:PATH = "$PWD\bo_chay\python;$PWD\bo_chay\ffmpeg;$env:SystemRoot\System32;$env:SystemRoot"
-          .\bo_chay\node\node.exe --import ./app/test/ci/vo_mjs.mjs --test --test-reporter=spec app/test/cover.test.mjs app/test/cover_hinh.test.mjs app/test/cover_giao_dien.test.mjs
+          .\bo_chay\node\node.exe --import ./app/test/ci/vo_mjs.mjs --test --test-reporter=spec app/test/cover.test.mjs app/test/cover_hinh.test.mjs app/test/cover_dong_tac.test.mjs app/test/cover_giao_dien.test.mjs
           exit $LASTEXITCODE
       - name: Nạp bpy
         if: ${{ !cancelled() }}
@@ -241,7 +241,7 @@ jobs:
       - name: Bài thử của nhân vật, động tác
         run: node --test --test-reporter=spec app/test/dien_vien_kho.test.mjs app/test/dong_tac.test.mjs app/test/dong_tac_thu_vien.test.mjs app/test/nhay_hat.test.mjs app/test/cam_xuc.test.mjs app/test/micro.test.mjs app/test/con_vat.test.mjs app/test/may_moc.test.mjs app/test/card.test.mjs app/test/may_yeu.test.mjs
       - name: Bài thử của mục Cover video
-        run: node --test --test-reporter=spec app/test/cover.test.mjs app/test/cover_hinh.test.mjs app/test/cover_giao_dien.test.mjs
+        run: node --test --test-reporter=spec app/test/cover.test.mjs app/test/cover_hinh.test.mjs app/test/cover_dong_tac.test.mjs app/test/cover_giao_dien.test.mjs
       - name: Nạp bpy
         run: node app/test/ci/thu_may.mjs bpy
       - name: Dựng khung hình 320x180

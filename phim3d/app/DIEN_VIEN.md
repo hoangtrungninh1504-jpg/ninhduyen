@@ -15,9 +15,11 @@ meo = p.dien_vien('Mèo Vàng', s=203, ngang=-.6, quay=180)
 **Thú bốn chân**: Chó Đốm, Mèo Vàng, Ngựa Nâu, Bò Sữa Đồng Cỏ, Hươu Sao, Voi Xám, Sói Rừng, Hổ Rừng, Rùa Đủng Đỉnh, Tắc Kè Hoa, Cá Sấu Sông, Khủng Long Ba Sừng, Ếch Cốm, Cóc Tía
 **Chim**: Gà Trống Gáy, Vịt Vàng, Chim Cánh Cụt, Vẹt Xanh, Cú Đêm · **Cá**: Cá Cảnh Sọc Vàng, Cá Heo Xanh, Cá Mập Răng Khểnh, Cá Voi Bự · **Khác**: Bạch Tuộc Tím, Rắn Lục, Hổ Mang Con, Sâu Non Tròn, Ong Mật, Bướm Xuân, Kiến Thợ, Bọ Rùa Đỏ
 **Robot, quái vật, người ngoài hành tinh**: `rb_ti_tach` `rb_tho_han` `rb_tivi` `rb_lan_banh` `rb_mot_mat` `rb_dua_hau` `qv_bong_xu` `qv_mot_mat` `qv_bon_tay` `qv_sung_bo` `qv_khung_long` `qv_tho_ma` `nh_sao_xanh` `nh_ba_mat` `nh_phi_hanh`
-**Đồ vật biết đi**: `dv_tra_sua` `dv_ca_phe` `dv_nuoc` `dv_lon` `dv_sua` `dv_dien_thoai` `dv_sach` `dv_qua` `dv_mi` `dv_pho` `dv_cam` `dv_tao` `dv_dau` `dv_dua_hau` `dv_thanh_long` `dv_dua` `dv_chuoi` `dv_banh_mi` `dv_banh_kem` `dv_banh_quy` `dv_banh_chung` `dv_kem` `dv_sao` `dv_tim` `dv_but` `dv_tui` `dv_den` `td_noi_com` `td_ong_vang`
+**Đồ vật biết đi**: `dv_tra_sua` `dv_ca_phe` `dv_nuoc` `dv_lon` `dv_sua` `dv_dien_thoai` `dv_sach` `dv_qua` `dv_mi` `dv_pho` `dv_cam` `dv_tao` `dv_dau` `dv_dua_hau` `dv_thanh_long` `dv_dua` `dv_chuoi` `dv_banh_mi` `dv_banh_kem` `dv_banh_quy` `dv_banh_chung` `dv_kem` `dv_sao` `dv_tim` `dv_but` `dv_tui` `dv_den` `dv_ca_rot` `dv_ot` `dv_ngo` `dv_ca_chua` `dv_bi_ngo` `dv_nam` `dv_trung` `dv_cay` `dv_may` `dv_mat_troi` `dv_mat_trang` `dv_dong_ho` `dv_bong` `dv_bong_bay` `dv_am_tra` `dv_den_long` `dv_ban_chai` `dv_ba_lo` `dv_nha` `dv_o` `dv_nguoi_tuyet` `td_noi_com` `td_ong_vang`
 
 **Người dùng tự tạo**: mã `nv_` kèm 6 ký tự ghi trong lời nhắc, gọi y như mẫu: `p.dien_vien('nv_a1b2c3', s=60)`.
+**Không có con cần tìm**: đọc lại các dòng trên trước, tên có thể khác. Vẫn không có thì chọn con cùng dáng, cùng cỡ, đổi màu cho gần, trong phim đừng gọi tên con không giống. Câu trả lời phải nói rõ: app chưa có con gì, đã dùng con gì thay.
+
 **Tả một người riêng**: `p.dien_vien({'mau': 'ban_bin', 'ten': 'Bạn Tí', 'tuoi': 8, 'mau_ao': '#3fa7ff'}, s=60)`: lấy một mẫu rồi đổi vài trường. Trường: `tuoi` 1 đến 80, `beo` -1 đến 1, `mau_da` `mau_toc` `mau_ao` `mau_ao2` `mau_quan` `mau_giay` là mã màu. Không dựng người có thật hay nhân vật có chủ.
 
 ## 2. Đi lại
@@ -29,11 +31,13 @@ meo = p.dien_vien('Mèo Vàng', s=203, ngang=-.6, quay=180)
 ## 3. Động tác
 - `nv.lam(t, 'vẫy', den=3)`. Bỏ `den` thì làm một lượt. Trả về giây xong.
 - Có sẵn: đứng thở, nhảy lên, nhảy xa, ngồi, đứng dậy, cúi, nhặt, ném, bắt, đẩy, kéo, leo, ngã, lăn, nhào lộn, lộn trên không, đánh võ vui, đá bóng, vẫy, chỉ, vỗ tay, gật, lắc, khoanh tay, nấu ăn, nếm thử, gõ máy, uống nước, bơi, bò, reo mừng, nhún vai, suy nghĩ, chào khán giả. Bốn chân: `4 ngồi` `4 nằm` `4 lắc mình` `4 vồ`. Chim: `chim đậu` `chim lượn`.
+- **Cử chỉ bàn tay**: `ok` `ngón cái lên` `ngón cái xuống` `chữ V` `trái tim hai tay` `tim ngón tay` `chỉ trỏ` `đếm 1` ... `đếm 5` `đếm 1 tới 5` `nắm đấm` `vẫy ngón` `suỵt` `gọi điện` `chắp tay` `khoanh tay`. Ví dụ `na.lam(2, 'ok', den=5)`; mặc định tay phải, thêm `guong=True` là tay trái. Muốn khán giả thấy rõ thì cho máy quay gần, từ ngực lên.
+  Thú, robot, đồ vật bốn ngón làm được hết (đếm 5 dùng hai tay). Chim không có ngón cái: không làm được ok, ngón cái, tim, gọi điện. Con bốn chân, cá, rắn không làm được. Gọi nhầm thì app báo rõ.
 - **Động tác bất kỳ**: viết dáng ở từng nhịp, app tự nối êm, tự giữ chân:
 ```python
 na.lam(2, [(0, dict(tay_P='giơ cao', hong=(.1, 0, 0))), (1, dict(tay_P='hông', tay_T='giơ cao', hong=(-.1, 0, 0))), (2, dict(tay='trước thấp'))], bpm=110, den=5)
 ```
-  Từ dùng cho tay: `buông` `giơ cao` `dang ngang` `ra trước` `trước thấp` `trước cao` `thu` `hông` `gối` `miệng` `má` `đầu`, thêm `nắm` `xoè` `chỉ` `cầm`. `than='cúi 15'`, `dau='nghiêng trái 10'`, `dang='ngồi xổm'`, `chan_P='co gối'`.
+  Từ dùng cho tay: `buông` `giơ cao` `dang ngang` `ra trước` `trước thấp` `trước cao` `thu` `hông` `gối` `miệng` `má` `đầu`, thêm `nắm` `xoè` `chỉ` `cầm` `ok` `ngón cái` `chữ v` `tim ngón tay` `một ngón` `ba ngón` `bốn ngón` `năm ngón` `gọi điện`; giơ cạnh mặt là `khoe`; bàn tay hướng đâu: `lòng trước`, `ngón tay lên`. Ví dụ `tay_P='khoe, lên 0.15, chữ v'`. Danh sách nhịp có `den` thì lặp lại tới giây đó. `than='cúi 15'`, `dau='nghiêng trái 10'`, `dang='ngồi xổm'`, `chan_P='co gối'`.
 
 ## 4. Mặt, lời, cảm xúc
 - `nv.cam_xuc(t, tên)`: `thuong vui cuoi cuoi_tit nham_hiem tu_tin gian buon khoc ngac_nhien so ngu met nghi_ngo suy_nghi ghet ngai yeu treu phung_phiu quyet_tam`. Trộn được: `nv.cam_xuc(2, {'vui': .6, 'ngac_nhien': .5})`.

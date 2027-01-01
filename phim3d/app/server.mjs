@@ -145,7 +145,7 @@ export function taoServer({ hang = new HangDoi(), xuong = new Xuong(), am = new 
       }
       if (url === '/api/cover/nap') {
         if (!/^application\/octet-stream\b/.test(req.headers['content-type'] ?? '')) return json({ loi: 'Cần dữ liệu tệp' }, 415);
-        if (+req.headers['content-length'] > NANG_NHAT_CV) { json({ loi: 'Video này nặng hơn 2 GB. Cắt ngắn hoặc giảm độ nét rồi thêm lại.' }, 413); return void req.destroy(); }
+        if (+req.headers['content-length'] > NANG_NHAT_CV) { json({ loi: 'Video này nặng hơn 16 GB. Cắt ngắn hoặc giảm độ nét rồi thêm lại.' }, 413); return void req.destroy(); }
         let ten = ''; try { ten = decodeURIComponent(String(req.headers['x-ten-tep'] ?? '').slice(0, 2000)); } catch { /* tên hỏng: app tự đặt tên */ }
         const a = new AbortController(); res.on('close', () => { if (!res.writableEnded) a.abort(); });
         try { return json({ ma: (await cover.nhap(req, { ten, tinHieu: a.signal })).ma }, 201); } catch (e) { if (!req.complete) res.once('finish', () => req.destroy()); throw e; }
@@ -221,7 +221,7 @@ export function taoServer({ hang = new HangDoi(), xuong = new Xuong(), am = new 
   });
   srv.hang = hang; srv.xuong = xuong; srv.am = am; srv.kho = kho; srv.thuVien = thuVien; srv.cover = cover; srv.kiemLai = kiem;
   const card = srv.card = new Card({ hang, kiem });
-  const tro = srv.tro = new TroApp(srv, { hang, xuong, am, kho, caiVao, kiem, dau: AN_TOAN });
+  const tro = srv.tro = new TroApp(srv, { hang, xuong, am, kho, cover, caiVao, kiem, dau: AN_TOAN });
   return srv;
 }
 

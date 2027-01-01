@@ -86,5 +86,13 @@ if phan == 'tep':
     if max(K['chan_T'][:, 2].max(), np.ptp(K['chan_T'][:, :2], axis=0).max()) > .02: loi.append('chỉ thấy nửa người trên mà chân vẫn ngọ nguậy')
     g = N._ghim(np.stack([np.linspace(0, .5, 60), 0*np.zeros(60), np.zeros(60)], 1), np.ones(60, bool)); v = np.linalg.norm(np.diff(g[:, :2], axis=0), axis=1) > 1e-4
     if (v & (g[1:, 2] < .005) & (g[:-1, 2] < .005)).any() or not v.any(): loi.append('chân trôi trên mặt đất thay vì nhấc lên bước')
+    # đi bộ có nhiễu như bắt từ video: lúc chân trụ, gót hoặc mũi phải đứng yên
+    from scipy.ndimage import gaussian_filter1d
+    a2 = p.dien_vien('anh_tuan', s=70); a2.di(0, s=76); k = a2._dung_san(); P0, g0 = N.tu_nhan_vat(a2.X, k['R'], k['pos'], k['h'], a2.co); P0, g0 = P0[:84], g0[:84]; nh = lambda *c: rg.normal(0, .012, c)+4*gaussian_filter1d(rg.normal(0, .03, c), 4, axis=0)
+    F = g0[:, None]+P0[:, 29:33]; that = (np.linalg.norm(np.gradient(F[..., :2], axis=0), axis=2)*24 < .12) & (F[..., 2] < F[..., 2].min()+.03); that = np.stack([that[:, i] | that[:, i+2] for i in (0, 1)], 1)
+    c2 = p.dien_vien('chi_linh', s=70); c2.lam(0, N.kenh(N.doc(N.ghi(P0+nh(84, 33, 3), goc=g0+.5*nh(84, 3))), c2.X)); R = c2._dung_san()['R']; v = []
+    for q, t_ in enumerate('TP'):
+        l = c2.X.chi['chan_'+t_]; F = np.stack([R.diem(l.ban, np.array(l.got_diem)), R.diem(l.ban, np.array(l.mui_diem))], 1)[:84]; v.append(np.linalg.norm(np.gradient(F[..., :2], axis=0), axis=2).min(1)[12:76][that[12:76, q]]*24)
+    if np.concatenate(v).mean() > .13: loi.append(f'đi bộ theo tệp động tác mà chân lết {np.concatenate(v).mean()*100:.0f} cm/s')
     f = os.path.join(tam, 'hong.dongtac.json'); open(f, 'w').write('{hong'); sai('tệp hỏng', lambda: N.doc(f), 'hỏng'); sai('bốn chân', lambda: p.dien_vien('Ngựa Nâu', s=85).lam(1, t), 'không có hai tay'); p.hoan_tat()
 print(json.dumps(dict(loi=loi), ensure_ascii=False))

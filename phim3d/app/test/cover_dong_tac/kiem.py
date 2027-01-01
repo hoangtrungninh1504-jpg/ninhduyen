@@ -26,7 +26,7 @@ def gia(ham, may, D=3., rung=.004, mau=0, i0=0, cu=0, che=(), hat=1):
     return v, np.array(that), np.array(troi)
 
 
-def ghep(vs, troi, N): return c.ghep_nguoi(vs, troi, (RONG, CAO), TIEU, [0], N)
+def ghep(vs, troi, N): return c.ghep_nguoi(vs, troi, (RONG, CAO), TIEU, [0], N)[:7]
 
 
 def sai(K, G, that, may):
@@ -70,6 +70,22 @@ class KhongMoHinh(unittest.TestCase):
     def test_cat_nhay_cung_khung_canh(s):
         m = dv.may_dung((0, -5.2, 1.4)); vs = [gia(dv.di, m, mau=5, i0=i)[0] for i in (0, 72)]; troi = np.tile((0, 0, 1, 0, 1), (144, 1)).astype(float); n = c.noi_nguoi(vs, 4, [0]); s.assertEqual(len(n), 1)
         _, K, _, G, _, _, tt = ghep(n[0][0], troi, 144); s.assertEqual([(d['tu'], d['den']) for d in tt], [(0, 72), (72, 144)]); s.assertLess(np.abs(G[71] - G[0])[0] - np.abs(G[143] - G[72])[0], .1)
+
+    def test_mat_dat_bam_doc_giu_cu_nhay(s):
+        # người chạy lại gần, ước cao dần 1 cm mỗi khung, giữa chừng nhảy 0,4 m trong nửa giây
+        z = .01 * np.arange(96.); z[40:52] += .4 * np.sin(np.pi * np.arange(12) / 12); d = z - c.mat_dat(z, np.ones(96, bool)); s.assertLess(np.abs(np.r_[d[10:36], d[56:86]]).max(), .06); s.assertGreater(d[44:48].max(), .3)
+
+    def test_che_nguoi_ben_canh(s):
+        a = c.Anh(np.full((200, 300, 3), 200, np.uint8)); a.bac[0][:, 150:] = 10; b = c.che_ben(a, (40, 20, 140, 190), [(150, 20, 250, 190)]); s.assertIsNot(a, b); s.assertGreater(b.bac[0][100, 200, 0], 50); s.assertEqual(b.bac[0][100, 90, 0], 200); s.assertEqual(a.bac[0][100, 200, 0], 10)
+        s.assertIs(c.che_ben(a, (0, 20, 60, 190), [(240, 20, 290, 190)]), a)
+
+    def test_nham_truoc_sau(s):
+        v, that, troi = gia(dv.di, dv.may_dung((0, -5.2, 1.4))); _, K, T_, _, H, net, _ = ghep([v], troi, 72); s.assertFalse(c.do_tin(K, T_, H, net, CAO)[1]['lat'].any()); K[40:] *= (-1, -1, 1); s.assertTrue(c.do_tin(K, T_, H, net, CAO)[1]['lat'].any())
+
+    def test_ben_nhan_chan_khong_tru_thi_di_theo_buoc(s):
+        import dong_tac_ngoai as N
+        v, that, troi = gia(dv.di, dv.may_dung((0, -5.2, 1.4)), rung=.001); g = that[:, [23, 24]].mean(1); d = dict(P=that - g[:, None], goc=g, ghi_chu=[]); s.assertTrue(N.cham_dat(d)[0].any(1).mean() > .5); s.assertFalse(d['ghi_chu'])
+        d = dict(P=that - g[:, None], goc=g * (3.5, 1, 1), ghi_chu=[]); cham, g2, _ = N.cham_dat(d); s.assertTrue(d['ghi_chu']); s.assertGreater(cham.any(1).mean(), .5); s.assertLess(np.ptp(g2[:, 0]), 1.6 * np.ptp(g[:, 0]))
 
     def test_nen(s):
         rs = np.random.default_rng(3); to = np.kron(rs.integers(0, 255, (40, 60, 3)), np.ones((16, 16, 1))).astype(np.uint8); n = c.NhinNen(); lay = lambda x, y: c.Anh(to[y:y + 360, x:x + 640])

@@ -6,7 +6,7 @@ from chung import *
 import nguoi, xem_nguoi
 
 BANG = json.load(open(os.path.join(G, 'nguon', 'tuy_chon_nguoi.json'), encoding='utf-8'))['loai']['nguoi']; TR = {t['ma']: t for t in BANG['truong']}
-CAN = [f'{a}_{b}' for b in 'TP' for a in ('vai', 'khuyu', 'co_tay', 'ban_tay', 'hang', 'goi', 'co_chan', 'mui_chan', *(f'{n}_{{}}' for n in ()))]+[f'ngon_{n}_{b}_{i}' for n in ('cai', 'tro', 'giua', 'ut') for b in 'TP' for i in (1, 2)]+['hong', 'lung', 'nguc', 'co', 'dau']
+CAN = [f'{a}_{b}' for b in 'TP' for a in ('vai', 'khuyu', 'co_tay', 'ban_tay', 'hang', 'goi', 'co_chan', 'mui_chan', *(f'{n}_{{}}' for n in ()))]+[f'ngon_{n}_{b}_{i}' for n in ('cai', 'tro', 'giua', 'nhan', 'ut') for b in 'TP' for i in (1, 2)]+['hong', 'lung', 'nguc', 'co', 'dau']
 loi = []
 def dung_(dk, *ghi):
     if not dk: loi.append(' '.join(map(str, ghi))); print('  LỖI', *ghi, flush=True)
