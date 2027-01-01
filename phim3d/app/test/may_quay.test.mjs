@@ -54,3 +54,7 @@ test('tài liệu không đưa sẵn số rung để Claude chép vào cú cận
 test('máy đi theo đứng cận mặt người không giật khung', { skip: !coBpy && 'máy này chưa có bộ dựng hình (đặt NTV_PYTHON_BPY)' }, () => {
   const r = spawnSync(py, [path.join(APP, 'test', 'kiem_rung_gan.py')], { encoding: 'utf8', timeout: 300e3 }); assert.equal(r.status, 0, r.stdout.split('\n').filter((d) => d.startsWith('HỎNG')).join('\n') || r.stderr.slice(-800));
 });
+
+test('người đang nói bị con khác che mặt: đo đúng phần mặt thấy được và nhắc người viết cảnh', { skip: !coBpy && 'máy này chưa có bộ dựng hình (đặt NTV_PYTHON_BPY)' }, () => {
+  const r = spawnSync(py, [path.join(APP, 'test', 'kiem_mat_noi.py')], { encoding: 'utf8', timeout: 300e3 }); assert.equal(r.status, 0, r.stdout.split('\n').filter((d) => d.startsWith('HỎNG')).join('\n') || r.stderr.slice(-800));
+});

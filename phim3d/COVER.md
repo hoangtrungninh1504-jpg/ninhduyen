@@ -122,7 +122,7 @@ Vai trong mẫu là người thì Claude gợi ý diễn viên có tay chân. Kh
 
 ## 5. Bảng điểm đo gì
 Chấm hai lần: trên bảng phân cảnh (trước khi vẽ, lệch thì tự nhờ Claude sửa, tối đa hai lần, và chỉ khi người dùng chưa tự nhờ sửa) và trên phim đã vẽ.
-Mười mục, mục nào không đo được thì bỏ khỏi điểm và ghi rõ. Số cú; giây cắt lệch tối đa 2 khung; cỡ cảnh (đo từ hình thật của app, thước khá thô nên trung cảnh và cận cảnh không phân biệt chắc); hướng hình trôi; chữ trên hình; lời đúng câu, lệch tối đa 0,25 giây; câu nào cũng nghe được tiếng. Phim đã vẽ thì thêm ba mục đo trên hình bằng `nguon/cover_cham.py`: máy quay, tông màu, lỗi hoạt ảnh. Bản dựng không có lời mà phim tự thêm câu nói thì bị trừ.
+Mười một mục, mục nào không đo được thì bỏ khỏi điểm và ghi rõ. Số cú; giây cắt lệch tối đa 2 khung; cỡ cảnh (đo từ hình thật của app, thước khá thô nên trung cảnh và cận cảnh không phân biệt chắc); hướng hình trôi; chữ trên hình; lời đúng câu, lệch tối đa 0,25 giây; câu nào cũng nghe được tiếng; người đang nói phải thấy mặt (bị nhân vật khác che, quay lưng hay ra ngoài hình từ ba phần mười câu trở lên là lỗi, nhà và cây che thì chưa tính). Phim đã vẽ thì thêm ba mục đo trên hình bằng `nguon/cover_cham.py`: máy quay, tông màu, lỗi hoạt ảnh. Bản dựng không có lời mà phim tự thêm câu nói thì bị trừ.
 Điểm nói phim giống **bản dựng đã duyệt**. Nó không chấm phim hay hay dở, cũng không chấm độ giống về hình.
 
 ## 6. Giới hạn

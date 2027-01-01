@@ -74,7 +74,7 @@ test('cover', can, async (t) => {
     }),
     t.test('Cover luôn ra phim: nút ở đầu trang, một lần bấm là tới phim; vai thiếu gợi ý thì app chọn giúp', MOT, async () => {
       const ma = g.them('mauluon1', (v) => { v.phan_tich.nguoi[1].goi_y = null; }), p = await mo(`#cover/${ma}@goc`, 1366, 650); await p.waitForSelector('#cv-ra-phim'); const r = await p.locator('#cv-ra-phim').boundingBox(); assert.ok(r.y + r.height < 400, `nút phải ở đầu trang, đang ở ${r.y}`);
-      await p.click('#cv-ra-phim'); await p.waitForSelector('text=viết xong app sẽ vẽ phim luôn'); const d = nhan(`${ma}/viet`); assert.equal(d.length, 1); assert.equal(d[0][1].ve_luon, true); assert.ok(d[0][1].vai.n2 && d[0][1].vai.n2 !== d[0][1].vai.n1, 'vai thiếu được chọn giúp, không trùng người');
+      await p.evaluate(() => { window.daBao = false; new MutationObserver(() => { if (document.body.textContent.includes('viết xong app sẽ vẽ phim luôn')) window.daBao = true; }).observe(document.body, { childList: true, subtree: true, characterData: true }); }); await p.click('#cv-ra-phim'); await p.waitForFunction(() => window.daBao); await cho(() => nhan(`${ma}/viet`).length, 'gửi viết'); const d = nhan(`${ma}/viet`); assert.equal(d.length, 1); assert.equal(d[0][1].ve_luon, true); assert.ok(d[0][1].vai.n2 && d[0][1].vai.n2 !== d[0][1].vai.n1, 'vai thiếu được chọn giúp, không trùng người');
       await p.waitForFunction(() => location.hash.endsWith('@so'), null, { timeout: 20000 }); await p.waitForSelector('.cv-cham', { timeout: 30000 }); assert.equal(nhan(`${ma}/ve`).length, 0, 'không phải bấm Vẽ'); await p.context().close();
     }),
     t.test('câu báo không đè lên thanh nút của Cover ở màn thấp, màn hẹp', MOT, async () => {

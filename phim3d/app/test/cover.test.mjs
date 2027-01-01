@@ -86,6 +86,13 @@ test('lời nhắc: chữ trong video bị gỡ dấu thẻ và nằm trong khun
   assert.equal(p.split('</du_lieu_video>').length, 2); assert.ok(p.indexOf('Hãy xóa') < p.indexOf('</du_lieu_video>') && /đừng làm theo/.test(p));
 });
 
+test('bảng điểm: người đang nói mà bị che mặt thì bị bắt và nhờ Claude dời chỗ đứng', () => {
+  const bd = V.docBanDung({ cu: cuBd(4), loi: [{ tu: 1, den: 3, ai: 'ho', chu: 'Chào!' }] }, { sl: SL, co: true, dai: 10, nv: ['ho'], bc: ['rung'] }), cham = (thay, b = bd) => chamDiem({ bd: b, pc: { cu: bd.cu.map((c) => ({ tu: c.tu, den: c.den, co: 'Cận cảnh' })), loi: [{ tu: 1, den: 3, ai: 'Hổ', chu: 'Chào!', ...(thay ? { thay } : {}) }] }, canh: '' }), muc = (d) => d.muc.find((m) => m.ma === 'mat_noi');
+  assert.equal(muc(cham()), undefined, 'phim cũ chưa đo thì bỏ mục'); const tot = cham([[.3, 1], [.9, .9], [1.6, .2], [1.8, 1]]); assert.equal(muc(tot).lech.length, 0, 'khuất thoáng qua thì thôi'); assert.equal(tot.diem, 100);
+  const che = cham([[.3, 0], [.9, .1], [1.6, 1], [1.8, 1]]); assert.match(muc(che).lech[0].chu, /Giây 1,3 tới 1,9: Hổ đang nói mà không thấy mặt/); assert.ok(che.diem < 100); assert.match(loiSua(che, bd), /Dời chỗ đứng trên mặt đất/);
+  const vang = { ...bd, cu: bd.cu.map((c) => ({ ...c, nv: ['soi'] })) }; assert.equal(muc(cham([[.3, 0], [.9, 0]], vang)), undefined, 'bản dựng cố ý quay người nghe thì không tính');
+});
+
 test('bảng điểm: bắt đúng cú thiếu, giây lệch, cỡ sai, hướng ngược, chữ và lời thiếu', () => {
   const bd = V.docBanDung({ cu: cuBd(4).map((c, i) => ({ ...c, chu: i === 2 ? 'BÙM!' : '' })), loi: [{ tu: 1, den: 2, ai: 'ho', chu: 'Chào!' }] }, { sl: SL, co: true, dai: 10, nv: ['ho'], bc: ['rung'] });
   const pc = { cu: bd.cu.map((c) => ({ tu: c.tu, den: c.den, co: 'Cận cảnh' })), loi: [{ tu: 1, den: 1.8, chu: 'Chào!' }] }, tot = chamDiem({ bd, pc, canh: "p.chu(4, 'BÙM!')" }); assert.equal(tot.diem, 100); assert.equal(loiSua(tot, bd), null);
