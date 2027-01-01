@@ -154,10 +154,10 @@ function veMan() {
   $('#ten-mau').textContent = !phimXong().length && TT.moi_truong?.san ? 'Máy đã sẵn sàng. Lấy một cảnh mẫu để bắt đầu' : TIEU_MAU;
 }
 function toi(i) {
-  const ds = dsMan(), n = ds.length; giua = ((i % n) + n) % n;
+  const ds = dsMan(), n = ds.length, che = !!$('#man-ds .chao'); giua = ((i % n) + n) % n;
   $$('#man-ds .man').forEach((b, k) => {
     let d = (((k - giua) % n) + n) % n; if (d > n / 2) d -= n; const x = Math.min(3, Math.abs(d)), p = ds[k];
-    b.dataset.x = x; b.style.setProperty('--d', Math.max(-3, Math.min(3, d))); b.style.setProperty('--x', x); b.tabIndex = x > 1 ? -1 : 0; if (x > 2) b.setAttribute('aria-hidden', 'true'); else b.removeAttribute('aria-hidden');
+    b.dataset.x = x; b.style.setProperty('--d', Math.max(-3, Math.min(3, d))); b.style.setProperty('--x', x); b.tabIndex = x > 1 || che && !x ? -1 : 0; if (x > 2 || che && !x) b.setAttribute('aria-hidden', 'true'); else b.removeAttribute('aria-hidden');
     b.setAttribute('aria-label', `${x ? 'Đưa ra giữa' : p.mau ? 'Lấy chuyện mẫu' : 'Xem phim'}: ${p.ten}`);
     const vd = $('video', b), nhe = p.v && ['nhap', 'dep'].includes(p.v.chat_luong) && !itDong(); // bản 2K, 4K không tự chạy cho đỡ nặng máy
     if ((x || !nhe) && vd) { vd.removeAttribute('src'); vd.load(); vd.remove(); }
@@ -275,7 +275,8 @@ export function duaVao(x, muc = x.muc) {
 }
 /** Mở xưởng ngay trên trang Làm phim; lưu xong thì món mới vào phim luôn và quay lại tờ đang chọn. */
 const taoRoiDung = (muc, to) => moXuong({ nhom: muc, xong: (m) => { const vao = duaVao(m, muc); doi(); moTheTo(to); if (vao) bao(`${m.ten} đã vào kho và vào phim này`); } });
-const veTo = () => { const t = $('#to .to-than'); if (!t || !toDang) return; const y = t.scrollTop, f = document.activeElement, dau = f && t.contains(f) ? [f.name, f.value] : null; t.replaceChildren(...[THAN[toDang]()].flat(9).filter(Boolean)); t.scrollTop = y; if (dau?.[0]) $$('input,select', t).find((o) => o.name === dau[0] && o.value === dau[1])?.focus({ preventScroll: true }); };
+/** Dựng lại tờ đang mở. Phần phía trên có thể dài thêm (Dàn diễn viên) nên cuộn theo, để thẻ vừa bấm vẫn nằm dưới con trỏ. */
+const veTo = () => { const t = $('#to .to-than'); if (!t || !toDang) return; const y = t.scrollTop, f = document.activeElement, dau = f && t.contains(f) ? [f.name, f.value, f.getBoundingClientRect().top] : null; t.replaceChildren(...[THAN[toDang]()].flat(9).filter(Boolean)); t.scrollTop = y; const o = dau?.[0] && $$('input,select', t).find((x) => x.name === dau[0] && x.value === dau[1]); if (o) { o.focus({ preventScroll: true }); t.scrollTop += o.getBoundingClientRect().top - dau[2]; } };
 
 /* Lời thoại nhiều câu: hiện từng trang để phim vài nghìn câu vẫn gõ mượt; dán cả bài thì mỗi dòng một câu. */
 const MOI_TRANG = 30; let trangCau = 0, danCau = '', hCau = 0;
@@ -284,10 +285,12 @@ export function tachCau(chu, vai) {
   const k = (s) => boDau(s).replace(/\s+/g, ' ').trim(), ten = new Map(vai.map((x) => [k(x.ten), x.ma]));
   return chu.split(/\r?\n/).map((d) => d.trim()).filter(Boolean).map((d) => { const m = /^[-–•*]?\s*([^:：]{1,40})[:：]\s*(.+)$/.exec(d), ai = m && ten.get(k(m[1])); return { ai: ai ?? '', loi: (ai ? m[2] : d).replace(/^["“](.*)["”]$/, '$1').slice(0, 400) }; });
 }
-/** Chèn nhiều câu vào sau câu thứ vt, tới mức của phim. Trả về câu báo. */
-function themCau(ds, vt) {
-  const nhieu = gioiHan(S.dai).thoai, cho = Math.max(0, nhieu - S.thoai.length), them = ds.slice(0, cho); S.thoai.splice(vt, 0, ...them); trangCau = Math.floor((vt + Math.max(0, them.length - 1)) / MOI_TRANG); doi(); veTo();
-  bao(them.length < ds.length ? `Đã thêm ${them.length} câu. Phim dài ${daiPhim(S.dai)} nhận tối đa ${nhieu} câu thoại, còn ${ds.length - them.length} câu chưa vào.` : `Đã thêm ${them.length} câu thoại.`, { xau: them.length < ds.length });
+/** Các dòng có chữ của một bài dán, cùng thứ tự và số lượng với tachCau. */
+const dongCau = (chu) => chu.split(/\r?\n/).map((d) => d.trim()).filter(Boolean);
+/** Chèn các câu trong chu vào sau câu thứ vt, tới mức của phim. Câu chưa vào thì nằm lại ở ô Dán nhiều câu, không mất. */
+function themCau(chu, vai, vt) {
+  const ds = tachCau(chu, vai), nhieu = gioiHan(S.dai).thoai, cho = Math.max(0, nhieu - S.thoai.length), them = ds.slice(0, cho), thua = ds.length - them.length; S.thoai.splice(vt, 0, ...them); danCau = dongCau(chu).slice(them.length).join('\n'); trangCau = Math.floor((vt + Math.max(0, them.length - 1)) / MOI_TRANG); doi(); veTo();
+  bao(thua ? `${them.length ? `Đã thêm ${them.length} câu. ` : ''}Phim dài ${daiPhim(S.dai)} nhận tối đa ${nhieu} câu thoại. Còn ${thua} câu nằm lại ở ô Dán nhiều câu: đặt phim dài hơn rồi bấm Thêm các câu này.` : `Đã thêm ${them.length} câu thoại.`, { xau: thua > 0 });
 }
 function thanhTrang(n) {
   const so = Math.ceil(n / MOI_TRANG); if (so < 2) return null; const sang = (k) => { trangCau = Math.min(so - 1, Math.max(0, k)); veTo(); $('#cau-ds')?.scrollIntoView({ block: 'nearest' }); };
@@ -351,8 +354,8 @@ const THAN = {
     trangCau = Math.min(trangCau, Math.max(0, Math.ceil(S.thoai.length / MOI_TRANG) - 1)); const dau = trangCau * MOI_TRANG;
     const oDan = el('textarea', { class: 'o', id: 'dan-cau', rows: 5, value: danCau, placeholder: 'Mỗi dòng một câu. Ghi tên trước dấu hai chấm để chọn người nói, ví dụ:\nHổ Vằn Lửa: Chào bác!', 'aria-label': 'Dán nhiều câu thoại, mỗi dòng một câu', oninput: (e) => { danCau = e.target.value; } });
     return [...oAmPhim(), el('section', {}, el('h3', {}, 'Lời thoại'), el('p', { class: 'mo nho' }, 'Không ghi thì Claude tự viết lời cho hợp cảnh. Có giọng thu sẵn thì gắn vào câu, miệng nhân vật khớp theo.'),
-      el('div', { id: 'cau-ds' }, S.thoai.slice(dau, dau + MOI_TRANG).map((c, k) => [c, dau + k]).map(([c, i]) => el('div', { class: 'cau' }, oChon([['', 'Claude chọn'], ...co.map((m) => [m, layNV(m).ten])], co.includes(c.ai) ? c.ai : '', (v) => { c.ai = v; luu(); }, { name: `ai-${i}`, 'aria-label': `Ai nói câu ${i + 1}` }), el('input', { class: 'o', name: `noi-${i}`, value: c.loi, maxlength: 4000, placeholder: 'Nói gì?', 'aria-label': `Câu thoại ${i + 1}`, oninput: (e) => { c.loi = e.target.value; goCau(); }, onpaste: (e) => { const t = e.clipboardData?.getData('text') ?? ''; if (!/\n\s*\S/.test(t.trim())) return; e.preventDefault(); const ds = tachCau(t, vai); if (!c.loi.trim() && !c.wav && !c.cu) { S.thoai.splice(i, 1); themCau(ds, i); } else themCau(ds, i + 1); } }), nutHinh('dong', `Bỏ câu thoại ${i + 1}`, () => { S.thoai.splice(i, 1); doi(); veTo(); }), tepGiong(c, i)))), thanhTrang(S.thoai.length), oGiay,
-      el('button', { type: 'button', class: 'nut', onclick: () => { if (S.thoai.length >= gioiHan(S.dai).thoai) return bao(`Tối đa ${gioiHan(S.dai).thoai} câu thoại.`, { xau: true }); S.thoai.push({ ai: co[0] ?? '', loi: '' }); trangCau = Math.floor((S.thoai.length - 1) / MOI_TRANG); doi(); veTo(); $('#cau-ds .cau:last-child input')?.focus(); } }, ic('them'), 'Thêm câu thoại'), el('details', { id: 'dan-nhieu', open: !!danCau }, el('summary', {}, 'Dán nhiều câu một lần'), oDan, nut('Thêm các câu này', () => { const ds = tachCau(oDan.value, vai); if (!ds.length) return oDan.focus(); danCau = ''; themCau(ds, S.thoai.length); })), !co.length && S.thoai.length > 0 && el('p', { class: 'mo nho' }, 'Muốn chọn người nói thì mời nhân vật vào phim trước.')),
+      el('div', { id: 'cau-ds' }, S.thoai.slice(dau, dau + MOI_TRANG).map((c, k) => [c, dau + k]).map(([c, i]) => el('div', { class: 'cau' }, oChon([['', 'Claude chọn'], ...co.map((m) => [m, layNV(m).ten])], co.includes(c.ai) ? c.ai : '', (v) => { c.ai = v; luu(); }, { name: `ai-${i}`, 'aria-label': `Ai nói câu ${i + 1}` }), el('input', { class: 'o', name: `noi-${i}`, value: c.loi, maxlength: 4000, placeholder: 'Nói gì?', 'aria-label': `Câu thoại ${i + 1}`, oninput: (e) => { c.loi = e.target.value; goCau(); }, onpaste: (e) => { const t = e.clipboardData?.getData('text') ?? ''; if (!/\n\s*\S/.test(t.trim())) return; e.preventDefault(); if (!c.loi.trim() && !c.wav && !c.cu) { S.thoai.splice(i, 1); themCau(t, vai, i); } else themCau(t, vai, i + 1); } }), nutHinh('dong', `Bỏ câu thoại ${i + 1}`, () => { S.thoai.splice(i, 1); doi(); veTo(); }), tepGiong(c, i)))), thanhTrang(S.thoai.length), oGiay,
+      el('button', { type: 'button', class: 'nut', onclick: () => { if (S.thoai.length >= gioiHan(S.dai).thoai) return bao(`Tối đa ${gioiHan(S.dai).thoai} câu thoại.`, { xau: true }); S.thoai.push({ ai: co[0] ?? '', loi: '' }); trangCau = Math.floor((S.thoai.length - 1) / MOI_TRANG); doi(); veTo(); $('#cau-ds .cau:last-child input')?.focus(); } }, ic('them'), 'Thêm câu thoại'), el('details', { id: 'dan-nhieu', open: !!danCau }, el('summary', {}, 'Dán nhiều câu một lần'), oDan, nut('Thêm các câu này', () => { if (!dongCau(oDan.value).length) return oDan.focus(); themCau(oDan.value, vai, S.thoai.length); })), !co.length && S.thoai.length > 0 && el('p', { class: 'mo nho' }, 'Muốn chọn người nói thì mời nhân vật vào phim trước.')),
     el('section', {}, congTac('Nhân vật nói thành tiếng', g ? (g.co ? 'Tiếng Việt, miệng khớp theo lời' : g.ly_do) : 'Đang xem máy có giọng đọc không', S.giong && g?.co !== false, (v) => { S.giong = v; doi(); }, { disabled: g?.co === false }),
       congTac('Tiếng động tự động', 'Tiếng máy, phanh, va chạm khớp với hình', S.tu_dong, (v) => { S.tu_dong = v; doi(); }), congTac('Phụ đề', 'Hiện lời thoại ở cuối hình', S.phu_de, (v) => { S.phu_de = v; doi(); }))];
   },

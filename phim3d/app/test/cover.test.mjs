@@ -397,3 +397,21 @@ test('hàng đợi: viết kịch bản không chặn việc khác; bấm Hủy 
   const c = new Cover({ hang: srv.hang, am: srv.am, thuMuc: path.join(GOC, 'cover3'), nhip: 1e6 }); let xong; const lau = c.xep('a', 'viet', () => new Promise((r) => { xong = r; })); let da = false; await c.xep('b', 've', async () => { da = true; }); assert.ok(da && c.dangCo('a', 'viet')); let hai = false; const v2 = c.xep('c', 'viet', async () => { hai = true; }); await new Promise((r) => setTimeout(r, 20)); assert.equal(hai, false, 'mỗi lúc một việc viết'); xong(); await lau; await v2; assert.ok(hai);
   const p = { yeu_cau_app: 'sửa đi', da_sua: [1] }; mkdirSync(srv.hang.d('20260101000000abcdef'), { recursive: true }); writeFileSync(srv.hang.d('20260101000000abcdef', 'dan_y.json'), JSON.stringify({ chuong: [{ ma: 1, dai: 5 }, { ma: 2, dai: 5 }] })); c.suaChuong({ id: '20260101000000abcdef', yeu_cau: undefined }, p, { cu: [], loi: [] }, { cu: [], loi: [] }); assert.equal(p.thoi_sua, true); await c.tat();
 });
+
+test('máy dưới 16 GB: việc nặng của Cover chờ vẽ phim xong và nói đang chờ gì; dừng được lúc chờ; việc vẽ không giữ khóa nên không chờ nhau mãi', async () => {
+  const { KHOA } = await import('../khoa_nang.mjs'), gb = KHOA.gb, c = new Cover({ hang: srv.hang, am: srv.am, thuMuc: path.join(GOC, 'cover_nang'), nhip: 1e6 }), ma = 'cv_nang0001', chay = []; c.ds.set(ma, { ma, ten: 'Múa lân', nguon: 'video', trang_thai: 'xong', kb: { trang_thai: 'chua' }, bo: [] }); c.pyThat = async (tep) => { chay.push(tep); return 1; }; KHOA.gb = 8;
+  let tha; const giu = () => { const r = KHOA.giu('vẽ phim “Hổ”', () => new Promise((q) => { tha = q; }), { loai: 've' }); return r; }, doi = async (f) => { for (let i = 0; i < 400 && !f(); i++) await new Promise((r) => setTimeout(r, 10)); assert.ok(f()); };
+  try {
+    let phim = giu(); await doi(() => tha); const a = c.xep(ma, 'dong_tac', (th) => c.py('x.py', [], th)); await doi(() => c.dangCo(ma)?.cho_may); assert.match(c.dangCo(ma).cho_may, /Đang chờ vẽ phim “Hổ” xong/); assert.deepEqual(chay, []); tha(); await phim; assert.equal(await a, 1); assert.deepEqual(chay, ['x.py']);
+    tha = null; phim = giu(); await doi(() => tha); const b = c.xep(ma, 'dong_tac', (th) => c.py('y.py', [], th)); await doi(() => c.dangCo(ma)?.cho_may); await c.dungHet(ma); await assert.rejects(b, /Đã dừng/); assert.deepEqual(chay, ['x.py']); tha(); await phim;
+    const v = await c.xep(ma, 've', async (th) => { await c.py('doc.py', [], th); return KHOA.giu('vẽ phim', async () => 'đã vẽ', { loai: 've' }); }); assert.equal(v, 'đã vẽ', 'vẽ phim gọi từ trong việc ve phải lấy được khóa');
+    KHOA.gb = 32; tha = null; c.pyThat = () => new Promise((q) => { tha = q; }); const d = c.xep(ma, 'dong_tac', (th) => c.py('z.py', [], th)); await doi(() => tha); let chung = false; await KHOA.giu('vẽ phim', async () => { chung = true; }); assert.ok(chung, 'máy nhiều bộ nhớ thì chạy cùng lúc'); tha(1); await d;
+  } finally { KHOA.gb = gb; await c.tat(); }
+});
+
+test('xóa video Cover nặng: xóa dần, thông tin đi sau cùng nên tắt giữa chừng vẫn xóa lại được', async () => {
+  const goc = path.join(GOC, 'cover_xoa'), c = new Cover({ hang: srv.hang, am: srv.am, thuMuc: goc, nhip: 1e6 }), ma = 'cv_xoa00001', d = c.d(ma), F = (await import('node:fs')).default, { syncBuiltinESMExports: dongBo } = await import('node:module'), that = F.promises.rm, thu = [];
+  mkdirSync(d, { recursive: true }); for (const f of ['goc', 'sach.mp4', 'thong_tin.json']) writeFileSync(path.join(d, f), 'x'); c.ds.set(ma, { ma, ten: 'A' });
+  F.promises.rm = async (f, ...t) => { thu.push([path.basename(f), existsSync(path.join(d, 'thong_tin.json'))]); return that(f, ...t); }; dongBo(); try { await c.xoa(ma); } finally { F.promises.rm = that; dongBo(); }
+  assert.deepEqual(thu.map(([f]) => f).sort(), ['goc', ma, 'sach.mp4'].sort()); assert.ok(thu.every(([, co]) => co), 'mọi tệp khác đi trước thong_tin.json'); assert.ok(!existsSync(d)); await c.tat();
+});

@@ -2,7 +2,7 @@
 // Mỗi video một thư mục cover/<mã>/. Video người dùng nạp là dữ liệu lạ: chỉ ffmpeg đọc, khóa định dạng và khóa mạng; mọi bước sau dùng bản mp4 app tự ghi lại.
 import { createHash, randomBytes } from 'node:crypto';
 import { copyFileSync, createReadStream, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
-import { open } from 'node:fs/promises';
+import { open, readdir } from 'node:fs/promises';
 import path from 'node:path';
 import { chay, doiTen } from './tien_trinh.mjs';
 import { docHelp, docSuKien, giaiThichLoi, khongCoModel, thamSoGoiY, thamSoXemAnh, timClaude } from './claude.mjs';
@@ -16,7 +16,8 @@ import { BoCongCu } from './cover_tai.mjs';
 import { DAI_NHAT, DAI_PHIM, DOC_DUOC, KHONG_CHU_LON, TIENG, VAO, chepBanDung, chiaDoan, chu, docBanDung, docCheDo, docPhanTich, doiTenGoi, giuEdit, boChuLap, botTrenCao, tiengPhim, giuSoCau, gopLoi, layJson, loiKe, nhacPhanTich, nhacTom, nhacViet, raKichBan, so3, tongMau, vaoKhung, vaoKichBan } from './cover_viet.mjs';
 import { beCuDai, chiaKhuc, chiaPhan, khucViet, lapDanYCover } from './cover_dai.mjs';
 import { dienDuoc, doanVai, dongTacPhan, ganCapGiua, ganGocMay, vaiLuc, vaiTungCu } from './cover_dien.mjs';
-import { chepTep } from './khong_dung.mjs';
+import { chepTep, xoaDan } from './khong_dung.mjs';
+import { KHOA as KHOA_NANG, cauCho } from './khoa_nang.mjs';
 import { chepMotChuong, docDy, maChuong } from './phim_dai.mjs';
 import { chamDiem, choTrang, docCham, loiSua, loiSuaHinh } from './cover_diem.mjs';
 
@@ -109,7 +110,13 @@ export class Cover {
     const r = await chay(lenh, ts, { env: envDung(), cwd: this.goc, tinHieu, hanGiay: 3600, ...tc }).xong; if (tinHieu?.aborted) throw DA_DUNG();
     if (/no space left/i.test(r.duoi.join(' '))) throw Object.assign(new Error('đầy ổ'), { code: 'ENOSPC' }); return r;
   }
+  /** Tách tiếng, nghe lời, bắt động tác, đo phim đều ăn vài GB bộ nhớ: máy dưới 16 GB thì xếp hàng chung với vẽ phim, xưởng, mô hình 3D.
+   *  Khóa chỉ giữ quanh từng lần chạy Python, không quanh cả việc: việc 've' còn gọi sang hàng đợi vẽ phim, giữ khóa lúc đó thì hai bên chờ nhau mãi. */
   async py(tep, ts, tinHieu, bao) {
+    const v = [this.viec, this.viecNhe, ...this.dangCho ?? []].find((k) => k && k.tinHieu === tinHieu), ten = `${{ mo: 'mổ video', dong_tac: 'bắt chuyển động trong video', ve: 'đọc lời cho phim cover', do: 'chấm phim cover' }[v?.loai] ?? 'việc ở mục Cover'}${v && this.ds.get(v.ma)?.ten ? ` “${this.ds.get(v.ma).ten}”` : ''}`;
+    try { return await KHOA_NANG.giu(ten, () => { if (v) v.cho_may = undefined; return this.pyThat(tep, ts, tinHieu, bao); }, { loai: 'cover', tinHieu, khiCho: (t) => { if (v) v.cho_may = cauCho(t); } }); } catch (e) { throw tinHieu?.aborted ? DA_DUNG() : e; } finally { if (v) v.cho_may = undefined; }
+  }
+  async pyThat(tep, ts, tinHieu, bao) {
     let kq = null; const r = await this.chayTt(pythonMoiTruong(), [path.join(APP, tep), ...ts.map(String)], tinHieu, { dong: (d) => { if (!d.startsWith('@@COVER ')) return; try { const e = JSON.parse(d.slice(8)); if (e.xong) kq = e.xong; bao?.(e); } catch { /* dòng lạ */ } } });
     if (r.ma !== 0) { console.error(`${tep} ${ts[0]}:`, r.loi ?? r.duoi.slice(-6).join(' | ')); if (/No module named '(numpy|scipy|PIL)/.test(r.duoi.join(' '))) throw new SaiYeuCau('Bộ dựng hình cài chưa xong. Mở mục Cài đặt, bấm Cài phần còn thiếu, xong rồi bấm Thử lại.'); throw new Error(r.loi ?? r.duoi.at(-1) ?? tep); } return kq;
   }
@@ -124,7 +131,7 @@ export class Cover {
     const x = this.lay(ma), v = this.dangCo(ma, 'mo'), sl = this.doc(x, 'so_lieu.json'), pt = this.doc(x, 'phan_tich.json'), lo = this.doc(x, 'loi.json'), bd = this.doc(x, 'ban_dung.json'), f = this.phimCua(x), chu_ = { tieng: x.co_tieng === false ? 'Video không có tiếng' : x.bo?.includes('tieng') ? 'Không tách, nghe thẳng tiếng của video' : 'Đã tách giọng và nhạc', loi: x.co_tieng === false ? 'Video không có tiếng' : x.bo?.includes('loi') ? 'Chưa tải công cụ nghe lời, bạn tự gõ lời được' : `Chép được ${lo?.cau.length ?? 0} câu`, doc: x.rong ? `Hình ${x.rong} × ${x.cao}` : '', cat: sl ? `Tìm thấy ${sl.cu.length} cú máy` : '', claude: pt ? `Thấy ${pt.vai.length} vai, ${pt.noi.length} nơi` : '' };
     const cac_buoc = BUOC.map(([b, ten]) => { const xong = this.buocXong(x, b), dang = v && (v === this.viec || v.cho) && v.buoc === b; return { ma: b, ten, trang_thai: dang ? 'dang' : xong ? (x.bo?.includes(b) || (['tieng', 'loi'].includes(b) && x.co_tieng === false) ? 'bo' : 'xong') : x.trang_thai === 'loi' && x.buoc_loi === b ? 'loi' : 'cho', phan: dang ? v.phan : null, chu: xong && !dang ? chu_[b] : dang && v.cho ? v.cho : '' }; });
     const cuPt = new Map((pt?.cu ?? []).map((c) => [c.goc, c])), nhip = sl?.nhip?.tin >= .45 ? sl.nhip : null, wav = (t) => x.cua_toi === true && existsSync(this.d(ma, t));
-    return { ...this.tom(x), cac_buoc, doan: x.doan ?? null, co_giong: wav('giong.wav') || wav('tieng.wav'), co_nhac: wav('nhac.wav'), chua_nghe: x.nguon === 'video' && !!x.bo?.includes('loi'), chua_tach: x.nguon === 'video' && !!x.bo?.includes('tieng'), dong_tac: x.dong_tac ?? null, dong_tac_dang: !!this.dangCo(ma, 'dong_tac'), loi_viec: x.loi_viec ?? null, dang_ve: !!this.dangCo(ma, 've'), tieng_phim: this.tiengNen(x, pt),
+    return { ...this.tom(x), cac_buoc, doan: x.doan ?? null, co_giong: wav('giong.wav') || wav('tieng.wav'), co_nhac: wav('nhac.wav'), chua_nghe: x.nguon === 'video' && !!x.bo?.includes('loi'), chua_tach: x.nguon === 'video' && !!x.bo?.includes('tieng'), dong_tac: x.dong_tac ?? null, dong_tac_dang: !!this.dangCo(ma, 'dong_tac'), loi_viec: x.loi_viec ?? null, dang_ve: !!this.dangCo(ma, 've'), cho_may: this.dangCo(ma)?.cho_may ?? null, tieng_phim: this.tiengNen(x, pt),
       hinh: sl && { rong: x.rong ?? 16, cao: x.cao ?? 9, fps: 24, dai: sl.dai, cu: sl.cu.map((c) => { const p = cuPt.get(c.so); return { tu: c.tu, den: c.den, anh: x.nguon === 'video' ? [`cu_${hai(c.so)}.jpg`, `cu_${hai(c.so)}_a.jpg`, `cu_${hai(c.so)}_c.jpg`] : [], co_canh: p?.co ?? null, may: { kieu: MAY_TRANG[c.ten_may] ?? c.ten_may, dx: c.may?.ngang ?? 0, dy: c.may?.doc ?? 0, zoom: c.may?.phong ?? 0, xoay: 0 }, chuyen: c.vao === 'dau' ? 'cat' : c.vao, mau: c.mau?.mau ?? [], chu: p?.chu ? [{ tu: c.tu, den: c.den, noi_dung: p.chu, vi_tri: null, kieu: null }] : [], so_nguoi: p ? p.vai.length : null, ta: p?.ke ?? null }; }) },
       tieng: x.co_tieng === false || (!sl && !lo) ? null : { ngon_ngu: x.tieng ?? null, loi: (lo?.cau ?? []).map((l) => ({ tu: l.tu, den: l.den, chu: l.chu, nguoi: l.nguoi ?? null, tin: 1 })), nhac: nhip && sl.dai ? [{ tu: 0, den: sl.dai, bpm: nhip.nhip, nhip: nhip.phach }] : [], tieng_dong: [], da_bo: lo?.bo ?? [], am_luong: (sl?.to ?? []).map((d) => +(10 ** (d / 20)).toFixed(4)), tep: { giong: wav('giong.wav') ? 'giong.wav' : null, nhac: wav('nhac.wav') ? 'nhac.wav' : null, khac: null } },
       phan_tich: pt && { tom_tat: pt.tom_tat, the_loai: pt.the_loai, khong_khi: pt.khong_khi, kich_ban: pt.kich_ban, cach_dung: pt.cach_dung, nguoi: pt.vai.map((n) => { const c = pt.cu.filter((k) => k.vai.includes(n.ma)); return { ma: n.ma, ten: n.ten, ta: n.ta, so_cu: c.length, giay: +c.reduce((a, k) => a + (sl?.cu[k.goc - 1] ? sl.cu[k.goc - 1].den - sl.cu[k.goc - 1].tu : 0), 0).toFixed(1), goi_y: n.goi_y, ly_do: n.ly_do || n.ta }; }), noi: pt.noi.map((n) => ({ ma: n.ma, ten: n.ten, ta: n.ta, so_cu: pt.cu.filter((k) => k.noi === n.ma).length, goi_y: n.goi_y, ly_do: n.ly_do || n.ta })) },
@@ -277,7 +284,8 @@ export class Cover {
     if (x.doan?.tu === tu && x.doan?.den === den) return; x.doan = { tu, den }; this.boTep(x, 'phan_tich.json', 'ban_dung.json'); x.kb = { trang_thai: 'chua' }; x.chon = undefined; this.moXe(x);
   }
   doiTen(ma, d) { const x = this.lay(ma), t = chu(d?.ten, 120); if (!t) throw new SaiYeuCau('Tên không được để trống.'); x.ten = t; this.luu(x); }
-  async xoa(ma) { const x = this.lay(ma); await this.dungHet(ma); this.ds.delete(x.ma); rmSync(this.d(ma), { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }); }
+  /** Video mẫu có thể nặng 2 GB nên xóa dần. thong_tin.json đi sau cùng: app tắt giữa chừng thì mục vẫn còn trong danh sách để xóa lại, không thành rác vô danh. */
+  async xoa(ma) { const x = this.lay(ma), d = this.d(ma); await this.dungHet(ma); this.ds.delete(x.ma); for (const f of await readdir(d).catch(() => [])) if (f !== 'thong_tin.json') await xoaDan(path.join(d, f)); await xoaDan(d); }
   /** d.viec = 'viet': chỉ dừng việc viết kịch bản, việc khác của video này (bắt chuyển động) vẫn chạy. */
   async huy(ma, d) { const x = this.lay(ma); if (d?.viec === 'viet') return this.dungHet(ma, 'viet'); await this.dungHet(ma); if (['cho', 'mo'].includes(x.trang_thai)) { x.trang_thai = 'huy'; this.luu(x); } }
 

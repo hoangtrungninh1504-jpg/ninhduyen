@@ -5,6 +5,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 
 const GOC = mkdtempSync(path.join(tmpdir(), 'ntv chọn kho ')); Object.assign(process.env, { NTV_DU_AN: path.join(GOC, 'd'), NTV_TU_TAO: path.join(GOC, 't'), NTV_KHO_AM: path.join(GOC, 'a'), NTV_KHO_TN: path.join(GOC, 'k'), NTV_COVER: path.join(GOC, 'c'), NTV_MOI_TRUONG: path.join(GOC, 'm') });
 let pw; try { pw = createRequire(import.meta.url)('playwright'); } catch { /* không có */ }
@@ -138,4 +139,44 @@ test('đồ vật có sẵn: lời kể nhắc thì mời thêm, một ô tìm c
   await p.fill('#loi-ke', 'Hổ mang bánh kem tới'); await p.click('#da-chon .goi button:has-text("Bánh sinh nhật")'); assert.deepEqual((await baMon(p))[3], ['dv_banhkm']); assert.deepEqual(await the(p), ['Bánh sinh nhật']);
   await p.click('[data-chon=dv]'); assert.equal(await p.locator('#to input[type=search]').count(), 1); await p.fill('#to input[type=search]', 'cà phê'); await p.waitForSelector('#to .chon:visible:has-text("Ông Cà Phê Sáng")'); await p.fill('#to input[type=search]', 'rương'); await p.click('#to .chon:visible'); await p.click('#to .to-chan .nut'); assert.deepEqual((await baMon(p))[3], ['dv_banhkm', 'dv_ruongk']); assert.equal(await p.textContent('[data-chon=dv] .dem'), '2');
   assert.deepEqual(await p.evaluate(async () => { const { duaVao, S } = await import('/js/lam_phim.js'), { monNgan } = await import('/js/trang_thai.js'); const r = monNgan('do_vat').slice(0, 12).map((x) => duaVao(x)); return [S.tn.length, r.includes(false)]; }), [8, true]); assert.deepEqual(p.loi, []);
+});
+
+test('ô tìm: khớp từ đầu tiếng, gõ có dấu thì so có dấu; gõ không dấu hay gõ dở vẫn ra; mọi ô tìm cùng một cách', bo, async () => {
+  const p = await trang(await moApp(CONG + 65)); await p.click('[data-chon=dv]'); const tim = async (q) => { await p.fill('#to [name=tim-do]', q); return p.$$eval('#to .chon:not([hidden]) b', (o) => o.map((x) => x.textContent)); };
+  const a = await tim('ấm trà'); assert.ok(a.includes('Ấm trà')); for (const x of ['Lều cắm trại', 'Cọc tiêu giao thông', 'Cây nấm đỏ']) assert.ok(!a.includes(x), `“ấm trà” không được ra ${x}`); assert.ok(!(await tim('lều')).includes('Chuối Lêu Nghêu')); assert.ok((await tim('leu')).includes('Lều cắm trại')); assert.ok((await tim('bánh si')).includes('Bánh sinh nhật')); assert.ok((await tim('BÁNH')).includes('Bánh sinh nhật')); assert.ok((await tim('(')).length > 50, 'chỉ gõ dấu câu thì coi như chưa gõ');
+  const k = await p.evaluate(async () => { const t = await import('/js/trang_thai.js'), f = (q) => t.timMon(t.monNgan('do_vat'), q).map((x) => x.ten); return [f('ấm trà'), f('am tra'), f('lều')]; }); assert.ok(k[0].includes('Ấm trà') && !k[0].includes('Lều cắm trại') && k[1].includes('Ấm trà') && !k[1].includes('Lều cắm trại') && k[2].includes('Lều cắm trại')); assert.deepEqual(p.loi, []);
+});
+
+test('dán 40 câu thoại vào phim 15 giây: câu chưa vào nằm lại ở ô dán, đặt phim dài hơn thì thêm nốt được, không mất câu nào', bo, async () => {
+  const p = await trang(await moApp(CONG + 70)), thoai = () => p.evaluate(async () => (await import('/js/lam_phim.js')).S.thoai.map((c) => c.loi)), bai = Array.from({ length: 40 }, (_, i) => `Câu số ${i + 1}`);
+  await p.click('[data-chon=am]'); await p.click('#dan-nhieu summary'); await p.fill('#dan-cau', bai.join('\n\n')); await p.click('#dan-nhieu .nut'); const a = await thoai(), con = (await p.inputValue('#dan-cau')).split('\n'); assert.ok(a.length > 0 && a.length < 40); assert.deepEqual([...a, ...con], bai); assert.match(await p.textContent('#bao'), new RegExp(`Còn ${con.length} câu nằm lại`)); assert.ok(await p.$eval('#dan-nhieu', (o) => o.open));
+  await p.click('#dan-nhieu .nut'); assert.deepEqual([...await thoai(), ...(await p.inputValue('#dan-cau')).split('\n')], bai, 'bấm lại lúc đã đầy cũng không mất'); await p.evaluate(async () => { (await import('/js/lam_phim.js')).S.dai = 120; }); await p.click('#dan-nhieu .nut'); assert.deepEqual(await thoai(), bai); assert.equal(await p.inputValue('#dan-cau'), ''); assert.deepEqual(p.loi, []);
+});
+
+test('ngăn Nhân vật: chọn liền mấy người, thẻ vừa bấm vẫn nằm nguyên dưới con trỏ', bo, async () => {
+  const p = await trang(await moApp(CONG + 75)); await p.click('[data-chon=nv]'); await p.evaluate(() => { document.querySelector('#to .to-than').scrollTop = 900; }); await p.waitForTimeout(600);
+  for (let i = 0; i < 4; i++) { const o = await p.evaluate((k) => { const t = document.querySelector('#to .to-than').getBoundingClientRect(), d = [...document.querySelectorAll('#to .chon')].filter((c) => { const r = c.getBoundingClientRect(); return r.top > t.top + 60 && r.bottom < t.bottom - 20 && !c.querySelector('input').checked; })[k % 3], r = d.getBoundingClientRect(); return { ma: d.querySelector('input').value, x: r.left + r.width / 2, y: r.top + r.height / 2 }; }, i); await p.mouse.click(o.x, o.y); await p.waitForTimeout(120); assert.equal(await p.evaluate(([x, y]) => document.elementFromPoint(x, y)?.closest('.chon')?.querySelector('input').value, [o.x, o.y]), o.ma, `lần ${i + 1}`); }
+  assert.equal((await baMon(p))[0].length, 4); assert.deepEqual(p.loi, []);
+});
+
+test('khung hướng dẫn: nhân vật trang trí không đè chữ, Tab không đi vào cảnh mẫu bị che; thanh kéo nào cũng có tên', bo, async () => {
+  san = false; const u = await moApp(CONG + 80);
+  for (const [w, h] of [[1366, 650], [1920, 950], [936, 1068]]) {
+    const p = await trang(u, w, h); await p.waitForSelector('.chao'); await p.evaluate(async () => { const m = await import('/js/lam_phim.js'), { monNgan } = await import('/js/trang_thai.js'); for (const ma of ['bac_buyt', 'ban_bin', 'dv_ca_phe']) m.duaVao(monNgan('nhan_vat').find((x) => x.ma === ma)); m.capNhat('kho'); }); await p.waitForTimeout(700);
+    const k = await p.evaluate(() => { const c = [...document.querySelectorAll('.chao h2,.chao li,.chao .nut,.chao a')].map((e) => { const g = document.createRange(); g.selectNodeContents(e); return g.getBoundingClientRect(); }), n = [...document.querySelectorAll('#dien-vien img')].filter((e) => e.offsetParent !== null).map((e) => e.getBoundingClientRect()); return { de: n.some((a) => c.some((b) => a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top)), tab: [...document.querySelectorAll('#man-ds .man')].find((e) => e.dataset.x === '0').tabIndex }; });
+    assert.equal(k.de, false, `${w}x${h}: nhân vật đè lên chữ`); assert.equal(k.tab, -1); await p.context().close();
+  }
+  san = true; const { readFileSync, readdirSync } = await import('node:fs'), W = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'web', 'js'); for (const f of readdirSync(W)) for (const m of readFileSync(path.join(W, f), 'utf8').matchAll(/type: 'range'(.{0,260})/g)) assert.match(m[1], /'aria-label'/, `${f}: thanh kéo chưa có tên`);
+});
+
+test('câu báo không đè lên nút ở đáy màn; sang trang khác thì câu đã đọc được cất, câu có Hoàn tác và câu vừa hiện thì còn', bo, async () => {
+  const u = await moApp(CONG + 90), p = await td.newPage({ viewport: { width: 936, height: 700 } }); await p.goto(new URL('/#thu-vien', u).href); await p.waitForSelector('#noi-dung h1');
+  const bao = (chu, o = {}) => p.evaluate(async ([c, x]) => { const m = await import('/js/chung.js'); m.bao(c, x.nut ? { nut: x.nut, lam() {} } : {}); }, [chu, o]), cho = (t) => p.waitForTimeout(t), sang = (t) => p.evaluate((h) => { location.hash = h; }, t);
+  const nam = () => p.evaluate(() => { const b = document.querySelector('#bao'), o = b.getBoundingClientRect(); return b.hidden ? 'ẩn' : o.top > innerHeight / 2 ? 'đáy' : 'trên'; });
+  await bao('Đã lưu'); await cho(500); assert.equal(await nam(), 'đáy', 'đáy trống thì vẫn ở đáy');
+  await cho(700); await sang('#cai-dat'); await cho(300); assert.equal(await nam(), 'ẩn', 'câu đã đọc không theo sang trang khác');
+  await bao('Đã xóa', { nut: 'Hoàn tác' }); await cho(1200); await sang('#thu-vien'); await cho(300); assert.notEqual(await nam(), 'ẩn', 'câu có Hoàn tác phải còn để bấm');
+  await bao('Vừa xong'); await sang('#cai-dat'); await cho(300); assert.notEqual(await nam(), 'ẩn', 'câu vừa hiện cùng lúc chuyển trang phải còn');
+  await sang('#thu-vien'); await cho(300); await p.evaluate(() => { const n = document.createElement('button'); n.textContent = 'Xem kịch bản'; n.style.cssText = 'position:fixed;left:50%;bottom:72px;height:44px;transform:translateX(-50%)'; document.querySelector('#noi-dung').append(n); });
+  await bao('Đã chép lời kể'); await cho(500); assert.ok(await p.evaluate(() => { const a = document.querySelector('#bao').getBoundingClientRect(), n = [...document.querySelectorAll('#noi-dung button')].at(-1).getBoundingClientRect(); return !document.querySelector('#bao').hidden && a.top > 60 && a.bottom <= n.top; }), 'đáy có nút thì nhích lên trên nút'); await p.click('text=Xem kịch bản', { timeout: 2000 });
 });

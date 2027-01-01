@@ -115,7 +115,7 @@ export function taoServer({ hang = new HangDoi(), xuong = new Xuong(), am = new 
         }
         if (url === '/api/thu-vien') return json({ ...await thuVien.tongQuan(), phien_ban: hang.phienThuVien(), viec: hang.danhSach((v) => v.trang_thai === 'xong') });
         if (url === '/api/ho-tro') { const t = await tepHoTro({ hang, xuong, moiTruong: mt, cai: caiVao }); return gui(200, 'text/plain', t.than, { 'content-disposition': `attachment; filename="${t.ten}"` }); }
-        if (url === '/api/trang-thai') { if (!mt) kiem(); const nhe = /[?&]nhe=1\b/.test(req.url); return json({ viec: hang.danhSach(nhe ? (v) => v.trang_thai !== 'xong' : undefined), thu_vien: hang.phienThuVien(), trong_gb: trongGB(hang.goc), nhap_net: hang.nhapNet(), dang_ghep: Object.fromEntries(hang.tienGhep ?? []), dang_xoa: hang.tienXoa ?? null, cho_nang: KHOA.dsCho(), dang_chep: Object.fromEntries([...hang.dangChep ?? []].map(([k, x]) => [k, x.phan])), moi_truong: mt, dang_kiem: !!mtDang || dangThu > 0, cai: caiVao, giong }); }
+        if (url === '/api/trang-thai') { if (!mt) kiem(); const nhe = /[?&]nhe=1\b/.test(req.url); return json({ viec: hang.danhSach(nhe ? (v) => v.trang_thai !== 'xong' : undefined), thu_vien: hang.phienThuVien(), trong_gb: trongGB(hang.goc), nhap_net: hang.nhapNet(), dang_ghep: Object.fromEntries(hang.tienGhep ?? []), dang_xoa: hang.tienXoa ?? null, cho_nang: KHOA.dsCho(), dang_chep: Object.fromEntries([...hang.dangChep ?? []].filter(([, x]) => !['ve', 'tra'].includes(x.khoa)).map(([k, x]) => [k, x.phan])), moi_truong: mt, dang_kiem: !!mtDang || dangThu > 0, cai: caiVao, giong }); }
         if ((m = /^\/api\/viec\/([a-z0-9]{6,40})\/(kich-ban|phim|tai|bia|tai-bia|phan-canh|dan-y|srt)$/.exec(url))) {
           if (m[2] === 'phan-canh') return json(hang.phanCanh(m[1]));
           const v = hang.lay(m[1]);
@@ -187,7 +187,7 @@ export function taoServer({ hang = new HangDoi(), xuong = new Xuong(), am = new 
       }
       if ((m = /^\/api\/tu-tao\/((?:nv|bc)_[a-z0-9]{6})\/xoa$/.exec(url))) { xuong.lay(m[1]); await kho.xoa({ ma: [m[1]] }); return json(null); }
       if ((m = /^\/api\/kho-tn\/(xoa|khoi-phuc|xoa-han)$/.exec(url))) { await { xoa: () => kho.xoa(d), 'khoi-phuc': () => kho.khoiPhuc(d), 'xoa-han': () => kho.xoaHan(d) }[m[1]](); return json(null); }
-      if (url === '/api/kho-tn/xuat') return json(kho.xuat(d), 201);
+      if (url === '/api/kho-tn/xuat') return json(await kho.xuat(d), 201);
       if ((m = /^\/api\/kho-tn\/([a-z]{2,8}(?:_[a-z0-9]{6})?)\/sua$/.exec(url))) { await kho.sua(m[1], d); return json(null); }
       if (url === '/api/kiem-tra') { dangThu++; thuLai().catch(() => {}).then(kiem).finally(() => { dangThu--; }); return json(null, 202); }
       if (url === '/api/kieu-ve') {
@@ -206,10 +206,10 @@ export function taoServer({ hang = new HangDoi(), xuong = new Xuong(), am = new 
       }
       if ((m = /^\/api\/viec\/([a-z0-9]{6,40})\/(huy|lam-lai|doi-ten|xoa|sua|ban-dep|ve|bia|hoan-thien)$/.exec(url))) {
         const [, id, lam] = m;
-        if (lam === 've') hang.ve(id);
+        if (lam === 've') await hang.ve(id);
         if (lam === 'bia') await hang.datBia(id, d.giay);
         if (lam === 'hoan-thien') await hang.hoanThienLai(id, d);
-        if (lam === 'huy') hang.huy(id);
+        if (lam === 'huy') await hang.huy(id);
         if (lam === 'lam-lai') hang.lamLai(id);
         if (lam === 'doi-ten') hang.doiTen(id, d.ten);
         if (lam === 'xoa') await hang.xoa(id);
@@ -316,5 +316,5 @@ if (chayThang(import.meta.url)) {
   for (let i = 0; daDua && i < 50 && dem.lan < lanCu; i++) await new Promise((r) => setTimeout(r, 200));
   srv.tro.dangMo = false;
   // Dọn khung cũ và thùng rác sau cùng, để không tranh ổ đĩa với lúc app vừa hiện ra.
-  setTimeout(async () => { try { if (dangTat) return; await donKhungHuy(hang); await srv.thuVien.donRac(); kho.donRac(); } catch (e) { console.error('Dọn lúc mở app lỗi:', e); } }, Number(process.env.NTV_CHO_DON) || 15000).unref();
+  setTimeout(async () => { try { if (dangTat) return; await donKhungHuy(hang); await srv.thuVien.donRac(); await kho.donRac(); } catch (e) { console.error('Dọn lúc mở app lỗi:', e); } }, Number(process.env.NTV_CHO_DON) || 15000).unref();
 }

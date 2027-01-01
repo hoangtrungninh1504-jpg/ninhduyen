@@ -62,7 +62,7 @@ test('xem thử, đổi tên, bỏ rồi lấy lại, mở lại app, chia sẻ 
   assert.equal(kho('b').ds.get(ma).mau, 'ong_noi'); await sai(k.xoa({ ma: ['ds_vay'] }), /Không tìm thấy/);
   // bỏ món đúng lúc đang vẽ: hình vẽ xong không dựng lại thư mục của nó
   let tha; const cham = kho('c', { veDongTac: async (x) => { await new Promise((r) => { tha = r; }); return veGia(x); } }), [m2] = (await cham.nhap(luong(tepMau()), { ten: 'a.dongtac.json' })).mon, dang = cham.sua(m2, { nhan_vat: 'be_na' }); while (!tha) await new Promise((r) => setTimeout(r, 5)); await cham.xoa({ ma: [m2] }); tha(); await dang; assert.ok(!existsSync(cham.d(m2)));
-  const n = kho('d'); rmSync(k.d(ma, 'anh.png')); const g = k.goi(/goi\/(\w+)\.ntv/.exec(k.xuat({ ma: [ma] }).tep)[1]), r = await n.nhap(Readable.from([readFileSync(g.tep)]), { ten: 'x.ntv' }); assert.equal(n.ds.get(r.mon[0]).ten, 'Chào kiểu Tí'); assert.equal(n.ds.get(r.mon[0]).dai, 2);
+  const n = kho('d'); rmSync(k.d(ma, 'anh.png')); const g = k.goi(/goi\/(\w+)\.ntv/.exec((await k.xuat({ ma: [ma] })).tep)[1]), r = await n.nhap(Readable.from([readFileSync(g.tep)]), { ten: 'x.ntv' }); assert.equal(n.ds.get(r.mon[0]).ten, 'Chào kiểu Tí'); assert.equal(n.ds.get(r.mon[0]).dai, 2);
 });
 
 test('đưa vào phim: lời nhắc gọi đúng động tác, tệp đi theo phim, tên động tác có sẵn không bắt nhầm từ thường', async () => {

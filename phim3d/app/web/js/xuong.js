@@ -47,7 +47,7 @@ export function moXuong(x) {
     if (t.kieu === 'bat') return congTac(t.ten, t.ta, v, dat);
     if (t.kieu === 'chon') return truong(t.ten, oChon(t.chon.map((c) => [c.ma, c.ten]), v, dat));
     if (t.kieu === 'mau') return el('label', { class: 'truong xg-mau' }, el('input', { type: 'color', value: v, oninput: (e) => dat(e.target.value) }), el('span', {}, t.ten));
-    if (t.kieu === 'so') return el('label', { class: 'truong' }, el('span', { class: 'pc-dong' }, t.ten, chu), keo(el('input', { type: 'range', min: t.min, max: t.max, step: t.buoc ?? 'any', value: v, 'aria-valuetext': chuThang(t, v), oninput: (e) => { keo(e.target); chu.textContent = chuThang(t, e.target.value); e.target.setAttribute('aria-valuetext', chu.textContent); dat(+e.target.value); } })), t.ta && !(t.thang && /^(Phần trăm|0 là)/.test(t.ta)) && el('small', { class: 'mo nho' }, t.ta));
+    if (t.kieu === 'so') return el('label', { class: 'truong' }, el('span', { class: 'pc-dong' }, t.ten, chu), keo(el('input', { type: 'range', 'aria-label': t.ten, min: t.min, max: t.max, step: t.buoc ?? 'any', value: v, 'aria-valuetext': chuThang(t, v), oninput: (e) => { keo(e.target); chu.textContent = chuThang(t, e.target.value); e.target.setAttribute('aria-valuetext', chu.textContent); dat(+e.target.value); } })), t.ta && !(t.thang && /^(Phần trăm|0 là)/.test(t.ta)) && el('small', { class: 'mo nho' }, t.ta));
     return truong(t.ten, el('input', { class: 'o', type: 'text', maxlength: t.dai ?? 20, value: v, oninput: (e) => dat(e.target.value) }));
   };
   function veBang() {

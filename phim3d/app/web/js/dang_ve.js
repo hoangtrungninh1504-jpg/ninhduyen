@@ -207,7 +207,8 @@ function xepXem(hinh, tiLe_, w, h) {
 }
 function gaXem(x) {
   const kh = $('#ve-hinh'); if (!kh) return; const cu = $('.xem-nay', kh); if (x && cu?.dataset.luc === String(x.luc)) return; cu?.remove(); kh.setAttribute('aria-label', x ? `Bản nháp thứ ${x.lan}, Claude còn đang chỉnh` : 'Khung hình của phim'); if (!x) return;
-  kh.append(el('div', { class: 'xem-nay', 'data-luc': x.luc }, xepXem(x.hinh, x.ti_le, kh.clientWidth, kh.clientHeight - 40), el('p', {}, `Bản nháp thứ ${x.lan}, Claude còn đang chỉnh`)));
+  const p = el('p', { title: 'Claude còn đang chỉnh' }, kh.clientWidth < 330 ? `Bản nháp thứ ${x.lan}` : `Bản nháp thứ ${x.lan}, Claude còn đang chỉnh`), o = el('div', { class: 'xem-nay', 'data-luc': x.luc }, p); kh.append(o); // khung hẹp của phim dọc: câu ngắn để vừa một dòng, chừa chỗ cho hình
+  p.before(xepXem(x.hinh, x.ti_le, kh.clientWidth, kh.clientHeight - p.offsetHeight));
 }
 
 /* Khung đang vẽ, máy chủ đổi ảnh mỗi 1,5 giây. Giữ lại một khung cho mỗi cú để dải cú máy có hình thật dù chưa có bảng phân cảnh. */
