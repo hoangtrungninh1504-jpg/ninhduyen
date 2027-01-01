@@ -127,6 +127,11 @@ p.chu(0, '100.000₫ → vui')
 try: p.chu(0, '❤ 🎉')
 except ValueError as e: assert '❤' in str(e)
 else: raise AssertionError('phải báo ký tự lạ')
+# chữ Nhật, Trung, Hàn, Nga mượn phông của máy: có phông thì phải ra nét thật, mỗi chữ một khác; máy không có phông thì báo như ký tự lạ
+for loi in ('影が…ない!?', '快跑啊', '도망쳐!', 'БЕГИ!'):
+    if None in [H._phong(c) for c in loi]: print('máy này không có phông cho', loi); continue
+    kho = {}; o, rong = H.xep_chu(loi, kho); assert len(kho['anh']) == len(set(loi)) and rong > 1 and all((x > 140).sum() > 8 for x in kho['anh']), loi; assert len({x.tobytes() for x in kho['anh']}) == len(set(loi)), loi
+assert H._phong('ก') is None and H._phong('ع') is None
 
 # phụ đề và chữ nảy không chồng lên nhau: chữ ở trên thì phụ đề xuống dưới, chữ ở đáy thì phụ đề lên trên
 import phan_canh

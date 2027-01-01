@@ -90,7 +90,7 @@ class DienVien(NhanVat):
         if ten.endswith('.dongtac.json'):      # động tác bắt từ video
             import dong_tac_ngoai as N
             if s.X.kieu != 'hai_chan' or 'tay_T' not in s.X.chi: raise ValueError(f'{s.ten} không có hai tay hai chân nên không theo được động tác của người')
-            d = N.doc(_tim_tep(ten)); [canh_bao(f'{ten}: {c}') for c in d['ghi_chu']]; return N.kenh(d, s.X)
+            d = N.doc(_tim_tep(ten)); ra = N.kenh(d, s.X); [canh_bao(f'{ten}: {c}') for c in d['ghi_chu']]; return ra
         kho = s.p.__dict__.setdefault('_dt_kho', {}); k = (s.ma, ten)
         if k not in kho:
             import nhay_mua, dong_tac
@@ -222,7 +222,7 @@ class DienVien(NhanVat):
             K['lung'] = K['lung']+np.stack([0*f, 0*f, bi*.45*np.sin(f+.9)*w_], 1); K['dau'] = K['dau']-np.stack([0*f, 0*f, bi*.35*np.sin(f+.9)*w_], 1)
             for j, i in enumerate(ds): k_ = '@'+X.ten[i]; K[k_] = K.get(k_, np.zeros((n, 3)))+np.stack([0*f, 0*f, bi*np.sin(f-.85*(j+1))*w_], 1)
         he = float(((s.t.r.get('he_so') or {}) if s.ghep else {}).get('dau', 1)); K['dau'] = K['dau']*he; K['giu_dau'] = K['giu_dau']*he      # mặt nằm trên thân (ly, sách...) thì đầu chỉ quay một phần
-        for _, t, lo_ in s.cam_do: c_ = s._co_do(T, lo_)[:, None]; K['ngon_'+t] = K['ngon_'+t]*(1-c_)+A((.8, 1., 1., 1., 1., 0.))*c_; K.update({k: v*(1-c_) for k, v in K.items() if k[:6] == '@ngon_' and f'_{t}_' in k})      # nắm lấy đồ đang cầm
+        for _, t, lo_ in s.cam_do: K['ngon_'+t] = K['ngon_'+t]*(1-s._co_do(T, lo_)[:, None])+A((.8, 1., 1., 1., 1., 0.))*s._co_do(T, lo_)[:, None]; K.update({k: v*(1-s._co_do(T, lo_)[:, None]) for k, v in K.items() if k[:6] == '@ngon_' and f'_{t}_' in k})      # nắm lấy đồ đang cầm
         # bàn chân: bước đi và động tác cùng nằm trong một hệ, rồi giữ yên chỗ chạm đất
         buoc_ = {k: tuple(x[dm:] for x in v) for k, v in dd.giai().items()}; dat = {}; s.kiem = bao = {}; bay = K['bay'][:, 0]*L
         for c in X.chi.values():
