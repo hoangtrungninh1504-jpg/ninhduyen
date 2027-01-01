@@ -46,6 +46,14 @@ test('thêm tệp, từ chối tệp sai bằng lời dễ hiểu, báo trùng, 
   assert.deepEqual(readdirSync(k.goc).filter((f) => f.startsWith('tam_')), []);
 });
 
+test('ngón tay, nét mặt, cú máy, quãng nửa người đi theo tệp; phần thêm sai khuôn thì chỉ bỏ phần đó', () => {
+  const ngon = { T: Array(4).fill([.1, .2, .3, .4, .5, 1]), P: [null, ...Array(3).fill([1, 1, 1, 1, 1, .9])] }, net_mat = { nut: ['cuoi', 'nham_mat'], gia_tri: [[.5, 0], null, [1, .2], [0, 0]] }, them = { ngon, net_mat, bat_dau: 3.5, cu: [{ tu: 3.5, den: 3.6 }], nua_tren: [{ tu: 3.5, den: 3.55 }] };
+  const { d } = D.docDongTac(tepMau(4, them)); for (const k of Object.keys(them)) assert.deepEqual(d[k], them[k], k);
+  const x = D.docDongTac(tepMau(4, { ngon: { T: 'x', la: [] }, net_mat: { nut: ['<b>'], gia_tri: [] }, cu: 5 })).d; assert.ok(x && !x.ngon && !x.net_mat && !x.cu);
+  // Trường nào bộ đọc Python dùng thì bộ lọc phải giữ: thêm trường mới vào định dạng mà quên ở đây là trượt.
+  const doc = new Set([...readFileSync(path.join(APP, '..', 'nguon', 'dong_tac_ngoai.py'), 'utf8').matchAll(/\b(?:tep|j)(?:\.get\('(\w+)'|\['(\w+)'\])/g)].map((m) => m[1] ?? m[2])), loc = readFileSync(path.join(APP, 'dong_tac_kho.mjs'), 'utf8'); assert.ok(doc.size > 10); for (const k of doc) assert.ok(new RegExp(`j\\.${k}\\b`).test(loc), `bộ lọc chưa biết trường ${k}`);
+});
+
 test('xem thử, đổi tên, bỏ rồi lấy lại, mở lại app, chia sẻ sang máy khác', async () => {
   const goi = [], k = kho('b', { veDongTac: async (x) => { goi.push(x.nguoi); return veGia(x); } }), [ma] = (await k.nhap(luong(tepMau()), { ten: 'a.dongtac.json' })).mon;
   await Promise.all([k.sua(ma, { nhan_vat: 'be_na' }), k.sua(ma, { nhan_vat: 'be_na' })]); assert.deepEqual(goi, ['be_na']); await k.sua(ma, { nhan_vat: 'ong_noi' }); assert.equal(k.ds.get(ma).mau, 'ong_noi'); assert.match(k.tomTat().mon.find((x) => x.ma === ma).anh, /^\/anh-tn\/dt_/);
