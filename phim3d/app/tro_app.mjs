@@ -69,7 +69,7 @@ export class TroApp {
 
   dangLam() { return !!this.hang.dang || [...this.hang.ds.values()].some((v) => v.trang_thai === 'cho'); }
   /** Còn việc thì máy chủ ẩn không được tự tắt. */
-  ban() { return this.dangLam() || this.hang.dangGhep?.size > 0 || this.caiVao.chay || this.cn.chay || this.banCu.dang || !!this.dangChon || !!this.xuong.hinh || Object.keys(this.xuong.dang).length > 0 || Object.keys(this.am?.dang ?? {}).length > 0 || !!this.kho?.dangLam.size; }
+  ban() { return this.dangLam() || this.hang.dangGhep?.size > 0 || this.caiVao.chay || this.cn.chay || this.banCu.dang || !!this.dangChon || !!this.xuong.hinh || Object.keys(this.xuong.dang).length > 0 || Object.keys(this.am?.dang ?? {}).length > 0 || !!this.kho?.dangLam.size || !!this.srv?.card?.dang; }
 
   /** Việc sẽ bị cắt ngang nếu tắt ngay; null khi tắt được luôn. */
   lyDoGiu() {

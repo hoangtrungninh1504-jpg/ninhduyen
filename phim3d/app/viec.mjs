@@ -475,7 +475,7 @@ export class HangDoi {
     try {
       const r = await veNhanh({
         thuMucCanh: c.thuMuc, tepRa: tam, rong, cao, tong, tieng: c.tieng, ffmpeg: timFfmpeg(), tinHieu: dung.signal,
-        baoMay: (m) => { v.card = m.phanMem ? 'bộ xử lý (chưa dùng được card đồ họa)' : m.mayVe; },
+        baoMay: (m) => { v.card = m.phanMem ? 'bộ xử lý' : m.mayVe; },
         baoAnh: (than) => { if (lan.t === may) this.anhNay = { id: v.cha ?? v.id, than }; },
         baoKhung: (n) => {
           if (lan.huy) return;
@@ -487,9 +487,10 @@ export class HangDoi {
         },
       });
       if (r.soDo.matHieuUng) v.nhac_ve = `Card đồ họa không vẽ được phần hiệu ứng nên phim này không có khói lửa, chữ nổi. Cập nhật trình điều khiển card rồi bấm Làm lại. Lý do: ${r.soDo.matHieuUng}`;
+      if (r.baoCard) v.nhac_ve = [v.nhac_ve, r.baoCard].filter(Boolean).join(' '); // phải bớt chi tiết hay đổi sang bộ xử lý thì nói rõ
       Object.assign(v, { giay_lam: Math.round((Date.now() - t0) / 1000), phan_mem: r.phanMem,
         // số đo từng chặng, để biết chậm ở đâu khi người dùng gửi viec.json
-        do_ve: { dung_canh_s: +(tDung / 1000).toFixed(1), canh_co_san: c.coSan, ve_s: +r.giayVe.toFixed(1), ms_moi_khung: r.soDo.msMoiKhung, cho_card_ms: r.soDo.choCard, doc_ms: r.soDo.docMs, js_ms: r.soDo.cpuMoiKhung, tam_giac: r.soDo.tamGiacTB, tam_giac_bong: r.soDo.tamGiacBongTB, lenh_ve: r.soDo.lenhVe, nap_ms: r.soDo.nap_ms, che_do_nhe: r.soDo.nhe, msaa: r.soDo.msaa, bo_nho_mb: r.soDo.boNhoMB, ma_hoa: r.maHoa, trinh_duyet: r.trinhDuyet } });
+        do_ve: { dung_canh_s: +(tDung / 1000).toFixed(1), canh_co_san: c.coSan, ve_s: +r.giayVe.toFixed(1), ms_moi_khung: r.soDo.msMoiKhung, cho_card_ms: r.soDo.choCard, doc_ms: r.soDo.docMs, js_ms: r.soDo.cpuMoiKhung, tam_giac: r.soDo.tamGiacTB, tam_giac_bong: r.soDo.tamGiacBongTB, lenh_ve: r.soDo.lenhVe, nap_ms: r.soDo.nap_ms, che_do_nhe: r.soDo.nhe, muc_ve: r.muc || undefined, msaa: r.soDo.msaa, bo_nho_mb: r.soDo.boNhoMB, ma_hoa: r.maHoa, trinh_duyet: r.trinhDuyet } });
     } finally { lan.t = null; this.anhNay = null; }
     v.con_lai = undefined; v.buoc = 'Đang ghép video';
     rmSync(this.d(v.id, 'phim'), { recursive: true, force: true }); rmSync(this.d(v.id, 'khung.txt'), { force: true });

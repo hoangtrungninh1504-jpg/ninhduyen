@@ -57,13 +57,13 @@ export const coNhanh = () => kieuVe() === 'nhanh' && thieuNhanh() === null;
 /** Card mà máy vẽ nhanh dùng. Thử lần lượt như veNhanh: trình duyệt đầu hỏng thì tới cái thứ hai.
  *  Nhớ lại theo tệp trình duyệt; { lai: true } để thử lại. */
 export async function mayNhanh({ lai = false } = {}) {
-  const ds = dsTrinhDuyet().slice(0, 2); if (!ds.length) return null;
-  const dau = ds.map((f) => { try { return `${f}|${statSync(f).mtimeMs}`; } catch { return f; } }).join('|');
+  const C = await import('./card.mjs'), cach = await C.cachVe(), ds = C.xepTrinhDuyet(dsTrinhDuyet(), cach).slice(0, 2); if (!ds.length) return null;
+  const dau = (cach ? `${cach.chon.ma}:${cach.chon.kieu ?? ''}:${cach.mat ? 'mat' : ''}|` : '') + ds.map((f) => { try { return `${f}|${statSync(f).mtimeMs}`; } catch { return f; } }).join('|');
   if (!lai) try { const c = JSON.parse(readFileSync(TEP_MAY_NHANH, 'utf8')); if (c.dau === dau) return c; } catch { /* chưa thử */ }
   let loi = null;
   for (const tep of ds) {
-    let r; try { r = await thuTrinhDuyet({ trinhDuyet: tep }); } catch (e) { loi ??= { trinh_duyet: tenTrinhDuyet(tep), loi: e.message }; continue; }
-    const c = { dau, trinh_duyet: tenTrinhDuyet(tep), may: r.mayVe, phan_mem: r.phanMem };
+    let r; try { r = await thuTrinhDuyet({ trinhDuyet: tep, cach }); } catch (e) { loi ??= { trinh_duyet: tenTrinhDuyet(tep), loi: e.message }; continue; }
+    const c = { dau, trinh_duyet: tenTrinhDuyet(tep), may: r.mayVe, phan_mem: r.phanMem, ...(cach?.cpu ? { chon_cpu: true } : {}) };
     mkdirSync(MOI_TRUONG, { recursive: true }); writeFileSync(TEP_MAY_NHANH, JSON.stringify(c));
     return c;
   }
@@ -148,7 +148,7 @@ export async function kiemTra() {
   const node = process.versions.node, may = mayVe(), kieu = kieuVe(), thieuGi = thieuNhanh(), nhanh = thieuGi ? null : await mayNhanh();
   const duocNhanh = !!nhanh && !nhanh.loi, cu = may === 'EEVEE' ? 'Blender EEVEE trên card đồ họa' : may === 'CYCLES' ? 'Blender Cycles trên bộ xử lý (CPU)' : 'Blender';
   const chuVe = kieu === 'ky' ? `Đang vẽ chi tiết: ${cu}. Rất chậm, phim 15 giây có thể mất hàng chục phút tới vài giờ.`
-    : duocNhanh ? `Đang dùng máy vẽ nhanh qua ${nhanh.trinh_duyet}. ${nhanh.phan_mem ? 'Trình duyệt chưa dùng được card đồ họa nên đang vẽ bằng bộ xử lý, sẽ chậm hơn nhiều. Cập nhật trình điều khiển card rồi bấm Kiểm tra lại.' : `Card đồ họa: ${nhanh.may}.`}`
+    : duocNhanh ? `Đang dùng máy vẽ nhanh qua ${nhanh.trinh_duyet}. ${nhanh.chon_cpu ? 'Đang vẽ bằng bộ xử lý như bạn chọn ở mục Card đồ họa.' : nhanh.phan_mem ? 'Trình duyệt chưa dùng được card đồ họa nên đang vẽ bằng bộ xử lý, sẽ chậm hơn nhiều. Cập nhật trình điều khiển card rồi bấm Kiểm tra lại.' : `Card đồ họa: ${nhanh.may}.`}`
       : `Máy vẽ nhanh chưa chạy được: ${nhanh?.loi ?? `${thieuGi}.`} App sẽ dùng ${cu}, chậm hơn nhiều.`;
   const muc = [
     { ma: 'node', ten: 'Node.js', tot: Number(node.split('.')[0]) >= 18, chu: `Bản ${node}.` },
