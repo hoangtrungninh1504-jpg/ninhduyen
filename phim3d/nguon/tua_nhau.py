@@ -1,0 +1,654 @@
+"""Nhiều con tựa nhau: dựa vai, gối đầu, nằm gác lên nhau; con nhỏ đứng, đi trên mình con lớn đang nằm.
+
+Chỗ chạm tính trên chính lưới da của từng con: bày dáng thả lỏng, rồi thả rơi (hoặc đẩy ngang) tới khi da chạm da, chạm đất.
+Vì vậy vóc dáng nào cũng khít mà không xuyên. Phần này chỉ cần numpy; nối vào phim ở dien_vien.py.
+    Mau(nv)                 da, xương của một diễn viên
+    xep(ds, kieu)           -> Cum: dáng từng con trong hệ của cụm (gốc là con đầu tiên, +X trái, -Y trước, +Z lên)
+"""
+import math
+import numpy as np
+from xuong import A, LEN, TRAI, TRUOC, T_, cnx, muot, nhan, quanh
+
+O = .012                                                                      # ô lưới dò chạm (mét)
+KIEU = {'dua_vai': 'ngồi sát cạnh nhau, người ngả vào nhau', 'goi_dau': 'nằm, đầu gối lên bụng con trước', 'gac_len': 'nằm sấp gác ngực lên mình con trước'}
+TEN_KHAC = {'dua vai': 'dua_vai', 'tua vai': 'dua_vai', 'ngoi dua': 'dua_vai', 'goi dau': 'goi_dau', 'goi dau len bung': 'goi_dau', 'goi bung': 'goi_dau', 'gac len': 'gac_len', 'nam gac': 'gac_len', 'nam gac len nhau': 'gac_len', 'chong len': 'gac_len'}
+DUOI = ('hong', 'lung', 'nguc', 'co', 'dau')
+
+
+def _dinh_mat(o):
+    me = o.data; v = np.empty(len(me.vertices)*3); me.vertices.foreach_get('co', v); me.calc_loop_triangles(); t = np.empty(len(me.loop_triangles)*3, 'i'); me.loop_triangles.foreach_get('vertices', t)
+    M = np.array(o.matrix_world); return v.reshape(-1, 3)@M[:3, :3].T+M[:3, 3], t.reshape(-1, 3)
+
+
+class Mau:
+    """Da của một diễn viên: điểm rải đều trên mặt lưới, mỗi điểm tối đa 4 xương. Mét, hệ lúc dựng, đã nhân cỡ co."""
+    def __init__(s, nv, buoc=.011):
+        X = s.X = nv.X; s.co = nv.co; r = nv.t.r; s.ten = nv.ten; s.loai = r.get('goc_loai') or ''; Ps, Js, Ws = [], [], []; rng = np.random.default_rng(7)
+        mau = [(o, {k: np.asarray(w, float) for k, w in W.items() if k in X.ten}) for o, W in nv.t.da]+[(o, k) for o, k in nv.t.cung if getattr(o, 'type', '') == 'MESH' and k in X.ten and not o.name.split('.')[0].split('_')[-2:-1] == ['vat']]
+        for o, W in mau:
+            if not len(o.data.polygons): continue
+            v, t = nv.t_goc(o) if hasattr(nv, 't_goc') else _dinh_mat(o)
+            if isinstance(W, str): J = np.tile([X.so(W), 0, 0, 0], (len(v), 1)); w = np.tile([1., 0, 0, 0], (len(v), 1))
+            else:
+                ten = list(W); B = np.stack([W[k] for k in ten], 1); i = np.argsort(-B, 1)[:, :4]; w = np.take_along_axis(B, i, 1); J = A([X.so(k) for k in ten])[i]
+                if w.shape[1] < 4: z = 4-w.shape[1]; w = np.pad(w, ((0, 0), (0, z))); J = np.pad(J, ((0, 0), (0, z)))
+                w = w/np.maximum(w.sum(1, keepdims=True), 1e-9)
+            a, b, c = (v[t[:, k]] for k in range(3)); S = np.linalg.norm(np.cross(b-a, c-a), axis=1)/2*s.co**2; n = np.maximum(1, np.ceil(S/buoc**2)).astype(int); i = np.repeat(np.arange(len(t)), n); u = rng.random((len(i), 2)); g = u.sum(1) > 1; u[g] = 1-u[g]; bc = np.c_[1-u.sum(1), u]
+            Ps += [v, np.einsum('nk,nkj->nj', bc, v[t[i]])]; Js += [J, J[t[i, bc.argmax(1)]]]; Ws += [w, w[t[i, bc.argmax(1)]]]
+        s.P0, s.J, s.W = np.concatenate(Ps), np.concatenate(Js), np.concatenate(Ws); s.nang = s.J[np.arange(len(s.J)), s.W.argmax(1)]; s.h1 = np.c_[s.P0, np.ones(len(s.P0))]
+        s.thua = np.zeros(len(s.P0), bool); s.thua[rng.permutation(len(s.P0))[:len(s.P0)//7]] = True; s.khop = {k: A(tuple(v), float) for k, v in nv.t.r['khop'].items()}; s.vay = 'nguoi' if 'vay_0_1' in X.ten else 'thu' if 'phu_vay_0' in X.ten else None
+        s.con = {i: [j for j in range(X.n) if s._thuoc(j, i)] for i in range(X.n)}; s.bon = X.kieu == 'bon_chan'; s.bet = s.bon and s.loai in ('ech', 'bo_sat')
+        s.chi = [c for c in X.chi.values()]; s.cua_chi = {c.ten: np.isin(s.nang, s.con[c.tren]) for c in s.chi}; s.la_chi = np.any([m for m in s.cua_chi.values()] or [np.zeros(len(s.P0), bool)], 0)
+        s.duoi_ = np.isin(s.nang, [i for i, t in enumerate(X.ten) if t.startswith(('duoi', 'tai', 'phu', 'toc', 'vay', 'canh'))]); s.than = ~s.la_chi & ~s.duoi_; s.dau = np.isin(s.nang, s.con[X.vai_tro['dau']]) & ~s.duoi_; q = s.P0[s.than]*s.co; s.cao = float(np.ptp(s.P0[~s.duoi_][:, 2]))*s.co; s.dai = float(np.ptp(q[:, 1] if s.bon else q[:, 2])); s.rong = float(np.ptp(q[:, 0]))
+
+    def _thuoc(s, j, i):
+        while j >= 0:
+            if j == i: return True
+            j = s.X.cha[j]
+        return False
+
+
+class Dat:
+    """Một con đã bày dáng: R riêng từng khớp (so với khớp cha), R0 quay cả con, p0 chỗ của hông (mét, hệ cụm)."""
+    def __init__(s, m, goc, R0):
+        s.m, s.R0 = m, np.asarray(R0, float); s.r = np.broadcast_to(np.eye(3), (m.X.n, 3, 3)).copy(); s.p0 = np.zeros(3); s.phong = None; s.nang_j = np.zeros(m.X.n)
+        for k, g in goc.items():
+            if k in m.X.ten: s.r[m.X.so(k)] = cnx(A(g, float))
+        s.tinh()
+
+    def tinh(s):
+        X = s.m.X; G = np.empty((X.n, 3, 3)); P = np.empty((X.n, 3))
+        for i in range(X.n):
+            c = X.cha[i]
+            if c < 0: G[i] = s.R0@s.r[i]; P[i] = s.p0
+            else: G[i] = G[c]@s.r[i]; P[i] = P[c]+G[c]@(X.D[i]-X.D[c])*s.m.co
+        s.G, s.P = G, P; return s
+
+    def mac_vay(s, nen):
+        """Váy nằm theo đùi như trong phim, nan nào chạm đất, chạm con khác thì vén lên."""
+        m, X = s.m, s.m.X
+        if not m.vay: return
+        h = X.so('hong')
+        if m.vay == 'nguoi': import nguoi; M = nguoi.xoay_vay(m.khop, s.G[h][None], {k: (s.P[X.so(k)]/m.co)[None] for k in X.ten if k[:5] in ('hang_', 'goi_T', 'goi_P', 'co_ch')}, set(X.ten))
+        else: import vay_thu; M = vay_thu.xoay(m.khop, s.G[h][None], {k: (s.P[X.so(k)]/m.co)[None] for k in ('hang_T', 'hang_P', 'goi_T', 'goi_P')})
+        for k in sorted(M, key=lambda k: X.so(k)): i = X.so(k); c = X.cha[i]; s.r[i] = (s.G[c].T if c >= 0 else s.R0.T)@M[k][0]; s.tinh()
+        for k in sorted(M, key=lambda k: X.so(k)):
+            j = X.so(k); g = np.isin(m.nang, m.con[j]) | ((m.J == j) & (m.W > .3)).any(1)
+            if g.sum() < 10: continue
+            v = s.da(loc=g).mean(0)-s.P[j]; v[2] = 0; tr = np.cross(v/max(np.linalg.norm(v), 1e-6), LEN)
+            for _ in range(12):
+                if nen.ho(s.da(loc=g)).min() > -.004: break
+                _quay_khop(s, j, tr/max(np.linalg.norm(tr), 1e-6), math.radians(6))
+
+    def da(s, phong=0., loc=None):
+        """Điểm da trong hệ cụm. phong: bụng phồng thêm bao nhiêu phần."""
+        m = s.m; X = m.X; M = np.empty((X.n, 3, 4)); M[..., :3] = s.G*m.co; M[..., 3] = s.P-np.einsum('nij,nj->ni', s.G, X.D)*m.co
+        if phong: 
+            for i in bung(X): c = M[i, :, :3]@((X.D[i]+X.C[i])/2)+M[i, :, 3]; M[i, :, :3] *= 1+phong; M[i, :, 3] = (1+phong)*M[i, :, 3]-phong*c
+        g = slice(None) if loc is None else loc; h = m.h1[g]; J, W = m.J[g], m.W[g]; ra = np.zeros((len(h), 3))
+        for k in range(4): ra += W[:, k:k+1]*np.einsum('nij,nj->ni', M[J[:, k]], h)
+        return ra
+
+
+def bung(X): return X.vai_tro['lung'] or [X.vai_tro['hong']]
+
+
+class Nen:
+    """Mặt trên của những thứ đã đặt (đất ở z = 0), nhìn theo một hướng. huong: cột 2 là hướng 'lên' của phép dò."""
+    def __init__(s, P, H=np.eye(3), san=0., o=O):
+        Q = P@H if len(P) else np.zeros((0, 3)); s.H, s.o, s.san = H, o, san; s.ban = {}
+        if len(Q): s.lo = Q[:, :2].min(0)-3*o; n = np.ceil((Q[:, :2].max(0)-s.lo)/o).astype(int)+3; s.z = np.full(n, san); i = ((Q[:, :2]-s.lo)/o).astype(int); np.maximum.at(s.z, (i[:, 0], i[:, 1]), Q[:, 2]); s._lap()
+        else: s.lo, s.z = np.zeros(2), np.full((1, 1), san)
+
+    def _lap(s):      # ô trống lọt giữa các điểm da thì lấy theo bốn ô bên cạnh
+        z = s.z; q = np.pad(z, 1, constant_values=s.san); k = np.sort(np.stack([q[:-2, 1:-1], q[2:, 1:-1], q[1:-1, :-2], q[1:-1, 2:]]), 0)[1]; s.z = np.where(z <= s.san, np.maximum(z, k), z)
+
+    def cao(s, xy):
+        i = np.floor((xy-s.lo)/s.o).astype(int); g = (i >= 0).all(1) & (i < s.z.shape).all(1); ra = np.full(len(xy), s.san); ra[g] = s.z[i[g, 0], i[g, 1]]; return ra
+
+    def ho(s, P):
+        """Khoảng hở theo hướng dò của từng điểm (âm là lún)."""
+        Q = P@s.H; return Q[:, 2]-s.cao(Q[:, :2])
+
+
+def _roi(d, nen, loc):
+    """Thả rơi thẳng xuống tới khi phần loc chạm nền."""
+    P = d.da(loc=loc); h = float(nen.ho(P).min()); d.p0 = d.p0-A((0, 0, h)); d.tinh(); return d
+
+
+def _quay_khop(d, j, truc, g):
+    """Quay khớp j quanh trục (hệ cụm) g radian."""
+    c = d.m.X.cha[j]; Gc = d.G[c] if c >= 0 else d.R0; d.r[j] = Gc.T@quanh(A(truc, float), g)@Gc@d.r[j]; d.tinh()
+
+
+def _tha_chi(d, nen, c, xuong=75., len_=100.):
+    """Chân tay buông theo trọng lực quanh khớp gốc tới khi chạm; đang lún thì nhấc lên."""
+    m = d.m; loc = m.cua_chi[c.ten]
+    for j, ha, nh in ((c.tren, xuong, len_), (c.duoi, 50., 80.)):
+        g = loc if j == c.tren else np.isin(m.nang, m.con[c.duoi])
+        if g.sum() < 20: continue
+        huong = d.da(loc=g).mean(0)-d.P[j]; huong[2] = 0; l = np.linalg.norm(huong)
+        if l < .02*m.cao: continue
+        tr = np.cross(huong/l, LEN); tr /= np.linalg.norm(tr); r0 = d.r[j].copy()      # quay dương quanh tr là nhấc lên
+
+        def ho(a): d.r[j] = r0; d.tinh(); _quay_khop(d, j, tr, a); return float(nen.ho(d.da(loc=g)).min())
+        h = ho(0.)
+        if abs(h) < .004: continue
+        if j == c.duoi and h > 0: h = ho(0.); continue
+        cu, buoc = 0., math.radians(4)*(1 if h < 0 else -1); dich = math.radians(nh if h < 0 else ha)
+        tot = (0., h)
+        while abs(cu) < dich:
+            moi = cu+buoc; k = ho(moi)
+            if (k >= 0) != (h >= 0):
+                a, b = (cu, moi) if h < 0 else (moi, cu)      # a lún, b hở
+                for _ in range(7):
+                    q = (a+b)/2
+                    if ho(q) < 0: a = q
+                    else: b = q
+                tot = (b, 0.); break
+            if h < 0 and k > tot[1] or h > 0 and k < tot[1]: tot = (moi, k)
+            cu = moi
+        ho(tot[0])
+
+
+def _duoi_thang(d, huong):
+    """Đuôi duỗi theo một hướng ngang, để không kẹt dưới mình."""
+    X = d.m.X; ds = [X.so(k) for k in X.ten if k.startswith('duoi_')]
+    if not ds: return
+    from xuong import huong_toi
+    for i in ds: v = d.G[i]@(X.C[i]-X.D[i]); M = huong_toi(v, A(huong, float)+A((0, 0, .12))); c = X.cha[i]; d.r[i] = d.G[c].T@(M@d.G[i]); d.tinh()
+
+
+def _tha_het(d, nen):
+    """Chân tay và đuôi buông xuống cho chạm, không lún; váy vén theo."""
+    m = d.m; X = m.X
+    for c in m.chi: _tha_chi(d, nen, c)
+    for k in sorted(k for k in X.ten if k.startswith(('duoi_', 'phu_', 'toc')) and not k.startswith('phu_vay')):
+        j = X.so(k); g = np.isin(m.nang, m.con[j])
+        if g.sum() < 10: continue
+        v = d.da(loc=g).mean(0)-d.P[j]; v[2] = 0; l = np.linalg.norm(v); tr = np.cross(v/l, LEN) if l > 1e-3 else TRAI
+        for _ in range(20):
+            if nen.ho(d.da(loc=g)).min() > -.003: break
+            _quay_khop(d, j, tr/np.linalg.norm(tr), math.radians(5 if k[:3] == 'duo' else 8))
+    for t in 'TP':      # tai rủ đè vào đất thì vểnh lên
+        if f'tai_{t}' in X.ten:
+            j = X.so(f'tai_{t}'); g = np.isin(m.nang, m.con[j]); v = d.da(loc=g).mean(0)-d.P[j] if g.any() else TRAI; v = v*(1, 1, 0); tr = np.cross(v/max(np.linalg.norm(v), 1e-6), LEN)
+            if not g.any() or nen.ho(d.da(loc=g)).min() > -.004: continue
+            r0 = d.r[j].copy(); tot = (-9., 0., None)
+            for tr_ in (tr/max(np.linalg.norm(tr), 1e-6), d.G[X.vai_tro['dau']][:, 1], d.G[X.vai_tro['dau']][:, 0]):
+                for a in np.radians((12, 24, 36, 50, 65, 80, 100, 120, -12, -24, -36, -50, -65, -80, -100, -120)):
+                    d.r[j] = r0; d.tinh(); _quay_khop(d, j, tr_, a); h = min(float(nen.ho(d.da(loc=g)).min()), 0)-.01*abs(a)
+                    if h > tot[0]: tot = (h, a, tr_)
+            d.r[j] = r0; d.tinh(); _quay_khop(d, j, tot[2], tot[1])
+    j = (X.vai_tro['co'] or [X.vai_tro['dau']])[0]; g = np.isin(m.nang, m.con[j]); v = (d.da(loc=g).mean(0)-d.P[j])*(1, 1, 0); tr = np.cross(v/max(np.linalg.norm(v), 1e-6), LEN)
+    for _ in range(12):      # tai kẹp dưới đầu thì nghếch đầu lên một chút
+        if nen.ho(d.da(loc=g)).min() > -.008: break
+        _quay_khop(d, j, tr/max(np.linalg.norm(tr), 1e-6), math.radians(2.5))
+    d.mac_vay(nen); h = float(nen.ho(d.da(loc=~m.duoi_)).min())
+    if h < -.004: d.p0 = d.p0-A((0, 0, h)); d.tinh()      # gốc đùi, vai còn lún thì nhấc cả con lên
+
+
+def _nga_dau(d, nen, toi=40., tr=None, xuong=True):
+    """Đầu ngả quanh cổ tới khi chạm nền (hoặc hết cỡ cổ)."""
+    X = d.m.X; j = (X.vai_tro['co'] or [X.vai_tro['dau']])[0]; g = np.isin(d.m.nang, d.m.con[j]); r0 = d.r[j].copy()
+    if tr is None: h = d.da(loc=g).mean(0)-d.P[j]; h[2] = 0; tr = np.cross(h/max(np.linalg.norm(h), 1e-6), LEN)
+
+    def ho(a): d.r[j] = r0; d.tinh(); _quay_khop(d, j, tr, a); return float(nen.ho(d.da(loc=g)).min())
+    h = ho(0.); dau = 1 if h < 0 else -1; cu = 0.
+    for a in np.radians(np.arange(3, toi+.1, 3))*dau:
+        if (ho(a) >= 0) != (h >= 0):
+            x, y = (cu, a) if h < 0 else (a, cu)
+            for _ in range(7):
+                q = (x+y)/2
+                if ho(q) < 0: x = q
+                else: y = q
+            ho(y); return True
+        cu = a
+    return False
+
+
+# ───────────────────────── dáng thả lỏng ─────────────────────────
+def _hai(**k):
+    """Góc hai bên: tên khớp không có đuôi thì áp cho cả trái, phải (soi gương)."""
+    ra = {}
+    for t, g in k.items():
+        if t in DUOI or t[-2:] in ('_T', '_P'): ra[t] = g
+        else: ra[t+'_T'] = g; ra[t+'_P'] = (g[0], -g[1], -g[2])
+    return ra
+
+
+def dang(m, kieu):
+    """(góc khớp, R0) cho một con theo kiểu nằm, ngồi. Đầu hướng về -Y với con nằm sấp, nằm ngửa."""
+    if m.bon:
+        gon = m.bet      # ếch, cóc, rùa, thằn lằn: dáng đứng đã bẹt sẵn
+        if kieu == 'ngua': return _hai(vai=(25, 6, 0), khuyu=(-70, 0, 0), hang=(-25, 6, 0), goi=(45, 0, 0), dau=(-12, 0, 0)), cnx(A((0., 180., 0.)))
+        if kieu == 'nghieng': return _hai(vai=(-28, 0, 0), khuyu=(-25, 0, 0), hang=(-22, 0, 0), goi=(28, 0, 0), dau=(14, 0, 0), lung=(6, 0, 0), nguc=(8, 0, 0)), cnx(A((0., 90., 0.)))
+        if kieu == 'ngoi': return ({} if gon else _hai(vai=(36, 0, 0), hang=(-52, 4, 0), goi=(62, 0, 0), dau=(24, 0, 0), co=(8, 0, 0))), cnx(A((-4. if gon else -36., 0, 0)))
+        return ({} if gon else _hai(vai=(-62, 8, 0), khuyu=(-18, 0, 0), hang=(-38, 10, 0), goi=(52, 0, 0), co=(10, 0, 0))), np.eye(3)
+    if kieu == 'goi': g, R0 = dang(m, 'ngua'); return {**g, 'vai_T': (0, -42, 0), 'vai_P': (0, 42, 0), 'khuyu_T': (0, -38, 0), 'khuyu_P': (0, 38, 0)}, R0      # làm gối cho con khác: hai tay dang lên đầu, chừa bụng
+    if kieu == 'ngua': return _hai(vai=(0, 58, 0), khuyu=(0, 8, -14), hang=(-4, -9, 9), goi=(9, 0, 0), dau=(12, 0, 0), co=(6, 0, 0)), cnx(A((-90., 0, 180.)))
+    if kieu == 'nghieng': return {**_hai(hang=(-38, 0, 0), goi=(58, 0, 0), lung=(8, 0, 0), nguc=(8, 0, 0), dau=(10, 0, 0)), 'vai_T': (0, 40, -75), 'vai_P': (0, -40, 75), 'khuyu_T': (0, 0, -35), 'khuyu_P': (0, 0, 35)}, cnx(A((0, 90., 0)))@cnx(A((-90., 0, 0)))
+    if kieu == 'ngoi': return _hai(vai=(0, 56, -34), khuyu=(0, 12, -52), hang=(-76, -7, 0), goi=(16, 0, 0), lung=(6, 0, 0), nguc=(8, 0, 0), dau=(4, 0, 0)), cnx(A((-6., 0, 0)))
+    return _hai(vai=(0, -24, 0), khuyu=(0, -40, 0), hang=(4, -8, 0), goi=(4, 0, 0), co=(-14, 0, 0), dau=(-26, 0, 0)), cnx(A((90., 0, 0)))
+
+
+def nam_xuong(m, kieu, nen, xoay=0., p=(0, 0)):
+    """Đặt một con nằm hoặc ngồi trên nền. xoay: độ, quanh trục đứng."""
+    g, R0 = dang(m, kieu); d = Dat(m, g, quanh(LEN, math.radians(xoay))@R0); d.p0 = A((*p, 1.)); d.tinh(); _roi(d, nen, m.than)
+    X = m.X; v = d.P[X.vai_tro['hong']]-d.P[X.vai_tro['nguc']]; v = v*(1, 1, 0)
+    if kieu in ('ngua', 'goi') and not m.bon: _duoi_thang(d, v/max(np.linalg.norm(v), 1e-6))
+    elif kieu == 'ngoi' and not m.bon: _duoi_thang(d, (0, 1., 0))
+    _tha_het(d, nen)
+    if kieu in ('ngua', 'goi', 'nghieng', 'sap'): _nga_dau(d, nen, 28.)
+    return d
+
+
+# ───────────────────────── con này tựa lên con kia ─────────────────────────
+def _hai_dau(d, nen, v, truoc, loc):
+    """Ngóc thân quanh trục ngang tới khi đầu dưới chạm đất và đầu trên cùng chạm con kia. v: hướng nằm từ mông tới đầu (ngang). truoc: điểm da tính là phần trên."""
+    tr = np.cross(v, LEN); tr /= np.linalg.norm(tr); R = d.R0.copy(); p = d.p0.copy()
+
+    def thu(a):
+        d.R0 = quanh(tr, a)@R; d.p0 = p.copy(); d.tinh(); P = d.da(loc=loc); h = nen.ho(P); i = int(h.argmin()); d.p0 = d.p0-A((0, 0, h[i])); d.tinh(); return bool(truoc[loc][i]) and nen.cao(P[i:i+1, :2])[0] > .01, h-h[i]
+    a = 0.; tren, h = thu(a)
+    if not tren: return 0., 9.      # đầu chưa với tới con kia
+    while tren and a < math.radians(62): b = a; a += math.radians(3); tren, h = thu(a)
+    if tren: return math.degrees(a), 0.
+    for _ in range(9):
+        q = (a+b)/2
+        if thu(q)[0]: b = q
+        else: a = q
+    _, h = thu(a); return math.degrees(a), float(h[truoc[loc]].min())
+
+
+def _bung_cao(d):
+    """Chỗ kê trên mình con đang nằm: tâm bụng (x, y) và bề rộng hai bên."""
+    X = d.m.X; j = [X.vai_tro['hong'], *X.vai_tro['lung'], X.vai_tro['nguc']]; P = d.da(loc=np.isin(d.m.nang, j)); return (d.P[j].mean(0)*(1, 1, 0)+A((0, 0, P[:, 2].max()))), P
+
+
+def tua_len(m, kieu, goi, nen, huong, doc=0.):
+    """Đặt con m tựa lên con goi (Dat đã nằm). huong (độ): m nằm về phía nào quanh bụng con goi. doc: dời dọc mình con goi (mét). Trả (điểm xấu, Dat) chưa buông chân tay."""
+    dang_ = 'sap' if kieu == 'gac_len' or m.bon else 'ngua'; v = -A((math.cos(math.radians(huong)), math.sin(math.radians(huong)), 0.)); tam, Pb = _bung_cao(goi)
+    truc = goi.P[goi.m.X.vai_tro['nguc']]-goi.P[goi.m.X.vai_tro['hong']]; truc = truc*(1, 1, 0); truc /= max(np.linalg.norm(truc), 1e-6); tam = tam+truc*doc; nua = float(((Pb-tam)@v*-1).max())      # mép bụng phía m
+    g, R0 = dang(m, dang_); goc = math.atan2(v[0], -v[1]); d = Dat(m, g, quanh(LEN, goc+(math.pi if not m.bon and dang_ == 'ngua' else 0))@(R0 if dang_ != 'ngua' or m.bon else cnx(A((-90., 0, 0)))))
+    loc = m.than & m.thua; d.p0 = A((0, 0, 1.)); d.tinh(); X = m.X
+    if not m.bon: _duoi_thang(d, -v)
+    co = d.P[(X.vai_tro['co'] or [X.vai_tro['dau']])[0]]@v; nguc = d.P[X.vai_tro['nguc']]@v; day = co if kieu == 'goi_dau' else (nguc*.75+co*.25)      # phần thân này nằm đúng mép bụng con kia
+    ngang = A((-v[1], v[0], 0)); tren = (d.da()@v > (d.P[X.vai_tro['lung'][0] if X.vai_tro['lung'] else 0]@v)); R_ = d.R0.copy(); tot = None; lech = (d.P[X.vai_tro['dau']]-d.P[0])@ngang
+    for s_ in (.02, -.03, -.07, .07, -.12, .13, -.18, -.26):
+        s_ *= m.cao; d.R0 = R_.copy(); d.p0 = A((*(tam[:2]-v[:2]*(nua+s_+day-d.P[0]@v)), 1.))-ngang*lech; d.tinh(); a, h = _hai_dau(d, nen, v, tren, loc); treo = float(d.da(loc=loc)[:, 2].min()); diem = abs(a-22)*.004+min(max(0, h)*30, 50)+max(0, treo-.01)*30+(a > 50)*.4+abs(s_)*.5
+        if tot is None or diem < tot[0]: tot = (diem, d.R0.copy(), d.p0.copy(), a)
+        if diem < .06: break
+    d.R0, d.p0 = tot[1], tot[2]; d.tinh(); d.goc_tua = tot[3]; d.goi = goi; d.v = v; return tot[0], d
+
+
+def hoan_dang(d, nen):
+    """Đã có chỗ: thả nốt cho chạm bằng toàn bộ điểm da, rồi buông chân tay, ngả đầu."""
+    _roi(d, nen, d.m.than); _tha_het(d, nen); _nga_dau(d, nen, 30.); return d
+
+
+def dua_vai(m, nen_ds, phia, xa):
+    """Ngồi sát cạnh những con đã ngồi. phia: +1 bên trái (+X), -1 bên phải."""
+    g, R0 = dang(m, 'ngoi'); g = dict(g); ng = -phia
+    g['lung'] = tuple(A(g.get('lung', (0, 0, 0)), float)+A((0, ng*(4 if m.bon else 7), 0))); g['nguc'] = tuple(A(g.get('nguc', (0, 0, 0)), float)+A((0, ng*(4 if m.bon else 8), 0)))
+    d = Dat(m, g, cnx(A((0, ng*3., 0)))@R0); d.p0 = A((0, 0, 1.)); d.tinh(); dat = Nen(np.zeros((0, 3))); _roi(d, dat, m.than)
+    _tha_het(d, dat)
+    co = np.concatenate([q.da() for q in nen_ds]); giua = nen_ds[0].P[0]; P = d.da(); d.p0 = d.p0+A((phia*3., giua[1]-d.P[0][1]+(nen_ds[0].da(loc=nen_ds[0].m.than)[:, 1].max()-nen_ds[0].P[0][1])-(d.da(loc=m.than)[:, 1].max()-d.P[0][1]), 0)); d.tinh()      # lưng thẳng hàng
+    H = np.stack([A((0, 1., 0)), A((0, 0, 1.)) if phia > 0 else A((0, 0, -1.)), A((phia, 0, 0.))], 1); ben = Nen(co, H, san=-50.); h = ben.ho(d.da()); d.p0 = d.p0-A((phia, 0, 0))*float(h.min()); d.tinh()
+    j = (m.X.vai_tro['co'] or [m.X.vai_tro['dau']])[0]; r0 = d.r[j].copy(); g_ = np.isin(m.nang, m.con[j]); cu = 0.      # đầu ngả sang cho chạm vai, đầu bạn
+    for a in np.radians(np.arange(2, 33, 2)):
+        d.r[j] = r0; d.tinh(); _quay_khop(d, j, (0, 1., 0), ng*a)
+        if ben.ho(d.da(loc=g_)).min() < 0: break
+        cu = a
+    d.r[j] = r0; d.tinh(); _quay_khop(d, j, (0, 1., 0), ng*cu); d.goi = nen_ds[-1] if len(nen_ds) < 3 else nen_ds[-2]; return d
+
+
+PHONG = {'goi_dau': .05, 'gac_len': .05, 'dua_vai': .03}; THO = .012      # thở: bụng phồng thêm ít nhất bao nhiêu phần, và ít nhất bao nhiêu mét
+
+
+class Cum:
+    """Kết quả xếp: ds các Dat theo đúng thứ tự đưa vào. tho(i, T) là nhịp thở 0..1 của con i; nang(i, T) là con i được nâng bao nhiêu mét vì con đỡ thở."""
+    def __init__(s, ds, kieu):
+        s.ds, s.kieu = ds, kieu; s.do = []; s.phong = [s._phong(d, PHONG[kieu]) for d in ds]
+        for i, d in enumerate(ds):
+            g = getattr(d, 'goi', None); k = next((j for j, q in enumerate(ds) if q is g), None); X = d.m.X; d.w = np.zeros(X.n)
+            if k is None or kieu == 'dua_vai': s.do.append(None); continue
+            h = d.P[X.vai_tro['hong']]; c = d.P[X.vai_tro['nguc']]; v = (c-h)*(1, 1, 0); w = lambda p: np.clip((p-h)@v/max(v@v, 1e-9), 0, 1); than = {X.vai_tro['hong'], *X.vai_tro['lung'], X.vai_tro['nguc'], *X.vai_tro['co'], X.vai_tro['dau']}
+            for j in range(X.n): d.w[j] = w(d.P[j]) if j in than else d.w[X.cha[j]] if X.cha[j] >= 0 else 0
+            P = d.da(); a, b = Nen(g.da()).ho(P), Nen(g.da(s.phong[k])).ho(P); o = np.argsort(a)[:200]; s.do.append((k, float(np.clip((a[o]-b[o]).max(), 0, .05)), float(g.w[bung(g.m.X)[0]])))      # chỗ đang chạm bị nâng bao nhiêu
+
+    def _phong(s, d, it):      # người gầy thì phồng nhiều phần hơn, để nhìn thấy đang thở
+        g = np.isin(d.m.nang, bung(d.m.X)); q = d.da(loc=g)[:, 2] if g.sum() > 20 else A((0, .3)); return float(np.clip(THO/max(np.ptp(q)/2, .01), it, .14))
+
+    def tho(s, i, T): c = 3.3+.35*((i*7) % 3); return .5-.5*np.cos(2*math.pi*(np.asarray(T)/c+.37*i))
+    def nang(s, i, T):
+        if s.do[i] is None: return 0*np.asarray(T, float)
+        k, a, b = s.do[i]; return a*s.tho(k, T)+b*s.nang(k, T)
+
+
+def nen_cua(ds): return Nen(np.concatenate([d.da() for d in ds]) if ds else np.zeros((0, 3)))
+
+
+def ap_sat(d):
+    """Hở bao nhiêu tới con mình tựa; còn hở theo phương đứng thì đẩy ngang cho sát. Lún quá 8 mm thì trả số lớn."""
+    D = d.goi.da(); P = d.da(); c = Nen(D, san=-9.).cao(P[:, :2]); g = c > -5; x = float((P[g, 2]-c[g]).min()) if g.any() else 9.
+    if x < -.008: return 1-x
+    if x < .012: return abs(x)
+    b = -d.v; h = float(Nen(D, np.stack([np.cross(LEN, b), LEN, b], 1), san=-50.).ho(P).min())
+    if not 0 < h < .12*d.m.dai: return x
+    d.p0 = d.p0+d.v*h; d.tinh(); return .002
+
+
+def xep(maus, kieu, dang_o=None):
+    """Xếp 2 tới 5 con. Con đầu là chỗ dựa, nên để con to nhất đứng đầu. dang_o: chỗ từng con đang đứng so với con đầu (hệ cụm), để ai ở bên nào thì vào bên đó."""
+    if kieu == 'dua_vai':
+        a = nam_xuong(maus[0], 'ngoi', nen_cua([])); trai, phai, ds = [a], [a], [a]
+        for i, m in enumerate(maus[1:]):
+            b = (trai if i % 2 == 0 else phai) if dang_o is None else min((trai, phai) if dang_o[i+1][0] > 0 else (phai, trai), key=lambda v: len(v) > 2); d = dua_vai(m, [b[-1], *b[:-1]] if len(b) > 1 else b, 1 if b is trai else -1, 0); d.goi = b[-1]; b.append(d); ds.append(d)
+        return Cum(ds, kieu)
+    goc = maus[0]; a = nam_xuong(goc, 'sap' if goc.bet or goc.bon and kieu == 'gac_len' else 'nghieng' if goc.bon else 'goi', nen_cua([])); ds = [a]
+    huong_ = lambda g: math.degrees(math.atan2(*(g.P[g.m.X.vai_tro['nguc']]-g.P[g.m.X.vai_tro['hong']])[[1, 0]]))
+    dau_ = 90 if dang_o is None or float(A((math.cos(math.radians(huong_(a)+90)), math.sin(math.radians(huong_(a)+90))))@(dang_o[1][:2]-(dang_o[2][:2] if len(dang_o) > 2 else 0))) >= 0 else -90      # con thứ hai nằm bên nào
+    for i, m in enumerate(maus[1:]):
+        nen = nen_cua(ds); ung = []; than = np.concatenate([d.da(loc=d.m.than & d.m.thua) for d in ds[1:]]) if len(ds) > 1 else np.zeros((0, 3))
+        for g in ds if i > 1 else ds[:1]:
+            for canh in ((dau_, -dau_) if i % 2 == 0 else (-dau_, dau_)) if i != 1 else (-dau_,):      # con thứ ba luôn nằm bên còn lại
+                for doc in ((0, .12, -.12) if i < 2 else (0, .2, -.2, .4, -.4)):
+                    q, d = tua_len(m, kieu, g, nen, huong_(g)+canh, doc*g.m.dai)
+                    if len(than):      # đè lên con không phải chỗ dựa của mình thì xấu
+                        P = d.da(loc=m.than & m.thua); lo, hi = P.min(0), P.max(0); q += .8*float(((than > lo) & (than < hi)).all(1).mean())
+                    d.canh = canh; ung.append((q+.03*ds.index(g)+abs(doc)*.1+(.25 if i == 0 and canh != dau_ else 0), len(ung), d))
+                    if q < .08: break
+        tot = None
+        for _, _, d in sorted(ung, key=lambda q: q[:2])[:8]:      # đặt kỹ bằng toàn bộ điểm da rồi xem có chạm thật không
+            hoan_dang(d, nen); x = ap_sat(d)
+            if tot is None or x < tot[0]: tot = (x, d)
+            if x < .012: break
+        ds.append(tot[1])
+        if i == 0: dau_ = tot[1].canh
+    return Cum(ds, kieu)
+
+
+def sau(d, ds):
+    """Độ lún sâu nhất theo phương đứng của d vào những con đã đặt và đất."""
+    return float(max(0., -nen_cua(ds).ho(d.da()).min()))
+
+
+# ───────────────────────── nối vào phim ─────────────────────────
+VAO, RA = 1.5, 1.3                                                            # giây nằm xuống, đứng lên
+
+
+class Nam:
+    """Một con trong cụm, ở trong phim: từ giây t0 tới t1 giữ dáng đã xếp; goc, huong: chỗ của cụm ngoài đời."""
+    def __init__(s, cum, i, t0, t1, goc, huong, san_sang): s.cum, s.i, s.t0, s.t1, s.goc, s.huong, s.san_sang = cum, i, t0, t1, A(goc, float), huong, san_sang; s.d = cum.ds[i]
+    def muc(s, T):
+        """0: dáng riêng của phim, 1: đúng dáng đã xếp (t0 tới t1)."""
+        vao = np.ones(len(T)) if s.san_sang else muot((T-s.t0+VAO)/VAO); return np.minimum(vao, 1-muot((T-s.t1)/RA) if s.t1 < 1e3 else 1.)
+    def khop(s, T):
+        """Phép quay và chỗ từng khớp ngoài đời theo giây: (G (n,3,3), P (T,n,3))."""
+        Z = quanh(LEN, s.huong); d = s.d; P = s.goc+d.P@Z.T; n = s.cum.nang(s.i, T); return Z@d.G, P[None]+d.w[None, :, None]*n[:, None, None]*A((0, 0, 1.))
+    def da(s, t):
+        """Da ngoài đời ở giây t."""
+        d = s.d; P = d.da(s.cum.phong[s.i]*float(s.cum.tho(s.i, t))); n = float(s.cum.nang(s.i, A([t]))[0]); w = (d.w[d.m.J]*d.m.W).sum(1); return s.goc+(P+np.outer(w*n, (0, 0, 1.)))@quanh(LEN, s.huong).T
+
+
+def dat(nv, R, T, pos, h, phan=None):
+    """Đè dáng đã xếp lên kết quả giải của diễn viên. phan: chỉ đặt lại các khớp có tên bắt đầu như vậy (đuôi đã lắc theo quán tính, váy đã xoay theo đùi)."""
+    from xuong import tron_xoay
+    X = nv.X; Zt = T_(quanh(LEN, h)); R.phong = getattr(R, 'phong', None) if getattr(R, 'phong', None) is not None else np.zeros(len(T))
+    for m in nv.tua:
+        u = m.muc(T); k = np.flatnonzero(u > 1e-4)
+        if not len(k): continue
+        G, P = m.khop(T[k]); w = u[k]; I = Zt[k]; loc = []
+        for i in range(X.n): c = X.cha[i]; loc.append((G[c].T@G[i] if c >= 0 else None, T_(R.G[k, c])@R.G[k, i] if c >= 0 else None))
+        la = [i for i in range(X.n) if phan is None or X.ten[i].startswith(phan)]; thu = [i for i in range(X.n)]
+        cu = {i: (R.G[k, i].copy(), R.P[k, i].copy()) for i in thu}
+        for i in thu:
+            c = X.cha[i]
+            if i not in la: continue
+            if c < 0: g = tron_xoay(R.G[k, i], I@G[i], w); p = R.P[k, i]*(1-w[:, None])+nhan(I, P[:, i]-pos[k])/nv.co*w[:, None]
+            else:
+                mem = phan is None and X.ten[i].startswith(('tai', 'toc', 'phu', 'vay', 'canh')); g = R.G[k, c]@(loc[i][1] if mem else tron_xoay(loc[i][1], np.broadcast_to(loc[i][0], (len(k), 3, 3)), w)); p = R.P[k, c]+nhan(R.G[k, c], X.D[i]-X.D[c])
+                if not mem: w0 = w[:, None]; p = p*(1-(w0 > .999))+nhan(I, P[:, i]-pos[k])/nv.co*(w0 > .999) if (w0 > .999).any() else p
+            R.G[k, i], R.P[k, i] = g, p
+        R.phong[k] = m.cum.phong[m.i]*m.cum.tho(m.i, T[k])*w
+    return R
+
+
+def san_san(nv, T):
+    """(T,) 0..1: lúc đang nằm trong cụm."""
+    return np.max([np.zeros(len(T)), *(m.muc(T) for m in getattr(nv, 'tua', ()))], 0)
+
+
+def _mau(nv):
+    if getattr(nv, '_mau_tn', None) is None: nv._mau_tn = Mau(nv)
+    return nv._mau_tn
+
+
+def ten_kieu(k):
+    from dong_tac import chuan
+    import difflib
+    q = chuan(k); ten = q.replace(' ', '_')
+    if ten in KIEU: return ten
+    if q in TEN_KHAC: return TEN_KHAC[q]
+    gan = difflib.get_close_matches(q, [*TEN_KHAC, *(x.replace('_', ' ') for x in KIEU)], 1, .5); raise ValueError(f"không có kiểu tựa nhau '{k}'"+(f", ý bạn là '{gan[0]}'?" if gan else '')+' Có: '+', '.join(f'{a} ({b})' for a, b in KIEU.items()))
+
+
+def tua_nhau(phim, t, ds, kieu='goi_dau', den=None, mat='ngu', quay=0., mot=None):
+    """2 tới 5 diễn viên tựa vào nhau. Con đầu là chỗ dựa. quay: xoay cả cụm (độ). Trả về giây xong."""
+    kieu = ten_kieu(kieu); ds = list(ds); t = float(t); het = float(den) if den is not None else 1e4
+    if not 1 <= len(ds) <= 5 or len(ds) == 1 and not mot: raise ValueError(f'tua_nhau cần 2 tới 5 diễn viên, đang có {len(ds)}')
+    if len({id(x) for x in ds}) < len(ds): raise ValueError('mỗi diễn viên chỉ ghi một lần trong tua_nhau')
+    if het-t < 1: raise ValueError('tua_nhau cần ít nhất 1 giây, kiểm lại t và den')
+    for x in ds:
+        if not getattr(x, 'ghep', False): raise ValueError(f"{getattr(x, 'ten', x)} không phải diễn viên (p.dien_vien) nên không tựa được")
+        if not any(c.loai == 'chan' for c in x.X.chi.values()) or getattr(x.X, 'chan_them', ()) or x.t.r.get('chan_phu'): raise ValueError(f'{x.ten} không có hai hoặc bốn chân nên chưa nằm tựa được')
+        if x.chuyen_xe: raise ValueError(f'{x.ten} đang đi xe, xuống xe rồi mới tựa được')
+        for m in getattr(x, 'tua', ()):
+            if t-VAO < m.t1+RA and m.t0 < het+RA: raise ValueError(f'{x.ten} đang tựa từ giây {m.t0:g} rồi, đợi xong hãy tựa tiếp')
+    P, h, _, _ = ds[0]._vi_tri(t); goc = A(P, float); huong = h+math.radians(quay); Z = quanh(LEN, huong); dau = t < .35; cum = xep([_mau(x) for x in ds], kieu, None if dau else [(A(x._vi_tri(max(0., t-VAO-1))[0], float)-goc)@Z for x in ds]) if not mot else Cum([nam_xuong(_mau(ds[0]), mot, nen_cua([]))], 'goi_dau'); giua = (cum.ds[0].P[0]*(1, 1, 0)); goc = goc-Z@giua
+    for i, x in enumerate(ds):
+        m = Nam(cum, i, t, het, goc, huong, dau); x.tua = [*getattr(x, 'tua', ()), m]; x.cat.append((t-VAO, het+RA, True)); cho = goc+Z@(cum.ds[i].P[0]*(1, 1, 0))
+        q, n = _nguoc(x, cho); G0 = Z@cum.ds[i].G[0]; truoc, tren = G0@A((0, -1., 0)), G0@A((0, 0, 1.)); mat_ = truoc if abs(truoc[2]) < .7 else tren*(1 if truoc[2] < 0 else -1); goc_ = math.degrees(math.atan2(mat_[0], -mat_[1])-x._toa(q, n)[1])      # đứng dậy thì nhìn về phía này
+        if dau: x.s0, x.lan = q, n; x.huong0 = math.radians(goc_)
+        elif i: x.di(max(0., t-VAO-max(.8, min(4., math.hypot(q-x.s0-x._s(t), n-x._lan(t))/.9))), s=q, ngang=n, den=max(.3, t-VAO))
+        if not dau: x.quay(max(0., t-VAO+.05), goc=goc_, trong=.5)
+        if mat: x.cam_xuc(max(0., t-.2), mat, .8)
+        x._kq = None; x._cho = (None,)
+        if mat and het < 1e3: x.cam_xuc(het, 'vui', .6)
+    return round(min(het, phim.giay), 3)
+
+
+def _nguoc(x, P):
+    """Chỗ ngoài đời -> (mét dọc, mét ngang)."""
+    q, n = x.s0+x._s(0), x.lan
+    for _ in range(6):
+        C, h = x._toa(q, 0.); d = P[:2]-A(C)[:2]; D = A(x._toa(q+.5, 0.)[0])[:2]-A(C)[:2]; D = D/max(np.linalg.norm(D), 1e-9); q += float(d@D); n = float(d@A((math.cos(h), math.sin(h))))
+    return q, n
+
+
+DANG_NAM = {'ngua': 'ngua', 'nam ngua': 'ngua', 'nghieng': 'nghieng', 'nam nghieng': 'nghieng', 'sap': 'sap', 'nam sap': 'sap', 'ngoi': 'ngoi', 'ngoi bet': 'ngoi'}
+
+
+def nam(x, t, dang='ngửa', den=None, mat='ngu', quay=0.):
+    """Một mình nằm hoặc ngồi bệt ngủ, thở. dang: ngửa, nghiêng, sấp, ngồi. Trả về giây xong."""
+    from dong_tac import chuan
+    q = chuan(dang).replace('_', ' ')
+    if q not in DANG_NAM: raise ValueError(f"không có dáng nằm '{dang}'. Có: ngửa, nghiêng, sấp, ngồi")
+    return tua_nhau(x.p, t, [x], 'goi_dau', den, mat, quay, DANG_NAM[q])
+
+
+# ───────────────────────── đứng, đi trên mình con đang nằm ─────────────────────────
+CHO = {'chan': ('goi_T', 'goi_P'), 'hong': ('hong',), 'mong': ('hong',), 'bung': ('hong', 'lung', 'nguc'), 'lung': ('hong', 'lung', 'nguc'), 'nguc': ('nguc',), 'vai': ('vai_T', 'vai_P'), 'dau': ('dau',)}
+LEN_ = .55                                                                    # giây nhảy lên, nhảy xuống
+
+
+class Tren:
+    """Con nhỏ ở trên mình một cụm đang nằm: nhảy lên từ giây t0, nhảy xuống xong ở giây t1; mặt da (kể cả lúc thở) thay cho mặt đất."""
+    def __init__(s, nam, t0, t1, san_sang):
+        s.nam, s.t0, s.t1, s.san_sang = nam, t0, t1, san_sang; s.san = float(nam.goc[2]); s.nhay = []
+        ds = [Nam(nam.cum, i, 0, 1, nam.goc, nam.huong, True) for i in range(len(nam.cum.ds))]; da = lambda ds, th, o: Nen(np.concatenate([P for P in (s._da(q, th) for q in ds)] or [np.zeros((0, 3))]), san=s.san, o=o)
+        s.ban = [s._min(da(ds, th, .01)) for th in (0., 1.)]; s.khac = da([q for q in ds if q.i != nam.i], 1., O); P = np.concatenate([s._da(q, 1.)[::9, :2] for q in ds]); g = (P.min(0)+P.max(0))/2; s.cao_lo = g, float(np.linalg.norm(P-g, axis=1).max())      # mặt da lúc thở ra hết, hít vào hết; và riêng những con khác trong cụm
+
+    def _da(s, q, th):
+        d = q.d; c = q.cum; p = d.da(c.phong[q.i]*th); n = (c.do[q.i] or (0, 0., 0))[1]*th; w = (d.w[d.m.J]*d.m.W).sum(1); return (q.goc+(p+np.outer(w*n, (0, 0, 1.)))@quanh(LEN, q.huong).T)[~np.isin(d.m.nang, [i for i, t in enumerate(d.m.X.ten) if t.startswith('duoi')])]
+    def _min(s, N):
+        z = np.pad(N.z, 1, mode='edge'); b = sum(z[1+a:z.shape[0]-1+a, 1+b:z.shape[1]-1+b] for a, b in ((-1, 0), (1, 0), (0, -1), (0, 1)))/4; N.z = np.where(N.z > s.san+.01, np.maximum(N.z, (N.z+b)/2), N.z); return N
+    def tren(s, T):
+        """(T,) 1 khi đang đứng trên mình con kia, 0 khi ở đất hoặc đang nhảy."""
+        return ((T >= (s.t0+LEN_ if not s.san_sang else -9)-1e-6) & (T <= s.t1-LEN_+1e-6))*1.
+    def bay(s, T):
+        """(T,) 0..1 tiến trình nhảy lên và nhảy xuống; -1 là không nhảy."""
+        u = -np.ones(len(T)); ra = []
+        for a, ok in ((s.t0, not s.san_sang), (s.t1-LEN_, s.t1 < 1e3)):
+            v = (T-a)/LEN_; ra.append(np.where((v > 0) & (v < 1), v, -1) if ok else u)
+        return ra
+    def cao(s, xy, T):
+        """Mặt da ngay dưới từng chỗ (T,2), mét ngoài đời. T là None: lúc hít vào hết."""
+        a, b = (N.cao(xy) for N in s.ban); return np.maximum(a, b) if T is None else a+(b-a)*s.nam.cum.tho(s.nam.i, T)
+
+
+def _cho_tren(nam, cho):
+    from dong_tac import chuan
+    import difflib
+    k = chuan(cho)
+    if k not in CHO: g = difflib.get_close_matches(k, list(CHO), 1, .5); raise ValueError(f"không có chỗ '{cho}' trên mình. Có: chân, hông, bụng, lưng, ngực, vai, đầu"+(f". Ý bạn là '{g[0]}'?" if g else ''))
+    d = nam.d; X = d.m.X; P = np.mean([d.P[X.so(q)] for q in CHO[k] if q in X.ten] or [d.P[0]], 0); return (nam.goc+P@quanh(LEN, nam.huong).T)[:2]
+
+
+class _Cho:
+    """Chấm điểm một chỗ đứng trên mình con lớn: bốn chân gần ngang nhau, mình không đâm vào ai."""
+    def __init__(s, m, k):
+        s.m, s.k = m, k; X = m.X; s.ban = A([X.D[c.ban][:2] for c in m.chi if c.loai == 'chan'])*m.co; r = .035*m.cao; s.ban = (s.ban[:, None]+A(((0, 0), (r, 0), (-r, 0), (0, r), (0, -2*r)))).reshape(-1, 2); g = (m.than | np.any([v for q, v in m.cua_chi.items() if 'tay' not in q], 0)) & m.thua; P = m.P0[g]*m.co; P = P-A((0, 0, m.P0[:, 2].min()*m.co)); s.P = P[P[:, 2] > .16*m.cao][::3]
+    def __call__(s, q, goc):
+        Z = quanh(LEN, goc)[:2, :2]; c = s.k.cao(q+s.ban@Z.T, None); z = c.mean(); v = s.k.cao(q+s.P[:, :2]*1.12@Z.T, None)-z-s.P[:, 2]+.03*s.m.cao; return float(1.6*np.ptp(c)+5*max(0, v.max()-.01)+(3 if c.min() < s.k.san+.02 else 0)+2*(s.k.khac.cao(q+s.ban*1.15@Z.T) > z-.06*s.m.cao).mean()), float(z)
+    def trong(s, q, goc):
+        """Chỗ này ở đất có trống không."""
+        Z = quanh(LEN, goc)[:2, :2]; return bool((s.k.cao(q+np.concatenate([s.P[:, :2], s.ban])@Z.T*1.08, None) <= s.k.san+.01).all())
+
+
+def di_tren(x, t, lon, den=None, tu=None, toi=None, cho=None, quay=None):
+    """Con nhỏ x đi (tu -> toi) hoặc đứng (cho) trên mình con lớn đang nằm. Trả về giây xong."""
+    t = float(t); cuoi = den is None or float(den) >= x.p.giay-.05; het = float(den) if den is not None else x.p.giay
+    ung = [m for m in getattr(lon, 'tua', ()) if m.t0 <= t+.05 and m.t1 >= het-.05]
+    if not ung: raise ValueError(f"{getattr(lon, 'ten', lon)} không nằm suốt từ giây {t:g} tới {het:g}: gọi p.tua_nhau(...) hoặc {getattr(lon, 'ma', 'con lớn')}.nam(...) trước, rồi mới cho {x.ten} lên")
+    if het-t < 2: raise ValueError('di_tren cần ít nhất 2 giây (nhảy lên, ở trên, nhảy xuống)')
+    if x is lon or any(m.t0 < het and m.t1 > t for m in x.tua): raise ValueError(f'{x.ten} đang nằm nên không đi trên mình con khác được')
+    if not getattr(x, 'ghep', False) or not any(c.loai == 'chan' for c in x.X.chi.values()) or getattr(x.X, 'chan_them', ()) or x.t.r.get('chan_phu') or x.chuyen_xe: raise ValueError(f'{x.ten} không có hai hoặc bốn chân nên không đi trên mình con khác được')
+    m = ung[0]; a = _mau(x); b = m.d.m; to = max(a.cao, a.dai)/max(b.cao, b.dai)
+    if to > .7: raise ValueError(f"{x.ten} to quá so với {lon.ten}. Gọi lại {x.ten} bằng p.dien_vien(..., co={max(.15, .45/to*x.co):.2f})")
+    d = m.d; X = d.m.X; truc = (quanh(LEN, m.huong)@(d.P[X.vai_tro['nguc']]-d.P[0]))[:2]; truc = truc/max(np.linalg.norm(truc), 1e-6); ngang = A((-truc[1], truc[0])); k = Tren(m, t, 1e4 if cuoi else het, t < .35); cham = _Cho(a, k); huong_ = lambda v: math.atan2(v[0], -v[1]); di_ = bool(tu or toi) and not cho
+    def ung_vien(ten, h, so):      # quanh chỗ người dùng gọi, tìm chỗ bằng phẳng và trống nhất
+        q0 = _cho_tren(m, ten); ra = []
+        for i in np.linspace(-.3, .3, 13):
+            for j in np.linspace(-.3, .3, 9): q = q0+truc*i*b.dai+ngang*j*b.rong; e, _ = cham(q, h); ra.append((e+(abs(i)+abs(j)*.5)*.35*b.dai, len(ra), q))
+        return sorted(ra, key=lambda v: v[:2])[:so]
+    if not di_: h0 = huong_(truc) if quay is None else None; h0 = h0 if h0 is not None else x._toa(_nguoc(x, m.goc)[0], 0.)[1]+math.radians(quay); diem, _, A_ = ung_vien(cho or 'bụng', h0, 1)[0]; B_ = A_
+    else:
+        v = _cho_tren(m, toi or 'ngực')-_cho_tren(m, tu or 'chân'); h0 = huong_(truc if v@truc >= 0 else -truc); tot = None
+        for e1, _, p in ung_vien(tu or 'chân', h0, 7):
+            for e2, _, q in ung_vien(toi or 'ngực', h0, 7):
+                l = np.linalg.norm(q-p)
+                if l < .12*b.dai or (q-p)@v <= 0: continue
+                h = huong_(q-p); e = e1+e2+sum(cham(p+(q-p)*u, h)[0] for u in (0, .2, .4, .6, .8, 1))*.5-.5*l
+                if tot is None or e < tot[0]: tot = (e, p, q, h)
+        if tot is None: raise ValueError(f"trên mình {lon.ten} không đủ chỗ cho {x.ten} đi từ {tu or 'chân'} tới {toi or 'ngực'}: cho đứng yên bằng cho='bụng' hoặc thu nhỏ co=")
+        _, A_, B_, h0 = tot
+    def duong(a_, b_):
+        """Đi vòng quanh những con đang nằm: các chỗ rẽ từ a_ tới b_."""
+        C = k.cao_lo[0]; rong_ = .55*a.rong; ro = lambda p, q: (k.cao(np.concatenate([p+(q-p)*w[:, None]+e for w in (np.linspace(0, 1, max(3, int(np.linalg.norm(q-p)/.06))),) for e in (A((0, 0)), A((rong_, 0)), A((-rong_, 0)), A((0, rong_)), A((0, -rong_)))]), None) <= k.san+.01).mean() > .985
+        if ro(a_, b_): return [b_]
+        vong = [C+(k.cao_lo[1]+.3*a.dai+.08)*A((math.cos(v), math.sin(v))) for v in np.linspace(0, 2*math.pi, 17)[:-1]]; nut = [a_, *vong, b_]; n = len(nut); xa = np.full(n, 1e9); tu_ = [-1]*n; xa[0] = 0; con = set(range(n))
+        while con:      # đường ngắn nhất qua các điểm trên vòng tròn quanh cụm
+            i = min(con, key=lambda v: xa[v]); con.discard(i)
+            for j in con:
+                l = xa[i]+np.linalg.norm(nut[j]-nut[i])
+                if l < xa[j] and ro(nut[i], nut[j]): xa[j], tu_[j] = l, i
+        if tu_[-1] < 0: return [b_]
+        ra, j = [], n-1
+        while j > 0: ra.append(nut[j]); j = tu_[j]
+        return ra[::-1]
+    def cho_dat(q, gan=None):      # chỗ đất trống gần nhất để lấy đà, để đáp; đường bay không vắt qua đầu ai
+        z0 = float(k.cao(q[None], None)[0]); tot = None
+        for g in range(-180, 180, 15):
+            v = quanh(LEN, math.radians(g))[:2, :2]@-truc; be = A((-v[1], v[0]))*.5*a.rong
+            for l in np.arange(.2, 4., .08):
+                p = q+v*l
+                if not (cham.trong(p, huong_(-v)) and cham.trong(p, huong_(v))): continue
+                w = np.linspace(.08, .95, 24); ben = np.concatenate([q+v*l*w[:, None]+e for e in (0, be, -be)]); cao = max(0., float((k.cao(ben, None)-(z0*(1-np.tile(w, 3))+k.san*np.tile(w, 3))).max())-.15*a.cao); e = l+4*cao+abs(g)*.0008+(.25*np.linalg.norm(p-gan) if gan is not None else 0)
+                if tot is None or e < tot[0]: tot = (e, p, v)
+                break
+        return tot[1:] if tot else (q-truc*3, -truc)
+    x.tren = [*x.tren, k]; q0, n0 = _nguoc(x, A((*A_, 0.))); q1, n1 = _nguoc(x, A((*B_, 0.))); doi = lambda g, q: math.degrees(g-x._toa(q, 0.)[1]); len0 = t if k.san_sang else t+LEN_
+    if k.san_sang: x.s0, x.lan = q0, n0; x.huong0 = math.radians(doi(h0, q0))
+    else:
+        luc = lambda v: A(x._toa(x.s0+x._s(v), x._lan(v))[0], float)[:2]; g0, v = cho_dat(A_, luc(t)); s_, n_ = _nguoc(x, A((*g0, 0.))); ray = duong(luc(t), g0); xa = np.linalg.norm(np.diff([luc(t), *ray], axis=0), axis=1); het_ = max(.3, t-.12); dai_ = max(.8, min(5., xa.sum()/1.1)); luc_ = max(0., het_-dai_); moc = luc_+(het_-luc_)*np.r_[0, np.cumsum(xa)]/max(xa.sum(), 1e-6)
+        for p, a0, b0 in zip(ray, moc, moc[1:]):
+            if b0-a0 > .02: q_, l_ = _nguoc(x, A((*p, 0.))); x.di(a0, s=q_, ngang=l_, den=b0)
+        x.quay(max(0., t-.4), goc=doi(huong_(-v), s_), trong=.35); x.di(t, s=q0, ngang=n0, den=t+LEN_); x.quay(t+LEN_*.6, goc=doi(h0, q0), trong=.4); k.nhay.append((g0, A_))
+    if di_: x.di(len0+.3, s=q1, ngang=n1, den=(het if cuoi else het-LEN_)-.3)
+    if not cuoi: g1, v = cho_dat(B_); s_, n_ = _nguoc(x, A((*g1, 0.))); x.quay(het-LEN_-.25, goc=doi(huong_(v), s_), trong=.35); x.di(het-LEN_, s=s_, ngang=n_, den=het); k.nhay.append((B_, g1))
+    x._kq = None; x._cho = (None,); return round(het, 3)
+
+
+def _em(v, n=3):
+    w = np.hanning(2*n+3)[1:-1]; w /= w.sum(); return np.convolve(np.pad(v, n, mode='edge'), w, 'valid')
+
+
+def _dinh(v, n=2):
+    """Lớn nhất trong 2n+1 khung quanh mỗi khung rồi làm êm: không thấp hơn v."""
+    q = np.pad(v, n, mode='edge'); return _em(np.max([q[i:len(q)-2*n+i] for i in range(2*n+1)], 0), n)
+
+
+def mat_da(x, pos, h, T):
+    """Đặt thân con nhỏ theo mặt da dưới các chân; lúc nhảy thì theo đường cong. Trả (pos, độ dốc dọc thân theo khung)."""
+    doc = np.zeros(len(T)); X = x.X; ch = [c for c in X.chi.values() if c.loai == 'chan']; L = X.L*x.co; x._bay_tren = []
+    for k in x.tren:
+        u = k.tren(T); g = np.flatnonzero(u > 0)
+        if not len(g): continue
+        Z = quanh(LEN, h[g]); cao = []; y = []
+        for c in ch: p = nhan(Z, np.broadcast_to(X.D[c.ban]*(1, 1, 0)*x.co, (len(g), 3))); cao.append(k.cao(pos[g, :2]+p[:, :2], T[g])); y.append(X.D[c.ban][1]*x.co)
+        C, y = A(cao), A(y); C = np.maximum(C, C.max(0)-.35*L); pos[g, 2] = _em(C.mean(0))
+        if np.ptp(y) > .1*L: tr, sau = C[y < y.mean()].mean(0), C[y > y.mean()].mean(0); doc[g] = _em(np.degrees(np.arctan2(tr-sau, np.ptp(y))))
+        for so, v in enumerate(k.bay(T)):
+            i = np.flatnonzero(v >= 0)
+            if not len(i): continue
+            a, b = max(i[0]-1, 0), min(i[-1]+1, len(T)-1); w = v[i]; z0, z1 = pos[a, 2], pos[b, 2]; be = z0+(z1-z0)*w; can = np.max([k.cao(pos[i, :2]+e, None) for e in A(((0, 0), (.2, 0), (-.2, 0), (0, .2), (0, -.2)))*L], 0)+.04*L; s_ = np.maximum(4*w*(1-w), .05); g_ = (w > .12) & (w < .88); cao_ = max(.25*L, float(((can-be)[g_]/s_[g_]).max()) if g_.any() else 0.); pos[i, 2] = be+min(cao_, 1.6*L+abs(z1-z0))*4*w*(1-w); doc[i] = (1 if z1 > z0 else -1)*16*np.cos(math.pi*w)*np.sin(math.pi*w)**.5+doc[a]*(1-w)+doc[b]*w; x._bay_tren.append((a, b))
+    return pos, np.clip(doc, -32, 32)
+
+
+def cao_chan(x, pos, T, goc):
+    """Thay hàm đo đất dưới từng bàn chân: trên mình con khác thì là mặt da con đó, đang nhảy thì co chân."""
+    L = X_L = x.X.L*x.co
+    def do(P):
+        ra = goc(P)
+        for k in x.tren:
+            u = k.tren(T); ra = ra*(1-u)+np.clip(k.cao(P[:, :2], T)-pos[:, 2], -.5*L, .5*L)*u
+            for v in k.bay(T): ra = np.where(v >= 0, .2*L*np.sin(math.pi*np.clip(v, 0, 1)), ra)
+        return ra
+    return do
+
+
+def sua_chan(x, kq):
+    """Sau khi giải: đo da bàn chân, da thân con nhỏ với mặt da con dưới, ghi phần phải nhấc thêm hay hạ xuống cho lượt giải sau. Trả True nếu cần giải lại."""
+    m = _mau(x); X = x.X; R, pos, T, Z = kq['R'], kq['pos'], kq['T'], quanh(LEN, kq['h']); n = len(T); bu = x._bu_tren; lan = bu.get('lan', 0); u = np.max([k.tren(T) for k in x.tren], 0); g = np.flatnonzero(u > 0); xau = 0.
+    if lan >= 4 or not len(g): return False
+    def ho(chon):      # (khung,) khoảng hở nhỏ nhất theo phương đứng của một nhóm điểm da
+        q = np.flatnonzero(chon); ra = np.empty(len(g)); M = R.G[g]*x.co; D = R.P[g]*x.co-np.einsum('tnij,nj->tni', R.G[g], X.D)*x.co; J, W, h1 = m.J[q], m.W[q], m.P0[q]
+        for t, i in enumerate(g):
+            P = sum(W[:, a:a+1]*(np.einsum('nij,nj->ni', M[t, J[:, a]], h1)+D[t, J[:, a]]) for a in range(4))@Z[i].T+pos[i]; c = np.max([k.cao(P[:, :2], np.full(len(P), T[i])) for k in x.tren if k.tren(T[i:i+1])[0]], 0); ra[t] = (P[:, 2]-c).min()
+        return ra
+    for c in X.chi.values():
+        if c.loai != 'chan': continue
+        h = ho(np.isin(m.nang, m.con[c.ban])); dat_ = kq['dat'][c.ten][2][g] > .6; sua = np.where(dat_ | (h < 0), -h, 0.); xau = max(xau, float(abs(sua).max())); v = bu.setdefault(c.ten, np.zeros(n)); v[g] = np.clip(v[g]+_em(sua, 1), -.5*X.L*x.co, .5*X.L*x.co)
+    ban = np.isin(m.nang, sum((m.con[c.ban] for c in X.chi.values() if c.loai == 'chan'), [])); la_duoi = np.isin(m.nang, X.chuoi.get('duoi', [])); h = ho(~ban & ~la_duoi & ((np.arange(len(ban)) % 2 == 0) | m.dau)); sua = np.maximum(-h+.002, 0); xau = max(xau, float(sua.max())); v = bu.setdefault('than', np.zeros(n)); v[g] = np.minimum(v[g]+_dinh(sua, 3), .6*m.cao)
+    if la_duoi.any(): h = ho(la_duoi); dai = max(.05, float(np.ptp(m.P0[la_duoi], 0).max())*x.co); sua = np.degrees(np.maximum(-h+.002, 0)/dai*1.5); v = bu.setdefault('duoi', np.zeros(n)); v[g] = np.minimum(v[g]+_dinh(sua, 3), 95); xau = max(xau, float(-h.min()))
+    bu['lan'] = lan+1; return xau > .003
+
+
+def nang_duoi(x, R):
+    """Đuôi chạm mình con dưới thì cong lên."""
+    a = x._bu_tren.get('duoi'); ds = x.X.chuoi.get('duoi', [])
+    if a is None or not ds or not a.any(): return
+    X = x.X; q = [(i, T_(R.G[:, X.cha[i]])@R.G[:, i]) for i in ds]
+    for k, (i, g) in enumerate(q): R.dat(i, quanh(A((1., 0, 0)), np.radians(a))@R.G[:, i] if k == 0 else R.G[:, X.cha[i]]@g)
