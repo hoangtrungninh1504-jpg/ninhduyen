@@ -54,7 +54,7 @@ Cập nhật 01/01/2027. Trạng thái: **Xong** (đã ở nhánh chính, đạt
 | Ôm: vành mũ đầu bếp cấn đầu người kia | claude/ntv-cam-xuc | Đang làm | Xem hình trước, sau |
 | Soi lỗi độc lập | claude/ntv-soi-loi | Đã ghép tới f6e7d5e, còn Đang làm | |
 | LỖI NGƯỜI DÙNG: kể hổ, gấu, 3 xe mà phim bỏ gấu, chỉ một xe, lại báo "app chưa có" | claude/ntv-soi-loi | Đã ghép. Phim Claude thật đạt khi có chọn sẵn Hổ, Bến Út (bản cũ cùng lựa chọn: bỏ gấu, một xe); còn chờ lượt không chọn sẵn | du_nguoi.test.mjs; phim đúng lời kể đó đủ hổ, gấu, 3 xe, không thoại, cả khi chọn sẵn và không chọn |
-| Màu xe theo lời kể (mọi xe biết nói, xe mẫu, xe bánh lớn của thú) | claude/ntv-soi-loi | Xong, đang hỏi lại phiên GHÉP đã gộp chưa | mau_xe.test.mjs, phim Claude thật "xe buýt xanh" |
+| Màu xe theo lời kể (mọi xe biết nói, xe mẫu, xe bánh lớn của thú) | claude/ntv-soi-loi | Xong, phiên GHÉP xác nhận đã gộp và vẽ thử đúng màu | mau_xe.test.mjs, phim Claude thật "xe buýt xanh" |
 | Nhắc phim đang dở ở trang chính; bấm Làm tiếp thì phim dở chạy trước phim chờ | claude/ntv-soi-loi | Xong, phiên GHÉP báo đã gộp | Bài kiểm, ảnh 1366x768 và màn hẹp |
 | Gõ không dấu nhận đồ vật trong kho, siết tên âm | claude/ntv-soi-loi | Xong, phiên GHÉP báo đã gộp | Tên từ hai tiếng, không trùng món khác; tên một tiếng vẫn phải có dấu |
 | Nút Dừng lúc Claude viết kịch bản Cover | claude/ntv-soi-loi | Xong, phiên GHÉP báo đã gộp | Dừng rồi viết lại với lựa chọn cũ và mới |
