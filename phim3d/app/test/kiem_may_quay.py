@@ -95,6 +95,8 @@ def dau_that():
     """Diễn viên cõng, cúi: máy tự đặt giữ được hai mắt ở chỗ đầu thật, không phải chỗ đầu lúc đứng thẳng. Cú không có đầu nào bị cắt thì giữ nguyên từng con số."""
     def mat(c, n): q = n._dung_san(); P, h, _ = mq.vet(c.p, n)[c.F]; i = np.clip(c.F+1, 0, len(q['T'])-1); d = n.X.vai_tro['dau']; X = P[:, None]+mq.xoay(h, (q['R'].P[i, d]-n.X.D[d])*n.co)[:, None]+mq.xoay(h, np.repeat(c._than(n).nhin[None], len(h), 0)); x, y, _ = c.chieu(c.r, X); return float(np.maximum(np.abs(x).max(1), np.abs(y).max(1))[c.trong].max())
     phim.TI_LE = 16/9; p = phim.Phim('rung', giay=6); x = p.dien_vien('anh_tuan', s=100, ngang=3.9, quay=90); y = p.dien_vien('be_na', s=100, ngang=2.9, quay=-90); p.tuong_tac('cong', 1, x, y); p.dao_dien(); cu = xong(p); xa = [round(mat(c, c.nv), 2) for c in cu]; assert max(xa) < 1, xa
+    for a, b in (('Thỏ Bông', 'Ếch Cốm'), ('Ếch Cốm', 'Ếch Cốm')):      # bốn con đứng sát: cuối cú không cắt mắt con nào đang ở trong hình
+        p = phim.Phim('phong', giay=5); ds = [p.dien_vien(m, s=s, ngang=g) for m, s, g in (('Heo Hồng', 60, 0), ('Ếch Cốm', 60, .5), (a, 60.5, -.5), (b, 60.5, 0))]; cu = xong(p); xa = [round(mat(c, n), 2) for c in cu for n in (c.nv, ds[0])]; assert max(xa) < 1, (a, b, xa)
     p = phim.Phim('pho', giay=3); p.dien_vien('anh_tuan', s=100, ngang=1); p.quay('ngang_mat', p.nv[0], tu=0, co='toan'); c = xong(p)[0]; assert c._giu_dau(c.r) is c.r
 
 
