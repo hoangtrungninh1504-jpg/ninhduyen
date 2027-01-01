@@ -10,7 +10,7 @@
 # CÚ 8 | 11-12 | cận mặt | tiến vào | Bọ Tí ngơ ngác, dấu hỏi trên đầu
 # CÚ 9 | 12-13.5 | toàn thân | ngang đường | Một hàng người tuyết, có một bạn màu hồng đứng cứng đờ
 # CÚ 10 | 13.5-14.5 | cận mặt | đứng yên | Bánh nín thở, nến vẫn cháy, Bọ Tí lướt ngang
-# CÚ 11 | 14.5-16 | cận mặt | đứng yên | Cánh Cụt biết bí mật: liếc Bánh, liếc theo Bọ Tí, rồi áp má cười khúc khích với ta
+# CÚ 11 | 14.5-16 | cận mặt | đứng yên | Cánh Cụt nhảy cẫng, chìa cánh về phía Bánh mách khán giả: nó đây này!
 # CÚ 12 | 16-17.5 | toàn thân | ngang đường | Bọ Tí khựng lại, rồi lùi từng chút
 # CÚ 13 | 17.5-19 | cận mặt | tiến vào | Nhìn kỹ, giây 18: Ồ! Bánh cười toe
 # CÚ 14 | 19-20 | toàn thân | trước mũi xe Gió | Bánh vọt đi, Bọ Tí quay đầu xe đuổi
@@ -92,11 +92,13 @@ def nguoi_tuyet(p):
     # Bánh giả người tuyết
     dung_im(banh, 0, 7.9, dang='đứng', tay='dang chéo xuống, xoè'); banh.cam_xuc(0, {'phung_phiu': .7, 'ngac_nhien': .3}); banh.dat(3.5, trong=.1, nhin_x=0); banh.dat(3.9, trong=.2, nhin_x=-.9); banh.dat(4.5, trong=.3, nhin_x=.9)
     cut.cam_xuc(0, 'vui'); cut.quay(4.2, goc=42, trong=.3); cut.quay(6.1, goc=90, trong=.3); cut.lam(4.5, [(0, dict(dang='đứng', tay_P='miệng', than='cúi 8'))], bpm=60, den=6.2, vao=.1);
-    # Cánh Cụt biết bí mật: liếc Bánh, liếc theo Bọ Tí, nhìn ta, hai cánh áp má cười khúc khích, gật một cái; giây 6 trở lại dáng cũ
-    rung = [(.78+j*.11, dict(tay='mắt', hong=(.03*(-1)**j, 0, -.05*(j % 2)), than=(6, 5*(-1)**j, 0), dau=(3, -5*(-1)**j, 0))) for j in range(5)]
-    cut.lam(4.5, [(0, dict(dang='đứng', dau='quay trái 24')), (.34, dict(dau='quay trái 28')), (.56, dict(dau='quay phải 26')), (.66, dict(dau='quay phải 26')), *rung, (1.31, dict(tay='mắt', hong=(0, 0, 0), than=(4, 0, 0), dau=(20, 0, 0))), (1.43, dict(tay='mắt', than=(0, 0, 0), dau=(0, 0, 0))), (1.5, dict(tay='mắt'))], bpm=60, den=6, vao=.1, ra=.03, tho=False)
-    for t, x in ((4.5, 1.2), (4.9, -1.2), (5.2, 0)): cut.dat(t, trong=.1, nhin_x=x)
-    cut.cam_xuc(4.52, {'vui': .5, 'ngac_nhien': .6}, trong=.1); cut.cam_xuc(5.25, {'vui': .8, 'ngac_nhien': .5, 'mi': -.35}, trong=.1); cut.cam_xuc(5.88, 'vui', trong=.1)
+    # Cánh Cụt mách nhỏ khán giả: nhảy cẫng hai cánh giơ cao, rồi chìa cánh về phía Bánh, hết nhìn Bánh lại nhìn ta: nó đây này! Giây 6 trở lại dáng cũ
+    nhun = lambda j: (0, 0, -.07*(j % 2))
+    vui = [(j*.125, dict(dang='đứng', tay='giơ cao', hong=nhun(j), than=(0, 7*(-1)**(j//2), 0), dau=(-6, 0, 0))) for j in range(5)]
+    mach = [(.625+j*.125, dict(tay_T='dang ngang, lên 0.15', tay_P='hông', hong=nhun(j), than=(0, 6, 0), dau='quay trái 26' if j < 3 else 'quay phải 4' if j < 5 else 'quay trái 22')) for j in range(7)]
+    cut.lam(4.5, [*vui, *mach, (1.5, dict(tay_T='dang ngang', tay_P='hông', hong=(0, 0, 0)))], bpm=60, den=6, vao=.1, ra=.03, tho=False)
+    for t, x in ((4.5, 0), (5.1, 1.1), (5.5, 0), (5.78, 1)): cut.dat(t, trong=.08, nhin_x=x)
+    cut.cam_xuc(4.5, {'vui': .9, 'ngac_nhien': .5, 'mi': -.35}, trong=.1); cut.cam_xuc(5.9, 'vui', trong=.1)
     # khựng, lùi lại, nhìn kỹ
     bo.cam_xuc(5.9, 'ngac_nhien', trong=.1); bo.dat(5.9, trong=.1, nhin_x=0); xong = bo.lui(6.4, met=3.6, trong=1)
     bo.dat(6.6, trong=.2, nhin_x=-1); bo.cam_xuc(7.2, 'nham_hiem'); bo.dat(7.4, trong=.2, chui=.06)
