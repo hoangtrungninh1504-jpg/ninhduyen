@@ -78,6 +78,8 @@ meo.di_tren(2, heo, den=8, tu='chân', toi='ngực')           # con nhỏ nhả
   `p.tua_nhau(0, [heo, (ech1, heo, 'bụng'), (ech2, ech1, 'vai'), (ech3, heo, 'đầu')])`
 - Mỗi con một dáng: thêm `'ngửa'`, `'nghiêng'`, `'sấp'`, `'ngồi'` ở cuối; con nằm trên đất ghi `(con, 'ngồi')`. Ngồi dựa `'lưng'` một con đang ngồi là tựa lưng vào nhau, dựa `'vai'` là ngồi sát cạnh, dựa `'bụng'` con đang nằm là lấy bụng làm gối tựa:
   `p.tua_nhau(0, [(bo, 'ngồi'), (me, bo, 'lưng', 'ngồi'), (meo, bo, 'đùi', 'sấp')], den=8, day='giật mình')`
+- Con nhỏ ngủ hẳn trên mình con lớn: ghi `'trên bụng'`, `'trên lưng'`... trong `tua_nhau`, hoặc cho nhảy lên giữa phim bằng `nam_tren` (tới `den` tự đứng dậy nhảy xuống, cần khoảng 5 giây trở lên). Con nhỏ cỡ nửa con lớn trở xuống:
+  `p.tua_nhau(0, [gau, (meo, gau, 'trên bụng', 'sấp')])` · `meo.nam_tren(2, heo, cho='bụng', dang='sấp', den=8.5, day='giật mình')`
 - Đang nằm vẫn `cam_xuc`, `noi`, `chop`, `lam(t, 'lắc đầu')` được, đầu quay vừa đủ để không lún vào bạn. `day='giật mình'`: tới `den` thì bật dậy; bỏ trống thì dậy từ từ. `gau.nam(...)` cũng nhận `day`.
 - `tua_nhau` để `t` ít nhất 3 giây nếu muốn thấy đi lại rồi nằm; con nằm phải nằm suốt lúc con khác đứng trên. Con đi trên nên nhỏ bằng nửa con nằm trở xuống: `p.dien_vien('Mèo Vàng', co=.45)`. Chỗ: chân hông bụng lưng ngực vai đầu.
 - Máy nên đặt cao 1,5 đến 2 m nhìn xuống: `p.may_dung(p.ven_duong(97, -1.2, 1.9), p.ven_duong(94, 0, .25), 38)`.

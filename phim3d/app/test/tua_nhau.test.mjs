@@ -82,13 +82,19 @@ for (const [ten, NHOM] of [['mỗi con tựa đúng phần thân được chỉ'
     for (const [k, v] of Object.entries(d)) { assert.ok(v.lun < .01, `${k}: lún ${v.lun} m`); assert.ok(v.ho < .02, `${k}: hở ${v.ho} m`); assert.ok(v.dung_cho < .02, `${k}: còn cách đúng chỗ tựa ${v.dung_cho} m`); }
   });
 }
+for (const ds of [['0', '1', '2', '3'], ['4', '5', '6', '7'], ['8']]) {
+  test(`con nhỏ nằm hẳn trên mình con lớn (${ds})`, bo, async () => {
+    const { ma, ra } = await chay('--len', ...ds); assert.equal(ma, 0, ra.slice(-2500)); const d = doc(ra); assert.equal(Object.keys(d).length, ds.length);
+    for (const [k, v] of Object.entries(d)) { assert.ok(v.lun < .01, `cảnh ${k}: lún ${v.lun} m`); assert.ok(v.ho < .02, `cảnh ${k}: hở ${v.ho} m`); assert.ok(v.day > .1, `cảnh ${k}: tuột xuống đất`); if ('nhanh' in v) { assert.ok(v.nhanh < 7, `nhảy cóc ${v.nhanh} m/giây`); assert.ok(v.cuoi < .03, `xuống rồi mà còn lơ lửng ${v.cuoi} m`); } }
+  });
+}
 test('đang nằm tựa: quay đầu, nói, chớp mắt được mà không lún; giật mình thì bật dậy nhanh', bo, async () => {
   const { ma, ra } = await chay('--dau'); assert.equal(ma, 0, ra.slice(-2500)); const d = JSON.parse(ra.trim().split('\n').at(-1));
   assert.ok(d.quay > 12, `đầu chỉ quay ${d.quay} độ`); assert.ok(d.mieng > .15, `miệng không nói ${d.mieng}`); assert.ok(d.chop > .6, `mắt không chớp ${d.chop}`); assert.ok(d.lun < .01, `lún ${d.lun} m`); assert.ok(d.day < 1, `dậy chậm ${d.day} giây`); assert.ok(d.dung > .6, 'dậy rồi chưa đứng thẳng');
 });
 test('gọi sai thì báo lỗi dễ hiểu, có gợi ý', bo, async () => {
   const { ma, ra } = await chay('--loi'); assert.equal(ma, 0, ra.slice(-2500)); const d = JSON.parse(ra.trim().split('\n').at(-1));
-  assert.match(d.kieu, /ý bạn là/); assert.match(d.mot_con, /2 tới 5/); assert.match(d.chua_nam, /không nằm suốt/); assert.match(d.dang, /ngửa, nghiêng, sấp, ngồi/); assert.match(d.tua_lai, /đang tựa/); assert.match(d.cho, /chân, hông, bụng/); assert.match(d.to_qua, /co=/); assert.match(d.phan, /không có chỗ tựa/); assert.match(d.vong, /vòng tròn/); assert.match(d.ngoai, /cùng danh sách/);
+  assert.match(d.kieu, /ý bạn là/); assert.match(d.mot_con, /2 tới 5/); assert.match(d.chua_nam, /không nằm suốt/); assert.match(d.dang, /ngửa, nghiêng, sấp, ngồi/); assert.match(d.tua_lai, /đang tựa/); assert.match(d.cho, /chân, hông, bụng/); assert.match(d.to_qua, /co=/); assert.match(d.tren, /cùng danh sách/); assert.match(d.ngan, /ít nhất/); assert.match(d.phan, /không có chỗ tựa/); assert.match(d.vong, /vòng tròn/); assert.match(d.ngoai, /cùng danh sách/);
 });
 });
-test('hướng dẫn có lệnh tựa nhau, nằm, đi trên mình', () => { const s = readFileSync(path.join(APP, 'DIEN_VIEN.md'), 'utf8'); for (const k of ['tua_nhau(', 'di_tren(', '.nam(', "'dua_vai'", "'goi_dau'", "'gac_len'"]) assert.ok(s.includes(k), k); });
+test('hướng dẫn có lệnh tựa nhau, nằm, đi trên mình', () => { const s = readFileSync(path.join(APP, 'DIEN_VIEN.md'), 'utf8'); for (const k of ['tua_nhau(', 'di_tren(', 'nam_tren(', 'trên bụng', '.nam(', "'dua_vai'", "'goi_dau'", "'gac_len'"]) assert.ok(s.includes(k), k); });

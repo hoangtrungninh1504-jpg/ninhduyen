@@ -34,6 +34,18 @@ def tren(ca):
     return dict(lun=max(x[a, n][0] for x in r for a in range(n)), ho=max(min(x[a, n][1] for a in range(n)) for x in r), tho=max(cao)-min(cao), nhanh=float(v.max()*24), cuoi=float(kq['pos'][150:168, 2].max()))
 
 
+LEN = [('Heo Hồng', 'Mèo Vàng', .45, 'bụng', 'sấp'), ('Gấu Nâu Bự', 'be_na', .5, 'bụng', 'ngửa'), ('Bò Sữa Đồng Cỏ', 'Cún Đốm', .45, 'bụng', 'sấp'), ('cv_heo', 'cv_ech', .5, 'ngực', 'sấp'), ('Voi Con', 'Chuột Nhắt Anh Hùng', .5, 'lưng', 'nghiêng'), ('anh_tuan', 'Mèo Vàng', .45, 'bụng', 'sấp'), ('Cá Sấu Sông', 'Ếch Cốm', .4, 'lưng', 'sấp'), ('Gấu Trúc Non', 'cv_ech', .45, 'bụng', 'ngồi')]
+
+
+def len_(i):
+    """Con nhỏ nằm hẳn trên mình con lớn. Số 8: nhảy lên giữa phim, nằm, giật mình nhảy xuống, có hai con khác đang tựa."""
+    if i < 8:
+        a, b, co, cho_, dg = LEN[i]; p = Phim('phong', giay=5); A_ = p.dien_vien(a, s=60); B_ = p.dien_vien(b, s=60, co=co); p.tua_nhau(0, [A_, (B_, A_, 'trên '+cho_, dg)]); may(p); p.hoan_tat(); r = [do_tua.do([A_, B_], f) for f in (2, 40, 84)]
+        return dict(lun=max(x[0][0, 1][0] for x in r), ho=max(x[0][0, 1][1] for x in r), day=min(-x[1][1] for x in r)/A_.L)
+    p = Phim('phong', giay=9); heo = p.dien_vien('cv_heo', s=60); e1, e2 = [p.dien_vien('cv_ech', s=60, ngang=x) for x in (1, -1)]; p.tua_nhau(0, [heo, (e1, heo, 'bụng'), (e2, heo, 'đầu')]); m = p.dien_vien('Mèo Vàng', s=58, ngang=-1, co=.4); m.nam_tren(1.2, heo, cho='bụng', den=7.6, day='giật mình'); may(p); p.hoan_tat()
+    r = [do_tua.do([heo, e1, e2, m], f) for f in (76, 90, 110, 130)]; k = m._dung_san(); v = np.linalg.norm(np.diff(k['pos'][:210], axis=0), axis=1)*24; return dict(lun=max(x[0][i, 3][0] for x in r for i in range(3)), ho=max(x[0][0, 3][1] for x in r), day=min(-x[1][3] for x in r)/heo.L, nhanh=float(v.max()), cuoi=float(k['pos'][190:210, 2].max()), ngang=float(k['R'].P[100, m.X.vai_tro['nguc'], 2]))
+
+
 def dau():
     """Nằm tựa mà vẫn quay đầu, nói, chớp mắt; giây 6,5 giật mình dậy."""
     p = Phim('phong', giay=8); a, b, c = [p.dien_vien(m, s=60+i) for i, m in enumerate(('cv_heo', 'cv_ech', 'be_na'))]; p.tua_nhau(0, [a, (b, a, 'bụng'), (c, a, 'lưng', 'ngồi')], den=6.5, day='giật mình'); b.cam_xuc(1, 'vui'); b.noi(2, 'Chào bạn heo, bạn ngủ ngon không?'); b.lam(3.5, 'lắc đầu', den=5); b.chop(1.9); c.lam(3.5, 'gật đầu', den=5); may(p); p.hoan_tat(); ra = {}
@@ -49,7 +61,8 @@ def loi():
     p = Phim('phong', giay=5); a, b, c = (p.dien_vien(m, s=60+i, co=co) for i, (m, co) in enumerate((('Heo Hồng', 1), ('Ếch Cốm', 1), ('Mèo Vàng', .4))))
     thu('kieu', lambda: p.tua_nhau(0, [a, b], kieu='gối đầuu')); thu('mot_con', lambda: p.tua_nhau(0, [a])); thu('chua_nam', lambda: c.di_tren(0, a, cho='bụng')); thu('dang', lambda: a.nam(0, 'treo ngược'))
     thu('phan', lambda: p.tua_nhau(0, [a, (b, a, 'cánh quạt')])); thu('vong', lambda: p.tua_nhau(0, [(a, b, 'vai'), (b, a, 'vai')])); thu('ngoai', lambda: p.tua_nhau(0, [a, (b, c, 'vai')]))
-    p.tua_nhau(0, [a, b], kieu='gối đầu'); thu('tua_lai', lambda: p.tua_nhau(2, [a, b])); thu('cho', lambda: c.di_tren(0, a, cho='mũi')); thu('to_qua', lambda: p.dien_vien('Gấu Nâu Bự', s=61).di_tren(0, a, cho='bụng')); return ra
+    thu('tren', lambda: p.tua_nhau(0, [a, (c, b, 'trên bụng')]))
+    p.tua_nhau(0, [a, b], kieu='gối đầu'); thu('ngan', lambda: c.nam_tren(1, a, den=3)); thu('tua_lai', lambda: p.tua_nhau(2, [a, b])); thu('cho', lambda: c.di_tren(0, a, cho='mũi')); thu('to_qua', lambda: p.dien_vien('Gấu Nâu Bự', s=61).di_tren(0, a, cho='bụng')); return ra
 
 
 if __name__ == '__main__':
@@ -57,4 +70,4 @@ if __name__ == '__main__':
     if q == '--dau': print(json.dumps(dau()))
     elif q == '--loi': print(json.dumps(loi(), ensure_ascii=False))
     else:
-        for x in ds: print('@@'+json.dumps({x: tua(x) if q == '--tua' else cho(x) if q == '--cho' else tren(TREN[int(x)])}, ensure_ascii=False), flush=True)
+        for x in ds: print('@@'+json.dumps({x: tua(x) if q == '--tua' else cho(x) if q == '--cho' else len_(int(x)) if q == '--len' else tren(TREN[int(x)])}, ensure_ascii=False), flush=True)

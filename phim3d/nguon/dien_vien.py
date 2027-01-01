@@ -77,6 +77,9 @@ class DienVien(NhanVat):
     def nam(s, t, dang='ngửa', den=None, mat='ngu', quay=0., day='êm'):
         """Nằm (ngửa, nghiêng, sấp) hoặc ngồi bệt một mình, thở đều."""
         return TN.nam(s, t, dang, den, mat, quay, day)
+    def nam_tren(s, t, lon, cho='bụng', dang=None, den=None, mat='ngu', day='êm'):
+        """Nhảy lên mình con lớn đang nằm rồi nằm ngủ luôn trên đó."""
+        return TN.nam_tren(s, t, lon, cho, dang, den, mat, day)
     def di_tren(s, t, lon, den=None, tu=None, toi=None, cho=None, quay=None):
         """Đi (tu, toi) hoặc đứng (cho) trên mình con lớn đang nằm, chân bám theo cả lúc nó thở."""
         return TN.di_tren(s, t, lon, den, tu, toi, cho, quay)
@@ -542,7 +545,7 @@ class DienVien(NhanVat):
         nam_ = 1.*(TN.san_san(s, s._T) < .01) if s.tua else 1.      # đang nằm tựa: dáng đã thả theo da thật, ước chừng theo khớp thì báo nhầm
         for c in X.chi.values():
             if c.loai == 'chan' and c.ten in dat:
-                W = pos+nhan(Z, R.P[:, c.ban])*s.co; ch = (dat[c.ten][2] > .95) & ((R.dung < .05) | (c.goc == X.vai_tro['hong'])); q = R.loi['hut_'+c.ten]*ch*ngoai; bao['hut'] = max(bao.get('hut', 0), float(np.minimum(q[1:], q[:-1]).max()/L))      # lỡ đúng một khung lúc nhấc chân thì mắt không thấy
+                W = pos+nhan(Z, R.P[:, c.ban])*s.co; ch = (dat[c.ten][2] > .95) & ((R.dung < .05) | (c.goc == X.vai_tro['hong'])); q = R.loi['hut_'+c.ten]*ch*ngoai*nam_; bao['hut'] = max(bao.get('hut', 0), float(np.minimum(q[1:], q[:-1]).max()/L))      # lỡ đúng một khung lúc nhấc chân thì mắt không thấy
             if c.loai != 'chan': bao['hut_tay'] = max(bao.get('hut_tay', 0), float(R.loi['hut_'+c.ten].max()/c.dai))
         for i in (X.vai_tro['hong'], X.vai_tro['dau'], *(c.ban for c in X.chi.values() if c.loai == 'tay')): thap = min(thap, float(((R.P[:, i, 2]-X.r[i]*.5)*ngoai*nam_).min()))
         bao['chim'] = -thap/L
