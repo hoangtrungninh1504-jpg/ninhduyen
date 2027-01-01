@@ -175,8 +175,15 @@ class TrenNhanVat(unittest.TestCase):
     def test_mo_phim_da_nam_thi_nam_san(s):
         for t in ('quy_va_hit_dat_1', 'chong_day_1', 'hai_nguoi_ngoi_cat_2'): H = s.dien(t + '.dongtac.json')[1]; s.assertLess(np.abs(np.diff(H[:12])).max(), .02, t)
 
+    def test_nam_ngua_thi_lung_phang(s):
+        """Người thật nằm phẳng rồi ngồi dậy: lưng nhân vật cũng phẳng, không nửa nằm nửa ngồi, rồi ngồi lên thật."""
+        from phim import Phim
+        tep = os.path.join(T, 'mau_that', 'nam_roi_ngoi_day_1.dongtac.json'); a = Phim('phong', giay=8).dien_vien('anh_tuan', s=90); a.lam(0, tep); R, X = a._dung_san()['R'], a.X
+        giua = lambda loai: R.P[:, [q.tren for q in X.chi.values() if q.loai == loai]].mean(1)
+        u = giua('tay') - giua('chan'); g = np.degrees(np.arcsin(u[:, 2] / np.linalg.norm(u, axis=1))); s.assertLess(np.abs(g[58:82]).max(), 10); s.assertGreater(g[95:112].max(), 30)
+
     def test_dang_ngoi_thi_dung_len_tu_ton(s):
-        for t in ('hai_nguoi_ngoi_cat_2', 'quy_va_hit_dat_1', 'quy_va_hit_dat_2'):
+        for t in ('hai_nguoi_ngoi_cat_2', 'quy_va_hit_dat_1', 'quy_va_hit_dat_2', 'chong_day_1'):
             for ten, sau in (('đi', lambda a, h: a.di(h + .8, s=93)), ('vẫy', lambda a, h: a.lam(h + .1, 'vẫy', den=h + 2.5))):
                 _, H, het = s.dien(t + '.dongtac.json', sau); e = int(het * 24); s.assertLess(np.diff(H[e - 12:e + 80]).max() * 24, 1.1, f'{t} rồi {ten}')
             _, H, het = s.dien(t + '.dongtac.json'); e = int(het * 24); s.assertLess(abs(H[e + 40] - H[e - 6]), .06, f'{t}: hết động tác thì phải ngồi nguyên')
