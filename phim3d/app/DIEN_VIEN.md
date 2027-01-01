@@ -54,5 +54,17 @@ p.tuong_tac('om', 4, bo, be)                               # người đầu đ�
 - Đồ cầm sẵn trong tay (gậy, đèn lồng) tự cất đi lúc diễn bằng tay, nhảy, bắt tay, ôm. Riêng mic giữ cả khi nhảy, lúc `hat` tự đưa lên trước miệng; chỉ cất khi bắt tay, ôm. Xong khiêu vũ, ôm thì hai người tự lùi nửa bước.
 - Đặt người sau cách người đầu khoảng 1,5 đến 3 m và chừa 2 giây để đi tới.
 
-## 6. Máy quay
+## 6. Lên xe, lái xe, xuống xe
+```python
+xe = p.them('gio', s=100, toc_do=0); na = p.dien_vien('be_na', s=97, ngang=3); bo = p.dien_vien('anh_tuan', s=98, ngang=-3)
+xong = max(bo.len_xe(.5, xe), na.len_xe(.3, xe, 'ben'))     # tự đi tới cửa rồi nhảy lên, trả về giây ngồi yên; len_xe(0, xe) là ngồi sẵn từ đầu phim
+xe.toc(xong, 0); xe.toc(xong+1.5, 9); xe.toc(9, 9); xe.toc(10, 0)      # xe đứng yên lúc lên, lúc xuống
+bo.xuong_xe(10.2)                                            # nhảy xuống cạnh cửa, trả về giây chạm đất, rồi di, lam như thường
+```
+- Lên được mọi xe biết nói, kể cả xe mẫu và xe tự tạo; không lên được xe bánh lớn của thú. Người, thú hai chân, robot, đồ vật có hai tay hai chân đều ngồi được. Đặt người cách cửa 1 đến 3 m để khỏi đi lâu.
+- Bỏ trống chỗ thì lấy ghế lái trước. Chỗ: `lai` `ben` `sau` `sau_2`...: dom_dom lai, sau · lam_lam lai, sau đến sau_4 (ngồi quay ngang) · bac_buyt, cuu_hoa, ben_ut lai, ben, sau... · gio lai, ben, sau.
+- Trên xe vẫn `noi` `cam_xuc` `nhin_x` `lam` bằng tay và đầu (`'vẫy'`, `'chỉ'`); người lái chỉ rời tay phải. Xe nhảy, lách, phanh, nói cười thì người bám theo; cửa kính xe tự mở trống cho thấy mặt. Người quá cao so với cabin tự thu nhỏ một chút.
+- Quay mặt người trên xe: `p.quay('ngang_mat', na, ...)` `'day_vao'` như thường, app tự ngắm qua cửa. Hai người: `p.quay('hai_nguoi', [bo, na], ...)`. Thấy cả xe thì quay xe.
+
+## 7. Máy quay
 Người nhỏ hơn xe ba lần nên máy phải gần hơn: `p.may_theo(na, lech=(1.8, -3, 1.1), nhin=(0, 0, .8))`, `p.may_dung(p.ven_duong(206, 1.5, 1.2), na, 38)`. Mọi `p.quay('day_vao', na, ...)` tự tính theo cỡ người. Có xe và người chung hình thì đặt người gần máy.

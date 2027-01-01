@@ -846,12 +846,16 @@ def xuat_canh(phim, thu_muc, rong, cao, bao=None):
         xe_cua, troi_cua = {}, {}      # nhân vật của mỗi vật; ô khối che trời, dựng ở khung miệng há vừa
         for q, nv_ in enumerate(phim.nv):
             for o in [nv_.xe, *nv_.xe.children_recursive]: xe_cua[o.name] = q
+        goc_ngoi = {}      # người ngồi xe: da tính ở dáng dựng nên đầu, tay cứng cũng phải ở dáng dựng, không thì đầu cúi thấp in vệt tối lên ngực
+        for nv_ in phim.nv:
+            if getattr(nv_, 'chuyen_xe', None): import len_xe; goc_ngoi.update(len_xe.dang_goc(nv_))
+        def dat_o(f, i): o = dong[i]; return Mt[f, i] if o.name not in goc_ngoi else phim.nv[xe_cua[o.name]].vet[HINH[f][0]]['M'] @ goc_ngoi[o.name]
         def che_cua(q):
             if q not in troi_cua:
                 f = int(np.abs(Hm[:, q] - .6 * Hm[:, q].max()).argmin()); V, T, n = [], [], 0
                 for i, o in enumerate(dong):
                     if xe_cua.get(o.name) != q or any(m and m.name.startswith('MMKinh') for m in o.data.materials): continue      # mũ kính, nắp ly trong suốt không che sáng
-                    me = o.data; me.calc_loop_triangles(); v = _lay(me.vertices, 'co', 3) @ Mt[f, i, :3, :3].T + Mt[f, i, :3, 3]; V.append(v); T.append(_lay(me.loop_triangles, 'vertices', 3, 'i') + n); n += len(v)
+                    me = o.data; me.calc_loop_triangles(); Md = dat_o(f, i); v = _lay(me.vertices, 'co', 3) @ Md[:3, :3].T + Md[:3, 3]; V.append(v); T.append(_lay(me.loop_triangles, 'vertices', 3, 'i') + n); n += len(v)
                 troi_cua[q] = f, CheTroi(np.concatenate(V), np.concatenate(T), nv_goc[q][f], min(.05, max(.014, .014*phim.nv[q]._cao)) if getattr(phim.nv[q], 'la_nguoi', False) else None)
             return troi_cua[q]
         nv_goc = [np.array([n._vi_tri((a - 1) / 24)[0].z for a, _ in HINH]) for n in phim.nv]
@@ -861,7 +865,7 @@ def xuat_canh(phim, thu_muc, rong, cao, bao=None):
             L.C = L.C.copy(); L.cau = True; it_nhat = _lay(o.data.attributes['sang_min'].data, 'value', 1) if o.data.attributes.get('sang_min') else None; quay = o.data.users >= 4 or 'banh' in o.name.lower()      # bánh lăn: chỉ tính phần nó tự che
             def xong(a): L.C[:, 3] = np.maximum(np.clip(.08 + 1.12 * _lang(a, L.T, 2), .08, 1), it_nhat[L.goc] if it_nhat is not None and L.goc is not None else 0)      # bề mặt gần nhau còn hắt sáng cho nhau
             if quay: viec.append(luong.submit(lambda: xong(CheTroi(L.P, L.T).tinh(L.P, L.N))))
-            else: f, c = che_cua(q); M = Mt[f, i] @ G; n = L.N @ np.linalg.inv(M[:3, :3]); viec.append(luong.submit(lambda: xong(c.tinh(L.P @ M[:3, :3].T + M[:3, 3], n / np.maximum(np.linalg.norm(n, axis=1), 1e-9)[:, None]))))
+            else: f, c = che_cua(q); M = dat_o(f, i) @ G; n = L.N @ np.linalg.inv(M[:3, :3]); viec.append(luong.submit(lambda: xong(c.tinh(L.P @ M[:3, :3].T + M[:3, 3], n / np.maximum(np.linalg.norm(n, axis=1), 1e-9)[:, None]))))
         da_ghi, viec, cho_ghi = {}, [], []; luong = ThreadPoolExecutor(min(8, os.cpu_count() or 4))      # numpy nhả khoá khi tính nên nhiều luồng chạy song song thật; bpy chỉ đọc ở luồng chính
         def luoi_cua(o):
             if o.name in da.vat: return da.luoi(o, X.mesh(o.data, np.eye(4)))

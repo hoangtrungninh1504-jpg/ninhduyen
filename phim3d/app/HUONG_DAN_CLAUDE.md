@@ -59,7 +59,7 @@ def tao():
 
 **Thú cưỡi xe**: `doi = p.them(('soi', 'cuu_hoa'), s=20)`. Mặc định là mặt thú, thêm `_xe=True` là mặt xe, kể cả trong `p.quay`. Đẹp nhất trên `cuu_hoa`, `dom_dom`. Tránh `ben_ut`, cabin che mặt.
 
-**Người, thú, robot, đồ vật có tay chân** biết đi, chạy, nhảy múa, ôm, bắt tay, cầm đồ, hát: `na = p.dien_vien('be_na', s=200, ngang=.8)`. Chuyện nào cần thì đọc `app/DIEN_VIEN.md` (tên mẫu, động tác, cách đặt máy) trước khi viết.
+**Người, thú, robot, đồ vật có tay chân** biết đi, chạy, nhảy múa, ôm, bắt tay, cầm đồ, hát: `na = p.dien_vien('be_na', s=200, ngang=.8)`. Họ ngồi lái, ngồi sau xe biết nói được: `na.len_xe(1, xe)`, `na.xuong_xe(8)`. Chuyện nào cần thì đọc `app/DIEN_VIEN.md` (tên mẫu, động tác, cách đặt máy) trước khi viết.
 
 Không dùng nhân vật, câu cửa miệng, thương hiệu của phim, game, đồ chơi có thật. Người dùng xin thì chọn nhân vật của app hợp tính nhất và nói rõ một câu.
 
