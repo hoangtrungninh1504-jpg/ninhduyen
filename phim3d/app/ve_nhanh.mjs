@@ -56,8 +56,9 @@ export function tenCard(s) {
 }
 export const laPhanMem = (s) => /swiftshader|llvmpipe|softpipe|lavapipe|basic render|\bwarp\b|software/i.test(String(s ?? ''));
 
-export function thamSoTrinhDuyet({ tep, hoSo, url, cong, nen = process.platform, goc = process.getuid?.() === 0 }) {
-  return [
+/** cach: { bo, them } bớt và thêm tham số để vẽ bằng card người dùng chọn (card.mjs). */
+export function thamSoTrinhDuyet({ tep, hoSo, url, cong, nen = process.platform, goc = process.getuid?.() === 0, cach = null }) {
+  const ts = [
     '--headless=new', `--user-data-dir=${hoSo}`, '--no-first-run', '--no-default-browser-check', '--hide-crash-restore-bubble',
     '--disable-extensions', '--disable-sync', '--disable-background-networking', '--disable-component-update', '--disable-default-apps', '--disable-domain-reliability', '--disable-breakpad', '--disable-crash-reporter',
     '--disable-search-engine-choice-screen', '--metrics-recording-only', '--mute-audio', '--password-store=basic', '--use-mock-keychain',
@@ -70,8 +71,9 @@ export function thamSoTrinhDuyet({ tep, hoSo, url, cong, nen = process.platform,
     ...(nen === 'win32' ? ['--use-angle=d3d11'] : []),
     ...(/edge/i.test(tep) ? ['--edge-skip-compat-layer-relaunch'] : []), // Edge tự mở lại chính nó thì app mất dấu tiến trình
     ...(nen === 'linux' && goc ? ['--no-sandbox'] : []),
-    '--window-size=640,360', url,
+    '--window-size=640,360',
   ];
+  return [...ts.filter((t) => !cach?.bo?.includes(t)), ...(cach?.them ?? []), url];
 }
 
 /* Chạy trước mã của trang: báo lỗi, báo tên card, và tự đóng khi app đã tắt đột ngột. */
@@ -122,7 +124,7 @@ export async function donHoSoCu(goc = tmpdir()) {
 }
 
 /** Mở máy chủ riêng cùng một trình duyệt ẩn. xuLy(req, res, url) trả false khi không nhận đường dẫn đó. */
-async function moPhien({ trinhDuyet, themUrl = '', trang, xuLy, tep = () => null, hanMoMs = 45000, tinHieu }) {
+async function moPhien({ trinhDuyet, cach = null, themUrl = '', trang, xuLy, tep = () => null, hanMoMs = 45000, tinHieu }) {
   donHoSoCu(); // chạy song song, không bắt lượt vẽ chờ
   const ma = randomBytes(24).toString('hex'), hoSo = mkdtempSync(path.join(tmpdir(), 'ntv_ve_')); writeFileSync(path.join(hoSo, TEP_CHU), String(process.pid));
   const p = { may: null, trangDaMo: false, dong: false };
@@ -181,8 +183,8 @@ async function moPhien({ trinhDuyet, themUrl = '', trang, xuLy, tep = () => null
     if (tinHieu?.aborted) throw new LoiVeNhanh('Đã hủy', { huy: true });
     tinHieu?.addEventListener('abort', huy, { once: true });
     await new Promise((r, h) => { srv.once('error', h); srv.listen(0, '127.0.0.1', r); }); cong = srv.address().port;
-    const url = `http://127.0.0.1:${cong}/ve.html?viec=${ma}${themUrl}`, ts = thamSoTrinhDuyet({ tep: trinhDuyet, hoSo, url });
-    t = /\.mjs$/.test(trinhDuyet) ? chay(process.execPath, [trinhDuyet, ...ts]) : chay(trinhDuyet, ts); // .mjs: trình duyệt giả khi thử
+    const url = `http://127.0.0.1:${cong}/ve.html?viec=${ma}${themUrl}`, ts = thamSoTrinhDuyet({ tep: trinhDuyet, hoSo, url, cach }), tc = cach?.env ? { env: { ...process.env, ...cach.env } } : {};
+    t = /\.mjs$/.test(trinhDuyet) ? chay(process.execPath, [trinhDuyet, ...ts], tc) : chay(trinhDuyet, ts, tc); // .mjs: trình duyệt giả khi thử
     const ten = tenTrinhDuyet(trinhDuyet);
     t.xong.then((r) => {
       if (p.dong) return;
@@ -196,10 +198,10 @@ async function moPhien({ trinhDuyet, themUrl = '', trang, xuLy, tep = () => null
 }
 
 /** Mở thử trình duyệt một lần để biết nó vẽ bằng card nào. */
-export async function thuTrinhDuyet({ trinhDuyet = timTrinhDuyet(), tinHieu, hanMoMs = 45000 } = {}) {
+export async function thuTrinhDuyet({ trinhDuyet = timTrinhDuyet(), cach = null, tinHieu, hanMoMs = 45000 } = {}) {
   if (!trinhDuyet) throw new LoiVeNhanh('Không thấy Microsoft Edge, Chrome hay trình duyệt cùng loại trên máy.');
-  const p = await moPhien({ trinhDuyet, tinHieu, hanMoMs, trang: () => '<!DOCTYPE html><html><head><meta charset="utf-8"></head><body></body></html>', xuLy: () => false });
-  try { const may = await Promise.race([p.coMay, p.hong]); return { trinhDuyet, mayVe: tenCard(may), phanMem: laPhanMem(may) }; } finally { await p.dongLai(); }
+  const p = await moPhien({ trinhDuyet, cach, tinHieu, hanMoMs, trang: () => '<!DOCTYPE html><html><head><meta charset="utf-8"></head><body></body></html>', xuLy: () => false });
+  try { const may = await Promise.race([p.coMay, p.hong]); return { trinhDuyet, chuoi: may, mayVe: tenCard(may), phanMem: laPhanMem(may) }; } finally { await p.dongLai(); }
 }
 
 /* ── ffmpeg ── */
@@ -270,7 +272,7 @@ export function tepTrong(goc, duong) {
   try { const g = realpathSync(goc), f = realpathSync(path.join(g, r)); return f.startsWith(g + path.sep) && statSync(f).isFile() ? f : null; } catch { return null; }
 }
 
-async function veMotLuot({ canhJson, phimJson, thuMucCanh, tepRa, rong, cao, tong, tieng, ffmpeg, baoKhung, baoMay, tinHieu, trinhDuyet, maHoa, hanMoMs, hanKhungMs, anh, dau, ds, baoAnh, raTrong }) {
+async function veMotLuot({ cach, bot = '', canhJson, phimJson, thuMucCanh, tepRa, rong, cao, tong, tieng, ffmpeg, baoKhung, baoMay, tinHieu, trinhDuyet, maHoa, hanMoMs, hanKhungMs, anh, dau, ds, baoAnh, raTrong }) {
   const co = rong * cao * 4, cho = new Map(), tam = ds ? tepRa : tepRa.replace(/(\.\w+)$/, '_tam$1');
   let tiep = 0, dangGhi = false, soDo = {}, ff = null, lat = null, henKhung = null, p = null, xongHinh, lucDau = 0, lucAnh = 0, dangNen = false;
   const duHinh = new Promise((r) => { xongHinh = r; });
@@ -301,7 +303,7 @@ async function veMotLuot({ canhJson, phimJson, thuMucCanh, tepRa, rong, cao, ton
   try {
     dongHo();
     p = await moPhien({
-      trinhDuyet, tinHieu, hanMoMs, themUrl: (phimJson ? '&phim=1' : '') + (ds ? `&ds=${ds.join(',')}` : anh ? `&tu=${dau}&den=${dau + 1}` : '') + (raTrong ? '&trong=1' : '') + themVe(), trang: () => readFileSync(path.join(WEB3D, 've.html'), 'utf8'),
+      trinhDuyet, cach, tinHieu, hanMoMs, themUrl: bot + (phimJson ? '&phim=1' : '') + (ds ? `&ds=${ds.join(',')}` : anh ? `&tu=${dau}&den=${dau + 1}` : '') + (raTrong ? '&trong=1' : '') + themVe(), trang: () => readFileSync(path.join(WEB3D, 've.html'), 'utf8'),
       tep: (d) => {
         if (d === '/phim.json' && phimJson) return { than: phimJson, kieu: 'application/json' };
         if (d === '/canh.json') return { than: canhJson, kieu: 'application/json' };
@@ -333,18 +335,23 @@ async function veMotLuot({ canhJson, phimJson, thuMucCanh, tepRa, rong, cao, ton
     if (r.ma !== 0 || !ds && (!existsSync(tam) || !statSync(tam).size)) throw loiFf(r);
     if (!ds && !anh) chac(tam);
     if (!ds) await doiTen(tam, tepRa);
-    return { mayVe: tenCard(may), phanMem: laPhanMem(may), trinhDuyet: tenTrinhDuyet(trinhDuyet), maHoa: anh ? null : maHoa[1], giayVe, soDo };
+    return { mayVe: tenCard(may), chuoi: may, phanMem: laPhanMem(may), trinhDuyet: tenTrinhDuyet(trinhDuyet), maHoa: anh ? null : maHoa[1], giayVe, soDo };
   } catch (e) {
+    if (e instanceof LoiVeNhanh) e.card = !!p?.may && !laPhanMem(p.may); // trang đã mở được bằng card thật
     ff?.giet(); await Promise.all([p?.dongLai(), ff?.xong]); if (!ds) rmSync(tam, { force: true });
     throw e;
   } finally { clearTimeout(henKhung); }
 }
 
+/** Các mức vẽ nhẹ dần khi card thiếu bộ nhớ hoặc hỏng: đủ; bớt khử răng cưa và phản chiếu; chế độ nhẹ. */
+export const MUC_VE = ['', '&msaa=2&mt=0', '&nhe=1'];
+export const laHetNho = (s) => /hết bộ nhớ|không tạo được bộ đệm/i.test(String(s ?? ''));
+
 /** Vẽ cảnh đã xuất trong thuMucCanh thành tepRa. tieng = [[giây bắt đầu, tệp], ...].
  *  baoAnh(png): cứ 1,5 giây một ảnh nhỏ của khung đang vẽ. raTrong: tệp ghi thêm ảnh khung anhTai chỉ có nhân vật, nền trong suốt, cắt sát.
  *  anhTai: chỉ vẽ một khung (số thứ tự từ 0) ra ảnh PNG; hoặc danh sách khung tăng dần, khi đó tepRa có mẫu số như cu_%02d.png. */
 export async function veNhanh({ thuMucCanh, tepRa, rong, cao, tong, tieng = [], ffmpeg = 'ffmpeg', baoKhung, baoMay, tinHieu, anhTai, baoAnh, raTrong, trinhDuyet, hanMoMs = 45000, hanKhungMs = 180000 }) {
-  const ds = trinhDuyet ? [trinhDuyet] : dsTrinhDuyet().slice(0, 2);
+  const C = await import('./card.mjs'), cach = await C.cachVe(), ds = trinhDuyet ? [trinhDuyet] : C.xepTrinhDuyet(dsTrinhDuyet(), cach).slice(0, 2);
   if (!ds.length) throw new LoiVeNhanh('Không thấy Microsoft Edge, Chrome hay trình duyệt cùng loại trên máy.');
   if (rong % 2 || cao % 2) throw new LoiVeNhanh('Cỡ hình phải là số chẵn.');
   const c = JSON.parse(readFileSync(path.join(thuMucCanh, 'canh.json'), 'utf8'));
@@ -354,16 +361,27 @@ export async function veNhanh({ thuMucCanh, tepRa, rong, cao, tong, tieng = [], 
   const dsAnh = Array.isArray(anhTai) ? [...new Set(anhTai.map((k) => Math.max(0, Math.min(soKhung - 1, k))))].sort((a, b) => a - b) : null;
   if (dsAnh) tong = dsAnh.length; else if (anh) tong = 1; else if (soKhung !== tong) throw new LoiVeNhanh(`Cảnh có ${soKhung} khung, phim cần ${tong}.`);
   const canhJson = JSON.stringify({ ...c, rong, cao }), chung = { canhJson, phimJson: phim && JSON.stringify({ ...phim, rong, cao }), thuMucCanh, tepRa, rong, cao, tong, tieng, ffmpeg, baoKhung, baoMay, tinHieu, hanMoMs, hanKhungMs, anh, baoAnh, raTrong, ds: dsAnh, dau: anh && !dsAnh ? Math.max(0, Math.min(soKhung - 1, anhTai)) : 0 };
-  let maHoa = anh ? null : await chonMaHoa({ ffmpeg, rong, cao, tinHieu }), loi, daLai = -1;
-  for (let i = 0; i < ds.length;) {
-    try { return await veMotLuot({ ...chung, trinhDuyet: ds[i], maHoa }); } catch (e) {
-      loi = e;
+  let maHoa = anh ? null : await chonMaHoa({ ffmpeg, rong, cao, tinHieu }), loi, daLai = -1, coCard = false, hetNho = false; const dau = cach?.cpu ? 0 : C.mucNho(rong * cao); let muc = dau;
+  const luot = async (td, cachNay, m) => {
+    for (;;) try { return await veMotLuot({ ...chung, trinhDuyet: td, cach: cachNay, bot: MUC_VE[m], maHoa }); } catch (e) {
       if (e.huy || tinHieu?.aborted) throw new LoiVeNhanh('Đã hủy', { huy: true });
-      if (e.maHoa && maHoa && maHoa[1] !== 'libx264') { maHoa = X264(Math.min(rong, cao)); daThu.set(`${ffmpeg}|${rong}x${cao}`, maHoa); continue; } // card mã hóa hỏng giữa phim: vẽ lại, mã hóa bằng CPU
+      if (!e.maHoa || !maHoa || maHoa[1] === 'libx264') throw e;
+      maHoa = X264(Math.min(rong, cao)); daThu.set(`${ffmpeg}|${rong}x${cao}`, maHoa); // card mã hóa hỏng giữa phim: vẽ lại, mã hóa bằng CPU
+    }
+  };
+  const xong = (r, them = {}) => { const lech = cach?.khop && !cach.khop(r.chuoi) ? cach.chon.ten : null; return { ...r, muc, baoCard: C.cauBao({ muc: r.phanMem ? 0 : muc, hetNho, tuCu: dau > 0 && muc === dau, lech, mat: cach?.mat ? cach.chon.ten : null, may: r.phanMem ? 'bộ xử lý' : r.mayVe, ...them }) }; };
+  for (let i = 0; i < ds.length;) {
+    try { const r = await luot(ds[i], cach, muc); if (hetNho && !r.phanMem) await C.nhoMuc(rong * cao, muc, r.mayVe); return xong(r); } catch (e) {
+      loi = e; if (e.huy) throw e; coCard ||= e.card === true;
+      // Thiếu bộ nhớ thì vẽ nguyên mức cũ cũng hỏng lại: bớt chi tiết ngay.
+      if (e.card && laHetNho(e.message) && muc < 2) { hetNho = true; muc++; continue; }
       if (e.thuLai && daLai !== i) { daLai = i; continue; } // mở lại đúng trình duyệt đó một lần: tiến trình card mới, vẽ lại từ đầu
-      if (!e.doiMay && !e.thuLai) throw e;
-      i++;
+      if (e.thuLai && e.card && muc < 2) { muc = 2; continue; } // card ngắt hai lần liền: thử mức nhẹ trước khi bỏ card này
+      if (!e.doiMay && !e.thuLai && !laHetNho(e.message)) throw e;
+      i++; if (i < ds.length) muc = hetNho ? 1 : dau;
     }
   }
+  // Card mở được trang mà vẽ không nổi: bộ xử lý qua chính trình duyệt đó vẫn nhanh hơn Blender nhiều.
+  if (coCard && !cach?.cpu) try { muc = 0; return xong(await luot(ds[0], C.raThamSo('cpu'), 0), { lui: 'cpu' }); } catch (e) { if (e.huy) throw e; }
   throw loi;
 }
