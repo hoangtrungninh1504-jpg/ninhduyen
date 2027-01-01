@@ -243,7 +243,11 @@ class DuongDi:
                 nhanh = min(1, n/(.8*L)); toi = np.sign(((dat[k+1]-dat[k])[:2]@A((math.sin(hd[k]), -math.cos(hd[k])))) or 1); g = np.interp(u, [0, .25, .62, .9, 1], [26, 42, 6, -14, -9]); g = g if toi > 0 else np.interp(u, [0, .3, .8, 1], [-4, 8, 20, 12]); G[f] = g*nhanh; t0 = max(i0, a-max(2, int(.13/s.dt))); fr = np.arange(t0, a); G[fr] = 26*nhanh*(toi > 0)*muot((fr-t0+1)/max(a-t0+1, 1)); t1 = min(T-1, b_+max(2, int(.08/s.dt))); fs = np.arange(b_, t1+1); i0 = b_+1
                 if len(fs) and b_ < T-1: G[fs] = G[b_]*(1-muot((fs-b_)/max(t1-b_, 1)))
             if i0 < T: P[i0:] = dat[-1] if len(dat) == len(quang)+1 else dat[len(quang)]; H[i0:] = hd[len(quang)]
-            for a, b in s.rieng: P[a:b+1] = s.pos[a:b+1]+nhan(quanh(LEN, s.h[a:b+1]), san); H[a:b+1] = s.h[a:b+1]; G[a:b+1] = 0; cham[a:b+1] = 1; cao[a:b+1] = 0
+            for a, b in s.rieng:
+                P0, H0, G0, z0 = P[a-1].copy(), H[a-1], G[a-1], cao[a-1]; P[a:b+1] = s.pos[a:b+1]+nhan(quanh(LEN, s.h[a:b+1]), san); H[a:b+1] = s.h[a:b+1]; G[a:b+1] = 0; cham[a:b+1] = 1; cao[a:b+1] = 0
+                l = P0-P[a]; l[2] = 0; d = np.linalg.norm(l); m = min(int(.25/s.dt), b-a)
+                if a < 1 or m < 3 or not .05*L < d < 1.2*L: continue      # bước đi dở dang: chân còn ở phía sau thì bước nốt cho gọn, không nhảy cóc về dưới thân
+                f = np.arange(a, a+m); u = (f-a+1)/(m+1); e = 1-muot(u); P[f] += l*e[:, None]; H[f] += (np.remainder(H0-s.h[a]+math.pi, 2*math.pi)-math.pi)*e; G[f] = G0*e; cao[f] = z0*e+.30*min(d, .5*L)*np.sin(math.pi*u); cham[f] = 0
             ra[c.ten] = (P, H, G, cham, cao)
         return ra
 

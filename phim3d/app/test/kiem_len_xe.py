@@ -6,6 +6,7 @@ import numpy as np
 import xuat_nhanh; xuat_nhanh.che_do_nhe()
 from mathutils.bvhtree import BVHTree
 from phim import *
+from xuong import LEN, nhan, quanh
 import len_xe as LX, khoang_xe as KX, xe_song
 
 ds = sys.argv[1:] or list(KX.CHO); do = {}; NGUOI = ('anh_tuan', 'be_na', 'Gấu Nâu Bự', 'cu_ti', 'rb_ti_tach', 'Hổ Lửa')
@@ -41,6 +42,10 @@ if ds != ['--loi']:
                 if r.c.get('tran'):
                     W = np.array(th.inverted()); z = max((dinh(o, dg)@W[:3, :3].T+W[:3, 3])[:, 2].max() for o in n.luoi)+.5; lon('qua_tran_'+k, z-r.c['tran'])
                 if n is a: lon('hut_'+k, N['hut']); do['co_'+k+'_'+n.ma] = round(N['f'], 2)
+    for k, x, a, b, t0, d in nhom:      # bước nốt rồi mới nhảy: bàn chân còn ở phía sau không được nhảy cóc về dưới thân
+        q = a._dung_san(); r = a.chuyen_xe[0]; i = np.flatnonzero((q['T'] > r.t0-.15) & (q['T'] < r.t0+.15))
+        for v in (v for ten, v in q['dat'].items() if ten.startswith('chan')):
+            W = q['pos']+nhan(quanh(LEN, q['h']), v[0]*a.co); lon('chan_coc_'+k, np.linalg.norm(np.diff(W[i, :2], axis=0), axis=1).max())
     for k, x, a, b, t0, d in nhom:      # liền mạch: gốc người không nhảy cóc, xuống xong đứng trên mặt đường
         P = a._dung_san()['pos']; X = np.array([q['P'][:] for q in x.vet])[:len(P)]; q = np.linalg.norm(np.diff(P-X[:len(P)], axis=0), axis=1)*24; lon('nhanh_nhat_'+k, q.max()); lon('cao_cuoi_'+k, abs(P[-1, 2])); goc = [p.duong(a._xep_di()[-1]['b'][0])[0]]; lon('xa_dich_'+k, abs(np.linalg.norm(P[-1, :2]-np.array(goc[0])[:2])-4.6))
     print(json.dumps(do)); raise SystemExit
