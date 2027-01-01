@@ -23,7 +23,7 @@ Cập nhật 01/01/2027. Trạng thái: **Xong** (đã ở nhánh chính, đạt
 | Mang video cover từ bản app cũ sang | claude/ntv-cover-video | Đang làm | Có bài kiểm |
 | Bắt chuyển động người thật | claude/ntv-cover-dong-tac | Chờ ghép (13d6fb2) | Giữ cả phần sửa của phiên nhân vật |
 | Cover: góc máy, cận mặt giống mẫu hơn | claude/ntv-cover-hinh | Đang làm | Điểm máy quay tăng trên 5 mẫu, không sửa thước đo |
-| Cover: nghe đủ câu khi nhạc nền to | claude/ntv-cover-tieng | Đang làm | Có số trước, sau |
+| Cover: nghe đủ câu khi nhạc nền to | claude/ntv-cover-tieng | Chờ ghép | Số trước, sau ở COVER.md; chưa thử phim thật, chưa chạy Windows |
 | Claude viết cảnh nhanh hơn: xem thử ít lần hơn | claude/ntv-thu-app-that | Đang làm | So 2 phim mỗi bên, chất lượng không giảm |
 | Dựng cảnh bằng Python nhanh hơn | agent trong phiên chính | Đang làm | Đầu ra giống hệt trước khi sửa |
 | Đóng gói đủ bản nặng, bản nhẹ, mã nguồn | nhánh chính | Đang làm | Lượt kiểm ra đủ ba gói |
