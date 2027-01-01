@@ -8,7 +8,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 
 const GOC = mkdtempSync(path.join(tmpdir(), 'ntv-tach-'));
-process.env.NTV_KHO_PHIM = path.join(GOC, 'phim');
+process.env.NTV_KHO_PHIM = path.join(GOC, 'phim'); process.env.NTV_COVER_CONG_CU = path.join(GOC, 'cong_cu'); process.env.NTV_COVER = path.join(GOC, 'cover');
 const { BoCongCu } = await import('../cover_tai.mjs'), { TachGiong } = await import('../tach_giong.mjs'), { taoServer } = await import('../server.mjs'), { kiemTra, caiDat } = await import('../moi_truong.mjs');
 const D = Buffer.alloc(300000, 7), MA = createHash('sha256').update(D).digest('hex');
 let lan = 0, cham = false, hong = false;
@@ -41,6 +41,11 @@ test('qua máy chủ: xem, tải, và không cho Cover tải chồng', async () 
     const c = await gui('/api/cover/cong-cu/tai'); assert.equal(c.status, 400); assert.match((await c.json()).loi, /bộ nghe giọng hát/); const p = b.dang.xong; await gui('/api/tach-giong/dung'); await p; cham = false; assert.equal(b.dang, null);
   } finally { cham = false; sv.closeAllConnections(); sv.close(); }
 });
+test('máy chủ tự nối hai bên: mục Cover đang tải thì bộ tách giọng không tải chồng vào cùng thư mục', async () => {
+  const sv = taoServer(); await new Promise((x) => sv.listen(0, '127.0.0.1', x)); const g = `http://127.0.0.1:${sv.address().port}`; sv.cover.cc.dang = { huy() {}, cac: [] };
+  try { const r = await fetch(`${g}/api/tach-giong/tai`, { method: 'POST', headers: { 'content-type': 'application/json', 'x-ntv': '1', origin: g }, body: '{}' }); assert.equal(r.status, 400); assert.match((await r.json()).loi, /đang tải bộ công cụ Cover/); } finally { await fetch(`${g}/api/tach-giong/dung`, { method: 'POST', headers: { 'content-type': 'application/json', 'x-ntv': '1', origin: g }, body: '{}' }); sv.cover.cc.dang = null; await sv.cover.tat(); await new Promise((x) => { sv.close(x); sv.closeAllConnections(); }); }
+});
+
 test('"Cài phần còn thiếu" không dính tới bộ tách giọng', () => {
   const s = readFileSync(new URL('../moi_truong.mjs', import.meta.url), 'utf8'); assert.doesNotMatch(s, /uvr|spleeter|sherpa/i); assert.ok(kiemTra && caiDat);
 });

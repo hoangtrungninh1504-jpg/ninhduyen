@@ -58,7 +58,7 @@ const taiVe = (ten, phu) => `attachment; filename="${phu}"; filename*=UTF-8''${e
 const taoKhoTn = (xuong, am, don) => new KhoTaiNguyen({ xuong, don }).cam(nganAmThanh(am, { docCongThucAm, docWav }));
 
 export function taoServer({ hang = new HangDoi(), xuong = new Xuong(), am = new KhoAm(), kho = taoKhoTn(xuong, am), xemGiong = kiemGiong, xemMoiTruong = kiemTra, cai = caiDat, moClaude = moCuaSoClaude, thuLai = () => mayNhanh({ lai: true }), moThuMuc, may, dem, don = true, cover: coverSan, tachGiong: tachSan } = {}) { // don: false thì người gọi tự dọn thùng rác sau
-  const cover = coverSan ?? new Cover({ hang, am, coGiong: () => giong?.co !== false }), tachGiong = tachSan ?? new TachGiong({ ban: () => !!cover.congCu?.dang });
+  const cover = coverSan ?? new Cover({ hang, am, coGiong: () => giong?.co !== false }), tachGiong = tachSan ?? new TachGiong({ ban: () => !!cover.cc?.dang });
   const thuVien = new ThuVien(hang, { mo: moThuMuc, don });
   const caiVao = { chay: false, tien_do: null, loi: null };
   let mt = null, mtDang = null, dangThu = 0, giong = null, giongDang = null;
