@@ -10,6 +10,14 @@ on:
         description: Chỉ kiểm mục Cover video trên Windows
         type: boolean
         default: false
+      lap_bai:
+        description: Chỉ lặp các tệp bài kiểm này trên Windows để tìm lỗi lúc có lúc không, ví dụ app/test/dang_mo.test.mjs
+        type: string
+        default: ''
+      so_lan:
+        description: Lặp mấy lần
+        type: string
+        default: '10'
 
 permissions:
   contents: read
@@ -51,8 +59,44 @@ jobs:
           .\bo_chay\node\node.exe app/test/ci/thu_cover.mjs
           exit $LASTEXITCODE
 
+  # Tìm lỗi lúc có lúc không: lặp vài tệp bài kiểm trên ba máy Windows, không chạy phần còn lại.
+  lap_windows:
+    if: github.event_name == 'workflow_dispatch' && inputs.lap_bai
+    runs-on: windows-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix: { may: [1, 2, 3] }
+    defaults:
+      run:
+        shell: pwsh
+        working-directory: phim3d
+    steps:
+      - uses: actions/checkout@v4
+        with: { persist-credentials: false }
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.13' }
+      - name: Gộp bộ chạy kèm (Node, Python, bpy, ffmpeg)
+        run: python gop_bo_chay.py bo_chay "$env:RUNNER_TEMP\tam"
+      - name: Cài bộ lái trình duyệt (dùng Edge có sẵn của máy)
+        run: |
+          npm install --ignore-scripts --prefix "$env:RUNNER_TEMP\pw" playwright-core@1.63.0
+          "NODE_PATH=$env:RUNNER_TEMP\pw\node_modules;$PWD\app\test\ci\nut" >> $env:GITHUB_ENV
+      - name: Lặp bài kiểm
+        env: { BAI: "${{ inputs.lap_bai }}", SO_LAN: "${{ inputs.so_lan }}" }
+        run: |
+          $env:PATH = "$PWD\bo_chay\python;$PWD\bo_chay\ffmpeg;$env:SystemRoot\System32;$env:SystemRoot"
+          $env:NTV_PYTHON = "$PWD\bo_chay\python\python.exe"; $env:NTV_PYTHON_BPY = $env:NTV_PYTHON; $env:NTV_PYTHON_THAT = $env:NTV_PYTHON; $env:NTV_PY_THAT = $env:NTV_PYTHON
+          $bai = $env:BAI.Split(' ', [StringSplitOptions]::RemoveEmptyEntries); $hong = 0
+          foreach ($i in 1..[int]$env:SO_LAN) {
+            .\bo_chay\node\node.exe --import ./app/test/ci/vo_mjs.mjs --test --test-reporter=spec $bai
+            if ($LASTEXITCODE -ne 0) { $hong++ }
+            Write-Host "LẦN ${i}: mã $LASTEXITCODE"
+          }
+          Write-Host "HỎNG $hong trên $env:SO_LAN lần"; if ($hong) { exit 1 }
+
   windows:
-    if: ${{ !inputs.chi_cover }}
+    if: ${{ !inputs.chi_cover && !inputs.lap_bai }}
     runs-on: windows-latest
     timeout-minutes: 90
     defaults:
@@ -180,7 +224,7 @@ jobs:
 
   # Các bài nặng (mỗi bài 5 tới 25 phút) chạy trên máy riêng, song song, để cả lượt không phải đợi chúng nối đuôi nhau. Không bớt bài nào.
   windows_nang:
-    if: ${{ !inputs.chi_cover }}
+    if: ${{ !inputs.chi_cover && !inputs.lap_bai }}
     runs-on: windows-latest
     timeout-minutes: 75
     strategy:
@@ -223,7 +267,7 @@ jobs:
 
   # Mở, tắt, nâng cấp app trên Windows. LongPathsEnabled=0 như Windows 11 mặc định.
   mo_app:
-    if: ${{ !inputs.chi_cover }}
+    if: ${{ !inputs.chi_cover && !inputs.lap_bai }}
     runs-on: windows-latest
     strategy:
       fail-fast: false
@@ -262,7 +306,7 @@ jobs:
         with: { name: 'anh-mo-app-${{ strategy.job-index }}', path: ket_qua, if-no-files-found: warn, retention-days: 14 }
 
   ubuntu:
-    if: ${{ !inputs.chi_cover }}
+    if: ${{ !inputs.chi_cover && !inputs.lap_bai }}
     runs-on: ubuntu-latest
     timeout-minutes: 90
     defaults:
@@ -316,7 +360,7 @@ jobs:
         with: { name: hinh-va-phim-ubuntu, path: ket_qua, if-no-files-found: warn, retention-days: 14 }
 
   ubuntu_nang:
-    if: ${{ !inputs.chi_cover }}
+    if: ${{ !inputs.chi_cover && !inputs.lap_bai }}
     runs-on: ubuntu-latest
     timeout-minutes: 75
     strategy:

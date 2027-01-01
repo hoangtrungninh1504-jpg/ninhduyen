@@ -36,7 +36,15 @@ function mo(ten, cong, them = {}, tep = 'server.mjs') {
 const dangChay = (c) => /đang chạy tại http:\/\/127\.0\.0\.1:(\d+)/.exec(c.nk)?.[1];
 /** Hỏi bằng kết nối riêng, để đặt được Host. */
 const hoi = (cong, duong, headers = {}) => new Promise((r) => { const q = http.get({ host: '127.0.0.1', port: cong, path: duong, headers, agent: false }, (s) => { let b = ''; s.on('data', (x) => { b += x; }).on('end', () => { let j = null; try { j = JSON.parse(b); } catch { /* không phải JSON */ } r({ ma: s.statusCode, h: s.headers, b, j }); }).on('error', () => r(null)); }); q.on('error', () => r(null)); });
-const CONG = 42000 + (process.pid % 9000);
+const CONG = 20000 + (process.pid % 11000); // dưới dải cổng Linux (32768) và Windows (49152) tự cấp cho các kết nối tạm
+/** Cổng trống đầu tiên từ `tu`: bài kiểm khác chạy song song có thể đang giữ cổng đó, app sẽ mở ở cổng khác và bài này hỏi nhầm chỗ. */
+async function congTrong(tu) {
+  for (let c = tu; c < tu + 15; c++) {
+    const may = http.createServer(), loi = await new Promise((r) => { may.once('error', r); may.listen(c, '127.0.0.1', () => may.close(() => r(null))); });
+    if (!loi) return c; console.log(`CỔNG BẬN: ${c} ${loi.code}`);
+  }
+  throw new Error(`Không có cổng trống từ ${tu}`);
+}
 
 /* ── Trả lời được trong lúc đọc kho; bấm mở hai lần ── */
 test('đọc dần ra đúng như đọc một mạch, và có nhường giữa chừng', async () => {
@@ -48,7 +56,7 @@ test('đọc dần ra đúng như đọc một mạch, và có nhường giữa 
 });
 
 test('kho rất lớn: app đang đọc vẫn trả lời, lần mở thứ hai chờ rồi nhường, không báo lỗi', async () => {
-  kho('lon', 150); const cong = CONG, a = mo('lon', cong, { NTV_THU_CHAM: '60' });   // đọc hết mất khoảng 9 giây
+  kho('lon', 150); const cong = await congTrong(CONG), a = mo('lon', cong, { NTV_THU_CHAM: '60' });   // đọc hết mất khoảng 9 giây
   const m = await cho(async () => { const r = await hoi(cong, '/api/mo-app'); return r?.j?.dang_nap?.tong && r; }, 'trả lời giữa lúc đọc'); assert.equal(m.j.dang_mo, true); assert.equal(m.j.dang_nap.tong, 150); assert.ok(m.j.dang_nap.xong < 150); assert.ok(!dangChay(a));
   assert.match(m.h['content-security-policy'], /default-src 'none'; script-src 'self'/); assert.equal(m.h['x-frame-options'], 'DENY');
   const b = mo('lon', cong, { NTV_CHO_APP: '2' }), viec = hoi(cong, '/api/trang-thai');   // chịu được tối đa hai câu không trả lời
@@ -59,13 +67,13 @@ test('kho rất lớn: app đang đọc vẫn trả lời, lần mở thứ hai 
 });
 
 test('app đầu chết giữa lúc đọc kho: lần mở thứ hai tự mở app', async () => {
-  kho('chet', 120); const cong = CONG + 30, a = mo('chet', cong, { NTV_THU_CHAM: '60' }); await cho(async () => (await hoi(cong, '/api/mo-app'))?.j?.dang_nap?.tong, 'app đầu đang đọc');
+  kho('chet', 120); const cong = await congTrong(CONG + 30), a = mo('chet', cong, { NTV_THU_CHAM: '60' }); await cho(async () => (await hoi(cong, '/api/mo-app'))?.j?.dang_nap?.tong, 'app đầu đang đọc');
   const b = mo('chet', cong); await cho(() => /đang đọc kho phim/.test(b.nk), 'lần hai đang chờ'); a.kill('SIGKILL'); await a.het;
   await cho(() => dangChay(b) || b.ma !== undefined, 'lần hai thành app'); assert.ok(dangChay(b), b.nk); b.kill(); await b.het;
 });
 
 test('app đầu đứng hẳn giữa lúc đọc kho: lần mở thứ hai báo rõ rồi thôi', async () => {
-  kho('dung', 120); const cong = CONG + 60, a = mo('dung', cong, { NTV_THU_CHAM: WIN ? '200' : '60' }); await cho(async () => (await hoi(cong, '/api/mo-app'))?.j?.dang_nap?.tong, 'app đầu đang đọc'); assert.equal(JSON.parse(readFileSync(path.join(GOC, 'dung', 'mt', 'dang_mo.json'))).nap, true);
+  kho('dung', 120); const cong = await congTrong(CONG + 60), a = mo('dung', cong, { NTV_THU_CHAM: WIN ? '200' : '60' }); await cho(async () => (await hoi(cong, '/api/mo-app'))?.j?.dang_nap?.tong, 'app đầu đang đọc'); assert.equal(JSON.parse(readFileSync(path.join(GOC, 'dung', 'mt', 'dang_mo.json'))).nap, true);
   const b = mo('dung', cong, { NTV_CHO_APP: '2' }); await cho(() => /đang đọc kho phim/.test(b.nk), 'lần hai đang chờ'); dungHinh(a);
   try { await b.het; assert.equal(b.ma, 1, b.nk); assert.match(b.nk, /không trả lời/); assert.ok(!dangChay(b)); } finally { chayTiep(a); } a.kill(); await a.het;
 });
@@ -83,7 +91,7 @@ setInterval(() => {}, 1000);\n`); chmodSync(TD, 0o755);
 const so = (f) => (existsSync(f) ? readFileSync(f, 'utf8').trim().split('\n').map((x) => JSON.parse(x)) : []);
 
 test('cửa sổ mở ngay khi chưa đọc xong kho, chỉ một cái dù bấm mở hai lần; cửa sổ đen chờ tới lúc app mở xong', async () => {
-  kho('som', 100); const cong = CONG + 90, SO = path.join(GOC, 'so_som'), them = { NTV_KHONG_MO: null, NTV_TRINH_DUYET: TD, NTV_CUA_SO: path.join(GOC, 'cs'), NTV_THU_SO: SO, NTV_THU_CHAM: '60', NTV_CHO_THU_MUC_TAM: '1', NODE_OPTIONS: [VO[1], pathToFileURL(CHAM).href].filter(Boolean).map((x) => `--import=${x}`).join(' ') /* mo_app mở máy chủ ở tiến trình khác: nó cũng phải chạy được trình duyệt giả .mjs trên Windows */ }, log = () => { try { return readFileSync(path.join(GOC, 'som', 'mt', 'app.log'), 'utf8'); } catch { return ''; } };
+  kho('som', 100); const cong = await congTrong(CONG + 90), SO = path.join(GOC, 'so_som'), them = { NTV_KHONG_MO: null, NTV_TRINH_DUYET: TD, NTV_CUA_SO: path.join(GOC, 'cs'), NTV_THU_SO: SO, NTV_THU_CHAM: '60', NTV_CHO_THU_MUC_TAM: '1', NODE_OPTIONS: [VO[1], pathToFileURL(CHAM).href].filter(Boolean).map((x) => `--import=${x}`).join(' ') /* mo_app mở máy chủ ở tiến trình khác: nó cũng phải chạy được trình duyệt giả .mjs trên Windows */ }, log = () => { try { return readFileSync(path.join(GOC, 'som', 'mt', 'app.log'), 'utf8'); } catch { return ''; } };
   const a = mo('som', cong, them, 'mo_app.mjs'); await cho(() => so(SO).some((x) => x.trang), 'cửa sổ mở'); assert.equal(so(SO)[1].trang, 'dang_mo'); assert.doesNotMatch(log(), /đang chạy tại/, 'kho chưa đọc xong mà cửa sổ đã hiện');
   const m = await cho(async () => { const r = await hoi(cong, '/api/mo-app'); return r.j.cua_so === 1 && r; }, 'đếm được cửa sổ'); assert.ok(m.j.dang_nap); assert.equal(a.ma, undefined);
   const b = mo('som', cong, { ...them, NTV_THU_CHAM: '0' }, 'mo_app.mjs'); await b.het; assert.equal(b.ma, 0, b.nk); assert.equal((await hoi(cong, '/api/mo-app')).j.cua_so, 1);
@@ -95,7 +103,7 @@ test('cửa sổ mở ngay khi chưa đọc xong kho, chỉ một cái dù bấm
 });
 
 test('lúc đang đọc chỉ đưa ra đúng trang Đang mở app và tệp js của nó, cùng đầu bảo mật với app', async () => {
-  kho('trang', 80); const cong = CONG + 120, a = mo('trang', cong, { NTV_THU_CHAM: '60' }), t = await cho(() => hoi(cong, '/'), 'trang'); assert.equal(t.ma, 200); assert.match(t.b, /Đang mở app/); assert.match(t.h['content-type'], /text\/html/);
+  kho('trang', 80); const cong = await congTrong(CONG + 120), a = mo('trang', cong, { NTV_THU_CHAM: '60' }), t = await cho(() => hoi(cong, '/'), 'trang'); assert.equal(t.ma, 200); assert.match(t.b, /Đang mở app/); assert.match(t.h['content-type'], /text\/html/);
   const js = await hoi(cong, '/js/dang_mo.js'), khac = ['/js/app.js', '/logo.png', '/api/trang-thai', '/dang_mo.html', '/__proto__'].map((d) => { const x = { d, r: null }; x.p = hoi(cong, d).then((r) => { x.r = r; }); return x; });
   assert.match(js.h['content-type'], /javascript/); await hoi(cong, '/api/song'); assert.ok(!dangChay(a), 'vẫn đang đọc'); assert.deepEqual(khac.map((x) => x.r), khac.map(() => null), 'đường khác phải chờ máy chủ thật');
   await cho(() => dangChay(a), 'mở xong'); await Promise.all(khac.map((x) => x.p)); assert.deepEqual(khac.map((x) => x.r.ma), [200, 200, 200, 404, 404]); const that = await hoi(cong, '/'); assert.match(that.b, /js\/app\.js/);
@@ -105,10 +113,10 @@ test('lúc đang đọc chỉ đưa ra đúng trang Đang mở app và tệp js 
 
 test('trình duyệt thật: tự vào app và giữ phần sau dấu #; app chết giữa chừng thì nói rõ, không quay mãi', { skip: !pw && 'không có playwright' }, async () => {
   const td = await pw.chromium.launch(); try {
-    kho('that', 80); let cong = CONG + 150; const a = mo('that', cong, { NTV_THU_CHAM: '60' }); await cho(() => hoi(cong, '/api/song'), 'giữ cổng'); const p = await td.newPage(), loi = []; p.on('console', (x) => { if (/Content Security/.test(x.text())) loi.push(x.text()); });
+    kho('that', 80); let cong = await congTrong(CONG + 150); const a = mo('that', cong, { NTV_THU_CHAM: '60' }); await cho(() => hoi(cong, '/api/song'), 'giữ cổng').catch((e) => { throw new Error(`${e.message} ${cong}; app đã thoát: ${con.at(-1).ma}; app nói: ${con.at(-1).nk || '(không nói gì)'}`); }); const p = await td.newPage(), loi = []; p.on('console', (x) => { if (/Content Security/.test(x.text())) loi.push(x.text()); });
     await p.goto(`http://127.0.0.1:${cong}/#cai-dat`); assert.equal(await p.textContent('#ten'), 'Đang mở app'); await p.waitForFunction(() => /Đã đọc \d+ trong 80 phim/.test(document.querySelector('#so').textContent));
     assert.equal((await hoi(cong, '/api/mo-app')).j.cua_so, 1); await p.waitForSelector('#nav a', { timeout: 20000 }); assert.equal(new URL(p.url()).hash, '#cai-dat'); assert.deepEqual(loi, []); await cho(async () => (await hoi(cong, '/api/mo-app')).j.cua_so === 1, 'app vẫn đếm một cửa sổ'); await p.close(); a.kill(); await a.het;
-    cong += 20; kho('hong', 120); const b = mo('hong', cong, { NTV_THU_CHAM: '60' }); await cho(() => hoi(cong, '/api/song'), 'giữ cổng'); const q = await td.newPage(); await q.goto(`http://127.0.0.1:${cong}/`); await q.waitForFunction(() => /Đã đọc/.test(document.querySelector('#so').textContent)); b.kill('SIGKILL'); await b.het;
+    cong = await congTrong(cong + 20); kho('hong', 120); const b = mo('hong', cong, { NTV_THU_CHAM: '60' }); await cho(() => hoi(cong, '/api/song'), 'giữ cổng').catch((e) => { throw new Error(`${e.message} ${cong}; app đã thoát: ${con.at(-1).ma}; app nói: ${con.at(-1).nk || '(không nói gì)'}`); }); const q = await td.newPage(); await q.goto(`http://127.0.0.1:${cong}/`); await q.waitForFunction(() => /Đã đọc/.test(document.querySelector('#so').textContent)); b.kill('SIGKILL'); await b.het;
     await q.waitForFunction(() => document.querySelector('#ten').textContent === 'App chưa mở được', null, { timeout: 10000 }); assert.equal(await q.isVisible('#thanh'), false); assert.match(await q.textContent('#chu'), /bấm đúp NTVRenderVideoGame/);
   } finally { await td.close(); }
 });
