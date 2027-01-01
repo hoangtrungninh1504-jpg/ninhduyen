@@ -10,8 +10,9 @@
 # CÚ 8 | 11.5-13 | đặc tả | sát bánh xe | Bánh xe quay tít, lá bay
 # CÚ 9 | 13-14.5 | toàn thân | trước mũi | Bọ Tí văng đuôi, bẻ lái
 # CÚ 10 | 14.5-16 | hai xe | trượt dọc hai xe | Bọ Tí vượt lên ngang Gió, hai bên nhìn nhau cười
-# CÚ 11 | 16-18.5 | trung | chạy trước mũi Gió | Bánh ngoái lại vẫy rồi chỉ về phía trước
-# CÚ 12 | 18.5-20 | cận mặt | tiến vào | Bọ Tí hiểu là trò đuổi bắt, cười khoái chí lao theo
+# CÚ 11 | 16-17 | trung | chạy trước mũi Gió | Bánh ngoái lại vẫy gọi
+# CÚ 12 | 17-18.5 | trung | ngang hông | Bánh chỉ tay về phía trước: theo tớ nhé
+# CÚ 13 | 18.5-20 | cận mặt | tiến vào | Bọ Tí hiểu là trò đuổi bắt, cười khoái chí lao theo
 from phim import Phim, Doan
 
 # Dán nguyên khối này vào đầu mọi canh.py (app không cho import tệp riêng).
@@ -110,8 +111,9 @@ def duoi_theo(p):
     banh.dat(g(15.9), nhin_x=.9); banh.dat(g(16.9), nhin_x=.9); banh.dat(g(17.15), nhin_x=-.2)
     gio.toc(g(15.5), 14); gio.toc(g(16), 22); gio.toc(g(17), 15); gio.toc(g(20), 15)
     bo.doi_lan(g(16.25), -.3, trong=.7); bo.doi_lan(g(18.3), -1.7, trong=.9); bo.toc(g(20), 15)
-    banh.cam_xuc(g(15.9), 'hao_hung'); banh.quay(g(15.8), nhin=bo); banh.lam(g(15.7), 'vẫy', den=g(16.9)); banh.quay(g(17), goc=0); banh.lam(g(17), 'chỉ', den=g(18.5)); p.am('tinh_tang', g(17), nv=banh)
-    p.may_theo(gio, lech=(1.6, -3.2, 1.9), nhin=(0, .5, 1.5), tieu_cu=30, tu=g(16), den=g(18.5))
+    banh.cam_xuc(g(15.9), 'hao_hung'); banh.quay(g(15.8), nhin=bo); banh.lam(g(15.7), 'vẫy', den=g(16.9)); banh.quay(g(17), goc=0); banh.lam(g(17), [(0, dict(tay_P='ra trước, lên 0.35, chỉ', tay_T='gối', than='cúi 6')), (.5, dict(tay_P='ra trước, lên 0.5, chỉ', tay_T='gối', than='cúi 16')), (1, dict(tay_P='ra trước, lên 0.35, chỉ', tay_T='gối', than='cúi 6'))], bpm=120, den=g(18.5)); p.am('tinh_tang', g(17), nv=banh)
+    p.may_theo(gio, lech=(1.6, -3.2, 1.9), nhin=(0, .5, 1.5), tieu_cu=30, tu=g(16), den=g(17))
+    p.may_theo(gio, lech=(3.1, -2.1, 1.9), nhin=(0, .1, 1.55), tieu_cu=36, tu=g(17), den=g(18.5))      # ngang hông: thấy rõ tay chỉ về phía trước
 
     # 18.5 - 20: cười khoái chí lao theo
     bo.cam_xuc(g(18.3), 'cuoi'); bo.bieu_tuong(g(18.7), 'sao', dai=1); bo.dat(g(18.6), nhun=0); bo.dat(g(18.8), nhun=.12); bo.dat(g(19), nhun=-.08); bo.dat(g(19.2), nhun=0)
