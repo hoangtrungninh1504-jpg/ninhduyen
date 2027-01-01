@@ -4,6 +4,14 @@
 
 Người dùng đặt ra các quy tắc dưới đây ("tôi" là người dùng). Mọi phiên, mọi agent đều phải theo. Gọi anh, xưng em. App nằm ở `phim3d/`.
 
+## 0. Mở phiên mới
+Tôi không nhớ tên nhánh. Tôi chỉ nói "đây là file dự án của anh" rồi giao việc; phần còn lại em tự làm, không hỏi lại tôi:
+- Đọc `TIENDO.md`: trong đó ghi nhánh đang làm, làm tới đâu, bước tiếp theo.
+- Có repo `ninhduyen`: `git fetch origin <nhánh ghi trong TIENDO.md>` rồi làm trên bản mới nhất của nhánh đó. Nhánh mặc định của repo là dự án khác, không có app này.
+- Chỉ có gói mã nguồn (zip): giải nén, đọc `TIENDO.md` trong gói. Vào được repo thì so với `TIENDO.md` trên nhánh, bản nào mới hơn thì theo bản đó, và nói cho tôi biết nếu gói tôi đưa đã cũ. Không vào được repo thì làm trên gói, và báo tôi.
+- Phiên chỉ được đẩy lên nhánh khác: vẫn lấy mã từ nhánh đang làm. Muốn đẩy về đó thì hỏi tôi một câu có hoặc không.
+- Đổi nhánh đang làm thì sửa ngay dòng đó trong `TIENDO.md`.
+
 ## 1. Bắt buộc tuân thủ
 - Tôi hỏi thì chỉ trả lời, không sửa file. Chỉ sửa khi tôi bảo làm. Việc đã giao đang chạy thì vẫn chạy tiếp.
 - Trước khi sửa: nêu trong 1 đến 2 dòng sẽ làm gì, sửa file nào. Nêu xong làm luôn, không chờ duyệt.

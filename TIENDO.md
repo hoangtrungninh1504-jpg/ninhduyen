@@ -1,7 +1,10 @@
 # Tiến độ NTV Render Video Game
 
+**Nhánh đang làm: `claude/ntv-ghep`** (repo `ninhduyen`). Cập nhật: 01/01/2027.
+Lấy bản mới nhất: `git fetch origin claude/ntv-ghep && git checkout -B claude/ntv-ghep FETCH_HEAD` (commit việc dở trước khi chạy).
+
 ## Dự án là gì
-App Windows làm phim hoạt hình 3D từ lời kể: Claude viết cảnh, app dựng hình, tiếng, ghép phim. Mã ở `phim3d/` (`app/` giao diện và hàng đợi, `nguon/` nhân vật, xe, tiếng). Nhánh chính đang làm: `claude/ntv-ghep`.
+App Windows làm phim hoạt hình 3D từ lời kể: Claude viết cảnh, app dựng hình, tiếng, ghép phim. Mã ở `phim3d/` (`app/` giao diện và hàng đợi, `nguon/` nhân vật, xe, tiếng).
 Máy người dùng: Windows, Ryzen 7 H 255, Radeon 780M, 31 GB RAM. Bản cũ: phim 12 giây chờ 4 phút 29, Claude chiếm 4 phút 22; phim 300 giây, 14 chương mất 2 giờ 32.
 
 ## Đã xong
