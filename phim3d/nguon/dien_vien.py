@@ -334,6 +334,19 @@ class DienVien(NhanVat):
                     if q and not any(s.X.ten[j].startswith('vay_') for _, j in q): q += [(0., q[0][1])]*(4-len(q)); D.append((*v.co, 1.)); W.append([x for x, _ in q]); J.append([x for _, x in q])
             W = A(W, float).reshape(-1, 4); s._mau_d = A(D, float).reshape(-1, 4), A(J, int).reshape(-1, 4), W/np.maximum(W.sum(1, keepdims=True), 1e-9)
         return s._mau_d
+    def _khep_goi(s, K, T):
+        """Người mặc váy, áo dài: hạ thấp người (ngồi xổm, thụp, ngồi bệt) thì khép gối, khép chân cho kín đáo. Đang ngồi xe hay làm chung với người khác thì giữ nguyên."""
+        w = np.clip((-K['hong'][:, 2]-.16)/.22, 0, 1)
+        for c in s.cat:
+            a, b, *r = tuple(c)
+            if r: w = w*((T < a-.3) | (T > b+.3))
+        w = em(w, 3)
+        if w.max() < 1e-3: return
+        rong, xoe = (np.maximum(K[q+'T'][:, 0]+K[q+'P'][:, 0], 0)/2*w for q in ('chan_', 'goi_'))      # chỉ thu khoảng cách hai chân, người xoay hông thì vẫn xoay, không bắt chéo chân
+        xoe = xoe*np.clip((K['chan_T'][:, 0]+K['chan_P'][:, 0]+.10)/.25, 0, 1)      # hai bàn chân đã sát nhau mà khép thêm gối thì chân chéo vào nhau
+        for t in 'TP':
+            k = 'chan_'+t; K[k] = K[k].copy(); K[k][:, 0] -= rong; K['goi_'+t] = K['goi_'+t]-xoe[:, None]; q = K['ban_'+t]; K['ban_'+t] = q*np.stack([1-.8*w, 1+0*w], 1)
+            o = K['tay_'+t]; tren_goi = w*muot((o[:, 1]-.10)/.12)*muot((-.22-o[:, 2])/.12)*muot((o[:, 0]-.16)/.12); K['tay_'+t] = o+(np.stack([0*w+.13, o[:, 1]+.10, o[:, 2]], 1)-o)*tren_goi[:, None]      # tay đang đặt trên hai gối dạng thì theo gối khép vào
     def _ap_san(s, K, dat, pos, bay):
         """Nằm, ngồi bệt, lăn: cả người hạ cho chạm sàn, hoặc nhấc cho khỏi chìm. Đứng thì bàn chân đã lo."""
         X = s.X; thap = K['hong'][:, 2] < -.42
@@ -389,6 +402,7 @@ class DienVien(NhanVat):
         for _, t, lo_ in s.cam_do: c_ = s._co_do(T, lo_)[:, None]; K['ngon_'+t] = K['ngon_'+t]*(1-c_)+A((.8, 1., 1., 1., 1., 0.))*c_; K.update({k: v*(1-c_) for k, v in K.items() if k[:6] == '@ngon_' and f'_{t}_' in k})      # nắm lấy đồ đang cầm
         if s.ghep: chan_phu.hop_dang(K, s.t.r)
         if s.ghep and s.t.r.get('chan_phu'): can = can*0      # sáu, tám chân thì không phải dồn người về chân trụ
+        if s.ghep and s.t.r.get('khep_goi'): s._khep_goi(K, T)
         # bàn chân: bước đi và động tác cùng nằm trong một hệ, rồi giữ yên chỗ chạm đất
         buoc_ = {k: tuple(x[dm:] for x in v) for k, v in dd.giai().items()}; dat = {}; s.kiem = bao = {}; bay = K['bay'][:, 0]*L; cao_chan = s._cao_chan(pos)
         for c in X.chi.values():

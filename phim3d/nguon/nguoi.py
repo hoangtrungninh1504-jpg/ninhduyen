@@ -679,7 +679,7 @@ def xoay_vay(khop, G, P, ten):
     ngang = np.arccos(np.clip((chuan_(d['T']*A((1, 1, .25)))*chuan_(d['P']*A((1, 1, .25)))).sum(-1), -1, 1)); nang = np.minimum(goc['T'], goc['P']); chung = (buoc(.35, 1.1, ngang)*buoc(.5, 1.1, nang))[..., None]      # hai đùi cùng nâng mà dạng ra: vải chùng xuống giữa hai gối như tấm rèm
     hai = (buoc(.6, 1.2, nang)*buoc(2.3, 1.8, nang))[..., None]      # cả hai đùi cùng nâng (ngồi): vải nằm xuống đùi, mép không vểnh
     def bot(h, h0, k): o = np.arccos(np.clip((h*h0).sum(-1, keepdims=True), -.999, 1)); q = np.maximum(np.sin(o), 1e-3); return np.where(o < .02, h, chuan_(np.sin((1-k)*o)/q*h+np.sin(k*o)/q*h0))      # hạ bớt về phía buông thẳng
-    g = ve(np.broadcast_to(A((0, 0, -1.)), P['hang_T'].shape)); ngan = khop['vay_0_2'][2] > khop['goi_T'][2]+.02; xoe = .08 if ngan else .24      # g: phương rơi; xoe: độ loe của váy, chân nằm ngang thì vải xẹp bớt chừng này
+    g = ve(np.broadcast_to(A((0, 0, -1.)), P['hang_T'].shape)); ngan = khop['vay_0_2'][2] > khop['goi_T'][2]+.02; xoe = .08+.09*hai*(1-chung) if ngan else .24      # g: phương rơi; xoe: độ loe của váy, chân nằm ngang thì vải xẹp bớt chừng này
     def xep(h, M, a):      # vải phía trên chân rơi sát xuống chân, phía dưới bị sàn hoặc ghế ép lại; hai bên vẫn xoè
         o = np.einsum('...ij,j->...i', M, A((sin(rad(a)), -cos(rad(a)), 0.))); q = (o*g).sum(-1, keepdims=True); return chuan_(h-np.tan(xoe*np.where(q < 0, -q, .7*q))*o)
     for i, a in enumerate(NAN):
@@ -719,7 +719,7 @@ def dung_do(b, ct, da):
         if quan == 'jean': to = [(lambda q: q[:, 2]-zd-.020*u, 2)]
         cut = [lambda q: q[:, 2]-z_eo, lambda q: zd-q[:, 2]]; M = may_lop(m, fq, cut, 2, h, to, .004*u, .035*u, hop_q); R = lambda q, zd=zd: np.maximum(q[:, 2]-z_eo, zd-q[:, 2])
         if ao == 'ao_dai':      # phía trong đùi và gối luôn khuất giữa hai tà: bỏ, kẻo co gối thì đâm qua tà
-            g = M.v[M.t].mean(1); giu = ~((abs(g[:, 0]) < .125*u) & (g[:, 1] < .03*u) & (g[:, 2] < m.zh+.01*u) & (g[:, 2] > .19*m.H+.03*u)); d, t_ = np.unique(M.t[giu], return_inverse=True); M = Mieng(M.v[d], t_.reshape(-1, 3), M.m[giu], None if M.c is None else M.c[d], M.w[d])
+            g = M.v[M.t].mean(1); giu = ~((abs(g[:, 0]) < .125*u) & (g[:, 1] < .03*u) & (g[:, 2] < m.zh+.01*u) & (g[:, 2] > .19*m.H+.03*u) | (g[:, 1] < -.035*u) & (g[:, 2] < m.zg+.13*u) & (g[:, 2] > m.zg-.03*u)); d, t_ = np.unique(M.t[giu], return_inverse=True); M = Mieng(M.v[d], t_.reshape(-1, 3), M.m[giu], None if M.c is None else M.c[d], M.w[d])
         them(M, [vl(c1, .8), vl(c2, .8), vl(lai_mau(c1, (1, 1, 1), .22), .8)], R); quan_ = fq
         if quan in ('jean', 'tay', 'short', 'dai', 'lung') and ao not in ('yem', 'lien_quan'):      # thắt lưng
             v = vay_loe(m, lambda q: fq(q), z_eo+.002*u, z_eo-.026*u, 0, n=40, hang=3, ho=.0025)[0]; them(v, [vl(C.get('mau_day_lung') or (.05, .028, .018), .5)]); q = da_giac(lambda q: fq(q)-.0035*u, [(-.014*u, z_eo-.024*u), (.014*u, z_eo-.024*u), (.014*u, z_eo), (-.014*u, z_eo)], .0035*u, .012*u); them(q, [vl((.75, .62, .30), .3, .8)])
@@ -1345,7 +1345,7 @@ def dung(ct, cot):
     if len(i):
         e = .0012*m.hs; G = np.stack([dau(m, F, V[i]+x)-dau(m, F, V[i]-x) for x in np.eye(3)*e], 1); G /= np.maximum(np.linalg.norm(G, axis=1), 1e-9)[:, None]; L = np.empty(len(me.loops), 'i'); me.loops.foreach_get('vertex_index', L); N = np.empty(len(L)*3, 'f'); me.corner_normals.foreach_get('vector', N); N = N.reshape(-1, 3).astype(float)
         doi_n = np.full(len(me.vertices), -1); doi_n[i+dau_da] = np.arange(len(i)); k = np.flatnonzero(doi_n[L] >= 0); a = doi_n[L[k]]; wn = (buoc(-.030*m.u, -.008*m.u, q[i])*buoc(.10*m.u, .08*m.u, abs(V[i, 0])))[a]*buoc(.25, .75, (N[k]*G[a]).sum(1)); N[k] = N[k]*(1-wn[:, None])+G[a]*wn[:, None]; N[k] /= np.maximum(np.linalg.norm(N[k], axis=1), 1e-9)[:, None]; me.normals_split_custom_set(N.tolist())
-    return dict(khop=khop, cha=cha, da=[(o, w)], cung=cung, mat=g, vay=dict(gau_quan=m.zg+.095*m.u) if 'vay_0_1' in khop else None, so_do=dict(cao=m.H, dai_chan=m.zh-m.zc, dai_tay=m.xt-m.xs, dau=m.hd, ban_chan=m.fk*.25, kieu='nguoi'), nam_tay={t: nam_tay(t) for t, k in (('T', ct.get('cam_trai')), ('P', ct.get('cam_phai'))) if k not in (None, 'khong', 'dan_ghita', 'bong_da', 'bong_ro')})
+    return dict(khop=khop, cha=cha, da=[(o, w)], cung=cung, mat=g, khep_goi='vay_0_1' in khop or ct['ao'] == 'ao_dai', vay=dict(gau_quan=m.zg+.095*m.u) if 'vay_0_1' in khop else None, so_do=dict(cao=m.H, dai_chan=m.zh-m.zc, dai_tay=m.xt-m.xs, dau=m.hd, ban_chan=m.fk*.25, kieu='nguoi'), nam_tay={t: nam_tay(t) for t, k in (('T', ct.get('cam_trai')), ('P', ct.get('cam_phai'))) if k not in (None, 'khong', 'dan_ghita', 'bong_da', 'bong_ro')})
 MAU = {
  'be_bong': dict(ten='Bé Bông', tuoi=1.3, gioi='nu', toc='em_be', mau_toc='#4a2c1a', ma_phinh=.9, ma_hong=.9, mat_to=1.05, ao='ao_thun', hoa_tiet='vien', mau_ao='#ffd6e0', mau_ao2='#ff8fab', hinh_ao='tim', mau_hinh='#ff5d8f', quan='the_thao', mau_quan='#ff8fab', mau_quan2='#ff8fab', giay='tran', mu='no_toc', mau_mu='#ff5d8f'),
  'cu_ti': dict(ten='Cu Tí', tuoi=5, toc='ba_chom', mau_da='#e3a878', ma_phinh=.8, ma_hong=.7, ao='yem', mau_ao2='#ffd23f', hoa_tiet='tron', quan='jean', mau_quan='#3f6fb0', giay='the_thao', mau_giay='#d8343b', mau_giay2='#ffffff', tan_nhang=.6),
