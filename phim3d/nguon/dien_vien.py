@@ -106,7 +106,7 @@ class DienVien(NhanVat):
         if k not in kho:
             import nhay_mua, dong_tac
             if not s.ghep: raise _loi(ten, list(thu_vien_dt.KHO), 'động tác')
-            if ten in nhay_mua.DIEU: kho[k] = nv_ghep.kenh_tu_dt(s.X, nhay_mua.nhay(ten, nhay_mua.so_do_tu(s.t.r['khop'])))
+            if ten in nhay_mua.DIEU: kho[k] = nv_ghep.kenh_tu_dt(s.X, nhay_mua.nhay(ten, nhay_mua.so_do_tu(s.t.r['khop'], vay=s.t.r.get('vay'))))
             else:
                 c = dong_tac.chuan(ten); rieng_ = s.t.r.get('goc_loai') or ('bon_chan' if s.X.kieu == 'bon_chan' else 'nguoi'); rieng_ = {'hai_chan': 'nguoi'}.get(rieng_, rieng_)
                 loai = None if c in dong_tac._TT.get(rieng_, {}) else next((t for t, v in dong_tac.TEN.items() if any(dong_tac.chuan(x) == c for x in v)), None)      # côn trùng, chim, cá có động tác riêng
@@ -461,6 +461,9 @@ class DienVien(NhanVat):
     def _theo(s, R):
         """Khớp phụ bắt chước khớp chính (cặp tay thứ hai của quái vật)."""
         X = s.X; th = (s.t.r.get('theo') or {}) if s.ghep else {}
+        if s.ghep and 'vay_0_1' in X.ten:      # khung váy của người: nan nằm trên đùi, váy không lật, không lọt giữa hai chân
+            import nguoi
+            for k, M in nguoi.xoay_vay(s.t.r['khop'], R.G[:, X.so('hong')], {k: R.P[:, X.so(k)] for k in X.ten if k[:5] in ('hang_', 'goi_T', 'goi_P', 'co_ch')}, set(X.ten)).items(): R.dat(X.so(k), M)
         if not th: return
         I = np.broadcast_to(np.eye(3), (R.T, 3, 3)); rieng = {i: T_(R.G[:, X.cha[i]])@R.G[:, i] for i in range(X.n) if X.cha[i] >= 0}
         for i in range(X.n):
@@ -592,7 +595,7 @@ def nhay(phim, dieu, ds, t=0., den=None, nhac=None, lech=0., cach=None):
     for i, x in enumerate(ds):
         x.cat.append((t, den))
         if not x.ghep: x.lam(t, N.kenh(N.nhay(dieu, N.so_do_xuong(x.X))), den=den); continue
-        sd = N.so_do_tu(x.t.r['khop']); dt = N.nhay_theo_nhac(dieu, nh, so_do=sd) if nh and nh.get('bpm') else N.nhay(dieu, sd); kc = nv_ghep.kenh_tu_dt(x.X, dt); le = _so(lech, 'lech')*i
+        sd = N.so_do_tu(x.t.r['khop'], vay=x.t.r.get('vay')); dt = N.nhay_theo_nhac(dieu, nh, so_do=sd) if nh and nh.get('bpm') else N.nhay(dieu, sd); kc = nv_ghep.kenh_tu_dt(x.X, dt); le = _so(lech, 'lech')*i
         pha = (lambda T, dt=dt, le=le: np.maximum(N.nhip_tai(dt, np.asarray(T)-t)-le, 0)) if nh and nh.get('bpm') else None; x.lenh.append(Lop(kc, t, den, dt['bpm'], .4, .5, nhip0=-le, pha=pha)); x._kq = None
         for nut, m in (dt.get('nut') or {}).items():
             if nut not in ('ham', 'tron') and len(m) > 1: g = N.nhip_tai(dt, np.arange(0, den-t, .1)) if pha else np.arange(0, den-t, .1)*dt['bpm']/60; v = np.interp(np.mod(np.maximum(g-le, 0), dt['dai']), [q[0] for q in m], [q[1] for q in m]); x._them_nut(nut, [(t+.1*j, .6*float(u)) for j, u in enumerate(v)])
