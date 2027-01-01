@@ -287,7 +287,7 @@ class NhanVat(hieu_ung.CuaNhanVat):
     def cao(s):
         """Bề cao từ mặt đường tới đỉnh, đo từ lưới thật; cùng lúc đo khuôn mặt nhô ra trước bao xa."""
         if not hasattr(s, '_cao'):
-            bpy.context.view_layer.update(); goc = s.xe.matrix_world.inverted()
+            chung.cap_nhat(s.p.cot); goc = s.xe.matrix_world.inverted()
             hop = lambda ds: [goc @ o.matrix_world @ Vector(c) for o in ds if o.type == 'MESH' and len(o.data.vertices) for c in o.bound_box]
             s._cao = max((v.z for v in hop(s.xe.children_recursive)), default=2.); s._truoc = -.75*min((v.y for v in hop([s.mat, *s.mat.children_recursive])), default=-1.5)
         return s._cao
@@ -299,7 +299,7 @@ class NhanVat(hieu_ung.CuaNhanVat):
     def khuon_mat(s, t):
         """Các chỗ phải thấy của khuôn mặt ở giây t: [(điểm, bán kính)], hai mắt trước rồi tới các điểm rải trên miệng."""
         if not hasattr(s, '_mat_goc'):
-            bpy.context.view_layer.update(); goc = s.xe.matrix_world.inverted(); mat, mieng = [], []
+            chung.cap_nhat(s.p.cot); goc = s.xe.matrix_world.inverted(); mat, mieng = [], []
             for o in [s.mat, *s.mat.children_recursive]:
                 if o.type != 'MESH' or not len(o.data.vertices): continue
                 k = o.name.split('.')[0]; hop = [goc @ o.matrix_world @ Vector(c) for c in o.bound_box]; giua = sum(hop, Vector())/8
