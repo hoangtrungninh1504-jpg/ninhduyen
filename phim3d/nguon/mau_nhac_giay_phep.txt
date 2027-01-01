@@ -3,7 +3,7 @@ Nguồn: gói fluid-soundfont-gm 3.1-5.3 của Debian. Giấy phép MIT dưới 
 
 Upstream Author: 
 
-    Frank Wen
+    Frank Wen <getfrank@gmail.com>
     
 Copyright: 
 

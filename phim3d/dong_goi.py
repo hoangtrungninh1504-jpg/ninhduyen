@@ -306,7 +306,7 @@ def kiem_goi(dich, bo_chay):
                 for m in MA_BI_MAT.finditer(d):
                     bao("Có mã bí mật", m.start())
                 # Giấy phép phải giữ nguyên văn, kể cả thư của tác giả.
-                if tep.name != "OFL.txt" and not tep.name.upper().startswith("LICENSE"):
+                if tep.name not in ("OFL.txt", "mau_nhac_giay_phep.txt") and not tep.name.upper().startswith("LICENSE"):
                     for m in THU_DIEN_TU.finditer(d):
                         if m.group(1).lower() not in DUOI_KHONG_PHAI_THU:
                             bao("Có địa chỉ thư điện tử", m.start())
