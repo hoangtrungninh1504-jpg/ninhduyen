@@ -38,18 +38,22 @@ export function vaiLuc(d, tu, den) {
 export function catTep(d, tu, den) {
   const dau = Number(d.bat_dau) || 0, a = Math.max(0, Math.round((tu - dau) * FPS)), b = Math.min(d.khop.length, Math.round((den - dau) * FPS)); if (b - a < 6) return null;
   const k = d.khop.slice(a, b), ro = k.filter((f) => Array.isArray(f) && [11, 12, 23, 24].filter((j) => f[j]?.[3] >= .3).length >= 2).length; if (ro < k.length * .5) return null;
-  const goc = Array.isArray(d.goc) ? d.goc.slice(a, b) : undefined; return { loai: d.loai, phien_ban: d.phien_ban, ten: d.ten, fps: d.fps, he_truc: d.he_truc, khop: k, ...(goc?.every((g) => Array.isArray(g)) ? { goc } : {}), lap: false, guong: d.guong === true, nguon: 'bắt từ video mẫu', tre: a - Math.round((tu - dau) * FPS) };
+  // Ngón tay, nét mặt đi cùng từng khung; quãng chỉ thấy nửa người trên ghi bằng giây của video.
+  const khuc = (x) => (Array.isArray(x) && x.slice(a, b).some(Boolean) ? x.slice(a, b) : null), tay = ['T', 'P'].flatMap((k) => { const y = khuc(d.ngon?.[k]); return y ? [[k, y]] : []; }), ngon = tay.length ? Object.fromEntries(tay) : null, gt = khuc(d.net_mat?.gia_tri), mat = gt && Array.isArray(d.net_mat.nut) ? { nut: d.net_mat.nut, gia_tri: gt } : null, tu_ = dau + a / FPS, den_ = dau + b / FPS;
+  const nua = Array.isArray(d.nua_tren) ? d.nua_tren.filter((q) => q?.den > tu_ && q.tu < den_).map((q) => ({ tu: so3(Math.max(tu_, q.tu)), den: so3(Math.min(den_, q.den)) })) : null;
+  const goc = Array.isArray(d.goc) ? d.goc.slice(a, b) : undefined; return { loai: d.loai, phien_ban: d.phien_ban, ten: d.ten, fps: d.fps, he_truc: d.he_truc, khop: k, ...(goc?.every((g) => Array.isArray(g)) ? { goc } : {}), lap: false, guong: d.guong === true, nguon: 'bắt từ video mẫu', bat_dau: so3(dau + a / FPS), ...(ngon ? { ngon } : {}), ...(mat ? { net_mat: mat } : {}), ...(nua?.length ? { nua_tren: nua } : {}), tre: a - Math.round((tu - dau) * FPS) };
 }
 
 /** Động tác cho một phần phim. cu: các cú của phần (giờ của phần), doan: các Doan; nguon(c) -> giây bắt đầu của cú đó trong video, hoặc null. nguoi: [{ nv, doc(), trong(tu, den): lúc đó có đúng là người này }].
  *  Trả về { them: lời dặn, tep: Map(tên tệp -> nội dung) }. */
-export function dongTacPhan({ cu, doan, nguon, nguoi, ten = (m) => m }) {
+export function dongTacPhan({ cu, doan, nguon, nguoi, loi = [], ten = (m) => m }) {
   const tep = new Map(), dong = [];
   for (const c of cu) {
     const g = nguon(c); if (g === null) continue; const dau = doan.find((d) => c.tu >= d.tu - 1e-6 && c.tu < d.den - 1e-6)?.tu ?? 0;
     for (const n of nguoi) {
       if (!c.nv.includes(n.nv) || !dienDuoc(n.nv) || n.trong && !n.trong(g, g + c.den - c.tu)) continue; const d = n.doc(); if (!d) continue; const x = catTep(d, g, g + c.den - c.tu); if (!x) continue;
-      const { tre, ...noi } = x, s = JSON.stringify(noi), f = `dt_${n.nv}_${createHash('sha256').update(s).digest('hex').slice(0, 8)}.dongtac.json`; if ([...dong].some((y) => y.so === c.so && y.nv === n.nv)) continue;
+      const { tre, ...noi } = x; if (noi.net_mat && loi.some((l) => l.ai === n.nv && l.tu < c.den && l.den > c.tu)) { const giu = noi.net_mat.nut.map((t) => !['ham', 'tron'].includes(t)); noi.net_mat = { nut: noi.net_mat.nut.filter((_, i) => giu[i]), gia_tri: noi.net_mat.gia_tri.map((v) => v && v.filter((_, i) => giu[i])) }; } // đang nói lời mới thì miệng theo lời mới, không theo miệng của mẫu
+      const s = JSON.stringify(noi), f = `dt_${n.nv}_${createHash('sha256').update(s).digest('hex').slice(0, 8)}.dongtac.json`; if ([...dong].some((y) => y.so === c.so && y.nv === n.nv)) continue;
       tep.set(f, s); dong.push({ so: c.so, nv: n.nv, chu: `Cú ${c.so}: ${ten(n.nv)} ('${n.nv}'): .lam(${so3(c.tu - dau + tre / FPS)}, '${f}', den=${so3(c.den - dau)}, vao=.08, ra=.08)` });
     }
   }
