@@ -25,7 +25,7 @@ class DienVien(NhanVat):
         if s.ghep: t._len(ma, c, goc); s.ox, s.luoi = t.ox, t.luoi; nv_ghep.moc_da(t)
         else: s.ox, s.luoi = tao_hinh.len_blender(t, ma, c, goc)
         s.lenh, s.di_, s.quay_, s.ke = [], [], [], []; s.huong0 = math.radians(quay); s.L = X.L*co; s._kq = None; s.kiem = {}; s.mau_nen = 'dung_tho'
-        s.cam_do = [(o, k[-1], (getattr(t, 'cam', None) or {}).get(k[-1])) for o, k in (t.cung if s.ghep else ()) if k.startswith('ban_tay') and o.type == 'MESH' and o.name.split('.')[0].endswith('vat_'+k[-1])]; s.cat, s.lui, s.cat_nhe, s.hat_ = [], [], [], []      # cat_nhe: cất khi diễn cảm xúc, nhưng đang hát thì vẫn giữ micro; hat_: các quãng đang hát; đồ cầm sẵn trong tay; cat: các quãng cất đi cho rảnh tay
+        s.cam_do = [(o, k[-1], (getattr(t, 'cam', None) or {}).get(k[-1])) for o, k in (t.cung if s.ghep else ()) if k.startswith('ban_tay') and o.type == 'MESH' and o.name.split('.')[0].endswith('vat_'+k[-1])]; s.cat, s.lui, s.hat_ = [], [], []      # hat_: các quãng đang hát; đồ cầm sẵn trong tay; cat: các quãng cất đi cho rảnh tay
         V = np.concatenate([*t.V, *(nv_ghep._dinh(o) for o in t.dau_vat)] if s.ghep else [m['v'] for m in t.manh])*co; s._V = V; s._cao, s._truoc = float(V[:, 2].max()), float(-V[:, 1].min())*.75; s._than_ = _Than(s); s._goc_ro = 90.
 
     # ── lệnh cho cảnh
@@ -73,7 +73,7 @@ class DienVien(NhanVat):
         t = _so(t, 'thời điểm'); den = t+3 if den is None else _so(den, 'den'); muc = min(1., max(.1, _so(muc, 'muc')))
         if not s.ghep or s.X.kieu != 'hai_chan' or 'tay_T' not in s.X.chi: s.cam_xuc(t, ten); return den      # thân khác người thì chỉ diễn mặt và dáng
         if not hasattr(s, '_than_tt'): s._than_tt = _than(s)
-        d = C.dung_im(s._than_tt, C.DongCam(ten, muc), giay=den-t); k = nv_ghep.kenh_tu_dt(s.X, d); s.lenh.append(Lop(k, t, den, 60, trong, .5)); s.cat_nhe.append((t, den)); s._kq = None
+        d = C.dung_im(s._than_tt, C.DongCam(ten, muc), giay=den-t); k = nv_ghep.kenh_tu_dt(s.X, d); s.lenh.append(Lop(k, t, den, 60, trong, .5)); s.cat.append((t, den)); s._kq = None
         for nut, m in (d.get('nut') or {}).items():
             if nut in ('may', 'cuoi', 'ham', 'tron', 'nham_mat', 'nhin_x', 'nhin_z', 'buon'): s._them_nut(nut, [(t+q[0], q[1]) for q in m])
         return den
@@ -203,7 +203,7 @@ class DienVien(NhanVat):
             if not d['dt']: continue
             l = math.dist(d['a'], d['b']); D = max(d['den']-d['t'], .01); e = min(.28, D*.3); vong = l/(math.hypot(*d['dt'].di[:2])*L)*d['dt'].nhip
             pha = lambda t, d=d, D=D, e=e, vong=vong: vong*(lambda x: np.where(x < e, x*x/(2*e)/(D-e), np.where(x > D-e, 1-(D-x)**2/(2*e)/(D-e), (x-e/2)/(D-e))))(np.clip(t-d['t'], 0, D)); di_lop.append(Lop(d['dt'], d['t'], d['den'], None, .25, .3, pha=pha)); rieng.append((int(np.clip(round((d['t']-.05)*F_)+1, 0, n-1)), int(np.clip(round((d['den']+.1)*F_)+1, 0, n-1))))
-        nen = Lop(thu_vien_dt.lay(s.mau_nen, X), -9, 1e4, 60, vao=.01); nen.nhip0 = (zlib.crc32(s.ma.encode()) % 100)/25; K, M, truot, can = tron_lop(X, [nen, *sorted([*s.lenh, *di_lop], key=lambda l: (l not in di_lop, l.t0))], T)
+        nen = Lop(thu_vien_dt.lay(s.mau_nen, X), -9, 1e4, 60, vao=.01); nen.nhip0 = (zlib.crc32(s.ma.encode()) % 100)/25; K, M, truot, can = tron_lop(X, [nen, *sorted([*s.lenh, *di_lop], key=lambda l: (l not in di_lop, getattr(l, 'uu', 0), l.t0))], T)
         dm = 8; dem = lambda x: np.concatenate([np.repeat(x[:1], dm, 0), x]); dd = DuongDi(X, np.r_[T[0]-np.arange(dm, 0, -1)/F_, T], dem(pos), dem(h), dem(kieu), co, [(a+dm, b+dm) for a, b in rieng]); D, w = dd.than(); D = {k: v[dm:] for k, v in D.items()}; w = w[dm:]      # vài khung đứng yên trước đầu phim: đi ngay từ giây 0 vẫn cất bước đàng hoàng
         chiem = np.zeros(n)      # chiem: phần tay đã có động tác riêng thì không vung theo bước
         for l in s.lenh:
@@ -219,7 +219,7 @@ class DienVien(NhanVat):
             K['lung'] = K['lung']+np.stack([0*f, 0*f, bi*.45*np.sin(f+.9)*w_], 1); K['dau'] = K['dau']-np.stack([0*f, 0*f, bi*.35*np.sin(f+.9)*w_], 1)
             for j, i in enumerate(ds): k_ = '@'+X.ten[i]; K[k_] = K.get(k_, np.zeros((n, 3)))+np.stack([0*f, 0*f, bi*np.sin(f-.85*(j+1))*w_], 1)
         he = float(((s.t.r.get('he_so') or {}) if s.ghep else {}).get('dau', 1)); K['dau'] = K['dau']*he; K['giu_dau'] = K['giu_dau']*he      # mặt nằm trên thân (ly, sách...) thì đầu chỉ quay một phần
-        for _, t, _ in s.cam_do: K['ngon_'+t] = K['ngon_'+t]*(1-s._co_do(T)[:, None])+A((.8, 1., 1., 1., 1., 0.))*s._co_do(T)[:, None]      # nắm lấy đồ đang cầm
+        for _, t, lo_ in s.cam_do: K['ngon_'+t] = K['ngon_'+t]*(1-s._co_do(T, lo_)[:, None])+A((.8, 1., 1., 1., 1., 0.))*s._co_do(T, lo_)[:, None]      # nắm lấy đồ đang cầm
         # bàn chân: bước đi và động tác cùng nằm trong một hệ, rồi giữ yên chỗ chạm đất
         buoc_ = {k: tuple(x[dm:] for x in v) for k, v in dd.giai().items()}; dat = {}; s.kiem = bao = {}; bay = K['bay'][:, 0]*L
         for c in X.chi.values():
@@ -264,13 +264,12 @@ class DienVien(NhanVat):
             elif ten == 'duoi' and not any('@'+X.ten[i] in K for i in X.chuoi[ten]): lo_xo_chuoi(X, R, ten, pos, h, F_, 75, 9, 0., s._dang_duoi(K, T))
         s._theo(R); s._mat_xuong(R, T); s._do_kiem(R, dat, pos, Z, bao); return dict(R=R, pos=pos, h=h, K=K, T=T, dat=dat)
 
-    def _co_do(s, T):
-        """1 khi đồ cầm sẵn đang ở trong tay, 0 khi đã cất."""
+    def _co_do(s, T, loai=None):
+        """1 khi đồ cầm sẵn đang ở trong tay, 0 khi đã cất. Micro thì nhảy, diễn vẫn cầm, chỉ cất khi bắt tay, ôm (mục có thêm True)."""
         w = np.ones(len(T))
-        cat = lambda a, b: muot((T-a+.3)/.25)*(1-muot((T-b)/.25))
-        for a, b in s.cat: w = np.minimum(w, 1-cat(a, b))
-        hat_ = s._dang_hat(T)
-        for a, b in s.cat_nhe: w = np.minimum(w, 1-cat(a, b)*(1-hat_))
+        for a, b, *chung in s.cat:
+            if loai == 'mic' and not chung: continue
+            w = np.minimum(w, 1-muot((T-a+.3)/.25)*(1-muot((T-b)/.25)))
         return w
     def _dang_hat(s, T):
         """1 khi đang hát và có micro trong tay, lên xuống êm. Hai câu hát sát nhau thì không hạ micro ở giữa."""
@@ -285,7 +284,7 @@ class DienVien(NhanVat):
         if not (s.ghep and s.hat_ and X.kieu == 'hai_chan' and 'mieng_T' in (X.moc or {})): return ra
         for o, t, loai in s.cam_do:
             c = X.chi.get('tay_'+t); w = s._dang_hat(T)
-            for a, b in s.cat: w = w*(1-muot((T-a+.75)/.65)*(1-muot((T-b-.05)/.65)))      # hạ tay thong thả rồi mới cất, lấy lại rồi mới đưa lên
+            for a, b, *chung in s.cat: w = w if not chung else w*(1-muot((T-a+.75)/.65)*(1-muot((T-b-.05)/.65)))      # hạ tay thong thả rồi mới cất, lấy lại rồi mới đưa lên
             if loai != 'mic' or c is None or w.max() < 1e-3: continue
             if not hasattr(s, '_mic0'): s._mic0 = {}
             if t not in s._mic0:      # lúc dựng hình: micro nằm dọc theo ngón cái, đầu micro ở phía trước nhất
@@ -300,7 +299,7 @@ class DienVien(NhanVat):
     def _ghi_do(s, R, T):
         """Đồ cầm sẵn: cất đi lúc bắt tay, ôm, nhảy; gậy thì luôn dựng đứng để chống đất."""
         for o, t, loai in s.cam_do:
-            w = np.maximum(s._co_do(T), 1e-3); M = np.array(o.matrix_basis); D = s.X.D[i := s.X.chi['tay_'+t].ban] if 'tay_'+t in s.X.chi else None
+            w = np.maximum(s._co_do(T, loai), 1e-3); M = np.array(o.matrix_basis); D = s.X.D[i := s.X.chi['tay_'+t].ban] if 'tay_'+t in s.X.chi else None
             if w.min() < .99: ghi_khoa(o, 'scale', w[:, None]*np.linalg.norm(M[:3, :3], axis=0)[None])
             elif loai != 'gay': continue
             if D is None: continue
@@ -533,7 +532,7 @@ def tuong_tac(phim, ten, t, a, b=None, **ts):
     if thay_: canh_bao(f"{' và '.join(x.ten for x in ds)} không {TT.TUONG_TAC[ten][0].lower()} trọn vẹn được vì vóc dáng, app đổi sang cách gần nhất: {thay_ if isinstance(thay_, str) else ', '.join(map(str, thay_))}")
     giay = k.dai*60/k.bpm; P, h, _, _ = a._vi_tri(t); c0 = dts[0]['cho'][0]; P0 = A(P); f = h-math.radians(c0[3]); Z = quanh(LEN, f); goc = P0-Z@A((c0[1], c0[2], 0.))
     for x, dt in zip(ds, dts):
-        kc = nv_ghep.kenh_tu_dt(x.X, dt); nv_ghep.them_dich(x.X, dt, kc); C = A(dt['cho']); W = goc+(C[:, 1:3]@Z[:2, :2].T @ np.eye(2, 3)); x.ke.append((t, t+giay, W[:, :2], np.radians(C[:, 3])+f, t+C[:, 0]*60/k.bpm)); x.cat.append((t, t+giay)); x.lenh.append(Lop(kc, t, t+giay, k.bpm, .3, .35)); x._kq = None
+        kc = nv_ghep.kenh_tu_dt(x.X, dt); nv_ghep.them_dich(x.X, dt, kc); C = A(dt['cho']); W = goc+(C[:, 1:3]@Z[:2, :2].T @ np.eye(2, 3)); x.ke.append((t, t+giay, W[:, :2], np.radians(C[:, 3])+f, t+C[:, 0]*60/k.bpm)); x.cat.append((t, t+giay, True)); x.lenh.append(Lop(kc, t, t+giay, k.bpm, .3, .35)); x._kq = None
         for nut, m in (dt.get('nut') or {}).items(): x._them_nut(nut, [(t+q[0]*60/k.bpm, q[1]) for q in m])
     if len(ds) == 2 and ten in ('khieu_vu', 'om', 'dap_tay', 'cong', 'dau_vo'):      # xong thì mỗi người lùi nửa bước, không đứng dính nhau
         D = ds[1].ke[-1][2][-1]-ds[0].ke[-1][2][-1]; l = float(np.linalg.norm(D)); can_l = .55*(ds[0].X.do['vai_x']+ds[1].X.do['vai_x'])*2+.35
