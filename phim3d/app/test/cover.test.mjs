@@ -156,8 +156,8 @@ test('ghép hai bản nghe tiếng Việt: chữ theo bộ riêng tiếng Việt
 print(json.dumps([' '.join(w for w, _ in c._tron_viet(a, b.split())) for a, b in json.loads(sys.stdin.read())]))`;
   const r = spawnSync(PY, ['-c', ma], { encoding: 'utf8', env: { ...process.env, PYTHONUTF8: '1' }, input: JSON.stringify([
     ['Chào anh, hôm nay trời đẹp quá! Bình cùng ra bởi sống chơi.', 'CHÀO ANH HÔM NAY TRỜI ĐẸP QUÁ MÌNH CÙNG RA BỜ SÔNG CHƠI'], ['Quảng trường Thánh Peter năm 2024.', 'QUẢNG TRƯỜNG THÁNH BI TƠ NĂM HAI NGHÌN KHÔNG TRĂM HAI MƯƠI TƯ'],
-    ['', 'ĐI THÔI CÁC BẠN'], ['Đi thôi. Cảm ơn các bạn.', 'ĐI THÔI'], ['Đi thôi nào!', '']]) });
-  assert.deepEqual(JSON.parse(r.stdout || 'null'), ['Chào anh, hôm nay trời đẹp quá! Mình cùng ra bờ sông chơi.', 'Quảng trường Thánh Peter năm 2024.', 'Đi thôi các bạn', 'Đi thôi.', ''], r.stderr);
+    ['', 'ĐI THÔI CÁC BẠN'], ['Đi thôi. Cảm ơn các bạn.', 'ĐI THÔI'], ['Đi thôi nào!', ''], ['Đuổi kịp thì tôi trả, bác Hổ ơi!', 'THÌ TÔI TRẢ BÁC HỔ ƠI']]) });
+  assert.deepEqual(JSON.parse(r.stdout || 'null'), ['Chào anh, hôm nay trời đẹp quá! Mình cùng ra bờ sông chơi.', 'Quảng trường Thánh Peter năm 2024.', 'Đi thôi các bạn', 'Đi thôi.', '', 'Đuổi kịp thì tôi trả, bác Hổ ơi!'], r.stderr);
 });
 
 test('Claude sửa lời theo phụ đề: chỉ nhận câu có thật, bỏ câu viết dài thêm', () => {
