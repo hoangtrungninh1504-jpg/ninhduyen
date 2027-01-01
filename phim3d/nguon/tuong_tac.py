@@ -1048,7 +1048,7 @@ def _dap_tay(A, B, nhip, xa):
 def om(A, B, nhip=6.4):
     gon = ((0, .15, .5, True), (.03, .15, .5, True), (0, .15, .5, 'nam'), (.02, .15, .5, 'ho')); vong = ((0, .25, .24), (0, .5, .24), (7, .4, .3))
     if len(A.mu) or len(B.mu): vong = tuple((*v, False, b) for b, v in ((.35, vong[0]), (0., vong[0]), (.35, vong[2]), (0., vong[2])))      # đội mũ: ưu tiên hai đầu lệch hẳn sang hai bên, không với tới thì mới đứng thẳng nhau
-    k = _thu_khe((A, B), lambda e: _om(A, B, nhip, *e), (*vong, *gon) if min(tay_day(t)/(nua_vai(t)+bung_truoc(t)) for t in (A, B)) > 1.1 else gon, False, _vong_lung if len(A.mu) or len(B.mu) or max(A.cao, B.cao) > 1.25*min(A.cao, B.cao) else None)       # luôn thử ôm vòng tay trước, không được mới đổi kiểu
+    k = _thu_khe((A, B), lambda e: _om(A, B, nhip, *e), (*vong, *gon) if min(tay_day(t)/(nua_vai(t)+bung_truoc(t)) for t in (A, B)) > 1.1 else gon, False, _vong_lung if len(A.mu) or len(B.mu) else None)       # luôn thử ôm vòng tay trước, không được mới đổi kiểu
     if k.gon and len({i for i, t, _ in k.ghi_chu.get('khong_cham', ()) if t == 'hai tay'}) == 2: k.ghi_chu.setdefault('thay', 'hai người chênh nhau quá nên đứng sát, dang tay về phía nhau')
     return k
 
