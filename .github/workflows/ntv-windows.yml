@@ -193,6 +193,17 @@ jobs:
           Set-Location "$env:RUNNER_TEMP\Phim hoạt hình của Thủy"
           .\bo_chay\node\node.exe app/test/ci/thu_may.mjs am_thanh $env:KET_QUA
 
+      - name: Giọng đọc tiếng Anh thật, đo cao độ từng nhân vật, từ thư mục có dấu
+        if: ${{ !cancelled() && steps.chep.outcome == 'success' }}
+        timeout-minutes: 5
+        run: |
+          $env:PYTHONUTF8 = '1'; $env:NTV_KHO_DEM = 'tat'
+          [Console]::OutputEncoding = [Text.Encoding]::UTF8
+          Set-Location "$env:RUNNER_TEMP\Phim hoạt hình của Thủy"
+          $r = (.\bo_chay\python\python.exe app/test/kiem_giong_anh.py) -join "`n"
+          $r
+          if ($LASTEXITCODE -ne 0 -or $r -notmatch 'Hz') { throw 'Giọng tiếng Anh không đọc được trên Windows' }
+
       - name: Kho tài nguyên, thêm đồ vật và ảnh, làm phim, xóa, chia sẻ, từ thư mục có dấu
         if: ${{ !cancelled() && steps.chep.outcome == 'success' }}
         timeout-minutes: 15
@@ -239,7 +250,7 @@ jobs:
           - { ten: xe, song: 2, bai: 'app/test/len_xe.test.mjs app/test/xe_re.test.mjs app/test/mau_xe.test.mjs app/test/dat_co.test.mjs' }
           - { ten: cua_xe, song: 2, bai: 'app/test/cua_canh.test.mjs app/test/vong_xe.test.mjs app/test/tua_nhau.test.mjs' }
           - { ten: hinh, bai: 'app/test/bien.test.mjs app/test/chuyen_canh.test.mjs app/test/hieu_ung.test.mjs app/test/kho_dong_tac.test.mjs app/test/dung_song_song.test.mjs' }
-          - { ten: trinh_duyet, song: 2, bai: 'app/test/bo_nho.test.mjs app/test/chon_kho.test.mjs app/test/dang_mo.test.mjs app/test/du_nguoi.test.mjs app/test/ghi_chu.test.mjs app/test/may_yeu.test.mjs app/test/phim_do.test.mjs app/test/phim_rat_dai.test.mjs app/test/phim_song.test.mjs app/test/sua_phim.test.mjs app/test/xem_nay.test.mjs app/test/ban_dau.test.mjs app/test/ban_dau_trang.test.mjs app/test/card.test.mjs app/test/cho_noi.test.mjs app/test/giao_dien.test.mjs app/test/cover_giao_dien.test.mjs app/test/do_san.test.mjs' }
+          - { ten: trinh_duyet, song: 2, bai: 'app/test/bo_nho.test.mjs app/test/chon_kho.test.mjs app/test/phim_anh.test.mjs app/test/dang_mo.test.mjs app/test/du_nguoi.test.mjs app/test/ghi_chu.test.mjs app/test/may_yeu.test.mjs app/test/phim_do.test.mjs app/test/phim_rat_dai.test.mjs app/test/phim_song.test.mjs app/test/sua_phim.test.mjs app/test/xem_nay.test.mjs app/test/ban_dau.test.mjs app/test/ban_dau_trang.test.mjs app/test/card.test.mjs app/test/cho_noi.test.mjs app/test/giao_dien.test.mjs app/test/cover_giao_dien.test.mjs app/test/do_san.test.mjs' }
           - { ten: may_quay, bai: 'app/test/co_canh.test.mjs app/test/cover_may.test.mjs app/test/dong_tac.test.mjs app/test/dong_tac_thu_vien.test.mjs app/test/nhay_hat.test.mjs app/test/hat_phim.test.mjs' }
     defaults:
       run:
@@ -375,7 +386,7 @@ jobs:
           - { ten: thu, bai: 'app/test/con_vat.test.mjs app/test/doi_thuong.test.mjs app/test/cam_xuc.test.mjs app/test/xe_tre_em.test.mjs' }
           - { ten: xe, bai: 'app/test/len_xe.test.mjs app/test/xe_re.test.mjs app/test/mau_xe.test.mjs app/test/dat_co.test.mjs' }
           - { ten: cua_xe, song: 2, bai: 'app/test/cua_canh.test.mjs app/test/vong_xe.test.mjs app/test/tua_nhau.test.mjs' }
-          - { ten: trinh_duyet, bai: 'app/test/bo_nho.test.mjs app/test/chon_kho.test.mjs app/test/dang_mo.test.mjs app/test/du_nguoi.test.mjs app/test/ghi_chu.test.mjs app/test/may_yeu.test.mjs app/test/phim_do.test.mjs app/test/phim_rat_dai.test.mjs app/test/phim_song.test.mjs app/test/sua_phim.test.mjs app/test/xem_nay.test.mjs app/test/ban_dau.test.mjs app/test/ban_dau_trang.test.mjs app/test/card.test.mjs app/test/cho_noi.test.mjs app/test/giao_dien.test.mjs app/test/cover_giao_dien.test.mjs app/test/do_san.test.mjs' }
+          - { ten: trinh_duyet, bai: 'app/test/bo_nho.test.mjs app/test/chon_kho.test.mjs app/test/phim_anh.test.mjs app/test/dang_mo.test.mjs app/test/du_nguoi.test.mjs app/test/ghi_chu.test.mjs app/test/may_yeu.test.mjs app/test/phim_do.test.mjs app/test/phim_rat_dai.test.mjs app/test/phim_song.test.mjs app/test/sua_phim.test.mjs app/test/xem_nay.test.mjs app/test/ban_dau.test.mjs app/test/ban_dau_trang.test.mjs app/test/card.test.mjs app/test/cho_noi.test.mjs app/test/giao_dien.test.mjs app/test/cover_giao_dien.test.mjs app/test/do_san.test.mjs' }
           - { ten: hinh, bai: 'app/test/bien.test.mjs app/test/chuyen_canh.test.mjs app/test/hieu_ung.test.mjs app/test/kho_dong_tac.test.mjs app/test/dung_song_song.test.mjs' }
           - { ten: may_quay, bai: 'app/test/co_canh.test.mjs app/test/cover_may.test.mjs app/test/dong_tac.test.mjs app/test/dong_tac_thu_vien.test.mjs app/test/nhay_hat.test.mjs app/test/hat_phim.test.mjs' }
     defaults:

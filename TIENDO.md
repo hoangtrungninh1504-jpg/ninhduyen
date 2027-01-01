@@ -15,14 +15,13 @@ Máy người dùng: Windows, Ryzen 7 H 255, Radeon 780M, 31 GB RAM. Bản cũ: 
 - Việc 3, lỗi xe: đã gộp. Người lên xe giữ nguyên cỡ và cúi vào, rô bốt nhào lộn không chìm đầu, cửa xe không quét qua người. Đã xem ảnh trước và sau.
 
 ## Đang dở
-- Gói bỏ chữ Việt trong phim: 388bdd7 trên `claude/ntv-ghep`, lượt Windows 53188676571.
-- Gói Cover (nhánh tại máy `viec-cover`): nút "Cover luôn ra phim" ở đầu trang (`app/web/js/cover.js` coverLuon, `app/cover.mjs` ve_luon, tuDuyet); câu báo không che thanh nút nữa; đã gộp `ntv-cover-video`, `ntv-cover-hinh`, `ntv-cover-dong-tac`. Đang chạy trọn bộ kiểm.
-- Phim tiếng Anh (nhánh tại máy `viec-anh`, một agent làm): chọn ngôn ngữ ở trang Làm phim, lời thoại, giọng, phụ đề tiếng Anh. Không đụng tệp Cover, dien_vien.py.
+- Đã gửi gói 388bdd7 (bỏ chữ Việt trong phim).
+- Gói tiếp trên `claude/ntv-ghep`: Cover luôn ra phim, câu báo không che nút, các phần Cover dở, người mặc váy từ chối động tác nằm bắt từ video, phim nói tiếng Anh (giọng Piper en_US-ljspeech-medium, phạm vi công cộng). Chờ kiểm Windows rồi gửi đủ ba gói.
 
 ## Bước tiếp theo
-1. Gói bỏ chữ Việt đạt thì gửi. Cover đạt ở máy thì gộp vào `claude/ntv-ghep`, kiểm Windows, gửi.
-2. Phim tiếng Anh xong: tự kiểm lại, nghe số đo, xem hình, rồi gộp và ra gói riêng.
-3. Nhờ người dùng thử Cover thật bằng video 10 đến 15 giây: chưa ai chạy Cover từ đầu tới cuối bằng Claude thật.
+1. Soi bằng mắt người mặc váy ở mọi động tác nằm, ngồi xổm, co gối CÓ SẴN trong kho (`dong_tac.py`, `thu_vien_dt.py`): bài kiểm váy đo số đạt nhưng hình vẫn có thể hở. Cách chặn đã có: `ho_vay` trong `dong_tac_ngoai.py`.
+2. Nhờ người dùng thử Cover thật bằng video 10 đến 15 giây, thử một phim tiếng Anh: chưa chạy bằng Claude thật, chưa nghe bằng tai.
+3. Để ý `chon_kho` bài "bấm Làm phim bằng chuột thật" (màn 936x1068, ngừng 1100 ms): trượt một lần lúc máy nặng, chưa rõ nguyên nhân.
 
 ## Quyết định đã chốt
 - Người dùng cho tự sắp xếp việc song song khi không đè tệp, tối đa 2 agent.
