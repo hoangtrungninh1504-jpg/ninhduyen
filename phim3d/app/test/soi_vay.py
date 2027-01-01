@@ -30,16 +30,22 @@ class Da:
         bo={i for i,n in enumerate(X.ten) if n in ('dau','co') or n.startswith(('phu_toc','ngon_','mui_chan','phu_mu','phu_no'))}; s.che=[f for f in F if s.J[f[0]][0] not in bo]
         ten=[[o.data.materials[p.material_index].name for p in o.data.polygons] for o in a.luoi]; s.vl=np.array(sum(ten,[]))
         s.dui=np.flatnonzero(M&(trong>.6)&(t>-.6)&(t<TREN)); s.t=t; rg=np.random.default_rng(0); s.tong=len(s.dui)
+        cv={i for i,n in enumerate(X.ten) if n.startswith('vay_')}; vai=np.array([sum(s.W[f][np.isin(s.J[f],list(cv))].sum() for _ in (0,))/len(f) if cv else 0. for f in F]); hg=np.array([sum(s.W[f][s.J[f]==ch[t][0]].sum() for t in 'TP')/len(f) for f in F])
+        s.quan=np.flatnonzero(~M&(vai<.02)&(hg>.5)&(t>0)&(t<.8)) if cv else np.array([],int); s.quan=rg.choice(s.quan,80,False) if len(s.quan)>80 else s.quan      # quần trong dưới váy: thấy thì ghi để xem ảnh, không tính là hỏng
         if len(s.dui)>150: s.dui=rg.choice(s.dui,150,False)
-    def soi(s, R, f):
-        Mx=R.ma_tran()[f]; T=(Mx[s.J]*s.W[...,None,None]).sum(1); P=np.einsum('nij,nj->ni',T[:,:,:3],s.V)+T[:,:,3]; c=(P.min(0)+P.max(0))/2; h=max(np.ptp(P[:,2]),.5); d=np.array([P[s.F[i][0]] for i in s.dui]); b=BVHTree.FromPolygons(P.tolist(),s.che); ra={}
-        mat=[P[s.F[i]] for i in s.dui]; tam=np.array([m.mean(0) for m in mat]); n=np.array([np.cross(m[1]-m[0],m[2]-m[0]) for m in mat]); n/=np.maximum(np.linalg.norm(n,axis=1,keepdims=True),1e-12)
+    def soi(s, R, f, ds=None):
+        Mx=R.ma_tran()[f]; T=(Mx[s.J]*s.W[...,None,None]).sum(1); P=np.einsum('nij,nj->ni',T[:,:,:3],s.V)+T[:,:,3]; c=(P.min(0)+P.max(0))/2; h=max(np.ptp(P[:,2]),.5); ra={}; s.dem=len(s.dui); cac=np.r_[s.dui,s.quan].astype(int)
+        if not len(cac): return ra
+        b=BVHTree.FromPolygons(P.tolist(),s.che)
+        mat=[P[s.F[i]] for i in cac]; tam=np.array([m.mean(0) for m in mat]); n=np.array([np.cross(m[1]-m[0],m[2]-m[0]) for m in mat]); n/=np.maximum(np.linalg.norm(n,axis=1,keepdims=True),1e-12)
         for ten,hg in dict(truoc=(0,-1),sau=(0,1),trai=(1,0),phai=(-1,0),cheo=(.7,-.7),cheo2=(-.7,-.7)).items():
             for cao,z in (('',.65*h),('_thap',.12)):
-                cam=np.array((c[0]+hg[0]*3.,c[1]+hg[1]*3.,P[:,2].min()+z)); v=cam-tam; l=np.linalg.norm(v,axis=1,keepdims=True); v=v/l; co=0
+                cam=np.array((c[0]+hg[0]*3.,c[1]+hg[1]*3.,P[:,2].min()+z)); v=cam-tam; l=np.linalg.norm(v,axis=1,keepdims=True); v=v/l; co=0; qu=0
                 for i in np.flatnonzero((n*v).sum(1)>.05):
-                    if b.ray_cast(Vector(tam[i]+v[i]*.004),Vector(v[i]),float(l[i,0]))[0] is None: co+=1
-                ra[ten+cao]=co
+                    if b.ray_cast(Vector(tam[i]+v[i]*.004),Vector(v[i]),float(l[i,0]))[0] is None:
+                        if i<s.dem: co+=1
+                        else: qu+=1
+                ra[ten+cao]=co; ra['quan_'+ten+cao]=qu
         return ra
 if __name__=='__main__':
     kq=[]; loi=[]; p=Phim('phong',giay=6); t0=time.time()
@@ -48,8 +54,8 @@ if __name__=='__main__':
     for m in (VAY if MAU=='vay' else MAU.split(',')):
         try: a0=p.dien_vien(m,s=90)
         except Exception as e: print('bo',m,e); continue
-        D=Da(a0); print(m,'mặt da đùi trên',D.tong,flush=True)
-        if not D.tong: kq.append(dict(mau=m,da=0)); continue
+        D=Da(a0); print(m,'mặt da đùi trên',D.tong,'quần trong',len(D.quan),flush=True)
+        if not D.tong and not len(D.quan): kq.append(dict(mau=m,da=0)); continue
         viec=[]
         if 'tv' in NHOM: viec+=[('tv:'+k,lambda a,k=k:a.lam(0,k,den=4)) for k in K.KHO]
         if 'dt' in NHOM: viec+=[('dt:'+k,lambda a,k=k:a.lam(0,k)) for k in dong_tac.TEN['nguoi']]
@@ -70,7 +76,7 @@ if __name__=='__main__':
                 for q in range(6,min(R.T,142),9):
                     for k,v in D.soi(R,q).items():
                         if v>x.get(k,(0,0))[0]: x[k]=(v,q)
-                kq.append(dict(mau=m,viec=ten,mau_da=len(D.dui),lo=x))
+                kq.append(dict(mau=m,viec=ten,mau_da=max(len(D.dui),1),lo={k:v for k,v in x.items() if k[:5]!='quan_'},quan={k[5:]:v for k,v in x.items() if k[:5]=='quan_'},mau_quan=len(D.quan)))
             except Exception as e: loi.append((m,ten,repr(e)[:160]))
             p.nv[:]=p.nv[:1]
         json.dump(dict(kq=kq,loi=loi),open(RA,'w'),ensure_ascii=False); print(m,round(time.time()-t0),'s',len(viec),'việc',len(loi),'lỗi',flush=True)
