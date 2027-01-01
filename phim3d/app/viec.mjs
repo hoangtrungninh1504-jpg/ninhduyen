@@ -24,6 +24,10 @@ import { docCachDat, hoanThien, layLogo, lechKet, lechMoDau, lenhMotKhung, nhoCa
 export const MA = /^[a-z0-9]{6,40}$/;
 const DANG = new Set(['claude', 'render']);
 const FPS = 24;
+/** Giây mỗi khung, đo từ khung thứ năm: trang vẽ gửi dồn mấy khung đầu một lượt nên tính cả chúng thì "còn vài giây" mà thật ra còn cả chục phút. */
+export const nhipVe = (moc) => (moc.length > 6 ? (moc.at(-1)[0] - moc[4][0]) / 1000 / (moc.at(-1)[1] - moc[4][1]) : null);
+/** GB phải còn trống để vẽ rồi ghép: bản sạch và bản có chữ cùng nằm trên ổ một lúc, mỗi điểm ảnh mỗi giây chừng nửa byte. */
+export const choPhim = (rong, cao, dai) => Math.max(.2, Math.ceil((.1 + rong * cao * .5 * dai * 2 / 2 ** 30) * 10) / 10);
 
 const anhDu = (f) => { // PNG bị cắt ngang khi tắt máy thì không có khối IEND ở cuối
   let h;
@@ -463,6 +467,7 @@ export class HangDoi {
     const canh = this.d(v.id, 'canh.py'), tong = Math.round(v.dai * FPS), tam = this.d(v.id, 'phim.mp4'), t0 = Date.now();
     Object.assign(v, { trang_thai: 'render', buoc: 'Đang dựng nhân vật và bối cảnh', tong, khung: 0, may: 'NHANH', con_lai: undefined });
     this.luu(v);
+    canTrong(choPhim(rong, cao, v.dai), [this.goc], `vẽ phim ${rong}x${cao}`, 'bấm Làm lại'); // biết thiếu chỗ thì nói ngay, đừng để vẽ nửa giờ rồi mới hỏng
     let tDung = 0; const c = await chuanBiCanh({ canh, dai: v.dai, rong, cao, chayPy: (...ts) => this.chayCho(lan, ...ts), bao: this.baoDung(v, lan) })
       .catch((e) => { if (!e.taiCanh) e.message = `Không chuyển được cảnh: ${e.message}`; throw e; });
     if (lan.huy || this.tatHan) throw new Error('Đã hủy');
@@ -480,7 +485,7 @@ export class HangDoi {
           if (lan.huy) return;
           if (n === 1) { v.giay_dung = Math.round((Date.now() - t0) / 1000); moc.length = 0; } // vẽ lại từ đầu thì đo lại từ đầu
           v.khung = n; moc.push([Date.now(), n]);
-          const g = moc.length > 1 ? (moc.at(-1)[0] - moc[0][0]) / 1000 / (n - 1) : null;
+          const g = nhipVe(moc);
           if (g) { v.giay_khung = +g.toFixed(3); v.con_lai = Math.round(g * (tong - n)); }
           v.buoc = n < tong ? 'Đang vẽ từng khung hình' : 'Đang ghép video';
         },
