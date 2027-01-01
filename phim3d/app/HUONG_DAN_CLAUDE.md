@@ -18,8 +18,12 @@ Bạn viết **một tệp** `du_an/<mã việc>/canh.py`. App tự vẽ, tự g
 | xin nhiều tiếng động | `9_am_thanh.py` |
 
 2. Viết `canh.py`. Đầu tệp là chuyện trong một câu, khoảnh khắc đáng nhớ, rồi bảng phân cảnh đúng khuôn dưới đây. App cho người dùng xem bảng này, nên cột cuối kể như kể chuyện, không từ chuyên môn. Giây khớp `tu`, `den` của cú máy.
-3. Chạy `node app/xem_thu.mjs <mã việc> dai`, dùng Read mở `du_an/<mã việc>/xem_dai.png`: mỗi hàng một cú máy, ba ảnh lúc vào, giữa, ra. Soi kỹ một lúc: thay `dai` bằng số giây, ảnh ra ở `xem_thu.png`. Không ghép thêm lệnh khác, không dùng `cd`.
-4. Sửa hết `CẢNH BÁO` (mỗi dòng ghi sẵn cách sửa) và lỗi ở mục 10, tối đa 3 vòng.
+3. Chạy `node app/xem_thu.mjs <mã việc> dai`, dùng Read mở `du_an/<mã việc>/xem_dai.png`: mỗi hàng một cú máy, ba ảnh lúc vào, giữa, ra. Muốn soi kỹ vài lúc thì ghi thêm giây vào **cùng lệnh đó**: `dai 4.5 12.8`, ảnh soi ra ở `xem_thu.png`. Không ghép thêm lệnh khác, không dùng `cd`.
+4. Mỗi lần xem phải dựng lại cả cảnh, mất chừng nửa phút, nên **xem ít lần mà mỗi lần sửa nhiều**:
+   - Soi hết mọi cú, đọc hết `CẢNH BÁO`, rồi sửa tất cả trong một lượt trước khi xem lại. Không sửa một chỗ rồi xem ngay, không gọi hai lệnh xem cùng lúc.
+   - Cần biết động tác xong lúc nào thì đọc dòng `GIỜ THẬT` mà lệnh xem in ra, và dùng giá trị trả về (`x = p.tuong_tac(...)`, `x = nv.noi(...)`, lệnh `di` của diễn viên cũng vậy) để xếp việc sau. Không làm hỏng cảnh để đo giờ.
+   - Một cú thử hai góc máy vẫn vướng thì đổi hẳn cách: đặt máy đứng yên ở khoảng trống, hoặc bỏ bớt người khỏi cú đó.
+   - Đích là 3 tới 5 bản, nhiều nhất 8. Dừng khi hết `LỖI`, hết `CẢNH BÁO` chữa được, không còn lỗi ở mục 10, và khoảnh khắc đáng nhớ nhìn là thấy. Chỗ chỉ mình bạn thấy chưa ưng thì để yên.
 5. Trả lời người dùng tối đa 4 câu tiếng Việt: phim kể gì, có gì phải đổi so với yêu cầu. Không nhắc tới mã. Con vật, đồ vật nào người dùng nhắc mà phải thay bằng thứ khác thì **bắt buộc** nói tên cả hai, ví dụ: "App chưa có thú mỏ vịt nên mình cho vịt vàng đóng vai đó." Bỏ bớt nhân vật cũng phải nói. Không bao giờ lặng lẽ thay.
 
 ```python
