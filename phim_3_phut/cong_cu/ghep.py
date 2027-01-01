@@ -54,7 +54,7 @@ def phim(khung, ra, tep, cao, crf='19'):
         ds += t
     l = os.path.join(ra, 'noi'); shutil.rmtree(l, ignore_errors=True); os.makedirs(l)      # một dãy số liền nhau: danh sách concat làm tròn giờ từng ảnh nên có khung bị lặp, khung bị bỏ
     for i, x in enumerate(ds): os.symlink(os.path.abspath(x), f'{l}/k_{i:05d}.jpg')
-    ff('-loglevel', 'error', '-framerate', '24', '-i', f'{l}/k_%05d.jpg', '-i', f'{ra}/tieng.wav', '-vf', f'scale=-2:{cao}:flags=lanczos:in_range=pc:out_range=tv:in_color_matrix=bt601:out_color_matrix=bt709,format=yuv420p,setparams=range=tv,{MAU}', '-c:v', 'libx264', '-preset', 'medium', '-crf', crf, '-color_primaries', 'bt709', '-color_trc', 'bt709', '-colorspace', 'bt709', '-c:a', 'aac', '-b:a', '192k', '-t', str(sum(DAI)), '-movflags', '+faststart', tep); print(tep, round(os.path.getsize(tep)/1e6, 1), 'MB')
+    ff('-loglevel', 'error', '-framerate', '24', '-i', f'{l}/k_%05d.jpg', '-i', f'{ra}/tieng.wav', '-vf', f'scale=-2:{cao}:flags=lanczos:in_range=pc:out_range=tv:in_color_matrix=bt601:out_color_matrix=bt709,format=yuv420p,setparams=range=tv,{MAU}', '-c:v', 'libx264', '-preset', 'medium', '-crf', crf, '-maxrate', '8M', '-bufsize', '16M', '-color_primaries', 'bt709', '-color_trc', 'bt709', '-colorspace', 'bt709', '-c:a', 'aac', '-b:a', '192k', '-t', str(sum(DAI)), '-movflags', '+faststart', tep); print(tep, round(os.path.getsize(tep)/1e6, 1), 'MB')
 
 
 def do(tep):
