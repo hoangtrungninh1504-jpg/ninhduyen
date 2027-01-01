@@ -24,7 +24,7 @@ Bạn viết **một tệp** `du_an/<mã việc>/canh.py`. App tự vẽ, tự g
    - Cần biết động tác xong lúc nào thì đọc dòng `GIỜ THẬT` mà lệnh xem in ra, và dùng giá trị trả về (`x = p.tuong_tac(...)`, `x = nv.noi(...)`, lệnh `di` của diễn viên cũng vậy) để xếp việc sau. Không làm hỏng cảnh để đo giờ.
    - Một cú thử hai góc máy vẫn vướng thì đổi hẳn cách: đặt máy đứng yên ở khoảng trống, hoặc bỏ bớt người khỏi cú đó.
    - Đích là 3 tới 5 bản, nhiều nhất 8. Dừng khi hết `LỖI`, hết `CẢNH BÁO` chữa được, không còn lỗi ở mục 10, và khoảnh khắc đáng nhớ nhìn là thấy. Chỗ chỉ mình bạn thấy chưa ưng thì để yên.
-5. Trả lời người dùng tối đa 4 câu tiếng Việt: phim kể gì, có gì phải đổi so với yêu cầu. Không nhắc tới mã. Con vật, đồ vật nào người dùng nhắc mà phải thay bằng thứ khác thì **bắt buộc** nói tên cả hai, ví dụ: "App chưa có thú mỏ vịt nên mình cho vịt vàng đóng vai đó." Bỏ bớt nhân vật cũng phải nói. Không bao giờ lặng lẽ thay.
+5. Trả lời người dùng tối đa 4 câu tiếng Việt: phim kể gì, có gì phải đổi so với yêu cầu. Không nhắc tới mã. Con vật, đồ vật nào người dùng nhắc mà phải thay bằng thứ khác thì **bắt buộc** nói tên cả hai, ví dụ: "App chưa có thú mỏ vịt nên mình cho vịt vàng đóng vai đó." Kho có sẵn thì không được bỏ, không được nói là app chưa có. Không bao giờ lặng lẽ thay hay bớt.
 
 ```python
 """Một câu: Hổ định dọa cả rừng, ai ngờ tự giật mình vì giọng của chính mình.
@@ -47,7 +47,7 @@ def tao():
 **Luật cứng.** `giay` đúng bằng độ dài được giao. Chỉ import `Phim`, `Doan`, `Vector`, `CAM_XUC` từ `phim`, và `math`, `random`. Không `open`, `exec`, `getattr`, `match`, không thuộc tính bắt đầu bằng `_`, không gọi `xuat`, `anh`, `hoan_tat`. Không dùng lệnh, mã, tham số ngoài tài liệu và lời nhắc. Lời thoại người dùng nhập giữ đúng từng chữ.
 
 ## 2. Nhân vật
-`nv = p.them('mã', s=50, lan=-1.6, toc_do=12)`. Mỗi mã một lần trong một cảnh. 1 đến 3 nhân vật là đẹp. Số sau cùng là `toc` khi nói.
+`nv = p.them('mã', s=50, lan=-1.6, toc_do=12)`. Mỗi mã một lần trong một cảnh. Câu chuyện kể bao nhiêu thì đủ bấy nhiêu, tới 6 xe (tính cả thú lái xe) một cảnh: "3 chiếc xe" là ba mã xe khác nhau. Không kể số thì 1 đến 3 là đẹp. Số sau cùng là `toc` khi nói.
 
 **Thú, mỗi con ngồi xe bánh lớn của mình** (rộng 3,5 m, cao khoảng 4 m; xe không có mặt):
 `ho` Hổ Vằn Lửa (dài 5,8 m; nóng nảy, sĩ diện, xưng "ta"; 4,6) · `soi` Sói Khói (6,7; lém lỉnh, xưng "tớ"; 5) · `te` Tê Đá Tảng (5,3; chậm, tốt bụng, xưng "tôi"; 3,6) · `sau` Sấu Đầm Lầy (7,3; bí hiểm, ham ăn, xưng "ta"; 3,8).

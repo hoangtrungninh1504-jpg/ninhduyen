@@ -9,7 +9,7 @@ import { doiTen } from './tien_trinh.mjs';
 import { docSuKien, giaiThichLoi, khongCoModel, maLoi, thamSoGoiY } from './claude.mjs';
 import { APP, PHIM3D, coNhanh, envClaude, envDung, pythonMoiTruong, timFfmpeg } from './moi_truong.mjs';
 import { MAU, nhacMau } from './mau_san.mjs';
-import { AM_SAN, AN, BOI_CANH, CANH_DAI, KIEU_QUAY, NHIEU_NHAT, SaiYeuCau, THU, XE, coHinh, laDV, laNhanVat, tenCua } from './kho.mjs';
+import { AM_SAN, AN, BOI_CANH, CANH_DAI, DU_NGUOI, KIEU_QUAY, XE_MOT_CANH, SaiYeuCau, THU, XE, coHinh, laDV, laNhanVat, tenCua } from './kho.mjs';
 import { caNhom } from './thu_vien.mjs';
 import { docBen, ghiBen } from './ben_vung.mjs';
 import { chacDan, chepTep, nhipNghi, noiTep } from './khong_dung.mjs';
@@ -66,7 +66,7 @@ function docChuong(x, v, i) {
   if (!viec) throw new SaiDanY(`${o} thiếu "viec".`);
   if (!noiCo(v).has(noi)) throw new SaiDanY(`${o}: "noi" phải là một trong ${[...noiCo(v).keys()].join(', ')}.`);
   const dien_vien = [...new Set([...tatNv.filter((m) => laDV(m.trim(), v)), ...(Array.isArray(x.dien_vien) ? x.dien_vien : [])].map((m) => gon(m, 40)).filter(Boolean))].slice(0, 8);
-  if ((!nv.length && !dien_vien.length) || nv.length > NHIEU_NHAT) throw new SaiDanY(`${o}: phải có người diễn: "nhan_vat" tối đa ${NHIEU_NHAT} mục, hoặc "dien_vien" tối đa 8 mục.`);
+  if ((!nv.length && !dien_vien.length) || nv.length > XE_MOT_CANH) throw new SaiDanY(`${o}: phải có người diễn: "nhan_vat" tối đa ${XE_MOT_CANH} mục, hoặc "dien_vien" tối đa 8 mục.`);
   const nhan_vat = nv.map((m) => {
     const [cuoi, ten] = m.includes('+') ? m.split('+').map((y) => y.trim()) : [null, m.trim()];
     if (!(laNhanVat(ten, v, 'xe') || (!cuoi && laNhanVat(ten, v, 'thu'))) || (cuoi && !laNhanVat(cuoi, v, 'thu'))) throw new SaiDanY(`${o}: không có nhân vật "${m}". Dùng đúng mã trong danh sách; thú cưỡi xe viết "mã thú+mã xe".`);
@@ -157,10 +157,11 @@ const CACH = (v) => `MÁY LÀM PHIM NÀY LÀM ĐƯỢC GÌ
 Phim hoạt hình 3D trên đường: có hai loại nhân vật. "nhan_vat" là thú lái xe và xe biết nói: chạy, dừng, phanh, vượt, rượt đuổi, nhảy dốc, đổi làn, quay sang nhìn nhau, nói chuyện, đủ nét mặt; không xuống xe đi bộ. "dien_vien" là người, thú, robot, đồ vật có tay chân: đi, chạy, nhảy múa, hát, ôm, bắt tay, cầm đồ, nói chuyện. Không vào trong nhà. Mỗi chương là một cảnh tại một nơi, một nhân vật có thể vắng mặt ở vài chương.
 
 MỖI CHƯƠNG LÀ MỘT KHỐI
-{"ten": tên ngắn, "dai": số giây chẵn từ ${NGAN} đến ${CANH_DAI}, nên 15 đến 28, "noi": mã nơi, "nhan_vat": [mã, tối đa ${NHIEU_NHAT}, để trống được nếu chỉ có diễn viên], "dien_vien": [mã, tối đa 8, để trống nếu không cần], "viec": 2 đến 5 câu kể đủ việc xảy ra theo thứ tự, ai làm gì, cảm xúc, lời thoại chính viết đúng từng chữ trong ngoặc kép, "ket": hình ảnh và tư thế cuối cùng của chương, "vao": cách nối từ chương trước sang chương này, "nhac": mã nhạc hoặc "", "thoai": [số câu thoại], "mon": [mã món]}
+{"ten": tên ngắn, "dai": số giây chẵn từ ${NGAN} đến ${CANH_DAI}, nên 15 đến 28, "noi": mã nơi, "nhan_vat": [mã, tối đa ${XE_MOT_CANH}, để trống được nếu chỉ có diễn viên], "dien_vien": [mã, tối đa 8, để trống nếu không cần], "viec": 2 đến 5 câu kể đủ việc xảy ra theo thứ tự, ai làm gì, cảm xúc, lời thoại chính viết đúng từng chữ trong ngoặc kép, "ket": hình ảnh và tư thế cuối cùng của chương, "vao": cách nối từ chương trước sang chương này, "nhac": mã nhạc hoặc "", "thoai": [số câu thoại], "mon": [mã món]}
 "vao" chọn một trong: ${vaoDuoc(v).map((k) => `"${k}" (${NOI[k]})`).join(', ')}. Việc chạy liền thì "cat"; đổi nơi, qua thời gian thì kiểu khác. Người dùng tả cách chuyển cảnh thì theo họ.
 
 NGUYÊN TẮC
+${DU_NGUOI} Với phim nhiều chương, "có mặt" là có trong "nhan_vat" hoặc "dien_vien" của ít nhất một chương, và những ai được kể là làm chung một việc thì ở chung chương đó.
 Phim có mở, diễn biến tăng dần, cao trào, kết. Mỗi chương có một việc mới, không lặp lại trò của chương trước, và kết ở một chỗ khiến người xem muốn xem tiếp. Chương sau bắt đầu đúng từ "ket" của chương trước. Lời thoại vừa giờ: mỗi giây nói được khoảng 3 đến 4 tiếng, chừa chỗ cho hành động. Câu chuyện người dùng kể tới đâu thì giữ đúng tới đó; phần còn thiếu thì bạn sáng tác cho hợp, không kéo dài lê thê.`;
 
 /** Dàn ý cho khúc [tu, den) của phim. dy: phần đã có. */
