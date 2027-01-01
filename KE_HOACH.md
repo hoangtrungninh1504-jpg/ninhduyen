@@ -17,10 +17,10 @@ Cập nhật 01/01/2027. Trạng thái: **Xong** (đã ở nhánh chính, đạt
 | Bắt tay êm, ngón tay và nét mặt từ tệp động tác | claude/ntv-cam-xuc, claude/ntv-nhan-vat-dong-tac | Xong | |
 | Cover cả video dài | claude/ntv-cover-video | Xong phần đã ghép, còn Đang làm | Ra trọn một phim cover trên 1 phút bằng Claude thật, tắt app làm tiếp được |
 | Cover chọn được 26 nhân vật, 18 bối cảnh mẫu và 118 diễn viên | claude/ntv-cover-video | Xong | Bài kiểm chọn từng món trang đang hiện |
-| Cover theo đúng động tác người trong video | claude/ntv-cover-video | Xong ở claude/ntv-ghep (3b60a05) | Phim thật 2 diễn viên 97 điểm, Linux; chưa vẽ trên Windows |
+| Cover theo đúng động tác người trong video | claude/ntv-cover-video | Xong | Phim thật 2 diễn viên 97 điểm, Linux; chưa vẽ trên Windows |
 | Cover: thứ tiếng chưa đọc được thì báo rõ, giữ giọng gốc | claude/ntv-cover-video | Xong | Thử tiếng Thái hoặc Khmer |
-| Cover: câu thoại hết gọi tên người thật | claude/ntv-cover-video | Xong ở claude/ntv-ghep (3b60a05) | Có bài kiểm; dùng giọng gốc thì giữ tên |
-| Mang video cover từ bản app cũ sang | claude/ntv-cover-video | Xong ở claude/ntv-ghep (3b60a05) | Có bài kiểm; chưa thử thư mục cũ thật của người dùng |
+| Cover: câu thoại hết gọi tên người thật | claude/ntv-cover-video | Xong | Có bài kiểm; dùng giọng gốc thì giữ tên |
+| Mang video cover từ bản app cũ sang | claude/ntv-cover-video | Xong | Có bài kiểm; chưa thử thư mục cũ thật của người dùng |
 | Bắt chuyển động người thật | claude/ntv-cover-dong-tac | Xong (13d6fb2) | Giữ cả phần sửa của phiên nhân vật |
 | Cover: góc máy, cận mặt giống mẫu hơn | claude/ntv-cover-hinh | Đã gộp ở máy ghép cho bản sau (f1c7004), chờ kiểm | Điểm máy quay tăng trên 5 mẫu, không sửa thước đo |
 | Cover: mẫu quay cận tay, cận chân thì phim không thành cận mặt; không nhấc nhân vật để bù cho máy | claude/ntv-cover-video | Đang làm | Bài kiểm đạt và xem hình một phim thật có cú cận chân |

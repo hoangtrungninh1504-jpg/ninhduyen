@@ -60,7 +60,7 @@ export function docCham(d, { edit }) {
   const so_ = (x) => (typeof x === 'number' && Number.isFinite(x) ? Math.max(0, Math.min(100, x)) : null), muc = [], lech = [], cau = (x) => String(x ?? '').slice(0, 240); if (!d || typeof d !== 'object') return null;
   if (edit) for (const [ma, he] of [['may_quay', 2], ['mau', 1]]) { const diem = so_(d.muc?.[ma]?.diem); if (diem !== null) muc.push({ ma, ten: ma === 'mau' ? 'Tông màu' : 'Máy quay', diem, he_so: he }); }
   if (muc.length) for (const l of Array.isArray(d.lech) ? d.lech : []) if (['may_quay', 'mau'].includes(l?.muc) && Number.isFinite(l.tu)) lech.push({ giay: l.tu, ten: l.muc === 'mau' ? 'Tông màu' : 'Máy quay', chu: cau(l.cau).replace(/^Giây [^:]{1,30}: */, '').replace(/^./, (c) => c.toUpperCase()), nang: l.nang > .55 ? 2 : 1 });
-  const ha = so_(d.diem_hoat_anh); if (ha !== null) { muc.push({ ma: 'hoat_anh', ten: 'Hoạt ảnh không lỗi', diem: ha, he_so: 2 }); for (const l of (Array.isArray(d.loi_hoat_anh) ? d.loi_hoat_anh : []).slice(0, 20)) if (Number.isFinite(l?.tu)) lech.push({ giay: l.tu, ten: 'Lỗi hoạt ảnh', chu: cau(l.cau), nang: 3, hoat_anh: so_((l.nang ?? 0) * 100) ?? 0 }); }
+  const ha = so_(d.diem_hoat_anh); if (ha !== null) { muc.push({ ma: 'hoat_anh', ten: 'Hoạt ảnh không lỗi', diem: ha, he_so: 2 }); for (const l of (Array.isArray(d.loi_hoat_anh) ? d.loi_hoat_anh : []).slice(0, 20)) if (Number.isFinite(l?.tu)) lech.push({ giay: l.tu, ten: 'Lỗi hoạt ảnh', chu: cau(l.cau), nang: l.nang < .45 ? 1 : 3, hoat_anh: so_((l.nang ?? 0) * 100) ?? 0 }); }
   return muc.length ? { muc, lech } : null;
 }
 
