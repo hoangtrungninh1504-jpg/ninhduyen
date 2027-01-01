@@ -12,7 +12,7 @@ def chuan(v): return v/np.maximum(np.linalg.norm(v, axis=-1, keepdims=True), 1e-
 
 def them_khop(B):
     """Thêm tám khớp nan vào thân."""
-    for i, a in enumerate(NAN): B.noi(f'phu_vay_{i}', 'hong', (B.kt['xh']*np.sign(round(np.sin(np.radians(a)), 3)), 0, B.kt['zh']))
+    for i, a in enumerate(NAN): t = {0: 1., 45: .7}.get(abs(a), 0.); B.noi(f'phu_vay_{i}', 'hong', (B.kt['xh']*np.sign(round(np.sin(np.radians(a)), 3)), -.085*t, B.kt['zh']+.035*t))      # nan phía trước gập ở mặt trước bụng: ngồi thì vải phủ lên đùi, không chui qua bụng
 
 
 def chia(K, v):
