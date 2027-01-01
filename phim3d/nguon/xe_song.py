@@ -12,7 +12,7 @@ Hướng tới -Y, mét. Thuộc tính trên gốc (keyframe được, driver t�
   Đặt GHE cho xe mới: đầu thú vươn tới 2..3 m x co về trước GHE, cằm thấp hơn đáy .25 m x co, thân tựa từ 0 đến 1.5 m x co phía sau.
 nhun, nghieng, chui, lai nhân hệ số riêng từng xe (Xe(nh, chui_, ngh, lai)); thân tự nhấc khi gầm hoặc cản sắp chạm đất.
 """
-import bpy, math, os, sys
+import bpy, json, math, os, sys
 import numpy as np
 from mathutils import Matrix, Vector
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -315,6 +315,7 @@ THUOC_TINH = dict(  # tên: (mặc định, min, max, mô tả)
     tron=(0., 0., 1., 'miệng tròn O/U'), nham_mat=(0., 0., 1., 'chớp mắt'), may=(.1, -1., 1., 'mày giận..ngạc nhiên'),
     nhin_x=(0., -1., 1., 'nhìn ngang, + = +X'), nhin_z=(0., -1., 1., 'nhìn dọc'), sang=(.5, 0., 1., 'độ sáng đèn; >.5 bật đèn rọi'))
 
+KHOANG = False  # len_xe.py bật khi dựng bản khoét rỗng buồng lái (khoang_xe.py) cho người ngồi vào; bình thường xe cũ giữ nguyên từng đỉnh
 TUY = None      # tu_tao_nv.py đặt khi dựng xe tự tạo: ma, vl, son, lop, vien, mat, chu, ria, rau, banh; None là xe có sẵn
 
 def ma_xe(c): return tuple(.62 * v for v in c)      # vùng quanh miệng: cùng màu thân, sậm hơn chừng 20% để mắt vẫn là chỗ nổi nhất
@@ -330,7 +331,8 @@ class Xe:
         # nh/chui_/ngh/lai: hệ số riêng từng xe, để hết cỡ nút lốp vẫn không cạ vè (nhún nối ở _san_dat)
         s.dk(s.than, 'rotation_euler', f'a*{chui_:.2f}', 0, a='chui'); s.dk(s.than, 'rotation_euler', f'a*{ngh:.2f}', 1, a='nghieng')
         s.g, s.gh, s.g0 = Gom(), Gom(), Gom()   # chi tiết gắn thân / gắn hàm / gắn gầm
-        s.vl = {}; s.den_vl = []; s.lop = []
+        s.lai_, s.cho_ = [], {}      # tay lái quay được; chỗ ngồi cho diễn viên có tay chân (xem cho_ngoi)
+        s.vl = {}; s.den_vl = []; s.lop = []; s.win = None
     def rong(s, t, cha, vt=(0, 0, 0), co=.15):
         o = vat_the(f'{s.ten}_{t}', None, s.col, cha, vt); o.empty_display_size = co; return o
     def dk(s, o, duong, bt, i=-1, **bien_):
@@ -607,6 +609,7 @@ class Xe:
 
     # ---- phụ kiện
     def tay_nam(s, y, z, L=.09, vl='crom', doi=True, ben_=1):
+        if KHOANG and s.win: return      # cửa đã khoét thủng
         p = s.hong_([y - L, y + L], [z, z]); P = cong([p[0], p[0] + A(.035, .01, 0), p[1] + A(.035, -.01, 0), p[1]], 14)
         g = quet(P, vuong_td(.011, .016, .008), bo=.01)
         s.g.them(g if ben_ > 0 else guong_x(g), s.M(vl), doi)
@@ -617,6 +620,7 @@ class Xe:
         s.g.them(bien(hop((hw, hx, hh), min(h) * .95), quay(z=-.25), d + A(hw * .7, 0, 0)), s.M(vl), True)
         s.g.them(bien(hop((hw * .84, .006, hh * .84), .005), quay(z=-.25), d + A(hw * .7 + hx * .25, hx * .98, 0)), s.M('guong', mau=(.75, .82, .86), nham=.03, kim_loai=1), True)
     def gat_nuoc(s, x0, z0, L, goc=.5, doi=True):
+        if KHOANG: return
         t = np.linspace(0, 1, 12); d = A(math.sin(goc), math.cos(goc))
         for u in ([1, -1] if doi else [1]):
             xx = u * x0 + d[0] * L * .55 * t; P = s.truoc(xx, z0 + d[1] * L * .55 * t, .028); s.g.them(ong(P, .008), s.M('nhua'))
@@ -649,8 +653,27 @@ class Xe:
     def ghe(s, vt, co, cha=None, goc_cha=None):
         o = vat_the(f'{s.ten}_GHE', None, s.col, cha or s.than, A(*vt) - A(*(goc_cha or (0, 0, s.tam)))); o.empty_display_size = .3
         o['co'] = float(co); s.goc['co_ghe'] = float(co); return o
+    # ---- chỗ cho diễn viên có tay chân (len_xe.py đọc), toạ độ tính từ gốc xe trên mặt đất
+    def tay_lai(s, truc, nga, he=1.):
+        """Khung tay lái quay theo nút lai quanh trục (0, cos nga, sin nga) đi qua truc; nga 90 là trục dựng đứng. Trả về Gom để thêm vành lái, ghi đông, càng trước bằng toạ độ xe như s.g.
+        Vô lăng: truc là tâm vành, he 1.8. Ghi đông liền bánh trước: he bằng hệ số lai của xe (Xe(lai=...))."""
+        G = Gom(); s.lai_.append((G, tuple(map(float, truc)), float(nga), float(he))); return G
+    def _dung_tay_lai(s):
+        for i, (G, truc, nga, he) in enumerate(s.lai_):
+            R = quay(x=-math.radians(90 - nga)); e = s.rong(f'TRUCLAI{i}', s.than, A(*truc) - A(0, 0, s.tam)); e.rotation_euler = (-math.radians(90 - nga), 0, 0); q = s.rong(f'TAYLAI{i}', e); s.dk(q, 'rotation_euler', f'a*{he:.3f}', 2, a='lai')
+            if G.v: G.v = [(v - A(*truc)) @ R for v in G.v]; G.xong(f'{s.ten}_TAYLAI{i}_LUOI', s.col, q)
+    def cho_ngoi(s, ten, ngoi, san, cua, qua=None, tay=None, chan=None, yen=0., truot=(0., 0.), tran=None, mat=None, ke=0., quay=0., truoc=None):
+        """Khai một chỗ ngồi. ten: 'lai', 'ben', 'sau', 'sau_2'...
+        ngoi: (x, y, z) giữa mặt ghế chỗ mông chạm; san: độ cao chỗ để bàn chân; cua: (x, y) chỗ đứng dưới đất lúc lên xuống (ngoài thân xe chừng .45 m); qua: (x, y, z) điểm giữa khoang cửa mà người nhảy qua, None là nhảy thẳng.
+        tay: ('vanh', x, y, z, bán kính, nga, he) vô lăng; ('can', x, y, z, truc, nga, he) ghi đông hoặc cần: x, y, z là chỗ nắm tay TRÁI (x > 0), tay phải đối xứng qua mặt giữa của truc; None: tay để trên đùi.
+        chan: (x, y, z) chỗ đặt gót chân trái so với ghế dọc giữa (đối xứng), None: tự duỗi chân trên sàn. yen > 0: ngồi dạng chân hai bên yên rộng nửa bề bằng yen. truot: người nhích tới, lui được mấy mét so với ngoi[1] (âm là tới trước) cho vừa tay.
+        tran: trần thấp nhất trên đầu; mat: độ cao mắt nên có để mặt lọt khung cửa; ke: kê ghế cao thêm tối đa. quay: độ, 0 nhìn tới trước, 90 nhìn sang trái. truoc: y của vách trước, chân không quá đó."""
+        s.cho_[ten] = {k: v for k, v in dict(ngoi=ngoi, san=san, cua=cua, qua=qua, tay=tay, chan=chan, yen=yen, truot=truot, tran=tran, mat=mat, ke=ke, quay=quay, truoc=truoc).items() if v is not None}
     def vo(s, mau, vx=.025, dinh=42000, **kw):
         """Đúc thân + hàm + gom chi tiết, nối đèn."""
+        if KHOANG:
+            import khoang_xe
+            khoang_xe.mo(s)
         mau = s.tuy.get('son', mau); s.lop = [{**L, **({'mau': s.tuy['lop'][i]} if i in s.tuy.get('lop', ()) else {}), **({'vien': (L['vien'][0], s.tuy['vien'][i], L['vien'][2])} if i in s.tuy.get('vien', ()) else {})} for i, L in enumerate(s.lop)]
         lop = s.lop; vl = son_xe(f'{s.ten}_SON', mau, lop, **kw); s.vl['son'] = vl
         s.vl_hoc.node_tree.nodes['Principled BSDF'].inputs['Base Color'].default_value = (*mau, 1)
@@ -669,6 +692,8 @@ class Xe:
         L, W_ = max(-s.lo[1], s.hi[1]) * ch, s.hi[0] * ng; g_ = f'{L:.3f}*abs(c)+{W_:.3f}*abs(n)'
         s.dk(s.than, 'location', f'{s.tam}+max(a*{nh:.2f},{g_}-{day[False] - .03:.3f},{g_}+{s.ha * 1.15:.3f}*h-{day[True] - .03:.3f})', 2, a='nhun', c='chui', n='nghieng', h='ham')
     def xong(s):
+        s._dung_tay_lai()
+        if s.cho_: s.goc['cho_ngoi'] = json.dumps(s.cho_)
         s.g.xong(f'{s.ten}_CHITIET', s.col, s.than, (0, 0, s.tam))
         if s.gh.v: s.gh.xong(f'{s.ten}_CAN', s.col, s.ham_e, tuple(s.ham_g))
         if s.g0.v: s.g0.xong(f'{s.ten}_GAM', s.col, s.goc)
@@ -769,7 +794,7 @@ def lam_lam(col):
         return smin(d, elip(ax, y, z, (.66, bs[1], .42), (.18, .50, .42)), .05)
     kt = lambda x, y, z: np.maximum(hop2(x, z, 0, 1.45, .47, .235, .10), y + 1.1)
     ks = lambda x, y, z: np.maximum(da_giac([(-1.20, 1.18), (-1.05, 1.68), (-.52, 1.68), (-.52, 1.18)], .09)(y, z), .4 - np.abs(x))
-    win = nhieu_min([kt, ks]); f0k = kinh_xe(f0, win)
+    win = nhieu_min([kt, ks]); s.win = win; f0k = kinh_xe(f0, win)
     def f1(x, y, z):
         d = f0k(x, y, z); ax = np.abs(x)
         d = smax(d, -np.maximum(tru_x(y, z, bs[1], r, r + .09), .42 - ax), .02)
@@ -792,8 +817,8 @@ def lam_lam(col):
     G.them(hop((.13, .88, .025), .012, (.48, .70, .92)), go, True); G.them(hop((.62, .95, .02), .01, (0, .70, .655)), s.M('gam'))
     # bạt cuộn & dây buộc
     bat = s.M('bat', mau=(.80, .42, .16), nham=.85, go=.4, ti_le_go=24)
-    G.them(quet([(.735, -.18, 1.665), (.745, .68, 1.655), (.735, 1.54, 1.665)], tron_td(.052, 14), bo=.03), bat, True)
-    for y in (.02, .68, 1.34):
+    if not KHOANG: G.them(quet([(.735, -.18, 1.665), (.745, .68, 1.655), (.735, 1.54, 1.665)], tron_td(.052, 14), bo=.03), bat, True)
+    for y in () if KHOANG else (.02, .68, 1.34):      # chở khách thì tháo bạt cho thấy mặt
         t = np.linspace(0, 2 * pi, 18, endpoint=False); G.them(quet(np.stack([.742 + np.cos(t) * .057, 0 * t + y, 1.66 + np.sin(t) * .057], 1), tron_td(.011, 6), (0, 1, 0), True), go, True)
     # chấn song ô thoáng
     for z in (1.10, 1.18): G.them(ong([(.695, -.2, z), (.695, 1.56, z)], .013), s.M('crom'), True)
@@ -832,7 +857,7 @@ def bac_buyt(col):
     kb = nhieu_min([lambda x, y, z, c=c: np.maximum(hop2(y, z, c, 2.05, .33, .28, .13), .6 - np.abs(x)) for c in ds] +
                    [lambda x, y, z: np.maximum(hop2(y, z, -1.70, 2.05, .30, .28, .13), .6 - np.abs(x)), lambda x, y, z: np.maximum(hop2(x, z, 0, 2.05, .70, .28, .14), 1.8 - y)])
     # cửa gấp bên phải (-X)
-    win = nhieu_min([kt, kb]); f0k = kinh_xe(f0, win)
+    win = nhieu_min([kt, kb]); s.win = win; f0k = kinh_xe(f0, win)
     def f1(x, y, z):
         d = f0k(x, y, z)
         for b in by: d = smax(d, -np.maximum(tru_x(y, z, b, r, r + .12), (.47 if b < 0 else .62) - np.abs(x)), .025)
@@ -900,7 +925,7 @@ def cuu_hoa(col):
                     lambda x, y, z: np.maximum(hop2(y, z, -.89, 1.98, .37, .28, .11), .6 - np.abs(x))])
     tu_ = [(.16, .42, .78, 2.00), (1.06, .38, 1.46, 2.00), (1.92, .38, 1.46, 2.00)]     # khoang cửa cuốn (tâm y, nửa rộng, z0, z1)
     kh = nhieu_min([lambda x, y, z, c=c: np.maximum(hop2(y, z, c[0], (c[2] + c[3]) / 2, c[1], (c[3] - c[2]) / 2, .05), .8 - np.abs(x)) for c in tu_])
-    win = nhieu_min([kt, ks]); f0k = kinh_xe(kinh_xe(f0, win), kh, .06)
+    win = nhieu_min([kt, ks]); s.win = win; f0k = kinh_xe(kinh_xe(f0, win), kh, .06)
     def f1(x, y, z):
         d = f0k(x, y, z)
         for b in by: d = smax(d, -np.maximum(tru_x(y, z, b, r, r + .12), (.45 if b < 0 else .60) - np.abs(x)), .025)
@@ -976,7 +1001,7 @@ def ben_ut(col):
         return smin(d, smax(np.maximum(tru_x(y, z, by[0], r, r + .22), np.abs(ax - .95) - .22), .70 - z, .03), .06)
     kt = lambda x, y, z: np.maximum(da_giac([(-.80, 1.96), (-.74, 2.38), (.74, 2.38), (.80, 1.96)], .12)(x, z), np.maximum(y + .8, 1.8 - z))
     ks = lambda x, y, z: np.maximum(da_giac([(-1.10, 1.78), (-.96, 2.34), (-.24, 2.34), (-.24, 1.78)], .11)(y, z), .6 - np.abs(x))
-    win = nhieu_min([kt, ks, lambda x, y, z: np.maximum(hop2(x, z, 0, 2.20, .5, .12, .06), -.2 - y)]); f0k = kinh_xe(f0, win)
+    win = nhieu_min([kt, ks, lambda x, y, z: np.maximum(hop2(x, z, 0, 2.20, .5, .12, .06), -.2 - y)]); s.win = win; f0k = kinh_xe(f0, win)
     def f1(x, y, z):
         d = f0k(x, y, z)
         return smax(d, -np.maximum(np.maximum(tru_x(y, z, by[0], r, r + .13), .44 - np.abs(x)), y + .42), .025)
@@ -1100,8 +1125,8 @@ def gio(col):
     for i in range(6): G.them(hop((.088, .05, .12), .045, (-.45 + i * .18, .67, .83)), da)
     G.them(hop((.56, .44, .045), .04, (0, .16, .665)), da)
     t = np.linspace(0, 2 * pi, 32, endpoint=False); Q = quay(x=-.45)
-    G.them(bien(quet(np.stack([np.cos(t) * .13, 0 * t, np.sin(t) * .13], 1), tron_td(.014, 8), (0, 1, 0), True), Q, (.32, -.42, .95)), s.M('nhua'))
-    for a in (0, 2.1, 4.2): G.them(bien(ong([(0, 0, 0), (math.cos(a + pi / 2) * .13, 0, math.sin(a + pi / 2) * .13)], .010), Q, (.32, -.42, .95)), cr)
+    if not KHOANG: G.them(bien(quet(np.stack([np.cos(t) * .13, 0 * t, np.sin(t) * .13], 1), tron_td(.014, 8), (0, 1, 0), True), Q, (.32, -.42, .95)), s.M('nhua'))      # có người lái thì vô lăng là vật riêng, quay được
+    for a in () if KHOANG else (0, 2.1, 4.2): G.them(bien(ong([(0, 0, 0), (math.cos(a + pi / 2) * .13, 0, math.sin(a + pi / 2) * .13)], .010), Q, (.32, -.42, .95)), cr)
     # cánh gió đuôi thanh mảnh như dải lụa
     xx = np.linspace(-.80, .80, 31); G.them(quet(np.stack([xx, 1.74 - .10 * (xx / .8) ** 2, 1.30 + .05 * np.cos(xx / .8 * pi)], 1), vuong_td(.125, .024, .022), bo=.04), s.M('son2', mau=TI, nham=.2, phu_bong=1))
     for x in (.42,): G.them(quet([(x, 1.62, 1.0), (x, 1.71, 1.29)], vuong_td(.06, .020, .016), len_=(1, 0, 0)), cr, True)
@@ -1121,6 +1146,10 @@ XE = {  # tên: (hàm, tên hiển thị, dài m, tính cách)
     'dom_dom': (dom_dom, 'Đom Đóm', 2.35, 'xe bọ tí hon dũng cảm'), 'lam_lam': (lam_lam, 'Lam Lam', 3.5, 'xe lam hay chuyện'),
     'bac_buyt': (bac_buyt, 'Bác Buýt', 5.4, 'buýt già hiền hậu, ria mép'), 'cuu_hoa': (cuu_hoa, 'Lửa Nhỏ', 5.2, 'cứu hỏa hăng hái'),
     'ben_ut': (ben_ut, 'Bến Út', 4.9, 'xe ben cau có'), 'gio': (gio, 'Gió', 3.8, 'xe thể thao mui trần điệu đà')}
+
+# Xe thêm sau, mỗi tệp vài xe, cùng cách dựng
+import xe_hai_banh, xe_uu_tien, xe_di_xa
+for _m in (xe_hai_banh, xe_uu_tien, xe_di_xa): XE.update(getattr(_m, 'XE', {}))
 
 def dung(ten, col=None):
     """Dựng xe vào collection col, trả về Empty gốc."""

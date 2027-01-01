@@ -115,3 +115,5 @@ main:focus,h1:focus,h2:focus{outline:0}
 .ban input{border-radius:50%;border-color:#8fb0ff;background:#0c1840}.ban input:checked{background:#fff;border:6px solid #2d61e0;box-shadow:0 0 0 2px #fff}
 .dau-tich:empty{display:none!important}
 .to-chan{flex-wrap:wrap}.to-chan>.mo{flex:1 1 0;min-width:0}.to-chan>.loi{width:100%;margin:0}
+.da-thay{border-left:6px solid #ffc83d;background:#0b2872;color:#fff;padding:10px 14px;font-size:15px;overflow-wrap:anywhere;margin:12px 0 0}.da-thay ul{margin:4px 0 0;padding-left:18px}.da-thay i{font-style:normal;font-weight:700}
+.da-thay.loi-nhan{background:var(--chim);color:inherit;margin:0 0 10px}

@@ -48,7 +48,7 @@ export function giaiDoan(v) {
 export const phanTram = (v) => (v.trang_thai === 'xong' ? 100 : v.tong ? Math.min(99, Math.floor(((v.khung ?? 0) / v.tong) * 100)) : 0);
 
 /* ── Kho: nhân vật, bối cảnh thành một danh sách chung ── */
-const MAU_HINH = /^(?:mau_[a-z_]+|ho|soi|te|sau|dom_dom|lam_lam|bac_buyt|cuu_hoa|ben_ut|gio|rung|pho)$/;
+const MAU_HINH = /^(?:mau_[a-z_]+|ho|soi|te|sau|dom_dom|lam_lam|bac_buyt|cuu_hoa|ben_ut|gio|xe_may|xe_dap|canh_sat|cuu_thuong|may_xuc|tau_hoa|may_bay|thuyen|rung|pho)$/;
 /** Ngăn của diễn viên có tay chân (Người, Thú đi hai chân...); thú trên xe và xe biết nói thì rỗng. */
 const nganDV = (loai) => KHO?.bang?.nhan_vat?.loai?.[loai]?.ngan ?? '';
 const hinhSan = (ma, bc) => (MAU_HINH.test(ma) ? `hinh/${bc ? 'bc' : 'nv'}-${ma}.${bc ? 'jpg' : 'webp'}` : null);
@@ -72,13 +72,13 @@ export const layBC = (ma) => dsBoiCanh({ caAn: true }).find((x) => x.ma === ma);
 export const nganNV = (ds) => { const co = new Set(ds.map((x) => x.ngan)); return [...new Set(['Người', 'Thú trên xe bánh lớn', 'Xe biết nói', ...Object.values(KHO.bang.nhan_vat.loai).map((l) => l.ngan)])].filter((k) => k && co.has(k)); };
 export const HINH_DU = 'hinh/nv-ho.webp';
 
-export const NGAN = [['nhan_vat', 'Nhân vật', 'nguoi', 'Tạo nhân vật'], ['boi_canh', 'Bối cảnh', 'nui', 'Tạo bối cảnh'], ['do_vat', 'Đồ vật 3D', 'kho', 'Thêm đồ vật'], ['hinh_anh', 'Ảnh', 'anh', 'Thêm ảnh'], ['am_thanh', 'Âm thanh', 'loa', 'Thêm âm thanh'], ['logo', 'Logo', 'logo', 'Chọn ảnh logo']];
+export const NGAN = [['nhan_vat', 'Nhân vật', 'nguoi', 'Tạo nhân vật'], ['boi_canh', 'Bối cảnh', 'nui', 'Tạo bối cảnh'], ['do_vat', 'Đồ vật 3D', 'kho', 'Thêm đồ vật'], ['dong_tac', 'Động tác', 'chay', 'Thêm động tác'], ['hinh_anh', 'Ảnh', 'anh', 'Thêm ảnh'], ['am_thanh', 'Âm thanh', 'loa', 'Thêm âm thanh'], ['logo', 'Logo', 'logo', 'Chọn ảnh logo']];
 /** Các món của một ngăn. */
 export function monNgan(k) {
   if (k === 'nhan_vat' || k === 'boi_canh') { const luc = new Map(TN.mon.map((x) => [x.ma, x])); return (k === 'nhan_vat' ? dsNhanVat() : dsBoiCanh()).map((x) => ({ ...luc.get(x.ma), ...x, muc: k })); }
   if (k === 'logo') return KHO.logo ? [{ ma: 'logo', muc: k, ten: 'Logo của bạn', nguon: 'rieng', hinh: api.uLogo(KHO.logo) }] : [];
   if (k === 'am_thanh') { const ct = new Map(dsAm().map((x) => [x.ma, x])); return TN.mon.filter((x) => x.muc === k).map((x) => ({ ...ct.get(x.ma), ...x })); }
-  return TN.mon.filter((x) => x.muc === k).map((x) => ({ ...x, hinh: x.anh }));
+  return TN.mon.filter((x) => x.muc === k).map((x) => ({ ...x, hinh: x.anh })).sort((a, b) => (b.nguon === 'rieng') - (a.nguon === 'rieng')); // món của người dùng đứng trước món có sẵn
 }
 export const dsAm = () => KHO?.am.ds ?? [];
 export const timMon = (ds, q) => { const t = boDau(q); return t ? ds.filter((x) => boDau(`${x.ten} ${x.tinh ?? ''} ${x.ngan ?? ''}`).includes(t)) : ds; };

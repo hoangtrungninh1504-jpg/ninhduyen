@@ -115,6 +115,19 @@ export function docSuKien(dong) {
   return buoc ? { buoc } : null;
 }
 
+/** Những thứ trong lời kể mà app không có: Claude ghi ở cuối câu trả lời, mỗi thứ một dòng `THAY: thứ trong lời kể => thứ đã dùng` (hoặc `=> bỏ`).
+ *  Trả về { chu: câu trả lời đã bỏ các dòng đó, thay: [{ goc, dung }] }; dung trống là đã bỏ. */
+export function docThay(chu) {
+  const thay = [], con = [], sach = (x) => x.replace(/[`*_"“”]/g, '').replace(/\s+/g, ' ').replace(/^[\s:.-]+|[\s.;]+$/g, '').slice(0, 80);
+  for (const d of String(chu ?? '').split('\n')) {
+    const m = /^[\s>*`_-]*THAY[*`_]*\s*:\s*(.+?)\s*(?:=>|=&gt;|->|→)\s*(.*)$/u.exec(d);
+    if (!m) { con.push(d); continue; }
+    const goc = sach(m[1]), dung = sach(m[2]); if (!goc || thay.length >= 12 || thay.some((t) => t.goc.toLowerCase() === goc.toLowerCase())) continue;
+    thay.push({ goc, dung: /^(bỏ|bỏ qua|không có|khong|bo)?$/iu.test(dung) ? '' : dung });
+  }
+  return { chu: con.join('\n').trim(), thay };
+}
+
 export const khongCoModel = (chu) => /model/i.test(chu) && /not (exist|found|available|have access)|may not exist|unavailable|invalid model|no access/i.test(chu);
 
 /** Loại lỗi khi gọi Claude, để trang chọn đúng nút giúp người dùng: dang_nhap | het_luot | model | mang | dung. */
@@ -130,7 +143,7 @@ export function giaiThichLoi(chu, lai = 'Làm lại') {
   return {
     dang_nhap: () => `Claude Code chưa đăng nhập hoặc phiên đăng nhập đã hết hạn. Mở mục Cài đặt, bấm Kiểm tra lại rồi bấm Đăng nhập Claude. Không thấy nút đó thì mở cửa sổ lệnh, gõ: claude auth login. Xong quay lại bấm ${lai}.`,
     het_luot: () => `Tài khoản Claude đã chạm giới hạn sử dụng. Chờ tới lúc được dùng lại rồi bấm ${lai}. (${chu.slice(0, 160)})`,
-    model: () => (lai === 'Làm lại' ? 'Tài khoản Claude của bạn chưa dùng được model đã chọn. Chọn model khác hoặc Tự động rồi làm lại phim.' : `Tài khoản Claude của bạn chưa dùng được model đang chọn. Sang mục Làm phim, đổi ô “Model viết cảnh” thành Tự động, rồi quay lại bấm ${lai}.`),
+    model: () => (lai === 'Làm lại' ? 'Tài khoản Claude của bạn chưa dùng được model đã chọn. Chọn model khác hoặc Tự động rồi làm lại phim.' : `Tài khoản Claude của bạn chưa dùng được model đang chọn. Mở mục Cài đặt, đổi ô “Claude nào viết cảnh” thành Tự động, rồi quay lại bấm ${lai}.`),
     mang: () => (/overloaded|529|50[023]/i.test(chu) ? `Máy chủ Claude đang quá tải. Chờ vài phút rồi bấm ${lai}.` : `Không kết nối được tới Claude. Kiểm tra mạng rồi bấm ${lai}.`),
     dung: () => `Claude dừng giữa chừng: ${chu.slice(0, 300) || 'không rõ lý do'}`,
   }[maLoi(chu)]();

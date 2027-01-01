@@ -175,6 +175,8 @@ def doc(tep):
             goc = _muot(goc, np.ones(len(goc)))
     R, goc, doi = _noi_huong(R, goc, cat_may)
     if doi: nhac.append('video đổi góc máy: '+', '.join(f'giây {i/24:.1f} lệch {g:.0f} độ' for i, g in doi)+'. Nhân vật vẫn đứng nguyên hướng, muốn giống video thì đổi chỗ đặt máy ở đúng giây đó')
+    for a, b in _khoang(nua):      # chân bị bàn, người khác che mà còn trong hình (tin từ 0,16) thì dáng đoán vẫn dùng được; chỉ chân nằm ngoài hình (tin dưới 0,05) mới cho đứng vững
+        if tin[a:b][:, CO_CHAN].mean() > .1: nua[a:b] = False
     return dict(P=R, goc=goc, tin=tin, cat=cat_may, nua=nua, ngon=_ngon(tep, len(R)), net_mat=_net_mat(tep, len(R)), ten=str(tep.get('ten') or ten)[:80], bpm=tep.get('bpm'), nhip_dau=float(tep.get('nhip_dau') or 0), lap=bool(tep.get('lap')), ghi_chu=nhac)
 
 
@@ -183,15 +185,37 @@ def _khung3(x, z):
     z = chuan(z); x = chuan(x-z*(x*z).sum(-1, keepdims=True)); return np.stack([x, np.cross(z, x), z], -1)
 
 
+def _tru(F, chan):
+    """Chân nào đang trụ. F (n, 4, 3): gót trái, gót phải, mũi trái, mũi phải trong không gian. Gót hoặc mũi ở sát sàn và gần như đứng yên là trụ; mốc đo theo chính tốc độ vung chân của đoạn này."""
+    from scipy.ndimage import gaussian_filter1d, minimum_filter1d
+    n = len(F); X = gaussian_filter1d(F, 1.6, axis=0, mode='nearest'); v = np.linalg.norm(np.gradient(X[..., :2], axis=0), axis=2)*24/chan; z = X[..., 2]
+    san = gaussian_filter1d(minimum_filter1d(z.min(1), 31, mode='nearest'), 8, mode='nearest'); cao = (z-san[:, None])/chan; moc = float(np.clip(.3*np.percentile(v, 92), .45, 2.6))
+    vao, giu = (cao < .09) & (v < moc), (cao < .15) & (v < 1.5*moc); ra = np.zeros((n, 2), bool)
+    for j in (0, 1):
+        a, b = vao[:, j] | vao[:, j+2], giu[:, j] | giu[:, j+2]
+        for u, w in _khoang(b): ra[u:w, j] = a[u:w].any()      # đã trụ thì giữ tới khi nhấc hẳn
+    return ra
+
+
+def _di_theo_chan(ban, thap, Q, chan):
+    """Đường đi suy từ bàn chân: chân thấp nhất đứng yên, thân dời ngược lại."""
+    from scipy.ndimage import gaussian_filter1d
+    cao = np.stack([np.minimum(Q[:, GOT[i], 2], Q[:, NGON_CHAN[i], 2])-thap for i in (0, 1)], 1)/chan; w = np.exp(-cao/.03); w = gaussian_filter1d(w/w.sum(1, keepdims=True), 1.2, axis=0, mode='nearest'); vb = np.diff(ban, axis=0); dv = -(vb*((w[1:]+w[:-1])/2)[..., None]).sum(1); g = np.concatenate([np.zeros((1, 3)), np.cumsum(dv, 0)]); g[:, 2] = -thap; return g
+
+
 def cham_dat(d):
     """Chân nào đang chạm đất, và đường đi của giữa hai hông (n, 3) trong không gian."""
     from scipy.ndimage import gaussian_filter1d
     P = d['P']; n = len(P); H = P[:, HONG].mean(1); Q = P-H[:, None]; chan = float(np.median([np.linalg.norm(P[:, a]-P[:, b], axis=1)+np.linalg.norm(P[:, b]-P[:, c], axis=1) for a, b, c in ((23, 25, 27), (24, 26, 28))]))
     ban = np.stack([(Q[:, GOT[i]]+Q[:, NGON_CHAN[i]])/2 for i in (0, 1)], 1); thap = np.minimum(np.minimum(Q[:, GOT[0], 2], Q[:, NGON_CHAN[0], 2]), np.minimum(Q[:, GOT[1], 2], Q[:, NGON_CHAN[1], 2]))
     if d['goc'] is not None:
-        g = d['goc'].copy(); day = g[:, 2]+thap; g[:, 2] -= np.percentile(day, 12); W = g[:, None]+ban; v = np.linalg.norm(np.gradient(W, axis=0), axis=2)*24/chan; cao = np.stack([g[:, 2]+np.minimum(Q[:, GOT[i], 2], Q[:, NGON_CHAN[i], 2]) for i in (0, 1)], 1)/chan; return (cao < .10) & (v < .9), g, chan
+        g = d['goc'].copy(); day = g[:, 2]+thap; g[:, 2] -= np.percentile(day, 12); goi_ = lambda g: _tru(g[:, None]+Q[:, [*GOT, *NGON_CHAN]], chan); cham = goi_(g); cao = (g[:, 2]+thap)/chan
+        # chân nào sát đất cũng trôi theo thân (chạy thẳng về phía máy, người nhỏ: bộ bắt dáng thấy thiếu độ vung chân) thì đi theo bước chân, thà đi ngắn hơn còn hơn trượt
+        if cham.any(1).mean() < .25 and (cao < .06).mean() > .3:
+            d['ghi_chu'].append('chân chạy không khớp quãng đường trong video nên đường đi lấy theo bước chân, ngắn hơn bản gốc'); g[:, :2] = _di_theo_chan(ban, thap, Q, chan)[:, :2]; cham = goi_(g)
+        return cham, g, chan
     # không có đường đi: chân thấp nhất coi như đang trụ, thân dời ngược lại để chân đó đứng yên
-    cao = np.stack([np.minimum(Q[:, GOT[i], 2], Q[:, NGON_CHAN[i], 2])-thap for i in (0, 1)], 1)/chan; w = np.exp(-cao/.03); w = gaussian_filter1d(w/w.sum(1, keepdims=True), 1.2, axis=0, mode='nearest'); vb = np.diff(ban, axis=0); dv = -(vb*((w[1:]+w[:-1])/2)[..., None]).sum(1); g = np.concatenate([np.zeros((1, 3)), np.cumsum(dv, 0)]); g[:, 2] = -thap
+    g = _di_theo_chan(ban, thap, Q, chan); cao = np.stack([np.minimum(Q[:, GOT[i], 2], Q[:, NGON_CHAN[i], 2])-thap for i in (0, 1)], 1)/chan
     # nhảy: hông vọt lên nhanh cùng lúc cả hai chân duỗi thì cả người rời đất, độ cao theo đường ném
     return (cao < .08) & (np.linalg.norm(np.gradient(g[:, None]+ban, axis=0)[..., :2], axis=2)*24/chan < 1.1), g, chan
 
@@ -229,38 +253,64 @@ def _ghim(c, cham, ban=.15):
 
 
 class KenhNgoai:
-    kieu, truot, can, mem, nhom = 'muot', False, False, 0., ''
+    kieu, truot, can, mem, nhom, giu_cuoi = 'muot', False, False, 0., '', True
     def __init__(s, d, b, K, bpm): s.ten = s.ta = d['ten']; s.b, s.duong, s.mocs, s.kieu_moc, s.mat, s.di = b, K, {}, [], (), (0, 0, 0); s.bpm, s.lap, s.nhip = bpm, d['lap'], float(b[-1])
     def lay(s, k, x, thay=None): x = np.asarray(x, float); x = np.mod(x, s.nhip) if s.lap else np.clip(x, 0, s.nhip); V = s.duong[k]; return np.stack([np.interp(x, s.b, V[:, i]) for i in range(V.shape[1])], 1)
 
 
+def _goc_gap(u, m, be, dau, han, s=2.):
+    """Khuỷu, gối chĩa về đâu: góc quanh trục gốc-ngọn so với hướng gập tự nhiên be. Tay chân gần thẳng thì hướng này vô nghĩa (nhiễu vài xăng ti mét là quay vòng)
+    nên kéo dần về hướng tự nhiên; làm êm trên véc tơ, không trên góc, để nhiễu không làm quay vòng."""
+    dai = np.linalg.norm(u, axis=1); u = chuan(u); vg = lambda q: q-u*(q*u).sum(1, keepdims=True); a = chuan(vg(be)); b = vg(m)
+    z = np.stack([(a*b).sum(1)+.05*dai, (np.cross(a, b)*u).sum(1)], 1); z = em(z, s); g = np.degrees(np.unwrap(np.arctan2(z[:, 1], z[:, 0])))*dau; g -= 360*np.round(np.median(g)/360); return em(np.clip(g, -han, han), 1)[:, None]
+
+
+def _ham_xoay(v, do=18.):
+    """Hướng đổi không quá do độ mỗi khung: lòng bàn tay bắt nhầm mặt trong một khung thì xoay qua êm chứ không bật."""
+    v = chuan(v).copy(); m = math.radians(do)
+    for i in range(1, len(v)):
+        c = float(np.clip(v[i-1]@v[i], -1, 1)); g = math.acos(c)
+        if g > m: t = v[i]-v[i-1]*c; l = np.linalg.norm(t); t = t/l if l > 1e-6 else chuan(np.cross(v[i-1], LEN+TRAI*.3)); v[i] = v[i-1]*math.cos(m)+t*math.sin(m)
+    return v
+
+
 def kenh(d, X, giu_cho=True):
     """Đổi sang kênh tư thế của bộ xương X. giu_cho: hông dời theo video; False thì nhảy tại chỗ."""
-    from nv_ghep import goc_cnx, _lech_goc
+    from nv_ghep import goc_cnx
     P = d['P']; n = len(P); cham, g, L = cham_dat(d); cham = _cham_lien(cham); T, F = (lambda i: P[:, i]), {}; hg, va = P[:, HONG].mean(1), P[:, VAI].mean(1)
     Gh = _khung3(P[:, 23]-P[:, 24], (va-hg)*.35+A((0, 0, 1.))*np.linalg.norm(va-hg, axis=1, keepdims=True)*.65); Gn = _khung3(P[:, 11]-P[:, 12], va-hg); tai = P[:, 7]-P[:, 8]; ng = P[:, 0]-(P[:, 7]+P[:, 8])/2; ng = chuan(ng); y = -ng; x = chuan(tai-y*(tai*y).sum(1, keepdims=True)); Gd = np.stack([x, y, np.cross(x, y)], -1)@quanh(TRAI, math.radians(-8))
     yaw = np.unwrap(np.arctan2(Gh[:, 1, 0], Gh[:, 0, 0])); yaw0 = yaw[0]; Z0 = quanh(LEN, -yaw0); g = nhan(np.broadcast_to(Z0, (n, 3, 3)), g-g[0]*(1, 1, 0)); xo = lambda M: Z0@M; Gh, Gn, Gd = xo(Gh), xo(Gn), xo(Gd); V = nhan(np.broadcast_to(Z0, (n, 33, 3, 3)), P-hg[:, None])
-    dung = np.percentile(g[:, 2], 85); he = np.stack([g[:, 0], -g[:, 1], g[:, 2]-dung], 1)/L; san = dung-L*1.0
+    co_ban = float(np.median([np.linalg.norm(P[:, c]-(P[:, a]+P[:, b])/2, axis=1)*.5 for a, b, c in ((29, 31, 27), (30, 32, 28))]))
+    # tầm đứng: cả đoạn chỉ ngồi, quỳ hay nằm thì hông chưa bao giờ lên tới đó, phải tính từ bề dài chân chứ không lấy chỗ cao nhất trong đoạn
+    dung = np.percentile(g[:, 2], 85); dung = dung if dung > 1.01*(L+co_ban) else 1.08*(L+co_ban);      # đo trên 23 người quay thật: đứng, đi, chạy từ 1,06 trở lên, ngồi dưới 0,96
+    he = np.stack([g[:, 0], -g[:, 1], g[:, 2]-dung], 1)/L; san = dung-L*1.0
     if not giu_cho: he[:, :2] -= em(he[:, :2], 36)
     K = {'hong': he.copy(), 'hong_x': goc_cnx(Gh), 'lung': goc_cnx(T_(Gh)@Gn), 'dau': np.clip(goc_cnx(T_(Gn)@Gd), -65, 65), 'giu_dau': np.zeros((n, 1))}
     N = Gn @ np.stack([TRAI, TRUOC, LEN], 1)[None]; hx = float(np.median(np.linalg.norm(P[:, 23]-P[:, 24], axis=1)))/2
     for j, t in enumerate('TP'):
         sg = BEN[t]; a, m, e = V[:, VAI[j]], V[:, KHUYU[j]], V[:, CO_TAY[j]]; l = float(np.median(np.linalg.norm(m-a, axis=1)+np.linalg.norm(e-m, axis=1))); w = nhan(T_(N), chuan(e-a))*np.clip(np.linalg.norm(e-a, axis=1)/l, 0, 1)[:, None]; K['tay_'+t] = w*(sg, 1, 1)
-        be = nhan(N, np.broadcast_to(A((sg*.42, -.62, -.62)), (n, 3))); K['khuyu_'+t] = em(np.clip(_lech_goc(e-a, m-a, be, -sg, K, ''), -150, 150), 2)
-        f = V[:, TRO[j]]*.5+V[:, UT[j]]*.5-e; n_ = np.cross(V[:, TRO[j]]-e, V[:, UT[j]]-e)*(-sg); K['long_'+t] = nhan(T_(N), chuan(em(n_, 2)))*(sg, 1, 1); f = chuan(f); c = np.clip((f*chuan(e-m)).sum(1), -1, 1); K['huong_'+t] = nhan(T_(N), chuan(em(f, 1)))*(sg, 1, 1); K['ngon_'+t] = d['ngon'][t] if t in d.get('ngon', {}) else np.tile(A((*NGHI, .1)), (n, 1))
+        be = nhan(N, np.broadcast_to(A((sg*.42, -.62, -.62)), (n, 3))); K['khuyu_'+t] = _goc_gap(e-a, m-a, be, -sg, 150)
+        f = V[:, TRO[j]]*.5+V[:, UT[j]]*.5-e; n_ = np.cross(V[:, TRO[j]]-e, V[:, UT[j]]-e)*(-sg); K['long_'+t] = em(_ham_xoay(nhan(T_(N), chuan(em(n_, 3)+.6*em(n_, 15)))), 1)*(sg, 1, 1); f = chuan(f); c = np.clip((f*chuan(e-m)).sum(1), -1, 1); K['huong_'+t] = em(_ham_xoay(nhan(T_(N), chuan(em(f, 2)))), 1)*(sg, 1, 1); h_, l_ = (K[q+t]*(sg, 1, 1) for q in ('huong_', 'long_')); h_ = chuan(h_); l_ = l_-h_*(l_*h_).sum(1, keepdims=True); K['long_'+t] = _ham_xoay(em(l_, 1))*(sg, 1, 1); K['ngon_'+t] = d['ngon'][t] if t in d.get('ngon', {}) else np.tile(A((*NGHI, .1)), (n, 1))
         # chân: chỗ bàn chân trên sàn, tính theo bề dài chân
-        W = g+V[:, CO_CHAN[j]]; got, mui = g+V[:, GOT[j]], g+V[:, NGON_CHAN[j]]; day = np.minimum(got[:, 2], mui[:, 2])-san; f = mui-got; pit = np.degrees(np.arctan2(-f[:, 2], np.maximum(np.linalg.norm(f[:, :2], axis=1), 1e-3))); nen = np.percentile(pit, 40) if cham[:, j].any() else 0.; pit = pit-np.median(pit[cham[:, j]]) if cham[:, j].sum() > 5 else pit-nen; yc = np.unwrap(np.arctan2(f[:, 0], -f[:, 1])); z = np.maximum(day-np.percentile(day[cham[:, j]], 50) if cham[:, j].sum() > 3 else day-day.min(), 0); z = np.where(cham[:, j], 0, z); z = em(z, 1)
-        K['chan_'+t] = np.stack([sg*(W[:, 0]-sg*hx)/L, -W[:, 1]/L, z/L], 1); pit = np.where(cham[:, j] & (abs(pit) < 16), 0, pit); K['ban_'+t] = np.stack([em(np.clip(pit, -35, 60), 1), sg*np.degrees(em(yc, 2))], 1); hip, goi, co = V[:, HONG[j]], V[:, GOI[j]], V[:, CO_CHAN[j]]
-        Zf = np.stack([np.sin(yc), -np.cos(yc), 0*yc], 1); hh = chuan(nhan(Gh, np.broadcast_to(TRUOC, (n, 3)))*A((1, 1, .3))); K['goi_'+t] = em(np.clip(_lech_goc(co-hip, goi-hip, chuan(Zf*.55+hh*.45), -sg, K, ''), -70, 70), 2)
+        W = g+V[:, CO_CHAN[j]]; got, mui = g+V[:, GOT[j]], g+V[:, NGON_CHAN[j]]; day = np.minimum(got[:, 2], mui[:, 2])-san; f = mui-got; pit = np.degrees(np.arctan2(-f[:, 2], np.maximum(np.linalg.norm(f[:, :2], axis=1), 1e-3))); nen = np.percentile(pit, 40) if cham[:, j].any() else 0.; pit = pit-np.median(pit[cham[:, j]]) if cham[:, j].sum() > 5 else pit-nen; hh = nhan(Gh, np.broadcast_to(TRUOC, (n, 3)))*A((1, 1, 0.)); l_ = np.linalg.norm(f, axis=1, keepdims=True); fh = em(f*A((1, 1, 0.))+hh*(l_-np.linalg.norm(f[:, :2], axis=1, keepdims=True)), 2); yc = np.unwrap(np.arctan2(fh[:, 0], -fh[:, 1])); z = np.maximum(day-np.percentile(day[cham[:, j]], 50) if cham[:, j].sum() > 3 else day-day.min(), 0); z = np.where(cham[:, j], 0, z); z = em(z, 1)
+        for a_, b_ in _khoang(cham[:, j]):      # đang trụ thì mũi chân không lắc qua lắc lại
+            if np.ptp(yc[a_:b_]) < .6: yc[a_:b_] = np.median(yc[a_:b_])
+        dk = np.stack([np.sin(yc), -np.cos(yc)], 1); ng_ = lambda q: float(np.median(np.linalg.norm((q-W)[:, :2], axis=1))); pit = em(np.where(cham[:, j], np.sign(pit)*np.maximum(abs(pit)-10, 0), pit), 2); nhac = muot((pit+2)/8)[:, None]      # nhấc gót thì mũi chân là chỗ tựa, không thì gót
+        W = np.c_[(mui[:, :2]-dk*ng_(mui))*nhac+(got[:, :2]+dk*ng_(got))*(1-nhac), W[:, 2]]
+        K['chan_'+t] = np.stack([sg*(W[:, 0]-sg*hx)/L, -W[:, 1]/L, z/L], 1); K['ban_'+t] = np.stack([np.clip(pit, -35, 60), sg*np.degrees(em(yc, 1))], 1); hip, goi, co = V[:, HONG[j]], V[:, GOI[j]], V[:, CO_CHAN[j]]
+        Zf = np.stack([np.sin(yc), -np.cos(yc), 0*yc], 1); K['goi_'+t] = _goc_gap(co-hip, goi-hip, huong_goi(Zf, Gh, TRUOC, chuan(co-hip)), -sg, 70)
     if not giu_cho:
         for t in 'TP': c = K['chan_'+t]; c0 = g[:, :2]/L; c[:, 0] -= BEN[t]*em(c0[:, :1], 36)[:, 0]; c[:, 1] += em(c0[:, 1:], 36)[:, 0]
     nua = d.get('nua'); nua = nua if nua is not None and nua.any() else None
     if nua is not None:      # chỉ thấy nửa người trên: chân là đoán, cho đứng vững dưới hông
-        w = np.zeros((n, 1)); w[nua] = 1; w = em(w, 4); h0 = K['hong'].copy()
-        for a, b in _khoang(nua): h0[a:b] = (*np.median(h0[a:b, :2], 0), -.01)
-        h0 = np.where(nua[:, None], h0, K['hong']); K['hong'] = K['hong']*(1-w)+h0*w
-        for t in 'TP':
-            for q, v in (('chan_', np.stack([BEN[t]*h0[:, 0]+.05, h0[:, 1], 0*h0[:, 0]], 1)), ('ban_', A((0., 8.))), ('goi_', 0.)): K[q+t] = K[q+t]*((1-w) if K[q+t].ndim == 2 else (1-w[:, 0]))+v*(w if K[q+t].ndim == 2 else w[:, 0])
+        w = np.zeros((n, 1)); w[nua] = 1; w = em(w, 4); h0 = K['hong'].copy(); C0 = {q+t: np.zeros_like(K[q+t]) for q in ('chan_', 'ban_', 'goi_') for t in 'TP'}
+        for a, b in _khoang(nua):
+            x = np.median(h0[a:b, :2], 0); ke = [i for i in (*range(b+6, min(b+30, n)), *range(max(a-30, 0), a-6)) if not nua[i]]; ngoi = len(ke) > 5 and np.median(K['hong'][ke, 2]) < -.2      # ngay trước hoặc sau đó đang ngồi: quãng không thấy chân cũng ngồi như vậy
+            hk = np.median(K['hong'][ke], 0) if ngoi else A((0, 0, -.01)); h0[a:b] = (*x, hk[2])
+            for t in 'TP':
+                lech = A((BEN[t]*(x[0]-hk[0]), x[1]-hk[1], 0)); C0['chan_'+t][a:b] = np.median(K['chan_'+t][ke], 0)+lech if ngoi else (BEN[t]*x[0]+.05, x[1], 0); C0['ban_'+t][a:b] = np.median(K['ban_'+t][ke], 0) if ngoi else (0., 8.); C0['goi_'+t][a:b] = np.median(K['goi_'+t][ke], 0) if ngoi else 0.
+        xa = np.abs(np.arange(n)[:, None]-np.flatnonzero(nua)[None]).argmin(1); gan = np.flatnonzero(nua)[xa]; K['hong'] = K['hong']*(1-w)+h0[gan]*w
+        for q, v in C0.items(): u = w if v.ndim == 2 else w[:, 0]; K[q] = K[q]*(1-u)+v[gan]*u
         cham = cham | nua[:, None]
     for t, j in (('T', 0), ('P', 1)): K['chan_'+t] = _ghim(K['chan_'+t], cham[:, j])
     for i in d.get('cat') or []:      # chỗ cắt máy: dáng hai bên khác nhau, trộn nhanh trong một phần tư giây thay vì giật

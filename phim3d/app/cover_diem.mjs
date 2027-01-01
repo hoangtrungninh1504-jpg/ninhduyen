@@ -48,8 +48,9 @@ export function chamDiem({ bd, pc, do_ = null, sl = null, canh = '', edit = true
 }
 
 /** Những lỗi đáng cho Claude sửa ngay trước khi vẽ, thành lời sửa. null khi không có gì phải sửa. */
-export function loiSua(d, bd) {
+export function loiSua(d, bd, { caPhim = false } = {}) {
   const ds = [...d.muc.flatMap((m) => m.lech.map((l) => l.cho_claude ?? l.chu)), ...(d.them?.lech ?? []).map((l) => `Giây ${s(l.giay)}: ${l.chu}`)]; if (!ds.length) return null;
+  if (caPhim) return `App vừa so phim với bảng dựng và thấy các chỗ lệch sau, giờ tính theo cả phim. Sửa đúng những chỗ này, giữ nguyên phần còn lại, không đổi độ dài chương nào:\n${ds.slice(0, 40).map((x) => `- ${x}`).join('\n')}`.slice(0, 3900);
   const moc = bd.cu.map((c) => `${so3(c.tu)}-${so3(c.den)}`).join(', ');
   return `App vừa so cảnh với bảng dựng đã duyệt và thấy các chỗ lệch sau. Sửa đúng những chỗ này, giữ nguyên phần còn lại:\n${ds.slice(0, 24).map((x) => `- ${x}`).join('\n')}\nPhim phải có đúng ${bd.cu.length} cú, tu-den lần lượt là: ${moc} (giờ cả phim). Cỡ cảnh sai thì đổi co hoặc tieu_cu của cú đó, không đổi giây.`.slice(0, 3900);
 }
@@ -59,9 +60,12 @@ export function docCham(d, { edit }) {
   const so_ = (x) => (typeof x === 'number' && Number.isFinite(x) ? Math.max(0, Math.min(100, x)) : null), muc = [], lech = [], cau = (x) => String(x ?? '').slice(0, 240); if (!d || typeof d !== 'object') return null;
   if (edit) for (const [ma, he] of [['may_quay', 2], ['mau', 1]]) { const diem = so_(d.muc?.[ma]?.diem); if (diem !== null) muc.push({ ma, ten: ma === 'mau' ? 'Tông màu' : 'Máy quay', diem, he_so: he }); }
   if (muc.length) for (const l of Array.isArray(d.lech) ? d.lech : []) if (['may_quay', 'mau'].includes(l?.muc) && Number.isFinite(l.tu)) lech.push({ giay: l.tu, ten: l.muc === 'mau' ? 'Tông màu' : 'Máy quay', chu: cau(l.cau).replace(/^Giây [^:]{1,30}: */, '').replace(/^./, (c) => c.toUpperCase()), nang: l.nang > .55 ? 2 : 1 });
-  const ha = so_(d.diem_hoat_anh); if (ha !== null) { muc.push({ ma: 'hoat_anh', ten: 'Hoạt ảnh không lỗi', diem: ha, he_so: 2 }); for (const l of (Array.isArray(d.loi_hoat_anh) ? d.loi_hoat_anh : []).slice(0, 20)) if (Number.isFinite(l?.tu)) lech.push({ giay: l.tu, ten: 'Lỗi hoạt ảnh', chu: cau(l.cau), nang: 3 }); }
+  const ha = so_(d.diem_hoat_anh); if (ha !== null) { muc.push({ ma: 'hoat_anh', ten: 'Hoạt ảnh không lỗi', diem: ha, he_so: 2 }); for (const l of (Array.isArray(d.loi_hoat_anh) ? d.loi_hoat_anh : []).slice(0, 20)) if (Number.isFinite(l?.tu)) lech.push({ giay: l.tu, ten: 'Lỗi hoạt ảnh', chu: cau(l.cau), nang: 3, hoat_anh: so_((l.nang ?? 0) * 100) ?? 0 }); }
   return muc.length ? { muc, lech } : null;
 }
+
+/** Lời nhờ Claude sửa lỗi hoạt ảnh thấy trên phim đã vẽ xong. loi: [{ giay, chu }]. */
+export const loiSuaHinh = (loi) => `App xem lại phim đã vẽ xong và thấy lỗi hoạt ảnh ở các chỗ sau:\n${loi.slice(0, 20).map((l) => `- Giây ${s(l.giay)}: ${l.chu.replace(/^Giây [^:]{1,30}: */, '')}`).join('\n')}\nTìm nguyên nhân trong cảnh: hai vật nằm trùng chỗ, vật che sát máy, khói hay chớp sáng quá gắt, nhân vật đổi chỗ đột ngột, máy giật. Sửa đúng những chỗ đó; chớp sáng hay khói cố ý thì làm dịu đi. Giữ nguyên số cú máy, giây cắt, lời thoại và độ dài.`;
 
 /** Khuôn trang So hai phim cần: mỗi mục trên 100, chỗ lệch có giây và mức nặng 1..3. */
 export function choTrang(d, bd) {

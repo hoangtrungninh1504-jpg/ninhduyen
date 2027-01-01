@@ -18,6 +18,7 @@ from scipy.interpolate import PchipInterpolator
 from scipy.ndimage import gaussian_filter1d, maximum_filter1d, uniform_filter1d
 
 DO = math.pi/180
+VAY_CAO = .13         # mặc váy thì bàn chân nhấc cao nhất chừng này chiều dài chân
 O_NHIP = 8            # số mốc ghi ra trong một nhịp
 NGON = ('ngon_cai', 'ngon_tro', 'ngon_giua', 'ngon_ut')
 
@@ -88,9 +89,9 @@ THU4 = _hai_ben({'hong': (0, .32, .62), 'lung': (0, .1, .64), 'nguc': (0, -.18, 
                  'hang_T': (.11, .32, .56), 'goi_T': (.11, .25, .34), 'co_chan_T': (.11, .36, .08), 'mui_chan_T': (.11, .30, .03), 'duoi_1': (0, .42, .64), 'duoi_2': (0, .52, .66), 'duoi_3': (0, .62, .69), 'duoi_4': (0, .71, .73), 'tai_T': (.07, -.44, .98)})
 
 
-def so_do_tu(khop=None, loai=None):
+def so_do_tu(khop=None, loai=None, vay=False):
     """Số đo để tính dáng, từ `khop` mà dung() trả về. loai: 'hai_chan' | 'bon_chan'; bỏ trống thì tự đoán từ tay chân của tư thế gốc.
-    Khớp nào thiếu thì đặt tạm theo dáng chuẩn, tới lúc xuất mới bỏ ra."""
+    Khớp nào thiếu thì đặt tạm theo dáng chuẩn, tới lúc xuất mới bỏ ra. vay: đang mặc váy, đầm ngắn: chỉ nhấc chân thấp, không đá, để váy không bị hất lên."""
     co = {k: np.array([float(x) for x in v]) for k, v in (khop or {}).items()}
     if loai is None:
         a, b = co.get('vai_T'), co.get('co_tay_T', co.get('khuyu_T')); loai = 'bon_chan' if a is not None and b is not None and a[2]-b[2] > 2*abs(b[0]-a[0]) else 'hai_chan'
@@ -101,7 +102,7 @@ def so_do_tu(khop=None, loai=None):
         c = CHA.get(k); K[k] = co.get(k, (K[c]+(mau[k]-mau[c])*tl) if c else mau[k]*tl)
     chan = [('hang', 'goi', 'co_chan', 'mui_chan')]+([('vai', 'khuyu', 'co_tay', 'ban_tay')] if loai == 'bon_chan' else [])
     dai = lambda a, b: float(np.linalg.norm(K[a+'_T']-K[b+'_T']))
-    return {'loai': loai, 'K': K, 'co': sorted(co) if co else None, 'chan': chan, 'L': dai('hang', 'goi')+dai('goi', 'co_chan'), 'tay': dai('vai', 'khuyu')+dai('khuyu', 'co_tay')}
+    return {'loai': loai, 'vay': bool(vay), 'K': K, 'co': sorted(co) if co else None, 'chan': chan, 'L': dai('hang', 'goi')+dai('goi', 'co_chan'), 'tay': dai('vai', 'khuyu')+dai('khuyu', 'co_tay')}
 
 
 def _sau(k):
@@ -114,10 +115,10 @@ def _sau(k):
 # hướng cánh tay, hướng cẳng tay (ra ngoài, ra trước, lên trên) so với ngực | xoay cẳng tay | cổ tay (gập xuống lòng, lắc) | bàn tay
 TAY = {
     'xuoi': ((.20, .04, -1), (.16, .30, -1), 0, 0, 'mem'), 'vung_truoc': ((.12, .45, -1), (.0, 1, -.35), 0, 0, 'mem'), 'vung_sau': ((.22, -.55, -1), (.16, -.25, -1), 0, 0, 'mem'),
-    'nguc': ((.42, .20, -.9), (-.12, 1, .55), 40, 0, 'nam'), 'canh_ga': ((1, .1, -.25), (-.72, .62, -.05), 0, 0, 'nam'), 'ngang': ((1, .05, .02), (1, .22, .05), 0, 0, 'mo'), 'cheo_len': ((.75, .08, .72), (.72, .20, .78), 0, 0, 'mo'),
+    'nguc': ((.42, .20, -.9), (-.12, 1, .55), 40, 0, 'nam'), 'canh_ga': ((1, .1, -.25), (-.55, .82, -.05), 0, 0, 'nam'), 'ngang': ((1, .05, .02), (1, .22, .05), 0, 0, 'mo'), 'cheo_len': ((.75, .08, .72), (.72, .20, .78), 0, 0, 'mo'),
     'cheo_xuong': ((.72, .1, -.75), (.74, .28, -.7), 0, 0, 'mo'), 'chu_v': ((.50, .1, .9), (.42, .22, .95), 0, 0, 'mo'), 'tren': ((.36, .16, 1), (.02, .22, 1), 0, 0, 'mo'), 'vong_tren': ((.62, .16, .85), (-.42, .22, .95), 0, 10, 'mem'),
     'chu_u': ((1, .12, .02), (.10, .22, 1), 0, 0, 'mo'), 'chu_u_xuong': ((1, .05, .02), (.06, .16, -1), 0, 0, 'mo'), 'truoc': ((.12, 1, -.06), (.08, 1, .08), 0, 0, 'mo'), 'dam_truoc': ((.02, 1, .02), (-.10, 1, .10), 0, 0, 'nam'),
-    'dam_len': ((.30, .18, 1), (.10, .26, 1), 0, 0, 'nam'), 'dam_xuong': ((.34, .34, -.9), (.1, .55, -.85), 0, 0, 'nam'), 'keo_sau': ((.30, -.75, -.55), (.05, .92, .12), 0, 0, 'nam'), 'om_bong': ((.66, .58, -.42), (-.66, .78, .02), 0, 0, 'mem'),
+    'dam_len': ((.30, .18, 1), (.10, .26, 1), 0, 0, 'nam'), 'dam_xuong': ((.34, .34, -.9), (.1, .55, -.85), 0, 0, 'nam'), 'keo_sau': ((.30, -.75, -.55), (.05, .92, .12), 0, 0, 'nam'), 'om_bong': ((.66, .50, -.50), (-.36, .93, .08), 0, 0, 'mem'),
     'dua_ngang': ((.92, .38, -.12), (.86, .48, .22), 60, 0, 'mem'), 'dua_cheo': ((-.25, .95, .0), (-.85, .55, .25), 0, 0, 'mem'), 'chi_cheo': ((.72, .25, .68), (.70, .32, .72), 0, 0, 'chi'), 'chi_xuong': ((.55, .3, -.8), (.62, .42, -.72), 0, 0, 'chi'),
     'ngua_tay': ((.55, .32, -.72), (.72, .72, .12), 120, -10, 'mo'), 'vay': ((.72, .22, .30), (.35, .30, 1), 0, 0, 'mo'), 'tho': ((.55, .20, .82), (-.30, .16, 1), 0, 45, 'mo'), 'mat_troi': ((.9, .12, .45), (.62, .24, .78), 0, -10, 'xoe'),
     'may_90': ((.10, .06, -1), (.05, 1, .02), 0, 0, 'phang'), 'may_ngang': ((1, .06, 0), (.03, 1, .02), 0, 0, 'phang'), 'may_len': ((1, .06, .02), (.02, .12, 1), 0, 0, 'phang'), 'may_xuong': ((1, .06, .02), (.02, .10, -1), 0, 0, 'phang'),
@@ -126,7 +127,7 @@ TAY = {
 }
 # tay chạm một điểm trên người: (x theo nửa vai, ra trước theo bề dài tay, lên theo khoảng hông tới vai), hướng khuỷu, xoay, cổ tay, bàn tay
 CHAM_NGUOI = {
-    'vo_tay': ((.13, .66, .80), (1, .1, -.7), 55, 0, 'phang'), 'vo_cao': ((.13, .34, 1.95), (1, .5, .1), 20, 0, 'phang'), 'vo_ben': ((.75, .58, 1.12), (1, .1, -.6), 55, 0, 'phang'), 'chong_hong': ((1.12, .06, .10), (1, -.55, .25), 0, 20, 'nam'),
+    'vo_tay': ((.40, .70, .84), (.22, -.25, -1), 0, 0, 'phang'), 'vo_cao': ((.13, .34, 1.95), (1, .5, .1), 20, 0, 'phang'), 'vo_ben': ((.75, .58, 1.12), (.5, -.1, -1), 20, 0, 'phang'), 'chong_hong': ((1.12, .06, .10), (1, -.55, .25), 0, 20, 'nam'),
     'vai': ((1.02, .28, 1.12), (1, .35, -.35), 0, 30, 'mem'), 'tim': ((.24, .36, .82), (1, .2, -.3), 0, 0, 'mem'), 'cam': ((.3, .42, 1.12), (.8, .2, -1), 60, 0, 'nam'), 'dui': ((.9, .42, -.20), (1, -.4, .3), 0, 0, 'mo'),
 }
 # gập (ngón cái, trỏ, giữa, út) độ
@@ -151,7 +152,7 @@ def _dang_tay(ten, sd):
     if ten in TAY: u, f, x, g, b = TAY[ten]
     elif ten in CHAM_NGUOI:
         (x, y, z), kh, xo, g, b = CHAM_NGUOI[ten]; K = sd['K']; v, h = K['vai_T'], K['hong']; a, c = (float(np.linalg.norm(K[p]-K[q])) for p, q in (('khuyu_T', 'vai_T'), ('co_tay_T', 'khuyu_T')))
-        dich = np.array([x*v[0], v[1]-y*sd['tay'], h[2]+z*(v[2]-h[2])])
+        dich = np.array([x*(min(v[0], .36*sd['tay']) if ten.startswith('vo_') else v[0]), v[1]-y*sd['tay'], h[2]+z*(v[2]-h[2])])
         if ten == 'vo_cao': dich[2] = max(dich[2], v[2]+.80*sd['tay'])
         u, f = _hai_doan(dich-v, a, c, _dv(np.array([kh[0], -kh[1], kh[2]], float))); u, f = (np.array([q[0], -q[1], q[2]]) for q in (u, f)); x = xo
     else: raise ValueError(f'không có dáng tay {ten!r}')
@@ -264,7 +265,7 @@ _dieu('an_mung', 'Ăn mừng', (104, 124, 144), [
 _dieu('bon_chan', 'Nhún nhảy bốn chân', (84, 110, 138), [
     C(than='1 hong 0 6 8 nguc 0 -4 -10 dau 0 12 10; 2 hong 0 -6 -8 nguc 0 4 10 dau 0 -12 -10; 3 hong 0 6 8 nguc 0 -4 -10 dau 0 12 10; 4 hong 0 -6 -8 nguc 0 4 10 dau 0 -12 -10; 5 hong 0 6 8 nguc 0 -4 -10 dau 0 12 10; 6 hong 0 -6 -8 nguc 0 4 10 dau 0 -12 -10; 7 hong 0 0 0 nguc 0 0 0 dau -14 0 0; 8 hong 0 0 0 dau 0 0 0'),
     C('1 TT .06 .14 .30; 2 TT 0 0; 3 TP -.06 .14 .30; 4 TP 0 0; 5 T .10 .04 .16; 6 T 0 0; 7 P -.10 .04 .16; 8 P 0 0', than='1 dau 0 10 12 hong 0 0 -4; 2 dau 6 0 0 hong 0 0 0; 3 dau 0 -10 -12 hong 0 0 4; 4 dau 6 0 0 hong 0 0 0; 5 hong 0 -7 6 dau 0 -8 -8; 6 hong 0 0 0 dau 4 0 0; 7 hong 0 7 -6 dau 0 8 8; 8 hong 0 0 0 dau 0 0 0'),
-    C('1 TT 0 .10 .34; 1 TP 0 .10 .34; 2 TT 0 0; 2 TP 0 0; 3 TT 0 .10 .34; 3 TP 0 .10 .34; 4 TT 0 0; 4 TP 0 0; 5 TT .14 0; 6 TP .10 0; 7 TT 0 0; 8 TP 0 0', than='1 hong -20 0 0 dau -4 0 0; 2 hong 4 0 0 dau 8 0 0; 3 hong -20 0 0 dau -4 0 0; 4 hong 4 0 0 dau 8 0 0; 5 hong 0 0 0 nguc 0 0 14 dau 0 0 14; 6 nguc 0 0 6 dau 0 12 0; 7 nguc 0 0 0 dau 0 -12 0; 8 dau 0 0 0', luc=2),
+    C('1 TT 0 .10 .34; 1 TP 0 .10 .34; 2 TT 0 0; 2 TP 0 0; 3 TT 0 .10 .34; 3 TP 0 .10 .34; 4 TT 0 0; 4 TP 0 0; 5 TT .14 0; 6 TP .10 0; 7 TT 0 0; 8 TP 0 0', than='1 hong -20 0 0 dau 14 0 0; 2 hong 4 0 0 dau 4 0 0; 3 hong -20 0 0 dau 14 0 0; 4 hong 4 0 0 dau 8 0 0; 5 hong 0 0 0 nguc 0 0 14 dau 0 0 14; 6 nguc 0 0 6 dau 0 12 0; 7 nguc 0 0 0 dau 0 -12 0; 8 dau 0 0 0', luc=2),
     C('1 TT .20 0; 1.5 T .20 0; 2 TP .20 0; 2.5 P .20 0; 5 TP 0 0; 5.5 P 0 0; 6 TT 0 0; 6.5 T 0 0', nhay='3 3.5 .10; 7 7.5 .10', than='1 dau 0 0 18; 3 hong 6 0 0 dau 8 0 0; 3.4 hong -4 0 0 dau -10 0 0; 4 hong 0 0 0 dau 0 0 0; 5 dau 0 0 -18; 7 hong 6 0 0 dau 8 0 0; 7.4 hong -4 0 0 dau -10 0 0; 8 hong 0 0 0 dau 0 0 0', luc=2),
 ], doi=.8, nhun=.06, lac=.02, cuoi=.9, than=('bon_chan',))
 
@@ -390,7 +391,9 @@ def _tinh(g, sd, B, d, vong, cao_nam=None):
     # bàn chân
     chan = [(f'{ten}_{b}', b if ten == 'hang' else 'T'+b, bo) for bo in sd['chan'] for ten in bo[:1] for b in 'TP']; tam = np.mean([K[f'{bo[2]}_{b}'] for _, _, bo in chan[::2] for b in 'TP'], axis=0); F, TRU, CHAM = {}, {}, []
     for ten, ma, bo in chan:
-        p, t, ds = _chan_dat(g['chan'].get(ma, []), K[f'{bo[2]}_{ten[-1]}'], g.get('buoc') or L, B, dai, vong, g['nhay'], g['xoay'], tam); F[ten], TRU[ten] = p, t; CHAM += [(f'{bo[2]}_{ten[-1]}', a, e) for a, e in ds]
+        moc = g['chan'].get(ma, [])
+        if sd.get('vay') and not bon: moc = [(b, x, y if z <= 0 or y is None else y*.5, min(z*.45, VAY_CAO) if z > 0 else z, q) for b, x, y, z, q in moc]
+        p, t, ds = _chan_dat(moc, K[f'{bo[2]}_{ten[-1]}'], g.get('buoc') or L, B, dai, vong, g['nhay'], g['xoay'], tam); F[ten], TRU[ten] = p, t; CHAM += [(f'{bo[2]}_{ten[-1]}', a, e) for a, e in ds]
     # trọng tâm đi theo chân trụ
     buoc = B[1]-B[0] if n > 1 else 1.; mem = lambda x, s: gaussian_filter1d(x, s/buoc, axis=0, mode='nearest') if n > 3 else x
     def mem_vong(x, s, them=0.):

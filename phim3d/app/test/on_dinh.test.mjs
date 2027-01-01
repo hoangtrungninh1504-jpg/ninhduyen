@@ -239,9 +239,36 @@ test('cài đặt: mọi bước không có phần trăm đều nói thường m
 test('tắt app giữa lúc tạo thư mục riêng: lần cài sau làm lại bước đó, không kẹt vì thiếu pip', { skip: WIN }, async () => {
   const d = path.join(GOC, 'cài dở'), mt = path.join(d, 'mt'), sh = (f, x) => { mkdirSync(path.dirname(f), { recursive: true }); writeFileSync(f, `#!/bin/sh\n${x}\n`); chmodSync(f, 0o755); };
   sh(path.join(mt, 'bin', 'python'), 'case "$*" in *pip*) echo "No module named pip" >&2; exit 1;; esac; exit 0'); // đúng bản 3.13 nhưng chưa có pip
-  sh(path.join(d, 'bin', 'python3.13'), `case "$*" in *venv*) echo "$*" > "${d}/da_tao"; exit 1;; esac; echo PY 3 13 1`);
+  sh(path.join(d, 'bin', 'python3.13'), `case "$*" in *"-m venv"*) echo "$*" > "${d}/da_tao"; exit 1;; esac; echo PY 3 13 1`);
   mkdirSync(path.join(mt, 'lib', 'python3.13', 'site-packages', 'pip'), { recursive: true });
   const env = { ...process.env, NTV_MOI_TRUONG: mt, PATH: `${path.join(d, 'bin')}:${process.env.PATH}` }; delete env.NTV_PYTHON;
   const r = await hoi(process.execPath, ['--input-type=module', '-e', `const { caiDat } = await import(${JSON.stringify(new URL('../moi_truong.mjs', import.meta.url).href)}); await caiDat(() => {}, () => {}).catch((e) => console.log(e.message));`], { env, hanGiay: 60 });
   assert.match(r.ra, /Không tạo được môi trường Python/); assert.ok(existsSync(path.join(d, 'da_tao'))); assert.ok(!existsSync(path.join(mt, 'lib', 'python3.13', 'site-packages', 'pip')), 'phần pip chép dở phải bỏ');
+});
+
+const PY313 = [process.env.NTV_PYTHON_BPY, '/usr/bin/python3.13', '/usr/local/bin/python3.13'].find((f) => f && existsSync(f));
+test('máy tắt ngang lúc cài bộ dựng hình: tệp cụt, thiếu hay hỏng ruột thì không báo sẵn sàng, bấm cài là tự chép lại', { skip: WIN || !PY313 }, async () => {
+  const mt = path.join(GOC, 'gói cụt'), site = path.join(mt, 'lib', 'python3.13', 'site-packages'); let r = await hoi(PY313, ['-m', 'venv', '--without-pip', mt], { hanGiay: 60 }); assert.equal(r.ma, 0);
+  // pip giả: chép lại gói nào chưa có dist-info, giống pip thật bỏ qua gói đã có tên.
+  mkdirSync(path.join(site, 'pip', '_internal', 'cli'), { recursive: true }); for (const t of ['__init__.py', '_internal/__init__.py', '_internal/cli/__init__.py', '_internal/cli/main.py']) writeFileSync(path.join(site, 'pip', t), '');
+  writeFileSync(path.join(site, 'pip', '__main__.py'), `import os,hashlib,base64
+S=os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+for g,b in (("bpy","5.3.1"),("numpy","2.0"),("scipy","1.0"),("scikit_image","1.0"),("pillow","1.0")):
+  d=f"{S}/{g}-{b}.dist-info"
+  if os.path.isdir(d): continue
+  t=b"x = 1 # du\\n"; open(f"{S}/{g}.py","wb").write(t); os.mkdir(d); open(d+"/METADATA","w").write(f"Name: {g}\\nVersion: {b}\\n")
+  open(d+"/RECORD","w").write(f"{g}.py,sha256={base64.urlsafe_b64encode(hashlib.sha256(t).digest()).decode().rstrip('=')},{len(t)}\\n{g}-{b}.dist-info/RECORD,,\\n")
+`);
+  r = await hoi(path.join(mt, 'bin', 'python'), ['-m', 'pip'], {}); assert.equal(r.ma, 0, r.duoi.join('\n'));
+  const env = { ...process.env, NTV_MOI_TRUONG: mt, HTTPS_PROXY: 'http://127.0.0.1:9', https_proxy: 'http://127.0.0.1:9' }; delete env.NTV_PYTHON;
+  const chay = async (lam) => (await hoi(process.execPath, ['--input-type=module', '-e', `const m = await import(${JSON.stringify(new URL('../moi_truong.mjs', import.meta.url).href)}); ${lam}`], { env, hanGiay: 120 })).ra;
+  const xem = () => chay('const g = (await m.kiemTra()).muc.find((x) => x.ma === "goi"); console.log(g.tot, g.chu);'), cai = () => chay('await m.caiDat(() => {}, () => {}).catch((e) => console.log(e.message));');
+  const bpy = path.join(site, 'bpy.py'), du = readFileSync(bpy, 'utf8'); assert.match(await xem(), /^true/);
+  for (const [ten, lam] of [['cụt', () => writeFileSync(bpy, 'x = ')], ['mất', () => rmSync(bpy)], ['chưa có danh sách tệp', () => { rmSync(path.join(site, 'bpy-5.3.1.dist-info', 'RECORD')); writeFileSync(bpy, 'x = '); }]]) {
+    lam(); assert.match(await xem(), /^false .*bpy/, ten); assert.doesNotMatch(await cai(), /Blender/, ten); assert.equal(readFileSync(bpy, 'utf8'), du, ten); assert.match(await xem(), /^true/, ten);
+  }
+  const do_ = path.join(mt, 'cai_do.txt'); assert.ok(!existsSync(do_), 'cài xong thì hết dấu cài dở');
+  writeFileSync(bpy, '('.repeat(du.length)); writeFileSync(do_, ''); assert.match(await xem(), /^false .*chưa xong/); assert.doesNotMatch(await cai(), /Blender/); assert.equal(readFileSync(bpy, 'utf8'), du, 'đủ cỡ mà hỏng ruột'); assert.match(await xem(), /^true/);
+  // Cài đủ tệp mà mở không được (Windows thiếu thư viện của Microsoft): không được nói là sẵn sàng.
+  rmSync(path.join(site, 'bpy-5.3.1.dist-info'), { recursive: true }); const pip = path.join(site, 'pip', '__main__.py'); writeFileSync(pip, readFileSync(pip, 'utf8').replace('x = 1 # du', 'import khong_co')); assert.match(await cai(), /Blender nhưng không mở được/); assert.match(await xem(), /^false .*chưa xong/);
 });

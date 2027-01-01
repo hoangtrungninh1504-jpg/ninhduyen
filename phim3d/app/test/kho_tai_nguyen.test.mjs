@@ -209,7 +209,7 @@ test('chỗ cắm: âm thanh và logo thành một mục, xóa và khôi phục 
   const am = { ds: new Map([['am_ab12cd', { ma: 'am_ab12cd', ten: 'Còi tàu', loai: 'tieng_dong', dai: 1, luc: 5 }]]), d: (...t) => path.join(goc, ...t), danhSach() { return [...this.ds.values()]; }, dangKy() { this.dem = (this.dem ?? 0) + 1; } };
   const lg = { tepLogo: () => path.join(GOC, 'lg', 'logo.png'), tepCai: () => path.join(GOC, 'lg', 'logo.json') }; mkdirSync(path.join(GOC, 'lg')); writeFileSync(lg.tepLogo(), png(20, 20)); writeFileSync(lg.tepCai(), '{}');
   const k = khoMoi().cam(nganAmThanh(am, { docWav: (f) => (readFileSync(f, 'latin1').startsWith('RIFF') ? { dai: 1 } : null) })).cam(nganLogo(lg));
-  assert.deepEqual(k.tomTat().muc.map((m) => m.ma), ['nhan_vat', 'boi_canh', 'do_vat', 'hinh_anh', 'am_thanh', 'logo']);
+  assert.deepEqual(k.tomTat().muc.map((m) => m.ma), ['nhan_vat', 'boi_canh', 'do_vat', 'hinh_anh', 'dong_tac', 'am_thanh', 'logo']);
   await k.xoa({ ma: ['am_ab12cd', 'logo'] }); assert.equal(am.ds.size, 0); assert.ok(!existsSync(lg.tepLogo())); assert.equal(k.tomTat().rac.length, 2);
   await k.khoiPhuc({ ma: ['am_ab12cd', 'logo'] }); assert.equal(am.ds.get('am_ab12cd').ten, 'Còi tàu'); assert.ok(am.dem >= 2 && existsSync(lg.tepLogo()) && existsSync(lg.tepCai())); assert.equal(k.rac.size, 0);
   const khoa = /([a-f0-9]{24})/.exec(k.xuat({ ma: ['am_ab12cd'] }).tep)[1]; assert.equal(mon(k, (await nhap(k, 'a.ntv', readFileSync(k.goi(khoa).tep))).mon[0]).ten, 'Còi tàu 2');

@@ -7,7 +7,7 @@
     k = tu_hat(b, giong='be', ra='hat.wav')              # ra tiếng hát có nhạc đệm; k có 'nut' để nhép miệng, 'nhip' để đưa cho nhay_mua.nhay_theo_nhac()
     python hat.py "Lời câu một / Lời câu hai" be hat.wav
 
-Đoán giọng hát trong bản nhạc trộn sẵn chỉ là ước lượng: nhạc dày hoặc có sáo, đàn kéo đi giai điệu thì có thể nhầm. Có tệp giọng tách riêng (cover_tieng) thì đưa vào `giong_rieng`,
+Bài hát trộn sẵn: app tách giọng khỏi nhạc rồi mới nghe, bằng Spleeter (app/tach_giong.mjs, tải riêng khi người dùng đồng ý) hoặc UVR nếu người dùng đã tự tải trong phần Cover. Máy chưa có bộ nào thì chỉ đoán được gần đúng, kèn và đàn dây dễ bị nhầm là giọng: nên đưa `giong_rieng`
 hoặc đưa lời kèm mốc giây. Tiếng tự hát chỉ dùng giọng Piper đi kèm app (CC BY 4.0) và nhạc cụ tổng hợp trong am_thanh.py; không bắt chước giọng người thật.
 """
 import json, math, os, re, sys, time, unicodedata
@@ -142,19 +142,19 @@ def mieng_tu_chu(tieng, luc=1.):
 
 
 # ───────────────────────── nghe bài hát ─────────────────────────
-def _doc_nhac(tep):
-    """Tệp hoặc (mảng, hz) -> (n, 2) ở 22050 Hz; bài một kênh thì hai cột như nhau."""
+def _doc_nhac(tep, ra=HZ_NGHE):
+    """Tệp hoặc (mảng, hz) -> (n, 2) ở `ra` Hz; bài một kênh thì hai cột như nhau."""
     from fractions import Fraction
     from scipy.signal import resample_poly
     if isinstance(tep, (str, os.PathLike)):
         try: import am_thanh; a, hz = am_thanh.doc_wav(tep)
         except (ImportError, ValueError):
             import subprocess, phim
-            r = subprocess.run([phim.tim_ffmpeg(), '-v', 'error', '-i', os.path.abspath(tep), '-vn', '-ac', '2', '-ar', str(HZ_NGHE), '-f', 'f32le', '-'], capture_output=True, stdin=subprocess.DEVNULL, **phim._an()); a, hz = np.frombuffer(r.stdout[:len(r.stdout)//8*8], '<f4').reshape(-1, 2), HZ_NGHE
+            r = subprocess.run([phim.tim_ffmpeg(), '-v', 'error', '-i', os.path.abspath(tep), '-vn', '-ac', '2', '-ar', str(ra), '-f', 'f32le', '-'], capture_output=True, stdin=subprocess.DEVNULL, **phim._an()); a, hz = np.frombuffer(r.stdout[:len(r.stdout)//8*8], '<f4').reshape(-1, 2), ra
             if r.returncode or not len(a): raise ValueError(f'không đọc được tệp nhạc {os.path.basename(str(tep))}')
     else: a, hz = tep
     a = np.nan_to_num(np.asarray(a, float)); a = np.stack([a, a], 1) if a.ndim == 1 else a[:, [0, min(1, a.shape[1]-1)]]
-    if int(hz) != HZ_NGHE: f = Fraction(HZ_NGHE, int(hz)); a = resample_poly(a, f.numerator, f.denominator, axis=0)
+    if int(hz) != ra: f = Fraction(ra, int(hz)); a = resample_poly(a, f.numerator, f.denominator, axis=0)
     return a
 
 
@@ -190,6 +190,78 @@ def nghe_giong(tep, rieng=False):
     return dict(t=t, co=gaussian_filter1d(co.astype(float), 3), to=to2, tron=tr, bat=bat, quang=q, tin=round(tin, 3), dai=n/HZ_NGHE)
 
 
+# ───────────────────────── tách giọng khỏi nhạc ─────────────────────────
+HZ_TACH = 44100
+RI = {'uvr': (-27., 6.), 'spleeter': (-20., 9.)}      # giọng tách ra nhỏ hơn cả bài chừng ấy dB thì chỉ là nhạc rỉ sang; cả bài không chỗ nào vượt mức đó thêm mấy dB nữa thì không có ai hát
+
+
+def _bo_tach():
+    """(tên bộ tách, thư mục gói sherpa-onnx, các tệp mô hình) đã có trên máy, chưa có thì None. Ai đã tự tải UVR trong phần Cover thì dùng UVR vì sạch hơn, không thì Spleeter do app tải khi người dùng đồng ý."""
+    o = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..'); mt = os.environ.get('NTV_MOI_TRUONG') or os.path.join(o, '.moi_truong'); ds = [os.path.abspath(q) for q in (os.environ.get('NTV_COVER_CONG_CU'), os.path.join(mt, 'cover')) if q]
+    goi = next((g for g in (os.path.join(d, 'goi') for d in ds) if os.path.isfile(os.path.join(g, 'sherpa_onnx', '__init__.py'))), None)
+    if not goi: return None
+    for ten, tep in (('uvr', ('uvr_hq4.onnx',)), ('spleeter', ('spleeter/vocals.fp16.onnx', 'spleeter/accompaniment.fp16.onnx'))):
+        for d in ds:
+            f = [os.path.join(d, 'mo_hinh', *t.split('/')) for t in tep]
+            if all(map(os.path.isfile, f)): return ten, goi, f
+    return None
+
+
+def co_tach():
+    """Máy có phần tách giọng hát khỏi nhạc hay không."""
+    return _bo_tach() is not None
+
+
+def _tach(x, bo):
+    """(n, 2) ở 44100 Hz -> giọng hát cùng cỡ. Từng khúc 30 giây, mép chồng nhau một giây; đệm nửa giây im hai đầu vì mô hình hay nổ ở mép."""
+    ten, goi, mo = bo; uvr = ten == 'uvr'
+    if goi not in sys.path: sys.path.append(goi)
+    dll = os.path.join(goi, 'sherpa_onnx', 'lib', 'onnxruntime.dll')
+    if os.name == 'nt' and os.path.isfile(dll): import ctypes; ctypes.CDLL(dll)      # Windows có sẵn một onnxruntime.dll cũ, phải nạp đúng bản đi kèm trước
+    import sherpa_onnx as S
+    may = S.OfflineSourceSeparation(S.OfflineSourceSeparationConfig(model=S.OfflineSourceSeparationModelConfig(num_threads=max(1, min(8, (os.cpu_count() or 2)-1)), **({'uvr': S.OfflineSourceSeparationUvrModelConfig(*mo)} if uvr else {'spleeter': S.OfflineSourceSeparationSpleeterModelConfig(*mo)})))); H = HZ_TACH; D = H//2; n = len(x); ra = np.zeros_like(x); i = 0
+    while i < n:
+        a, b = max(0, i-H), min(n, i+30*H); k = may.process(H, np.ascontiguousarray(np.pad(x[a:b], ((D, D+max(0, H-(b-a))), (0, 0))).T)); y = np.asarray(k.stems[1 if uvr else 0].data, 'f4').T[D:D+b-a]; y = np.clip(np.nan_to_num(np.pad(y, ((0, b-a-len(y)), (0, 0)))), -1.5, 1.5)
+        if a < i: v = np.linspace(0, 1, i-a, dtype='f4')[:, None]; ra[a:i] = ra[a:i]*(1-v)+y[:i-a]*v
+        ra[i:b] = y[i-a:]; i = b
+    return ra
+
+
+def _giong_trong_bai(tep):
+    """Kết quả nghe_giong() sau khi tách giọng khỏi nhạc; None nếu máy chưa có phần tách. Cất lại theo nội dung bài, vì bài ba phút mất chừng một phút để tách."""
+    bo = _bo_tach()
+    if not bo: return None
+    import hashlib
+    x = _doc_nhac(tep, HZ_TACH).astype('f4')
+    if len(x) < .3*HZ_TACH or np.abs(x).max() < 1e-4: return nghe_giong((x, HZ_TACH), rieng=True)
+    d = os.environ.get('NTV_KHO_DEM', ''); kho = None if d.lower() in ('tat', '0') else os.path.join(os.path.abspath(d or os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '.kho_dem')), 'giong_hat'); f = kho and os.path.join(kho, hashlib.sha256(b'tach 2 '+bo[0].encode()+x.tobytes()).hexdigest()[:24]+'.npy')
+    v = None
+    if f and os.path.isfile(f):
+        try: v = np.load(f).astype('f4')/32767; os.utime(f)
+        except (OSError, ValueError): v = None
+    if v is None:
+        try: v = _tach(x/max(1e-6, float(np.abs(x).max()))*.9, bo).mean(1)
+        except (ImportError, OSError, RuntimeError, AttributeError) as e: print(f'CẢNH BÁO: phần tách giọng hát không chạy được nên chỉ đoán gần đúng ({e})', file=sys.stderr, flush=True); return None
+        from scipy.signal import resample_poly
+        v = resample_poly(v, 1, 2).astype('f4')
+        if f:
+            try:
+                os.makedirs(kho, exist_ok=True); tam = f'{f}.{os.getpid()}.tam'
+                with open(tam, 'wb') as g: np.save(g, (np.clip(v, -1, 1)*32767).astype('<i2'))
+                os.replace(tam, f); cu = sorted((e for e in os.scandir(kho) if e.name.endswith('.npy')), key=lambda e: e.stat().st_mtime)
+                for e in cu[:-30]: os.remove(e.path)
+            except OSError: pass
+    return _bo_ri(v, x/max(1e-6, float(np.abs(x).max()))*.9, *RI[bo[0]])
+
+
+def _bo_ri(v, x, ri, them):
+    """v: giọng đã tách ở 22050 Hz, x: cả bài ở 44100 Hz. Tắt những chỗ giọng chỉ là nhạc rỉ sang rồi mới nghe."""
+    b = 441; m = min(len(v)//b, len(x)//(2*b)); ev = np.sqrt((v[:m*b].reshape(-1, b)**2).mean(1)); ex = np.sqrt((x[:2*m*b].mean(1).reshape(-1, 2*b)**2).mean(1)); san = np.percentile(ex, 90)*10**(ri/20); mo = maximum_filter1d(gaussian_filter1d(ev, 2), 15) > san; co = gaussian_filter1d(mo.astype(float), 2)
+    g = np.interp(np.arange(len(v))/b-.5, np.arange(m), co) if m else np.zeros(len(v)); k = nghe_giong((v*g, HZ_NGHE), rieng=True)
+    if not mo.any() or np.percentile(ev[mo], 95) < san*10**(them/20): k = {**k, **{q: k[q]*0 for q in ('co', 'to', 'tron', 'bat')}, 'quang': [], 'tin': 1.}      # cả bài không có ai hát, và biết chắc điều đó
+    return k
+
+
 def _lap_lo(co, lo, ngan):
     """Lấp chỗ hở ngắn hơn lo khung, bỏ quãng ngắn hơn ngan khung."""
     co = co.copy()
@@ -202,14 +274,16 @@ def _lap_lo(co, lo, ngan):
 
 def nhep(tep, loi=None, giong_rieng=None, luc=1.):
     """Nhép miệng theo bài hát. loi: lời có mốc giây (xem doc_loi), khớp từng tiếng; không có thì đoán từ tiếng.
-    Trả về {'nut': {'ham', 'tron'}, 'quang': chỗ có giọng, 'chu': [(từ, tới, chữ)], 'tin': 0..1, 'dai': giây}."""
-    g = nghe_giong(giong_rieng or tep, rieng=giong_rieng is not None); chu = []
+    Trả về {'nut': {'ham', 'tron'}, 'quang': chỗ có giọng, 'chu': [(từ, tới, chữ)], 'tin': 0..1, 'dai': giây, 'tach': đã tách giọng khỏi nhạc chưa}.
+    Có phần tách giọng (co_tach) thì nhạc nền to vẫn nghe đúng; chưa có thì chỉ là đoán, 'tin' không quá 0,4."""
+    g = nghe_giong(giong_rieng, rieng=True) if giong_rieng is not None else _giong_trong_bai(tep); tach = g is not None; chu = []
+    if not tach: g = nghe_giong(tep); g['tin'] = min(g['tin'], .4)      # không tách được nhạc thì kèn, đàn dây rất dễ bị nhầm là giọng: đừng tỏ ra chắc chắn
     if loi:
         chu = tung_chu(doc_loi(loi), g if g['tin'] > .15 else None); nut = mieng_tu_chu(chu, luc)
     else:
         k = np.arange(int(g['dai']*FPS)+1)/FPS; x = g['to']**.75*g['co']; x = gaussian_filter1d(x, 1.6); day = -maximum_filter1d(-x, 13); sau = np.clip((x-day)*1.4+x*.45, 0, 1)      # rõ chỗ khép giữa hai tiếng
         lay = lambda v: np.interp(k, g['t']-.02, v); H = np.clip(lay(sau)*.92*luc, 0, 1); H[H < .05] = 0; T = np.clip(lay(g['tron']*g['co']), 0, 1); nut = {'ham': [(round(float(a), 4), round(float(b), 3)) for a, b in zip(k, H)], 'tron': [(round(float(a), 4), round(float(b), 3)) for a, b in zip(k, T)]}
-    return dict(nut=nut, quang=g['quang'], chu=chu, tin=g['tin'], dai=g['dai'])
+    return dict(nut=nut, quang=g['quang'], chu=chu, tin=g['tin'], dai=g['dai'], tach=tach)
 
 
 def gia_tri(moc, t):

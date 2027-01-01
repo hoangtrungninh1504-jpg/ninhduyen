@@ -4,12 +4,13 @@ Mục "Cover video" mổ một video mẫu thành số liệu, rồi dựng phim
 
 ## 1. Công cụ đã chọn
 
-Tải riêng một lần trong Cài đặt, khoảng 796 MB, chia ba phần, thêm phần tách giọng 59 MB để tắt sẵn, thiếu phần nào thì chỉ mất phần đó. Tất cả chạy bằng bộ xử lý, nên card NVIDIA, AMD, Intel hay không có card đều như nhau. Đổi lại, máy có card mạnh cũng không nhanh hơn.
+Tải riêng một lần trong Cài đặt, khoảng 892 MB, chia bốn phần, thêm phần tách giọng 59 MB để tắt sẵn, thiếu phần nào thì chỉ mất phần đó. Tất cả chạy bằng bộ xử lý, nên card NVIDIA, AMD, Intel hay không có card đều như nhau. Đổi lại, máy có card mạnh cũng không nhanh hơn.
 
 | Phần | Công cụ | Giấy phép | Tải | Đo thật |
 |---|---|---|---|---|
 | Chung | sherpa-onnx 2.0.4 (chạy cả nghe, tách, đọc) | Apache-2.0 | 17 đến 21 MB | |
 | Nghe lời | Whisper large-v3-turbo bản int8, cắt câu bằng Silero VAD | MIT, MIT | 564 MB | 14,4 giây tiếng mất 4,4 giây |
+| Nghe rõ hơn, thêm cho phần nghe lời | VietASR Zipformer bản 2025-04-20 cho tiếng Việt; Spleeter 2 stems lọc nhạc trước khi nghe | Apache-2.0; MIT (xem lưu ý) | 60 và 35 MB | 10 giây tiếng mất khoảng 0,2 giây và 0,6 giây |
 | Tách giọng khỏi nhạc | UVR-MDX-NET Inst HQ 4 | MIT, phải ghi công UVR (xem lưu ý) | 59 MB | 14,4 giây tiếng mất 7,4 giây |
 | Đọc 31 thứ tiếng, có tiếng Việt | Supertonic 3 bản int8, 10 giọng | mã MIT, mô hình OpenRAIL-M | 129 MB | 3,8 giây tiếng mất 1,1 giây |
 | Bắt thân, tay, mặt | LiteRT 2.5.1 chạy bốn mô hình của Google (tìm người, thân, tay, mặt) | Apache-2.0 | 20 MB và 65 MB | 1,5 giây video mất 10,7 giây |
@@ -18,9 +19,25 @@ Tải riêng một lần trong Cài đặt, khoảng 796 MB, chia ba phần, th�
 
 Không cần tải thêm gì cho: chỗ cắt, cỡ và chuyển động máy, tông màu, âm lượng, nhịp nhạc. Phần đó là mã riêng bằng numpy, scipy đã có trong bộ dựng hình. Chữ trên màn hình do Claude đọc từ ảnh.
 
+### Nghe lời: trước và sau khi thêm phần Nghe rõ hơn
+Đo ngày 1/1/2027 bằng giọng người thật của bộ FLEURS (Google, CC BY 4.0): 18 đoạn chừng 25 tới 42 giây, mỗi đoạn 4 câu, tiếng Việt 6 đoạn, sáu tiếng Anh, Tây Ban Nha, Pháp, Trung, Nhật, Hàn mỗi tiếng 2 đoạn. Trộn với nhạc app tự soạn ở bốn mức, thành 72 bài. Nghe thẳng tiếng của video, không có UVR, như mặc định. Số là phần trăm phải sửa, tính theo từ; Trung, Nhật, Hàn theo chữ, phồn thể coi như giản thể.
+
+| | Không nhạc | Nhạc nhỏ | Nhạc gần bằng giọng | Nhạc to hơn giọng | Chung | Câu bị sót |
+|---|---|---|---|---|---|---|
+| Tất cả, trước | 9,2% | 10,2% | 15,0% | 45,6% | 20,0% | 27/288 |
+| Tất cả, sau | 5,8% | 7,2% | 9,8% | 15,6% | 9,6% | 1/288 |
+| Tiếng Việt, trước | 12,8% | 14,0% | 20,7% | 65,7% | 28,3% | 16/96 |
+| Tiếng Việt, sau | 4,7% | 6,7% | 8,4% | 15,8% | 8,9% | 0/96 |
+
+Nửa số đoạn để riêng, không dùng khi chỉnh: tiếng Việt 35,0% còn 12,3%; sáu tiếng kia 16,7% còn 11,4% (lỗi lặp câu tiếng Nhật, Trung được vá sau khi xem nửa này). Có UVR: 24 bài, 13,5% còn 7,8% (đo trước lần chỉnh ghép chữ cuối).
+Với giọng máy rõ, nhạc vừa (8 bài, 16 câu) hai bản ngang nhau, 2,5%: bộ tiếng Việt thỉnh thoảng nhầm một dấu hay một vần gần giống (Hổ thành Hồ, trả thành chà) mà Whisper nghe đúng. Đã thử ưu tiên Whisper khi bộ kia kém chắc, và cho bỏ phiếu ba bản nghe: không hơn, hoặc làm giọng người thật sai nhiều hơn.
+Đổi lại: bài 36 giây tiếng Việt mất 18 giây thay vì 14; bộ nhớ không tăng. Chưa đo với nhạc có người hát, phim ảnh thật, giọng vùng miền.
+
 ### Lưu ý về giấy phép
 - **Supertonic 3** cho dùng để kiếm tiền, nhưng kèm điều cấm: không giả giọng người khác khi họ chưa đồng ý, không lừa dối, và khi đăng phải nói rõ tiếng là do máy tạo. App nhắc điều này cạnh chỗ chọn giọng.
-- **UVR**: README của dự án cho ứng dụng khác dùng mã và mô hình nếu ghi công theo MIT. Bản thân tệp mô hình HQ 4 không có tờ giấy phép riêng, dữ liệu dạy nó cũng không được công bố. Đây là chỗ yếu nhất trong danh sách. Vì vậy phần này để tắt sẵn (`chon_them` trong `PHAN`): người dùng đọc một câu giải thích rồi tự bấm tải. Không có nó thì nghe thẳng tiếng của video, cover vẫn chạy trọn, chỉ không dùng lại được nhạc gốc.
+- **VietASR**: trang của tác giả (`zzasdf/viet_iter3_pseudo_label`) ghi Apache-2.0. Đừng đổi sang `sherpa-onnx-zipformer-vi-30M`: bản đó lấy từ mô hình CC BY-NC-ND, cấm kinh doanh, dù vài trang khác ghi nhầm.
+- **Spleeter**: bài báo của Deezer ghi mã và mô hình đều MIT; một câu hỏi về giấy phép riêng của mô hình trên GitHub (issue 898) được bên thứ ba ghi là chưa ai trả lời.
+- **UVR**: README của dự án cho ứng dụng khác dùng mã và mô hình nếu ghi công theo MIT. Bản thân tệp mô hình HQ 4 không có tờ giấy phép riêng, dữ liệu dạy nó cũng không được công bố. Đây là chỗ yếu nhất trong danh sách. Vì vậy phần này để tắt sẵn (`chon_them` trong `PHAN`): người dùng đọc một câu giải thích rồi tự bấm tải. Không có nó thì phần nghe tự lọc nhạc bằng Spleeter trong bộ nhớ, cover vẫn chạy trọn, chỉ không dùng lại được nhạc gốc.
 - Giấy phép công cụ cho phép kiếm tiền từ video làm ra **không** cho quyền với nhạc, lời, hình của video mẫu.
 
 ## 2. Đã thử hoặc xem mà không chọn
@@ -28,7 +45,7 @@ Không cần tải thêm gì cho: chỗ cắt, cỡ và chuyển động máy, t
 | Công cụ | Vì sao không |
 |---|---|
 | Gói `mediapipe` | Từ 0.10.35 trở lên, mỗi lần mở mô hình là gọi mạng gửi thống kê về Google. Theo dõi bằng strace: 0.10.35 và 1.5.0 đều mở 4 kết nối, 0.10.32 không mở kết nối nào. App đã hứa không gửi gì đi, nên dùng thẳng các mô hình đó qua LiteRT; đo lại bằng strace: không mở kết nối nào |
-| Spleeter | Nhẹ và nhanh gấp mười, nhưng tách kém hẳn trên cùng một đoạn: giọng đạt 4,4 dB, UVR đạt 19,2 dB; nhạc UVR đạt 23,7 dB |
+| Spleeter để lấy nhạc dùng lại | Giọng sạch 16 tới 18 dB, UVR 22 tới 25 dB, nên chỉ dùng để nghe lời. Số 4,4 dB ghi trước đây có thể do lỗi: qua sherpa-onnx 2.0.4, 10 ms cuối khúc phun tiếng nổ to gấp nghìn lần, phải đệm hai đầu rồi cắt (`_tach_nghe`) |
 | Demucs, beat_this | Cần PyTorch, thêm hàng trăm MB tới vài GB |
 | madmom | Mô hình chỉ cho dùng phi thương mại (CC BY-NC-SA) |
 | librosa | ISC, tốt, nhưng kéo theo numba và scikit-learn chỉ để bắt nhịp |
@@ -69,15 +86,42 @@ Công cụ đang tải dở thì bước tách tiếng, nghe lời đứng chờ
 Bộ nghe hay sai chữ tiếng Việt, nhất là khi có nhạc nền. App xử lý ba lớp: `_gon_chu` bỏ nhãn tiếng động và vòng lặp; `BIA` nhận câu bịa quen thuộc (xin đăng ký kênh, cảm ơn đã xem), nghe lại bằng bản tiếng kia, vẫn vậy thì bỏ; rồi Claude nhìn hình đúng lúc từng câu (`ghepAnhLoi`) và sửa theo phụ đề. Câu người dùng đã sửa thì Claude không đụng. Bản nghe được và bản Claude sửa đều giữ trong `loi_nghe.json` để so chống chép.
 Có mấy người nói và ai nói câu nào chỉ là đoán: trang cho đổi tên, thêm, gộp (`suaNguoi`).
 
+## Cover cả video dài (`app/cover_dai.mjs`)
+Mặc định cover cả video, người dùng thu lại một đoạn được.
+1. Claude xem từng khúc tối đa 28 cú (`chiaKhuc`). Vai và nơi của khúc trước đưa sang khúc sau để giữ đúng mã. Xong khúc nào cất vào `phan_tich_do.json`.
+2. Claude viết từng khúc chừng 24 giây (`khucViet`). Khúc đầu nghĩ mạch cả phim, khúc sau được đọc mạch đó và hai khúc ngay trước. Cất vào `ban_dung_do.json`.
+3. Khi vẽ, `chiaChuong` chọn chỗ chia chương trong các chỗ cắt của bản dựng: tối đa 30 giây, tránh cắt giữa câu nói và chỗ hòa mờ, tối đa 3 nơi mỗi chương. Cú dài quá 28 giây thì bẻ, nên có thêm chỗ cắt mà mẫu không có. Độ dài chương lẻ khung, viết dạng `539/24`.
+4. App ghi thẳng `dan_y.json` rồi giao cho `phim_dai.mjs` viết, vẽ, làm tiếp, sửa từng chương. Mỗi chương có `bang` (bảng dựng riêng) và `khoa` (dấu của bảng, lời, giọng). Vẽ bản mới thì chương trùng `khoa` lấy lại cảnh và hình cũ.
+5. Ở bảng phân cảnh, chương nào lệch hẳn thì app nhờ Claude sửa riêng chương đó, mỗi chương một lần (`suaChuong`).
+
+**Đo thật** (máy 4 nhân, không card đồ họa): video 30 phút, 1.080 cú: đổi video 3 phút, tìm chỗ cắt 2 đến 8 phút, nghe lời khoảng 15 phút; bộ nhớ cao nhất khoảng 3 GB (lúc nghe lời). Lượt này dùng Claude giả để thử luồng viết 65 phần, chưa vẽ thành phim 30 phút.
+
+**Tiếng máy chưa đọc được** (Thái, Mã Lai, Philippines, Khmer, Lào...): vẫn nghe, chép, viết lời và in phụ đề đúng tiếng. Trang nói rõ máy chưa có giọng; video của mình thì mặc định dùng giọng gốc, video người khác thì nhân vật chỉ mấp máy miệng. Chữ lớn trên hình của các tiếng phải ghép nét thì bỏ. Bộ nghe chép tiếng Khmer, Lào, Miến còn kém, cần xem lại lời.
+
+**Tên người trong mẫu**: Claude ghi tên riêng nghe thấy trong lời là của vai nào (`ten_goi`), app đổi thành tên nhân vật đóng vai đó. Dùng giọng gốc thì giữ nguyên cho khớp tiếng.
+
+**Tự sửa hoạt ảnh**: phim vẽ xong mà bảng điểm thấy lỗi hoạt ảnh rõ (mức từ 0,45) thì app nhờ Claude sửa rồi vẽ lại đúng một lần, phim dài chỉ làm lại chương có lỗi, xong báo trên trang So hai phim. Sửa hỏng thì vẫn giữ bản đã vẽ.
+
+**Lấy từ bản cũ**: `ban_cu.mjs` chép cả `cover/` (video mẫu đã mổ, kịch bản, công thức), bỏ thư mục nháp; phim phải đổi mã khi lấy về thì video mẫu trỏ theo mã mới. Bộ công cụ trong `.moi_truong/cover` không chép, tải lại.
+
+**Chữ lớn trên hình** viết bằng tiếng của phim. Chữ Nhật, Trung, Hàn, Nga, Hy Lạp mượn phông đậm có sẵn trên máy; chữ Thái, Ả Rập, Hindi chưa vẽ được trên hình (phụ đề không dính hạn chế này).
+
+## Diễn viên có tay chân (`app/cover_dien.mjs`)
+Vai trong mẫu là người thì Claude gợi ý diễn viên có tay chân. Khi giữ cách edit, app bắt dáng người trong mẫu sau lúc viết kịch bản, đoán người nào là vai nào theo cú có mặt (`doanVai`), cắt động tác theo từng cú thành tệp `dt_*.dongtac.json` đặt cạnh `canh.py`, rồi dặn Claude gọi đúng tệp. Đoán sai thì người dùng chọn lại ở mục Động tác. Chỉ loại có hai tay hai chân mới theo được.
+
+118 diễn viên đều gán được cho vai. 87 người có dáng người (hai tay, hai chân) thì nhận được động tác bắt từ mẫu; con bốn chân, cá, rắn, côn trùng thì Claude tự cho diễn.
+
+**Ai là ai qua chỗ cắt.** Máy nối người giữa các cú bằng màu áo nên có thể nhầm khi hai người mặc giống nhau. Vì vậy Claude kể vai của mỗi cú từ trái sang phải, máy ghi chỗ đứng (`cu[].ngang_hinh`), app ghép từng cú riêng (`vaiTungCu`). Hai người đứng sát nhau, hay số người khác số vai, thì theo vai chung của tệp. Người dùng sửa được từng cảnh ở mục Động tác.
+
 ## 5. Bảng điểm đo gì
 Chấm hai lần: trên bảng phân cảnh (trước khi vẽ, lệch thì tự nhờ Claude sửa, tối đa hai lần, và chỉ khi người dùng chưa tự nhờ sửa) và trên phim đã vẽ.
 Mười mục, mục nào không đo được thì bỏ khỏi điểm và ghi rõ. Số cú; giây cắt lệch tối đa 2 khung; cỡ cảnh (đo từ hình thật của app, thước khá thô nên trung cảnh và cận cảnh không phân biệt chắc); hướng hình trôi; chữ trên hình; lời đúng câu, lệch tối đa 0,25 giây; câu nào cũng nghe được tiếng. Phim đã vẽ thì thêm ba mục đo trên hình bằng `nguon/cover_cham.py`: máy quay, tông màu, lỗi hoạt ảnh. Bản dựng không có lời mà phim tự thêm câu nói thì bị trừ.
 Điểm nói phim giống **bản dựng đã duyệt**. Nó không chấm phim hay hay dở, cũng không chấm độ giống về hình.
 
 ## 6. Giới hạn
-- Mỗi phim 2 đến 30 giây, tối đa 12 câu thoại, 3 nơi (mỗi nơi từ 2,5 giây), 4 nhân vật, như phần Làm phim. Video dài thì làm từng đoạn rồi ghép.
-- Nhân vật hiện là thú trên xe và xe biết nói, nên cử chỉ người được đổi sang việc tương đương. Tệp động tác xuất ra để dành cho nhân vật có tay chân.
+- Mỗi cảnh máy dựng tối đa 30 giây, 3 nơi (mỗi nơi từ 2,5 giây), 4 nhân vật đi xe hoặc 8 diễn viên. Dài hơn thì chia chương, xem mục Cover cả video dài. Video nạp vào tối đa 3 giờ, 16 GB.
+- Vai do thú trên xe hay xe biết nói đóng thì cử chỉ người được đổi sang việc tương đương; muốn giữ động tác thì chọn diễn viên có tay chân.
 - Tiếng động lẫn trong phần nhạc sau khi tách, không tách riêng được.
 - Bắt nhịp dùng cho nhạc có trống rõ; nhạc tự do thì báo không rõ.
 - Hai người nói sát nhau được tách nhờ cao độ giọng khác hẳn và có khoảng lặng chừng 0,4 giây. Sát hơn, hoặc hai giọng cao gần bằng nhau, thì có thể dính thành một câu; người dùng sửa trên trang.
-- Nhánh `claude/ntv-cover-tieng` có bộ nghe khác (`nguon/cover_tieng.py`, nhận thêm tiếng động). Chưa ghép vì cần tải thêm bộ mô hình riêng và chưa đo so với bộ đang dùng.
+- `nguon/cover_tieng.py` là bộ mổ tiếng riêng, nhận thêm tiếng động và người nói (COVER_TIENG.md). Cover chưa gọi tới; phần nghe lời hơn rõ đã đưa sang `app/cover_ai.py`.

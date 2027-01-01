@@ -171,7 +171,7 @@ class PhimChay:
         except Exception as e: print('Không soi được cách cắt máy:', repr(e), flush=True)      # chỉ là lời khuyên, không được làm hỏng phim
         pc = phan_canh_cua(p, s.tep, s.ti_le, sum(s.K[:i]) / 24, not sau); s._tranh_hieu_ung(pc, p, sum(s.K[:i])); s._vao_cu(pc, p, i); loi += pc.pop('nhac')
         kh = p.ke_hoach_am(ep=not s.don or bool(s.chuong))
-        p.tin = s.tin[i] = dict(moi=p.co_am(), tieng=[[float(t), os.path.abspath(w)] for t, w in p.tieng], am=kh, nhac_am=list(p.nhac_am), am_kho=p.am_kho(), am_chon={k: m.get('ten') for k, m in p._mon.items() if m.get('chon')}, thieu_tieng=p.thieu_tieng, phan_canh=pc, gio_that=gio_that(p, sum(s.K[:i]) / 24), cuoi=[dict(ten=str(n.ten), s=round(float(n.s0 + n._s(p.giay)), 1), lan=round(float(n._lan(p.giay)), 1), toc=round(float(n._s(p.giay) - n._s(p.giay - .25)) * 4, 1)) for n in p.nv] if s.chuong else None, hu=p._k > 0 or bool(p._viec_hu))
+        p.tin = s.tin[i] = dict(moi=p.co_am(), tieng=[[float(t), os.path.abspath(w)] for t, w in p.tieng], am=kh, nhac_am=list(p.nhac_am), am_kho=p.am_kho(), am_chon={k: m.get('ten') for k, m in p._mon.items() if m.get('chon')}, thieu_tieng=p.thieu_tieng, phan_canh=pc, gio_that=gio_that(p, sum(s.K[:i]) / 24), cuoi=[luc_cuoi(n, p.giay) for n in p.nv] if s.chuong else None, hu=p._k > 0 or bool(p._viec_hu))
         s.p = p; s.nhac[i] = [s.lo(i) + x for x in dict.fromkeys(loi)]
         for x in s.nhac[i]: print('CẢNH BÁO:', x, flush=True)
         return p
@@ -274,6 +274,14 @@ class PhimChay:
 
 
 
+def luc_cuoi(n, t):
+    """Chỗ đứng của một nhân vật lúc hết chương. Chạy khác thường thì có thêm 'chieu'."""
+    lai = getattr(n, 'viec_lai', ()); q = n._q if lai else n._s
+    ra = dict(ten=str(n.ten), s=round(float(n.s0 + n._s(t)), 1), lan=round(float(n._lan(t)), 1), toc=round(float(q(t) - q(t - .25)) * 4, 1))
+    c = n._chieu(t) if lai else 1
+    return ra if c > 0 else dict(ra, chieu='ngược chiều' if c < 0 else 'đang ở đường nhánh')
+
+
 def nhac(p, boi_canh_dai):
     """Những lỗi hay gặp mà nhìn một ảnh không thấy được."""
     import bpy
@@ -319,7 +327,7 @@ def gio_that(p, dau=0.):
             if not getattr(n, 'di_', None): continue
             goc = {id(q): q['t'] for q in n.di_}
             for q in n._xep_di():
-                if q['t'] > goc[q['ma']] + .05: ra.append(f"{n.ten} đi: gọi ở giây {goc[q['ma']] + dau:.1f} nhưng quãng đi trước chưa xong, nên giây {q['t'] + dau:.1f} mới đi, tới nơi giây {q['den'] + dau:.1f}")
+                if q['ma'] in goc and q['t'] > goc[q['ma']] + .05: ra.append(f"{n.ten} đi: gọi ở giây {goc[q['ma']] + dau:.1f} nhưng quãng đi trước chưa xong, nên giây {q['t'] + dau:.1f} mới đi, tới nơi giây {q['den'] + dau:.1f}")
     except Exception as e: print('Không đọc được giờ thật:', repr(e), flush=True)      # chỉ để báo, không được làm hỏng phim
     return ra[:20]
 
