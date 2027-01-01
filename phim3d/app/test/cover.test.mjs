@@ -210,6 +210,12 @@ test('tiếng máy chưa đọc được: vẫn nhận, viết lời đúng ti�
   const d = [{ goi: 'Raja', ten: 'Anh Tuấn' }, { goi: 'Raja Chari', ten: 'Anh Tuấn' }, { goi: 'ケン', ten: 'Gió' }]; assert.equal(V.doiTenGoi('Raja Chari, RAJA! Rajas ケンさん', d), 'Anh Tuấn, Anh Tuấn! Rajas Gióさん'); assert.equal(V.doiTenGoi('Đi nào $&', [{ goi: 'nào', ten: '$1' }]), 'Đi $1 $&'); assert.equal(V.doiTenGoi('x', []), 'x'); assert.equal(V.doiTenGoi('Trả đây, bác Hồ ơi! Chào bác Hổ.', [{ goi: 'Hồ', ten: 'Anh Tuấn' }]), 'Trả đây, Anh Tuấn ơi! Chào bác Hổ.'); assert.equal(V.doiTenGoi('bác Hồ', [{ goi: 'Hồ', ten: 'Gió' }]), 'bác Gió');
 });
 
+test('lời viết liền không dấu cách: miệng và phụ đề đủ lâu, app và máy vẽ tính như nhau', () => {
+  const L = ['Chào bác, ta đi nào!', 'สัญญาเต้นคู่กันแล้วนะ', 'เต้นให้ตรงจังหวะก่อนสิคะ', '逃がすか!', '一番はおれだ、ね。', 'Куда ты бежишь?', '도망쳐 빨리!', 'Hey! You stole it.', '…', 'مرحبا يا صديقي', 'Gió với 影!'], ma = `import sys, json; sys.path.insert(0, ${JSON.stringify(path.join(T, '..', '..', 'nguon'))}); import phim as P
+print(json.dumps([round(sum(any(c.isalnum() for c in x) for x in t)/4.6+sum(x[-1] in ',.!?…:;' for x in t)*.28+.1, 3) for t in (P._tieng_cua(s) for s in json.load(sys.stdin))]))`;
+  assert.equal(K.giayNoi(L[0]).toFixed(3), '1.747', 'tiếng Việt tính như cũ'); assert.ok(K.giayNoi(L[1]) > 1.1 && K.giayNoi(L[2]) > 1.5); const r = spawnSync(PY, ['-c', ma], { encoding: 'utf8', input: JSON.stringify(L), env: { ...process.env, PYTHONUTF8: '1' } }); if (/No module named/.test(r.stderr)) return; assert.deepEqual(JSON.parse(r.stdout || 'null'), L.map((s) => +K.giayNoi(s).toFixed(3)), r.stderr);
+});
+
 test('phim vẽ xong có lỗi hoạt ảnh: tự nhờ sửa và vẽ lại đúng một lần rồi báo; sửa hỏng thì vẫn giữ bản đã vẽ', async () => {
   const thu = path.join(GOC, 'cover3'), ma = 'cv_00000003', bd = V.docBanDung({ cu: cuBd(4) }, { sl: SL, co: true, dai: 10, nv: ['ho'], bc: ['rung'] }); mkdirSync(path.join(thu, ma), { recursive: true });
   const dung = (so) => { const ds = new Map(), ve = [], sua = [], g = path.join(GOC, `hang3_${so}`), them = (id, tt) => { mkdirSync(path.join(g, id), { recursive: true }); writeFileSync(path.join(g, id, 'canh.py'), '#'); const v = { id, nhom: 'a', trang_thai: tt, tao_luc: ds.size, chat_luong: 'nhap', dai: 10 }; ds.set(id, v); return v; };

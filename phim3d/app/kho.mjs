@@ -382,7 +382,12 @@ Bảng phân cảnh: lập trước khi viết mã và ghi ở đầu tệp, m�
 }
 
 /** Số giây cần để nói hết một câu, theo đúng cách tính của noi() trong nguon/phim.py. */
-export const giayNoi = (s) => { const t = String(s ?? '').split(/\s+/).filter(Boolean); return t.length ? t.filter((x) => /[\p{L}\p{N}]/u.test(x)).length / 4.6 + t.filter((x) => /[,.!?…:;]$/.test(x)).length * .28 + .1 : 0; };
+const DAU_CAU = ',.!?…:;、。！？', KHONG_LATINH = /(?![\u1e00-\u1eff])[\u0370-\uffff\u{10000}-\u{3ffff}]/u;
+const tiengCua = (tu) => { // giống _tieng_cua trong nguon/phim.py
+  const la = (c) => /\p{L}/u.test(c) && KHONG_LATINH.test(c); if (![...tu].some(la)) return [tu];
+  return tu.match(new RegExp(`[^${DAU_CAU}]+[${DAU_CAU}]*|[${DAU_CAU}]+`, 'gu')).flatMap((m) => { const ds = [...m].filter(la); if (!ds.length) return [m]; const ma = ds[0].codePointAt(0), ra = Array(ma >= 0x3040 && ma < 0xe000 ? ds.length : Math.ceil(ds.length / 3)).fill('ma'); if (DAU_CAU.includes(m.at(-1))) ra[ra.length - 1] += '.'; return ra; });
+};
+export const giayNoi = (s) => { const t = String(s ?? '').split(/\s+/).filter(Boolean).flatMap(tiengCua); return t.length ? t.filter((x) => /[\p{L}\p{N}]/u.test(x)).length / 4.6 + t.filter((x) => /[,.!?…:;]$/.test(x)).length * .28 + .1 : 0; };
 
 /** Lời nhắc gửi Claude qua stdin. */
 export function loiNhac(v, { loi } = {}) {
