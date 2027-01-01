@@ -139,3 +139,8 @@ Bản kế chỉ lấy việc đạt và được người khác soi; việc ch�
 | Động tác bắt từ video: chân trượt khi chạy, giật khi nằm, kết thúc ở tư thế ngồi | Bắt chuyển động | claude/ntv-cover-dong-tac | Đo trước, sau trên video người thật |
 | Nhân vật hát trong phim ngắn phải có giai điệu | Nhảy hát | claude/ntv-nhay-hat | Claude thật xin hát thì ra bài hát, đo được nốt |
 | Phim 3 phút: bốn chỗ chưa ưng | Phim 3 phút | claude/ntv-phim-3-phut | Người khác soi đạt, gửi lại người dùng |
+| Đồ vật có sẵn đặt ở sườn đồi, sát nhà lún quá 30 cm (4/110 lượt) | Con vật | claude/ntv-con-vat | Đo lại 110 lượt, không lượt nào lún |
+| Kho đồ vật dùng được trong Cover và bảng phân cảnh | Con vật | claude/ntv-con-vat | Chọn được, có bài kiểm |
+| Nhân vật cầm, ném, đá đồ vật (bóng, hoa, quà, bóng bay) | Con vật, hỏi Cảm xúc trước khi đụng dien_vien.py | claude/ntv-con-vat | Xem phim chạy, người khác soi đạt |
+| Cửa xe mở, đóng khi người lên xuống; mí mắt xe loang đen lúc chớp | Thêm xe | claude/ntv-them-xe | Ảnh trước, sau; người khác soi đạt |
+| Chép, xóa trong kho tài nguyên, hủy và duyệt phim dài không làm đứng trang; việc Cover xếp hàng chung trên máy ít RAM | Giao diện, phần cover.mjs hỏi Cover | claude/ntv-cover-giao-dien | Đo trang vẫn bấm được lúc chép 2 GB |
