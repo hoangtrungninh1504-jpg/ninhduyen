@@ -59,7 +59,7 @@ export function ghepHinh(sl, h) {
 
 export class Cover {
   constructor({ hang, am, thuMuc = KHO_COVER, claude = timClaude, congCu = new BoCongCu(), coGiong = () => true, nhip = 2000 } = {}) {
-    Object.assign(this, { hang, am, goc: thuMuc, timClaude: claude, cc: congCu, coGiong, help: null, viec: null, viecNhe: null, cho: [], dangCho: new Set(), ds: new Map(), dangTat: false });
+    Object.assign(this, { hang, am, goc: thuMuc, timClaude: claude, cc: congCu, coGiong, help: null, viec: null, viecNhe: null, cho: [], dangCho: new Set(), batSom: new Set(), ds: new Map(), dangTat: false });
     for (const m of existsSync(thuMuc) ? readdirSync(thuMuc) : []) this.napMa(m);
     this.hen = setInterval(() => this.xemPhim().catch((e) => console.error('Chấm phim cover lỗi:', e)), nhip); this.hen.unref();
   }
@@ -292,7 +292,7 @@ export class Cover {
   doiTen(ma, d) { const x = this.lay(ma), t = chu(d?.ten, 120); if (!t) throw new SaiYeuCau('Tên không được để trống.'); x.ten = t; this.luu(x); }
   async xoa(ma) { const x = this.lay(ma); await this.dungHet(ma); this.ds.delete(x.ma); rmSync(this.d(ma), { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }); }
   /** d.viec = 'viet': chỉ dừng việc viết kịch bản, việc khác của video này (bắt chuyển động) vẫn chạy. */
-  async huy(ma, d) { const x = this.lay(ma); if (d?.viec === 'viet') return this.dungHet(ma, 'viet'); await this.dungHet(ma); if (['cho', 'mo'].includes(x.trang_thai)) { x.trang_thai = 'huy'; this.luu(x); } }
+  async huy(ma, d) { const x = this.lay(ma); if (d?.viec === 'viet') { await this.dungHet(ma, 'viet'); if (this.batSom.delete(ma)) await this.dungHet(ma, 'dong_tac'); return; } /* lượt bắt động tác do chính việc viết mở ra thì dừng theo */ await this.dungHet(ma); if (['cho', 'mo'].includes(x.trang_thai)) { x.trang_thai = 'huy'; this.luu(x); } }
 
   /** Số liệu và lời của riêng đoạn đang chọn, giờ tính lại từ 0. goc: số cú trong cả video. */
   layDoan(x) {
@@ -370,7 +370,7 @@ export class Cover {
     const x = this.lay(ma), pt = this.doc(x, 'phan_tich.json'); if (pt) pt.cu = boChuLap(pt.cu); if (!pt || x.trang_thai !== 'xong') throw new SaiYeuCau('Chờ mổ video xong đã.'); if (this.dangCo(ma, 'viet') || this.dangCo(ma, 've')) throw new SaiYeuCau('App đang làm việc với kịch bản này. Chờ một chút.');
     const ch = this.docChon(x, d, pt), cd = new Set(ch.che_do), { sl, loi } = this.layDoan(x), kho = layKho(), co = giuEdit(cd), daiMau = sl.dai, tron = Math.max(2, Math.ceil(daiMau - .02)); 
     const dai = tron + ch.them, them = ch.them ? so3(dai - daiMau) : 0, nv = [...new Set(Object.values(ch.vai))], loiAi = loi.map((l) => ({ ...l, ai: l.nguoi })), tenNv = Object.fromEntries(nv.map((m) => { const n = kho.nhan_vat.find((y) => y.ma === m); return [m, `${m} (${n.ten}, ${n.tinh})`]; })), bc = [...new Set(Object.values(ch.noi))], khac = x.cua_toi !== true, giuLoi = !khac && cd.has('kich_ban') && ch.tieng === (x.tieng ?? ch.tieng);
-    const truoc = this.coTep(ma, 'ban_dung.json') ? x.chon : undefined; x.chon = ch; x.kb = { trang_thai: 'dang', truoc }; this.luu(x); // viết dở mà dừng thì kịch bản cũ còn nguyên, phải đi với lựa chọn cũ; phần viết dở nằm ở ban_dung_do.json, chọn lại như vậy thì viết tiếp
+    const truoc = this.coTep(ma, 'ban_dung.json') ? x.chon : undefined; x.chon = ch; x.kb = { trang_thai: 'dang', truoc }; this.batSom.delete(ma); if (this.canDongTac(x)) this.batSom.add(ma); this.luu(x); // viết dở mà dừng thì kịch bản cũ còn nguyên, phải đi với lựa chọn cũ; phần viết dở nằm ở ban_dung_do.json, chọn lại như vậy thì viết tiếp
     this.xep(ma, 'viet', async (th) => {
       const dungCau = cd.has('kich_ban') && co && !cd.has('viet_them') && !x.bo?.includes('loi'), ep = dungCau && !ch.yeu_cau; // chọn viết thêm hay app chưa nghe được lời thì không giữ số câu; người dùng dặn riêng thì chỉ nhắc Claude, không cắt
       const goc = this.chuGoc(x), dai_ = dai > DAI_NHAT, bo = [], tenGoi = (pt.ten_goi ?? []).filter((t) => ch.vai[t.vai]).map((t) => ({ goi: t.goi, ten: tenCua(ch.vai[t.vai]) }));
@@ -402,7 +402,7 @@ export class Cover {
       const n = bo.reduce((a, b) => a + b, 0); bd.nhac = n ? [`Đã bỏ ${n} câu vì còn giống lời của video gốc.`] : []; // viết lại mà vẫn giống thì bỏ hẳn, không để lọt vào phim
       if (th.aborted) throw DA_DUNG(); this.ghi(x, 'ban_dung.json', bd); this.boTep(x, 'ban_dung_do.json');
       this.ganNguoi(x);
-    }).then(() => { x.kb = { trang_thai: 'xong' }; this.canDongTac(x); }, (e) => { if (e.message === 'Đã dừng.' && truoc && this.coTep(ma, 'ban_dung.json')) x.chon = truoc; x.kb = e.message === 'Đã dừng.' ? { trang_thai: this.coTep(ma, 'ban_dung.json') ? 'xong' : 'chua' } : { trang_thai: 'loi', loi: this.noiLoi(e) }; }).then(() => this.luu(x));
+    }).then(() => { x.kb = { trang_thai: 'xong' }; if (!this.batSom.delete(ma)) this.canDongTac(x); }, (e) => { if (e.message === 'Đã dừng.' && truoc && this.coTep(ma, 'ban_dung.json')) x.chon = truoc; x.kb = e.message === 'Đã dừng.' ? { trang_thai: this.coTep(ma, 'ban_dung.json') ? 'xong' : 'chua' } : { trang_thai: 'loi', loi: this.noiLoi(e) }; }).then(() => this.luu(x));
   }
 
   /** Người dùng sửa kịch bản trên trang. */
@@ -542,10 +542,10 @@ export class Cover {
     const x = this.lay(ma); if (x.nguon !== 'video') throw new SaiYeuCau('Mục này không có video.'); if (!this.cc.coPhan('dong_tac')) throw new SaiYeuCau('Chưa tải phần Bắt chuyển động người.'); if (this.dangCo(ma, 'dong_tac')) return; this.layDoan(x); x.loi_viec = undefined;
     this.xep(ma, 'dong_tac', (th, v) => this.batDongTac(x, th, (p) => { v.phan = p; })).catch((e) => { if (e.message !== 'Đã dừng.') x.loi_viec = this.noiLoi(e); }).then(() => this.luu(x));
   }
-  /** Vai do diễn viên có tay chân đóng: bắt động tác của người trong mẫu ngay sau khi viết kịch bản. Không bắt được thì phim vẫn làm, Claude tự tả động tác. */
+  /** Vai do diễn viên có tay chân đóng: bắt động tác của người trong mẫu, chạy song song lúc Claude viết kịch bản cho khỏi chờ thêm. Không bắt được thì phim vẫn làm, Claude tự tả động tác. */
   canDongTac(x) {
-    const ch = x.chon; if (!ch?.dong_tac || x.nguon !== 'video' || !giuEdit(new Set(ch.che_do)) || !Object.values(ch.vai).some(dienDuoc) || !this.cc.coPhan('dong_tac') || this.dangTat) return;
-    const { tu, den } = this.layDoan(x); if (x.dong_tac_doan !== `${tu}-${den}`) try { this.dongTac(x.ma); } catch (e) { console.error('Chưa bắt được động tác:', e.message); }
+    const ch = x.chon; if (!ch?.dong_tac || x.nguon !== 'video' || !giuEdit(new Set(ch.che_do)) || !Object.values(ch.vai).some(dienDuoc) || !this.cc.coPhan('dong_tac') || this.dangTat) return false;
+    const { tu, den } = this.layDoan(x); if (x.dong_tac_doan !== `${tu}-${den}`) try { const co = !!this.dangCo(x.ma, 'dong_tac'); this.dongTac(x.ma); return !co; } catch (e) { console.error('Chưa bắt được động tác:', e.message); } return false;
   }
   /** Bắt dáng mọi người trong đoạn, từng khúc chừng 4 phút cắt ở chỗ cắt cảnh (bộ bắt dáng nhận tối đa 5 phút), rồi đoán ai là vai nào. */
   async batDongTac(x, th, bao = () => {}) {
