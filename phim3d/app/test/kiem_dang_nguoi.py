@@ -7,9 +7,10 @@
   mu    ôm khi đội mũ rộng vành: mũ không cấn vào đầu người kia, mà vẫn là ôm chứ không đổi thành nắm tay
   toi   tới chỗ làm chung: đặt ở giây 0 thì đứng sẵn, không giật, tóc không văng; người kia quay lưng thì đi vòng; làm hai việc liền vẫn đúng chỗ; ô cụp, bung từ từ
   nhac  nhắc người viết cảnh: app dời chỗ đứng, chỗ ôm đã có người hay đồ vật, không kịp đứng dậy; cảnh bình thường thì im
+  om_be người lớn đội mũ ôm trẻ em: ôm thật chứ không nắm tay
   tranh tới ôm, bắt tay, cõng: tự vòng qua người thứ ba, con vật, đồ vật; đang ngồi, ngã thì đứng thẳng dậy rồi mới bước, mới ôm
   cong  cõng: người trên lưng áp sát lưng kể cả khi cả hai đội nón, chân không đạp như đi bộ, thả xuống thì đứng riêng ra
-    python kiem_dang_nguoi.py hat|o|toc|dua|mu|hai_mu|cong|toi|nhac|tranh        in số đo từng trường hợp, thoát 1 nếu có lỗi"""
+    python kiem_dang_nguoi.py hat|o|toc|dua|mu|hai_mu|om_be|cong|toi|nhac|tranh        in số đo từng trường hợp, thoát 1 nếu có lỗi"""
 import math, os, sys
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'nguon'))
 import numpy as np
@@ -203,6 +204,10 @@ if muc == 'mu':
             for t in np.linspace(k.dai*.3, k.dai*.65, 6):
                 the = k.tinh(t)['the']; W = the[0]['dau'][0]+V@the[0]['dau'][1].T; q = (W-the[1]['dau'][0])@the[1]['dau'][1]-B.dau_c; lun = max(lun, float((1-np.linalg.norm(q/B.dau_r, axis=1)).max()*B.dau_r.min()))
             bao(f'{mu}: {a} ôm {b}, mũ cấn đầu', lun/min(A.cao, B.cao), .015); 'thay' in k.ghi_chu and 'thay' not in TT.tao('om', A.tran, B).ghi_chu and loi.append(f'{mu}: {a} ôm {b}: có mũ thì không còn ôm, {k.ghi_chu}')
+if muc == 'om_be':      # người lớn đội mũ ôm trẻ em: ôm thật, không đổi thành nắm tay, không chỉ đứng dang tay
+    D = __import__('dien_vien'); i, n = (int(v) for v in (sys.argv[2:4] or (0, 1))); p = phim(6)
+    for a, b in [(a, b) for a in ('chi_canh_sat_ha', 'dau_bep_tam', 'cong_nhan_hung', 'chu_nam_nong_dan', 'co_thom_ve_sinh') for b in ('be_na', 'cu_ti')][i::n]:
+        A_, B_ = (D._than(p.dien_vien(m, s=95)) for m in (a, b)); k = TT.tao('om', A_, B_); q = k.kiem(); bao(f'{a} ôm {b}, không còn là ôm', float(k.gon or 'thay' in k.ghi_chu), 0); bao(f'{a} ôm {b}, tay không vòng ra lưng', TT._vong_lung(k), .005); bao(f'{a} ôm {b}, lún', q['lun'], .066)
 if muc == 'hai_mu':
     D = __import__('dien_vien'); MU = ('non_la', 'rom', 'phot', 'tai_beo', 'bao_ho', 'dau_bep', 'mu_coi'); i, n = (int(v) for v in (sys.argv[2:4] or (0, 1)))
     def than(m, mu): p = phim(2); return D._than(p.dien_vien(mau(f'hm_{mu}_{m}', m, mu=mu, cam_phai='khong'), s=95))

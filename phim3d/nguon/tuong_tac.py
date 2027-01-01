@@ -1048,12 +1048,14 @@ def _dap_tay(A, B, nhip, xa):
 def om(A, B, nhip=6.4):
     gon = ((0, .15, .5, True), (.03, .15, .5, True), (0, .15, .5, 'nam'), (.02, .15, .5, 'ho')); vong = ((0, .25, .24), (0, .5, .24), (7, .4, .3))
     if len(A.mu) or len(B.mu): vong = tuple((*v, False, b) for b, v in ((.35, vong[0]), (0., vong[0]), (.35, vong[2]), (0., vong[2])))      # đội mũ: ưu tiên hai đầu lệch hẳn sang hai bên, không với tới thì mới đứng thẳng nhau
-    return _thu_khe((A, B), lambda e: _om(A, B, nhip, *e), (*vong, *gon) if min(tay_day(t)/(nua_vai(t)+bung_truoc(t)) for t in (A, B)) > 1.1 else gon, False, _vong_lung if len(A.mu) or len(B.mu) else None)       # luôn thử ôm vòng tay trước, không được mới đổi kiểu
+    k = _thu_khe((A, B), lambda e: _om(A, B, nhip, *e), (*vong, *gon) if min(tay_day(t)/(nua_vai(t)+bung_truoc(t)) for t in (A, B)) > 1.1 else gon, False, _vong_lung if len(A.mu) or len(B.mu) or max(A.cao, B.cao) > 1.25*min(A.cao, B.cao) else None)       # luôn thử ôm vòng tay trước, không được mới đổi kiểu
+    if k.gon and len({i for i, t, _ in k.ghi_chu.get('khong_cham', ()) if t == 'hai tay'}) == 2: k.ghi_chu.setdefault('thay', 'hai người chênh nhau quá nên đứng sát, dang tay về phía nhau')
+    return k
 
 
 def _om(A, B, nhip, cui, tre, dai, gon=False, ben=0.):
     """Ôm: người cao cúi, nhún xuống cho vừa; đầu nghiêng về hai phía; tay người cao vòng trên, tay người thấp vòng dưới."""
-    k = _doi_mat('ôm', A, B, .5, .5, nhip); c, n = (0, 1) if cao_vai(A) >= cao_vai(B) else (1, 0); C, N = k.nv[c], k.nv[n]; k.mem, k.mem_luot, k.muc_giat = .03, .055, .08; lech = cao_vai(C)-cao_vai(N); u_ = nhip/6.4; t1, t2, t3 = 1.8*u_, 4.2*u_, 6.2*u_
+    k = _doi_mat('ôm', A, B, .5, .5, nhip); k.gon = bool(gon); c, n = (0, 1) if cao_vai(A) >= cao_vai(B) else (1, 0); C, N = k.nv[c], k.nv[n]; k.mem, k.mem_luot, k.muc_giat = .03, .055, .08; lech = cao_vai(C)-cao_vai(N); u_ = nhip/6.4; t1, t2, t3 = 1.8*u_, 4.2*u_, 6.2*u_
     nam, ho = gon == 'nam', gon == 'ho'; khe, cui = (cui*N.cao, 0) if gon else (0., cui); cheo = not gon and lech < .12*C.cao      # gần bằng nhau: mỗi người tay phải vòng trên, tay trái luồn dưới
     than_c = cao_vai(C)-C.P['hong'][2]; ngoi = min(.6, max(0, .62*(lech-.04*C.cao)/C.dai_chan)); gap = min(40, 6+math.degrees(math.asin(min(.9, max(0, lech-ngoi*C.dai_chan)*.6/than_c))))+cui; x = .3*max(C.dau_r[0], N.dau_r[0]); dui = C.khoi[C.theo_khop['hang_P'][0]][3][0]
     if ngoi > .08: k.rong_chan[c] = max(1., (nua_vai(N)*1.05+dui*1.6+x/2)/abs(C.P['co_chan_P'][0])); k.goi_mo[c] = ngoi*3.2       # người cao xuống tấn, hai gối mở cho người thấp đứng lọt giữa
@@ -1127,14 +1129,14 @@ def _vong_lung(k):
     h = k.tinh(k.dai*.45)['the']; goc = 0.
     for i in (0, 1):
         for b in BEN: q = (h[i][f'co_tay_{b}'][0]+h[i][f'co_tay_{b}'][1] @ k.nv[i].bam[f'long_{b}']-h[1-i]['nguc'][0]) @ h[1-i]['nguc'][1]; goc = max(goc, math.degrees(math.atan2(abs(q[0]), -q[1])))
-    return max(0., 115-goc)*.0006
+    return max(0., 115-goc)*.0006+.07*getattr(k, 'gon', False)      # ôm gọn, nắm tay thì không phải ôm: tay bé lún thêm vài phân vào áo người lớn vẫn hơn
 
 
 def _thu_khe(nv, ham, cac_khe, bat_buoc=True, phat=None):
     """Dựng với vài khoảng hở, lấy bản đầu tiên đạt, không có thì bản lún ít nhất."""
     tot = loi = None
     for e in cac_khe:
-        if phat and tot and tot[2] and e[3]: break      # đã có cái ôm đạt, chỉ tay chưa vòng hẳn: khỏi thử các kiểu ôm gọn
+        if phat and tot and tot[2] and len(e) > 3 and e[3]: break      # đã có cái ôm đạt, chỉ tay chưa vòng hẳn: khỏi thử các kiểu ôm gọn
         try:
             with _tho_(*nv): k = chot_cham(ham(e))
         except ValueError as x: loi = x; continue
