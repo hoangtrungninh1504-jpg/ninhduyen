@@ -89,10 +89,35 @@ for k in (dict(khop={'zzz': (1, 0, 0)}), dict(mat={'zzz': 1})):
 x = d.lam('đi chữ', lap=True, dai=4, di=(0, .8), nhip=[(0, dict(chan_T='bước trước', chan_P='bước sau')), (2, dict(chan_P='bước trước', chan_T='bước sau'))])
 z = [h[2] for _, _, h in x['moc']]; dung(max(z) - min(z) < .12 and not d.kiem(x), 'đi viết bằng chữ bị sụp nửa vòng sau')
 
+# 6c. Cử chỉ bàn tay: đúng hình trên tay 5 ngón, 4 ngón; thiếu ngón hoặc không có tay thì báo rõ
+def bo_ngon(*bo): return d.do_than({j: v for j, v in d.THAN_MAU['nguoi'].items() if not any(f'ngon_{b}_' in j for b in bo)})
+def dau_ngon(x, sd, nhip=3.2):
+    K = d._nhap(x, sd); Rg, X = d._fk(K, sd); i = int(np.argmin(abs(K.t - nhip))); r = {}
+    for s in 'TP':
+        for a in d._ngon_co(sd, s): j1, j2 = f'ngon_{a}_{s}_1', f'ngon_{a}_{s}_2'; r[a + s] = X[j2][i] + Rg[j2][i] @ (sd.khop[j2] - sd.khop[j1]); r['goc_' + a + s] = X[j1][i]
+        r['ct' + s] = X['co_tay_' + s][i]
+    return r
+def duoi(r, a, s='P', sd=None): return np.linalg.norm(r[a + s] - r['goc_' + a + s]) / np.linalg.norm(2 * (sd.khop[f'ngon_{a}_{s}_2'] - sd.khop[f'ngon_{a}_{s}_1'])) > .9
+for ten_sd, sd5 in (('5 ngón', d.do_than()), ('4 ngón', bo_ngon('nhan'))):
+    co = d._ngon_co(sd5, 'P'); bt = sd5.ban_tay
+    for ten in d.CAC_CU_CHI:
+        x = d.lay(ten, so_do=sd5); dung(x.get('cu_chi'), f'{ten}: thiếu cờ cu_chi'); loi += [f'{ten} {ten_sd}: {q["cau"]}' for q in d.kiem(x, sd5)]
+    thang = lambda ten: {a for a in co if a != 'cai' and duoi(dau_ngon(d.lay(ten, so_do=sd5), sd5), a, sd=sd5)}
+    dung(thang('chữ V') == {'tro', 'giua'} and thang('đếm 1') == {'tro'} and thang('nắm đấm') == set() and thang('gọi điện') == {'ut'} and len(thang('đếm 3')) == 3, f'ngón duỗi sai trên tay {ten_sd}')
+    r = dau_ngon(d.lay('ok', so_do=sd5), sd5); dung(np.linalg.norm(r['caiP'] - r['troP']) < .22 * bt, f'ok {ten_sd}: ngón cái chưa chạm ngón trỏ')
+    r = dau_ngon(d.lay('trái tim hai tay', so_do=sd5), sd5); dung(np.linalg.norm(r['troT'] - r['troP']) < .25 * bt and np.linalg.norm(r['caiT'] - r['caiP']) < .35 * bt and r['troP'][2] > r['caiP'][2], f'tim hai tay {ten_sd} chưa khép')
+    r = dau_ngon(d.lay('ngón cái lên', so_do=sd5), sd5); q = dau_ngon(d.lay('ngón cái xuống', so_do=sd5), sd5); dung(r['caiP'][2] - r['goc_caiP'][2] > .15 * bt and q['caiP'][2] - q['goc_caiP'][2] < -.15 * bt, f'ngón cái lên xuống sai {ten_sd}')
+for sd3, ten, chu in ((bo_ngon('cai', 'nhan'), 'ok', 'ngón cái'.split()[1]), (bo_ngon('cai', 'nhan'), 'gọi điện', 'cái'), (bo_ngon(*d._NGON), 'chữ V', 'không có ngón'), (d.do_than(d.THAN_MAU['bon_chan'], 'nguoi'), 'ok', 'hai tay')):
+    try:
+        d.lay(ten, so_do=sd3); loi.append(f'{ten}: tay thiếu ngón mà không báo')
+    except ValueError as e:
+        dung(chu in str(e) and ten in str(e), f'câu báo khó hiểu: {e}')
+dung(d.lay('đếm 5', so_do=bo_ngon('cai', 'nhan'))['moc'], 'đếm 5 ba ngón')
+
 # 7. Mọi chữ ghi trong hướng dẫn đều dùng được, ví dụ đầu tệp chạy được
 H = d.__doc__
 def chu(tu, toi): return [q.strip() for q in H.split(tu, 1)[1].split(toi, 1)[0].replace(';', ',').replace('hoặc', '').replace('\n', ' ').split(',')]
-for phan, tu, toi in (('dang', 'dang   cả người một lúc:', '.'), ('tay_P', 'dáng: buông,', '\n         đặt'), ('tay_P', 'đặt vào chỗ trên người:', '\n'), ('tay_P', 'bàn tay:', '   lòng'), ('chan_P', 'chan_T, chan_P, chan:', '('), ('chan_P', 'dưới chỗ đứng)', '(')):
+for phan, tu, toi in (('dang', 'dang   cả người một lúc:', '.'), ('tay_P', 'dáng: buông,', '\n         đặt'), ('tay_P', 'đặt vào chỗ trên người:', '\n'), ('tay_P', 'bàn tay:', '\n         ngón tay'), ('chan_P', 'chan_T, chan_P, chan:', '('), ('chan_P', 'dưới chỗ đứng)', '(')):
     for q in chu(tu, toi):
         try:
             x = d.lam(q, [(0, dict(dang='đứng')), (1, {phan: q}), (2, {phan: q})]); dung(np.isfinite([h for _, _, h in x['moc']]).all(), f'{q}: số hỏng')

@@ -32,11 +32,13 @@ meo = p.dien_vien('Mèo Vàng', s=203, ngang=-.6, quay=180)
 - **Việc đời thường, đồ đi kèm tự hiện rồi tự cất** (đừng thêm đồ): `vẽ` (giá tranh, tranh hiện dần) `viết` (bàn, vở) `câu cá` (cần, phao, cuối cú giật được cá) `chụp ảnh` `đạp xe tại chỗ` `chèo thuyền` (ngồi trong thuyền, đứng một chỗ) `quét nhà` `rửa bát` (bồn, đĩa) `ăn` (ghế, bát cơm, đũa) `ngủ` (nệm, gối, chăn) `đọc sách` `chơi đàn` (ghi ta) `thả diều`. Gọi `na.lam(2, 'vẽ', den=6)`, từ 3 giây trở lên cho kịp thấy, người có hai tay hai chân; chừa quanh người 1,5 m trống. Không kèm tiếng, tự thêm `p.am`, `p.nen`.
   Máy: đặt phía trước bên trái người, `lech=(1.8, -3, 1.1)`; `câu cá` lấy ngang hông `lech=(3.4, -2.4, 1.1), nhin=(0, -.8, .8)`; `ngủ` nhìn từ trên xuống `lech=(2, -.4, 1.8), nhin=(0, .3, .2)`; `thả diều` lùi xa, diều bay cao phía trước bên trái `lech=(2.8, -4.8, .9), nhin=(.6, 0, 1.8), tieu_cu=24`.
   Thú bốn chân: `giơ chân trước` `cọ đầu` `dụi`, và `ngủ` `ăn` theo kiểu của nó. Muốn cọ vào ai thì cho con thú đứng sát người đó, quay mặt tới.
+- **Cử chỉ bàn tay**: `ok` `ngón cái lên` `ngón cái xuống` `chữ V` `trái tim hai tay` `tim ngón tay` `chỉ trỏ` `đếm 1` ... `đếm 5` `đếm 1 tới 5` `nắm đấm` `vẫy ngón` `suỵt` `gọi điện` `chắp tay` `khoanh tay`. Ví dụ `na.lam(2, 'ok', den=5)`; mặc định tay phải, thêm `guong=True` là tay trái. Muốn khán giả thấy rõ thì cho máy quay gần, từ ngực lên.
+  Thú, robot, đồ vật bốn ngón làm được hết (đếm 5 dùng hai tay). Chim không có ngón cái: không làm được ok, ngón cái, tim, gọi điện. Con bốn chân, cá, rắn không làm được. Gọi nhầm thì app báo rõ.
 - **Động tác bất kỳ**: viết dáng ở từng nhịp, app tự nối êm, tự giữ chân:
 ```python
 na.lam(2, [(0, dict(tay_P='giơ cao', hong=(.1, 0, 0))), (1, dict(tay_P='hông', tay_T='giơ cao', hong=(-.1, 0, 0))), (2, dict(tay='trước thấp'))], bpm=110, den=5)
 ```
-  Từ dùng cho tay: `buông` `giơ cao` `dang ngang` `ra trước` `trước thấp` `trước cao` `thu` `hông` `gối` `miệng` `má` `đầu`, thêm `nắm` `xoè` `chỉ` `cầm`. `than='cúi 15'`, `dau='nghiêng trái 10'`, `dang='ngồi xổm'`, `chan_P='co gối'`.
+  Từ dùng cho tay: `buông` `giơ cao` `dang ngang` `ra trước` `trước thấp` `trước cao` `thu` `hông` `gối` `miệng` `má` `đầu`, thêm `nắm` `xoè` `chỉ` `cầm` `ok` `ngón cái` `chữ v` `tim ngón tay` `một ngón` `ba ngón` `bốn ngón` `năm ngón` `gọi điện`; giơ cạnh mặt là `khoe`; bàn tay hướng đâu: `lòng trước`, `ngón tay lên`. Ví dụ `tay_P='khoe, lên 0.15, chữ v'`. Danh sách nhịp có `den` thì lặp lại tới giây đó. `than='cúi 15'`, `dau='nghiêng trái 10'`, `dang='ngồi xổm'`, `chan_P='co gối'`.
 
 ## 4. Mặt, lời, cảm xúc
 - `nv.cam_xuc(t, tên)`: `thuong vui cuoi cuoi_tit nham_hiem tu_tin gian buon khoc ngac_nhien so ngu met nghi_ngo suy_nghi ghet ngai yeu treu phung_phiu quyet_tam`. Trộn được: `nv.cam_xuc(2, {'vui': .6, 'ngac_nhien': .5})`.
