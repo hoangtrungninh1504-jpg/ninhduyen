@@ -47,6 +47,9 @@ out vec2 vU;
 #ifdef LONG
 out vec2 vH; out vec3 vT3;
 #endif
+#ifdef BIEN
+uniform float uGiay; out vec2 vS;      // (độ sâu lúc nước lặng, nước đang dâng bao nhiêu), mét
+#endif
 void main(){
   vec3 p=aP, n=aN.xyz;
 #ifdef BD
@@ -79,6 +82,10 @@ void main(){
 #endif
 #endif
   vW=vec3(dot(a,vec4(p,1.)),dot(b,vec4(p,1.)),dot(c,vec4(p,1.)));
+#ifdef BIEN
+  { float s=aC.a*5.-1.,t=uGiay,g=smoothstep(1.6,.2,s); vec2 q=vW.xy;      // ngoài khơi nhấp nhô, sát bờ cả mép nước cùng dâng lên rồi rút xuống
+    float d=mix(.07*sin(q.x*.23+q.y*.09+t*1.1)+.05*sin(q.y*.27-q.x*.12+t*.8),.055*sin(t*1.25+.5*sin(q.y*.13)+.4*sin(q.x*.11)),g); vW.z+=d; vS=vec2(s,d); }
+#endif
   vN=cross(c1,c2)*n.x+cross(c2,c0)*n.y+cross(c0,c1)*n.z; vN/=max(length(vN),1e-20); vM=aM;
 #ifdef UV
   vU=aU;
@@ -235,6 +242,9 @@ in vec2 vH; in vec3 vT3; uniform sampler3D uLong;
 #ifdef ANH
 uniform sampler2D uAnh;
 #endif
+#ifdef BIEN
+in vec2 vS;
+#endif
 `;
   let than = '', ket = 'ra=chieu(m,N,V);';
   if (loai === 'anh') than = 'vec4 t=texture(uAnh,vU); if(t.a<.5||(!gl_FrontFacing&&(int(texelFetch(uVL,ivec2(1,int(vM)),0).w)&32)!=0)) discard; m.mau=t.rgb*texelFetch(uVL,ivec2(0,int(vM)),0).rgb*(vT.w<0.?vec3(1.):vT.rgb); m.sang*=t.rgb;';
@@ -243,6 +253,19 @@ uniform sampler2D uAnh;
       float xa=1./(1.+length(vW-uMat)*.03); N=normalize(N+vec3(g*.045*xa,0.));
       float k=sin(p.x*1.3+sin(p.y*.9+t*.8)*1.4+t*.6)*sin(p.y*1.1+sin(p.x*.7-t*.5)*1.6-t*.4);
       m.mau=mix(m.mau,min(m.mau*1.25+.05,vec3(1.)),smoothstep(.72,.76,k)*.4*xa); m.mau*=.86; }`;
+  // biển: gợn, vân nắng ở chỗ nông, bọt mép nước dâng rút, vài lượn bọt chạy vào bờ, đốm nắng lấp lánh
+  else if (loai === 'bien') than = `{ vec2 p=vW.xy; float t=uGiay,d=vS.x+vS.y,xa=length(vW-uMat),g1=1./(1.+xa*.03); m.che=1.; m.phu=0.; m.px*=.55; m.mau*=.80;
+      vec2 g=vec2(cos(p.x*1.9+p.y*.8+t*1.6)*.5+cos(p.x*4.3-p.y*2.9+t*2.4)*.3,cos(p.y*2.2-p.x*.6+t*1.3)*.5+cos(p.y*4.9+p.x*2.-t*2.)*.3); N=normalize(vec3(g*.05*g1,1.));
+      float n1=vanTT(p*.42+vec2(t*.05,0.)),n2=vanTT(p*1.7-vec2(0.,t*.12));
+      float v=abs(sin(p.x*1.5+sin(p.y*1.2+t*.9)*1.3+t*.5)+sin(p.y*1.7+sin(p.x*1.1-t*.7)*1.3-t*.4));      // lưới nắng dưới đáy
+      m.mau=mix(m.mau,min(m.mau*1.18+.05,vec3(1.)),smoothstep(.34,.14,v)*.55*smoothstep(1.6,.25,d)*smoothstep(.04,.2,d)*smoothstep(70.,20.,xa));
+      float k=sin(p.x*.55+sin(p.y*.4+t*.5)*1.4+t*.4)*sin(p.y*.5+sin(p.x*.3-t*.3)*1.6-t*.3); m.mau=mix(m.mau,min(m.mau*1.16+.03,vec3(1.)),smoothstep(.66,.72,k)*.45*smoothstep(.6,1.6,d)*smoothstep(260.,60.,xa));
+      float e=max(fwidth(d),.004),lo2=smoothstep(.50,.62,n2*.6+vanTT(p*4.1)*.4),b=smoothstep(e,-e,d-(.012+.045*n1)); b=max(b*(1.-lo2*smoothstep(.008,.03,d)),.38*smoothstep(e,-e,d-(.045+.07*n1))*(1.-.6*lo2));      // mép bọt có lỗ thủng, ngoài rìa còn màng bọt mỏng
+      float q=d*2.7+t*.17+n1*.8,c=fract(q),eq=max(fwidth(q),.01),o=smoothstep(.72,.93,c)*smoothstep(1.,1.-max(eq,.03),c)*smoothstep(.95,.45,d)*smoothstep(.03,.12,d)*smoothstep(.34,.42,vanTT(p*.55+floor(q)*7.)); o*=1.-.75*lo2;
+      float bo=clamp(max(b,o*.9)*smoothstep(.9,.2,eq),0.,1.); m.mau=mix(m.mau,vec3(.93,.98,1.),bo); m.nham=mix(m.nham,.8,bo); N=normalize(mix(N,vec3(0.,0.,1.),bo));
+      float lo=max(0.,floor(log2(xa/9.))),cs=.5*exp2(lo); vec2 u=p/cs,ci=floor(u),f=fract(u)-.5; float h=bamTT(ci+lo*17.),ph=t*(.7+h)+h*20.,h2=bamTT(ci+floor(ph)*3.1);      // mỗi ô một đốm, ô to dần theo quãng xa để không rung hình
+      vec2 lt=(vec2(bamTT(ci+5.3+floor(ph)),bamTT(ci+9.7-floor(ph)))-.5)*.5; f-=lt; float r=abs(f.x*f.y)*190.+dot(f,f)*30.,nang=pow(max(dot(normalize(vec3(reflect(-V,vec3(0.,0.,1.)).xy*1.6,1.)),normalize(vec3(uNang.xy*1.6,1.))),0.),3.);
+      m.sang+=vec3(1.,.97,.86)*smoothstep(1.,.25,r)*sin(3.1416*fract(ph))*step(.80-.26*nang,h2)*(.9+1.6*nang)*(1.-bo)*smoothstep(.15,.5,d)*min(1.,uNangMau.g)*smoothstep(900.,250.,xa); }`;
   // trong suốt: phía sau nhân màu nhuộm (gần đúng bằng alpha), cộng phản chiếu Fresnel
   else if (loai === 'kinh') ket = `float nv=max(dot(N,V),1e-3),f=min(1.,.08+.96*pow(1.-nv,5.)),nl=max(dot(N,uNang),0.); vec3 H=normalize(uNang+V);
       vec3 s=f*troi(reflect(-V,N).z,.1)+(.04+.96*pow(1.-max(dot(V,H),0.),5.))*ggx(max(dot(N,H),0.),nl,nv,.03)*uNangMau*nl;
@@ -531,7 +554,7 @@ async function nap(url = '/', header = {}, co = null) {
   await napAnh(s, VL, goc, header); khungDem(s);
 
   // bộ tô
-  for (const o of kq) { const bd = [...(o.bd.length ? ['BD'] : []), ...(o.gio ? ['GIO'] : []), ...(o.bXuong ? ['XUONG'] : [])]; for (const d of o.doan) { const anh = d.loai === 'anh' && o.m.dinh.uv != null; if (d.loai === 'anh' && !anh) d.loai = 'nen'; d.anh = anh ? VL[d.vl].anh : null; d.ct = layCT(s, d.loai, [...bd, ...(anh ? ['UV', 'ANH'] : [])]); }
+  for (const o of kq) { const bd = [...(o.bd.length ? ['BD'] : []), ...(o.gio ? ['GIO'] : []), ...(o.bXuong ? ['XUONG'] : [])]; for (const d of o.doan) { const anh = d.loai === 'anh' && o.m.dinh.uv != null; if (d.loai === 'anh' && !anh) d.loai = 'nen'; d.anh = anh ? VL[d.vl].anh : null; d.ct = layCT(s, d.loai, [...bd, ...(anh ? ['UV', 'ANH'] : []), ...(d.loai === 'bien' ? ['BIEN'] : [])]); }
     o.ctBong = layCT(s, 'bong', bd.filter(k => k !== 'GIO')); if (o.vaoLong) o.ctLong = layCT(s, 'long', ['LONG', ...bd]); }
   const z = m => m.replace('UZ', '0.'); s.ctTroi = dungCT(VS_PHU.replace('UZ', '1.'), FS_TROI); s.ctAO = dungCT(z(VS_PHU), FS_AO); s.ctMo = dungCT(z(VS_PHU), FS_AO_MO); s.ctGhep = dungCT(z(VS_PHU), FS_GHEP);
   for (const c of [...s.ct.values(), s.ctTroi, s.ctAO, s.ctMo, s.ctGhep]) kiemCT(c);
@@ -543,7 +566,7 @@ async function nap(url = '/', header = {}, co = null) {
   return thong_tin();
 }
 function layCT(s, loai, defs) {
-  if (!['nen', 'bong', 'long', 'anh', 'mat', 'nuoc', 'kinh'].includes(loai)) loai = 'nen';
+  if (!['nen', 'bong', 'long', 'anh', 'mat', 'nuoc', 'kinh', 'bien'].includes(loai)) loai = 'nen';
   const kh = loai + defs; let c = s.ct.get(kh); if (!c) s.ct.set(kh, c = loai === 'bong' ? dungCT(VS_BONG, FS_BONG, defs) : dungCT(VS_MAU, maFS(loai), defs)); return c;
 }
 /** Màu nền quanh đường máy đi, để hắt sáng từ dưới lên: các mặt của vật tĩnh chiếu xuống mặt bằng, theo diện tích,

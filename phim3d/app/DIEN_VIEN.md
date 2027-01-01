@@ -32,6 +32,9 @@ meo = p.dien_vien('Mèo Vàng', s=203, ngang=-.6, quay=180)
 ## 3. Động tác
 - `nv.lam(t, 'vẫy', den=3)`. Bỏ `den` thì làm một lượt. Trả về giây xong.
 - Có sẵn: đứng thở, nhảy lên, nhảy xa, ngồi, đứng dậy, cúi, nhặt, ném, bắt, đẩy, kéo, leo, ngã, lăn, nhào lộn, lộn trên không, đánh võ vui, đá bóng, vẫy, chỉ, vỗ tay, gật, lắc, khoanh tay, nấu ăn, nếm thử, gõ máy, uống nước, bơi, bò, reo mừng, nhún vai, suy nghĩ, chào khán giả. Bốn chân: `4 ngồi` `4 nằm` `4 lắc mình` `4 vồ`. Chim: `chim đậu` `chim lượn`.
+- **Việc đời thường, đồ đi kèm tự hiện rồi tự cất** (đừng thêm đồ): `vẽ` (giá tranh, tranh hiện dần) `viết` (bàn, vở) `câu cá` (cần, phao, cuối cú giật được cá) `chụp ảnh` `đạp xe tại chỗ` `chèo thuyền` (ngồi trong thuyền, đứng một chỗ) `quét nhà` `rửa bát` (bồn, đĩa) `ăn` (ghế, bát cơm, đũa) `ngủ` (nệm, gối, chăn) `đọc sách` `chơi đàn` (ghi ta) `thả diều`. Gọi `na.lam(2, 'vẽ', den=6)`, từ 3 giây trở lên cho kịp thấy, người có hai tay hai chân; chừa quanh người 1,5 m trống. Không kèm tiếng, tự thêm `p.am`, `p.nen`.
+  Máy: đặt phía trước bên trái người, `lech=(1.8, -3, 1.1)`; `câu cá` lấy ngang hông `lech=(3.4, -2.4, 1.1), nhin=(0, -.8, .8)`; `ngủ` nhìn từ trên xuống `lech=(2, -.4, 1.8), nhin=(0, .3, .2)`; `thả diều` lùi xa, diều bay cao phía trước bên trái `lech=(2.8, -4.8, .9), nhin=(.6, 0, 1.8), tieu_cu=24`.
+  Thú bốn chân: `giơ chân trước` `cọ đầu` `dụi`, và `ngủ` `ăn` theo kiểu của nó. Muốn cọ vào ai thì cho con thú đứng sát người đó, quay mặt tới.
 - **Cử chỉ bàn tay**: `ok` `ngón cái lên` `ngón cái xuống` `chữ V` `trái tim hai tay` `tim ngón tay` `chỉ trỏ` `đếm 1` ... `đếm 5` `đếm 1 tới 5` `nắm đấm` `vẫy ngón` `suỵt` `gọi điện` `chắp tay` `khoanh tay`. Ví dụ `na.lam(2, 'ok', den=5)`; mặc định tay phải, thêm `guong=True` là tay trái. Muốn khán giả thấy rõ thì cho máy quay gần, từ ngực lên.
   Thú, robot, đồ vật bốn ngón làm được hết (đếm 5 dùng hai tay). Chim không có ngón cái: không làm được ok, ngón cái, tim, gọi điện. Con bốn chân, cá, rắn không làm được. Gọi nhầm thì app báo rõ.
 - **Động tác bất kỳ**: viết dáng ở từng nhịp, app tự nối êm, tự giữ chân:
@@ -75,3 +78,16 @@ bo.xuong_xe(10.2)                                            # nhảy xuống c�
 
 ## 7. Máy quay
 Người nhỏ hơn xe ba lần nên máy phải gần hơn: `p.may_theo(na, lech=(1.8, -3, 1.1), nhin=(0, 0, .8))`, `p.may_dung(p.ven_duong(206, 1.5, 1.2), na, 38)`. Mọi `p.quay('day_vao', na, ...)` tự tính theo cỡ người. Có xe và người chung hình thì đặt người gần máy.
+
+## 7. Chơi ở bãi biển
+Bãi cát thoáng, có dù, khăn, lâu đài cát, xô, bóng, phao bày sẵn. Chân tự đứng trên cát, xuống nước thì tự có vòng nước, giọt bắn; sóng, bọt tự chạy.
+
+| Nơi | `s` | Cát khô | Nước nông, tới mắt cá rồi tới gối | Đừng đi quá |
+|---|---|---|---|---|
+| `mau_dao_dua` | 185 đến 215 | `ngang` -18 đến -42 | -47 đến -56 | -60 |
+| `mau_pho_bien` | 175 đến 225 | `ngang` -285 đến -308 | -316 đến -323 | -326 |
+
+- `quay=-90` là nhìn ra biển, `quay=90` là nhìn vào bờ. Lâu đài cát (chiếm chừng 1 m, đừng đặt người trùng chỗ) của `mau_dao_dua` ở `s=204, ngang=-39`; của `mau_pho_bien` ở `s=183, ngang=-307`.
+- Biển làm nền, thấy mặt người đang nhìn vào bờ: `p.may_dung(p.ven_duong(208, -41, -1.2), p.ven_duong(204.5, -51, -2.6), 32)`. Nhìn vào bờ, thấy bãi và hàng dừa: `p.may_dung(p.ven_duong(207, -52, -1.6), p.ven_duong(204.5, -44, -2.3), 30)`. Mặt nước `mau_dao_dua` thấp hơn đường khoảng 3,8 m nên `cao` của máy là số âm; ở `mau_pho_bien` thấp hơn khoảng 3,6 m.
+- `chèo thuyền` ở chỗ nước nông thì thuyền nổi trên sóng; `câu cá` đứng chỗ nước nông, `quay=-90`, thì phao nổi ngoài khơi. `thả diều`, `vẽ`, `chụp ảnh` đứng trên cát khô.
+- Từ đường xuống bãi xa, đừng bắt đi bộ cả quãng: đặt người ở bãi từ đầu cảnh. Xe không xuống bãi được.

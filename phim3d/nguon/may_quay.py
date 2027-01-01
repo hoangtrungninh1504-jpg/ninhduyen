@@ -238,9 +238,9 @@ def huong_gia(nv, t, tu=0., den=None, lung=False):
 class Can:
     """Nhà, cây, đất... để dò tia. Mỗi lưới dựng một cây BVH khi cần; mỗi bản sao chỉ đổi hệ toạ độ."""
     def __init__(s, p):
-        bpy.context.view_layer.update(); s.dg = bpy.context.evaluated_depsgraph_get(); nv = set(p.cot.all_objects); s.o = []; T, R = [], []; kho = {}
+        bpy.context.view_layer.update(); s.dg = bpy.context.evaluated_depsgraph_get(); nv = set(p.cot.all_objects); w = bpy.context.scene.world; s.bien = w.get('NTV_BIEN') if w else None; s.dh = None; s.o = []; T, R = [], []; kho = {}
         for o in bpy.context.scene.objects:
-            if o.type != 'MESH' or o in nv or o.hide_render or not len(o.data.polygons) or not o.visible_shadow and o.name.startswith('May'): continue
+            if o.type != 'MESH' or o in nv or o.hide_render or not len(o.data.polygons) or not o.visible_shadow and o.name.startswith(('May', 'TT_Bien')): continue      # mặt biển không đỡ chân: lội trên đáy cát
             k = o.data.as_pointer()
             if k not in kho: b = np.array(o.bound_box); kho[k] = b.min(0)/2+b.max(0)/2, np.linalg.norm(b.max(0)-b.min(0))/2
             c, r = kho[k]; M = np.array(o.matrix_world); r = r*np.linalg.norm(M[:3, :3], axis=0).max()
@@ -276,9 +276,14 @@ class Can:
             if k[0] is not None: g = min(g, (M @ k[0]-A).length)
         return g
 
+    def cao_may(s, x, y, z): g = s.cao_dat(x, y, z); return g if s.bien is None else max(g, s.bien+.25)      # máy quay không chìm dưới biển
+
     def cao_dat(s, x, y, z):
         """Độ cao mặt đất ở (x, y), dò từ độ cao z xuống."""
         g = -1e9
+        if s.bien is not None and 'DiaHinh' in bpy.data.objects:      # cảnh có biển: ra khỏi đường thì theo đất rừng, xuống tận đáy cát
+            if s.dh is None: s.dh = BVHTree.FromObject(bpy.data.objects['DiaHinh'], s.dg)
+            k = s.dh.ray_cast((x, y, z), (0, 0, -1)); g = k[0].z if k[0] is not None else g
         for i in s.dat:
             if (s.T[i, 0]-x)**2+(s.T[i, 1]-y)**2 > s.R[i]**2: continue
             c, n, M = s._cua(i); a = n @ Vector((x, y, z)); h = (n.to_3x3() @ Vector((0, 0, -1))).normalized(); k = c.ray_cast(a, h)
@@ -520,7 +525,7 @@ class Cu:
         C += N[:, [2, 0, 1]]*.018
         # đất
         if s.can:
-            i = np.unique(np.r_[np.arange(0, n, 6), n-1]); g = np.array([s.can.cao_dat(*C[j, :2], max(s.P0[j, 2]+5, C[j, 2]+.5)) for j in i]); g = np.interp(np.arange(n), i, np.where(g < -1e8, C[i, 2]-9, g)); d = g+.34-C[:, 2]; C[:, 2] += _mem(np.maximum(d, 0), 2)+np.where(d > 0, .0, 0)
+            i = np.unique(np.r_[np.arange(0, n, 6), n-1]); g = np.array([s.can.cao_may(*C[j, :2], max(s.P0[j, 2]+5, C[j, 2]+.5)) for j in i]); g = np.interp(np.arange(n), i, np.where(g < -1e8, C[i, 2]-9, g)); d = g+.34-C[:, 2]; C[:, 2] += _mem(np.maximum(d, 0), 2)+np.where(d > 0, .0, 0)
             C[:, 2] = np.maximum(C[:, 2], g+.28)
         # bố cục
         f = A-C; f /= np.linalg.norm(f, axis=1, keepdims=True); R, U = truc(f); th, tv = tan_khung(r['lens']); lx = ly = np.zeros(n)
