@@ -161,6 +161,19 @@ print(json.dumps([' '.join(w for w, _ in c._tron_viet(a, b.split())) for a, b in
   assert.deepEqual(JSON.parse(r.stdout || 'null'), ['Chào anh, hôm nay trời đẹp quá! Mình cùng ra bờ sông chơi.', 'Quảng trường Thánh Peter năm 2024.', 'Đi thôi các bạn', 'Đi thôi.', '', 'Đuổi kịp thì tôi trả, bác Hổ ơi!'], r.stderr);
 });
 
+test('phim không lời: tiếng kêu bị đoán thành chữ thì bỏ, khúc không phải tiếng người thì khỏi nghe; lời thật giữ nguyên', can, () => {
+  const ma = `import sys, json, types, numpy as np; sys.path.insert(0, ${JSON.stringify(path.dirname(T))}); import cover_ai as c
+print(json.dumps([c._gon_chu(x) for x in ('*Dogogogogogogogo', 'Mmmmmmmmmm', 'Ha ha ha ha ha!', 'hihihihihi vui quá', 'Nooooo!', 'Đi nào *nhạc* thôi')]))
+so = types.ModuleType('sherpa_onnx'); sys.modules['sherpa_onnx'] = so; W = types.SimpleNamespace
+so.VadModelConfig = lambda: W(silero_vad=W()); so.OfflineRecognizer = W(from_whisper=lambda *a, **k: W(create_stream=lambda: W(set_option=lambda *a: 0, accept_waveform=lambda *a: 0, result=W(text='Whoa there', lang='en', segment_texts=[], segment_timestamps=[], segment_durations=[])), decode_stream=lambda s: 0))
+t = np.arange(16000*6)/16000; x = (.2*np.sin(2*np.pi*200*t)*((t % 2) < 1)).astype(np.float32); c.ghi_wav(sys.argv[1]+'/k.wav', x, 16000); c._do_giong = lambda so, cf, x: [(i*32000, x[i*32000:i*32000+16000]) for i in range(3)]
+for d in ([.9, .9, .9], [.004, .9, .02], [.2, .41, .1], None):
+    c._nghe_ra_nguoi = lambda goc, d=d: d and (lambda x, q=iter(d): (next(q), 0.)); c.nghe(sys.argv[1], sys.argv[1]+'/k.wav', sys.argv[1]+'/k.json'); print('@', len(json.load(open(sys.argv[1]+'/k.json'))['cau']))
+print(json.dumps([c._la_loi([(.9, 0, 3), (.15, .3, 7.5), (.04, 0, .6), (.1, .6, 4)]), c._thua_chu('Oh, oh, oh, oh,', 8.7), c._thua_chu('She passed.', 4.1), c._thua_chu('Đi thôi nào các bạn ơi!', 2.2), c._thua_chu('谢谢', 2.1)]))`;
+  const r = spawnSync(PY, ['-c', ma, GOC], { encoding: 'utf8', env: { ...process.env, PYTHONUTF8: '1' } }), d = (r.stdout ?? '').split('\n');
+  assert.deepEqual(JSON.parse(d[0] || 'null'), ['', '', 'Ha ha ha ha ha!', 'vui quá', 'Nooooo!', 'Đi nào thôi'], r.stderr); assert.deepEqual(d.filter((s) => s.startsWith('@ ')), ['@ 3', '@ 1', '@ 0', '@ 3'], r.stderr); assert.deepEqual(JSON.parse(d.filter(Boolean).at(-1)), [[true, false, true, true], true, true, false, true]);
+});
+
 test('Claude sửa lời theo phụ đề: chỉ nhận câu có thật, bỏ câu viết dài thêm', () => {
   const loi = [{ tu: 0, den: 1, chu: 'Bác Quýt ơi' }, { tu: 1, den: 2, chu: 'Đi thôi' }], pt = V.docPhanTich({ tom_tat: 'Hổ đuổi theo sói qua phố.', cu: SL.cu.map((c) => ({ so: c.so, co: 'can', vai: [] })), sua_loi: [{ so: 1, chu: 'Bác Buýt ơi' }, { so: 2, chu: 'Một câu rất dài do Claude tự nghĩ ra thêm cho hay hơn' }, { so: 9, chu: 'x' }, null], vai: [{ ma: 'a', ten: 'Hổ' }, { ma: 'b', ten: 'Gió' }] }, { sl: SL, loi, kho: { nhan_vat: [{ ma: 'ho' }], boi_canh: [{ ma: 'rung' }] } });
   assert.deepEqual(pt.sua_loi, [{ i: 0, chu: 'Bác Buýt ơi' }]);
@@ -200,7 +213,7 @@ test('video của người khác: hỏi trước rồi mới mổ, lời chép b
 test('video của mình: giữ nguyên lời, dùng tiếng gốc; đổi thành của người khác giữa chừng thì không lọt lời gốc', can, async () => {
   const { ma } = (await nap(VIDEO())).j; let x = await lenh(ma, 'cua-toi', { cua_toi: true }); await lenh(ma, 'loi', { loi: LOI.map((l, i) => ({ ...l, nguoi: `n${i + 1}` })) }); const chon = { chon: ['kich_ban'], vai: { n1: 'te', n2: 'gio' }, tieng_goc: true, nhac_goc: true };
   x = await lenh(ma, 'viet', chon); assert.deepEqual(x.kich_ban_ct.cu.flatMap((c) => c.loi).map((l) => [l.chu, l.ai]), [[LOI[0].chu, 'te'], [LOI[1].chu, 'gio']]); assert.deepEqual([x.co_giong, x.lua_chon.tieng_goc, x.lua_chon.nhac_goc], [true, true, false], 'chưa tách được nhạc thì không hứa dùng nhạc');
-  await lenh(ma, 'loi', { loi: [{ ...LOI[1], nguoi: 'n2' }] }); x = await lenh(ma, 'viet', chon); assert.deepEqual(x.kich_ban_ct.cu.flatMap((c) => c.loi).map((l) => l.ai), ['gio'], 'bớt câu thì vai không bị lệch'); const b = GUI(x); b.tieu_de = 'Tên mới'; await lenh(ma, 'kich-ban', b); const r = await goi(`/api/cover/${ma}/ve`, {}); assert.equal(r.ma, 201, JSON.stringify(r.j)); const v = srv.hang.lay(r.j.id); assert.deepEqual([v.loi_thoai[0].tep, v.tieu_de], ['giong_1.wav', 'Tên mới']); assert.ok(existsSync(srv.hang.d(v.id, 'giong_1.wav')));
+  await lenh(ma, 'loi', { loi: [{ ...LOI[1], nguoi: 'n2' }] }); x = await lenh(ma, 'viet', chon); assert.deepEqual(x.kich_ban_ct.cu.flatMap((c) => c.loi).map((l) => l.ai), ['gio'], 'bớt câu thì vai không bị lệch'); const b = GUI(x); b.tieu_de = 'Tên mới'; await lenh(ma, 'kich-ban', b); let tha; const dt = srv.cover.xep(ma, 'dong_tac', () => new Promise((q) => { tha = q; })), hen = goi(`/api/cover/${ma}/ve`, {}); await new Promise((q) => setTimeout(q, 150)); assert.ok(srv.cover.dangCo(ma, 've'), 'đang bắt động tác thì bấm Vẽ vẫn nhận, chờ tới lượt'); assert.ok((await xem(ma)).dong_tac_dang); tha(); await dt; const r = await hen; assert.equal(r.ma, 201, JSON.stringify(r.j)); const v = srv.hang.lay(r.j.id); assert.deepEqual([v.loi_thoai[0].tep, v.tieu_de], ['giong_1.wav', 'Tên mới']); assert.ok(existsSync(srv.hang.d(v.id, 'giong_1.wav')));
   { // Trong lời có gọi tên người thật: dùng giọng máy thì gọi theo tên nhân vật mới, dùng giọng gốc thì giữ cho khớp tiếng.
     await lenh(ma, 'loi', { loi: [{ ...LOI[0], chu: 'Raja, trả bánh cho ta!', nguoi: 'n1' }, { ...LOI[1], nguoi: 'n2' }] }); const pt = JSON.parse(readFileSync(kho(ma, 'phan_tich.json'), 'utf8')); writeFileSync(kho(ma, 'phan_tich.json'), JSON.stringify({ ...pt, ten_goi: [{ vai: 'n2', goi: 'Raja' }] })); const cau = async (g) => { const y = await lenh(ma, 'viet', { ...chon, tieng_goc: g }); return y.kich_ban_ct.cu.flatMap((c) => c.loi)[0].chu; };
     assert.equal(await cau(false), `${K.tenCua('gio')}, trả bánh cho ta!`); assert.equal(await cau(true), 'Raja, trả bánh cho ta!'); }
@@ -368,6 +381,16 @@ test('tông màu: nhạt mà sáng thì không thành buồn', () => { assert.eq
 
 test('phim nói tiếng nào thì chữ lớn trên hình viết tiếng đó', () => {
   const p = V.nhacViet({ sl: SL, loi: [], pt: { tom_tat: 'x', cu: SL.cu.map(() => ({ co: 'can', may: 'x', huong: 'khong', vai: [], noi: 'b1', ke: '' })) }, cd: new Set(['cach_edit']), cua: 'khac', vaiNv: {}, noiBc: { b1: 'pho' }, kho: { nhan_vat: [], boi_canh: [] }, tieng: 'en', yeu_cau: '', dai: 10, them: 0, tenNv: { ho: 'Hổ' } }); assert.match(p, /Chữ lớn trên hình \(chu\) cũng viết bằng Tiếng Anh/);
+});
+
+test('mẫu chỉ kêu vài tiếng thì phim theo thứ tiếng của chữ trên hình', () => {
+  const c = (...a) => a.map((chu) => ({ chu })); assert.equal(V.tiengPhim('en', c('Wow!', 'No.', 'wow', 'NO'), 'vi'), 'vi'); assert.equal(V.tiengPhim('en', c('Wow!'), ''), 'en'); assert.equal(V.tiengPhim(null, [], 'ja'), 'ja'); assert.equal(V.tiengPhim(undefined, [], ''), null);
+  assert.equal(V.tiengPhim('en', c('I told you not to open that door'), 'vi'), 'en', 'nói thành câu thì theo lời');
+});
+
+test('mẫu hơi nhìn xuống: không thành nhìn thẳng đỉnh đầu, độ cúi theo mẫu', () => {
+  const mau = [{ goc: 1, xuong: 20 }, { goc: 2, xuong: 70 }, { goc: 3 }], cu = [1, 2, 3].map((goc) => ({ goc, kieu: 'tren_cao', nv: goc === 1 ? ['a', 'b'] : ['a'] })); assert.deepEqual(V.botTrenCao(cu, mau).map((c) => c.kieu), ['hai_nguoi', 'tren_cao', 'ngang_mat']);
+  const sl = { ...SL, cu: SL.cu.map((c, i) => ({ ...c, goc: i + 1, co: 'toan', than: .5, ...(i === 0 ? { xuong: 20 } : {}) })) }, k = V.loiKe({ bd: V.docBanDung({ tom_tat: 'x', cu: cuBd(4).map((c) => ({ ...c, co: 'toan', kieu: 'ngang_mat' })) }, { sl, co: true, dai: 10, nv: ['ho'], bc: ['rung'] }), doan: [{ noi: 'rung', tu: 0, den: 10 }], tenNv: {}, sl, tenBc: (m) => m }); assert.equal((k.match(/cao=16/g) ?? []).length, 1); assert.ok(!/cao=-/.test(k));
 });
 
 test('hàng đợi: viết kịch bản không chặn việc khác; bấm Hủy lần app tự sửa thì app thôi hẳn', async () => {
