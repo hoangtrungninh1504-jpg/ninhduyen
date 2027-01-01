@@ -199,7 +199,7 @@ export function nhacSuaDanY(v, dy, { loi, cu } = {}) {
   const t = batDau(dy.chuong), tong = Math.round(dy.chuong.reduce((a, c) => a + c.dai, 0) * FPS) / FPS;
   return `Bạn là biên kịch kiêm đạo diễn phim hoạt hình. Một phim dài ${lauChu(tong)} gồm ${dy.chuong.length} chương đã làm xong. Người dùng muốn sửa. Hãy chỉ ra đúng những chương phải làm lại. Yêu cầu nói một chỗ cụ thể thì càng ít chương càng tốt, vì mỗi chương làm lại đều tốn thời gian. Góp ý chung cả phim (nhạt quá, chậm quá, chưa buồn cười) thì chọn mọi chương mắc lỗi đó và nói rõ từng chương phải dàn dựng lại ra sao. Không dùng công cụ nào, chỉ trả lời bằng một khối JSON.
 <sua_dan_y>
-${v.dai !== tong ? `Độ dài mới của cả phim: ${v.dai} giây, đang là ${tong} giây. Thêm chương, bỏ chương hoặc đổi "dai" của vài chương cho cộng lại đúng số đó.` : `Giữ nguyên độ dài cả phim ${tong} giây.`}
+${v.dai !== tong ? `Độ dài mới của cả phim: ${v.dai} giây, đang là ${tong} giây. Thêm chương, bỏ chương hoặc đổi "dai" của vài chương cho cộng lại đúng số đó.${v.dai < NGAN ? ` Phim ngắn như vậy thì chỉ giữ một chương dài ${v.dai} giây, bỏ các chương khác.` : ''}` : `Giữ nguyên độ dài cả phim ${tong} giây.`}
 </sua_dan_y>
 
 ${CACH(v)}
@@ -232,7 +232,7 @@ export function docSuaDanY(chu, v, dy) {
   for (const x of mang(j.them)) { const k = Number(x?.sau); if (!Number.isInteger(k) || k < 0 || k > n) throw new SaiDanY('"sau" của chương thêm phải là số chương đang có, hoặc 0.'); const c = { ...docChuong(x, v, Math.max(1, k)), ma: ++moi }; dong.add(c.ma); (them.get(k) ?? them.set(k, []).get(k)).push(c); }
   if (!sua.size && !them.size && !bo.size && !dong.size && ds.every((c, i) => c.nhac === dy.chuong[i].nhac)) throw new SaiDanY('Chưa có chương nào được sửa.');
   const kq = [...(them.get(0) ?? []), ...ds.flatMap((c, i) => [...(bo.has(i) ? [] : [c]), ...(them.get(i + 1) ?? [])])]; if (!kq.length) throw new SaiDanY('Phim phải còn ít nhất một chương.');
-  const cu = new Map(dy.chuong.map((c) => [c.ma, c.dai])), coDan = (duoc) => chiaDai(kq.map((c) => c.dai), v.dai, (i) => !duoc(kq[i].ma), (i) => Math.min(NGAN, cu.get(kq[i].ma) ?? NGAN)), dai = coDan((m) => dong.has(m)) ?? coDan((m) => dong.has(m) || sua.has(m)); if (!dai) throw new SaiDanY(`Các chương cộng lại chưa đúng ${v.dai} giây; mỗi chương chỉ dài ${NGAN} đến ${CANH_DAI} giây. Thêm, bỏ hoặc đổi "dai" của nhiều chương hơn.`);
+  const it = Math.min(NGAN, v.dai), cu = new Map(dy.chuong.map((c) => [c.ma, c.dai])), coDan = (duoc) => chiaDai(kq.map((c) => c.dai), v.dai, (i) => !duoc(kq[i].ma), (i) => Math.min(it, cu.get(kq[i].ma) ?? it)), dai = coDan((m) => dong.has(m)) ?? coDan((m) => dong.has(m) || sua.has(m)); if (!dai) throw new SaiDanY(`Các chương cộng lại chưa đúng ${v.dai} giây; mỗi chương chỉ dài ${it} đến ${CANH_DAI} giây. Thêm, bỏ hoặc đổi "dai" của nhiều chương hơn.`);
   kq.forEach((c, i) => { c.dai = dai[i]; const d = cu.get(c.ma); if (d !== undefined && d !== c.dai) sua.set(c.ma, { yeu_cau: 'Co giãn cảnh cho vừa độ dài mới, giữ nguyên nội dung.', ...sua.get(c.ma), dai_cu: d }); }); kq[0].vao = 'cat';
   const d = { ...dy, chuong: kq, den: v.dai, ma_cuoi: moi }; lapThieu(kq, v); return { dy: d, sua };
 }

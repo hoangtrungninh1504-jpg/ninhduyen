@@ -118,6 +118,12 @@ test('phim ngắn kéo dài quá một cảnh: cảnh cũ thành chương đầu
   assert.equal(d.den, 1500); assert.deepEqual(d.mach, ['mạch 1', 'mạch 2', 'mạch 3']); assert.equal(d.chuong.reduce((n, c) => n + c.dai, 0), 1500); assert.deepEqual(d.chuong.map((c) => c.ma), d.chuong.map((_, i) => i + 1)); await goi(`/api/viec/${id}/huy`, {}); await assert.rejects(toi(id, 'xong'));
 });
 
+test('phim dài cắt còn 4 giây: nhận một chương 4 giây, không bắt Claude trả lời ba lần rồi báo lỗi', async () => {
+  const P = await import('../phim_dai.mjs'), c = (ma) => ({ ma, ten: `C${ma}`, dai: 20, noi: 'rung', nhan_vat: [{ ten: 'ho' }], viec: 'x', ket: '', vao: 'cat', nhac: '', thoai: [], mon: [] }), dy = { mach: [], chuong: [c(1), c(2)], den: 40 }, v = { dai: 4, loi_thoai: [], chuyen_canh: 'tu_chon' };
+  const r = P.docSuaDanY(JSON.stringify({ sua: [{ so: 1, yeu_cau: 'rút còn 4 giây', dai: 4 }], bo: [2] }), v, dy); assert.deepEqual(r.dy.chuong.map((x) => x.dai), [4]); assert.equal(r.sua.get(1).dai_cu, 20);
+  assert.throws(() => P.docSuaDanY(JSON.stringify({ sua: [{ so: 1, yeu_cau: 'x', dai: 2 }, { so: 2, yeu_cau: 'x', dai: 2 }] }), v, dy), /mỗi chương chỉ dài 4 đến 30 giây/);
+});
+
 test('sửa bằng lời khi có chương ngắn 3 giây: chương giữ nguyên độ dài, dàn ý ghi lại điều đã sửa', () => {
   const c = (ma, dai) => ({ ma, ten: `C${ma}`, dai, noi: 'rung', nhan_vat: [{ ten: 'ho' }], viec: `Việc ${ma}`, ket: 'cũ', vao: 'cat', nhac: '', thoai: [], mon: [] }), dy = { mach: [], chuong: [c(1, 20), c(2, 20), c(3, 3)], den: 43 }, doc = (sua, dai = 43) => P.docSuaDanY(JSON.stringify({ sua }), { dai, loi_thoai: [], chuyen_canh: 'tu_chon' }, dy);
   const a = doc([{ so: 3, yeu_cau: 'gầm to hơn' }]); assert.deepEqual(a.dy.chuong.map((x) => x.dai), [20, 20, 3]); assert.deepEqual([...a.sua.keys()], [3]); assert.deepEqual(a.dy.chuong[2].lan_sua, ['gầm to hơn']);
