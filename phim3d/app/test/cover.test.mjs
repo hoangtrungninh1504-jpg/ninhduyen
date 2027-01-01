@@ -52,6 +52,11 @@ test('tải công cụ: đứt mạng thì nối tiếp đúng chỗ, sai mã b�
 const SL = { dai: 9.5, nhip: { nhip: 120, tin: .9 }, mau: { sang: .5, tuoi: .4, am: .3, mau: [] }, cu: [[0, 1.5], [1.5, 3.25], [3.25, 6], [6, 9.5]].map(([tu, den], i) => ({ so: i + 1, tu, den, vao: i ? 'cat' : 'dau', ten_may: 'đứng yên', may: { ngang: i === 1 ? .2 : 0, doc: 0, phong: 0, rung: 0 }, mau: { sang: .5, tuoi: .4, am: 0 } })) };
 const cuBd = (n) => Array.from({ length: n }, () => ({ co: 'can', kieu: 'day_vao', nv: ['ho'], noi: 'rung', ke: 'x' }));
 
+test('bộ dựng hình cài dở, Python chưa có numpy: nói rõ phải cài nốt ở đâu, không bảo thử lại mãi', { skip: process.platform === 'win32' }, async () => {
+  const d = path.join(GOC, 'py_do'); mkdirSync(d, { recursive: true }); const py = path.join(d, 'python'); writeFileSync(py, `#!/bin/sh\necho "ModuleNotFoundError: No module named 'numpy'" >&2; exit 1\n`, { mode: 0o755 }); const cu = process.env.NTV_PYTHON; process.env.NTV_PYTHON = py;
+  try { const c = Object.assign(Object.create(Cover.prototype), { goc: d }); await assert.rejects(c.py('cover_do.py', ['x']), (e) => /Cài phần còn thiếu/.test(c.noiLoi(e))); } finally { if (cu === undefined) delete process.env.NTV_PYTHON; else process.env.NTV_PYTHON = cu; }
+});
+
 test('chống chép lời: câu gần giống bị bắt, câu mới và câu cảm thán thì không', () => {
   const goc = [{ chu: 'Đứng lại, trả bánh cho ta!' }]; for (const s of ['Đứng lại! Trả bánh cho ta', 'đứng lại trả bánh cho tôi ngay', 'Này cậu kia, đứng lại, trả bánh cho ta! Không thì đừng có trách tớ nhé.']) assert.equal(V.cauChep([{ chu: s }], goc).length, 1, s);
   for (const s of ['Bánh của ta đâu mất rồi?', 'Ơ kìa!', 'Chờ tớ với nào bạn ơi']) assert.equal(V.cauChep([{ chu: s }], goc).length, 0, s); assert.ok(V.chepHinh('coca cola', ['COCA COLA']) && !V.chepHinh('BÙM!', ['COCA COLA'])); assert.ok(V.giongLoi('待って、私も行きます', '待って私も行きます') > .9);
