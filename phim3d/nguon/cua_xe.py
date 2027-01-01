@@ -119,7 +119,7 @@ def chi_tiet(s):
     for ten, (q, D) in di.items(): D.xong(f'{s.ten}_CUACT_{ten}', s.col, q[2], tuple(q[3]))
     bpy.context.view_layer.update(); T = np.array(s.than.matrix_world); I = np.linalg.inv(T)
     for x in [x for x in s.than.children if x.type == 'MESH' and '_CHU' in x.name]:      # chữ trên cánh
-        v = np.empty(len(x.data.vertices)*3, 'f4'); x.data.vertices.foreach_get('co', v); M = I@np.array(x.matrix_world); P = v.reshape(-1, 3)@M[:3, :3].T+M[:3, 3]+A(0, 0, s.tam); q = _trong(s, P)
+        v = np.empty(len(x.data.vertices)*3, 'f4'); x.data.vertices.foreach_get('co', v); M = I @ np.array(x.matrix_world); P = v.reshape(-1, 3)@M[:3, :3].T+M[:3, 3]+A(0, 0, s.tam); q = _trong(s, P)
         if q is not None: x.parent = q[2]; x.location = A(*x.location)+A(0, 0, s.tam)-q[3]
 
 
