@@ -105,7 +105,7 @@ class DuongXe:
                 (E if d == 'rotation_euler' else L)[:, j] = [eval(ma, {'__builtins__': {}}, {**ham, **{k: float(x[i]) for k, x in bien.items()}}) for i in range(n)]
             for i in range(n): s.B[i] = np.array(Matrix.Translation(L[i]) @ Matrix.Rotation(E[i, 2], 4, 'Z') @ Matrix.Rotation(E[i, 1], 4, 'Y') @ Matrix.Rotation(E[i, 0], 4, 'X') @ Matrix.Translation((0, 0, -tam)))
         else:
-            for i, t in enumerate(T): P, h, doc, _ = xe._vi_tri(t); s.M[i] = np.array(Matrix.Translation(P) @ Matrix.Rotation(h, 4, 'Z') @ Matrix.Rotation(doc, 4, 'X'))
+            for i, t in enumerate(T): P, h, doc, _ = xe._vi_tri(t); s.M[i] = np.array(Matrix.Translation(P+Vector((0, 0, xe._bay(t)))) @ Matrix.Rotation(h, 4, 'Z') @ Matrix.Rotation(doc, 4, 'X'))
         s.W = s.M @ s.B
 
 
@@ -126,7 +126,7 @@ class ChuyenXe:
     def __init__(s, nv, xe, cho, c, t0, t1): s.nv, s.xe, s.cho, s.c, s.t0, s.t1, s.t2, s.t3 = nv, xe, cho, c, t0, t1, VO_CUC, VO_CUC; s.san = t1 <= 0; s._ng = None; s._d = {}
 
     def __iter__(s): return iter((s.t0-(1 if s.san else 0), s.t3, True))      # nằm trong DienVien.cat: đồ cầm tay cất đi trong lúc ngồi xe
-    def khoa(s): x = s.xe; return s.t0, s.t1, s.t2, s.t3, tuple(x.moc_toc), tuple(x.moc_lan), str([(w['loai'], w['t']) for w in x.viec_hd]), len(x.vet), len(x.p._cham)
+    def khoa(s): x = s.xe; return s.t0, s.t1, s.t2, s.t3, tuple(x.moc_toc), tuple(x.moc_lan), str([(w['loai'], w['t']) for w in x.viec_hd]+[q[2].viec for (_, k), q in x.nut.items() if k == 'bay']), len(x.vet), len(x.p._cham)
 
     def ngoi(s):
         if s._ng is None: s._ng = giai_ngoi(s.nv, s.xe, s.cho, s.c)
@@ -322,6 +322,10 @@ def tron(s, T, K, M, tron_lop, nen, truot, can):
         if r.c.get('tran'):      # giơ tay, vẫy trong cabin thì không chọc thủng trần
             th = s._than_tt; cao = (r.c['tran']-N['z'])/(N['f']*s.co)-TT.day_hong(th)-(TT.cao_vai(th)-th.P['hong'][2])-1.1*th.dai_ban
             for b in 'TP': z = K['tay_'+b][:, 2]; K['tay_'+b] = np.stack([K['tay_'+b][:, 0], K['tay_'+b][:, 1], z-np.maximum(z-max(cao/th.dai_tay, -.2), 0)*wt], 1)
+        if r.cho == 'lai' and _kieu(r.xe) == 'xe_dap':      # chân đạp theo đùi đĩa
+            import xe_hai_banh as HB
+            a = HB.goc_dap(D.q); R_ = HB.BAN_DAP['dai']
+            for b, sg in (('T', 1), ('P', -1)): K['chan_'+b] = K['chan_'+b]+np.stack([0*a, sg*np.cos(a), -sg*np.sin(a)], 1)*R_/(N['f']*s.co*s.X.L)*wt[:, None]
         for k, ds in M.items():
             for a, _ in ds.values(): a *= 1-wt*(1-gi[k[-1]])
         for ten, V in N['dt'].dich.items(): P = np.stack([np.interp(x, N['dt'].b, V[:, j]) for j in range(3)], 1); g = np.clip(wt*1.6-.6, 0, 1)*(1-gi[ten[-1]]); dich.setdefault(ten, []).append((P, g))

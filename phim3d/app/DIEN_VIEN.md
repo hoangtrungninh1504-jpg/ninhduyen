@@ -64,7 +64,7 @@ xe.toc(xong, 0); xe.toc(xong+1.5, 9); xe.toc(9, 9); xe.toc(10, 0)      # xe đ�
 bo.xuong_xe(10.2)                                            # nhảy xuống cạnh cửa, trả về giây chạm đất, rồi di, lam như thường
 ```
 - Lên được mọi xe biết nói, kể cả xe mẫu và xe tự tạo. Xe bánh lớn của thú (Hổ, Sói, Tê, Sấu, thú tự tạo) chở được hai khách ngồi trên hai chắn bùn sau, mặt quay ra ngoài: `len_xe(1, ho, 'sau')` bên trái xe, `'sau_2'` bên phải; đặt máy cùng bên với khách mới thấy mặt. Người, thú hai chân, robot, đồ vật có hai tay hai chân đều ngồi được. Đặt người cách cửa 1 đến 3 m để khỏi đi lâu.
-- Bỏ trống chỗ thì lấy ghế lái trước. Chỗ: `lai` `ben` `sau` `sau_2`...: dom_dom lai, sau · lam_lam lai, sau đến sau_4 (ngồi quay ngang) · bac_buyt, cuu_hoa, ben_ut lai, ben, sau... · gio lai, ben, sau.
+- Bỏ trống chỗ thì lấy ghế lái trước. Chỗ: `lai` `ben` `sau` `sau_2`...: dom_dom lai, sau · lam_lam lai, sau đến sau_4 (ngồi quay ngang) · bac_buyt, cuu_hoa, ben_ut lai, ben, sau... · gio lai, ben, sau · xe_may, xe_dap, may_bay lai, sau (xe đạp: người lái tự đạp) · canh_sat lai, ben, sau, sau_2 · cuu_thuong lai, ben, sau · may_xuc lai · tau_hoa lai, ben, sau, sau_2 · thuyen lai, sau, sau_2.
 - Trên xe vẫn `noi` `cam_xuc` `nhin_x` `lam` bằng tay và đầu (`'vẫy'`, `'chỉ'`); người lái chỉ rời tay phải. Xe nhảy, lách, phanh, nói cười thì người bám theo; cửa kính xe tự mở trống cho thấy mặt. Người quá cao so với cabin tự thu nhỏ một chút.
 - Quay mặt người trên xe: `p.quay('ngang_mat', na, ...)` `'day_vao'` như thường, app tự ngắm qua cửa. Hai người: `p.quay('hai_nguoi', [bo, na], ...)`. Thấy cả xe thì quay xe.
 

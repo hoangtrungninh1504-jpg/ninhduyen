@@ -50,6 +50,8 @@ def tao():
 
 **Xe biết nói** (dài x rộng x cao):
 `dom_dom` Đom Đóm (2,4x1,3x1,2; bọ tí hon gan dạ, líu lo; 5,2) · `lam_lam` Lam Lam (3,8x1,7x2; hay chuyện, tò mò; 4,8) · `bac_buyt` Bác Buýt (6,9x2,7x3; già, hiền, gọi "cháu"; 4) · `cuu_hoa` Lửa Nhỏ (6,8x2,7x2,9; hăng hái, dõng dạc; 4,8) · `ben_ut` Bến Út (5,9x2,5x2,7; cau có mà tốt, cộc lốc; 4,2) · `gio` Gió (4,2x2,1x1,2; xe thể thao điệu đà; 4,8).
+· `xe_may` Bé Ga (2,1x0,8x1,4; tay ga nhí nhảnh; 5) · `xe_dap` Cút Kít (1,9x0,8x1,2; hiền lành, chạy 3 đến 6 m/giây, không có tiếng máy; 4,6) · `canh_sat` Chú Tuần Tra (4,4x2,3x2,3; nghiêm mà tốt bụng; 4,8) · `cuu_thuong` Cô Cứu Thương (5,7x2,7x2,8; ân cần, vội; 5) · `may_xuc` Bác Máy Xúc (4,2x2,6x3,3; thật thà; 4) · `tau_hoa` Xình Xịch (6,7x2,6x3,3; vui tính, đúng giờ, chạy trên đường không cần ray; 4,2) · `may_bay` Bồng Bềnh (5,4x4,3x2,5; mơ mộng, sải cánh rộng nên để làn 0, không xe nào đi cạnh; 4,8) · `thuyen` Lướt Sóng (6,4x2,7x3,4; cưỡi con sóng riêng chạy trên đường; 4).
+Nút riêng: `may_xuc` `gau` 0 gập, 1 vươn lên · `may_bay` `bay` 0 lăn bánh, 1 bay cao 6 m: `mb.dat(3, bay=0); mb.dat(6, bay=1)`, máy quay và người ngồi tự theo · `thuyen` `song` 1 có sóng, 0 cất sóng. Đèn cảnh sát, cứu thương nháy: `dat(t, sang=1)`, `dat(t+.25, sang=.2)` xen nhau. Còi: `coi_cap_cuu`, `coi_tau`, `coi_tau_thuy`, `chuong_xe_dap`.
 
 **Mẫu có sẵn**, tính cách ghi trong lời nhắc khi người dùng để bạn chọn:
 - Như thú: `mau_gau_nau` `mau_tho` `mau_meo` `mau_cun` `mau_gau_truc` `mau_cao` `mau_heo` `mau_bo` `mau_ech` `mau_rong` `mau_su_tu` `mau_vit` `mau_huou` `mau_ky_lan` `mau_gau_meo` `mau_cuu`
@@ -95,7 +97,7 @@ Không dùng nhân vật, câu cửa miệng, thương hiệu của phim, game, 
 | `duoi_vay` | **chỉ thú**, -1..1: vẫy đuôi thêm, đuôi vốn tự vẫy nhẹ |
 | `ham` | há miệng 0..1; lúc nói thì tự khớp |
 | `sang` | đèn 0..1; ở xe trên .5 là rọi |
-| `ben` | chỉ `ben_ut`: nâng thùng |
+| `ben` | chỉ `ben_ut`: nâng thùng (xe khác có nút riêng ghi ở mục 2) |
 | `nhun` `nghieng` `chui` | cả thân nảy, nghiêng, chúi; nhìn thấy từ .08; nhớ trả về 0 |
 
 - Đi song song: xe làn phải nhìn bạn `nhin_x=.8`, xe làn trái nhìn `-.8`. Nhìn vào máy: khoảng `.3` khi máy ở bên trái xe, `-.3` khi ở bên phải.
