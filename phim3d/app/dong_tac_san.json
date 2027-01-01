@@ -127,6 +127,8 @@
 {"ma":"ds_tt_khieu_vu","ten":"Khiêu vũ","nhom":"hai_nguoi","goi":"tuong_tac","goc":"khieu_vu","mau":["anh_tuan","chi_linh"],"giay":4.8,"khung":10},
 {"ma":"ds_4_bat_tay","ten":"Bắt tay (bốn chân)","nhom":"con_vat","goi":"lam","goc":"4 bắt tay","mau":["cv_ho4"],"giay":4,"khung":7},
 {"ma":"ds_4_dung_tho","ten":"Đứng thở (bốn chân)","nhom":"con_vat","goi":"lam","goc":"4 đứng thở","mau":["cv_ngua4"],"giay":4,"khung":11},
+{"ma":"ds_4_thu_minh","ten":"Thu mình (bốn chân)","nhom":"con_vat","goi":"lam","goc":"4 thu mình","mau":["cv_meo4"],"giay":1.64,"khung":6},
+{"ma":"ds_4_vay_duoi","ten":"Vẫy đuôi (bốn chân)","nhom":"con_vat","goi":"lam","goc":"4 vẫy đuôi","mau":["cv_cho4"],"giay":0.8,"khung":8},
 {"ma":"ds_4_ngoi","ten":"Ngồi (bốn chân)","nhom":"con_vat","goi":"lam","goc":"4 ngồi","mau":["cv_meo4"],"giay":3,"khung":7},
 {"ma":"ds_4_nam","ten":"Nằm (bốn chân)","nhom":"con_vat","goi":"lam","goc":"4 nằm","mau":["cv_cho4"],"giay":3.75,"khung":12},
 {"ma":"ds_4_lac_minh","ten":"Lắc mình (bốn chân)","nhom":"con_vat","goi":"lam","goc":"4 lắc mình","mau":["cv_ho4"],"giay":2.5,"khung":6},

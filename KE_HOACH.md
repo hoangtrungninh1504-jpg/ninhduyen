@@ -65,7 +65,7 @@ Cập nhật 01/01/2027. Trạng thái: **Xong** (đã ở nhánh chính, đạt
 | Nhép miệng đúng chỗ có giọng với bài hát của người dùng | claude/ntv-nhay-hat | Xong ở claude/ntv-ghep đợt 4, chờ Windows và nhánh chính; chưa chạy bộ nghe Spleeter thật ở phiên ghép | Có số đo |
 | Thú mặc váy (ba mẫu có sẵn và thú người dùng tự chọn váy) tạm đổi sang yếm vì váy thú chưa có quần trong; ảnh trong Kho còn hiện váy | claude/ntv-nguoi | Chưa làm, làm ngay bản sau | Mặc lại váy kín, ảnh Kho khớp phim |
 | Chim vỗ cánh; chân nhện, côn trùng; thú chân ngắn ngồi; cua, ốc lộn không giật; 4 vẫy đuôi, 4 thu mình | claude/ntv-may-moc | Chờ ghép bản sau | Đã kiểm con_vat, dat_co, dong_tac, dien_vien_kho |
-| Lên, xuống xe, giật, nhấp nháy; trẻ lái xe đạp; ba sừng, váy thú; lộn xong trượt lùi | claude/ntv-may-moc, 4 agent | Đang làm | Hình trước, sau và bài kiểm từng lỗi |
+| Lên, xuống xe hết nhảy cóc, xe đỗ hết nháy; trẻ lái xe đạp vừa tầm; ba sừng; váy thú kín, mặc lại váy; lộn xong đứng lại | claude/ntv-may-moc | Chờ ghép bản sau | Đã chạy 46 bộ kiểm trên Linux. Còn: chân xuyên vách tàu hỏa 2 đến 3 khung, báo nhầm đâm nhau cạnh cửa xe |
 | Tông màu nối giữa các chương | claude/ntv-thu-app-that | Chờ ghép bản sau (bef334b) | |
 | Xe thú chở hai khách | claude/ntv-nhan-vat-dong-tac | Chờ ghép bản sau (4b4bb9a) | |
 | Nhạc phim thiếu nhi | claude/ntv-nhay-hat | Chờ ghép bản sau (d6c5aac, df832b9) | Thêm nhac_phim.test.mjs vào lượt kiểm |
