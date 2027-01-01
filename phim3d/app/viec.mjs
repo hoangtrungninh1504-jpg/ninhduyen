@@ -203,6 +203,7 @@ export class HangDoi {
   }
   * canTn(v, goc) {
     for (const [ma, m] of Object.entries(v.tai_nguyen)) {
+      if (!m.tep) continue; // động tác có sẵn của app: không có tệp kèm
       const cu = goc && existsSync(this.d(goc, m.tep)) ? this.d(goc, m.tep) : null, c = TN.get(ma)?.duong, kho = c && existsSync(c) ? c : null, tu = m.chon ? kho ?? cu : cu ?? kho;
       if (!tu) throw new SaiYeuCau(`“${m.ten}” không còn trong kho. Bỏ chọn món đó rồi làm lại.`);
       yield [tu, this.d(v.id, m.tep)];

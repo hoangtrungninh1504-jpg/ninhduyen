@@ -72,13 +72,13 @@ export const layBC = (ma) => dsBoiCanh({ caAn: true }).find((x) => x.ma === ma);
 export const nganNV = (ds) => { const co = new Set(ds.map((x) => x.ngan)); return [...new Set(['Người', 'Thú trên xe bánh lớn', 'Xe biết nói', ...Object.values(KHO.bang.nhan_vat.loai).map((l) => l.ngan)])].filter((k) => k && co.has(k)); };
 export const HINH_DU = 'hinh/nv-ho.webp';
 
-export const NGAN = [['nhan_vat', 'Nhân vật', 'nguoi', 'Tạo nhân vật'], ['boi_canh', 'Bối cảnh', 'nui', 'Tạo bối cảnh'], ['do_vat', 'Đồ vật 3D', 'kho', 'Thêm đồ vật'], ['hinh_anh', 'Ảnh', 'anh', 'Thêm ảnh'], ['am_thanh', 'Âm thanh', 'loa', 'Thêm âm thanh'], ['logo', 'Logo', 'logo', 'Chọn ảnh logo']];
+export const NGAN = [['nhan_vat', 'Nhân vật', 'nguoi', 'Tạo nhân vật'], ['boi_canh', 'Bối cảnh', 'nui', 'Tạo bối cảnh'], ['do_vat', 'Đồ vật 3D', 'kho', 'Thêm đồ vật'], ['dong_tac', 'Động tác', 'chay', 'Thêm động tác'], ['hinh_anh', 'Ảnh', 'anh', 'Thêm ảnh'], ['am_thanh', 'Âm thanh', 'loa', 'Thêm âm thanh'], ['logo', 'Logo', 'logo', 'Chọn ảnh logo']];
 /** Các món của một ngăn. */
 export function monNgan(k) {
   if (k === 'nhan_vat' || k === 'boi_canh') { const luc = new Map(TN.mon.map((x) => [x.ma, x])); return (k === 'nhan_vat' ? dsNhanVat() : dsBoiCanh()).map((x) => ({ ...luc.get(x.ma), ...x, muc: k })); }
   if (k === 'logo') return KHO.logo ? [{ ma: 'logo', muc: k, ten: 'Logo của bạn', nguon: 'rieng', hinh: api.uLogo(KHO.logo) }] : [];
   if (k === 'am_thanh') { const ct = new Map(dsAm().map((x) => [x.ma, x])); return TN.mon.filter((x) => x.muc === k).map((x) => ({ ...ct.get(x.ma), ...x })); }
-  return TN.mon.filter((x) => x.muc === k).map((x) => ({ ...x, hinh: x.anh }));
+  return TN.mon.filter((x) => x.muc === k).map((x) => ({ ...x, hinh: x.anh })).sort((a, b) => (b.nguon === 'rieng') - (a.nguon === 'rieng')); // món của người dùng đứng trước món có sẵn
 }
 export const dsAm = () => KHO?.am.ds ?? [];
 export const timMon = (ds, q) => { const t = boDau(q); return t ? ds.filter((x) => boDau(`${x.ten} ${x.tinh ?? ''} ${x.ngan ?? ''}`).includes(t)) : ds; };
