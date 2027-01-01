@@ -1,6 +1,7 @@
 """Người đứng trên vỉa hè, bãi cỏ không lún chân, kể cả khi từ lòng đường bước lên ôm người khác; cổ áo không đen khi đầu đang cúi; lộn xong không quay ngược.
     python kiem_dat_co.py      -> dòng cuối là JSON {tên phép đo: số}"""
 import json, os, sys, tempfile
+os.environ['NTV_KHO_TINH_MB'] = '0'      # phép đo cổ áo theo dõi lúc dựng khối, lấy kết quả nhớ sẵn thì không có lúc đó
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'nguon'))
 import numpy as np
 from phim import *
