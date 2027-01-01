@@ -47,8 +47,15 @@ export function kieuVe() {
   try { return JSON.parse(readFileSync(TEP_CAI_DAT, 'utf8')).kieu_ve === 'ky' ? 'ky' : 'nhanh'; } catch { return 'nhanh'; }
 }
 export async function datKieuVe(k) {
-  mkdirSync(MOI_TRUONG, { recursive: true }); await ghiBen(TEP_CAI_DAT, JSON.stringify({ kieu_ve: k }));
+  await ghiCaiDat({ kieu_ve: k });
 }
+const docCaiDat = () => { try { const x = JSON.parse(readFileSync(TEP_CAI_DAT, 'utf8')); return x && typeof x === 'object' ? x : {}; } catch { return {}; } };
+async function ghiCaiDat(doi) { mkdirSync(MOI_TRUONG, { recursive: true }); await ghiBen(TEP_CAI_DAT, JSON.stringify({ ...docCaiDat(), ...doi })); }
+/** Phim dài: số chương người dùng cho Claude viết cùng lúc, 1 đến 5. Máy ít bộ nhớ thì app dùng ít hơn (luongTheoRam trong phim_song.mjs). */
+export const LUONG = { it: 1, nhieu: 5, mac_dinh: 3 };
+const laLuong = (n) => Number.isInteger(n) && n >= LUONG.it && n <= LUONG.nhieu;
+export function soLuong() { const e = Number(process.env.NTV_SO_LUONG), n = docCaiDat().so_luong; return laLuong(e) ? e : laLuong(n) ? n : LUONG.mac_dinh; }
+export async function datSoLuong(n) { if (!laLuong(n)) return false; await ghiCaiDat({ so_luong: n }); return true; }
 /** Vì sao máy này không vẽ nhanh được; null khi đủ mọi thứ. */
 export function thieuNhanh() {
   if (!existsSync(path.join(WEB3D, 've.html')) || !existsSync(path.join(PHIM3D, 'nguon', 'xuat_nhanh.py'))) return 'Bộ cài thiếu phần máy vẽ nhanh';

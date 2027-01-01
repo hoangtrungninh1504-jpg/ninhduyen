@@ -5,7 +5,8 @@ import { pipeline } from 'node:stream';
 import { createHash } from 'node:crypto';
 import { createReadStream, existsSync, readFileSync, statSync } from 'node:fs';
 import path from 'node:path';
-import { APP, PHIM3D, caiDat, datKieuVe, gioBuoc, kiemTra, mayNhanh, moCuaSoClaude } from './moi_truong.mjs';
+import { APP, PHIM3D, LUONG, caiDat, datKieuVe, datSoLuong, gioBuoc, kiemTra, mayNhanh, moCuaSoClaude, soLuong } from './moi_truong.mjs';
+import { luongTheoRam } from './phim_song.mjs';
 import { MAU } from './mau_san.mjs';
 import { AN, BOI_CANH, CHAT_LUONG, CHUYEN_CANH, DAI, HIEU_UNG, KIEU_QUAY, MODEL, NHIEU_BOI_CANH, NHIEU_NHAT, SaiYeuCau, THU, TI_LE, XE, amGoiTen, gioiHan } from './kho.mjs';
 import { layLogo, luuLogo, tepLogo, xoaLogo } from './hau_ky.mjs';
@@ -116,7 +117,7 @@ export function taoServer({ hang = new HangDoi(), xuong = new Xuong(), am = new 
         }
         if (url === '/api/thu-vien') return json({ ...await thuVien.tongQuan(), phien_ban: hang.phienThuVien(), viec: hang.danhSach((v) => v.trang_thai === 'xong') });
         if (url === '/api/ho-tro') { const t = await tepHoTro({ hang, xuong, moiTruong: mt, cai: caiVao }); return gui(200, 'text/plain', t.than, { 'content-disposition': `attachment; filename="${t.ten}"` }); }
-        if (url === '/api/trang-thai') { if (!mt) kiem(); const nhe = /[?&]nhe=1\b/.test(req.url); return json({ viec: hang.danhSach(nhe ? (v) => v.trang_thai !== 'xong' : undefined), thu_vien: hang.phienThuVien(), trong_gb: trongGB(hang.goc), nhap_net: hang.nhapNet(), dang_ghep: Object.fromEntries(hang.tienGhep ?? []), dang_xoa: hang.tienXoa ?? null, cho_nang: KHOA.dsCho(), dang_chep: Object.fromEntries([...hang.dangChep ?? []].filter(([, x]) => !['ve', 'tra'].includes(x.khoa)).map(([k, x]) => [k, x.phan])), moi_truong: mt, dang_kiem: !!mtDang || dangThu > 0, cai: caiVao, giong }); }
+        if (url === '/api/trang-thai') { if (!mt) kiem(); const nhe = /[?&]nhe=1\b/.test(req.url); return json({ viec: hang.danhSach(nhe ? (v) => v.trang_thai !== 'xong' : undefined), thu_vien: hang.phienThuVien(), trong_gb: trongGB(hang.goc), nhap_net: hang.nhapNet(), dang_ghep: Object.fromEntries(hang.tienGhep ?? []), dang_xoa: hang.tienXoa ?? null, cho_nang: KHOA.dsCho(), so_luong: { chon: soLuong(), may: KHOA.chung ? luongTheoRam(KHOA.gb) : 1, gb: Math.round(KHOA.gb) }, dang_chep: Object.fromEntries([...hang.dangChep ?? []].filter(([, x]) => !['ve', 'tra'].includes(x.khoa)).map(([k, x]) => [k, x.phan])), moi_truong: mt, dang_kiem: !!mtDang || dangThu > 0, cai: caiVao, giong }); }
         if ((m = /^\/api\/viec\/([a-z0-9]{6,40})\/(kich-ban|phim|tai|bia|tai-bia|phan-canh|dan-y|srt)$/.exec(url))) {
           if (m[2] === 'phan-canh') return json(hang.phanCanh(m[1]));
           const v = hang.lay(m[1]);
@@ -196,6 +197,7 @@ export function taoServer({ hang = new HangDoi(), xuong = new Xuong(), am = new 
         if (!['nhanh', 'ky'].includes(d.kieu)) return json({ loi: 'Kiểu vẽ không hợp lệ' }, 400);
         await datKieuVe(d.kieu); if (mt) mt = { ...mt, kieu_ve: d.kieu }; dangThu++; Promise.resolve(mtDang).then(kiem).finally(() => { dangThu--; }); return json(null); // xem lại máy chạy sau, không bắt nút chờ
       }
+      if (url === '/api/so-luong') return await datSoLuong(d?.so) ? json(null) : json({ loi: `Chọn từ ${LUONG.it} đến ${LUONG.nhieu} chương.` }, 400);
       if ((m = /^\/api\/claude\/(cai|dang-nhap)$/.exec(url))) {
         try { await moClaude(m[1]); } catch (e) { return json({ loi: e.message }, 409); }
         return json(null, 202);

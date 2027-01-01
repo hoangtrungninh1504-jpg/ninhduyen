@@ -135,7 +135,7 @@ function capChu(v) {
   const o = $('#ve-so'); if (!o || !v) return; const gd = giaiDoan(v), da = v.bat_dau ? Math.max(0, (Date.now() - v.bat_dau) / 1000) : 0, d = [];
   capPhu(v, gd);
   if (v.chuong && ['viet', 'dung', 've', 'ghep'].includes(gd)) {
-    const c = v.chuong; d.push((v.buoc ?? '').replace(/đang chuyển cảnh sang máy vẽ nhanh/i, 'Đang chuẩn bị nhân vật và bối cảnh'), c.ten && c.nay ? `“${c.ten}”` : '', c.tong ? `Đã xong ${c.xong} trên ${c.tong} chương${v.con_lai ? `, còn khoảng ${lau(v.con_lai > 600 ? Math.round(v.con_lai / 300) * 300 : v.con_lai)}` : `, đã làm ${lau(da)}`}` : `Đã làm ${lau(da)}`);
+    const c = v.chuong, cung = c.dang?.length > 1 ? c.dang : null; d.push((v.buoc ?? '').replace(/đang chuyển cảnh sang máy vẽ nhanh/i, 'Đang chuẩn bị nhân vật và bối cảnh'), ...(cung ? cung.map((x) => `Chương ${x.so} “${x.ten}”: ${x.viet ? x.buoc || 'Đang gọi Claude' : x.buoc || 'Chờ tới lượt vẽ'}`) : [c.ten && c.nay ? `“${c.ten}”` : '']), c.tong ? `Đã xong ${c.xong} trên ${c.tong} chương${v.con_lai ? `, còn khoảng ${lau(v.con_lai > 600 ? Math.round(v.con_lai / 300) * 300 : v.con_lai)}` : `, đã làm ${lau(da)}`}` : `Đã làm ${lau(da)}`);
   } else {
   if (gd === 'cho') { const truoc = Math.max(0, (v.cho_thu ?? 1) - 1) + (TT.viec.some((x) => ['claude', 'render'].includes(x.trang_thai)) ? 1 : 0); d.push(truoc ? `Còn ${truoc} phim phía trước` : 'Sắp tới lượt', 'Tới lượt thì app tự làm, bạn không cần chờ ở đây.'); }
   if (gd === 'viet') { const u = uocViet(); d.push(v.buoc && !/^Đang gọi/.test(v.buoc) ? v.buoc : 'Đang gửi lời kể cho Claude', `Đã làm ${lau(da)}${u && u > da ? `, thường mất ${lau(u > 90 ? Math.round(u / 60) * 60 : u)}` : ''}`); }
@@ -168,8 +168,8 @@ function capTienDo(v, gd) {
     const dai = $('#ve-dai'), o = $$('.ocu', dai)[i]; if (o) dai.scrollTo({ left: o.offsetLeft - (dai.clientWidth - o.offsetWidth) / 2, behavior: itDong() || cuNay < 0 ? 'auto' : 'smooth' }); if (cuNay >= 0) thayODai(v, cuNay);
   }
   cuNay = i; kh.style.setProperty('--q', `${(tq * 100).toFixed(1)}%`); const n = $('.net-ve', kh); if (n) n.hidden = gd !== 've';
-  const nayCh = v.chuong && dangChay ? (v.chuong.nay ?? 0) - 1 : -1;
-  if (chuongCua(v)) { if (nayCh !== chuongTruoc) { chuongTruoc = nayCh; const o = $$('#ve-dai .ocu')[nayCh]; if (o) $('#ve-dai').scrollTo({ left: o.offsetLeft - ($('#ve-dai').clientWidth - o.offsetWidth) / 2, behavior: 'auto' }); } $$('#ve-dai .ocu').forEach((o, k) => { o.classList.toggle('nay', k === nayCh); if (k === nayCh) o.setAttribute('aria-current', 'step'); else o.removeAttribute('aria-current'); }); }
+  const nayCh = v.chuong && dangChay ? (v.chuong.nay ?? 0) - 1 : -1, cung = new Set((dangChay && v.chuong?.dang || []).map((x) => x.so - 1)); // phim dài có thể đang làm vài chương cùng lúc
+  if (chuongCua(v)) { if (nayCh !== chuongTruoc) { chuongTruoc = nayCh; const o = $$('#ve-dai .ocu')[nayCh]; if (o) $('#ve-dai').scrollTo({ left: o.offsetLeft - ($('#ve-dai').clientWidth - o.offsetWidth) / 2, behavior: 'auto' }); } $$('#ve-dai .ocu').forEach((o, k) => { o.classList.toggle('nay', k === nayCh || cung.has(k)); if (k === nayCh) o.setAttribute('aria-current', 'step'); else o.removeAttribute('aria-current'); }); }
   else if (!v.ghep) $$('#ve-dai .ocu').forEach((o, k) => { const c = bang ? (gd === 've' ? k : xongVe || gd === 'duyet' ? -1 : 99) : k, m = bang ? i : chang; const cho = bang ? gd !== 've' ? c === 99 : k > i : dangChay ? k > m : k >= m, nay = bang ? ['dung', 've'].includes(gd) && k === i : dangChay && k === m; if (nay) o.setAttribute('aria-current', 'step'); else o.removeAttribute('aria-current'); o.className = `ocu${cho ? ' cho' : ''}${nay ? ' nay' : ''}`; });
   const da = v.bat_dau ? (Date.now() - v.bat_dau) / 1000 : 0, u = uocViet() ?? 120;
   // Một thang cho cả lượt làm nên xe không chạy lùi: viết và dựng nằm ở 5% đầu, còn lại theo số khung đã vẽ. Lỗi, dừng, chờ duyệt thì xe đứng ở chỗ đã tới.

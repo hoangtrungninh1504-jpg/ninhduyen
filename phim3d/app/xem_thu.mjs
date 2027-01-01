@@ -7,7 +7,7 @@ import path from 'node:path';
 import { TEP_XEM, chay } from './tien_trinh.mjs';
 import { KHOA } from './khoa_nang.mjs';
 import { DU_AN, APP, coNhanh, pythonMoiTruong, envDung, timFfmpeg } from './moi_truong.mjs';
-import { chuanBiCanh } from './canh_nhanh.mjs';
+import { chuanBiCanh, giuCanh } from './canh_nhanh.mjs';
 import { coHinh } from './kho.mjs';
 import { duongViec } from './ma_viec.mjs';
 import { mauTrongCanh } from './mau_san.mjs';
@@ -100,6 +100,7 @@ await new Promise((r) => { KHOA.giu('dựng ảnh xem thử của phim đang vi�
 if (coNhanh()) {
   try {
     maCanh = readFileSync(canh, 'utf8'); const c = await chuanBiCanh({ canh, dai, rong, cao, chayPy }), cau = [];
+    process.on('exit', giuCanh(c.thuMuc)); // chương khác dựng cảnh cùng lúc thì đừng dọn mất bản đang vẽ này
     cau.push(...await Promise.all([ca && anhDai(c), giay.length && anhGiay(c)].filter(Boolean))); // hai tấm vẽ cùng lúc: phần lâu nhất là mở trang vẽ, không phải tô hình
     xong(cau, c);
   } catch (e) {

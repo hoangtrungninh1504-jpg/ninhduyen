@@ -31,6 +31,9 @@ class Api {
   kho() { return this.goi('/api/kho'); }
   khoTn() { return this.goi('/api/kho-tn'); }
 
+  /** Số chương phim dài Claude viết cùng lúc, 1 đến 5. */
+  soLuong(so) { return this.goi('/api/so-luong', { so }); }
+
   /* Phim */
   taoPhim(d) { return this.goi('/api/viec', d); }
   giuBanDau(id) { return this.goi(`/api/viec/${id}/giu-ban-dau`, {}); }   // dừng chỉnh, lấy bản xem trước làm phim

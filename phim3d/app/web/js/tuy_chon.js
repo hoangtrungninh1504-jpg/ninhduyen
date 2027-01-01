@@ -1,6 +1,6 @@
 // Các ô chọn dùng ở nhiều nơi: model, logo, âm trong kho, đồ vật và ảnh. Trang Làm phim, hộp Sửa phim, hộp Phụ đề và logo cùng dùng.
 import { api } from './api.js';
-import { $, $$, bao, congTac, docLogo, el, ic, locTim, nut, nutNghe, oChon, so, truong } from './chung.js';
+import { $, $$, bao, congTac, docLogo, el, ic, locTim, nut, nutNghe, oChon, oDoan, so, truong } from './chung.js';
 import { KHO, dsAm, monNgan, taiKho } from './trang_thai.js';
 
 export const oModel = (v, doi) => {
@@ -8,6 +8,12 @@ export const oModel = (v, doi) => {
   for (const [ma, x] of Object.entries(KHO.model)) { if (!x.nhom) ds.push([ma, x.ten]); else if (nhom.has(x.nhom)) nhom.get(x.nhom).ds.push([ma, x.ten]); else { const g = { nhom: x.nhom, ds: [[ma, x.ten]] }; nhom.set(x.nhom, g); ds.push(g); } }
   const ta = el('p', { class: 'mo nho' }), ve = (m) => { ta.textContent = KHO.model[m]?.ta ?? ''; }, o = oChon(ds, v, (m) => { ve(m); doi(m); }, { 'aria-label': 'Claude nào viết cảnh' }); ve(v);
   return el('div', { class: 'truong' }, el('span', {}, 'Claude nào viết cảnh'), o, ta);
+};
+
+/** Phim dài: số chương Claude viết cùng lúc. x = { chon, may, gb } từ máy chủ. */
+export const oSoLuong = (x, doi) => {
+  const ta = el('p', { class: 'mo nho' }), ve = (n) => { ta.textContent = n === 1 ? 'Viết lần lượt từng chương. Nhẹ máy nhất, lâu nhất.' : `${n > x.may ? `Máy có ${x.gb} GB bộ nhớ nên app chỉ chạy ${x.may === 1 ? 'từng chương một' : `tối đa ${x.may} chương cùng lúc`}. ` : ''}Phim dài nhanh hơn khi chuyện đổi nơi vài lần, và dùng hết lượt Claude sớm hơn.`; }; ve(x.chon);
+  return el('fieldset', { class: 'truong', id: 'cd-luong' }, el('legend', {}, 'Phim dài: số chương Claude viết cùng lúc'), oDoan('soluong', [1, 2, 3, 4, 5].map((n) => [n, String(n)]), x.chon, (n) => { ve(n); doi(n); }), ta);
 };
 
 export const chonTepLogo = async (tep) => { const d = await docLogo(tep), l = await api.logo(d); await taiKho(); return l; };

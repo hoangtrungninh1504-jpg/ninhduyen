@@ -4,7 +4,7 @@ import { $, bao, congTac, el, ic, lam, nho, nut, oDoan } from './chung.js';
 import { KHO, TT, conThieu, lenh, chuCai } from './trang_thai.js';
 import { S } from './lam_phim.js';
 import { MO, capPhanApp, dungPhanApp } from './mo_app.js';
-import { oModel } from './tuy_chon.js';
+import { oModel, oSoLuong } from './tuy_chon.js';
 import { phanCongCu } from './cong_cu.js';
 import { phanCard, roiCard } from './card.js';
 
@@ -23,7 +23,7 @@ export async function lamBuoc(b) {
 
 export function dung(k, muc) {
   khung = k; khoa = '';
-  k.append(el('div', { class: 'trang cd' }, el('div', { class: 'tren' }, el('h1', { tabindex: -1 }, 'Cài đặt')), el('div', { id: 'cd-may' }), el('section', {}, el('h2', {}, 'Làm phim'), oModel(S.model, (m) => { S.model = m; nho.ghi('nhap', { ...(nho.doc('nhap') ?? {}), model: m }); bao('Phim sau sẽ dùng lựa chọn này'); })), el('section', { id: 'cd-ve' }), phanCard(), phanCongCu(),
+  k.append(el('div', { class: 'trang cd' }, el('div', { class: 'tren' }, el('h1', { tabindex: -1 }, 'Cài đặt')), el('div', { id: 'cd-may' }), el('section', {}, el('h2', {}, 'Làm phim'), oModel(S.model, (m) => { S.model = m; nho.ghi('nhap', { ...(nho.doc('nhap') ?? {}), model: m }); bao('Phim sau sẽ dùng lựa chọn này'); }), el('div', { id: 'cd-so' })), el('section', { id: 'cd-ve' }), phanCard(), phanCongCu(),
     el('section', {}, el('h2', {}, 'Thông báo'), congTac('Báo trên máy khi phim xong', 'Kể cả lúc bạn đang ở cửa sổ khác', nho.doc('bao-may') === true && globalThis.Notification?.permission === 'granted', async (c) => { if (c) { const p = await globalThis.Notification?.requestPermission?.(); if (p !== 'granted') { $('#bao-may').checked = false; return bao('Trình duyệt đang chặn thông báo. Bấm biểu tượng ổ khóa cạnh địa chỉ để cho phép.', { xau: true }); } } nho.ghi('bao-may', c); }, { id: 'bao-may' })),
     el('section', {}, el('h2', {}, 'Nơi cất phim'), nut('Mở thư mục phim', () => lam(() => api.moThuMuc()), { kieu: 'can-mang', hinh: 'muc' })), dungPhanApp(),
     el('section', {}, el('h2', {}, 'Cần giúp đỡ?'), el('p', { class: 'mo' }, 'Lưu tệp hỗ trợ về máy rồi tự gửi cho người đang giúp bạn. Trong tệp có thông tin máy và nhật ký lỗi, không có lời kể, tên phim, tên người dùng. App không tự gửi đi đâu.'), nut('Lưu tệp hỗ trợ', (e) => luuHoTro(e.currentTarget), { kieu: 'can-mang', hinh: 'xuat' }), el('p', { class: 'mo nho cach' }, KHO.phien_ban.chu))));
@@ -43,7 +43,7 @@ export function chepLenh(l) { return el('div', { class: 'lenh' }, el('code', {},
 const cachLam = (m) => m.cachLam && el('details', {}, el('summary', {}, 'Tự làm bằng tay'), el('p', {}, m.cachLam.buoc), m.cachLam.lenh && chepLenh(m.cachLam.lenh), m.cachLam.link && el('p', {}, el('a', { href: m.cachLam.link, target: '_blank', rel: 'noreferrer' }, 'Mở trang tải')));
 
 export function capNhat(loai) {
-  if (!khung || loai === 'kho') return; const mt = TT.moi_truong, c = TT.cai, k = JSON.stringify([mt, c.chay, c.loi, TT.dang_kiem, c.tien_do?.buoc, c.tien_do?.phan != null]);
+  if (!khung || loai === 'kho') return; if (TT.so_luong && !$('#cd-luong')) $('#cd-so').append(oSoLuong(TT.so_luong, (n) => lam(async () => { await lenh(() => api.soLuong(n)); bao('Dùng từ phim dài kế tiếp'); }))); const mt = TT.moi_truong, c = TT.cai, k = JSON.stringify([mt, c.chay, c.loi, TT.dang_kiem, c.tien_do?.buoc, c.tien_do?.phan != null]);
   const tk = $('#cd-tien .thanh'); if (tk && c.tien_do?.phan != null) { tk.style.setProperty('--p', c.tien_do.phan * 100); tk.setAttribute('aria-valuenow', Math.round(c.tien_do.phan * 100)); } const pt = $('#cd-pt'); if (pt && c.chay) pt.textContent = chuCai(c.tien_do);
   if (k === khoa) return; khoa = k; const o = $('#cd-may');
   if (!mt) { o.replaceChildren(el('section', {}, el('h2', {}, 'Đang xem máy đã đủ chưa'), el('div', { class: 'go' }))); return; }

@@ -20,6 +20,11 @@ if (/<(sua_)?dan_y>/.test(p)) { // phim dài: dàn ý cả phim, hoặc danh sá
     : JSON.stringify({ ...(mach ? { mach: Array.from({ length: +mach[1] }, (_, i) => `mạch ${i + 1}`) } : {}), chuong: Array.from({ length: n }, (_, i) => ({ ten: `C${i + 1}`, dai: 20, noi: i % 2 ? 'pho' : 'rung', nhan_vat: ['ho'], viec: `Việc ${i + 1}${p.includes('HONG_HAI') && i === 1 ? ' CANH_LOI_MAI' : ''}${i === 1 && /HAI_(LAU|HET)/.test(p) ? ` CHUONG_${/HAI_(LAU|HET)/.exec(p)[1]}` : ''}`, ket: 'Hổ cười', vao: i % 2 ? 'den' : 'cat', nhac: 'nhac_vui' })) });
   ra({ type: 'result', subtype: 'success', is_error: p.includes('CHUA_DANG_NHAP'), result: `Đây: ${kq}` }); process.exit(0);
 }
+if (/<(bang_vai|soi_phim)>/.test(p)) { // phim dài viết nhiều chương cùng lúc: bảng chung trước khi viết, lượt soi sau khi viết xong. NTV_GIA_SOI: câu xin sửa chương 2
+  appendFileSync(path.join(process.env.NTV_DU_AN, 'goi.jsonl'), `${JSON.stringify({ ts, p, cwd: process.cwd() })}\n`);
+  const thieu = /cho các chương ([\d, ]+)/.exec(p)?.[1].split(',').map(Number) ?? [], kq = p.includes('<bang_vai>') ? { vai: [...p.split('</bang_vai>')[0].matchAll(/^- "([^"]+)"/gm)].map((m) => ({ ma: m[1], mau: '', doi: {}, xung: 'xưng tớ, gọi cậu', net: 'vui tính' })), chung: ['trời nắng'], ket: thieu.map((so) => ({ so, ket: 'Hổ đứng cười' })) } : { sua: process.env.NTV_GIA_SOI ? [{ so: 2, yeu_cau: process.env.NTV_GIA_SOI }] : [] };
+  ra({ type: 'result', subtype: 'success', is_error: false, result: JSON.stringify(kq) }); process.exit(0);
+}
 const viec = /Mã việc: (\S+)/.exec(p)[1], phien = ts.includes('--resume') ? ts[ts.indexOf('--resume') + 1] : '11111111-2222-4333-8444-555555555555';
 appendFileSync(path.join(process.env.NTV_DU_AN, 'goi.jsonl'), `${JSON.stringify({ ts, p, cwd: process.cwd() })}\n`);
 if (p.includes('MAT_PHIEN') && ts.includes('--resume')) { ra({ type: 'result', subtype: 'error_during_execution', is_error: true, errors: ['No conversation found with session ID: x'] }); process.exit(1); }
@@ -30,6 +35,7 @@ if (p.includes('CHUA_DANG_NHAP')) { ra({ type: 'result', subtype: 'success', is_
 const rieng = p.split('<cau_chuyen>').at(-1); // chỉ phần việc của chương này
 if (rieng.includes('CHUONG_HET')) { ra({ type: 'result', subtype: 'success', is_error: true, result: "You've hit your usage limit", session_id: phien }); process.exit(1); }
 if (p.includes('LAM_LAU') || rieng.includes('CHUONG_LAU')) { ra({ type: 'assistant', message: { content: [{ type: 'tool_use', name: 'Bash', input: { command: 'node app/xem_thu.mjs x 1' } }] } }); await new Promise((r) => setTimeout(r, 60000)); }
+if (process.env.NTV_GIA_VIET_MS) { const ghi = (x) => appendFileSync(path.join(process.env.NTV_DU_AN, 'song.jsonl'), `${JSON.stringify({ viec, pid: process.pid, luc: Date.now(), ...x })}\n`); ghi({ mo: 1 }); await new Promise((r) => setTimeout(r, +process.env.NTV_GIA_VIET_MS)); ghi({ mo: 0 }); } // đo mấy chương viết cùng lúc
 ra({ type: 'assistant', message: { content: [{ type: 'tool_use', name: 'Write', input: { file_path: `du_an/${viec}/canh.py` } }] } });
 if (!p.includes('KHONG_VIET')) writeFileSync(path.join(process.env.NTV_DU_AN, viec.replace(/^(.{20})c(\d{4})$/, '$1/chuong_$2'), 'canh.py'), p.includes('<yeu_cau_sua>') ? '# bản sửa\n' : p.split('<cau_chuyen>').at(-1).includes('CANH_LOI_MAI') ? '# LOI\n# ' + (p.includes('<loi>') ? 2 : 1) : p.includes('CANH_LOI') && !p.includes('<loi>') ? '# LOI\n' : p.includes('CHAM') ? '# CHAM\n' : p.includes('MAU_TET') ? "# Phim('mau_pho_tet')\n" : '# cảnh\n');
 ra({ type: 'result', subtype: 'success', is_error: false, result: `Hổ chạy qua rừng.${p.includes('CO_THAY') && !p.includes('<yeu_cau_sua>') ? '\n\n**THAY: thú mỏ vịt => vịt vàng**\n- THAY: khinh khí cầu => bỏ' : ''}`, session_id: phien });

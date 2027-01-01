@@ -78,7 +78,7 @@ export function tenCu({ ke, co, ai = [] }) {
 const KHOA_SUA = ['da_thay', 'yeu_cau', 'rieng', 'model', 'dau_goc', 'ghi_chu', 'am_thanh', 'hieu_ung', 'tai_nguyen', 'dai', 'dai_cu', 'tu', 'den', 'co_cu', 'canh_nguyen', 'loi_canh', 'sua_dai', 'chuong'];
 
 /** Dừng một lượt làm, kể cả phần Claude đang viết trước chương sau. */
-const ngat = (lan) => { lan.huy = true; lan.t?.huy(); if (lan.phu) ngat(lan.phu.lan); };
+const ngat = (lan) => { lan.huy = true; lan.t?.huy(); if (lan.phu) ngat(lan.phu.lan); for (const x of lan.con ?? []) ngat(x); }; // con: các chương của phim dài đang làm cùng lúc
 
 export class HangDoi {
   constructor({ thuMuc = DU_AN, claude = timClaude, nap = true } = {}) {
@@ -484,7 +484,7 @@ export class HangDoi {
 
   async lamCanh(v, lan, bd) {
     if (!v.canh_xong) {
-      await this.vietCanh(v, lan, v.loi_canh?.cau); // lần trước nhờ sửa cảnh lỗi mà Claude không chạy được: vẫn phải nói lại lỗi
+      await this.vietLuot(v, lan, v.loi_canh?.cau); // lần trước nhờ sửa cảnh lỗi mà Claude không chạy được: vẫn phải nói lại lỗi
       const kq = await bd?.ket(); if (lan.huy || this.tatHan) throw new Error('Đã hủy'); if (kq && !(kq.them.am_quen && !v.da_hoi_am)) this.dungPhimBanDau(v, kq); // Claude không đổi gì thêm thì bản đầu chính là phim
     }
     // Cảnh vừa sửa thì phải duyệt lại; bản xuất lại từ phim cũ không cần.
@@ -493,7 +493,7 @@ export class HangDoi {
       if (!e.taiCanh || v.ve_lai || lan.huy || this.tatHan) throw e;
       const canh = this.d(v.id, 'canh.py'), cu = e.thieuAm ? readFileSync(canh) : null, ghiChu = v.ghi_chu, daThay = v.da_thay;
       v.canh_xong = false; v.da_hoi_am = true; v.loi_canh = { cau: e.message, dau: this.dauVanTay(canh) };    // cảnh có lỗi hoặc quên âm: nhờ Claude sửa đúng một lần
-      try { await this.vietCanh(v, lan, e.message); return await lam(); } catch (e2) {
+      try { await this.vietLuot(v, lan, e.message); return await lam(); } catch (e2) {
         if (!cu || lan.huy || this.tatHan || e2.hetDia) throw e2;
         // Cảnh cũ vẫn chạy được, chỉ thiếu âm: làm phim với cảnh đó rồi nói rõ, không để người dùng mất phim.
         console.error('Claude chưa thêm được âm:', e2.message); writeFileSync(canh, cu); v.canh_xong = true; v.loi_canh = undefined; v.ghi_chu = ghiChu; v.da_thay = daThay;
@@ -537,6 +537,9 @@ export class HangDoi {
     try { this.help = await docHelp(c, { env: envClaude(), tinHieu: a.signal }); } finally { lan.t = null; }
     if (lan.huy || this.tatHan) throw new Error('Đã hủy');
   }
+
+  /** Phim dài đang viết nhiều chương cùng lúc thì chờ tới suất của chương này. */
+  vietLuot(v, lan, loi) { return v.cha && v.phim.song ? v.phim.luotViet(v, lan, () => this.vietCanh(v, lan, loi)) : this.vietCanh(v, lan, loi); }
 
   async vietCanh(v, lan, loi) {
     canTrong(1, [this.goc, MOI_TRUONG], 'làm phim', 'bấm Làm lại');
@@ -607,7 +610,8 @@ export class HangDoi {
   }
 
   /** Máy ít bộ nhớ: chờ xưởng hay mô hình 3D làm xong mới vẽ, và giữ chỗ tới khi vẽ xong. Hủy được cả lúc đang chờ. */
-  async giuMay(v, lan, f) {
+  giuMay(v, lan, f) { return v.cha && v.phim.song ? v.phim.luotVe(v, lan, () => this.giuMayThat(v, lan, f)) : this.giuMayThat(v, lan, f); }
+  async giuMayThat(v, lan, f) {
     const a = new AbortController(), t = lan.t = { huy: () => a.abort() };
     try { return await KHOA.giu(`vẽ phim “${v.tieu_de || 'Phim'}”`, () => { if (lan.t === t) lan.t = null; if (lan.huy || this.tatHan) throw new Error('Đã hủy'); return f(); }, { loai: 'phim', tinHieu: a.signal, khiCho: (ten) => Object.assign(v, { trang_thai: 'render', khung: 0, con_lai: undefined, buoc: cauCho(ten) }) }); } catch (e) { throw a.signal.aborted ? new Error('Đã hủy') : e; } finally { if (lan.t === t) lan.t = null; }
   }
@@ -856,5 +860,5 @@ export class HangDoi {
     await xoaDan(kho); rmSync(tepDau, { force: true }); // mấy trăm tệp ảnh
   }
 
-  async tat() { this.tatHan = true; this.dang?.t?.huy(); if (this.dang?.phu) ngat(this.dang.phu.lan); for (const t of this.ngan) t.huy(); for (let i = 0; i < 40 && (this.dang || this.dangGhep.size || this.dangChep.size || this.dangXoa.size); i++) await new Promise((r) => setTimeout(r, 100)); }
+  async tat() { this.tatHan = true; this.dang?.t?.huy(); if (this.dang?.phu) ngat(this.dang.phu.lan); for (const x of this.dang?.con ?? []) ngat(x); for (const t of this.ngan) t.huy(); for (let i = 0; i < 40 && (this.dang || this.dangGhep.size || this.dangChep.size || this.dangXoa.size); i++) await new Promise((r) => setTimeout(r, 100)); }
 }
