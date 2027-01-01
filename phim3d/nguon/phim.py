@@ -722,12 +722,13 @@ class Phim(_AmThanh, mq.MayQuay, hieu_ung.CuaPhim, thoi_tiet.CuaPhim):
         if not .01 <= co <= 100: raise ValueError('co phải từ 0.01 đến 100')
         return self.kho_tn.do_vat(ma, s, ngang, cao, co, math.radians(xoay), theo)
 
-    def mon_do(self, ma, s=None, ngang=None, cam=None, co=1., xoay=0., deo=None):
+    def mon_do(self, ma, s=None, ngang=None, cam=None, co=1., xoay=0., deo=None, cao=0.):
         """Đồ vật diễn viên cầm, ném, đá được: nằm ở mét s, lệch ngang; hoặc cam=diễn viên đang cầm sẵn từ đầu phim; ba lô thì deo=diễn viên.
-        Trả về món: .nhat(nv, t) .nem(t, toi) .da(nv, t, toi) .dat(t) .tha(t); toi là diễn viên hoặc (s, ngang). Mỗi lệnh trả về giây xong."""
+        Trả về món: .nhat(nv, t) .nem(t, toi) .da(nv, t, toi) .dat(t) .tha(t); toi là diễn viên hoặc (s, ngang).
+        Tự chuyển động không cần ai: .lan(t, toi) .nay(t, toi) .bay(t, toi) .troi(t) .lan_doc(t), và .roi(t) cho món tạo với cao=mét trên cao. Mỗi lệnh trả về giây xong."""
         import do_cam
         if len(self._mon_do) >= 24: raise ValueError('một phim có tối đa 24 món cầm, ném, đá; món bày yên thì dùng p.do_vat')
-        m = do_cam.MonDo(self, ma, s, ngang, cam, _so(co, 'co'), _so(xoay, 'xoay'), deo); self._mon_do.append(m); return m
+        m = do_cam.MonDo(self, ma, s, ngang, cam, _so(co, 'co'), _so(xoay, 'xoay'), deo, _so(cao, 'cao')); self._mon_do.append(m); return m
 
     def tat_nen(self, t):
         """Nến trên mọi bánh sinh nhật đang có trong phim tắt ở giây t, có làn khói mỏng. Gọi sau khi đã đặt bánh."""

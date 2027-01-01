@@ -1,6 +1,7 @@
 """Đồ vật trong kho mà diễn viên cầm, nhặt, chuyền, ném, đá, đặt xuống được.
 
     bong = p.mon_do('dv_bongda', s=103, ngang=1)        # nằm trên đất
+    t = bong.lan(1, toi=(108, 2))                        # tự lăn, không cần ai; còn nay, bay, troi, roi, lan_doc
     t = bong.da(na, 1, toi=ben)                          # Na tự bước tới, sút cho Ben; trả về giây bóng tới nơi
     qua = p.mon_do('dv_hopqua', cam=na)                  # Na ôm sẵn từ đầu phim
     t = qua.nem(2, toi=ben)                              # tung cho Ben, Ben tự đưa tay bắt rồi ôm
@@ -68,7 +69,7 @@ def tat_lua(p, o, t, goc=None):
 
 
 class MonDo:
-    def __init__(s, p, ma, q=None, ngang=None, cam=None, co=1., xoay=0., deo=None):
+    def __init__(s, p, ma, q=None, ngang=None, cam=None, co=1., xoay=0., deo=None, cao=0.):
         import chung
         s.p, s.ma, s.co = p, ma, co; me, s.ten = p.kho_tn.lay(ma, 'do_vat'); s.V = A([v.co[:] for v in me.vertices])*co; s.cao = float(s.V[:, 2].max()); s.tron = ma in TRON; s.mot = ma in MOT_TAY
         R = float(np.abs(s.V[:, :2]).max()); s.vua = 1. if deo is None or not getattr(deo, 'ghep', False) else (lambda q: min(1., 1.1*(q[1]-q[2])*deo.co/s.cao))(s._than(deo))      # ba lô vừa lưng trẻ con
@@ -83,11 +84,11 @@ class MonDo:
             if not getattr(deo, 'ghep', False) or deo.X.kieu != 'hai_chan': raise ValueError(f'{deo.ten} không đứng hai chân nên không đeo {s.ten} được')
             s.viec.append(dict(k='deo', t=-1., nv=deo))
         elif cam is not None: s._du_tay(cam); s.viec.append(dict(k='cam', t=-1., nv=cam)); s._om(cam, 0.)
-        else: q, ngang = p._cho(q, ngang or 0.); s.viec.append(dict(k='nam', t=-1., q=q, n=ngang))
+        else: q, ngang = p._cho(q, ngang or 0.); s.viec.append(dict(k='nam', t=-1., q=q, n=ngang, **(dict(ke=float(cao), treo=True) if cao > 0 else {})))
         s.o = chung.vat_the(f'MON_{ma}_{len(p._mon_do)}', me, p.kho_tn.bo(), None, (0, 0, 0), (0, 0, 0), (co,)*3)
 
     # ---- trạng thái
-    def _gan(s): return s.viec[-1]
+    def _gan(s): return s.viec[-1]      # việc mới nhất
     def _ranh(s, nv):
         for m in s.p._mon_do:
             if m is not s and m._gan()['k'] == 'cam' and m._gan()['nv'] is nv: raise ValueError(f'{nv.ten} đang cầm {m.ten}: cho đặt xuống, trao hoặc ném đi trước đã')
@@ -216,6 +217,93 @@ class MonDo:
         t = s._toi_gan(nv, t, (a['q']-d[0]*lui-d[1]*lech, a['n']-d[1]*lui+d[0]*lech), math.atan2(d[1], d[0])); s._lam(nv, t, 'đá bóng', den=t+2.4, ra=.5); cham = t+1.75*60/110; bay = .30+l/16; s.viec.append(dict(k='bay', t=cham, den=cham+bay, tu=nv, da=True))
         if c is None: toi.quay(max(0., t), goc=math.degrees(math.atan2(-d[1], -d[0])), trong=.35)
         s._roi(cham+bay, b, d, l/bay, .25 if c is None else 1.); return round(cham+bay, 3)
+    # ---- tự chuyển động, không cần ai
+    def _tu_do(s, t, lam):
+        a = s._dang_nam(t, lam)
+        if a.get('treo'): raise ValueError(f'{s.ten} đang ở trên cao, chưa {lam} được: gọi roi(giây) trước')
+        return a
+    def _cao_dat(s, q, n):
+        """Chỗ món nằm ở (s, ngang): trên đất, hoặc nổi trên mặt biển khi nước đủ sâu."""
+        P = s.p.ven_duong(min(max(q, 0.), s.p.dai), n, 0); z = P.z if abs(n) < 4.2 else s.p.kho_tn.mat_dat(P.x, P.y, P.z); b = s._bien()
+        if b is not None and z < b+.03: z = max(b-s._sau_nuoc(P), b-.35*s.cao)      # mat_dat coi mặt nước là đất
+        return A((P.x, P.y, z))
+    def _sau_nuoc(s, P):
+        from may_quay import can
+        b = s._bien(); return 0. if b is None else max(0., b-can(s.p).cao_dat(P[0], P[1], b+30))
+    def _bien(s):
+        from may_quay import can
+        b = can(s.p); return None if b is None else b.bien
+    def _mat(s, Q):
+        """Chỗ trên mặt đất (hay mặt nước) của dãy (s, ngang), dò thưa rồi nối êm."""
+        Q = A(Q); l = np.r_[0, np.cumsum(np.linalg.norm(np.diff(Q, axis=0), axis=1))]; m = max(2, int(l[-1]/.3)+2); x = np.linspace(0, l[-1], m); W = A([s._cao_dat(np.interp(a, l, Q[:, 0]) if l[-1] else Q[0, 0], np.interp(a, l, Q[:, 1]) if l[-1] else Q[0, 1]) for a in x]); z = np.r_[W[:1, 2], W[:, 2], W[-1:, 2]]; W[:, 2] = np.maximum(W[:, 2], (z[:-2]+2*z[1:-1]+z[2:])/4); return np.stack([np.interp(l, x, W[:, k]) for k in range(3)], 1) if l[-1] else np.repeat(W[:1], len(Q), 0)
+    def _vuong(s, W, cao_=None):
+        """Khung đầu tiên món chạm cọc, rào hay đồ bày sẵn; None khi đường trống."""
+        from mathutils import Vector
+        r = max(s.ro, s.day); cay = s.p.kho_tn.cay_cua_rao(); ho = [(A(v['o'].location[:2]), float(np.linalg.norm(A([x.co[:2] for x in v['o'].data.vertices if x.co.z < 1.]), axis=1).max())*v['o'].scale[0]*.85, v['ten']) for v in s.p.kho_tn.vat if not v['cha'] and v['q'] is not None]; day = np.zeros(len(W)) if cao_ is None else cao_
+        for i in range(len(W)-1):
+            d = W[i+1]-W[i]; l = float(np.linalg.norm(d[:2]))
+            if l < 1e-5: continue
+            for h in (.15, .5, .85):
+                if day[i] > h: continue
+                for c in cay:
+                    if c.ray_cast(Vector(W[i]+A((0, 0, h))), Vector((d[0]/l, d[1]/l, 0)), r+l)[0] is not None: return i, 'cọc hoặc hàng rào'
+            for o, R, ten in ho:
+                a, b = np.linalg.norm(W[i][:2]-o), np.linalg.norm(W[i+1][:2]-o)
+                if day[i] < .6 and b < R+r and b < a: return i, ten
+        return None
+    def _di(s, t, Q, bay=None, lam='lăn', kieu=None):
+        """Xếp một quãng tự đi: Q (n, 2) từng khung theo (s, ngang), bay: cao thêm so với mặt đất. Gặp rào, đồ vật thì dừng ở đó."""
+        Q = A(Q); W = s._mat(Q); bay = np.zeros(len(Q)) if bay is None else A(bay); v = s._vuong(W, bay)
+        if v:
+            i, gi = v; s.nhac.append(f'{s.ten} {lam} tới giây {t+i/F_:.1f} thì chạm {gi} nên dừng lại ở đó; muốn đi xa hơn thì đổi chỗ tới'); lui = min(.35, .15+.05*np.linalg.norm(Q[i]-Q[max(0, i-3)])*8) if s.tron else 0.; d = Q[i]-Q[max(0, i-2)]; d = d/(np.linalg.norm(d) or 1); m = 14; e = 1-(1-np.linspace(0, 1, m))**2; h = bay[i]; roi = np.maximum(0, h-G_/2*(np.arange(1, m+1)/F_)**2) if h > 0 else np.zeros(m)
+            if h > 0 and roi[-1] > 0: k = int(math.ceil(math.sqrt(2*h/G_)*F_)); m = max(m, k); e = 1-(1-np.linspace(0, 1, m))**2; roi = np.maximum(0, h-G_/2*(np.arange(1, m+1)/F_)**2)
+            Q = np.concatenate([Q[:i+1], Q[i]-d*lui*e[:, None]]); W = s._mat(Q); bay = np.r_[bay[:i+1], roi]
+        W[:, 2] += bay+(s.r if s.tron else s.zn); den = t+(len(Q)-1)/F_; s.viec += [dict(k='duong', t=t, den=den, P=W, kieu=kieu), dict(k='nam', t=den, q=float(Q[-1, 0]), n=float(Q[-1, 1]), yen=True, noi=s._sau_nuoc(W[-1]) > .35*s.cao)]; return round(den, 3)
+    def _nhip(s, D, den, t, toc, it=.6, nhieu=12.): g = float(den)-t if den is not None else min(nhieu, max(it, D/toc)); return max(2, round(g*F_)) if g > .2 else 5
+    def _huong(s, a, toi, lam, xa=60):
+        q, n = s._duoi(toi, lam) or toi._cuoi_duong(0); D = math.hypot(q-a['q'], n-a['n'])
+        if not .15 < D <= xa: raise ValueError(f'{s.ten} {lam} từ 0,2 đến {xa} m, đang đòi {D:.1f} m')
+        return A((a['q'], a['n'])), A((q, n)), D
+    def lan(s, t, toi, den=None):
+        """Tự lăn (món không tròn thì trượt) tới (s, ngang), chậm dần rồi dừng. den: giây dừng. Trả về giây dừng."""
+        a = s._tu_do(t, 'lăn'); A_, B_, D = s._huong(a, toi, 'lăn'); m = s._nhip(D, den, t, 2.2, .8, 14); x = np.linspace(0, 1, m+1); v = np.minimum(x/.12, 1)*(1-x)**.7; e = np.r_[0, np.cumsum((v[1:]+v[:-1])/2)]; e /= e[-1]; return s._di(t, A_+(B_-A_)*e[:, None], lam='lăn' if s.tron else 'trượt')
+    def nay(s, t, toi, lan=4, cao=.7):
+        """Tự nảy lan lần tới (s, ngang), lần sau thấp hơn lần trước; cao: mét của lần nảy đầu. Trả về giây dừng."""
+        a = s._tu_do(t, 'nảy'); A_, B_, D = s._huong(a, toi, 'nảy', 30); lan = int(lan); cao = float(cao)
+        if not 1 <= lan <= 12 or not .05 <= cao <= 4: raise ValueError('nảy từ 1 đến 12 lần, cao từ 0,05 đến 4 m')
+        H = cao*.62**np.arange(lan); G = 2*np.sqrt(2*H/G_); moc = np.r_[0, np.cumsum(G)]; cuoi = .5 if s.tron else .05; u = np.arange(round((moc[-1]+cuoi)*F_)+1)/F_; i = np.clip(np.searchsorted(moc, u, 'right')-1, 0, lan-1); x = u-moc[i]; z = np.where(u < moc[-1], np.maximum(0, G_/2*x*(G[i]-x)), 0); v = np.where(u < moc[-1], 1., np.clip(1-(u-moc[-1])/cuoi, 0, 1)); e = np.cumsum(v)-v[0]; return s._di(t, A_+(B_-A_)*(e/e[-1])[:, None], z, lam='nảy')
+    def bay(s, t, toi, cao=1.6, den=None):
+        """Gió cuốn bay tới (s, ngang), lượn lên cao mét rồi sà xuống đất. Trả về giây đáp xuống."""
+        a = s._tu_do(t, 'bay'); A_, B_, D = s._huong(a, toi, 'bay', 80); m = s._nhip(D, den, t, 2.6, 1.6, 20); x = np.linspace(0, 1, m+1); u = x*m/F_; e = x*x*(3-2*x)*.5+x*.5; e = e-e[0]; w = np.sin(math.pi*x); n_ = A((-(B_-A_)[1], (B_-A_)[0]))/D; Q = A_+(B_-A_)*e[:, None]+n_*(w*min(.8, D*.12)*np.sin(u*1.9))[:, None]; z = float(cao)*np.minimum(1, np.minimum(x/.25, (1-x)/.35))**1.3*(1+.22*np.sin(u*2.6)); return s._di(t, Q, np.maximum(0, z), lam='bay', kieu='gió')
+    def troi(s, t, toi=None, den=None):
+        """Sóng cuốn ra khơi: dập dềnh ra rồi vào, mỗi đợt xa hơn. toi: (s, ngang) trên mặt nước, bỏ trống thì app chọn. Trả về giây tới nơi; sau đó vẫn nổi dập dềnh."""
+        a = s._tu_do(t, 'trôi'); b = s._bien()
+        if b is None: raise ValueError('nơi này không có biển nên không trôi được; có biển: mau_dao_dua, mau_pho_bien')
+        if toi is None:
+            sg = math.copysign(1, a['n'] or -1); x = next((k for k in np.arange(1, 60, 1.) if s._sau_nuoc(s.p.ven_duong(a['q'], a['n']+sg*k, 0)) > .5), None)
+            if x is None: raise ValueError(f'{s.ten} nằm xa nước quá: đặt sát mép nước, ở mau_dao_dua là ngang khoảng -47 đến -56')
+            toi = (a['q'], a['n']+sg*(x+5))
+        A_, B_, D = s._huong(a, toi, 'trôi', 60)
+        if s._sau_nuoc(s.p.ven_duong(*B_, 0)) < .15: raise ValueError('chỗ tới phải ở trên mặt nước, xa bờ hơn nữa')
+        m = s._nhip(D, den, t, 1.5, 3., 20); x = np.linspace(0, 1, m+1); u = x*m/F_; e = x*x*(3-2*x)+.10*np.sin(u*2.1)*np.sin(math.pi*x); Q = A_+(B_-A_)*np.clip(e, 0, 1.05)[:, None]; sau = np.clip(A([s._sau_nuoc(s.p.ven_duong(*q, 0)) for q in Q[::6]])/.3, 0, 1); sau = np.interp(np.arange(len(Q)), np.arange(0, len(Q), 6), sau); return s._di(t, Q, sau*.05*np.sin(u*2.4+.5), 'trôi', 'nước')
+    def roi(s, t):
+        """Món đặt trên cao (mon_do(..., cao=5)) rơi xuống ở giây t, nảy rồi nằm yên. Trả về giây chạm đất."""
+        a = s._dang_nam(t, 'rơi')
+        if not a.get('treo'): raise ValueError(f'{s.ten} đang nằm trên đất: muốn cho rơi thì tạo bằng mon_do(..., cao=mét)')
+        c = t+math.sqrt(2*a['ke']/G_); s.viec.append(dict(k='bay', t=t, den=c, tu=None)); g = s.p.duong(a['q'])[1]; s._roi(c, (a['q'], a['n']), (math.cos(g+1.1), math.sin(g+1.1)), 1.2); return round(c, 3)
+    def lan_doc(s, t, xa=25.):
+        """Tự lăn theo chỗ dốc nhất, nhanh dần, tới chỗ bằng hoặc hết xa mét thì dừng. Trả về giây dừng."""
+        a = s._tu_do(t, 'lăn xuống dốc')
+        if not s.tron: raise ValueError(f'{s.ten} không tròn nên không lăn dốc được')
+        q = A((a['q'], a['n'])); v = np.zeros(2); Q = [q]; L = 0.; z = lambda q, n: s._cao_dat(q, n)[2]; doc = lambda q: A((z(q[0]+.35, q[1])-z(q[0]-.35, q[1]), z(q[0], q[1]+.35)-z(q[0], q[1]-.35)))/.7; g = doc(q)
+        if np.linalg.norm(g) < .05: raise ValueError(f'chỗ s={q[0]:.0f}, ngang={q[1]:.1f} gần như bằng phẳng nên không tự lăn được: chọn chỗ dốc, hoặc dùng lan(t, toi=(s, ngang))')
+        for i in range(20*F_):
+            if i % 2 == 0: g = doc(q)
+            k = np.linalg.norm(v); v = v-g*G_*5/7/F_; k = np.linalg.norm(v); v = v*max(0., 1-(.25+.06*k)/F_/max(k, 1e-6)*1.) if k else v; v = v*min(1, 9/max(np.linalg.norm(v), 1e-6)); q = q+v/F_; L += np.linalg.norm(v)/F_
+            if not (0 < q[0] < s.p.dai and abs(q[1]) < 110): break
+            Q.append(q)
+            if (i > 12 and np.linalg.norm(v) < .10 and np.linalg.norm(g) < .09) or L > xa-np.linalg.norm(v)*.6: break
+        k = np.linalg.norm(v); m = max(4, int(1.1*F_)); e = np.linspace(0, 1, m+1)[1:]; Q = np.concatenate([Q, Q[-1]+v*(1.1/2)*(1-(1-e)**2)[:, None]]); return s._di(t, Q)
     def tha(s, t):
         """Buông tay: bóng bay thì bay lên trời, món khác thì rơi xuống chân. Trả về giây buông."""
         nv = s._dang_cam(t, 'thả')
@@ -273,17 +361,29 @@ class MonDo:
                     C0 = s._dat_dat(a['q0'], a['n0'])+giu; x = np.clip((u-a['t'])/a['lan'], 0, 1); e = 1-(1-x)**2; gh_ = np.stack([s._dat_dat(a['q0']+(a['q']-a['q0'])*k, a['n0']+(a['n']-a['n0'])*k)+giu for k in np.linspace(0, 1, 7)]); Q = np.stack([np.interp(e, np.linspace(0, 1, 7), gh_[:, k]) for k in range(3)], 1); vz = a.get('vz', 3.); t0 = a['t']; n_ = NAY.get(s.ma, 0.)
                     while vz*n_ > .6: vz *= n_; d = 2*vz/G_; b = (u >= t0) & (u < t0+d); Q[b, 2] += vz*(u[b]-t0)-G_/2*(u[b]-t0)**2; t0 += d
                     P[j] = Q
-                    if s.tron: ds_ = np.r_[0, np.cumsum(np.linalg.norm(np.diff(Q[:, :2], axis=0), axis=1))]; d = Q[-1]-C0; l = np.linalg.norm(d[:2]) or 1.; tr = A((-d[1]/l, d[0]/l, 0)); H[j] = quanh(tr, ds_/s.r)@Hc
+                    if s.tron: ds_ = np.r_[0, np.cumsum(np.linalg.norm(np.diff(Q[:, :2], axis=0), axis=1))]; d = Q[-1]-C0; l = float(np.linalg.norm(d[:2])); tr = A((-d[1]/l, d[0]/l, 0)) if l > .02 else A((1., 0, 0)); H[j] = quanh(tr, ds_/s.r)@Hc
                     else: H[j] = Hc
-                elif a.get('yen'): P[j], H[j] = dau, Hc      # hộp đang mở, đứng yên tại chỗ
+                elif a.get('yen'):      # đứng yên tại chỗ; trên mặt nước thì dập dềnh
+                    P[j], H[j] = dau, Hc
+                    if a.get('noi'): x = u-a['t']; P[j, 2] += .05*(np.sin(x*2.1)*np.minimum(x, 1)); P[j, 0] += .10*np.sin(x*.7); H[j] = quanh(TRAI, .10*np.sin(x*1.9)*np.minimum(x, 1))@Hc
                 elif a.get('tu'):      # đặt xuống
                     w = muot((u-a['t'])/.2)[:, None]; Dt = A((dau[0], dau[1], 0)); z = s.p.kho_tn.mat_dat(dau[0], dau[1], D[2]) if abs(a['n']) >= 4.2 else D[2]-giu[2]; Dt[2] = z+giu[2]; P[j] = dau*(1-w)+Dt*w; H[j] = Hc; a['P'] = Dt
                 else: P[j] = D; H[j] = quanh(LEN, s.p.duong(a['q'])[1]+s.goc0) if not i else Hc
+            elif a['k'] == 'duong':      # tự lăn, nảy, bay, trôi
+                W = a['P']; x = (u-a['t'])*F_; Q_ = np.stack([np.interp(x, np.arange(len(W)), W[:, c]) for c in range(3)], 1); w = muot(x/3)[:, None]; P[j] = Q_+(truoc-Q_[0])*(1-w); d = np.diff(np.r_[truoc[None], P[j]], axis=0)[:, :2]; l = np.linalg.norm(d, axis=1)
+                if s.tron:
+                    M_ = Hc; k_ = .45 if a['kieu'] == 'nước' else 1.
+                    for i_ in range(len(j)): M_ = quanh(A((-d[i_, 1], d[i_, 0], 0))/l[i_], l[i_]/s.r*k_)@M_ if l[i_] > 1e-6 else M_; H[j[i_]] = M_
+                elif a['kieu'] == 'gió': b = np.sin(np.pi*np.clip(x/max(len(W)-1, 1), 0, 1)); H[j] = quanh(LEN, .9*b*np.sin((u-a['t'])*1.3))@quanh(TRUOC, .55*b*np.sin((u-a['t'])*2.3))@quanh(TRAI, .35*b*np.sin((u-a['t'])*3.1))@Hc
+                elif a['kieu'] == 'nước': H[j] = quanh(TRAI, .10*np.sin((u-a['t'])*1.9))@Hc
+                else: H[j] = Hc
+                for nv in s.p.nv:
+                    if getattr(nv, 'la_nguoi', False): X = nv._dung_san()['pos'][j]; g_ = (np.linalg.norm((X-P[j])[:, :2], axis=1) < .16*nv._cao) & (P[j, 2]-X[:, 2] < nv._cao) & (P[j, 2] > X[:, 2]); g_.sum() > 2 and s.nhac.append(f'{s.ten} đi xuyên qua {nv.ten} ở giây {u[g_][0]:.1f}: đổi đường đi')
             elif a['k'] == 'bay':
                 b = V[i+1]; d_ = a['den']-a['t']; k = ((u-a['t'])/d_)[:, None]
-                if a.get('da'): C = s._chan(a['tu'])[j[0]]; h_ = float(np.linalg.norm(C-truoc))-s.r; h_ > .30 and s.nhac.append(f"{a['tu'].ten} đá chưa chạm {s.ten} (hở {h_:.1f} m) ở giây {a['t']:.1f}")
-                den = tay[id(b['nv'])][0][min(np.searchsorted(T, a['den']), n-1)] if b['k'] == 'cam' else s._dat_dat(b['q0'], b['n0'])+giu; dau = truoc; W = dau*(1-k)+den*k; W[:, 2] += G_/2*d_*d_*(k*(1-k))[:, 0]; P[j] = W; b['vz'] = abs((den[2]-dau[2])/d_-G_/2*d_); d = den-dau; l = np.linalg.norm(d[:2]) or 1.; tr = A((-d[1]/l, d[0]/l, 0))
-                H[j] = quanh(tr, (u-a['t'])*(l/d_/s.r*.8 if a.get('da') else -4.))@Hc if s.tron else quanh(LEN, .9*muot(k[:, 0]))@Hc
+                if a['tu'] and a.get('da'): C = s._chan(a['tu'])[j[0]]; h_ = float(np.linalg.norm(C-truoc))-s.r; h_ > .30 and s.nhac.append(f"{a['tu'].ten} đá chưa chạm {s.ten} (hở {h_:.1f} m) ở giây {a['t']:.1f}")
+                den = tay[id(b['nv'])][0][min(np.searchsorted(T, a['den']), n-1)] if b['k'] == 'cam' else s._dat_dat(b['q0'], b['n0'])+giu; dau = truoc; W = dau*(1-k)+den*k; W[:, 2] += G_/2*d_*d_*(k*(1-k))[:, 0]; P[j] = W; b['vz'] = abs((den[2]-dau[2])/d_-G_/2*d_); d = den-dau; l = float(np.linalg.norm(d[:2])); tr = A((-d[1]/l, d[0]/l, 0)) if l > .02 else A((1., 0, 0))
+                H[j] = quanh(tr, (u-a['t'])*(l/d_/s.r*.8 if a.get('da') else -4. if l > .02 else 0.))@Hc if s.tron else quanh(LEN, .9*muot(k[:, 0]))@Hc
             else:
                 x = u-a['t']; P[j] = truoc+np.stack([.35*x+.25*np.sin(x*1.1), .2*x+.2*np.sin(x*.8), 1.15*x+.25*x*x], 1); H[j] = quanh(LEN, .5*np.sin(x*.9))@Hc
             Hc = H[j[-1]]

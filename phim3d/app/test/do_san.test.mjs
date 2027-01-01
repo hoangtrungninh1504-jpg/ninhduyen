@@ -84,3 +84,7 @@ test('đặt bên đường rừng: đứng trên đất, không đứng trên �
 test('diễn viên cầm, nhặt, ném, bắt, đá, đặt, thả đồ vật: tay khít, chân trúng bóng, ô che đầu, ba lô bám lưng cả khi nhảy; gọi sai thì báo rõ', { skip: coBpy && existsSync(path.join(T, '..', '..', '.kho_dem')) ? false : 'chưa có bpy hoặc kho dựng sẵn' }, async () => {
   const r = await hoi(PY, [path.join(T, 'kiem_do_cam.py')], { hanGiay: 300 }); assert.equal(r.ma, 0, r.duoi.join('\n')); const k = JSON.parse(r.ra.trim().split('\n').at(-1)); assert.deepEqual(k.loi, []); assert.ok(k.so >= 5);
 });
+
+for (const noi of ['rung', 'mau_dao_dua']) test(`đồ vật tự lăn, nảy, bay, trôi, rơi ở ${noi}: không chìm, không lơ lửng, không xuyên rào`, { skip: coBpy && existsSync(path.join(T, '..', '..', '.kho_dem')) ? false : 'chưa có bpy hoặc kho dựng sẵn' }, async () => {
+  const r = await hoi(PY, [path.join(T, 'kiem_tu_lan.py'), noi], { hanGiay: 300 }); assert.equal(r.ma, 0, r.duoi.join('\n')); const k = JSON.parse(r.ra.trim().split('\n').at(-1)); assert.deepEqual(k.loi, []); assert.equal(k.so, noi === 'rung' ? 9 : 1);
+});

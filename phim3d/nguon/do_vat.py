@@ -938,13 +938,18 @@ class Kho:
                 if abs((o.matrix_world.to_3x3() @ n).normalized().z) > .5 and (tot is None or p.z > tot and p.z < z + 3 or tot > z + 3 and p.z < tot): tot = p.z
         return z if tot is None else tot
 
+    def cay_cua_rao(s):
+        """Cây dò va chạm của cọc tiêu, hàng rào."""
+        from mathutils.bvhtree import BVHTree
+        if s.nen is None: P = s.p.ven_duong(1, 0, 0); s.mat_dat(P.x, P.y, P.z)
+        if s.cay_rao is None: s.cay_rao = [BVHTree.FromPolygons([o.matrix_world @ v.co for v in o.data.vertices], [f.vertices[:] for f in o.data.polygons]) for o in s.rao]
+        return s.cay_rao
+
     def ne_rao(s, V, q, ngang, goc):
         """Cọc tiêu, hàng rào dọc đường là một lưới liền nên không ẩn từng cái được: món chạm vào thì nhích ra chỗ trống gần nhất, tối đa chừng hai mét, không lấn lòng đường."""
         from mathutils import Vector
         from mathutils.bvhtree import BVHTree
-        P = s.p.ven_duong(q, ngang, 0); s.mat_dat(P.x, P.y, P.z)
-        if not s.rao: return q, ngang
-        if s.cay_rao is None: s.cay_rao = [BVHTree.FromPolygons([o.matrix_world @ v.co for v in o.data.vertices], [f.vertices[:] for f in o.data.polygons]) for o in s.rao]
+        if not s.cay_cua_rao(): return q, ngang
         D = V[V[:, 2] < 1.4]; (x0, y0), (x1, y1) = D[:, :2].min(0) - .03, D[:, :2].max(0) + .03; h = max(.1, min(1.4, float(D[:, 2].max()))); ho = 4.2 + min(float(np.abs(D[:, :2]).max()), abs(ngang) - 4.2)
         def vuong(q_, n_):
             if not 0 <= q_ <= s.p.dai: return True
