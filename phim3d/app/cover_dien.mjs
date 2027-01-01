@@ -17,6 +17,23 @@ export function doanVai(dt, cu) {
   dt.forEach((d, i) => { const m = gan[i] && phieu[i].get(gan[i]), nhi = Math.max(0, ...[...phieu[i]].filter(([v]) => v !== gan[i]).map(([, x]) => x)); ra.set(d.tep, { vai: gan[i], chac: !!m && m > nhi * 1.5 }); }); return ra;
 }
 
+/** Trong từng cú, ai là vai nào. Claude kể vai từ trái sang phải ở hình đầu cú, máy đo được mỗi người đứng đâu: số người bằng số vai và đứng tách nhau thì ghép thẳng, không phụ thuộc máy có nối đúng người qua chỗ cắt hay không.
+ *  Cùng khuôn với doanVai, thêm cu[].x là chỗ đứng trên hình. Trả về Map(tep -> [vai của từng cu]); undefined: cú đó không biết chắc, theo vai chung của tệp. */
+export function vaiTungCu(dt, cu) {
+  const ra = new Map(dt.map((d) => [d.tep, d.cu.map(() => undefined)])), chung = (a, b) => Math.min(a.den, b.den) - Math.max(a.tu, b.tu);
+  for (const c of cu) {
+    const co = dt.flatMap((d) => { const ds = d.cu.map((q, k) => ({ q, k })).filter(({ q }) => chung(q, c) > Math.min(.25, (c.den - c.tu) / 2)); return ds.length ? [{ tep: d.tep, ds, x: ds[0].q.x, tre: ds[0].q.tu - c.tu }] : []; });
+    if (!co.length || co.length !== c.vai.length || co.some((o) => !Number.isFinite(o.x) || o.tre > .5)) continue;
+    co.sort((a, b) => a.x - b.x); if (co.some((o, i) => i && o.x - co[i - 1].x < .05)) continue;
+    co.forEach((o, i) => { for (const { k } of o.ds) ra.get(o.tep)[k] = c.vai[i]; });
+  }
+  return ra;
+}
+/** Vai của một người trong khoảng [tu, den) giây của video: vai riêng của cú đó, không có thì vai chung. */
+export function vaiLuc(d, tu, den) {
+  let tot = null, m = 0; for (const q of d.cu ?? []) { const g = Math.min(q.den, den) - Math.max(q.tu, tu); if (g > m) { m = g; tot = q; } } return tot && tot.ai !== undefined ? tot.ai : d.vai ?? null;
+}
+
 /** Cắt khung [tu, den) giây của video ra một tệp động tác riêng. null khi đoạn đó không thấy rõ người. */
 export function catTep(d, tu, den) {
   const dau = Number(d.bat_dau) || 0, a = Math.max(0, Math.round((tu - dau) * FPS)), b = Math.min(d.khop.length, Math.round((den - dau) * FPS)); if (b - a < 6) return null;
@@ -24,14 +41,14 @@ export function catTep(d, tu, den) {
   const goc = Array.isArray(d.goc) ? d.goc.slice(a, b) : undefined; return { loai: d.loai, phien_ban: d.phien_ban, ten: d.ten, fps: d.fps, he_truc: d.he_truc, khop: k, ...(goc?.every((g) => Array.isArray(g)) ? { goc } : {}), lap: false, guong: d.guong === true, nguon: 'bắt từ video mẫu', tre: a - Math.round((tu - dau) * FPS) };
 }
 
-/** Động tác cho một phần phim. cu: các cú của phần (giờ của phần), doan: các Doan; nguon(c) -> giây bắt đầu của cú đó trong video, hoặc null. nguoi: [{ nv, doc() }].
+/** Động tác cho một phần phim. cu: các cú của phần (giờ của phần), doan: các Doan; nguon(c) -> giây bắt đầu của cú đó trong video, hoặc null. nguoi: [{ nv, doc(), trong(tu, den): lúc đó có đúng là người này }].
  *  Trả về { them: lời dặn, tep: Map(tên tệp -> nội dung) }. */
 export function dongTacPhan({ cu, doan, nguon, nguoi, ten = (m) => m }) {
   const tep = new Map(), dong = [];
   for (const c of cu) {
     const g = nguon(c); if (g === null) continue; const dau = doan.find((d) => c.tu >= d.tu - 1e-6 && c.tu < d.den - 1e-6)?.tu ?? 0;
     for (const n of nguoi) {
-      if (!c.nv.includes(n.nv) || !dienDuoc(n.nv)) continue; const d = n.doc(); if (!d) continue; const x = catTep(d, g, g + c.den - c.tu); if (!x) continue;
+      if (!c.nv.includes(n.nv) || !dienDuoc(n.nv) || n.trong && !n.trong(g, g + c.den - c.tu)) continue; const d = n.doc(); if (!d) continue; const x = catTep(d, g, g + c.den - c.tu); if (!x) continue;
       const { tre, ...noi } = x, s = JSON.stringify(noi), f = `dt_${n.nv}_${createHash('sha256').update(s).digest('hex').slice(0, 8)}.dongtac.json`; if ([...dong].some((y) => y.so === c.so && y.nv === n.nv)) continue;
       tep.set(f, s); dong.push({ so: c.so, nv: n.nv, chu: `Cú ${c.so}: ${ten(n.nv)} ('${n.nv}'): .lam(${so3(c.tu - dau + tre / FPS)}, '${f}', den=${so3(c.den - dau)}, vao=.08, ra=.08)` });
     }

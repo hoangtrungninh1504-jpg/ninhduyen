@@ -88,6 +88,8 @@ Vai trong mẫu là người thì Claude gợi ý diễn viên có tay chân. Kh
 
 118 diễn viên đều gán được cho vai. 87 người có dáng người (hai tay, hai chân) thì nhận được động tác bắt từ mẫu; con bốn chân, cá, rắn, côn trùng thì Claude tự cho diễn.
 
+**Ai là ai qua chỗ cắt.** Máy nối người giữa các cú bằng màu áo nên có thể nhầm khi hai người mặc giống nhau. Vì vậy Claude kể vai của mỗi cú từ trái sang phải, máy ghi chỗ đứng (`cu[].ngang_hinh`), app ghép từng cú riêng (`vaiTungCu`). Hai người đứng sát nhau, hay số người khác số vai, thì theo vai chung của tệp. Người dùng sửa được từng cảnh ở mục Động tác.
+
 ## 5. Bảng điểm đo gì
 Chấm hai lần: trên bảng phân cảnh (trước khi vẽ, lệch thì tự nhờ Claude sửa, tối đa hai lần, và chỉ khi người dùng chưa tự nhờ sửa) và trên phim đã vẽ.
 Mười mục, mục nào không đo được thì bỏ khỏi điểm và ghi rõ. Số cú; giây cắt lệch tối đa 2 khung; cỡ cảnh (đo từ hình thật của app, thước khá thô nên trung cảnh và cận cảnh không phân biệt chắc); hướng hình trôi; chữ trên hình; lời đúng câu, lệch tối đa 0,25 giây; câu nào cũng nghe được tiếng. Phim đã vẽ thì thêm ba mục đo trên hình bằng `nguon/cover_cham.py`: máy quay, tông màu, lỗi hoạt ảnh. Bản dựng không có lời mà phim tự thêm câu nói thì bị trừ.
