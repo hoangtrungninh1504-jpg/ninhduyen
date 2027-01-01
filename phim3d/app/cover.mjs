@@ -535,7 +535,7 @@ export class Cover {
           if (nhip) { const T = 60 / nhip.nhip; Object.assign(d, { bpm: nhip.nhip, nhip_dau: +((((nhip.phach?.[0] ?? 0) - bat) % T + T) % T).toFixed(3) }); }
           const tin = d.khop.flatMap((q) => q.map((p) => p?.[3] ?? 0)), ten = `${ds.length + 1}.dongtac.json`; writeFileSync(path.join(moi, ten), JSON.stringify(d));
           const n = bc.get(f), xem_lai = n?.nham_truoc_sau > 0 ? 'có lúc không rõ mặt trước hay sau lưng' : n?.tin < .45 ? 'dáng bắt được không chắc' : null;
-          ds.push({ tep: ten, ...(xem_lai ? { xem_lai } : {}), tu: +bat.toFixed(2), den: +(bat + d.khop.length / 24).toFixed(2), tin: +(tin.reduce((a, c) => a + c, 0) / (tin.length || 1)).toFixed(2), cu: (Array.isArray(d.cu) && d.cu.length ? d.cu : [{ tu: bat, den: bat + d.khop.length / 24 }]).map((c) => ({ tu: Number(c.tu) || 0, den: Number(c.den) || 0, ...(Number.isFinite(c.ngang_hinh) ? { x: c.ngang_hinh } : {}) })) });
+          ds.push({ tep: ten, ...(xem_lai ? { xem_lai } : {}), ...(n?.chac_dung_nguoi < .7 ? { de_lan: true } : {}), tu: +bat.toFixed(2), den: +(bat + d.khop.length / 24).toFixed(2), tin: +(tin.reduce((a, c) => a + c, 0) / (tin.length || 1)).toFixed(2), cu: (Array.isArray(d.cu) && d.cu.length ? d.cu : [{ tu: bat, den: bat + d.khop.length / 24 }]).map((c) => ({ tu: Number(c.tu) || 0, den: Number(c.den) || 0, ...(Number.isFinite(c.ngang_hinh) ? { x: c.ngang_hinh } : {}) })) });
         }
       }
       rmSync(this.d(ma, 'dong_tac'), { recursive: true, force: true, maxRetries: 10, retryDelay: 200 }); await doiTen(moi, this.d(ma, 'dong_tac'));
