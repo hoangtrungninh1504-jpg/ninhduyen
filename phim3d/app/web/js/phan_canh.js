@@ -2,7 +2,7 @@
 import { api } from './api.js';
 import { $, $$, bao, docTo, el, giay, hoi, ic, itDong, khoiTrong, nho, veDau, lam, nut, nutHinh, oChon, oDoan, phutGiay, truong } from './chung.js';
 import { DANG, KHO, TT, giaiDoan, layNV, layViec, lenh, nhanBan, nhomCua, tenPhim, tiLe } from './trang_thai.js';
-import { hoiXuat } from './phong_chieu.js';
+import { choChep, hoiXuat } from './phong_chieu.js';
 
 export const TEN = 'Phân cảnh';
 const GOC = ['Toàn cảnh', 'Trung cảnh', 'Cận cảnh', 'Từ trên cao'], QUAY = ['Máy đứng yên', 'Máy chạy theo', 'Lia ngang', 'Đẩy vào', 'Kéo ra', 'Vòng quanh'], VAO = [['', 'Giữ như cũ'], ['Cắt thẳng', 'Cắt thẳng'], ['Mờ dần', 'Mờ dần'], ['Tối dần', 'Tối dần'], ['Quét ngang', 'Quét ngang'], ['Phóng sao', 'Phóng sao']],
@@ -142,7 +142,7 @@ function loiNho() {
 }
 async function guiSua(d) {
   if (dangGui) return; dangGui = true; const v = phim(), m = ma(), c = ch, n = N(), duyet = v.trang_thai === 'duyet';
-  await lam(async () => { const r = await lenh(async () => { const x = await api.suaPhim(id, c ? { ...d, dai: undefined, chuong: soCh(), dai_chuong: d.dai } : d); if (duyet) DA_GUI.set(m, n.cu); return x; }); if (NHAP.get(m) === n) NHAP.delete(m); ghiNhap(m); bao(duyet ? 'Claude đang sửa, xong sẽ cho bạn xem lại' : 'Claude đang làm bản mới, phim cũ vẫn còn'); const t = r.id === v.id ? `#phan-canh/${m}` : `#dang-ve/${r.id}`; if (location.hash === t) { khoa = ''; capNhat(); } else location.hash = t; }, $('#pc-ve')); dangGui = false;
+  await lam(async () => { const r = await choChep(v, $('#pc-ve'), () => lenh(async () => { const x = await api.suaPhim(id, c ? { ...d, dai: undefined, chuong: soCh(), dai_chuong: d.dai } : d); if (duyet) DA_GUI.set(m, n.cu); return x; })); if (NHAP.get(m) === n) NHAP.delete(m); ghiNhap(m); bao(duyet ? 'Claude đang sửa, xong sẽ cho bạn xem lại' : 'Claude đang làm bản mới, phim cũ vẫn còn'); const t = r.id === v.id ? `#phan-canh/${m}` : `#dang-ve/${r.id}`; if (location.hash === t) { khoa = ''; capNhat(); } else location.hash = t; }, $('#pc-ve')); dangGui = false;
 }
 function veLai() {
   const c = N().cu[chon]; if (c.so === null || c.nhan !== undefined) return bao('Cú này mới thêm nên phải gửi cả phim. Bấm nút Gửi Claude ở đầu trang.', { xau: true });

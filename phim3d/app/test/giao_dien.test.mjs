@@ -127,7 +127,7 @@ test('nhân vật tự tạo có ảnh tách nền; lưu lại mà không tách 
 
 test('giao diện: mọi tệp trang nhắc tới đều được phục vụ, gói tải kèm đủ, nút xóa phim không gọi đường xóa hẳn', async () => {
   const W = path.join(T, '..', 'web'), doc = (...x) => readFileSync(path.join(W, ...x), 'utf8'), js = readdirSync(path.join(W, 'js')), css = readdirSync(path.join(W, 'css')), goiTai = readFileSync(path.join(T, '..', '..', 'dong_goi.py'), 'utf8');
-  const tep = new Set(['/', '/logo.png', ...[...doc('index.html').matchAll(/(?:src|href)="([^"#]+)"/g)].map((m) => `/${m[1]}`), ...js.flatMap((f) => [...doc('js', f).matchAll(/from '\.\/([a-z_]+\.js)'/g)].map((m) => `/js/${m[1]}`)), ...js.flatMap((f) => [...doc('js', f).matchAll(/'(hinh\/[a-z0-9_-]+\.(?:webp|jpg))'/g)].map((m) => `/${m[1]}`)), ...css.flatMap((f) => [...doc('css', f).matchAll(/url\(\.\.\/([^)]+)\)/g)].map((m) => `/${m[1]}`))]);
+  const tep = new Set(['/', '/logo.png', ...[...(doc('index.html') + doc('dang_mo.html')).matchAll(/(?:src|href)="([^"#]+)"/g)].map((m) => `/${m[1]}`), ...js.flatMap((f) => [...doc('js', f).matchAll(/from '\.\/([a-z_]+\.js)'/g)].map((m) => `/js/${m[1]}`)), ...js.flatMap((f) => [...doc('js', f).matchAll(/'(hinh\/[a-z0-9_-]+\.(?:webp|jpg))'/g)].map((m) => `/${m[1]}`)), ...css.flatMap((f) => [...doc('css', f).matchAll(/url\(\.\.\/([^)]+)\)/g)].map((m) => `/${m[1]}`))]);
   assert.ok(tep.size > 40); for (const x of tep) assert.equal((await goi(x)).ma, 200, x);
   for (const f of js) assert.ok(tep.has(`/js/${f}`), `${f} không ai dùng`);
   for (const [d, ds] of [['js', js], ['css', css]]) for (const f of ds) assert.ok(new RegExp(`app/web/${d}/\\{t\\}[^\\n]*"${f.split('.')[0]}"`).test(goiTai), f);
