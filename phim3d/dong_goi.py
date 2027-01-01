@@ -46,7 +46,7 @@ BAT_BUOC = [
     "nguon/am_thanh.py", "nguon/giong_noi.py", "nguon/giong_can.json", "nguon/tuy_chon_am.json",
     "anh/ho.png", "anh/te.png",
     "app/ben_vung.mjs", "app/anh_nho.mjs", "app/khoi_phuc.mjs", "app/nhat_ky.mjs", "app/ho_tro.mjs", "app/o_dia.mjs", "app/con_sot.mjs", "app/mot_app.mjs", "app/nap_dan.mjs",
-    "app/giu_thuc.mjs", "app/giu_thuc.py", "app/canh_cha.py", "app/card.mjs", "app/khoa_nang.mjs", "app/do_card.py", "app/mau/1_ruot_duoi.py",
+    "app/khong_dung.mjs", "app/giu_thuc.mjs", "app/giu_thuc.py", "app/canh_cha.py", "app/card.mjs", "app/khoa_nang.mjs", "app/do_card.py", "app/mau/1_ruot_duoi.py",
     "app/cover.mjs", "app/cover_viet.mjs", "app/cover_diem.mjs", "app/cover_tai.mjs", "app/cover_do.py", "app/cover_ai.py", "app/cover_bung.py",
     # giao diện ghép tên các ảnh này lúc chạy nên không dò được từ mã; ảnh của mẫu tạo sẵn thì anh_mau() lo
     "app/web/hinh/khung.jpg", *(f"app/web/hinh/nv-{t}.webp" for t in ("ho", "te", "sau", "soi", "gio", "lam_lam", "bac_buyt", "cuu_hoa", "dom_dom", "ben_ut")),

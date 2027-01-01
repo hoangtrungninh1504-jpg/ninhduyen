@@ -111,12 +111,12 @@ export function taoServer({ hang = new HangDoi(), xuong = new Xuong(), am = new 
         }
         if (url === '/api/thu-vien') return json({ ...await thuVien.tongQuan(), phien_ban: hang.phienThuVien(), viec: hang.danhSach((v) => v.trang_thai === 'xong') });
         if (url === '/api/ho-tro') { const t = tepHoTro({ hang, xuong, moiTruong: mt, cai: caiVao }); return gui(200, 'text/plain', t.than, { 'content-disposition': `attachment; filename="${t.ten}"` }); }
-        if (url === '/api/trang-thai') { if (!mt) kiem(); const nhe = /[?&]nhe=1\b/.test(req.url); return json({ viec: hang.danhSach(nhe ? (v) => v.trang_thai !== 'xong' : undefined), thu_vien: hang.phienThuVien(), trong_gb: trongGB(hang.goc), nhap_net: hang.nhapNet(), dang_ghep: Object.fromEntries(hang.tienGhep ?? []), cho_nang: KHOA.dsCho(), moi_truong: mt, dang_kiem: !!mtDang || dangThu > 0, cai: caiVao, giong }); }
+        if (url === '/api/trang-thai') { if (!mt) kiem(); const nhe = /[?&]nhe=1\b/.test(req.url); return json({ viec: hang.danhSach(nhe ? (v) => v.trang_thai !== 'xong' : undefined), thu_vien: hang.phienThuVien(), trong_gb: trongGB(hang.goc), nhap_net: hang.nhapNet(), dang_ghep: Object.fromEntries(hang.tienGhep ?? []), cho_nang: KHOA.dsCho(), dang_chep: Object.fromEntries([...hang.dangChep ?? []].map(([k, x]) => [k, x.phan])), moi_truong: mt, dang_kiem: !!mtDang || dangThu > 0, cai: caiVao, giong }); }
         if ((m = /^\/api\/viec\/([a-z0-9]{6,40})\/(kich-ban|phim|tai|bia|tai-bia|phan-canh|dan-y|srt)$/.exec(url))) {
           if (m[2] === 'phan-canh') return json(hang.phanCanh(m[1]));
           const v = hang.lay(m[1]);
-          if (m[2] === 'dan-y') return json(hang.danY(v.id));
-          if (m[2] === 'kich-ban') return json(hang.kichBan(v.id));
+          if (m[2] === 'dan-y') return json(await hang.danY(v.id));
+          if (m[2] === 'kich-ban') return json(await hang.kichBan(v.id));
           if (m[2] === 'bia') return tep(hang.bia(v.id), 'image/png');
           if (v.trang_thai !== 'xong') return json({ loi: 'Phim chưa xong' }, 404);
           const ten = tenTai(v), kem = (duoi) => ({ 'content-disposition': taiVe(ten.replace(/mp4$/, duoi), `phim.${duoi}`) });
@@ -161,7 +161,7 @@ export function taoServer({ hang = new HangDoi(), xuong = new Xuong(), am = new 
       if (await tro.lam(url, d ?? {}, json)) return;
       if (await card.lam(url, d ?? {}, json)) return;
       const tatGiong = () => { if (d?.am_thanh && giong?.co === false) d.am_thanh.giong = false; }; // máy không đọc được thì không hứa với Claude là có tiếng nói
-      if (url === '/api/viec') { tatGiong(); return json({ id: hang.tao(d).id }, 201); }
+      if (url === '/api/viec') { tatGiong(); return json({ id: (await hang.tao(d)).id }, 201); }
       if (url === '/api/logo') { if (d.xoa === true) { xoaLogo(); return json(null); } return json(await luuLogo(d)); }
       if (url === '/api/am-thanh/goi-ten') { const g = amGoiTen(String(d?.ke ?? '').slice(0, 6000)); return json({ dung: g.dung.map((c) => c.ten), gan: g.gan.map((c) => c.ten), thieu: g.thieu }); }
       if ((m = /^\/api\/am-thanh\/(xem|goi-y|luu)$/.exec(url))) {
@@ -206,8 +206,8 @@ export function taoServer({ hang = new HangDoi(), xuong = new Xuong(), am = new 
         if (lam === 'doi-ten') hang.doiTen(id, d.ten);
         if (lam === 'xoa') hang.xoa(id);
         if (lam === 'sua') tatGiong();
-        if (lam === 'sua') return json({ id: hang.sua(id, d).id }, 201);
-        if (lam === 'ban-dep') return json({ id: hang.banDep(id, d).id }, 201);
+        if (lam === 'sua') return json({ id: (await hang.sua(id, d)).id }, 201); // phim dài: chép xong mới trả lời
+        if (lam === 'ban-dep') return json({ id: (await hang.banDep(id, d)).id }, 201);
         return json(null);
       }
       const cv = await cover.lenh(url, d); if (cv) return json(cv.than, cv.ma);

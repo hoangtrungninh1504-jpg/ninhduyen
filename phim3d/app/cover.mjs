@@ -362,7 +362,7 @@ export class Cover {
         if (th.aborted) throw DA_DUNG(); if (gop) nhac.push('Phim chỉ dựng tối đa 3 nơi, mỗi nơi từ 2,5 giây, nên app đã gộp vài nơi quá ngắn.');
         const dungNv = nv.filter((m) => bd.cu.some((c) => c.nv.includes(m)) || bd.loi.some((l) => l.ai === m)), tenNv = Object.fromEntries(nv.map((m) => [m, tenCua(m)])), edit = giuEdit(new Set(ch.che_do)), coWav = tep.some((f) => existsSync(f));
         const prompt = loiKe({ bd, doan, tenNv, sl: { nhip: this.doc(x, 'so_lieu.json')?.nhip, cu: edit ? sl.cu : [] }, coWav, nhac: maNhac, tenBc: (m) => `'${m}'`, mauSac: edit ? tongMau(sl.mau) : null });
-        const v = this.hang.tao({ prompt, boi_canh: doan[0].noi, boi_canh_them: doan.slice(1).map((d) => d.noi), chuyen_canh: 'cat', chat_luong: ch.chat_luong, hieu_ung: ch.hieu_ung, dai: bd.dai, ti_le: ch.ti_le, kieu_quay: 'tu_dong', phu_de: ch.phu_de, duyet: true, model: ch.model, nhan_vat: dungNv.map((ten) => ({ ten })), loi_thoai: bd.loi.map((l, i) => ({ ai: l.ai, loi: l.chu, ...(existsSync(tep[i]) ? { wav: readFileSync(tep[i]).toString('base64') } : {}) })), am_thanh: { giong: giongApp, tu_dong: true, ...(maNhac ? { chon: [maNhac] } : {}) } });
+        const v = await this.hang.tao({ prompt, boi_canh: doan[0].noi, boi_canh_them: doan.slice(1).map((d) => d.noi), chuyen_canh: 'cat', chat_luong: ch.chat_luong, hieu_ung: ch.hieu_ung, dai: bd.dai, ti_le: ch.ti_le, kieu_quay: 'tu_dong', phu_de: ch.phu_de, duyet: true, model: ch.model, nhan_vat: dungNv.map((ten) => ({ ten })), loi_thoai: bd.loi.map((l, i) => ({ ai: l.ai, loi: l.chu, ...(existsSync(tep[i]) ? { wav: readFileSync(tep[i]).toString('base64') } : {}) })), am_thanh: { giong: giongApp, tu_dong: true, ...(maNhac ? { chon: [maNhac] } : {}) } });
         this.hang.doiTen(v.id, bd.ten); x.phim = [...(x.phim ?? []), { id: v.id, nhom: v.nhom ?? v.id, luc: Date.now(), ten: bd.ten, bd, sl: edit ? { cu: sl.cu, dai: sl.dai } : null, doan: { ...x.doan }, nhac, may_doc: (coWav && (!coGoc || conDoc.length > 0)) || giongApp, sua_lan: 0 }].slice(-20); this.luu(x); return { id: v.id };
       } finally { rmSync(tam, { recursive: true, force: true, maxRetries: 3, retryDelay: 100 }); }
     }).catch((e) => { throw e instanceof SaiYeuCau ? e : new SaiYeuCau(this.noiLoi(e)); });
@@ -383,7 +383,7 @@ export class Cover {
         if (!this.ds.has(x.ma)) continue; p.diem = { ...chamDiem({ bd, pc, do_, sl: p.sl, canh, edit: !!p.sl, them: do_?.them ?? null }), luc: Date.now(), id: v.id }; if (v.trang_thai === 'xong' && !do_) p.diem.chua_do = true; p.da_cham = dau;
         // Còn ở bảng phân cảnh thì sửa rẻ, chưa tốn công vẽ: nhờ Claude sửa ngay, tối đa hai lần, không khá hơn thì thôi. Người dùng đã tự nhờ sửa thì tôn trọng, không kéo về bản cũ.
         const nang = p.diem.muc.some((m) => ['so_cu', 'cat', 'loi', 'chu'].includes(m.ma) && m.lech.length) || p.diem.diem < 80, sua = loiSua(p.diem, bd), cuaApp = v.id === p.id && (v.yeu_cau === undefined || v.yeu_cau === p.yeu_cau_app);
-        if (v.trang_thai === 'duyet' && cuaApp && !v.sua_hong && sua && nang && p.sua_lan < SUA_NHIEU && !(p.sua_lan && p.diem.diem <= (p.diem_truoc ?? 0))) { p.diem_truoc = p.diem.diem; p.sua_lan++; try { this.hang.sua(v.id, { yeu_cau: sua }); p.yeu_cau_app = v.yeu_cau; } catch (e) { console.error('Chưa nhờ sửa được:', e.message); } }
+        if (v.trang_thai === 'duyet' && cuaApp && !v.sua_hong && sua && nang && p.sua_lan < SUA_NHIEU && !(p.sua_lan && p.diem.diem <= (p.diem_truoc ?? 0))) { p.diem_truoc = p.diem.diem; p.sua_lan++; try { await this.hang.sua(v.id, { yeu_cau: sua }); p.yeu_cau_app = v.yeu_cau; } catch (e) { console.error('Chưa nhờ sửa được:', e.message); } }
         this.luu(x);
       }
     } finally { this.dangXem = false; }
@@ -403,7 +403,7 @@ export class Cover {
   }
   chamLai(ma) { const x = this.lay(ma), f = this.phimCua(x); if (!f) throw new SaiYeuCau('Chưa có phim để chấm.'); f.p.da_cham = null; this.luu(x); }
   /** Người dùng bấm sửa các chỗ lệch sau khi đã xem phim. */
-  suaLech(ma) { const x = this.lay(ma), f = this.phimCua(x); if (!f) throw new SaiYeuCau('Phim này không còn trong Thư viện.'); const s = f.p.diem && loiSua(f.p.diem, { ...f.p.bd, dai: f.v.dai }); if (!s) throw new SaiYeuCau('Phim không còn chỗ nào lệch.'); return { id: this.hang.sua(f.v.id, { yeu_cau: s, chat_luong: f.v.chat_luong }).id }; }
+  async suaLech(ma) { const x = this.lay(ma), f = this.phimCua(x); if (!f) throw new SaiYeuCau('Phim này không còn trong Thư viện.'); const s = f.p.diem && loiSua(f.p.diem, { ...f.p.bd, dai: f.v.dai }); if (!s) throw new SaiYeuCau('Phim không còn chỗ nào lệch.'); return { id: (await this.hang.sua(f.v.id, { yeu_cau: s, chat_luong: f.v.chat_luong })).id }; }
 
   /* ── Bắt chuyển động ── */
   dongTac(ma) {
@@ -457,7 +457,7 @@ export class Cover {
     if (!(m = /^\/api\/cover\/(cv_[a-z0-9]{8})\/([a-z-]+)$/.exec(url))) return null; const [, ma, viec] = m;
     const NGAY = { 'cua-toi': () => this.cuaToi(ma, d), huy: () => this.huy(ma), xoa: () => this.xoa(ma), 'doi-ten': () => this.doiTen(ma, d), loi: () => this.suaLoi(ma, d), nguoi: () => this.suaNguoi(ma, d), 'kich-ban': () => this.suaKichBan(ma, d) }, SAU = { 'lam-lai': () => this.moXe(this.lay(ma)), 'nghe-lai': () => this.ngheLai(ma), doan: () => this.suaDoan(ma, d), viet: () => this.viet(ma, d), cham: () => this.chamLai(ma), 'dong-tac': () => this.dongTac(ma) };
     if (Object.hasOwn(NGAY, viec)) { await NGAY[viec](); return xong(); } if (Object.hasOwn(SAU, viec)) { SAU[viec](); return xong(null, 202); }
-    if (viec === 've') return xong(await this.ve(ma), 201); if (viec === 'sua-lech') return xong(this.suaLech(ma), 201); return null;
+    if (viec === 've') return xong(await this.ve(ma), 201); if (viec === 'sua-lech') return xong(await this.suaLech(ma), 201); return null;
   }
 }
 const docChu = (f) => { try { return readFileSync(f, 'utf8'); } catch { return ''; } };
