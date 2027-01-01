@@ -254,6 +254,7 @@ class DienVien(NhanVat):
     def _ap_san(s, K, dat, pos, bay):
         """Nằm, ngồi bệt, lăn: cả người hạ cho chạm sàn, hoặc nhấc cho khỏi chìm. Đứng thì bàn chân đã lo."""
         X = s.X; thap = K['hong'][:, 2] < -.42
+        for r in s.chuyen_xe: thap = thap & ~(LX.khung(s, r, s._T+.3) | LX.khung(s, r, s._T-.3))      # đang trên xe thì ghế lo
         if X.kieu != 'hai_chan' or not s.ghep or not thap.any() or not s.luoi: return
         i = np.flatnonzero(em(thap*1., 6) > 1e-3); q = {k: (v[0][i], v[1][i], v[2][i]) for k, v in dat.items()}; R = giai(X, {k: v[i] for k, v in K.items()}, len(i), {}, q); M = R.ma_tran()[:, :, 2]; D, J, W = s._mau_da(); z = np.full(len(i), np.inf)
         for a in range(0, len(D), 128): z = np.minimum(z, np.einsum('tvkj,vk,vj->tv', M[:, J[a:a+128]], W[a:a+128], D[a:a+128]).min(1))
