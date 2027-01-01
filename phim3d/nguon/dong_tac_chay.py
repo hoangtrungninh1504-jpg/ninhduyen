@@ -134,6 +134,9 @@ def tron_lop(X, lop, t):
             if l.chi and k.split('_')[0] not in l.chi and k not in l.chi: continue
             tre = TRE.get(k, 0)*dt.mem if dt.kieu != 'giat' else TRE.get(k, 0)*.3; v = dt.lay(k, l.nhip(tq-tre), thay)
             if l.to != 1 and k in ('hong', 'hong_x', 'lung', 'dau', 'bay', 'gian'): v = v*l.to
+            if k in ('hong_x', 'lung', 'dau'):      # vừa lộn trọn vòng thì 360 độ cũng là 0: nối theo đường ngắn, kẻo tiếp đất xong người quay tít ngược lại một vòng
+                r0 = np.searchsorted(tq, l.t1-l.ra*.35)-1; v = v+360*np.round((K[k][i0]-v[0])/360)
+                if 0 < r0 < len(tq)-1 and wq[r0, 0] > .99: v[r0:] += 360*np.round((K[k][i0+r0]-v[r0])/360)
             K[k][q] = K[k][q]*(1-wq)+v*wq
             if k in M:
                 moi = dt.trong_moc(k, l.nhip(tq-tre)) if k in dt.mocs else {}

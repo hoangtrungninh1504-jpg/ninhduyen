@@ -147,12 +147,13 @@ const tenGoi = (ten) => { const n = ten.normalize('NFC'), g = n.replace(new RegE
 /** Mẫu tìm một tên; giữa hai chữ có thể xen biểu tượng. */
 const mauTen = (ten) => ten.split(/\s+/).map((x) => x.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join(`[\\s${HINH_CHU}]+`);
 
-/** Món tự tạo được gọi tên trong lời kể. Tên một tiếng (Bông, Đêm) dễ trùng từ thường nên chỉ nhận khi viết hoa. */
+/** Món tự tạo được gọi tên trong lời kể. Tên một tiếng (Bông, Đêm) dễ trùng từ thường nên chỉ nhận khi viết hoa, đúng dấu; tên từ hai tiếng thì gõ không dấu cũng nhận. */
 export function monNhacTen(s) {
-  const ke = String(s).normalize('NFC');
+  const ke = String(s).normalize('NFC'), tron = boDauDai(ke);
   return [...RIENG.values()].filter((c) => {
     const ten = tenGoi(c.ten), mot = !/\s/.test(ten);
-    return [...ke.matchAll(new RegExp(`(?<![\\p{L}\\p{N}])${mauTen(ten)}(?![\\p{L}\\p{N}])`, 'giu'))].some(([m]) => !mot || !/^\p{Ll}/u.test(m));
+    if (mot) return [...ke.matchAll(new RegExp(`(?<![\\p{L}\\p{N}])${mauTen(ten)}(?![\\p{L}\\p{N}])`, 'giu'))].some(([m]) => !/^\p{Ll}/u.test(m));
+    return [...tron.matchAll(new RegExp(`(?<![\\p{L}\\p{N}])${mauTen(boDauDai(ten))}(?![\\p{L}\\p{N}])`, 'giu'))].some(({ 0: m, index: i }) => cungTen(ke.slice(i, i + m.length), ten));
   });
 }
 
@@ -164,6 +165,8 @@ const coDau = (s) => boDau(s) + (s.normalize('NFD').match(/\p{M}|đ/giu) ?? []).
 const tachTieng = (s) => [...s.matchAll(/[\p{L}\p{M}\p{N}]+/gu)].map((m) => { const k = boDau(m[0]), d = coDau(m[0]); return { chu: m[0], k, d, tron: k === d, a: m.index, b: m.index + m[0].length }; });
 /** Hai tiếng đều có dấu mà khác dấu thì là hai chữ khác nhau: "mưa" không phải "mùa". */
 const giong = (x, y) => x.d === y.d || (x.k === y.k && (x.tron || y.tron));
+/** Chữ trong lời kể có phải đúng tên đó không, tính cả khi gõ không dấu. */
+const cungTen = (chu, ten) => { const a = tachTieng(chu), b = tachTieng(ten); return a.length === b.length && a.every((x, i) => giong(x, b[i])); };
 const CHI_AM = 'am|tieng|nhac|bai|hat|tep|file|giong|thanh', CHI_AM_CO_DAU = /^(?:tiếng|tieng|âm|am|thanh|nhạc|nhac|bài|bai|hát|hat|tệp|tep|file|giọng|giong)$/iu, LAY = /^(?:lay|dung|them|mo|bat|phat|chon|chen|ghep)$/, NOI = /^(?:và|va|với|cùng|cung|hoặc|hoac|rồi|roi|cả|lẫn)$/iu;
 const DUOI_AM = /^\.(?:mp[234]|mpga|m4[abrv]|wave?|w64|flac|og[ga]|opus|aac|aiff?|wma|amr|3gp|web[ma]|mk[av]|mov)(?![\p{L}\p{N}])/iu, MO_NGOAC = /["“”'‘«]\s*$/, DONG_NGOAC = /^\s*["“”'’»]/, DAU_AM = /^(?:am thanh|bai hat|tieng|am|nhac)$/;
 
@@ -346,7 +349,7 @@ export function docYeuCau(d, { cover = false } = {}) {
   return { yc: { prompt, boi_canh: d.boi_canh, ...(noi.length ? { boi_canh_them: noi } : {}), chuyen_canh, chat_luong: d.chat_luong, hieu_ung, ti_le, kieu_quay, phu_de: d.phu_de !== false, duyet: d.duyet === true, model, dai, nhan_vat, loi_thoai, ...(am_thanh ? { am_thanh } : {}), ...(tai_nguyen ? { tai_nguyen } : {}), ...(Object.keys(r).length ? { rieng: r } : {}) }, giong };
 }
 
-export const tieuDe = (s) => { const c = chu(s, 400).replace(/\s+/g, ' '); return c.length > 70 ? `${c.slice(0, 70).replace(/\s\S*$/, '')}…` : c; };
+export const tieuDe = (s) => { const c = chu(s, 400).replace(/\s+/g, ' '); return c.length > 70 ? `${catChu(c, 70).replace(/\s\S*$/, '')}…` : c; };
 /** Tên bản xuất khác: cắt phần tên gốc trước để đuôi phân biệt (1080p, dọc) luôn còn đủ. */
 export const tenCoDuoi = (ten, duoi) => { const g = ten.replace(/[\s…]+$/u, ''), cho = Math.max(20, 69 - duoi.length); return `${g.length > cho ? `${g.slice(0, cho).replace(/\s\S*$/, '')}…` : g} ${duoi}`; };
 export const docTen = (s) => { const t = chu(s, 120).replace(/\s+/g, ' '); if (!t) throw new SaiYeuCau('Tên không được để trống.'); return t; };

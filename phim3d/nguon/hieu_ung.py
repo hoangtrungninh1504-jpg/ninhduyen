@@ -519,7 +519,7 @@ class CuaPhim:
         theo = [f for f in range(0, s.so_khung, 2) if s._may_o_k(f)[1].get('nv') is not None and not s._may_o_k(f)[1].get('cu')]
         can = may_quay.can(s) if theo else None
         if not can: return      # không có máy nào cần dò, hoặc cảnh trống
-        cu = can.gan_; can.gan_ = np.arange(len(can.R))      # cú p.quay trước đó đã thu hẹp danh sách vật
+        cu = can.gan_; can.gan_ = can.het      # cú p.quay trước đó đã thu hẹp danh sách vật
         try: s._do_vuong(theo, can, dg, sc, nv, dem)
         finally: can.gan_ = cu
         for (o, n), ds in dem.items():

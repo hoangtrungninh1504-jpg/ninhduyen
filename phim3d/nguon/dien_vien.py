@@ -168,7 +168,7 @@ class DienVien(NhanVat):
             if np.isnan(muon[i]): muon[i] = cu
             cu = muon[i] = cu+math.remainder(muon[i]-cu, 2*math.pi)
         toc = em(muon, 6); h = hr+toc
-        if s.p._bc not in ('phong',) and abs(SN[:, 1]).max() > 2.6: pos[:, 2] = s._mat_dat(pos, SN)
+        goc_ = pos[:, :2].copy()
         for t0, t1, X_, H_, tt in s.ke:      # đang làm chung với người khác: đi tới đúng chỗ rồi đứng theo đường của động tác chung
             i0, i1 = np.searchsorted(T, t0), min(np.searchsorted(T, t1), n-1)
             if i0 >= n: continue
@@ -176,19 +176,23 @@ class DienVien(NhanVat):
             huong = math.atan2(*(X_[0]-doi[0])*A((1, -1))) if len(doi) and xa > .25 else h[i0]; hd_ = H_[0]+2*math.pi*np.round((h[a]-H_[0])/(2*math.pi)); q = np.linspace(0, 1, i0-a) if i0 > a else np.zeros(0); hg = h[a]+math.remainder(huong-h[a], 2*math.pi); h[a:i0] = (h[a]*(1-muot(q/.2))+hg*muot(q/.2))*(1-muot((q-.75)/.25))+(hg+math.remainder(hd_-hg, 2*math.pi))*muot((q-.75)/.25) if xa > .25 else h[a]+(hd_-h[a])*muot(q)
             cuoi = h[i0-1] if i0 else h[0]; g = np.unwrap(H_); g = g+2*math.pi*round((cuoi-g[0])/(2*math.pi)); k = T[i0:i1+1]; pos[i0:i1+1, :2] = np.stack([np.interp(k, tt, X_[:, j]) for j in (0, 1)], 1); h[i0:i1+1] = np.interp(k, tt, g); d_ = pos[i1, :2]-(pos[i1+1, :2] if i1+1 < n else pos[i1, :2]); pos[i1+1:, :2] += d_
             if i1+1 < n: h[i1+1:] += h[i1]-h[i1+1]
-        if s.chuyen_xe: LX.dat_cho(s, T, pos, h)
+        dung = pos.copy()
+        for t0, v in s.lui: dung[:, :2] += muot((T-t0)/.8)[:, None]*v
+        roi = np.linalg.norm(dung[:, :2]-goc_, axis=1) > .02      # bước tới ôm, bắt tay người khác: đo đất ở chỗ đang đứng thật
+        if s.p._bc not in ('phong',) and (abs(SN[:, 1]).max() > 2.6 or roi.any()): pos[:, 2] = s._mat_dat(dung, SN, roi)
+        if s.chuyen_xe: LX.dat_cho(s, T, pos, h)      # sau khi đo đất, kẻo người ngồi trên xe bị kéo xuống đường
         for t0, v in s.lui: pos[:, :2] += muot((T-t0)/.8)[:, None]*v
         return pos, h, kieu
 
-    def _mat_dat(s, pos, SN):
+    def _mat_dat(s, pos, SN, roi):
         """Độ cao mặt đất dưới chân khi ra khỏi lòng đường (vỉa hè, bãi cỏ)."""
         from may_quay import can
         c = can(s.p); ra = pos[:, 2].copy(); nho = {}
         if c is None: return ra
         c.quanh(pos)
         for i, (q, g) in enumerate(SN):
-            if abs(g) < 2.6: continue
-            k = (round(q*8), round(g*8))
+            if abs(g) < 2.6 and not roi[i]: continue
+            k = (round(pos[i, 0]*8), round(pos[i, 1]*8))
             if k not in nho: z = c.cao_dat(pos[i, 0], pos[i, 1], ra[i]+1.2); nho[k] = z if z > min(ra[i]-3, ra[i] if c.bien is None else c.bien-1.3) else ra[i]
             ra[i] = nho[k]
         ra = em(ra, 2)

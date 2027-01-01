@@ -235,6 +235,9 @@ def huong_gia(nv, t, tu=0., den=None, lung=False):
 
 
 # ───────────────────────── vật cản của bối cảnh ─────────────────────────
+MAT_DAT = ('DiaHinh', 'PHO_Dat')      # cỏ, vỉa hè: một lưới trải tới chân trời nên to ngang núi
+
+
 class Can:
     """Nhà, cây, đất... để dò tia. Mỗi lưới dựng một cây BVH khi cần; mỗi bản sao chỉ đổi hệ toạ độ."""
     def __init__(s, p):
@@ -244,13 +247,13 @@ class Can:
             k = o.data.as_pointer()
             if k not in kho: b = np.array(o.bound_box); kho[k] = b.min(0)/2+b.max(0)/2, np.linalg.norm(b.max(0)-b.min(0))/2
             c, r = kho[k]; M = np.array(o.matrix_world); r = r*np.linalg.norm(M[:3, :3], axis=0).max()
-            if r > 3000: continue      # núi ở chân trời
+            if r > 3000 and not o.name.startswith(MAT_DAT): continue      # núi ở chân trời
             T.append(M[:3, :3] @ c+M[:3, 3]); R.append(r); s.o.append(o)
-        s.T, s.R = np.array(T).reshape(-1, 3), np.array(R); s.cay, s.nd = {}, {}; s.dat = np.flatnonzero(s.R > 60); s.gan_ = np.arange(len(s.R))
+        s.T, s.R = np.array(T).reshape(-1, 3), np.array(R); s.cay, s.nd = {}, {}; s.dat = np.flatnonzero(s.R > 60); s.het = np.flatnonzero(s.R <= 3000); s.gan_ = s.het      # mặt đất rộng chỉ để đo độ cao, không tính là vật chắn
 
     def quanh(s, X, xa=6.):
         """Chỉ giữ vật gần đường máy và nhân vật trong cú."""
-        X = np.asarray(X).reshape(-1, 3); lo, hi = X.min(0)-xa, X.max(0)+xa; s.gan_ = np.flatnonzero(np.linalg.norm(np.maximum(np.maximum(lo-s.T, s.T-hi), 0), axis=1) < s.R)
+        X = np.asarray(X).reshape(-1, 3); lo, hi = X.min(0)-xa, X.max(0)+xa; s.gan_ = s.het[np.linalg.norm(np.maximum(np.maximum(lo-s.T[s.het], s.T[s.het]-hi), 0), axis=1) < s.R[s.het]]
 
     def _cua(s, i):
         o = s.o[i]; k = o.data.as_pointer()
