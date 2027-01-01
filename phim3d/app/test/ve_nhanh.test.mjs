@@ -203,6 +203,7 @@ test('xem thử: nhiều giây một lần, lệnh trùng xếp hàng, báo gi�
   const chet = spawn(process.execPath, ['-e', '']); await new Promise((x) => chet.on('close', x)); writeFileSync(K, String(chet.pid)); assert.equal((await xem('1')).ma, 0); assert.ok(!existsSync(K));
   // đếm theo bản cảnh khác nhau, xem lại cùng bản không tính
   assert.doesNotMatch((await xem('1')).ra, /bản cảnh thứ/); for (let i = 2; i <= 6; i++) { writeFileSync(h.d(v.id, 'canh.py'), `# xem nhiều ${i}\n`); const q = await xem('1'); assert.equal(/bản cảnh thứ 6/.test(q.ra), i === 6, `bản ${i}`); }
+  const dai = () => JSON.parse(readFileSync(h.d(v.id, '.xem_thu.lan'), 'utf8')).dai; assert.equal(dai(), undefined); writeFileSync(h.d(v.id, 'canh.py'), '# CÓ CÚ 7\n'); const e = await xem('dai'); assert.equal(e.ma, 0, e.duoi.join('\n')); assert.equal(dai(), 7); writeFileSync(h.d(v.id, 'canh.py'), '# xem nhiều 8\n'); await xem('1'); assert.equal(dai(), 7, 'ảnh xem_dai.png vẫn là của bản 7');
 });
 
 test('Cài đặt cho biết kiểu vẽ và card, không gọi EEVEE là nhanh', hangCan, async () => {

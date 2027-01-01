@@ -12,6 +12,8 @@ let goc = null, idNay = '', khoa = '', bang = null, khoaBang = '', dsChuong = nu
 const HINH_CU = new Map();   // mã phim -> Map(số cú -> canvas chụp từ khung đang vẽ)
 
 export function dung(k, id) { goc = k; idNay = id; khoa = ''; bang = null; khoaBang = ''; cuNay = -1; xeO = 0; capNhat(); if (id && !layViec(id)) hoiMay(); clearInterval(hGiay); hGiay = setInterval(() => { if (!TT.mat) capChu(viec()); }, 1000); }
+/** Ảnh xem thử Claude đang soi: { khoa: phim, lượt làm và chương; luc, lan, hinh }. Giữ ảnh cũ tới khi ảnh mới tải xong trọn vẹn. */
+let xemNay = null, xemTai = '';
 export function roi() { clearInterval(hGiay); clearTimeout(henKhung); henKhung = null; cancelAnimationFrame(xeChay); goc = null; khoa = ''; }
 const viec = () => layViec(idNay) ?? (idNay ? null : dangLam() ?? [...TT.viec].sort((a, b) => b.tao_luc - a.tao_luc)[0]);
 
@@ -175,8 +177,26 @@ function capTienDo(v, gd) {
   chayXe(t); $('#ve-lo').setAttribute('aria-valuenow', Math.round(t * 100)); const pt = Math.round(t * 100); $('#ve-lo').setAttribute('aria-valuetext', `${CHU[gd]}, ${pt}%${gd === 've' && v.con_lai ? `, còn khoảng ${lau(v.con_lai)}` : ''}`);
   if (gd === 've') { const moc = [.75, .5, .25].find((m) => phan >= m) ?? 0; if (mocDoc?.[0] === v.id && moc > mocDoc[1]) docTo(`Đã vẽ ${moc * 100}%${v.con_lai ? `, còn khoảng ${lau(v.con_lai)}` : ''}`); if (mocDoc?.[0] !== v.id || moc !== mocDoc[1]) mocDoc = [v.id, moc]; }
   if (gd === 've' && v.co_khung_nay && !henKhung) layKhung(v);
+  if (gd === 'viet') layXem(v);
 }
 function thayODai(v, i) { if (bang?.coHinh) return; const o = $$('#ve-dai .ocu')[i]; if (o && HINH_CU.get(v.id)?.has(i)) $('.lop-hinh', o)?.replaceWith(lopCu(v, i)); }
+
+/* Lúc Claude viết: tấm ảnh các cú máy Claude vừa dựng để soi, kèm số bản nháp. */
+const khoaXem = (v) => [v.id, v.bat_dau ?? 0, v.chuong?.nay ?? 0].join('|');
+async function layXem(v) {
+  const k = khoaXem(v), x = v.xem_nay; if (xemNay && xemNay.khoa !== k) { xemNay = null; gaXem(null); } if (xemNay) gaXem(xemNay);
+  const kt = x && `${k}|${x.luc}`; if (!x || xemTai === kt || xemNay?.luc === x.luc) return; xemTai = kt;
+  try {
+    // Ảnh cụt đuôi trình duyệt vẫn coi là tải xong, nên tự xem đủ tệp rồi mới thay ảnh đang có.
+    const r = await fetch(api.uXemNay(v)), b = new Uint8Array(await r.arrayBuffer()); if (!r.ok || String.fromCharCode(...b.slice(-8, -4)) !== 'IEND') return;
+    const anh = new Image(); anh.alt = ''; anh.src = await new Promise((ok, hong) => { const f = new FileReader(); f.onload = () => ok(f.result); f.onerror = hong; f.readAsDataURL(new Blob([b], { type: 'image/png' })); }); await anh.decode();
+    const m = layViec(v.id); if (!m || khoaXem(m) !== k || xemTai !== kt) return; xemNay = { khoa: k, luc: x.luc, lan: x.lan, hinh: anh }; if (goc && v.id === idNay && giaiDoan(m) === 'viet') gaXem(xemNay);
+  } catch { /* hỏng hay đang đổi: giữ ảnh cũ, lần hỏi sau thử lại */ } finally { if (xemTai === kt) xemTai = ''; }
+}
+function gaXem(x) {
+  const kh = $('#ve-hinh'); if (!kh) return; const cu = $('.xem-nay', kh); if (x && cu?.dataset.luc === String(x.luc)) return; cu?.remove(); kh.setAttribute('aria-label', x ? `Bản nháp thứ ${x.lan}, Claude còn đang chỉnh` : 'Khung hình của phim'); if (!x) return;
+  kh.append(el('div', { class: 'xem-nay', 'data-luc': x.luc }, x.hinh, el('p', {}, `Bản nháp thứ ${x.lan}, Claude còn đang chỉnh`)));
+}
 
 /* Khung đang vẽ, máy chủ đổi ảnh mỗi 1,5 giây. Giữ lại một khung cho mỗi cú để dải cú máy có hình thật dù chưa có bảng phân cảnh. */
 function layKhung(v) {

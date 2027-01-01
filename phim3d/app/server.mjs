@@ -126,6 +126,7 @@ export function taoServer({ hang = new HangDoi(), xuong = new Xuong(), am = new 
           if (m[2] === 'tai-bia') return tep(hang.bia(v.id), 'image/png', kem('png'));
           return tep(hang.d(v.id, 'phim.mp4'), 'video/mp4', m[2] === 'tai' ? kem('mp4') : {});
         }
+        if ((m = /^\/api\/viec\/([a-z0-9]{6,40})\/xem-nay$/.exec(url))) { const x = hang.xemNay(hang.lay(m[1]), true); return x ? gui(200, 'image/png', x.than) : json({ loi: 'Chưa có ảnh xem thử' }, 404); } // chỉ đúng tệp xem_dai.png của phim đang viết
         if ((m = /^\/api\/viec\/([a-z0-9]{6,40})\/khung-nay$/.exec(url))) { const a = hang.anhNay; return a?.id !== hang.lay(m[1]).id ? json({ loi: 'Không tìm thấy' }, 404) : a.tep ? tep(a.tep, 'image/png') : gui(200, 'image/png', a.than); }
         if ((m = /^\/api\/viec\/([a-z0-9]{6,40})\/cu\/(\d\d)$/.exec(url))) { const f = hang.tepCu(m[1], m[2]); return tep(f, f.endsWith('jpg') ? 'image/jpeg' : 'image/png'); }
         return json({ loi: 'Không tìm thấy' }, 404);
