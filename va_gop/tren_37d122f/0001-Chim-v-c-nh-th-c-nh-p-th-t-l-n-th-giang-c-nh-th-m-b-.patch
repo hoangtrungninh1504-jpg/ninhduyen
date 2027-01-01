@@ -1,7 +1,7 @@
-From 3bb8b0b2a359e3b07e53828c0b571d8dbee4f7ae Mon Sep 17 00:00:00 2001
+From 26ae2c22a9f5009e4af3b4aa0aab2a82372dcad3 Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Fri, 1 Jan 2027 04:02:13 +0000
-Subject: [PATCH 1/5] =?UTF-8?q?Chim=20v=E1=BB=97=20c=C3=A1nh=20th=C3=AC=20?=
+Subject: [PATCH 1/6] =?UTF-8?q?Chim=20v=E1=BB=97=20c=C3=A1nh=20th=C3=AC=20?=
  =?UTF-8?q?c=C3=A1nh=20=C4=91=E1=BA=ADp=20th=E1=BA=ADt,=20l=C6=B0=E1=BB=A3?=
  =?UTF-8?q?n=20th=C3=AC=20giang=20c=C3=A1nh;=20th=C3=AAm=20b=C3=A0i=20ki?=
  =?UTF-8?q?=E1=BB=83m?=
@@ -60,7 +60,7 @@ index 0000000..47731de
 +    for ten in ('Vẹt Xanh', 'cv_doi'):
 +        vo, luon, yen = (canh(ten, d) for d in ('chim vỗ cánh', 'chim lượn', None)); print(ten, round(vo, 2), round(luon, 2), round(yen, 2)); assert vo > .8, 'vỗ cánh mà cánh không đập'; assert luon < .6, 'lượn mà cánh đập'; assert yen < .2
 diff --git a/phim3d/nguon/dien_vien.py b/phim3d/nguon/dien_vien.py
-index 5814f87..fde1f85 100644
+index 7c0a02d..fd80502 100644
 --- a/phim3d/nguon/dien_vien.py
 +++ b/phim3d/nguon/dien_vien.py
 @@ -110,7 +110,7 @@ class DienVien(NhanVat):
@@ -72,7 +72,7 @@ index 5814f87..fde1f85 100644
                  except ValueError as e: raise LoiDongTac(f"{e} Điệu nhảy: {', '.join(nhay_mua.DIEU)}. Việc đời thường: {', '.join(doi_thuong.TEN)}") from None
          return kho[k]
      def dt_nhip(s, nhip, bpm, den, lan, **bo):
-@@ -279,14 +279,15 @@ class DienVien(NhanVat):
+@@ -280,14 +280,15 @@ class DienVien(NhanVat):
          dm = 8; dem = lambda x: np.concatenate([np.repeat(x[:1], dm, 0), x]); dd = DuongDi(X, np.r_[T[0]-np.arange(dm, 0, -1)/F_, T], dem(pos), dem(h), dem(kieu), co, [(a+dm, b+dm) for a, b in rieng]); D, w = dd.than(); D = {k: v[dm:] for k, v in D.items()}; w = w[dm:]      # vài khung đứng yên trước đầu phim: đi ngay từ giây 0 vẫn cất bước đàng hoàng
          chiem = np.zeros(n)      # chiem: phần tay đã có động tác riêng thì không vung theo bước
          for l in s.lenh:

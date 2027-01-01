@@ -1,7 +1,7 @@
-From 04c1f27b82eba7ce98c74598800d89f80a6ae76d Mon Sep 17 00:00:00 2001
+From 52737761b8c26af61c6ae633eaab36fc560debfd Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Fri, 1 Jan 2027 04:44:43 +0000
-Subject: [PATCH 4/5] =?UTF-8?q?H=E1=BA=A1=20b=C3=B3=20v=E1=BB=89a=20ngang?=
+Subject: [PATCH 4/6] =?UTF-8?q?H=E1=BA=A1=20b=C3=B3=20v=E1=BB=89a=20ngang?=
  =?UTF-8?q?=20m=E1=BA=B7t=20h=C3=A8,=20h=E1=BA=BFt=20l=C3=BAn=20ch=C3=A2n?=
  =?UTF-8?q?=20=E1=BB=9F=20m=C3=A9p;=20v=C3=B2i=20voi=20l=E1=BB=99n=20nh?=
  =?UTF-8?q?=C3=A0o=20kh=C3=B4ng=20xuy=C3=AAn=20m=E1=BA=B7t?=
@@ -18,10 +18,10 @@ Claude-Session: https://claude.ai/code/session_01L5JeYn4Ac1sbYeDtgV4zda
  3 files changed, 8 insertions(+), 5 deletions(-)
 
 diff --git a/phim3d/nguon/dien_vien.py b/phim3d/nguon/dien_vien.py
-index db2d311..a7a8863 100644
+index c8f1983..034007a 100644
 --- a/phim3d/nguon/dien_vien.py
 +++ b/phim3d/nguon/dien_vien.py
-@@ -360,7 +360,7 @@ class DienVien(NhanVat):
+@@ -361,7 +361,7 @@ class DienVien(NhanVat):
                  if abs(v).max() > .003: day[k] = day.get(k, 0)+em(v*1.15, 2)
          if s.ghep: chan_phu.buoc_theo(X, R, s.t.r, dat, lambda q: cao_chan(pos+nhan(Z, q)*co)/co)
          for ten in X.chuoi:

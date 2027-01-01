@@ -1,7 +1,7 @@
-From 97db2bba4a6c357dadd2702bd4aace6d8a390551 Mon Sep 17 00:00:00 2001
+From 0f0fd93314143fc3c4f35667ae8ad87d22eb0f94 Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Fri, 1 Jan 2027 04:44:43 +0000
-Subject: [PATCH 3/5] =?UTF-8?q?Nh=E1=BB=87n,=20c=C3=B4n=20tr=C3=B9ng,=20th?=
+Subject: [PATCH 3/6] =?UTF-8?q?Nh=E1=BB=87n,=20c=C3=B4n=20tr=C3=B9ng,=20th?=
  =?UTF-8?q?=C3=BA=20b=E1=BB=91n=20ch=C3=A2n:=20m=E1=BB=97i=20ch=C3=A2n=20?=
  =?UTF-8?q?=C4=91=E1=BA=A1p=20=C4=91=C3=BAng=20=C4=91=E1=BA=A5t=20d=C6=B0?=
  =?UTF-8?q?=E1=BB=9Bi=20n=C3=B3?=
@@ -35,7 +35,7 @@ index 23726f2..0ecd739 100644
          if be0[2] < .2: be0 = A((0, 0, 1.))
          R.dat(ia, khung(B-goc, be)@khung(D1-D0, be0).T); R.dat(ib, khung(C-B, be)@khung(P0-D1, be0).T); R.P[:, ib] = B
 diff --git a/phim3d/nguon/dien_vien.py b/phim3d/nguon/dien_vien.py
-index fde1f85..db2d311 100644
+index fd80502..c8f1983 100644
 --- a/phim3d/nguon/dien_vien.py
 +++ b/phim3d/nguon/dien_vien.py
 @@ -180,6 +180,7 @@ class DienVien(NhanVat):
@@ -70,7 +70,7 @@ index fde1f85..db2d311 100644
      def _s(s, t):
          q = s._xep_di(); v = s.s0
          for d in q:
-@@ -302,11 +320,11 @@ class DienVien(NhanVat):
+@@ -303,11 +321,11 @@ class DienVien(NhanVat):
          if s.ghep: chan_phu.hop_dang(K, s.t.r)
          if s.ghep and s.t.r.get('chan_phu'): can = can*0      # sáu, tám chân thì không phải dồn người về chân trụ
          # bàn chân: bước đi và động tác cùng nằm trong một hệ, rồi giữ yên chỗ chạm đất
@@ -84,7 +84,7 @@ index fde1f85..db2d311 100644
              K[kb] = K[kb]+np.stack([G, 0*G], 1); q = nhan(T_(Z), W-pos)/co; q[:, 2] += bay/co; dat[c.ten] = (q, H-h, cham2*np.clip(1-bay/(.03*L), 0, 1))
          s._thang_bang(K, dat, can*(1-np.clip(w, 0, 1)), bay); s._ap_san(K, dat, pos, bay)
          # giải, đặt tay vào mốc, đẩy tay khỏi thân
-@@ -340,7 +358,7 @@ class DienVien(NhanVat):
+@@ -341,7 +359,7 @@ class DienVien(NhanVat):
              if sau < .006 or lan == 3: break
              for k, v in d.items():
                  if abs(v).max() > .003: day[k] = day.get(k, 0)+em(v*1.15, 2)
@@ -93,7 +93,7 @@ index fde1f85..db2d311 100644
          for ten in X.chuoi:
              if ten.startswith(('toc', 'phu')) and not any('@'+X.ten[i] in K for i in X.chuoi[ten]): lo_xo_chuoi(X, R, ten, pos, h, F_, 55, 7.5, 1.0)
              elif ten.startswith('tai'): lo_xo_chuoi(X, R, ten, pos, h, F_, 140, 13, 0., s._dang_tai(ten, K, T))
-@@ -349,7 +367,7 @@ class DienVien(NhanVat):
+@@ -350,7 +368,7 @@ class DienVien(NhanVat):
                  if he_d < 1:      # bụng nhện nặng, chỉ nhún nhẹ
                      rieng_ = [(i, T_(R.G[:, X.cha[i]])@R.G[:, i]) for i in X.chuoi[ten]]
                      for i, q in rieng_: R.dat(i, R.G[:, X.cha[i]]@tron_xoay(np.broadcast_to(np.eye(3), q.shape), q, np.full(n, he_d)))
@@ -102,7 +102,7 @@ index fde1f85..db2d311 100644
  
      def _co_do(s, T, loai=None):
          """1 khi đồ cầm sẵn đang ở trong tay, 0 khi đã cất. Micro thì nhảy, diễn vẫn cầm, chỉ cất khi bắt tay, ôm (mục có thêm True)."""
-@@ -449,11 +467,11 @@ class DienVien(NhanVat):
+@@ -450,11 +468,11 @@ class DienVien(NhanVat):
          while t < T[-1]: d = rg.uniform(.5, 1.2); g = (T >= t) & (T < t+d); x[g] = rg.choice((-1, 1))*rg.uniform(.12, .35); t += d+rg.uniform(1., 2.6)
          F['nhin_x'] = np.clip(F['nhin_x']+em(x, 1), -1, 1); return F
  
