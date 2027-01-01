@@ -577,25 +577,26 @@ def hoa_van_than(B, g, S, d_dau, d_than):
 
 
 # ───────────────────────── áo quần ─────────────────────────
-VAY_DUOC = ('cv_tho', 'cv_kl', 'cv_buom')      # thân đã soi kỹ: đứng, ngồi, nhảy, lộn váy đều kín
+# Khoảng vóc đã kiểm mặc váy kín khi đứng, ngồi, chạy, nhảy, lộn (kiem_vay_thu.py). Chân dài hơn thì lúc thụp xuống gót còn chọc qua lưng váy. Ngoài khoảng này váy đổi thành yếm và app nhắc.
+VAY_VOC = dict(than_beo=(.85, 1.35), than_dai=(1., 1.4), bung=(0, 1), chan_dai=(1., 1.05), tay_chan_to=(.75, 1.3), ban_chan_to=(.8, 1.25), nga_truoc=(0, 0))
 
 
 def mac_vay_duoc(g):
-    """Váy may theo thân: chỉ giữ cho con có đúng vóc và đuôi của một mẫu đã soi đạt. Thân khác váy còn thủng, lật nên mặc yếm cùng màu."""
-    for l in bang().values():
-        ma = [t['ma'] for t in l['truong'] if t['kieu'] != 'mau' and (t['nhom'] == 'Thân hình' or t['ma'] in ('duoi', 'duoi_to'))]
-        for m in l['mau_san']:
-            if m['ma'] in VAY_DUOC and all(g.get(k) == m['gia_tri'].get(k) for k in ma): return True
-    return False
+    """Váy may theo thân nên vừa mọi vóc trong khoảng đã kiểm, không đòi khớp từng số với một mẫu có sẵn. Chuột túi bế con trước bụng và chim (trường co_dai chỉ loài chim có) thì chưa mặc được; thân ngả trước, chân quá to so với thân cũng chưa."""
+    return 'co_dai' not in g and g.get('tui_bung', 'khong') == 'khong' and g['tay_chan_to'] <= 1.15*g['than_beo'] and all(a-1e-6 <= g.get(k, a) <= b+1e-6 for k, (a, b) in VAY_VOC.items())
 
 
 def mac_ao(B, g):
     """Áo quần phồng lên từ chính da nên không bao giờ thủng: (vùng âm bên trong, dày, màu)."""
-    k = g['trang_phuc']; k = 'yem' if k == 'vay' and not mac_vay_duoc(g) else k; K = B.kt
+    k = g['trang_phuc']; K = B.kt
     if k == 'khong' or not K: return
-    a, q = ma_mau(g['mau_ao']), ma_mau(g['mau_quan']); zh, dt, xv, La, zn, zg, zc, to, zv = (K[x] for x in ('zh', 'dt', 'xv', 'La', 'zn', 'zg', 'zc', 'to', 'zv')); eo = zh+dt*.30; ax = lambda p: abs(p[:, 0]); M = np.maximum.reduce; tay_ = K['ct'][0] if B.kt.get('chim') else 9
-    khong_duoi = (lambda p: .022-B.f_duoi(p)) if B.duoi and B.kieu_duoi != 'to' else (lambda p: -9.)
-    def ao(day, tay_dai, lau=.0, col=a, cd=.012): B.ao.append((lambda p: M([eo-lau-p[:, 2], ax(p)-(xv+tay_dai), p[:, 2]-(zn-.012-.10*np.maximum(0, -p[:, 1]))-9*(ax(p) > .16), np.broadcast_to(khong_duoi(p), len(p))]), day, col))
+    a, q = ma_mau(g['mau_ao']), ma_mau(g['mau_quan'])
+    if k == 'vay' and not mac_vay_duoc(g): k, q, B.doi_ao = 'yem', a, 'yem'      # người kể tả màu váy bằng mau_ao nên yếm thay váy mang đúng màu đó
+    n0 = len(B.ao); nga, nguoc = (_thang(B) if getattr(B, 'nga', False) else (None, None)); zh, dt, xv, La, zn, zg, zc, to, zv = (K[x] for x in ('zh', 'dt', 'xv', 'La', 'zn', 'zg', 'zc', 'to', 'zv')); eo = zh+dt*.30; ax = lambda p: abs(p[:, 0]); M = np.maximum.reduce; tay_ = K['ct'][0] if B.kt.get('chim') else 9
+    khong_duoi = (lambda p: .022-B.f_duoi(nguoc(p) if nga else p)) if B.duoi and B.kieu_duoi != 'to' else (lambda p: -9.)
+    if B.duoi and B.kieu_duoi == 'to' and (nga or k == 'vay'):      # đuôi to liền mông: đồ chỉ trùm tới gốc đuôi, không thành ống quần dọc đuôi
+        def khong_duoi(p): x = nguoc(p) if nga else p; return np.where(B.f_duoi(x) < .05, (doc_duoi(B, x)-.45)*.12, -9.)
+    def ao(day, tay_dai, lau=.0, col=a, cd=.012, suon=0.): B.ao.append((lambda p: M([eo-lau-p[:, 2], ax(p)-np.where(p[:, 2] < zv-.09, max(xv+tay_dai, suon), xv+tay_dai), p[:, 2]-(zn-.012-.10*np.maximum(0, -p[:, 1]))-9*(ax(p) > .16), np.broadcast_to(khong_duoi(p), len(p))]), day, col))
     def quan(xuong, tren=eo+.012, col=q, day=.013): B.ao.append((lambda p: M([p[:, 2]-tren, xuong-p[:, 2], ax(p)-.34, np.broadcast_to(khong_duoi(p), len(p))]), day, col))
     ngan = La*.62; dui = zg+.035; dai = zc+.050
     if B.kt.get('chim'): ngan = min(ngan, La*.35)
@@ -611,13 +612,24 @@ def mac_ao(B, g):
     elif k == 'khoac':
         quan(dai); ao(.022, La*1.75, .04); B.ao.append((lambda p: M([ax(p)-.045-.16*np.maximum(0, p[:, 2]-eo), eo-.02-p[:, 2], p[:, 2]-zn, p[:, 1]]), -.014, ma_mau(g['mau_phu_kien'])))
     elif k == 'vay':
-        ao(.014, ngan*.6, .055); z0, z1 = eo+.03, zg+.02; bo = K['bo']; vay_thu.them_khop(B)
-        def r(z): t = np.clip((z0-z)/(z0-z1), 0, 1.1); return (.150*bo+.004)*(1-t)+(.262*(.6+.4*bo))*t
-        B.ao.insert(0, (lambda p: M([dui-p[:, 2], p[:, 2]-z0+.02, np.hypot(p[:, 0], p[:, 1]*1.10)*.86-r(p[:, 2])*.86]), .010, tuple(.86*x for x in q)))      # quần trong cùng tông màu, dài gần gối, kín cả chỗ gốc đuôi: váy bay kiểu nào cũng kín
-        def vay(p): n = np.arctan2(p[:, 0], -p[:, 1]); R = np.hypot(p[:, 0], p[:, 1]*1.10); d = abs(R-r(p[:, 2])*(1+.030*np.cos(11*n)*np.clip((z0-p[:, 2])/(z0-z1), 0, 1)))*.86-.011; return M([d, p[:, 2]-z0, z1-p[:, 2]])
-        B.vay = (vay, z0, z1); B.ao.append((lambda p: vay(p)-.004, 0, q)); B.ao.append((lambda p: M([vay(p)-.004, p[:, 2]-z1-.022]), 0, ma_mau(g['mau_phu_kien'])))
+        ao(.014, ngan*.6, .055, suon=.165*K['bo']+.04); z0, z1 = eo+.03, zg+.02; B.vay = V = vay_thu.Khuon(B, z0, z1, eo-.055); vay_thu.them_khop(B, V)      # váy là tấm lưới riêng may quanh thân (_may_vay), không nặn chung với da nên không thủng
+        B.ao.insert(0, (lambda p: M([dui-p[:, 2], p[:, 2]-z0+.02, V.trong(p)*.86]), .010, tuple(.86*x for x in q)))      # quần trong cùng tông màu, dài gần gối, kín cả chỗ gốc đuôi: váy bay kiểu nào cũng kín
+        B.ao.insert(1, (lambda p: M([eo-.095-p[:, 2], p[:, 2]-z0+.02, V.trong(p)*.86-.05, np.broadcast_to(khong_duoi(p), len(p))]), .010, q))      # cạp váy ôm sát da: chỗ áo gặp váy không hở da
     elif k == 'giap':
         quan(dui, col=tuple(.4*x for x in q)); ao(.020, La*.30, .0); zg_ = zh+dt*.30; B.ao.append((lambda p: M([abs(p[:, 2]-zg_)-.017, ax(p)-.3]), .026, q)); B.ao.append((lambda p: M([abs(ax(p)-(xv+La*1.55))-.035, abs(p[:, 2]-zv)-.09]), .012, a)); B.ao.append((lambda p: M([abs(ax(p)-(xv+La*.27))-.010, abs(p[:, 2]-zv)-.09]), .024, q))
+    if nga: B.ao[n0:] = [((lambda p, f=f: f(nga(p))), day, m) for f, day, m in B.ao[n0:]]; B.khuy = None      # thân ngả trước: áo may theo thân đã dựng thẳng
+
+
+def _thang(B):
+    """Thân ngả trước (con_can.nga): hàm đưa điểm phần thân trên về dáng đứng thẳng, và hàm ngược lại; chân giữ nguyên."""
+    K = B.kt; zh, dt = K['zh'], K['dt']; P0 = A((0, 0, zh+.02)); C0, n = A(B.khop['hong']), A(B.khop['nguc']); u = (n-C0)/np.linalg.norm(n-C0); c, s = u[2], -u[1]; R = A([(1, 0, 0), (0, c, -s), (0, s, c)]); k = lambda p: buoc(zh+dt*.24, zh+dt*.42, p[:, 2])[:, None]
+    return (lambda p: p*(1-k(p))+((p-C0)@R+P0)*k(p)), (lambda q: q*(1-k(q))+((q-P0)@R.T+C0)*k(q))
+
+
+def _may_vay(B, g, c, T, da):
+    """Tấm váy: lưới hai lớp quanh thân, đi theo tám nan và hông."""
+    v, t, vien = B.vay.luoi(); C = np.where(vien[:, None], A(ma_mau(g['mau_phu_kien']), float), A(ma_mau(g['mau_quan']), float)); me = mesh(T('vay'), v, t, [da.data.materials[0]]); a = me.color_attributes.new('Mau', 'FLOAT_COLOR', 'CORNER'); a.data.foreach_set('color', np.c_[C.repeat(3, 0), np.ones(len(t)*3)].astype('f').ravel())
+    N8 = vay_thu.chia(B.kt, v); B.da_them.append((vat_the(T('vay'), me, c), {**{f'phu_vay_{i}': N8[:, i] for i in range(8)}, 'hong': 1-N8.sum(1)}))
 
 
 def phu_kien(B, g, c, T, V, d_da):
@@ -697,7 +709,9 @@ def dung(ct, col, mat_do=1.):
     """Dựng con vật. ct: công thức hoặc tên mẫu. mat_do: nhân số tam giác."""
     if isinstance(ct, str): ct = mau_san()[ct]
     ma, loai, ten, g = du(ct); g = {**CHUNG, **g}; c = bo_suu_tap('CV_'+ma, col); T = lambda x: f'{ma}_{x}'; V = lambda x, m, *a, **k: vat_lieu(f'{x}_{ma}', m, *a, **k); B = Than(); B.ma = ma
-    gd = dict(g, hoa_van='tron') if loai in ('ca', 'con_trung') and g['hoa_van'] == 'soc' else g; D = lambda k, c_, goc: Dau(ma, ten, gd, k, c_, goc); khung = KHUNG[loai]; d = khung[0](B, g, D); S = d.s; F = B.than_
+    gd = dict(g, hoa_van='tron') if loai in ('ca', 'con_trung') and g['hoa_van'] == 'soc' else g; D = lambda k, c_, goc: Dau(ma, ten, gd, k, c_, goc); khung = KHUNG[loai]; chon = g['trang_phuc']; d = khung[0](B, g, D); S = d.s
+    if getattr(B, 'nga', False) and B.kt and not B.kt['chim']: g['trang_phuc'] = chon
+    B.doi_ao = None if g['trang_phuc'] == chon else 'khong'; F = B.than_
     B.mem = getattr(B, 'mem', .045); d_than0 = lambda p: (lambda q: smin(B.mem, F['than'](q), *(F[k](q) for k in F if k != 'than'), *(f(p) for f in B.duoi)))(doi(p)); mac_ao(B, g)
     def d_than(p):
         x = d_than0(p); r = x
@@ -705,7 +719,7 @@ def dung(ct, col, mat_do=1.):
             if day: v = f(p); r = np.where(v < .02, np.minimum(r, smax(.006, x-day, v)) if day > 0 else np.where(v < 0, np.maximum(r, x+0*day), r), r)
         if B.kt:      # hai đùi, hai ống quần luôn có khe giữa thì mới bước, ngồi được
             z = B.kt['zh']; r = np.where((p[:, 2] < z) & (abs(p[:, 1]) < .13), smax(.008, r, -.06+.076*buoc(z-.03, z-.090, p[:, 2])-abs(p[:, 0])), r)
-        return r if B.vay is None else np.minimum(r, B.vay[0](p))
+        return r
     noi_dau = getattr(B, 'noi_dau', .04)
     def da_ngoai(p): return smin(noi_dau, d_than(p), d(p))
     def f(p): return np.maximum(da_ngoai(p), -d.mieng(p))
@@ -725,8 +739,6 @@ def dung(ct, col, mat_do=1.):
         if n_ in phu_dau: g_ = _vung_phu(d, g, S, n_, v, q); cach[:, i] = np.where(g_, -1+np.maximum(cach[:, i], -.4), 9)
     w = nhiet(v, t, X, (cach, xa), getattr(B, 'c_nhiet', 1.)); J = list(dict.fromkeys(ten_x)); w = np.stack([w[:, [i for i, x in enumerate(ten_x) if x == n_]].sum(1) for n_ in J], 1)
     cung_ = buoc(1.35, 1.12, np.linalg.norm(doi(q)-d.tam, axis=1)/d.e['r'])*(q[:, 1] < -.3); cung_ = np.maximum(cung_, (d.mieng(v) < .02*d.k)*(q[:, 1] < d.bl+.2)); m = np.zeros(len(J)); m[J.index('dau')] = 1; w = w*(1-cung_[:, None])+m*cung_[:, None]      # quanh mắt, trong miệng đứng yên theo đầu
-    if B.vay is not None:
-        f_, z0, z1 = B.vay; o = buoc(.004, .0, f_(v)-.020*buoc(z1+.030, z1+.012, v[:, 2]))*(v[:, 2] < z0-.006); N8 = vay_thu.chia(B.kt, v); J += [f'phu_vay_{i}' for i in range(8)]; W_ = np.zeros_like(w); W_[:, J.index('hong')] = 1-N8.sum(1); w = np.c_[w*(1-o[:, None])+W_*o[:, None], N8*o[:, None]]      # mép gấu bị gọt tròn nên nới vùng váy ở đó, kẻo sót một đỉnh theo hông kéo thành gai
     # màu, áo
     hv = hoa_van_than(B, g, S, d, d_than0)
     def lop(p):
@@ -753,6 +765,7 @@ def dung(ct, col, mat_do=1.):
         else: lai_theo(b, 'value', None, T_.NET_MIENG[k_][0], root, **T_.NET_MIENG[k_][1])
     if g.get('long', 0) or d.kc in ('ho', 'soi'): _ghi_long(me, v, t, g, B, d, S, M, d_than0)
     kq = dict(ma=ma, ten=ten, loai=khung[1], goc_loai=loai, khop=B.khop, cha=B.cha, da=[(da, {n_: w[:, i] for i, n_ in enumerate(J) if w[:, i].max() > 1e-4})], cung=[(root, 'dau')], mat=root, cot=c, vay=B.vay is not None, **getattr(B, 'them_kq', {}))
+    if B.vay is not None: _may_vay(B, g, c, T, da)
     phu_kien(B, g, c, T, V, lambda p: np.minimum(d_than(p), 9)); _phu_than(B, g, c, T, V, S, d_than, d)
     if g.get('tui_bung') == 'co_con': K_.con_trong_tui(B, g, c, T, V)
     if getattr(B, 'cong', False): K_.duoi_cong(B, g, c, T)
@@ -764,8 +777,10 @@ def dung(ct, col, mat_do=1.):
     if g.get('gai_lung') == 'nhim' and B.k4: KN_.gai_nhim(B, g, c, T, v, t, w, J, d, d_than0)
     if g.get('kieu_canh') == 'mang': kq['tay_dang'] = True
     kq.update(B.kq_them)
+    if B.doi_ao: kq['doi_ao'] = [chon, B.doi_ao]      # đồ không mặc được: dien_vien nhắc người dùng
     con_bien.phu(B, g, c, T, V, d)
     kq['da'] += B.da_them; kq['cung'] += B.gan; z = B.khop; kq['do'] = dict(cao=float(v[:, 2].max()), chan=float(z['hang_T'][2]) if 'hang_T' in z else float(z['hong'][2]), tay=float(z['co_tay_T'][0]-z['vai_T'][0]) if 'co_tay_T' in z else 0., vai=float(z['vai_T'][0]) if 'vai_T' in z else 0., dau=float(S.so_r[0]*d.k), duoi='duoi_1' in z)
+    if B.vay is not None: kq['do'].update(vay_thu.do_sau(B.vay, v))
     s_ = getattr(B, 'S', 1.)
     if abs(s_-1) > 1e-6: _co(kq, s_)
     return kq

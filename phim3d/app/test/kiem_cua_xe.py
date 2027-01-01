@@ -1,4 +1,4 @@
-"""Nhiều người lên, xuống một cửa không đứng chồng nhau; đứng sai bên cửa thì app nhắc rõ, đúng bên thì không nhắc."""
+"""Nhiều người lên, xuống một cửa không đứng chồng nhau; đứng khác bên cửa thì tự đi vòng qua đầu hay đuôi xe, không xuyên thân xe, không cắt góc; xe đang chạy thì không vòng được, phải nhắc rõ."""
 import itertools, json, math, os, sys
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'nguon'))
 import numpy as np, phim, len_xe as LX, xe_song
@@ -22,9 +22,11 @@ for k, cho in (('bac_buyt', ('sau', 'sau_2', 'sau_3')), ('lam_lam', ('sau', 'sau
 for t, v in gan.items():
     if v < (.4 if t.startswith('cho_len') else .3 if t.startswith('nhay') else .5):      # đang đi tới cửa thì được lướt sát nhau
         loi.append(f'{t}: hai người cách nhau có {v} m')
+# xe đỗ: đứng sai bên thì tự vòng, khỏi nhắc; xe đang chạy: không vòng được, phải nhắc (đường vòng đo kỹ ở kiem_vong_xe.py)
 for k in xe_song.XE:
     for cho, c in ((a, b) for a, b in LX.cac_cho(tao(k)[1]).items() if abs(b['cua'][0]) > .3):
-        for dung in (1, -1):
-            p, x = tao(k); nhac.clear(); a = p.dien_vien('be_na', s=60-c['cua'][1], ngang=c['cua'][0]*dung+math.copysign(1.2, c['cua'][0]*dung)); a.len_xe(.1, x, cho); co = any('đi xuyên qua thân' in q for q in nhac)
-            if co != (dung < 0): loi.append(f'{k} {cho}: đứng {"đúng" if dung > 0 else "sai"} bên mà {"có" if co else "không"} nhắc')
+        for dung, toc in ((1, 0), (-1, 0), (-1, 3)):
+            p = phim.Phim('phong', giay=12); x = p.them(k, s=60, lan=0, toc_do=toc); nhac.clear(); a = p.dien_vien('be_na', s=60-c['cua'][1], ngang=c['cua'][0]*dung+math.copysign(1.2, c['cua'][0]*dung)); a.len_xe(.1, x, cho); co = any('đi xuyên qua thân' in q for q in nhac)
+            if co != bool(toc): loi.append(f'{k} {cho}: xe {"đang chạy" if toc else "đang đỗ"}, đứng {"đúng" if dung > 0 else "sai"} bên mà {"có" if co else "không"} nhắc')
+            if not toc and (dung < 0) != any(d.get('vong') is not None for d in a._xep_di()) and dung < 0: loi.append(f'{k} {cho}: đứng sai bên, xe đỗ mà không đi vòng')
 print(json.dumps(gan)); print('\n'.join(loi) or 'ĐẠT'); sys.exit(bool(loi))

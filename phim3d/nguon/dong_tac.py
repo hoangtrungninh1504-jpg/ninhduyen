@@ -835,7 +835,7 @@ def _giai(nhip, bpm, lap, dai, di, sd, tho, chong):
         xoay = xoay * np.array([min(1, max(.25, tl)), min(1, max(.2, .55 * L / max(abs(sd.khop['co_chan_T'][0]), 1e-6))), 1.])
     than = ray('than', lambda v: _doc_goc(v, 'thân'), Z3, -.02)
     dau = ray('dau', lambda v: _doc_goc(v, 'đầu'), Z3, .03)
-    ap = np.clip(ray('ap', lambda v: float(v), 0.)[:, 0], 0, 1)
+    ap = K.ap = np.clip(ray('ap', lambda v: float(v), 0.)[:, 0], 0, 1)
     if tho:                                                                   # thở nhẹ
         ch = max(1, round(dai / giay / 3.2)) if lap else dai / giay / 3.2
         if not lap or dai / giay > 1.8:
@@ -1306,7 +1306,8 @@ def _xuat(K, sd, ten):
     bo = [j for j in g if np.abs(g[j]).max() < .02 and j != 'hong']
     H = np.round(K.H / sd.chan, 5); ten_j = [j for j in g if j not in bo]
     return dict(ten=ten, bpm=K.bpm, lap=bool(K.lap), dai=K.dai, than=sd.loai, di=tuple(float(round(x, 5)) for x in K.di / sd.chan),
-                moc=[(round(float(t), 5), {j: tuple(g[j][i].tolist()) for j in ten_j}, tuple(H[i].tolist())) for i, t in enumerate(K.t)],
+                moc=[(round(float(t), 5), {j: tuple(g[j][i].tolist()) for j in ten_j}, tuple(H[i].tolist())) for i, t in enumerate(K.t)], **({'ap': [round(float(x), 3) for x in K.ap]} if getattr(K, 'ap', None) is not None and K.ap.any() else {}),      # ap: lúc nào thân nằm, ngồi bệt trên đất
+               
                 cham=[(c, round(a, 4), round(b, 4)) for c, v in K.cham.items() for a, b in _doan(v, K.t)],
                 nut={k: list(v) for k, v in K.nut.items()}, su_kien=list(K.su_kien), **({'tua': True} if getattr(K, 'tua', False) else {}), **({'cu_chi': True} if getattr(K, 'cu_chi', False) else {}))
 
@@ -2003,6 +2004,7 @@ THU_VIEN = {
         (1.6, dict(cho=(0, .35), hong=(0, .12, -.30), xoay=(88, 0, 0), than=(58, 0, 0), dau=(58, 0, 0), ap=1, tay='trước cao, ra 0.1', chan=dict(hang=(.03, .35, -.80), got=40), kieu='dồn')),
         (2.1, dict(cho=(0, 1.0), hong=(0, 0, -.70), xoay=(185, 0, 0), than=(66, 0, 0), dau=(50, 0, 0), ap=1, tay='bó gối', chan='co cao', kieu={'xoay': 'đều', 'cho': 'đều', '*': 'êm'})),
         (2.6, dict(cho=(0, 1.75), hong=(0, 0, -.70), xoay=(290, 0, 0), than=(62, 0, 0), dau=(40, 0, 0), ap=1, tay='bó gối', chan='co cao', kieu={'xoay': 'đều', 'cho': 'đều', '*': 'êm'})),
+        (2.85, dict(ap=0)),      # lăn gần hết vòng thì hai chân đỡ, thân không tựa đất nữa
         (3.1, dict(cho=(0, 2.15), hong=(0, -.16, -.62), xoay=(372, 0, 0), than=(30, 0, 0), dau=(-16, 0, 0), ap=0, tay='ra trước, xuống 0.1', chan='đứng', kieu={'chan': 'dồn', '*': 'êm'})),
         (4.0, dict(cho=(0, 2.15), hong=(0, 0, .02), xoay=(360, 0, 0), than=(-6, 0, 0), dau=(-4, 0, 0), tay='giơ cao, ra 0.2, xoè', mat=dict(cuoi=1))), (5.0, dict(hong=(0, 0, -.015), than=(0, 0, 0), dau=(0, 0, 0), tay='buông'))]),
     'lộn trên không': dict(bpm=110, dai=5, nhip=[
@@ -2070,7 +2072,7 @@ THU_VIEN = {
         (0, dict(dang=_D)), (1.5, dict(dang='ngồi')), (2.3, dict(tay_P=dict(hang=(0, .72, -.28), got=20), dau=(26, -8, 0), kieu='nảy')), (2.8, dict(tay_P=dict(hang=(0, .72, -.40), got=20))), (3.3, dict(tay_P=dict(hang=(0, .72, -.24), got=20))),
         (3.8, dict(tay_P=dict(hang=(0, .72, -.40), got=20))), (4.4, dict(tay_P=dict(hang=(0, .70, -.28), got=20), mat=dict(cuoi=1))), (5.3, dict(tay_P='đứng, sau 0.06', dau=(30, 0, 0)))]),
     '4 đứng thở': dict(than='bon_chan', bpm=60, lap=True, dai=6, nhip=[(0, dict(dang=_D, duoi=(20, 14, 6), dau=(0, 0, 6))), (1.5, dict(duoi=(20, -14, 6))), (3, dict(duoi=(20, 14, 6), dau=(4, 6, -10), tai=8)), (4.5, dict(duoi=(20, -14, 6), tai=0))]),
-    '4 thu mình': lambda cui=1., **_: dict(than='bon_chan', bpm=110, dai=3, nhip=[(0, dict(dang=_D)), (.5, dict(dang=_D, hong=(0, 0, .03), dau=(-10, 0, 0))), (1.3, dict(dang='nằm', than=(46*cui, 0, 0), dau=(20*cui, 0, 0), hong=(0, 0, -.62), tay='đứng, sau 0.12', duoi=(0, 24, 0), mat=dict(nham_mat=1))), (3, dict(than=(46*cui, 0, 0), dau=(23*cui, 0, 0)))]),      # cui: dien_vien tự bớt theo từng con cho mõm vừa chạm đất
+    '4 thu mình': lambda cui=1., co=None, **_: dict(than='bon_chan', bpm=110, dai=3, nhip=[(0, dict(dang=_D)), (.5, dict(dang=_D, hong=(0, 0, .03), dau=(-10, 0, 0))), (1.3, dict(dang='nằm', than=(46*cui, 0, 0), dau=(20*cui if co is None else co, 0, 0), hong=(0, 0, -.62), tay='đứng, sau 0.12', duoi=(0, 24, 0), mat=dict(nham_mat=1))), (3, dict(than=(46*cui, 0, 0), dau=(23*cui if co is None else co+3, 0, 0)))]),      # cui: gập lưng, co: cúi cổ (độ); dien_vien tự tìm hai số này theo từng con cho mõm vừa chạm đất
     '4 vẫy đuôi': dict(than='bon_chan', bpm=150, lap=True, dai=2, nhip=[(0, dict(dang=_D, duoi=(26, 46, 8), hong=(.02, 0, 0), dau=(-4, 0, 5), tai=6)), (1, dict(duoi=(26, -46, 8), hong=(-.02, 0, 0), dau=(-4, 0, -5)))]),
     '4 ngồi': dict(than='bon_chan', bpm=80, dai=4, nhip=[(0, dict(dang=_D)), (.6, dict(dau=(8, 0, 0), hong=(0, .02, -.05))), (2, dict(dang='ngồi', duoi=(-10, 12, 0))), (2.4, dict(hong=(0, .16, -.50))), (3, dict(dang='ngồi', duoi=(-6, -16, 0))), (3.6, dict(duoi=(-6, 14, 0)))]),
     '4 nằm': dict(than='bon_chan', bpm=80, dai=5, nhip=[(0, dict(dang=_D)), (1.2, dict(xoay=(10, 0, 0), hong=(0, -.02, -.22), tay='đứng, trước 0.25', dau=(-8, 0, 0))), (2.6, dict(dang='nằm', duoi=(-12, 18, 10))), (4, dict(dau=(14, 0, 0), duoi=(-12, 10, 10)))]),
@@ -2221,7 +2223,8 @@ def lay(ten, than=None, so_do=None, **nut):
     if q.get('nhip') is THU_VIEN['trồng chuối']['nhip'] and 'dau' in sd.bau:
         c, b = sd.bau['dau']; dinh = sd.khop['dau'][2] + c[2] + b[2] - sd.khop['vai_T'][2]
         if .93 * sd.tay < dinh + .02 * sd.cao:                                # tay ngắn hơn đầu: chống bằng đầu, hai tay xoè bên cạnh
-            q['nhip'] = [(t, {k: ('giơ cao, ra 0.4, xoè' if k == 'tay' else v) for k, v in kd.items()} | ({'ap': 1} if 'xoay' in kd and kd['xoay'][0] > 90 else {})) for t, kd in q['nhip']]
+            q['nhip'] = [(t, {k: ('giơ cao, ra 0.4, xoè' if k == 'tay' else v) for k, v in kd.items()} | ({'ap': 1} if 'xoay' in kd and kd['xoay'][0] > 90 else {})) for t, kd in q['nhip']]+[(2.7, dict(ap=0)), (5.4, dict(ap=0))]
+            q['nhip'].sort(key=lambda m: m[0])      # chỉ tựa đầu khi đã dốc ngược; lúc còn ngồi xổm thì hai chân đỡ
     return lam(ten, so_do=sd, **q)
 
 

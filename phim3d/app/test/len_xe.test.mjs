@@ -55,18 +55,18 @@ test('nhiều người lên, xuống một cửa không đứng chồng nhau; đ
 });
 
 const trinhDuyet = co ? timTrinhDuyet() : null, duXem = co && trinhDuyet && timFfmpeg();
-test('câu nhắc sai bên cửa hiện ra thật ở xem_thu.mjs, đúng bên thì không, phim nhiều đoạn ghi đúng đoạn', { skip: !duXem && 'thiếu bpy, trình duyệt hoặc ffmpeg', timeout: 900e3 }, async () => {
+test('xe đang chạy: câu nhắc sai bên cửa hiện ra thật ở xem_thu.mjs; đúng bên, hay xe đỗ thì tự vòng, không nhắc; phim nhiều đoạn ghi đúng đoạn', { skip: !duXem && 'thiếu bpy, trình duyệt hoặc ffmpeg', timeout: 900e3 }, async () => {
   const goc = mkdtempSync(path.join(tmpdir(), 'ntv_nhac_')), env = { ...process.env, PYTHONUTF8: '1', NTV_DU_AN: goc, NTV_PYTHON: py, NTV_TRINH_DUYET: trinhDuyet };
   const xem = (id, dai, than) => new Promise((xong) => {
     const d = path.join(goc, id); mkdirSync(d, { recursive: true }); writeFileSync(path.join(d, 'viec.json'), JSON.stringify({ dai, ti_le: 'ngang' })); writeFileSync(path.join(d, 'canh.py'), `from phim import Phim, Doan\n${than}\n`);
     let ra = ''; const p = spawn(process.execPath, [path.join(APP, 'xem_thu.mjs'), id, '1'], { env }); p.stdout.on('data', (x) => { ra += x; }); p.stderr.on('data', (x) => { ra += x; }); p.on('close', (ma) => xong({ ma, ra, loi: ra.split('\n').filter((l) => /^CẢNH BÁO:.*đi xuyên qua thân/.test(l)) })); });
-  const len = (xe, ngang) => `xe = p.them('${xe}', s=100, lan=0, toc_do=0); a = p.dien_vien('anh_tuan', s=100, ngang=${ngang}); a.len_xe(.3, xe, 'lai'); p.quay('ngang_mat', xe, tu=0)`;
-  const mot = (xe, ngang) => `def tao():\n    p = Phim('phong', giay=6)\n    ${len(xe, ngang)}\n    return p`;
+  const len = (xe, ngang, toc = 3) => `xe = p.them('${xe}', s=100, lan=0, toc_do=${toc}); a = p.dien_vien('anh_tuan', s=100, ngang=${ngang}); a.len_xe(.3, xe, 'lai'); p.quay('ngang_mat', xe, tu=0)`;
+  const mot = (xe, ngang, toc) => `def tao():\n    p = Phim('phong', giay=6)\n    ${len(xe, ngang, toc)}\n    return p`;
   try {
-    const [may, dung, hai] = await Promise.all([xem('nhacmot01', 6, mot('xe_may', -1.5)), xem('nhachai02', 6, mot('xe_may', 1.5)),
+    const [may, dung, vong, hai] = await Promise.all([xem('nhacmot01', 6, mot('xe_may', -1.5)), xem('nhachai02', 6, mot('xe_may', 1.5, 0)), xem('nhacvong4', 6, mot('xe_may', -1.5, 0)),
       xem('nhacba003', 8, `def a(p): x = p.them('gio', s=50, toc_do=0); p.quay('ngang_mat', x, tu=0)\ndef b(p): ${len('gio', -3)}\ndef tao(): return [Doan('pho', 2, a), Doan('phong', 6, b)]`)]);
-    for (const r of [may, dung, hai]) assert.equal(r.ma, 0, r.ra.slice(-2000));
-    assert.equal(may.loi.length, 1, may.ra); assert.match(may.loi[0], /cửa chỗ đó ở bên trái/); assert.equal(dung.loi.length, 0, dung.ra); assert.equal(hai.loi.length, 1, hai.ra); assert.match(hai.loi[0], /Đoạn 2: /);
+    for (const r of [may, dung, vong, hai]) assert.equal(r.ma, 0, r.ra.slice(-2000));
+    assert.equal(may.loi.length, 1, may.ra); assert.match(may.loi[0], /cửa chỗ đó ở bên trái/); assert.equal(dung.loi.length, 0, dung.ra); assert.equal(vong.loi.length, 0, vong.ra); assert.equal(hai.loi.length, 1, hai.ra); assert.match(hai.loi[0], /Đoạn 2: /);
   } finally { rmSync(goc, { recursive: true, force: true }); }
 });
 for (const nhom of [['canh_sat'], ['cuu_thuong', 'may_xuc', 'lam_lam'], ['bac_buyt', 'ben_ut'], ['cuu_hoa']])

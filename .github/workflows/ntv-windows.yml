@@ -189,7 +189,7 @@ jobs:
           - { ten: om_mu, bai: 'app/test/om_mu.test.mjs' }
           - { ten: dang_nguoi, bai: 'app/test/dang_nguoi.test.mjs' }
           - { ten: vay_thu, bai: 'app/test/vay_thu.test.mjs' }
-          - { ten: thu, bai: 'app/test/con_vat.test.mjs app/test/doi_thuong.test.mjs app/test/cam_xuc.test.mjs app/test/xe_tre_em.test.mjs' }
+          - { ten: thu, bai: 'app/test/con_vat.test.mjs app/test/doi_thuong.test.mjs app/test/cam_xuc.test.mjs app/test/xe_tre_em.test.mjs app/test/vong_xe.test.mjs' }
           - { ten: xe, bai: 'app/test/len_xe.test.mjs app/test/xe_re.test.mjs app/test/mau_xe.test.mjs app/test/dat_co.test.mjs' }
           - { ten: hinh, bai: 'app/test/bien.test.mjs app/test/chuyen_canh.test.mjs app/test/hieu_ung.test.mjs app/test/kho_dong_tac.test.mjs' }
           - { ten: may_quay, bai: 'app/test/co_canh.test.mjs app/test/cover_may.test.mjs app/test/dong_tac.test.mjs app/test/dong_tac_thu_vien.test.mjs app/test/nhay_hat.test.mjs' }
@@ -317,7 +317,7 @@ jobs:
           - { ten: om_mu, bai: 'app/test/om_mu.test.mjs' }
           - { ten: dang_nguoi, bai: 'app/test/dang_nguoi.test.mjs' }
           - { ten: vay_thu, bai: 'app/test/vay_thu.test.mjs' }
-          - { ten: thu, bai: 'app/test/con_vat.test.mjs app/test/doi_thuong.test.mjs app/test/cam_xuc.test.mjs app/test/xe_tre_em.test.mjs' }
+          - { ten: thu, bai: 'app/test/con_vat.test.mjs app/test/doi_thuong.test.mjs app/test/cam_xuc.test.mjs app/test/xe_tre_em.test.mjs app/test/vong_xe.test.mjs' }
           - { ten: xe, bai: 'app/test/len_xe.test.mjs app/test/xe_re.test.mjs app/test/mau_xe.test.mjs app/test/dat_co.test.mjs' }
           - { ten: trinh_duyet, bai: 'app/test/bo_nho.test.mjs app/test/chon_kho.test.mjs app/test/dang_mo.test.mjs app/test/du_nguoi.test.mjs app/test/may_yeu.test.mjs app/test/phim_do.test.mjs app/test/phim_rat_dai.test.mjs app/test/sua_phim.test.mjs app/test/xem_nay.test.mjs app/test/card.test.mjs app/test/cho_noi.test.mjs app/test/giao_dien.test.mjs app/test/cover_giao_dien.test.mjs app/test/do_san.test.mjs' }
           - { ten: may_quay, bai: 'app/test/co_canh.test.mjs app/test/cover_may.test.mjs app/test/dong_tac.test.mjs app/test/dong_tac_thu_vien.test.mjs app/test/nhay_hat.test.mjs' }
