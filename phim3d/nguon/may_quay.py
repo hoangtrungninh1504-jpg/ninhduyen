@@ -379,9 +379,14 @@ class Cu:
     def _di_theo_mau(s, r):
         """Cho cả khung hình lia, ngẩng, phóng, xoay đúng như máy của video mẫu, tính từ giữa cú; mắt nhân vật vẫn phải ở trong hình."""
         k = s.khop; n = max(1, s.k1-1-s.k0); u = np.clip((s.F-s.k0)/n, -.4, 1.4)-.5; giua = int(np.flatnonzero(s.trong)[len(np.flatnonzero(s.trong))//2]); th, tv = tan_khung(r['lens']); di = []
-        x, y, _ = s.chieu(r, s._khoi(s.nv, 'nhin')); z = max(k['phong'], 1/k['phong'])**.5
+        z0, z1 = k['phong']**-.5, k['phong']**.5; x, y, _ = s.chieu(r, s._khoi(s.nv, 'mat'))
+        if (y[s.trong].max(1)-y[s.trong].min(1)).max()*max(z0, z1) > 1.2: x, y, _ = s.chieu(r, s._khoi(s.nv, 'nhin'))      # cận quá thì chỉ giữ mắt, còn lại giữ trọn đầu
+        tb = (z1-z0)/np.log(k['phong']) if abs(z1-z0) > .01 else 1.      # đầu cú, cuối cú to nhỏ khác nhau; tb: trung bình cả cú
         for q, v, le in ((x, -k['ngang'], .97), (y, -k['doc'], .95)):      # v: hình trôi bao nhiêu nửa khung về mỗi phía
-            a, b = (q[s.trong].min()*z, q[s.trong].max()*z); lo, hi = -le-a, le-b; v = np.sign(v)*min(abs(v), max(.02, (hi-lo)/2*1.1)); o = np.clip(0., lo+abs(v), hi-abs(v)) if hi-lo > 2*abs(v) else (lo+hi)/2; di.append(o+2*v*u)
+            a, b = q[s.trong].min(), q[s.trong].max(); ga, gb = 2*z1/(z0+z1), 2*z0/(z0+z1); v = v/tb      # đầu nào đang phóng to thì nhân vật lệch khỏi chỗ cũ ít hơn, trên hình hai đầu lệch bằng nhau
+            def vua(v): L = [max(-le/z0-a+v*ga, -le/z1-a-v*gb), min(le/z0-b+v*ga, le/z1-b-v*gb)]; return L, L[1]-L[0]+.2*(le/max(z0, z1)-(b-a)/2)
+            v = next((v*f for f in np.linspace(1, 0, 101) if vua(v*f)[1] >= 0), 0.) or np.sign(v)*min(abs(v), .02)
+            (lo, hi), _ = vua(v); o = np.clip(0., lo, hi) if hi > lo else (lo+hi)/2; di.append(o+v*(ga+gb)/2*2*u+v*(gb-ga)/2)
         r['yaw'] = r['yaw']+np.arctan(di[0]*th); r['pitch'] = r['pitch']-np.arctan(di[1]*tv); r['lens'] = r['lens']*k['phong']**u; r['lan'] = r['lan']+np.radians(k['xoay'])*u
 
     def _giay_phong(s):
