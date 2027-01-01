@@ -13,3 +13,10 @@ for (const [phan, ten] of [['kho', 'kho: nhớ đúng, tệp hỏng thì tính l
   try { const r = spawnSync(py, [path.join(APP, 'test', 'kiem_kho_tinh.py'), phan, tam], { encoding: 'utf8', timeout: 900e3, env: { ...process.env, PYTHONDONTWRITEBYTECODE: '1' } }); assert.equal(r.status, 0, r.stdout.slice(-600) + r.stderr.slice(-1500)); assert.match(r.stdout, /TỐT/); }
   finally { rmSync(tam, { recursive: true, force: true, maxRetries: 20, retryDelay: 250 }); }
 });
+
+test('hai con cùng mẫu khác màu trong một cảnh đều cất được, nạp lại giống hệt dựng bằng mã', { skip, timeout: 900e3 }, () => {
+  const tam = mkdtempSync(path.join(tmpdir(), 'ntv hai con '));
+  const chay = (kho) => { const r = spawnSync(py, [path.join(APP, 'test', 'kiem_kho_hai_con.py')], { encoding: 'utf8', timeout: 280e3, maxBuffer: 1 << 26, env: { ...process.env, NTV_KHO_DEM: kho, PYTHONDONTWRITEBYTECODE: '1' } }), ra = r.stdout + r.stderr; assert.equal(r.status, 0, ra.slice(-1500)); assert.doesNotMatch(ra, /chưa cất được/); return ra.split('\n').find((d) => d.startsWith('KQ ')); };
+  try { const goc = chay('tat'); assert.ok(goc.length > 1000); assert.equal(chay(tam), goc, 'kho trống'); assert.equal(chay(tam), goc, 'kho đầy'); }
+  finally { rmSync(tam, { recursive: true, force: true, maxRetries: 20, retryDelay: 250 }); }
+});
