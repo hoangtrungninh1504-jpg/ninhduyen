@@ -67,4 +67,7 @@ test('mưa, tuyết, trời u ám ở mọi nơi; hát giữ micro; mặt diễn
   assert.ok(ruc(mua) < ruc(rao) * .7, `trời mưa phải xám hơn: ${ruc(mua)} ${ruc(rao)}`); assert.ok(tb(mua, 0, 180) > 45, 'trời mưa không được tối om');
   const sang = await ve('bong'); process.env.NTV_VE_THEM = 'bu=0'; const toi = await ve('bong').finally(() => { delete process.env.NTV_VE_THEM; });
   let hon = 0, kem = 0; for (let i = 0; i < sang.length; i++) { if (sang[i] > toi[i] + 6) hon++; if (sang[i] < toi[i] - 12) kem++; } assert.ok(hon > 300 && kem < hon / 10, `bù sáng: sáng hơn ${hon}, tối đi ${kem}`);
+  let n = 0, do_ = 0;      // áo hồng của bé đứng trong bóng nhà ở Phố Tết: không có ánh sáng bù thì chỉ còn khoảng 160
+  for (let y = 100; y < 150; y++) for (let x = 190; x < 250; x++) { const [r, g, b] = sang.subarray((y * 320 + x) * 3, (y * 320 + x) * 3 + 3); if (r > g * 1.5 && r > b * 1.05 && b > g) { n++; do_ += r; } }
+  assert.ok(n > 300 && do_ / n > 195, `nhân vật đứng trong bóng bị tối: ${n} điểm, ${do_ / n}`);
 });
