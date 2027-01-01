@@ -77,6 +77,10 @@ Mặc định cover cả video, người dùng thu lại một đoạn được.
 4. App ghi thẳng `dan_y.json` rồi giao cho `phim_dai.mjs` viết, vẽ, làm tiếp, sửa từng chương. Mỗi chương có `bang` (bảng dựng riêng) và `khoa` (dấu của bảng, lời, giọng). Vẽ bản mới thì chương trùng `khoa` lấy lại cảnh và hình cũ.
 5. Ở bảng phân cảnh, chương nào lệch hẳn thì app nhờ Claude sửa riêng chương đó, mỗi chương một lần (`suaChuong`).
 
+**Đo thật** (máy 4 nhân, không card đồ họa): video 30 phút, 1.080 cú: đổi video 3 phút, tìm chỗ cắt 2 đến 8 phút, nghe lời khoảng 15 phút; bộ nhớ cao nhất khoảng 3 GB (lúc nghe lời). Lượt này dùng Claude giả để thử luồng viết 65 phần, chưa vẽ thành phim 30 phút.
+
+**Chữ lớn trên hình** viết bằng tiếng của phim. Chữ Nhật, Trung, Hàn, Nga, Hy Lạp mượn phông đậm có sẵn trên máy; chữ Thái, Ả Rập, Hindi chưa vẽ được trên hình (phụ đề không dính hạn chế này).
+
 ## Diễn viên có tay chân (`app/cover_dien.mjs`)
 Vai trong mẫu là người thì Claude gợi ý diễn viên có tay chân. Khi giữ cách edit, app bắt dáng người trong mẫu sau lúc viết kịch bản, đoán người nào là vai nào theo cú có mặt (`doanVai`), cắt động tác theo từng cú thành tệp `dt_*.dongtac.json` đặt cạnh `canh.py`, rồi dặn Claude gọi đúng tệp. Đoán sai thì người dùng chọn lại ở mục Động tác. Chỉ loại có hai tay hai chân mới theo được.
 
