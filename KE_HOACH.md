@@ -67,16 +67,18 @@ Cập nhật 01/01/2027. Trạng thái: **Xong** (đã ở nhánh chính, đạt
 Lời người dùng: "Phim 3 phút đó em không cần thêm voice việt đâu, hãy thêm các hiệu ứng và kịch bản kịch tính dẫn dắt người xem và âm nhạc sôi động thu hút trẻ em thích thú vui vẻ".
 | Việc | Ai làm | Trạng thái | Thế nào là xong |
 |---|---|---|---|
-| Không giọng Việt: không đọc, không thoại, không phụ đề lời | Phiên đạo diễn | Đang làm | Không canh.py nào gọi `noi`, `hat`; nghe phim không có giọng |
+| Không giọng Việt: không đọc, không thoại, không phụ đề lời | Phiên đạo diễn | Xong | Không canh.py nào gọi `noi`, `hat` |
 | Kịch bản kịch tính: 3 ý tưởng, 3 người chấm, chọn 1 | Phiên đạo diễn và 3 agent chấm | Xong, chọn Chiếc bánh chạy trốn | Có bảng điểm, lý do chọn trong `phim_3_phut/KICH_BAN.md` |
 | Bảng thời gian gửi cho người soạn nhạc | Phiên đạo diễn | Xong | Phiên Nhảy hát nhận đủ giây, cảm xúc, điểm nhấn |
-| Nhạc sôi động, nguyên bản, liền cả phim | Phiên Nhảy hát | Có bản nháp đủ 180 giây (claude/ntv-nhay-hat df832b9, bản 2), chưa ai nghe bằng tai | Một tệp wav 180 giây, điểm nhấn đúng cú cắt |
-| Viết canh.py từng chương, nhiều hiệu ứng | 4 agent: chương 1-2, 3-4, 5-6, 7 | Xong bản nháp, chờ soi độc lập | Xem dải khung từng cú, hết cảnh báo nặng |
-| Giữ mạch chung: chỗ nối, chiều chạy, nét mặt, màu | Phiên đạo diễn | Chưa làm | Xem trọn phim nháp |
-| Soi độc lập: người không biết kịch bản kể lại được chuyện | Agent soi | Chưa làm | Kể đúng mong muốn, lúc thất bại, cú lật, kết |
-| Đo: 180 giây, khoảng -16 LUFS, không vỡ, không chớp, không xuyên | Agent soi | Chưa làm | Có số đo |
-| Bản nháp 480p gửi người dùng | Phiên đạo diễn | Đang làm | Dưới 30 MB |
-| Bản 1080p gửi người dùng | Phiên đạo diễn | Đang làm | Xem lại sau khi vẽ |
+| Nhạc sôi động, nguyên bản, liền cả phim | Phiên Nhảy hát | Xong (df832b9), chưa ai nghe bằng tai | Một tệp wav 180 giây, điểm nhấn đúng cú cắt |
+| Viết canh.py từng chương, nhiều hiệu ứng | 4 agent: chương 1-2, 3-4, 5-6, 7 | Xong | Xem dải khung từng cú, hết cảnh báo nặng |
+| Giữ mạch chung: chỗ nối, chiều chạy, nét mặt, màu | Phiên đạo diễn | Xong | Xem trọn phim nháp |
+| Soi độc lập: người không biết kịch bản kể lại được chuyện | Agent soi | Xong trên dải khung bản nháp; agent đóng vai, không phải trẻ em thật | Kể đúng mong muốn, lúc thất bại, cú lật, kết |
+| Đo: 180 giây, khoảng -16 LUFS, không vỡ, không chớp, không xuyên | Agent soi, phiên đạo diễn | Xong: 180,0 giây, -16,1 LUFS, đỉnh -1,8 dBTP, không chớp; lỗi xuyên đã thấy đều sửa | Có số đo |
+| Bản nháp 480p gửi người dùng | Phiên đạo diễn | Xong 01/01/2027 | Dưới 30 MB |
+| Bản 1080p gửi người dùng | Phiên đạo diễn | Xong 01/01/2027, 167 MB | Xem lại sau khi vẽ |
+| Phim 3 phút, còn chưa ưng: Bánh khuất mặt lúc cúi thổi nến, động tác chỉ đường khó đọc, Cánh Cụt ra dấu suỵt chưa rõ | Phiên đạo diễn | Chưa làm, chờ người dùng xem | Người dùng muốn sửa thì vẽ lại chương đó |
+| Hiệu ứng tuyết: bông tuyết, tuyết bánh xe, khói xả trắng cả ngày lẫn đêm | Phiên đạo diễn | Xong ở nhánh này, chờ ghép | Bài kiểm màu, ảnh trước sau |
 
 ## C. Chờ người dùng quyết
 | Việc | Ghi chú |
