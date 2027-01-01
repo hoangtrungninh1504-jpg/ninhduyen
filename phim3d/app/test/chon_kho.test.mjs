@@ -84,6 +84,17 @@ test('lấy cảnh mẫu rồi kể chuyện khác: món của cảnh mẫu đư
   assert.deepEqual([d.nhan_vat, d.boi_canh], [[{ ten: 'ho' }], 'tu_chon'], 'hổ có trong lời kể mới nên ở lại'); assert.deepEqual(p.loi, []);
 });
 
+test('kể chuyện khác rồi bấm Làm phim bằng chuột thật: cú bấm đầu đã gửi, câu báo không đè lên nút, ở ba cỡ màn', bo, async () => {
+  const u = await moApp(CONG + 35), truot = []; let gui = 0;
+  for (const [w, h] of [[1366, 650], [1920, 950], [936, 1068]]) for (const ngung of [0, 1100, 2000]) {
+    const p = await trang(u, w, h); await layMau(p); await p.route('**/api/viec', (r) => (r.request().method() === 'POST' ? (gui++, r.fulfill({ status: 400, contentType: 'application/json', body: '{"loi":"thử"}' })) : r.continue()));
+    await p.click('#loi-ke'); await p.keyboard.press('ControlOrMeta+A'); await p.keyboard.type('Gấu nâu lái xe đua ra bãi cát xem mặt trời lặn cùng bạn thỏ', { delay: 12 }); await p.waitForTimeout(ngung);
+    const o = await p.locator('#lam').boundingBox(), x = o.x + o.width / 2, y = o.y + o.height / 2; gui = 0; const de = await p.evaluate(([a, b]) => !document.elementFromPoint(a, b)?.closest('#lam'), [x, y]);
+    await p.mouse.move(x, y); await p.mouse.down(); await p.waitForTimeout(90); await p.mouse.up(); await p.waitForTimeout(700); if (de || gui !== 1) truot.push(`${w}x${h} ngừng ${ngung} ms: ${de ? 'nút bị đè' : ''} gửi ${gui}`); assert.deepEqual(p.loi, []); await p.close();
+  }
+  assert.deepEqual(truot, []);
+});
+
 test('màn 1366x650: đã chọn món và có gợi ý thì nút Làm phim vẫn nằm trong màn, không đè lên gì', bo, async () => {
   for (const s of [true, false]) {
     san = s; const p = await trang(await moApp(CONG + (s ? 40 : 45))); if (!s) await p.waitForSelector('.chao'); await layMau(p); await p.fill('#loi-ke', 'Hổ Vằn Lửa đuổi theo Bến Út qua ba con phố chỉ để xin một ổ bánh mì, gấu đi xe buýt tới chia đôi ổ bánh cho cả hai bạn cùng ăn.');

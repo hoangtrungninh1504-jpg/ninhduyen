@@ -13,7 +13,7 @@ import { docBen, ghiBen } from './ben_vung.mjs';
 import { canTrong } from './o_dia.mjs';
 import { giuThuc } from './giu_thuc.mjs';
 import { BoCongCu } from './cover_tai.mjs';
-import { DAI_NHAT, DAI_PHIM, DOC_DUOC, KHONG_CHU_LON, TIENG, VAO, chepBanDung, chiaDoan, chu, docBanDung, docCheDo, docPhanTich, doiTenGoi, giuEdit, boChuLap, botTrenCao, tiengPhim, giuSoCau, gopLoi, KE_BANG, layJson, loiKe, nhacPhanTich, nhacTom, nhacViet, raKichBan, so3, tongMau, vaoKhung, vaoKichBan } from './cover_viet.mjs';
+import { DAI_NHAT, DAI_PHIM, DOC_DUOC, KHONG_CHU_LON, TIENG, VAI_DAI, VAI_NGAN, VAO, chepBanDung, chiaDoan, chu, docBanDung, docCheDo, docPhanTich, doiTenGoi, giuEdit, boChuLap, botTrenCao, tiengPhim, giuSoCau, gopLoi, KE_BANG, layJson, loiKe, nhacPhanTich, nhacTom, nhacViet, raKichBan, so3, tongMau, vaoKhung, vaoKichBan } from './cover_viet.mjs';
 import { beCuDai, chiaKhuc, chiaPhan, khucViet, lapDanYCover } from './cover_dai.mjs';
 import { dienDuoc, doanVai, dongTacPhan, ganCapGiua, ganGocMay, vaiLuc, vaiTungCu } from './cover_dien.mjs';
 import { chepTep } from './khong_dung.mjs';
@@ -257,7 +257,7 @@ export class Cover {
   suaNguoi(ma, d) {
     const x = this.lay(ma), pt = this.doc(x, 'phan_tich.json'), tim = (m) => pt.vai.find((v) => v.ma === m) ?? (() => { throw new SaiYeuCau('Người này không còn trong danh sách. Tải lại trang.'); })(); if (!pt) throw new SaiYeuCau('Chờ mổ video xong đã.'); if (this.dangCo(ma)) throw new SaiYeuCau('App đang làm việc với video này. Chờ xong rồi sửa.');
     if (d?.viec === 'ten') { const v = tim(d.ma), t = chu(d.ten, 40); if (!t) throw new SaiYeuCau('Tên không được để trống.'); v.ten = t; }
-    else if (d?.viec === 'them') { const { tu, den } = this.layDoan(x), nhieu = den - tu > DAI_NHAT ? 12 : 4; if (pt.vai.length >= nhieu) throw new SaiYeuCau(`Phim này tối đa ${nhieu} vai. Gộp bớt rồi thêm.`); const so_ = pt.ma_cuoi = Math.max(pt.ma_cuoi ?? 0, ...pt.vai.map((v) => +v.ma.slice(1))) + 1, dung = new Set(pt.vai.map((v) => v.goi_y)); pt.vai.push({ ma: `n${so_}`, ten: chu(d.ten, 40) || `Người ${so_}`, ta: 'Người dùng thêm', goi_y: layKho().nhan_vat.find((n) => !dung.has(n.ma))?.ma ?? null, ly_do: 'Bạn tự thêm' }); }
+    else if (d?.viec === 'them') { const { tu, den } = this.layDoan(x), nhieu = den - tu > DAI_NHAT ? VAI_DAI : VAI_NGAN; if (pt.vai.length >= nhieu) throw new SaiYeuCau(`Phim này tối đa ${nhieu} vai. Gộp bớt rồi thêm.`); const so_ = pt.ma_cuoi = Math.max(pt.ma_cuoi ?? 0, ...pt.vai.map((v) => +v.ma.slice(1))) + 1, dung = new Set(pt.vai.map((v) => v.goi_y)); pt.vai.push({ ma: `n${so_}`, ten: chu(d.ten, 40) || `Người ${so_}`, ta: 'Người dùng thêm', goi_y: layKho().nhan_vat.find((n) => !dung.has(n.ma))?.ma ?? null, ly_do: 'Bạn tự thêm' }); }
     else if (d?.viec === 'gop') {
       const a = tim(d.ma), b = tim(d.vao); if (a === b) throw new SaiYeuCau('Chọn hai người khác nhau để gộp.'); pt.ma_cuoi = Math.max(pt.ma_cuoi ?? 0, ...pt.vai.map((v) => +v.ma.slice(1))); pt.vai = pt.vai.filter((v) => v !== a); for (const c of pt.cu) c.vai = [...new Set(c.vai.map((m) => (m === a.ma ? b.ma : m)))];
       const lo = this.doc(x, 'loi.json'); if (lo) { for (const l of lo.cau) if (l.nguoi === a.ma) l.nguoi = b.ma; this.ghi(x, 'loi.json', lo); } this.boTep(x, 'ban_dung.json'); x.kb = { trang_thai: 'chua' }; x.chon = undefined; /* kịch bản cũ còn vai đã mất */ for (const y of x.dong_tac ?? []) { if (y.vai === a.ma) y.vai = b.ma; for (const q of y.cu ?? []) if (q.ai === a.ma) q.ai = b.ma; }
