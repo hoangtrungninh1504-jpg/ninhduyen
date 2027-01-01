@@ -1077,12 +1077,12 @@ def _om(A, B, nhip, cui, tre, dai, gon=False, ben=0.):
         return sat(k, t1, dat, xa=.6*C.cao, lan=7, khop=khop) if khop else sat(k, (0, t1, t2), dat, khe=khe)
     if len(C.mu) or len(N.mu):       # đội mũ: ngửa, nghiêng đầu, lệch người sang bên tới khi vành mũ không cấn mà vẫn đứng sát được
         goc_, x0, tot, nv_ = (vc[0]['dau'], vn[0]['dau']), x, None, k.nv; k.nv = [t.tran or t for t in nv_]; d0 = do_xa(); k.nv = nv_      # d0: không mũ thì đứng cách bao xa; gần hơn nữa là ép tay vào người
-        for m in ((1., 1.5, 2.2) if not ben else (2., 3., 4.)):
-            for p, r_, kia, ngoanh in ((0, 0, 0, 0), (-16, 0, 0, 0), (-30, 0, 0, 0), (-10, 14, 0, 0), (-12, 26, 0, 0), (18, 6, 0, 0), (0, -24, 0, 0), (-40, 0, 0, 0), (-30, 0, -16, 0), (-12, 20, -16, 0), (-6, 6, 0, 24), (4, 10, 0, 40)):      # kia: người không mũ ngẩng lên; ngoanh: quay mặt qua vai, mũ lưỡi trai cần thế này
-                x = x0*m
-                for v, g_, th in zip((vc, vn), goc_, (C, N)): v[0]['dau'] = (g_[0]+p, g_[1]-r_, g_[2]+ngoanh) if len(th.mu) else (g_[0]+kia, *g_[1:])
-                u = do_xa(('hong', 'lung', 'nguc', 'co', 'dau')); gia = max(u, d0)+.10*abs(x-x0)+.35*max(0, ben*((C.tran or C).dau_r[0]+(N.tran or N).dau_r[0])-x)+.0006*C.cao*(abs(p)+abs(r_)+abs(kia)+.5*abs(ngoanh))
-                if tot is None or gia < tot[0]: tot = (gia, x, vc[0]['dau'], vn[0]['dau'])
+        ung = [(.10*abs(x0*m-x0)+.0006*C.cao*(abs(p)+abs(r_)+abs(kia)+.5*abs(ngoanh))+.35*max(0, ben*((C.tran or C).dau_r[0]+(N.tran or N).dau_r[0])-x0*m), x0*m, p, r_, kia, ngoanh) for m in ((1., 1.5, 2.2) if not ben else (2., 3., 4.)) for p, r_, kia, ngoanh in ((0, 0, 0, 0), (-16, 0, 0, 0), (-30, 0, 0, 0), (-10, 14, 0, 0), (-12, 26, 0, 0), (18, 6, 0, 0), (0, -24, 0, 0), (-40, 0, 0, 0), (-30, 0, -16, 0), (-12, 20, -16, 0), (-6, 6, 0, 24), (4, 10, 0, 40))]      # kia: người không mũ ngẩng lên; ngoanh: quay mặt qua vai, mũ lưỡi trai cần thế này
+        for phat, x, p, r_, kia, ngoanh in sorted(ung, key=lambda u: u[0]):       # thế ít gượng nhất trước; giá không bao giờ dưới d0+phat nên hết cửa thắng thì thôi
+            if tot is not None and d0+phat >= tot[0]: break
+            for v, g_, th in zip((vc, vn), goc_, (C, N)): v[0]['dau'] = (g_[0]+p, g_[1]-r_, g_[2]+ngoanh) if len(th.mu) else (g_[0]+kia, *g_[1:])
+            gia = max(do_xa(('hong', 'lung', 'nguc', 'co', 'dau')), d0)+phat
+            if tot is None or gia < tot[0]: tot = (gia, x, vc[0]['dau'], vn[0]['dau'])
         _, x, vc[0]['dau'], vn[0]['dau'] = tot
     d = do_xa()
     if len(C.mu) or len(N.mu): d = max(d+.002*N.cao, d0); dat(d); k._nho.clear()
