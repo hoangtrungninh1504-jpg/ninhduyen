@@ -62,3 +62,8 @@ test('cảnh gọi thẳng p.do_vat với mã có sẵn, không cần khai trư�
   const d = path.join(GOC, 'canh'), chay = async (ma) => { mkdirSync(d, { recursive: true }); writeFileSync(path.join(d, 'canh.py'), `from phim import Phim\ndef tao():\n    p = Phim('rung', giay=2); x = p.them('dom_dom', s=50, lan=-1.6, toc_do=10); q = p.do_vat('${ma}', 72, 2, xoay=180); p.may_theo(x, lech=(2, -6, 2), nhin=(0, 0, .8)); return p\n`); return hoi(PY, [path.join(T, '..', 'chay_canh.py'), 'nhanh', path.join(d, 'canh.py'), '320', '180', '2', path.join(d, 'ra')], { hanGiay: 200 }); };
   const r = await chay('dv_ruongk'); assert.equal(r.ma, 0, r.duoi.join('\n')); const nang = () => statSync(path.join(d, 'ra', 'canh.bin')).size, to = nang(), r2 = await chay('dv_tangda'); assert.equal(r2.ma, 0, r2.duoi.join('\n')); assert.ok(to - nang() > 100e3, `cảnh có rương ${to} byte, có tảng đá ${nang()} byte`); const h = await chay('dv_abcxyz'); assert.notEqual(h.ma, 0); assert.match(h.ra, /không có đồ vật 'dv_abcxyz'/);
 });
+
+test('đặt bên đường rừng: đứng trên đất, không đứng trên đỉnh cọc tiêu, không chạm rào', { skip: coBpy && existsSync(path.join(T, '..', '..', '.kho_dem')) ? false : 'chưa có bpy hoặc kho dựng sẵn' }, async () => {
+  const r = await hoi(PY, [path.join(T, 'kiem_dat_do.py')], { hanGiay: 300 }); assert.equal(r.ma, 0, r.duoi.join('\n')); const k = JSON.parse(r.ra.trim().split('\n').at(-1)); assert.deepEqual(k.loi, []); assert.equal(k.so, 8);
+  for (const bc of ['rung', 'pho', 'mau_pho_bien', 'mau_dao_dua']) { const c = await hoi(PY, [path.join(T, 'kiem_mat_san.py'), bc], { hanGiay: 300 }); assert.equal(c.ma, 0, c.duoi.join('\n')); assert.deepEqual(JSON.parse(c.ra.trim().split('\n').at(-1)).loi, [], bc); }
+});
