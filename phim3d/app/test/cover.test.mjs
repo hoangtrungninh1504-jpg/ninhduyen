@@ -375,6 +375,11 @@ test('mẫu chỉ kêu vài tiếng thì phim theo thứ tiếng của chữ tr�
   assert.equal(V.tiengPhim('en', c('I told you not to open that door'), 'vi'), 'en', 'nói thành câu thì theo lời');
 });
 
+test('mẫu hơi nhìn xuống: không thành nhìn thẳng đỉnh đầu, độ cúi theo mẫu', () => {
+  const mau = [{ goc: 1, xuong: 20 }, { goc: 2, xuong: 70 }, { goc: 3 }], cu = [1, 2, 3].map((goc) => ({ goc, kieu: 'tren_cao', nv: goc === 1 ? ['a', 'b'] : ['a'] })); assert.deepEqual(V.botTrenCao(cu, mau).map((c) => c.kieu), ['hai_nguoi', 'tren_cao', 'ngang_mat']);
+  const sl = { ...SL, cu: SL.cu.map((c, i) => ({ ...c, goc: i + 1, co: 'toan', than: .5, ...(i === 0 ? { xuong: 20 } : {}) })) }, k = V.loiKe({ bd: V.docBanDung({ tom_tat: 'x', cu: cuBd(4).map((c) => ({ ...c, co: 'toan', kieu: 'ngang_mat' })) }, { sl, co: true, dai: 10, nv: ['ho'], bc: ['rung'] }), doan: [{ noi: 'rung', tu: 0, den: 10 }], tenNv: {}, sl, tenBc: (m) => m }); assert.equal((k.match(/cao=16/g) ?? []).length, 1); assert.ok(!/cao=-/.test(k));
+});
+
 test('hàng đợi: viết kịch bản không chặn việc khác; bấm Hủy lần app tự sửa thì app thôi hẳn', async () => {
   const c = new Cover({ hang: srv.hang, am: srv.am, thuMuc: path.join(GOC, 'cover3'), nhip: 1e6 }); let xong; const lau = c.xep('a', 'viet', () => new Promise((r) => { xong = r; })); let da = false; await c.xep('b', 've', async () => { da = true; }); assert.ok(da && c.dangCo('a', 'viet')); let hai = false; const v2 = c.xep('c', 'viet', async () => { hai = true; }); await new Promise((r) => setTimeout(r, 20)); assert.equal(hai, false, 'mỗi lúc một việc viết'); xong(); await lau; await v2; assert.ok(hai);
   const p = { yeu_cau_app: 'sửa đi', da_sua: [1] }; mkdirSync(srv.hang.d('20260101000000abcdef'), { recursive: true }); writeFileSync(srv.hang.d('20260101000000abcdef', 'dan_y.json'), JSON.stringify({ chuong: [{ ma: 1, dai: 5 }, { ma: 2, dai: 5 }] })); c.suaChuong({ id: '20260101000000abcdef', yeu_cau: undefined }, p, { cu: [], loi: [] }, { cu: [], loi: [] }); assert.equal(p.thoi_sua, true); await c.tat();
