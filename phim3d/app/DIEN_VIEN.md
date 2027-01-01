@@ -29,6 +29,9 @@ meo = p.dien_vien('Mèo Vàng', s=203, ngang=-.6, quay=180)
 ## 3. Động tác
 - `nv.lam(t, 'vẫy', den=3)`. Bỏ `den` thì làm một lượt. Trả về giây xong.
 - Có sẵn: đứng thở, nhảy lên, nhảy xa, ngồi, đứng dậy, cúi, nhặt, ném, bắt, đẩy, kéo, leo, ngã, lăn, nhào lộn, lộn trên không, đánh võ vui, đá bóng, vẫy, chỉ, vỗ tay, gật, lắc, khoanh tay, nấu ăn, nếm thử, gõ máy, uống nước, bơi, bò, reo mừng, nhún vai, suy nghĩ, chào khán giả. Bốn chân: `4 ngồi` `4 nằm` `4 lắc mình` `4 vồ`. Chim: `chim đậu` `chim lượn`.
+- **Việc đời thường, đồ đi kèm tự hiện rồi tự cất** (đừng thêm đồ): `vẽ` (giá tranh, tranh hiện dần) `viết` (bàn, vở) `câu cá` (cần, phao, cuối cú giật được cá) `chụp ảnh` `đạp xe tại chỗ` `chèo thuyền` (ngồi trong thuyền, đứng một chỗ) `quét nhà` `rửa bát` (bồn, đĩa) `ăn` (ghế, bát cơm, đũa) `ngủ` (nệm, gối, chăn) `đọc sách` `chơi đàn` (ghi ta) `thả diều`. Gọi `na.lam(2, 'vẽ', den=6)`, từ 3 giây trở lên cho kịp thấy, người có hai tay hai chân; chừa quanh người 1,5 m trống. Không kèm tiếng, tự thêm `p.am`, `p.nen`.
+  Máy: đặt phía trước bên trái người, `lech=(1.8, -3, 1.1)`; `câu cá` lấy ngang hông `lech=(3.4, -2.4, 1.1), nhin=(0, -.8, .8)`; `ngủ` nhìn từ trên xuống `lech=(2, -.4, 1.8), nhin=(0, .3, .2)`; `thả diều` lùi xa, diều bay cao phía trước bên trái `lech=(2.8, -4.8, .9), nhin=(.6, 0, 1.8), tieu_cu=24`.
+  Thú bốn chân: `giơ chân trước` `cọ đầu` `dụi`, và `ngủ` `ăn` theo kiểu của nó. Muốn cọ vào ai thì cho con thú đứng sát người đó, quay mặt tới.
 - **Động tác bất kỳ**: viết dáng ở từng nhịp, app tự nối êm, tự giữ chân:
 ```python
 na.lam(2, [(0, dict(tay_P='giơ cao', hong=(.1, 0, 0))), (1, dict(tay_P='hông', tay_T='giơ cao', hong=(-.1, 0, 0))), (2, dict(tay='trước thấp'))], bpm=110, den=5)
