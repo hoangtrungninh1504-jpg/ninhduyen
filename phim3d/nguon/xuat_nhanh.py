@@ -356,6 +356,14 @@ class Xuat:
         if k not in s.vl_so: s.vl_so[k] = len(s.vl); s.vl.append(dict(ten=ten, **d))
         return s.vl_so[k]
 
+    def vl_dien_vien(s, M):
+        """Bản sao của các vật liệu dùng trong M, đánh dấu là của diễn viên để máy vẽ giữ mặt sáng khi đứng trong bóng."""
+        ra = np.array(M)
+        for i in np.unique(M):
+            d = s.vl[int(i)]
+            if d['loai'] in ('thuong',) and not d['tham_so'].get('tu_sang'): ra[M == i] = s.them_vl(d['ten'], d['mau'], d['nham'], d['kim_loai'], d['phat_sang'], d['phu_bong'], d['dung_mau_dinh'], d['anh'], d['loai'], **{**d['tham_so'], 'dien_vien': True})
+        return ra
+
     # ---- một vật liệu Blender trên một nhóm tam giác
     def _nhom(s, m, D, tt_ten, cat_duoc):
         """D: trường theo góc (T,3,..): O P N uv và a_<thuộc tính>. Trả về D sau khi cắt, thêm C (T,3,4) và M (T,)."""
@@ -865,7 +873,9 @@ def xuat_canh(phim, thu_muc, rong, cao, bao=None):
             else: k = None
             if k is None or k not in da_ghi:
                 L = [luoi_cua(dong[i]).doi(G @ H) if len(ds) > 1 or G[2, 2] < 0 else luoi_cua(dong[i]) for i, H in ds]
-                L = L[0] if len(L) == 1 else gop_luoi(L, o.name); nuong(L, i0, G); L = [L, None]
+                L = L[0] if len(L) == 1 else gop_luoi(L, o.name); nuong(L, i0, G)
+                if getattr(next((phim.nv[q] for q in [xe_cua.get(o.name)] if q is not None), None), 'la_nguoi', False): L.M = X.vl_dien_vien(L.M)
+                L = [L, None]
                 if k: da_ghi[k] = L
             else: L = da_ghi[k]
             cho_ghi.append((o, M, G, r, L))
@@ -892,6 +902,7 @@ def xuat_canh(phim, thu_muc, rong, cao, bao=None):
         J['den'] = [dict(ma_tran=ghi_mt(Ld[:, i]), manh=g.ghi(Le[:, i]), mau=[round(float(x), 4) for x in o.data.color], goc=round(o.data.spot_size, 4), mem=round(o.data.spot_blend, 3)) for i, o in enumerate(den) if Le[:, i].max() > 1e-3]
         J.update(luoi=X.luoi, vat_lieu=X.vl, vat=vat, dong=D, long=long); nhip('nhan_vat'); hu = hieu_ung.xuat(phim, g); nhip('hieu_ung')
         if hu: J['hieu_ung'] = hu
+        if phim._tt_troi and phim._tt_troi['kieu'] != 'u_am': J['thoi_tiet'] = {'uot' if phim._tt_troi['kieu'] == 'mua' else 'tuyet': [float(x) for x in phim._muc_troi(len(HINH))]}
         do['mb'] = round(g.n / 1e6, 1)
     finally: tb.close()
     with open(os.path.join(thu_muc, 'canh.json'), 'w', encoding='utf-8') as f: json.dump(J, f, ensure_ascii=False, separators=(',', ':'), allow_nan=False)

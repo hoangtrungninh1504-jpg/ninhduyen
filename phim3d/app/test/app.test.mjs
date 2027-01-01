@@ -14,7 +14,7 @@ const { taoServer, moCong, duocPhep } = await import('../server.mjs');
 const { HangDoi, giayKhung } = await import('../viec.mjs');
 const { giaiCmd, timClaude, thamSoClaude, docSuKien, giaiThichLoi } = await import('../claude.mjs');
 const { chonModel, docYeuCau, laWav16, loiNhac } = await import('../kho.mjs');
-const { themPath } = await import('../moi_truong.mjs');
+const { envClaude, themPath } = await import('../moi_truong.mjs');
 
 let srv, cong;
 const YC = { prompt: 'Hổ chạy trong rừng', boi_canh: 'rung', chat_luong: 'nhap', dai: 2, nhan_vat: [{ ten: 'ho' }], loi_thoai: [] };
@@ -176,6 +176,8 @@ test('quyền của Claude hẹp, không bao giờ bỏ qua hỏi quyền', () =
   const t = thamSoClaude('abc123', { help: HELP, phien: '11111111-2222-4333-8444-555555555555' });
   assert.deepEqual(t.slice(0, 4), ['-p', '--output-format', 'stream-json', '--verbose']);
   assert.deepEqual(t.slice(t.indexOf('--allowedTools') + 1, t.indexOf('--resume')), ['Read(./**)', 'Edit(./du_an/abc123/canh.py)', 'Bash(node app/xem_thu.mjs abc123 *)', 'PowerShell(node app/xem_thu.mjs abc123 *)']);
+  // quyền './...' chỉ đúng khi lệnh chạy ở thư mục app: Claude gõ cd thì phải được đưa về, không thì canh.py bị từ chối ghi
+  assert.equal(envClaude().CLAUDE_BASH_MAINTAIN_PROJECT_WORKING_DIR, '1');
   assert.ok(!t.join(' ').includes('dangerously')); assert.equal(t[t.indexOf('--permission-mode') + 1], 'dontAsk');
   assert.ok(!thamSoClaude('abc123', { help: HELP, phien: '--x; rm' }).includes('--resume'));
   assert.ok(!thamSoClaude('abc123', { help: '--allowedTools x\n--output-format\n--permission-mode m' }).includes('--restricted'), 'bản cũ không có cờ thì không truyền');
