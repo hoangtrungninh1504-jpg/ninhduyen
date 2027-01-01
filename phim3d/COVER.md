@@ -79,6 +79,12 @@ Mặc định cover cả video, người dùng thu lại một đoạn được.
 
 **Đo thật** (máy 4 nhân, không card đồ họa): video 30 phút, 1.080 cú: đổi video 3 phút, tìm chỗ cắt 2 đến 8 phút, nghe lời khoảng 15 phút; bộ nhớ cao nhất khoảng 3 GB (lúc nghe lời). Lượt này dùng Claude giả để thử luồng viết 65 phần, chưa vẽ thành phim 30 phút.
 
+**Tiếng máy chưa đọc được** (Thái, Mã Lai, Philippines, Khmer, Lào...): vẫn nghe, chép, viết lời và in phụ đề đúng tiếng. Trang nói rõ máy chưa có giọng; video của mình thì mặc định dùng giọng gốc, video người khác thì nhân vật chỉ mấp máy miệng. Chữ lớn trên hình của các tiếng phải ghép nét thì bỏ. Bộ nghe chép tiếng Khmer, Lào, Miến còn kém, cần xem lại lời.
+
+**Tên người trong mẫu**: Claude ghi tên riêng nghe thấy trong lời là của vai nào (`ten_goi`), app đổi thành tên nhân vật đóng vai đó. Dùng giọng gốc thì giữ nguyên cho khớp tiếng.
+
+**Tự sửa hoạt ảnh**: phim vẽ xong mà bảng điểm thấy lỗi hoạt ảnh rõ (mức từ 0,45) thì app nhờ Claude sửa rồi vẽ lại đúng một lần, phim dài chỉ làm lại chương có lỗi, xong báo trên trang So hai phim. Sửa hỏng thì vẫn giữ bản đã vẽ.
+
 **Lấy từ bản cũ**: `ban_cu.mjs` chép cả `cover/` (video mẫu đã mổ, kịch bản, công thức), bỏ thư mục nháp; phim phải đổi mã khi lấy về thì video mẫu trỏ theo mã mới. Bộ công cụ trong `.moi_truong/cover` không chép, tải lại.
 
 **Chữ lớn trên hình** viết bằng tiếng của phim. Chữ Nhật, Trung, Hàn, Nga, Hy Lạp mượn phông đậm có sẵn trên máy; chữ Thái, Ả Rập, Hindi chưa vẽ được trên hình (phụ đề không dính hạn chế này).
