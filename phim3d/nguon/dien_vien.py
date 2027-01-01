@@ -112,7 +112,22 @@ class DienVien(NhanVat):
                 loai = None if c in dong_tac._TT.get(rieng_, {}) else next((t for t, v in dong_tac.TEN.items() if any(dong_tac.chuan(x) == c for x in v)), None)      # côn trùng, chim, cá có động tác riêng
                 try: kho[k] = nv_ghep.kenh_tu_dt(s.X, _lay_dt(dong_tac, ten, loai, s)); kho[k].canh_bay = {'chim vỗ cánh': 1., 'chim lượn': .1}.get(ten.strip().lower())      # độ đập của cánh tay chim, dơi
                 except ValueError as e: raise LoiDongTac(f"{e} Điệu nhảy: {', '.join(nhay_mua.DIEU)}. Việc đời thường: {', '.join(doi_thuong.TEN)}") from None
+            if ten == '4 thu mình' and s.X.kieu == 'bon_chan': kho[k] = s._cui_vua(lambda q: nv_ghep.kenh_tu_dt(s.X, _lay_dt(dong_tac, ten, None, s, cui=q)))
         return kho[k]
+    def _cui_vua(s, lay):
+        """Chân ngắn, đầu to mà cúi sâu thì mõm lún rồi cả thân bị nhấc lên, chân treo. Thử từ cúi hết cỡ xuống, lấy mức đầu tiên mà mõm vừa chạm đất và bốn chân vẫn đứng."""
+        giu = {a: getattr(s, a) for a in ('lenh', 'di_', 'ke', 'quay_', 'cat', 'lui', 'hat_', '_kq', 'kiem', 'chuyen_xe') if hasattr(s, a)}; L = s.X.L; ban = {c.ban: c.ten for c in s.X.chi.values()}; D, J, W = s._mau_da(); tot = None
+        try:
+            for a in ('di_', 'ke', 'quay_', 'cat', 'lui', 'hat_', 'chuyen_xe'):
+                if a in giu: setattr(s, a, [])
+            for q in (1., .8, .62, .46, .32, .2, .1, 0.):
+                dt = lay(q); s.lenh = [Lop(dt, -4., 9., None, .01, .01)]; M = s._giai(6)['R'].ma_tran()[3:4, :, 2]; z = np.einsum('tvkj,vk,vj->tv', M[:, J], W, D)[0]; nang = np.array([J[i][W[i].argmax()] for i in range(len(J))])
+                ho = max([z[nang == b].min() for b in ban if (nang == b).any()] or [0.]); thap = -z[~np.isin(nang, [i for t, ds in s.X.chuoi.items() if t.startswith('duoi') for i in ds])].min(); loi = max(ho-.03*L, 0)+max(thap-.05*L, 0)
+                if tot is None or loi < tot[0]-1e-4: tot = loi, dt
+                if loi <= 0: break
+        finally:
+            for a, v in giu.items(): setattr(s, a, v)
+        return tot[1]
     def dt_nhip(s, nhip, bpm, den, lan, **bo):
         import dong_tac
         if not s.ghep: raise ValueError(f'{s.ten} chỉ nhận động tác dạng dict {{nhịp: tư thế}}')
@@ -613,9 +628,9 @@ class DienVien(NhanVat):
 def _than(x):
     import tuong_tac as TT
     r = x.t.r; return TT.Than({**r, 'cung': [(o, k) for o, k in r.get('cung') or () if hasattr(getattr(o, 'data', None), 'vertices')]}, ten=x.ten)      # điểm mốc rỗng, chữ... không có da để đo
-def _lay_dt(D, ten, loai, s):
-    try: return D.lay(ten, so_do=s.so_do(loai))
-    except IndexError: return D.lay(ten, loai)      # thân thiếu khớp để đo: lấy góc của thân mẫu, khớp không có thì bỏ qua
+def _lay_dt(D, ten, loai, s, **bo):
+    try: return D.lay(ten, so_do=s.so_do(loai), **bo)
+    except IndexError: return D.lay(ten, loai, **bo)      # thân thiếu khớp để đo: lấy góc của thân mẫu, khớp không có thì bỏ qua
 def _do_doi(X, l):
     """Động tác không lặp mà lúc xong cả hai bàn chân (con không chân: cả thân) đã ở chỗ khác: (độ dời (sang trái, tới trước) theo bề dài chân, các kênh để đo đã đi được bao xa), còn lại None."""
     dt = l.dt; khoa = (l.t0, l.t1, l.bpm, l.to)
