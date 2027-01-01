@@ -563,6 +563,7 @@ def _noi_trong_cu(vet):
         for u in nhom[x][0]:
             for v in nhom[y][0]:
                 for i in set(u.k) & set(v.k): (u if len(u.k) < len(v.k) else v).k.pop(i)
+        for q in (x, y): nhom[q][0][:] = [v for v in nhom[q][0] if v.k]       # gỡ khung trùng có thể làm một vết ngắn rỗng hẳn
         nhom[x] = [nhom[x][0] + nhom[y][0], min(nhom[x][1], nhom[y][1], 1. if m < 16 else .75)]; del nhom[y]
     return nhom
 
@@ -632,6 +633,15 @@ def quay_ve(d):
     return np.stack([np.stack([c, s * b, s * a], -1), np.stack([o, a, -b], -1), np.stack([-s, c * b, c * a], -1)], -2)
 
 
+def may_lui(P, W, T, z):
+    """Nền to nhỏ dần là do máy tiến lùi theo người, hay do ống kính phóng? Ống kính phóng thì người trên hình cũng to nhỏ đúng theo nền;
+    máy chạy lùi trước người đang chạy thì nền thu lại mà người vẫn nguyên cỡ."""
+    g = [11, 12, 23, 24]; ok = T[:, g].min(1) > .3; l = np.log(z)
+    if ok.sum() < 12 or np.ptp(l[ok]) < .1: return False
+    co = lambda X: np.sqrt(((X[:, g, :2] - X[:, g, :2].mean(1, keepdims=True)) ** 2).sum((1, 2))); s = np.log(np.maximum(co(P), 1) / np.maximum(co(W), .05)); x, y = l[ok] - l[ok].mean(), s[ok] - s[ok].mean()
+    return float((x * y).sum() / (x * x).sum()) < .5
+
+
 def dung_mot_vet(v, troi, co, tieu):
     """Một vết -> số liệu theo khung liền (khung mất thì tin = 0), hệ ảnh của khung đầu cú máy, mét."""
     rong, cao = co; i0, i1 = min(v.k), max(v.k); n = i1 - i0 + 1; P, W, T, H, net = np.zeros((n, 33, 2)), np.zeros((n, 33, 3)), np.zeros((n, 33)), np.zeros(n), np.zeros(n); co_mat = np.zeros(n, bool)
@@ -645,7 +655,7 @@ def dung_mot_vet(v, troi, co, tieu):
         f = x.reshape(n, -1)
         for c in range(f.shape[1]): f[:, c] = np.interp(cs, ok, f[ok, c])
     # máy quay từ khung đầu vết: góc quay, phóng
-    dich = troi[i0:i1 + 1].copy(); dich[0] = (0, 0, 1, 0, 1); z = np.cumprod(dich[:, 2]); f = tieu * z; ngang, doc, lan = -np.cumsum(dich[:, 0] / f), -np.cumsum(dich[:, 1] / f), np.cumsum(dich[:, 3])
+    dich = troi[i0:i1 + 1].copy(); dich[0] = (0, 0, 1, 0, 1); z = np.cumprod(dich[:, 2]); lui = may_lui(P, W, T * co_mat[:, None], z); z = np.ones(n) if lui else z; f = tieu * z; ngang, doc, lan = -np.cumsum(dich[:, 0] / f), -np.cumsum(dich[:, 1] / f), np.cumsum(dich[:, 3])
     # khoảng cách: chiếu dáng mét lên ảnh cho khớp nhất. Mạng nhìn người như ở giữa hình nên xoay dáng theo hướng nhìn thật.
     w = T * co_mat[:, None] + 1e-4; w[:, :11] *= .5; w[:, 17:23] *= .3; X = (P - (rong / 2, cao / 2)) / f[:, None, None]; g = [11, 12, 23, 24]; tam = X[:, g].mean(1)
     R = quay_ve(np.c_[tam, np.ones(n)]); Q = np.einsum('nab,njb->nja', R, W); A, B = np.zeros((n, 3, 3)), np.zeros((n, 3))
@@ -655,7 +665,7 @@ def dung_mot_vet(v, troi, co, tieu):
     if co_mat.any(): t[xau] = np.median(t[co_mat], 0)
     # trục ngang, dọc lấy từ mốc trên ảnh (chắc hơn), chiều sâu lấy từ dáng mét
     sau = Q[..., 2] + t[:, 2:3]; tia = np.stack([X[..., 0] * sau - t[:, :1], X[..., 1] * sau - t[:, 1:2]], -1); k = (np.clip(T, 0, 1) * .8)[..., None]; k[:, 17:23] = 0; Q[..., :2] = Q[..., :2] * (1 - k) + tia * k
-    return dict(i0=i0, Q=Q, t=t, T=T * co_mat[:, None], H=H, net=net, co=co_mat, ngang=ngang, doc=doc, lan=lan, f=f, zoom=z, tin_nen=dich[:, 4], trong=(P[..., 0] > 0) & (P[..., 0] < rong) & (P[..., 1] > 0) & (P[..., 1] < cao))
+    return dict(i0=i0, Q=Q, t=t, T=T * co_mat[:, None], H=H, net=net, co=co_mat, ngang=ngang, doc=doc, lan=lan, f=f, zoom=z, lui=lui, tin_nen=dich[:, 4], trong=(P[..., 0] > 0) & (P[..., 0] < rong) & (P[..., 1] > 0) & (P[..., 1] < cao))
 
 
 def _chan_dung(Q, T):
@@ -717,6 +727,7 @@ def bu_may_quay(Q, g, d):
     a, b, l = d['ngang'], d['doc'], d['lan']; di = max(np.ptp(a), np.ptp(b)); phong = np.ptp(d['zoom'])
     if di < .02 and phong < .04 and np.ptp(l) < .02: return Q, g, 'dung_yen'
     if np.median(d['tin_nen']) < .3: return Q, g, 'khong_ro'
+    if d['lui']: return Q, g, 'di_theo'                      # nền trôi ngang lúc này là do tâm thu không ở giữa hình, không phải máy xoay: giữ hướng người so với máy
     z = np.median(g[:, 2]); dung, c = _chan_dung(Q, d['T']); v = np.diff(c[..., 0] + g[:, None, 0], axis=0); h = dung[1:] & dung[:-1]; u = np.diff(a)[:, None] * np.ones((1, 2)); D, kieu = z, 'lia'
     # chân đứng yên: v + D*u = 0 với D là khoảng cách tương đương của nền; D = khoảng cách người thì máy xoay, xa hơn thì máy đi ngang
     if np.ptp(a) > .05 and h.sum() > 10 and (np.abs(u[h]).sum() > .03):
