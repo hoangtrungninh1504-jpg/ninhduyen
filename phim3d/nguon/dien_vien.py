@@ -398,14 +398,16 @@ class DienVien(NhanVat):
                     if q and not any(s.X.ten[j].startswith('vay_') for _, j in q): q += [(0., q[0][1])]*(4-len(q)); D.append((*v.co, 1.)); W.append([x for x, _ in q]); J.append([x for _, x in q])
             W = A(W, float).reshape(-1, 4); s._mau_d = A(D, float).reshape(-1, 4), A(J, int).reshape(-1, 4), W/np.maximum(W.sum(1, keepdims=True), 1e-9)
         return s._mau_d
-    def _ap_san(s, K, dat, pos, bay):
+    def _ap_san(s, K, dat, pos, bay, dung_len=()):
         """Nằm, ngồi bệt, lăn: cả người hạ cho chạm sàn, hoặc nhấc cho khỏi chìm. Đứng thì bàn chân đã lo."""
         X = s.X; thap = K['hong'][:, 2] < -.42
         for r in s.chuyen_xe: thap = thap & ~(LX.khung(s, r, s._T+.3) | LX.khung(s, r, s._T-.3))      # đang trên xe thì ghế lo
         if X.kieu != 'hai_chan' or not s.ghep or not thap.any() or not s.luoi: return
         i = np.flatnonzero(em(thap*1., 6) > 1e-3); q = {k: (v[0][i], v[1][i], v[2][i]) for k, v in dat.items()}; R = giai(X, {k: v[i] for k, v in K.items()}, len(i), {}, q); M = R.ma_tran()[:, :, 2]; D, J, W = s._mau_da(); z = np.full(len(i), np.inf)
         for a in range(0, len(D), 128): z = np.minimum(z, np.einsum('tvkj,vk,vj->tv', M[:, J[a:a+128]], W[a:a+128], D[a:a+128]).min(1))
-        c = np.zeros(len(thap)); c[i] = np.where(abs(z) > .01, -z, 0)*(bay[i] < .01); c = em(np.clip(c, -.3*X.L, .3*X.L), 2)*np.clip(em(thap*1., 5)*1.6, 0, 1); K['hong'] = K['hong']+np.stack([0*c, 0*c, c/X.L], 1)
+        c = np.zeros(len(thap)); c[i] = np.where(abs(z) > .01, -z, 0)*(bay[i] < .01); c = em(np.clip(c, -.3*X.L, .3*X.L), 2)*np.clip(em(thap*1., 5)*1.6, 0, 1)
+        for a, b in dung_len: w = np.clip(em(((s._T > a+.1) & (s._T < b+.3))*1., 4), 0, 1); c = c*(1-w)+em(np.max([np.roll(np.pad(c, 9, 'edge'), j)[9:-9] for j in range(-1, 2)], 0), 3)*w      # đang đứng lên: nâng sớm, hạ muộn, không hất hông mà cũng không lún sàn
+        K['hong'] = K['hong']+np.stack([0*c, 0*c, c/X.L], 1)
         for k, v in dat.items(): v[0][:, 2] = np.maximum(v[0][:, 2]+c, 0)
 
     # ── giải cả phim
@@ -428,6 +430,12 @@ class DienVien(NhanVat):
             for j, q in enumerate(('chan_T', 'chan_P')):
                 if q not in K or k-i < 8 or np.linalg.norm(K[q][k, :2]-K[q][i, :2]) < .04: continue
                 u = np.clip((np.arange(k-i+1)/(k-i)-(.08+.42*j))/.42, 0, 1); K[q][i:k+1, :2] = K[q][i, :2]+(K[q][k, :2]-K[q][i, :2])*muot(u)[:, None]; K[q][i:k+1, 2] = np.maximum(K[q][i:k+1, 2], .09*np.sin(math.pi*u))
+            if X.kieu == 'hai_chan' and k-i >= 8 and cao_ > .15 and 'chan_T' in K:      # hông lên tới đâu tuỳ chân đã thu về gần chưa, kể cả chân đang đưa; không thì chân vừa nhấc là hông bật lên, chạm lại thì bị kéo xuống
+                z = K['hong'][:, 2].copy(); x = np.minimum(z, np.min([np.sqrt(np.maximum(1-(b*K[q][:, 0]-K['hong'][:, 0])**2-(K[q][:, 1]-K['hong'][:, 1])**2, .02))-1 for q, b in (('chan_T', BEN['T']), ('chan_P', BEN['P']))], 0)); v = .75/F_/(L*co)
+                for t in range(i+1, n):
+                    if t > k and z[t] <= z[t-1]+v: break
+                    z[t] = min(x[t] if t <= k else z[t], z[t-1]+v)
+                j = min(n, t+8); i0 = max(0, i-8); K['hong'][i:j, 2] = em(z[i0:j+8], 3)[i-i0:j-i0]
         K['lung'][:, 0] += 1.1*np.sin(T*1.75)*tho; K['dau'][:, 0] -= .8*np.sin(T*1.75-.3)*tho      # ngồi yên vẫn thở
         rieng += [(int(np.clip(round(a_*F_)+1, 0, n-1)), int(np.clip(round(b_*F_)+1, 0, n-1))) for a_, b_ in s.ganh]
         dm = 8; dem = lambda x: np.concatenate([np.repeat(x[:1], dm, 0), x]); dd = DuongDi(X, np.r_[T[0]-np.arange(dm, 0, -1)/F_, T], dem(pos), dem(h), dem(kieu), co, [(a+dm, b+dm) for a, b in rieng], [(a+dm, b+dm) for a, b in bay_]); D, w = dd.than(); D = {k: v[dm:] for k, v in D.items()}; w = w[dm:]      # vài khung đứng yên trước đầu phim: đi ngay từ giây 0 vẫn cất bước đàng hoàng
@@ -462,7 +470,7 @@ class DienVien(NhanVat):
             P, H, G, cham, cao = buoc_[c.ten]; t = c.ten[-1]; kc = 'chan_'+t if c.ten.startswith('chan') else 'truoc_'+t; kb = 'ban_'+t if c.ten.startswith('chan') else 'ban_truoc_'+t; o = K[kc]
             lech = nhan(quanh(LEN, H), np.stack([c.ben*o[:, 0], -o[:, 1], 0*o[:, 0]], 1))*L; W = P+lech; z = np.maximum(o[:, 2]*L, 0)+cao; W, them = giu_chan(W, z, L, dt, np.maximum(truot, np.clip(w*4, 0, 1)*(cao > 0)), bao); z = z+them; cham2 = np.clip(1-z/(.03*L), 0, 1)*cham; W[:, 2] = pos[:, 2]+z+cao_chan(W)
             K[kb] = K[kb]+np.stack([G, 0*G], 1); q = nhan(T_(Z), W-pos)/co; q[:, 2] += bay/co; dat[c.ten] = (q, H-h, cham2*np.clip(1-bay/(.03*L), 0, 1))
-        s._thang_bang(K, dat, can*(1-np.clip(w, 0, 1)), bay); s._ap_san(K, dat, pos, bay)
+        s._thang_bang(K, dat, can*(1-np.clip(w, 0, 1)), bay); s._ap_san(K, dat, pos, bay, dung_len)
         # giải, đặt tay vào mốc, đẩy tay khỏi thân
         R = giai(X, K, n, {}, dat); dich = dich_tay(X, R, M, K); day = {}; dung_ = {}; mic = s._mic(R, K, T)
         for l in s.lenh:      # động tác chung: cổ tay phải tới đúng điểm chạm
