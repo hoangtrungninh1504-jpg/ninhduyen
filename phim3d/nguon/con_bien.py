@@ -163,7 +163,7 @@ def sao_bien(B, g, D):
     if g['hoa_van'] == 'hat':      # hạt nhỏ xếp dọc từng cánh
         H = [(c+u*x+A((0, 0, 0)), .0165*(1.15-x/.55)*1.15) for u in (a, a*(-1, 1, 1), b, b*(-1, 1, 1)) for x in (.235, .285, .332, .376)]+[(c+A((x, 0, z)), q) for x, z, q in ((0, .235, .020), (-.035, .275, .013), (.035, .275, .013), (0, .315, .015), (0, .362, .011))]; P, r_ = A([q for q, _ in H]), A([q for _, q in H])
         B.lop_cuoi = [(lambda p: (lambda q: buoc(.0025, -.0025, q[0]-r_[q[1]]))(cKDTree(P[:, [0, 2]]).query(p[:, [0, 2]]))*(p[:, 1] < .0), c2)]
-    B.them_kq = dict(he_so=dict(dau=.5), tay_nang=dict(goc=(2, 26, 78), ngang=(1., .12), co=.94, long=(0, .2, -1.)), kieu_di='nhun_nhay'); return d
+    B.them_kq = dict(he_so=dict(dau=.5), tay_nang=dict(goc=(6, 28, 78), ngang=(1., .12), co=.96, ra=1.4, dai=.97, long=(0, .2, -1.)), kieu_di='nhun_nhay'); return d
 
 
 # ───────────────────────── thân của loại 'ca' ─────────────────────────

@@ -16,7 +16,7 @@ def hop_dang(K, r):
     if not k: return
     for t in 'TP':
         v = np.array(K['tay_'+t], float); l = np.linalg.norm(v, axis=1); u = v/np.maximum(l, 1e-6)[:, None]; e = np.degrees(np.arcsin(np.clip(u[:, 2], -1, 1))); g = np.radians(np.interp(e, (-90, 0, 90), k['goc'])); h = u[:, :2]+A(k['ngang'])*(1-np.linalg.norm(u[:, :2], axis=1))[:, None]; h[:, 0] = np.maximum(h[:, 0], k.get('ra', .12)); h = chuan(h)
-        d = np.clip(l, .55, 1)*np.interp(e, (-90, 0, 90), (k.get('co', .8), .95, 1.)); K['tay_'+t] = np.c_[h*np.cos(g)[:, None], np.sin(g)]*d[:, None]; K['long_'+t] = np.tile(A(k.get('long', (1., 0, -.45)), float), (len(v), 1)); K['huong_'+t] = np.zeros((len(v), 3)); K['gap_'+t] = np.asarray(K['gap_'+t])*.5
+        d = np.clip(l, k.get('dai', .55), 1)*np.interp(e, (-90, 0, 90), (k.get('co', .8), .95, 1.)); K['tay_'+t] = np.c_[h*np.cos(g)[:, None], np.sin(g)]*d[:, None]; K['long_'+t] = np.tile(A(k.get('long', (1., 0, -.45)), float), (len(v), 1)); K['huong_'+t] = np.zeros((len(v), 3)); K['gap_'+t] = np.asarray(K['gap_'+t])*.5
         K['khuyu_'+t] = np.asarray(K['khuyu_'+t])*.4
 
 
