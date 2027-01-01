@@ -289,6 +289,27 @@ jobs:
           include-hidden-files: true
           if-no-files-found: error
           retention-days: 90
+      # Người dùng yêu cầu mỗi lần đóng gói có đủ ba thứ từ cùng một commit: bản nặng, bản nhẹ, toàn bộ mã nguồn.
+      - name: Bản nhẹ và toàn bộ mã nguồn
+        run: |
+          (cd phim3d && python dong_goi.py --ra "$RUNNER_TEMP/nhe.zip")
+          unzip -q "$RUNNER_TEMP/nhe.zip" -d "$RUNNER_TEMP/nhe"
+          mkdir "$RUNNER_TEMP/nguon"
+          git archive --format=tar HEAD phim3d CLAUDE.md KE_HOACH.md MA_NGUON.md .github/workflows/ntv-windows.yml .github/workflows/ntv-goi-nhe.yml | tar -x -C "$RUNNER_TEMP/nguon"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: NTVRenderVideoGame-Ban-nhe
+          path: ${{ runner.temp }}/nhe
+          include-hidden-files: true
+          if-no-files-found: error
+          retention-days: 90
+      - uses: actions/upload-artifact@v4
+        with:
+          name: NTV-Ma-nguon
+          path: ${{ runner.temp }}/nguon
+          include-hidden-files: true
+          if-no-files-found: error
+          retention-days: 90
       # Blender, ffmpeg, espeak-ng theo giấy phép GPLv3: để mã nguồn đúng bản đang dùng cạnh gói cài.
       - name: Mã nguồn các phần theo GPL
         working-directory: phim3d

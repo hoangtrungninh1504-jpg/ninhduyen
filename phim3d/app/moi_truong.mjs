@@ -99,7 +99,8 @@ export function envDung() {
 export function envClaude() {
   const e = themPath(process.env, path.dirname(process.execPath));
   for (const k of Object.keys(e)) if (/^(CLAUDECODE|CLAUDE_CODE_ENTRYPOINT)$/.test(k)) delete e[k];
-  return { ...e, BASH_DEFAULT_TIMEOUT_MS: '900000', BASH_MAX_TIMEOUT_MS: '1200000' };
+  // Claude lỡ gõ cd vào thư mục phim thì các quyền './...' tính theo chỗ mới, và chính canh.py bị từ chối ghi: về lại thư mục app sau mỗi lệnh.
+  return { ...e, BASH_DEFAULT_TIMEOUT_MS: '900000', BASH_MAX_TIMEOUT_MS: '1200000', CLAUDE_BASH_MAINTAIN_PROJECT_WORKING_DIR: '1' };
 }
 
 async function timPython() {
