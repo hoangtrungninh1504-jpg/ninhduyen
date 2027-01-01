@@ -249,6 +249,8 @@ test('cú dài bẻ ở lúc không ai nói và nhớ chỗ của mình; chỗ t
   const L = Array.from({ length: 600 }, (_, i) => `câu số ${i} kể về con hổ chạy qua phố ${i * 7}`), t0 = Date.now(); V.chepBanDung({ ten: 'a', tom_tat: '', am: '', cu: L.map((k) => ({ ke: `ngày xưa ${k}`, chu: '' })), loi: [] }, { loi: L.map((x) => x.replace('kể về', 'nói tới').replace('chạy', 'nhảy')), hinh: [] }); assert.ok(Date.now() - t0 < 8000);
 });
 
+test('tông màu: nhạt mà sáng thì không thành buồn', () => { assert.equal(V.tongMau({ sang: .75, tuoi: .12, am: .1 }), null); assert.equal(V.tongMau({ sang: .4, tuoi: .1, am: 0 }), 'buon'); });
+
 test('phim nói tiếng nào thì chữ lớn trên hình viết tiếng đó', () => {
   const p = V.nhacViet({ sl: SL, loi: [], pt: { tom_tat: 'x', cu: SL.cu.map(() => ({ co: 'can', may: 'x', huong: 'khong', vai: [], noi: 'b1', ke: '' })) }, cd: new Set(['cach_edit']), cua: 'khac', vaiNv: {}, noiBc: { b1: 'pho' }, kho: { nhan_vat: [], boi_canh: [] }, tieng: 'en', yeu_cau: '', dai: 10, them: 0, tenNv: { ho: 'Hổ' } }); assert.match(p, /Chữ lớn trên hình \(chu\) cũng viết bằng Tiếng Anh/);
 });

@@ -187,7 +187,7 @@ def nghe(goc, vao, ra, tieng='', tep_goc=''):
         n = g[a:b]-v; return g[a:b] if (float((v*v).mean()) > .25*float((n*n).mean())) != khac else v
     may = {}
     def nhan(s, t, khac=False):
-        if t not in may: bao(buoc='nap'); may[t] = so.OfflineRecognizer.from_whisper(*(os.path.join(W, f) for f in ('turbo-encoder.int8.onnx', 'turbo-decoder.int8.onnx', 'turbo-tokens.txt')), language=t, num_threads=LUONG, enable_segment_timestamps=True)
+        if t not in may: bao(buoc='nap'); may.clear(); may[t] = so.OfflineRecognizer.from_whisper(*(os.path.join(W, f) for f in ('turbo-encoder.int8.onnx', 'turbo-decoder.int8.onnx', 'turbo-tokens.txt')), language=t, num_threads=LUONG, enable_segment_timestamps=True)
         st = may[t].create_stream(); st.set_option('max_tokens_per_second', '12')  # mặc định 6 quá ít cho tiếng Việt, tiếng Nhật: câu nói nhanh bị cụt đuôi
         st.accept_waveform(16000, np.concatenate([doan_nghe(*s, khac), np.zeros(4800, np.float32)])); may[t].decode_stream(st); return st.result
     kq = []

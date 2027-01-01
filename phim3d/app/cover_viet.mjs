@@ -245,7 +245,7 @@ export function tongMau(m) {
   if (!m) return null;
   if (m.tuoi > .55 && m.sang > .4) return 'ruc_ro';
   if (m.am > .25) return 'am'; if (m.am < -.25) return 'mat';
-  if (m.sang < .28) return 'cang_thang'; if (m.tuoi < .16) return 'buon'; return null;
+  if (m.sang < .28) return 'cang_thang'; if (m.tuoi < .16 && m.sang < .5) return 'buon'; return null; // nhạt mà sáng là tông tươi nhẹ, không phải buồn
 }
 
 /** Tóm cả video dài từ tóm tắt của từng phần. */
