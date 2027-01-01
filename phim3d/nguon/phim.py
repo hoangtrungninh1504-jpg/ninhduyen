@@ -515,7 +515,9 @@ class _AmThanh:
         ma = nv.ma[1] if o is nv.xe or not nv.ma[0] else nv.ma[0]; return s.rieng.get(ma, ma)          # nhân vật tự tạo: đưa cả công thức, bộ giọng tự chọn giọng hợp
 
     def _giong_dv(s, nv):
-        import giong_noi; return giong_noi.giong_hop(getattr(nv.t, 'ct', None), nv.ma)
+        import giong_noi, kho_nv; ct = getattr(nv.t, 'ct', None)
+        if isinstance(ct, str) and (m := kho_nv.tim(ct)): ct = {'ten': m[3], **(m[2] if isinstance(m[2], dict) else {})}      # mẫu có sẵn chỉ ghi tên: lấy công thức của nó thì mới biết loài, cỡ
+        return giong_noi.giong_hop(ct, nv.ma)
 
     def _noi_ra_tieng(s, nv, o, t, chu, uoc, luc, tron):
         if not s._giong.chuan_chu(chu): return None      # "..." hay dấu câu trơ trọi: nhân vật im lặng, không có gì để đọc
