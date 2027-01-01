@@ -11,6 +11,7 @@
 //                                         trung: món thứ i trong tệp đã có trong kho nên chưa thêm; gửi lại kèm đầu x-van-them: 0,2 để vẫn thêm đúng các món đó
 //   POST /api/kho-tn/{xoa|khoi-phuc|xoa-han|xuat}   { ma: [...] }; xuat -> { tep } để tải
 //   POST /api/kho-tn/<mã>/sua             { ten?, chinh? };   GET /api/kho-tn/<mã>/luoi
+import { KHOA } from './khoa_nang.mjs';
 import { createHash, randomBytes } from 'node:crypto';
 import { closeSync, copyFileSync, cpSync, createReadStream, existsSync, fstatSync, mkdirSync, openSync, readFileSync, readSync, readdirSync, renameSync, rmSync, statSync, writeFileSync, writeSync } from 'node:fs';
 import { open } from 'node:fs/promises';
@@ -177,14 +178,14 @@ export const nganLogo = ({ tepLogo, tepCai }) => {
 };
 
 export class KhoTaiNguyen {
-  constructor({ thuMuc = KHO_TN, xuong, dungDoVat } = {}) {
+  constructor({ thuMuc = KHO_TN, xuong, dungDoVat, don = true } = {}) {
     this.goc = thuMuc; this.xuong = xuong; this.ds = new Map(); this.rac = new Map(); this.ngan = new Map(); this.goiXuat = new Map(); this.doi = Promise.resolve(); this.mayDung = Promise.resolve(); this.tatHan = new AbortController(); this.dangLam = new Set();
     this.dungDoVat = dungDoVat ?? ((...t) => this.chayDoVat(...t));
     AN.clear(); try { for (const m of docJson(path.join(thuMuc, 'an.json'))) if (this.san(m)) AN.add(m); } catch { /* chưa ẩn món nào */ }
     this.napLai();
     if (xuong) { this.cam(nganTuTao(xuong, 'nhan_vat', 'Nhân vật')); this.cam(nganTuTao(xuong, 'boi_canh', 'Bối cảnh')); }
     this.cam(this.nganNhap('do_vat', 'Đồ vật 3D', 'dv')); this.cam(this.nganNhap('hinh_anh', 'Hình ảnh', 'ha'));
-    this.donRac();
+    if (don) this.donRac();
   }
 
   /** Đọc món và thùng rác từ ổ đĩa; gọi lại sau khi lấy kho từ bản cũ. */
@@ -302,7 +303,7 @@ export class KhoTaiNguyen {
       const tinHieu = this.gopDung(th); if (tinHieu?.aborted) throw DA_DUNG();
       if (!existsSync(pythonMoiTruong())) throw new SaiYeuCau('Bộ dựng hình chưa được cài. Mở mục Cài đặt rồi bấm Cài phần còn thiếu.');
       let loi = null, tin = {};
-      const k = await chay(pythonMoiTruong(), [path.join(PHIM3D, 'nguon', 'do_vat.py'), ...ts], { cwd: this.goc, env: { ...envDung(), TMPDIR: tam, TEMP: tam, TMP: tam }, hanGiay: 600, tinHieu, dong: (s) => { if (s.startsWith('@@NTV ')) try { const e = JSON.parse(s.slice(6)); loi = e.loi ?? loi; tin = e.tin ?? tin; } catch { /* dòng nhật ký */ } } }).xong;
+      const k = await KHOA.giu('đọc mô hình 3D', () => chay(pythonMoiTruong(), [path.join(PHIM3D, 'nguon', 'do_vat.py'), ...ts], { cwd: this.goc, env: { ...envDung(), TMPDIR: tam, TEMP: tam, TMP: tam }, hanGiay: 600, tinHieu, dong: (s) => { if (s.startsWith('@@NTV ')) try { const e = JSON.parse(s.slice(6)); loi = e.loi ?? loi; tin = e.tin ?? tin; } catch { /* dòng nhật ký */ } } }).xong, { loai: 'mo_hinh', tinHieu }).catch((e) => { throw tinHieu?.aborted ? DA_DUNG() : e; });
       if (tinHieu?.aborted) throw DA_DUNG();
       if (k.ma === 0 && !loi) return tin;
       console.error('Bộ đọc mô hình lỗi:', loi ?? k.loi ?? k.duoi.slice(-5).join(' | '));

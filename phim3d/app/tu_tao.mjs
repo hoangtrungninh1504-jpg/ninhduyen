@@ -5,6 +5,7 @@ import path from 'node:path';
 import { chay, doiTen } from './tien_trinh.mjs';
 import { docHelp, docSuKien, giaiThichLoi, khongCoModel, thamSoGoiY, timClaude } from './claude.mjs';
 import { APP, MOI_TRUONG, PHIM3D, coNhanh, envClaude, envDung, pythonMoiTruong, timFfmpeg } from './moi_truong.mjs';
+import { KHOA } from './khoa_nang.mjs';
 import { chuanBiCanh, docBao, tepMaDung } from './canh_nhanh.mjs';
 import { veNhanh } from './ve_nhanh.mjs';
 import { BOI_CANH, RIENG, SaiYeuCau, THU, XE, docModel } from './kho.mjs';
@@ -23,6 +24,7 @@ let dau = null;
 /** Dấu vân tay của bộ dựng và máy vẽ: đổi bản app thì ảnh xem thử cũ không còn được tin. */
 const dauMa = () => (dau ??= [...tepMaDung(), path.join(APP, 've_nhanh.mjs'), ...readdirSync(path.join(APP, 'web3d')).sort().map((f) => path.join(APP, 'web3d', f)).filter((f) => statSync(f).isFile())]
   .reduce((h, f) => h.update(`${path.basename(f)}\0`).update(readFileSync(f)), createHash('sha256')).digest('hex'));
+const CHUA_CAI = () => new SaiYeuCau('Bộ dựng hình chưa được cài. Mở mục Cài đặt rồi bấm Cài phần còn thiếu.');
 const DA_DUNG = () => new SaiYeuCau('Đã dừng.'), THAY = Symbol('thay');
 
 const chu = (s, dai) => String(s ?? '').normalize('NFC').replace(/[\u0000-\u001f\u007f<>`]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, dai);
@@ -72,7 +74,7 @@ function loiDung(chiTiet, taiCongThuc) {
 
 export class Xuong {
   constructor({ thuMuc = TU_TAO, claude = timClaude, ve } = {}) {
-    this.goc = thuMuc; this.timClaude = claude; this.ds = new Map(); this.dang = {}; this.anhThu = path.join(MOI_TRUONG, 'xem_tu_tao'); this.ve = ve ?? ((...t) => this.veAnh(...t));
+    this.goc = thuMuc; this.timClaude = claude; this.ds = new Map(); this.dang = {}; this.anhThu = path.join(MOI_TRUONG, 'xem_tu_tao'); this.ve = ve ?? ((...t) => this.veAnh(...t)); this.veThat = !ve;
     mkdirSync(thuMuc, { recursive: true });
     for (const ma of readdirSync(thuMuc)) {
       if (!MA_RIENG.test(ma)) continue;
@@ -139,7 +141,8 @@ export class Xuong {
       writeFileSync(path.join(tam, 'canh.py'), canhThu(ct));
       const ma = ct.nhom === 'boi_canh' ? 'bc_xem000' : 'nv_xem000';
       writeFileSync(path.join(tam, 'tu_tao.json'), JSON.stringify({ [ma]: { ...ct, ma } }));
-      await this.ve(tam, path.join(tam, 'xem_thu.png'), th, ct.nhom === 'nhan_vat' ? path.join(tam, 'trong.png') : undefined);
+      if (this.veThat && !existsSync(pythonMoiTruong())) throw CHUA_CAI(); // báo ngay, không bắt xếp hàng rồi mới nói
+      await KHOA.giu(ct.nhom === 'nhan_vat' ? 'tạo nhân vật' : 'tạo bối cảnh', () => this.ve(tam, path.join(tam, 'xem_thu.png'), th, ct.nhom === 'nhan_vat' ? path.join(tam, 'trong.png') : undefined), { loai: 'xuong', tinHieu: th });
       if (th.aborted) throw DA_DUNG();
       if (existsSync(path.join(tam, 'trong.png'))) await doiTen(path.join(tam, 'trong.png'), this.tepTrong(khoa));
       await doiTen(path.join(tam, 'xem_thu.png'), this.tepThu(khoa)); this.donAnh();
@@ -147,7 +150,6 @@ export class Xuong {
   }
 
   async veAnh(tam, anh, th, raTrong) {
-    if (!existsSync(pythonMoiTruong())) throw new SaiYeuCau('Bộ dựng hình chưa được cài. Mở mục Cài đặt rồi bấm Cài phần còn thiếu.');
     const canh = path.join(tam, 'canh.py'), chayPy = (l, t, c) => chay(l, t, { ...c, tinHieu: th }).xong;
     if (coNhanh()) {
       try {

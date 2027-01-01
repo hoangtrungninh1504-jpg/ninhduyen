@@ -10,6 +10,7 @@ set "GOC=%~dp0"
 if not "%GOC:~121,1%"=="" goto dai
 if not exist "%~dp0app\mo_app.mjs" goto giainen
 cd /d "%~dp0" 2>nul
+type "%~dp0app\chu_mo\khoi_dong.txt" 2>nul
 
 set "NODE=%~dp0bo_chay\node\node.exe"
 if exist "%NODE%" goto conode
