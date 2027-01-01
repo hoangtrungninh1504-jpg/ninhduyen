@@ -99,6 +99,30 @@ def tao():
 '''
 
 
+def ta_lech(f, **ban):
+    """Hai lượt dựng khác nhau ở đâu: cặp nào, mấy byte, lệch tối đa bao nhiêu, thuộc mảng nào của lưới nào. Để lần sau trượt là thấy gốc."""
+    import json, numpy as np
+    def muc(j):      # [(vị trí byte, tên)] theo thứ tự trong canh.bin
+        ra = []
+        def di(x, ten):
+            if isinstance(x, dict):
+                for k, v in x.items(): di(v, f"{ten}/{x.get('ten') or ''}.{k}" if x.get('ten') else f'{ten}.{k}')
+            elif isinstance(x, list): [di(v, f'{ten}[{i}]') for i, v in enumerate(x)]
+            elif isinstance(x, int) and not isinstance(x, bool) and (ten.split('.')[-1] in ('pos', 'nor', 'mau', 'uv', 'off', 'ma_tran', 'an', 'loc', 'quay') or '.bien_dang.' in ten or '.tham_so.' in ten): ra.append((x, ten))
+        di(j, ''); return sorted(ra)
+    ra = []
+    for a, b in (('khong', 'trong'), ('trong', 'day'), ('khong', 'day')):
+        x, y = (np.frombuffer(ban[q][f], 'u1') for q in (a, b))
+        if len(x) != len(y): ra.append(f'  {a} và {b}: dài {len(x)} và {len(y)} byte'); continue
+        i = np.flatnonzero(x != y)
+        if not len(i): ra.append(f'  {a} và {b}: giống hệt'); continue
+        d = np.abs(x[i].astype(int)-y[i]).max(); o = []
+        if f == 'canh.bin':
+            m = muc(json.loads(ban[a]['canh.json'])); vt = np.array([q for q, _ in m]); k, n = np.unique(np.searchsorted(vt, i, 'right')-1, return_counts=True); o = [f'{m[q][1]} ({c} byte)' for q, c in zip(k[:12], n)]
+        ra.append(f'  {a} và {b}: {len(i)} byte khác, mỗi byte lệch tối đa {d}, từ byte {i[0]} tới {i[-1]}; '+'; '.join(o))
+    return '\n'.join(ra)
+
+
 def canh():
     """Dựng thật một cảnh có người, robot, xe, bắt tay: không kho, kho trống, kho đầy đều ra đúng từng byte; đổi máy quay thì kho không trả hình cũ."""
     d = os.path.join(tam, 'việc'); os.makedirs(d, exist_ok=True)
@@ -107,8 +131,9 @@ def canh():
         with open(os.path.join(d, 'canh.py'), 'w', encoding='utf-8') as f: f.write(CANH.replace('MAY', str(may)))
         ra = os.path.join(d, 'ra_'+ten); t = time.time(); r = subprocess.run([sys.executable, os.path.join(T, '..', 'chay_canh.py'), 'nhanh', os.path.join(d, 'canh.py'), '640', '360', '5', ra], capture_output=True, env={**os.environ, 'PYTHONHASHSEED': '0', 'PYTHONUTF8': '1', **mt}, timeout=250); loi = r.stderr.decode('utf-8', 'replace')
         assert r.returncode == 0, r.stdout.decode('utf-8', 'replace')[-600:]+loi[-1500:]; assert 'kho đệm' not in loi, loi[-1500:]; print(f'   {ten} {time.time()-t:.1f} giây', flush=True); return {f: doc(os.path.join(ra, f)) for f in ('canh.json', 'canh.bin', 'ke_hoach.json')}
-    K0 = dict(NTV_KHO_TINH_MB='0'); dung('dau', **K0); assert not tep(); khong = dung('khong_kho', **K0); trong = dung('kho_trong'); assert tep(); day = dung('kho_day')      # lần đầu dựng bối cảnh, người bằng mã nên trọng số da chưa làm tròn: không so
-    for f in khong: assert khong[f] == trong[f] == day[f], f'{f} khác khi dùng kho'
+    K0 = dict(NTV_KHO_TINH_MB='0'); dau = dung('dau', **K0); assert not tep(); khong = dung('khong_kho', **K0); trong = dung('kho_trong'); assert tep(); day = dung('kho_day')      # lần đầu dựng bối cảnh, người bằng mã, các lần sau nạp từ kho: cũng phải giống
+    for f in khong: assert dau[f] == khong[f], f'{f} dựng bằng mã khác nạp từ kho\n'+ta_lech(f, khong=dau, trong=khong, day=khong)
+    for f in khong: assert khong[f] == trong[f] == day[f], f'{f} khác khi dùng kho\n'+ta_lech(f, khong=khong, trong=trong, day=day)
     moi, chuan = dung('doi_may', 208), dung('doi_may_khong_kho', 208, **K0)
     for f in moi: assert moi[f] == chuan[f], f'{f} khác sau khi đổi máy quay'
     assert moi['canh.bin'] != day['canh.bin']

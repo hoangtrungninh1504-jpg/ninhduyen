@@ -28,6 +28,7 @@ Cập nhật 01/01/2027. Trạng thái: **Xong** (đã ở nhánh chính, đạt
 | Cover: máy quăng đầu cú khi diễn viên đổi sang động tác bắt được | claude/ntv-cover-hinh, đã gộp ở claude/ntv-cover-video | Chờ ghép, bản sau | Máy dời 0 m; vẽ lại phim thật 28 lên 100 điểm máy quay |
 | Cover ca thật của người dùng (ếch, heo, sói): khung khẩu hiệu không in ở mọi cú; mẫu ít câu thì phim ít câu; một cú đủ 5, 6 con; ô dặn riêng luôn hiện | claude/ntv-cover-video | Chờ ghép, bản sau | Mẫu tự tạo 44 giây 32 cú vẽ trọn bằng Claude thật 95 điểm, đã xem hình; chưa thử các con nằm đè, tựa lên nhau |
 | Cover: cận mặt cả nhóm 2, 3 con bị quay rộng thành toàn thân | claude/ntv-cover-hinh | Chưa làm | Cú 3, 7, 24 của mẫu tự tạo ra đúng cỡ cận |
+| Gộp trang Cover mới (49ad63f), cận mặt cả nhóm (de976ee) và nhánh ghép 18ec1ba vào một commit sẵn cho phiên ghép | claude/ntv-cover-video | Đang kiểm | Trọn bộ trên Linux và GitHub đạt, phiên Giao diện đồng ý cách giữ cover.js (đã đồng ý) |
 | Cover: chạy trọn đường "Làm thử 15 giây đầu" rồi "Lấy cả video" trên mẫu tự vẽ trên 2 phút, có khẩu hiệu suốt | claude/ntv-cover-video | Đang làm | Claude thật ra trọn phim, xem hình, đo thời gian |
 | Các con nằm tựa vào nhau; con nhỏ đi trên lưng, bụng con lớn | Phiên Động tác (dáng tựa trước, đi trên mình con khác sau); claude/ntv-cover-video nhận ra từ mẫu và dặn Claude | Đang làm | Hình thật: thân chạm nhau, không xuyên, không lơ lửng |
 | Cover: nút cất động tác bắt được vào Kho | claude/ntv-cover-video | Chưa làm | Bấm ở trang Cover, thấy món trong ngăn Động tác |
@@ -96,6 +97,7 @@ Cập nhật 01/01/2027. Trạng thái: **Xong** (đã ở nhánh chính, đạt
 | Thú mặc váy: mở thêm các con đã soi đạt ngoài 7 con đầu | claude/ntv-may-moc | Bản kế | Soi đủ góc, đủ dáng |
 | Hát cầm ô quét qua mặt; dựa tường còn cách tường | claude/ntv-cam-xuc | Bản kế | Xem hình trước, sau |
 | Cõng khi cả hai đội nón lá thì bé lơ lửng (lỗi mới của e328faa) | claude/ntv-cam-xuc | Đã gộp ở máy ghép cho bản sau (c2056e1), chờ kiểm | Xem hình, dang_nguoi.test |
+| Lượt kiểm trên GitHub: bài nặng ra 7 máy Windows, 7 máy Linux chạy song song; "ôm khi đội mũ" chia 12 phần (om_mu.test.mjs) vì bị cắt ở 20 phút lúc máy quá tải; ve_nhanh.test chạy một mình vì bài canh giờ 0,7 giây trượt oan trên Windows | phiên ghép | Đã viết, chờ chạy trên GitHub | Đủ mọi bài, mọi cặp, ngưỡng đo giữ nguyên; đóng gói chờ mọi job đạt |
 | Kho chừng 40 đồ vật 3D có sẵn (nguon/do_san.py) | claude/ntv-con-vat | Bản kế | Xem hình từng món, giấy phép |
 | Bắt chuyển động dừng hẳn với "max() iterable argument is empty" (cover_dong_tac.py dòng 550, 565); người chạy về phía máy bị xoay lưng dần | claude/ntv-cover-dong-tac | Bản kế, ưu tiên 1 | Đoạn video tái hiện của phiên Mổ hình chạy hết, hướng người không trôi |
 | Hướng người, góc máy theo mẫu cover | claude/ntv-cover-hinh | Xong ở nhánh (5f38f1c), ghép vào bản kế | Đo trên video người thật |
