@@ -45,6 +45,7 @@ Cập nhật 01/01/2027. Trạng thái: **Xong** (đã ở nhánh chính, đạt
 | Cover: nút Hoàn tác sau khi xóa cú rồi sang màn khác phải có tác dụng | claude/ntv-cover-video | Xong, đang kiểm trọn bộ | Bài kiểm trang |
 | Cover: app tắt giữa lúc viết kịch bản thì có nút Viết tiếp, nói rõ đã xong mấy phần | claude/ntv-cover-video | Xong, đang kiểm trọn bộ | Bài kiểm: gửi lại đúng lựa chọn cũ, phần cất dở dùng lại |
 | Cover: làm thử rồi lấy cả video thì nhân vật không được đổi người đóng; đoạn thử cắt từ bản đã xem, khỏi gọi Claude lại | claude/ntv-cover-video | Xong, chờ kiểm trọn bộ | Bài kiểm: cùng vai, cùng người đóng, không thêm lượt Claude |
+| Cover: đã sang đoạn khác hay viết kịch bản mới thì thôi tự sửa phim cũ; kịch bản viết dở thì mở ngay bước Kịch bản | claude/ntv-cover-video | Xong, chờ kiểm trọn bộ | Có bài kiểm |
 | App chết đột ngột thì tiến trình Claude còn chạy tiếp | Chưa giao, phiên chính quyết | Chưa làm | Tắt ngang app thì không còn tiến trình Claude nào của app |
 | Cover: nghe đủ câu khi nhạc nền to | claude/ntv-cover-tieng | Xong; chưa thử phim thật | Số trước, sau ở COVER.md; chưa thử phim thật, chưa chạy Windows |
 | Cover: phim không lời hay rất ít lời, nghe không được bịa ra câu | claude/ntv-cover-tieng | Chờ ghép | Bài không lời 0 câu, 72 bài người thật không đổi; phiên phim dài thử trên tieng.wav đã sai; chưa chạy Windows |

@@ -274,7 +274,7 @@ export class Cover {
   suaDoan(ma, d) {
     const x = this.lay(ma), sl = this.doc(x, 'so_lieu.json'); if (!sl || x.nguon !== 'video') throw new SaiYeuCau('Chờ mổ video xong đã.'); if (this.dangCo(ma)) throw new SaiYeuCau('App đang làm việc với video này. Chờ xong rồi đổi đoạn.');
     const tu = vaoKhung(so(d?.tu, 0, sl.dai, 0)), den = vaoKhung(so(d?.den, 0, sl.dai, sl.dai)); if (den - tu < 2) throw new SaiYeuCau('Đoạn cover phải dài ít nhất 2 giây.');
-    if (x.doan?.tu === tu && x.doan?.den === den) return; const giu = this.catPhanTich(x, tu, den); x.doan = { tu, den }; this.boTep(x, 'phan_tich.json', 'ban_dung.json'); if (giu) this.ghi(x, 'phan_tich.json', giu); x.kb = { trang_thai: 'chua' }; x.chon = undefined; this.moXe(x); return { giu_vai: !!giu };
+    if (x.doan?.tu === tu && x.doan?.den === den) return; const giu = this.catPhanTich(x, tu, den); x.doan = { tu, den }; this.boTep(x, 'phan_tich.json', 'ban_dung.json'); if (giu) this.ghi(x, 'phan_tich.json', giu); x.kb = { trang_thai: 'chua' }; x.chon = undefined; for (const p of x.phim ?? []) { const v = this.hang.ds.get(p.sua_hinh?.moi); if (v && ['cho', 'claude', 'render'].includes(v.trang_thai)) try { this.hang.huy(v.id); } catch (e) { console.error('Chưa dừng được bản tự sửa:', e.message); } } this.moXe(x); return { giu_vai: !!giu };
   }
   /** Đoạn mới nằm trong đoạn rộng đã xem rồi thì cắt từ bản đó: vai, tên, nhân vật đóng giữ nguyên giữa bản thử và cả video, khỏi chờ Claude xem lại. Không cắt được thì null. */
   catPhanTich(x, tu, den) {
@@ -482,8 +482,8 @@ export class Cover {
         const pc = this.hang.docPhanCanh(v.id); if (!pc) { p.da_cham = dau; p.diem = undefined; p.khong_cham = true; continue; } p.khong_cham = undefined; const canh = v.chuong ? (docDy(this.hang, v.id)?.chuong ?? []).map((c) => docChu(this.hang.d(maChuong(v.id, c.ma), 'canh.py'))).join('\n') : docChu(this.hang.d(v.id, 'canh.py')), bd = { ...p.bd, dai: v.dai }; let do_ = null;
         if (v.trang_thai === 'xong') try { do_ = await this.xep(x.ma, 'do', (th) => this.doPhim(v, th, x, p)); } catch (e) { if (e.message === 'Đã dừng.') continue; console.error('Đo phim cover lỗi:', e.message); } // bị nhường chỗ thì lát nữa đo lại
         if (!this.ds.has(x.ma)) continue; p.diem = { ...chamDiem({ bd, pc, do_, sl: p.sl, canh, edit: !!p.sl, them: do_?.them ?? null }), luc: Date.now(), id: v.id }; if (v.trang_thai === 'xong' && !do_) p.diem.chua_do = true; p.da_cham = dau;
-        if (v.trang_thai === 'xong' && do_) await this.suaHoatAnh(v, p);
-        if (v.id === p.sua_hinh?.moi) { if (v.trang_thai === 'duyet' && !v.sua_hong) try { await this.hang.ve(v.id); } catch (e) { console.error('Chưa vẽ lại được bản tự sửa:', e.message); } this.luu(x); continue; } // người dùng đã ưng vẽ phim này, bản app tự sửa khỏi hỏi lại
+        if (v.trang_thai === 'xong' && do_) await this.suaHoatAnh(v, p, x);
+        if (v.id === p.sua_hinh?.moi) { if (v.trang_thai === 'duyet' && !v.sua_hong && !this.daQua(x, p)) try { await this.hang.ve(v.id); } catch (e) { console.error('Chưa vẽ lại được bản tự sửa:', e.message); } this.luu(x); continue; } // người dùng đã ưng vẽ phim này, bản app tự sửa khỏi hỏi lại
         // Còn ở bảng phân cảnh thì sửa rẻ, chưa tốn công vẽ: nhờ Claude sửa ngay, tối đa hai lần, không khá hơn thì thôi. Người dùng đã tự nhờ sửa thì tôn trọng, không kéo về bản cũ.
         const nang = p.diem.muc.some((m) => ['so_cu', 'cat', 'loi', 'chu'].includes(m.ma) && m.lech.length) || p.diem.diem < 80, sua = loiSua(p.diem, bd), cuaApp = v.id === p.id && (v.yeu_cau === undefined || v.yeu_cau === p.yeu_cau_app);
         if (v.chuong) { if (v.trang_thai === 'duyet' && (cuaApp || p.yeu_cau_app)) await this.suaChuong(v, p, pc, bd, canh); this.luu(x); continue; }
@@ -505,9 +505,12 @@ export class Cover {
       p.da_sua.push(c.ma); p.sua_lan++; try { await this.hang.sua(v.id, { yeu_cau: sua, chuong: c.ma }); p.yeu_cau_app = v.yeu_cau; } catch (e) { console.error('Chưa nhờ sửa được chương:', e.message); } return;
     }
   }
+  /** Người dùng đã sang đoạn khác hay đang viết kịch bản mới: đừng bắt phim mới chờ bản sửa của phim cũ. */
+  daQua(x, p) { return x.phim.at(-1) !== p || x.kb?.trang_thai === 'dang' || !!(p.doan && x.doan && (p.doan.tu !== x.doan.tu || p.doan.den !== x.doan.den)); }
   /** Phim vẽ xong mà hình có lỗi (nhấp nháy, giật, nhảy chỗ...): nhờ Claude sửa rồi vẽ lại, đúng một lần. Người dùng đã tự sửa bản khác thì thôi. */
-  async suaHoatAnh(v, p) {
+  async suaHoatAnh(v, p, x) {
     const loi = (p.diem.them?.lech ?? []).filter((l) => l.hoat_anh >= 45); if (p.sua_hinh) { if (v.id === p.sua_hinh.moi) p.sua_hinh.con = loi.length; return; } if (!loi.length || v.id !== p.id || p.thoi_sua) return;
+    if (this.daQua(x, p)) return;
     let chuong, ds = loi; const dy = v.chuong && docDy(this.hang, v.id);
     if (dy) { let t = 0; const o = dy.chuong.map((c) => { const a = t; t += c.dai; return { ma: c.ma, a, b: t }; }), cua = new Set(loi.map((l) => (o.find((c) => l.giay < c.b - .02) ?? o.at(-1)).ma)); if (cua.size === 1) { const c = o.find((y) => cua.has(y.ma)); chuong = c.ma; ds = loi.map((l) => ({ ...l, giay: so3(Math.max(0, l.giay - c.a)) })); } }
     try { const m = await this.hang.sua(v.id, { yeu_cau: loiSuaHinh(ds), ...(chuong === undefined ? {} : { chuong }), chat_luong: v.chat_luong }); p.sua_hinh = { cu: v.id, moi: m.id, loi: loi.length }; } catch (e) { console.error('Chưa nhờ sửa lỗi hoạt ảnh được:', e.message); }
