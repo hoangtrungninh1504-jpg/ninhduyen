@@ -727,7 +727,7 @@ def _vai(x): return float(x.X.do['vai_x'])+.10      # nửa bề ngang người 
 def _hop_dat(m):
     """Khung bao con vật, xe trong hệ của nó: (góc thấp, góc cao)."""
     if getattr(m, 'la_nguoi', False): return m._V.min(0), m._V.max(0)
-    I = np.linalg.inv(np.array(m.xe.matrix_world)); B = [np.array([c[:] for c in o.bound_box]) @ (I @ np.array(o.matrix_world))[:3, :3].T+(I@np.array(o.matrix_world))[:3, 3] for o in m.xe.children_recursive if o.type == 'MESH' and not o.hide_render]
+    I = np.linalg.inv(np.array(m.xe.matrix_world)); B = [np.array([c[:] for c in o.bound_box]) @ (I @ np.array(o.matrix_world))[:3, :3].T+(I @ np.array(o.matrix_world))[:3, 3] for o in m.xe.children_recursive if o.type == 'MESH' and not o.hide_render]
     return (np.concatenate(B).min(0), np.concatenate(B).max(0)) if B else None
 def _than(x):
     import tuong_tac as TT
