@@ -191,7 +191,7 @@ def kenh_tu_dt(X, dt, he_so=None):
             sau = c.ten.startswith('chan'); xoay = R.G[:, c.ban]; g = goc_cnx(xoay); yaw = np.arctan2(xoay[:, 0, 1]*0+(xoay@(-TRUOC))[:, 0]*-1, (xoay@(-TRUOC))[:, 1]); pit = np.degrees(np.arcsin(np.clip(-(xoay@TRUOC)[:, 2], -1, 1))); san = A((X.D[c.ban][0], X.D[c.ban][1], 0.)); mui, got = A(c.mui_diem)-san, A(c.got_diem)-san; tua = np.where(pit[:, None] > 0, mui, got); Z = quanh(LEN, yaw); P = e-nhan(Z, tua+nhan(quanh(TRAI, np.radians(pit)), X.D[c.ban]-san-tua)); d = (P-san)/X.L
             K[('chan_' if sau else 'truoc_')+t] = np.stack([c.ben*d[:, 0], -d[:, 1], d[:, 2]], 1); K[('ban_' if sau else 'ban_truoc_')+t] = np.stack([pit, c.ben*np.degrees(np.unwrap(yaw))], 1)
             if sau:      # gối lệch so với chỗ mặc định
-                Zf = nhan(Z, np.broadcast_to(c.be, (n, 3))); hh = chuan(nhan(Gh, np.broadcast_to(c.be, (n, 3)))*A((1, 1, .3))); be = chuan(Zf*.55+hh*.45); K['goi_'+t] = _lech_goc(e-a, m-a, be, -c.ben, K, 'goi')
+                Zf = nhan(Z, np.broadcast_to(c.be, (n, 3))); be = huong_goi(Zf, Gh, c.be, chuan(e-a)); K['goi_'+t] = _lech_goc(e-a, m-a, be, -c.ben, K, 'goi')
         else:
             w = nhan(T_(N), e-a)/(c.dai*.995); K['tay_'+t] = w*(c.ben, 1, 1); be = nhan(N, np.broadcast_to(A((c.ben*.42, -.62, -.62)), (n, 3))); K['khuyu_'+t] = _lech_goc(e-a, m-a, be, c.ben*-1, K, 'khuyu'); Gb = R.G[:, c.ban]; K['long_'+t] = nhan(T_(N), nhan(Gb, X.long0[t]))*(c.ben, 1, 1); fd = nhan(Gb, X.C[c.ban]-X.D[c.ban]); K['huong_'+t] = nhan(T_(N), chuan(fd))*(c.ben, 1, 1)
             K['gap_'+t] = np.zeros((n, 2)); g = {}
