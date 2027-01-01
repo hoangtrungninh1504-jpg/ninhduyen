@@ -22,7 +22,7 @@ export const XEM_TOI_DA = 4;
 /** Máy quay theo loại: bề cao thấy được và chỗ nhìn, tính theo cỡ nhân vật; góc lệch sang bên tính bằng độ. */
 const MAY = { ban_tay: [.74, .70, 6], cam_xuc: [.98, .62, 8], di_lai: [1.45, .54, 52], nhay_mua: [1.62, .56, 8], hai_nguoi: [1.5, .5, 90], do_vat: [1.6, .5, 40], con_vat: [1.7, .46, 42] };
 /** Động tác cần góc riêng: cửa che người, vồ tới trước, tay chỉ thẳng vào máy. Số thứ tư: nhìn lệch ra trước mặt nhân vật. */
-const MAY_RIENG = { go_cua: [1.9, .55, 118], '4 vồ': [2.9, .42, 68, .75], 'chỉ': [1.5, .56, 58], 'chỉ trỏ': [.95, .68, 50] };
+const MAY_RIENG = { 'nhảy lên': [2.2, .74, 20], go_cua: [1.9, .55, 118], '4 vồ': [2.9, .42, 68, .75], 'chỉ': [1.5, .56, 58], 'chỉ trỏ': [.95, .68, 50] };
 /** Cảnh quay mẫu một động tác. x: { goi, goc, nhom, mau, giay_canh? }. Dòng HET trong nhật ký cho biết động tác xong ở giây nào. */
 export function canhDongTac(x) {
   const [a, b] = x.mau, t = CHO_DAU, canhNhau = ['khoac_vai', 'dat_tay'].includes(x.goc), [cao, nhin, goc, toi = b && !canhNhau ? .22 : 0] = MAY_RIENG[x.goc] ?? (canhNhau ? [1.5, .5, 12] : MAY[x.nhom] ?? [1.68, .56, 20]), xa = 5, rad = (goc * Math.PI) / 180, so = (v) => +v.toFixed(3);
