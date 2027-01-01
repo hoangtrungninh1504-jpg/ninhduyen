@@ -65,8 +65,8 @@ class DongTac:
     """nhip: dài mấy nhịp. khoa: {nhịp: tư thế}. lap: lặp lại; guong: diễn xong thì diễn tiếp bản lật trái phải.
     kieu: 'muot' (mềm, mặc định), 'giat' (bật nhanh rồi khựng, kiểu robot, hip hop), 'deu' (đều tăm tắp), 'nay' (nảy theo nhịp).
     truot: bàn chân được lướt trên sàn (moonwalk). bpm: tốc độ hợp nhất khi không có nhạc. can: có tự giữ thăng bằng không."""
-    def __init__(s, ten, nhip, khoa, lap=True, guong_=False, kieu='muot', truot=False, bpm=120, can=True, ta='', nhom='', mem=1., **bo):
-        s.ten, s.lap, s.kieu, s.truot, s.bpm, s.can, s.ta, s.nhom, s.mem = ten, bool(lap), kieu, bool(truot), float(bpm), bool(can), ta, nhom, float(mem)
+    def __init__(s, ten, nhip, khoa, lap=True, guong_=False, kieu='muot', truot=False, bpm=120, can=True, ta='', nhom='', mem=1., di=None, **bo):
+        s.ten, s.lap, s.kieu, s.truot, s.bpm, s.can, s.ta, s.nhom, s.mem = ten, bool(lap), kieu, bool(truot), float(bpm), bool(can), ta, nhom, float(mem); s.di = di      # di: quãng dời (ngang, tới) mỗi vòng, theo bề dài chân
         if bo.get('guong') is not None: guong_ = bo.pop('guong')
         if bo: raise _loi(next(iter(bo)), ['nhip', 'khoa', 'lap', 'guong', 'kieu', 'truot', 'bpm', 'can', 'ta'], 'tuỳ chọn')
         if kieu not in ('muot', 'giat', 'deu', 'nay'): raise _loi(kieu, ['muot', 'giat', 'deu', 'nay'], 'kiểu nối')
@@ -180,7 +180,8 @@ def dich_tay(X, R, M, K):
 
 # ───────────────────────── bước chân ─────────────────────────
 DANG_DI = {      # sải (theo chiều dài chân ở tốc độ chuẩn), phần chạm đất, nhấc cao, nhịp nhún, bay, nghiêng tới
-    'di': dict(sai=1.62, cham=.60, cao=.13, nhun=.035, bay=0., cui=3., lac=.045, chuan=1.6), 'chay': dict(sai=2.9, cham=.34, cao=.38, nhun=.05, bay=.10, cui=11., lac=.02, chuan=4.2), 'ron_ren': dict(sai=.95, cham=.68, cao=.26, nhun=.05, bay=0., cui=14., lac=.05, chuan=.8), 'nhun_nhay': dict(sai=1.5, cham=.40, cao=.26, nhun=.05, bay=.16, cui=4., lac=.03, chuan=2.2), 'hung_dung': dict(sai=1.35, cham=.56, cao=.22, nhun=.05, bay=0., cui=-3., lac=.08, chuan=1.7), 'met': dict(sai=.85, cham=.70, cao=.07, nhun=.04, bay=0., cui=14., lac=.07, chuan=.9)}
+    'di': dict(sai=1.62, cham=.60, cao=.13, nhun=.035, bay=0., cui=3., lac=.045, chuan=1.6), 'chay': dict(sai=2.9, cham=.34, cao=.38, nhun=.05, bay=.10, cui=11., lac=.02, chuan=4.2), 'ron_ren': dict(sai=.95, cham=.68, cao=.26, nhun=.05, bay=0., cui=14., lac=.05, chuan=.8), 'nhun_nhay': dict(sai=1.5, cham=.40, cao=.26, nhun=.05, bay=.16, cui=4., lac=.03, chuan=2.2), 'hung_dung': dict(sai=1.35, cham=.56, cao=.22, nhun=.05, bay=0., cui=-3., lac=.08, chuan=1.7), 'met': dict(sai=.85, cham=.70, cao=.07, nhun=.04, bay=0., cui=14., lac=.07, chuan=.9),
+    'bo_ngang': dict(sai=.80, cham=.58, cao=.20, nhun=.025, bay=0., cui=0., lac=.0, chuan=1.1), 'truon': dict(sai=1.25, cham=.62, cao=.20, nhun=.05, bay=0., cui=0., lac=.06, chuan=.75)}      # cua bò ngang; rùa biển, hải cẩu trườn bằng vây
 
 
 class DuongDi:

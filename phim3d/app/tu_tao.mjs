@@ -48,7 +48,7 @@ export function docCongThuc(d, nen = {}) {
 }
 
 /** Góc chụp lệch khỏi chính diện (độ): con thân dài phải xoay nhiều mới thấy mình. */
-const GOC_CHUP = { bon_chan: 38, bo_sat: 40, ech: 30, ran: 34, ca: 48, con_trung_bo: 40, chim: 24, nhen: 28, chuon_chuon: 42, oc_sen: 56 };
+const GOC_CHUP = { bon_chan: 38, bo_sat: 40, ech: 30, ran: 34, ca: 48, con_trung_bo: 40, chim: 24, nhen: 28, chuon_chuon: 42, oc_sen: 56, rua_bien: 40 }, GOC_THAN = { tom: 60, ca_ngua: 66, muc: 10, sua: 10, hai_cau: 24 };
 /** Cảnh nhỏ để chụp ảnh xem thử, đi qua đúng đường dựng phim nên ảnh giống hệt trong phim. */
 export function canhThu(ct) {
   if (ct.nhom === 'boi_canh') {
@@ -57,7 +57,7 @@ export function canhThu(ct) {
       : `from phim import Phim\n\ndef tao():\n    p = Phim('bc_xem000', giay=2)\n    p.them('dom_dom', s=88, lan=-1.7, toc_do=0)\n    p.may_dung(p.ven_duong(62, 1.6, 3), p.ven_duong(100, 0, 3), 24)\n    return p\n`;
   }
   if (laLoaiDV(ct.loai)) {
-    const goc = ((GOC_CHUP[ct.loai] ?? (ct.gia_tri?.duoi === 'soc' ? 42 : 14)) * Math.PI) / 180;
+    const goc = ((GOC_THAN[ct.gia_tri?.than] ?? GOC_CHUP[ct.loai] ?? (ct.gia_tri?.duoi === 'soc' ? 42 : 14)) * Math.PI) / 180;
     return `from phim import Phim\n\ndef tao():\n    p = Phim('phong', giay=2)\n    n = p.dien_vien('nv_xem000', s=100)\n    n.cam_xuc(0, 'cuoi', trong=.05)\n    p.may_khung(n, huong=(${(3.4 * Math.sin(goc)).toFixed(2)}, ${(-3.4 * Math.cos(goc)).toFixed(2)}, .6), tieu_cu=42)\n    return p\n`;
   }
   const may = ct.loai === 'thu' ? 'huong=(4.4, -8.2, .8), tieu_cu=34' : 'huong=(3.4, -8, 1.1), tieu_cu=38';
