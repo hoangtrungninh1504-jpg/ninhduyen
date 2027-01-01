@@ -252,7 +252,7 @@ def len_xe(s, t, xe, cho=None):
     if nv.index(xe) > nv.index(s): nv.remove(s); nv.insert(nv.index(xe)+1, s)      # xe phải chạy trước để người bám theo
     r = ChuyenXe(s, xe, cho, c, t, t); s._kq = None
     if t <= 0: s.chuyen_xe.append(r); s.cat.append(r); return 0.
-    a = s._xep_di(); den = max([t, *(d['den'] for d in a)]) if a and a[-1]['den'] > t else t; q = r.cua(den); o = a[-1]['b'] if a else (s.s0, s.lan); xa = math.dist(q, o)
+    a = s._xep_di(); den = max([t, *(d['den'] for d in a)]) if a and a[-1]['den'] > t else t; q = r.cua(den); o = s._cuoi_duong(); xa = math.dist(q, o)
     if xa > .2: den = s.di(den, s=q[0], ngang=q[1], toc=None if xa < 8 else 2.6, kieu='di' if xa < 8 else 'chay')
     r.t0 = den; r.t1 = round(den+.95+.12*max(0., c['ngoi'][2]-.6), 3); s.chuyen_xe.append(r); s.cat.append(r); s._kq = None; return r.t1
 
