@@ -39,7 +39,7 @@ BAT_BUOC = [
     "app/web/logo.ico", "app/chu_mo/thieu_node.txt", "app/chu_mo/dang_cai_node.txt",
     "app/chu_mo/node_cu.txt", "app/chu_mo/co_loi.txt", "app/chu_mo/giai_nen.txt", "app/chu_mo/nhan_phim.txt", "app/chu_mo/duong_dan_dai.txt",
     "app/web3d/ve.html", "app/web3d/ve.js", "app/web3d/hieu_ung.js", "nguon/hieu_ung.py", "nguon/thoi_tiet.py", "nguon/xuat_nhanh.py",
-    "nguon/dien_vien.py", "nguon/len_xe.py", "nguon/khoang_xe.py", "nguon/xuong.py", "nguon/nv_ghep.py", "nguon/kho_nv.py", "nguon/nguoi.py", "nguon/con_vat.py", "nguon/may_moc.py", "nguon/dong_tac.py", "nguon/dong_tac_chay.py", "nguon/dong_tac_ngoai.py", "nguon/nhay_mua.py", "nguon/hat.py", "nguon/tuong_tac.py", "nguon/cam_xuc_than.py", "nguon/net_mat.py", "nguon/thu_vien_dt.py",
+    "nguon/dien_vien.py", "nguon/len_xe.py", "nguon/xe_hai_banh.py", "nguon/xe_uu_tien.py", "nguon/xe_di_xa.py", "nguon/khoang_xe.py", "nguon/xuong.py", "nguon/nv_ghep.py", "nguon/kho_nv.py", "nguon/nguoi.py", "nguon/con_vat.py", "nguon/may_moc.py", "nguon/dong_tac.py", "nguon/dong_tac_chay.py", "nguon/dong_tac_ngoai.py", "nguon/nhay_mua.py", "nguon/hat.py", "nguon/tuong_tac.py", "nguon/cam_xuc_than.py", "nguon/net_mat.py", "nguon/thu_vien_dt.py",
     "nguon/chung.py", "nguon/thu.py", "nguon/phim.py", "nguon/duong_rung.py",
     "nguon/thanh_pho.py", "nguon/xe_song.py", "nguon/kho_dem.py", "nguon/phong.py",
     "nguon/tu_tao_nv.py", "nguon/tu_tao_bc.py", "nguon/do_vat.py", "nguon/phan_canh.py", "nguon/may_quay.py", "nguon/chuyen_canh.py", "nguon/cat_may.py", "nguon/bc_chung.py", "nguon/cover_hinh.py", "nguon/cover_cham.py", "nguon/cover_dong_tac.py", "app/web/phong/be-vietnam-pro-bold.ttf", "nguon/tuy_chon_nv.json", "nguon/tuy_chon_dv.json", "nguon/tuy_chon_nguoi.json", "nguon/tuy_chon_con_vat.json", "nguon/tuy_chon_may_moc.json", "nguon/tuy_chon_bc.json",
@@ -49,7 +49,7 @@ BAT_BUOC = [
     "app/giu_thuc.mjs", "app/giu_thuc.py", "app/canh_cha.py", "app/card.mjs", "app/do_card.py", "app/mau/1_ruot_duoi.py",
     "app/cover.mjs", "app/cover_viet.mjs", "app/cover_diem.mjs", "app/cover_tai.mjs", "app/cover_do.py", "app/cover_ai.py", "app/cover_bung.py",
     # giao diện ghép tên các ảnh này lúc chạy nên không dò được từ mã; ảnh của mẫu tạo sẵn thì anh_mau() lo
-    "app/web/hinh/khung.jpg", *(f"app/web/hinh/nv-{t}.webp" for t in ("ho", "te", "sau", "soi", "gio", "lam_lam", "bac_buyt", "cuu_hoa", "dom_dom", "ben_ut")),
+    "app/web/hinh/khung.jpg", *(f"app/web/hinh/nv-{t}.webp" for t in ("ho", "te", "sau", "soi", "gio", "lam_lam", "bac_buyt", "cuu_hoa", "dom_dom", "ben_ut", "xe_may", "xe_dap", "canh_sat", "cuu_thuong", "may_xuc", "tau_hoa", "may_bay", "thuyen")),
     *(f"app/web/hinh/bc-{t}.jpg" for t in ("rung", "pho")), *(f"app/web/hinh/hu-{t}.jpg" for t in ("nhe", "vua", "ruc_ro")),
 ]
 BO_CHAY_BAT_BUOC = ["bo_chay/node/node.exe", "bo_chay/python/python.exe", "bo_chay/ffmpeg/ffmpeg.exe",
