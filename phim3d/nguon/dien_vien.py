@@ -397,11 +397,12 @@ class DienVien(NhanVat):
         return v+s._dang_doi(t, 1, q)
 
     def _dung_san(s):
-        if s._kq is None: s._kq = s._giai(round((s.p.giay+s.p._dau_duoi/F_)*F_)+3)
+        n = round((s.p.giay+s.p._dau_duoi/F_)*F_)+3
+        if s._kq is None or len(s._kq['T']) != n: s._kq = s._giai(n)
         return s._kq
     def _vi_tri(s, t):
         k = s._noi_cho(); i = min(max(t*F_+1, 0), len(k[0])-1); a = int(i); b = min(a+1, len(k[0])-1); u = i-a; P = k[0] if not s.chuyen_xe else k[0]+s._ha; return Vector(P[a]*(1-u)+P[b]*u), float(k[1][a]*(1-u)+k[1][b]*u), 0., s._s(t)
-    def _khoa_cho(s): return (len(s.di_), len(s.quay_), len(s.ke), len(s.lui), str([(d['t'], d['s'], d['ngang'], d['kieu'], d['toc'], d['den']) for d in s.di_]), LX.khoa(s), tuple((id(l), l.t0, l.t1, l.bpm, l.to) for l in s.lenh) if any(_do_doi(s.X, l) is not None for l in s.lenh) else 0, s.p.giay, [(m.s0, m.lan, len(getattr(m, 'di_', ())), len(m.ke) if isinstance(getattr(m, 'ke', None), list) else 0) for m in s.p.nv]+[len(s.p.kho_tn.vat)] if s.ke else 0)
+    def _khoa_cho(s): return (len(s.di_), len(s.quay_), len(s.ke), len(s.lui), str([(d['t'], d['s'], d['ngang'], d['kieu'], d['toc'], d['den']) for d in s.di_]), LX.khoa(s), tuple((id(l), l.t0, l.t1, l.bpm, l.to) for l in s.lenh) if any(_do_doi(s.X, l) is not None for l in s.lenh) else 0, s.p.giay, s.p._dau_duoi, [(m.s0, m.lan, len(getattr(m, 'di_', ())), len(m.ke) if isinstance(getattr(m, 'ke', None), list) else 0) for m in s.p.nv]+[len(s.p.kho_tn.vat)] if s.ke else 0)      # _dau_duoi: khung hòa với đoạn sau, viết xong đoạn mới biết
     def _noi_cho(s):
         khoa = s._khoa_cho()
         if getattr(s, '_cho', (None,))[0] != khoa: s._cho = khoa, s._cho_dung((np.arange(round((s.p.giay+s.p._dau_duoi/F_)*F_)+3)-1)/F_)

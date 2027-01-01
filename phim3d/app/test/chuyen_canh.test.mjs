@@ -238,3 +238,8 @@ test('ô Chuyển cảnh và nhiều bối cảnh trong yêu cầu, lời nhắc
   const { chuyen_canh, ...cu } = docYeuCau(YC).yc; assert.ok(loiNhac({ id: 'abc123', ...cu }).includes(CHUYEN_CANH.tu_chon.nhac), 'phim làm từ bản app trước vẫn sửa được');
   const hd = readFileSync(path.join(T, '..', 'HUONG_DAN_CLAUDE.md'), 'utf8'); for (const k of ['hoa', 'quet', 'den', 'trang', 'tron', 'lia', 'sao', 'soc', 'son']) assert.ok(hd.includes(`'${k}'`), k); assert.ok(!/Mỗi cảnh một bối cảnh/.test(hd));
 });
+
+test('hỏi chỗ đứng của diễn viên lúc đang viết đoạn có hòa: số khung vẫn khớp', { skip: coBpy ? false : 'máy này chưa có bpy', timeout: 300e3 }, async () => {
+  const r = await hoi(py, [path.join(T, 'kiem_hoa_dien_vien.py')], { hanGiay: 280 }); assert.equal(r.ma, 0, r.duoi.join('\n'));
+  const [, duoi, co, can] = r.ra.match(/KQ (\d+) (\d+) (\d+)/).map(Number); assert.ok(duoi > 0, 'phải có khung hòa thì bài này mới có ích'); assert.equal(co, can);
+});
