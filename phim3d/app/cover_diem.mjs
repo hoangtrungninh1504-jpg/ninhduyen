@@ -48,8 +48,9 @@ export function chamDiem({ bd, pc, do_ = null, sl = null, canh = '', edit = true
 }
 
 /** Những lỗi đáng cho Claude sửa ngay trước khi vẽ, thành lời sửa. null khi không có gì phải sửa. */
-export function loiSua(d, bd) {
+export function loiSua(d, bd, { caPhim = false } = {}) {
   const ds = [...d.muc.flatMap((m) => m.lech.map((l) => l.cho_claude ?? l.chu)), ...(d.them?.lech ?? []).map((l) => `Giây ${s(l.giay)}: ${l.chu}`)]; if (!ds.length) return null;
+  if (caPhim) return `App vừa so phim với bảng dựng và thấy các chỗ lệch sau, giờ tính theo cả phim. Sửa đúng những chỗ này, giữ nguyên phần còn lại, không đổi độ dài chương nào:\n${ds.slice(0, 40).map((x) => `- ${x}`).join('\n')}`.slice(0, 3900);
   const moc = bd.cu.map((c) => `${so3(c.tu)}-${so3(c.den)}`).join(', ');
   return `App vừa so cảnh với bảng dựng đã duyệt và thấy các chỗ lệch sau. Sửa đúng những chỗ này, giữ nguyên phần còn lại:\n${ds.slice(0, 24).map((x) => `- ${x}`).join('\n')}\nPhim phải có đúng ${bd.cu.length} cú, tu-den lần lượt là: ${moc} (giờ cả phim). Cỡ cảnh sai thì đổi co hoặc tieu_cu của cú đó, không đổi giây.`.slice(0, 3900);
 }

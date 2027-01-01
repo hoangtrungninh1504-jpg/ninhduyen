@@ -25,6 +25,7 @@ export const TN_MOI_LAN = 8, TN_MOI_PHIM = 12;
 const monCua = (m) => RIENG.get(m) ?? MAU.get(m);
 const rieng = (m, nhom, loai) => { const c = typeof m === 'string' ? monCua(m) : null; return c && c.nhom === nhom && (!loai || c.loai === loai) ? c : null; };
 const laThu = (m) => typeof m === 'string' && (Object.hasOwn(THU, m) || !!rieng(m, 'nhan_vat', 'thu')), laXe = (m) => typeof m === 'string' && (Object.hasOwn(XE, m) || !!rieng(m, 'nhan_vat', 'xe'));
+export const loaiDV = (m) => { const l = rieng(m, 'nhan_vat')?.loai; return laLoaiDV(l) ? l : null; };
 export const laDV = (m, v) => laLoaiDV((v?.rieng?.[m] ?? rieng(m, 'nhan_vat'))?.loai);
 /** Mã này là nhân vật dùng được trong phim v không, kể cả món tự tạo đã xóa khỏi kho mà phim còn giữ bản chép. loai: thu | xe. */
 export const laNhanVat = (m, v, loai) => (loai === 'thu' ? laThu(m) : laXe(m)) || (v.rieng?.[m]?.nhom === 'nhan_vat' && v.rieng[m].loai === loai);
@@ -282,8 +283,9 @@ export function docTn(d, ke, cu) {
   return Object.keys(mon).length ? mon : undefined;
 }
 
-export function docYeuCau(d) {
-  const dai = docDai(d?.dai), gh = gioiHan(dai), ke = chu(d.prompt, Infinity), prompt = catChu(ke, gh.ke), ngan = `Phim từ ${CANH_DAI} giây trở xuống`, them_ = 'Rút bớt, hoặc đặt phim dài hơn.';
+/** cover: phim cover dài, lời lấy từ video mẫu nên không giới hạn số câu; app tự gọi, trang không gọi được. */
+export function docYeuCau(d, { cover = false } = {}) {
+  const dai = docDai(d?.dai), gh = cover ? { ...gioiHan(dai), thoai: Infinity, dien_vien: 24, nhan_vat: 24, boi_canh: 24 } : gioiHan(dai), ke = chu(d.prompt, Infinity), prompt = catChu(ke, gh.ke), ngan = `Phim từ ${CANH_DAI} giây trở xuống`, them_ = 'Rút bớt, hoặc đặt phim dài hơn.';
   if (!prompt) throw new SaiYeuCau('Hãy viết vài dòng kể cảnh phim bạn muốn.');
   if (ke.length > gh.ke) throw new SaiYeuCau(`${laDai(dai) ? 'Mỗi phim' : ngan} chỉ nhận lời kể tới ${gh.ke} chữ cái, đang có ${ke.length}. ${laDai(dai) ? 'Rút bớt lời kể.' : them_}`);
   if (d.loi_thoai?.length > gh.thoai) throw new SaiYeuCau(`${laDai(dai) ? 'Mỗi phim' : ngan} chỉ nhận ${gh.thoai} câu thoại, đang có ${d.loi_thoai.length}. ${laDai(dai) ? 'Bỏ bớt câu.' : them_}`);
@@ -315,9 +317,9 @@ export function docYeuCau(d) {
     const ai = t?.ai || null, r = { ai, loi: chu(t?.loi, 400) };
     if (ai && !dung.has(ai)) throw new SaiYeuCau('Lời thoại của nhân vật chưa được chọn.');
     if (t?.wav) {
-      const b = Buffer.from(String(t.wav), 'base64');
+      const b = cover && Buffer.isBuffer(t.wav) ? t.wav : Buffer.from(String(t.wav), 'base64');
       if (!laWav16(b)) throw new SaiYeuCau('Tệp giọng nói phải là WAV 16-bit.');
-      r.tep = `giong_${giong.length + 1}.wav`; giong.push({ tep: r.tep, b });
+      r.tep = `giong_${cover && Number.isInteger(t.so_tep) ? t.so_tep : giong.length + 1}.wav`; giong.push({ tep: r.tep, b });
     }
     return r;
   }).filter((r) => r.loi || r.tep);
@@ -403,7 +405,7 @@ Mã việc: ${v.id}
 Tệp duy nhất được viết: ${tep}
 Xem thử một ảnh: node app/xem_thu.mjs ${v.id} <giây>
 Xem thử cả phim, mỗi cú ba ảnh ghép chung: node app/xem_thu.mjs ${v.id} dai
-Độ dài: đúng ${v.dai} giây
+Độ dài: đúng ${Number.isInteger(v.dai) ? `${v.dai} giây` : `${Math.round(v.dai * 24)}/24 giây (chừng ${+v.dai.toFixed(2)}), viết nguyên phân số ${Math.round(v.dai * 24)}/24 trong Phim(...), đừng làm tròn`}
 ${nhacQuay(v)}
 Bối cảnh: ${v.boi_canh === 'tu_chon' ? `bạn tự chọn ${nen.join(' hoặc ')} cho hợp câu chuyện${bcRieng.length ? `; nhưng nếu câu chuyện diễn ra ở ${bcRieng.map((c) => `"${c.ten}" thì bắt buộc dùng '${c.ma}'`).join(', ở ')}` : ''}. Câu chuyện đi qua nhiều nơi thì làm nhiều đoạn (mục 7), mỗi nơi một Doan` : v.boi_canh_them?.length ? `phim đi qua đúng các nơi sau theo thứ tự, mỗi nơi một Doan (mục 7): ${[v.boi_canh, ...v.boi_canh_them].map(tenBc).join(', rồi ')}` : `${tenBc(v.boi_canh)}; chỉ thêm nơi khác khi câu chuyện nói rõ là sang nơi đó`}${anBc.length ? `
 Bối cảnh người dùng đã ẩn, không tự chọn dù tài liệu có ghi, chỉ dùng khi câu chuyện gọi đích danh hoặc cảnh hiện tại đã có: ${anBc.map((m) => `'${m}' (${BOI_CANH[m] ?? tenCua(m)})`).join(', ')}` : ''}
