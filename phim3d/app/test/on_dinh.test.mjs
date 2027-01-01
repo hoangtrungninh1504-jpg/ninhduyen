@@ -11,7 +11,7 @@ import { fileURLToPath } from 'node:url';
 const T = path.dirname(fileURLToPath(import.meta.url)), GOC = mkdtempSync(path.join(tmpdir(), 'ntv ổn ')), MT = path.join(GOC, 'mt'), WIN = process.platform === 'win32';
 Object.assign(process.env, { NTV_DU_AN: path.join(GOC, 'du_an'), NTV_TU_TAO: path.join(GOC, 'tu_tao'), NTV_MOI_TRUONG: MT, NTV_CLAUDE: path.join(T, 'claude_gia.mjs'), NTV_PYTHON: path.join(T, 've_gia.mjs'), PHIM_MAY_VE: 'CYCLES', NTV_KIEU_VE: 'ky', NTV_TRINH_DUYET: path.join(GOC, 'khong_co') });
 chmodSync(process.env.NTV_PYTHON, 0o755);
-const { taoServer, moCong } = await import('../server.mjs'), { HangDoi } = await import('../viec.mjs'), { Xuong } = await import('../tu_tao.mjs'), { hoi } = await import('../tien_trinh.mjs');
+const { taoServer, moCong } = await import('../server.mjs'), { HangDoi } = await import('../viec.mjs'), { Xuong } = await import('../tu_tao.mjs'), { hoi, chay: chayLenh } = await import('../tien_trinh.mjs');
 const YC = { prompt: 'Hổ chạy trong rừng', boi_canh: 'rung', chat_luong: 'nhap', dai: 2, nhan_vat: [{ ten: 'ho' }], loi_thoai: [] };
 const cho = async (f, noi) => { for (let i = 0; i < 400; i++) { const x = await f(); if (x) return x; await new Promise((r) => setTimeout(r, 30)); } throw new Error(`Chờ quá lâu: ${noi}`); };
 const giu = (ma) => Object.assign(new Error(ma), { code: ma });
@@ -261,7 +261,7 @@ for g,b in (("bpy","5.3.1"),("numpy","2.0"),("scipy","1.0"),("scikit_image","1.0
 `);
   r = await hoi(path.join(mt, 'bin', 'python'), ['-m', 'pip'], {}); assert.equal(r.ma, 0, r.duoi.join('\n'));
   const env = { ...process.env, NTV_MOI_TRUONG: mt, HTTPS_PROXY: 'http://127.0.0.1:9', https_proxy: 'http://127.0.0.1:9' }; delete env.NTV_PYTHON;
-  const chay = async (lam) => (await hoi(process.execPath, ['--input-type=module', '-e', `const m = await import(${JSON.stringify(new URL('../moi_truong.mjs', import.meta.url).href)}); ${lam}`], { env, hanGiay: 120 })).ra;
+  const chay = async (lam) => { const ra = []; await chayLenh(process.execPath, ['--input-type=module', '-e', `const m = await import(${JSON.stringify(new URL('../moi_truong.mjs', import.meta.url).href)}); ${lam}`], { env, hanGiay: 120, dong: (d, luong) => { if (luong === 'ra') ra.push(d); } }).xong; return ra.join('\n'); }; // chỉ lời app trả, không lẫn cảnh báo của node
   const xem = () => chay('const g = (await m.kiemTra()).muc.find((x) => x.ma === "goi"); console.log(g.tot, g.chu);'), cai = () => chay('await m.caiDat(() => {}, () => {}).catch((e) => console.log(e.message));');
   const bpy = path.join(site, 'bpy.py'), du = readFileSync(bpy, 'utf8'); assert.match(await xem(), /^true/);
   for (const [ten, lam] of [['cụt', () => writeFileSync(bpy, 'x = ')], ['mất', () => rmSync(bpy)], ['chưa có danh sách tệp', () => { rmSync(path.join(site, 'bpy-5.3.1.dist-info', 'RECORD')); writeFileSync(bpy, 'x = '); }]]) {

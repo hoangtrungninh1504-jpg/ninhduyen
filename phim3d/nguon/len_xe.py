@@ -83,7 +83,9 @@ def mo_khoang(xe):
     def don(c):
         for x in list(c.children): don(x)
         bpy.data.collections.remove(c)
-    don(cot); bpy.context.view_layer.update()
+    don(cot)
+    if getattr(xe, '_son', None): import mau_xe; mau_xe.xe_noi(g1, *xe._son)      # vỏ vừa thay còn màu gốc
+    bpy.context.view_layer.update()
     for k_ in ('_than_', '_kt'):
         if k_ in xe.__dict__ and k_ != '_kt': del xe.__dict__[k_]
 
