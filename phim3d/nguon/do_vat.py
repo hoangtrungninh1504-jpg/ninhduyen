@@ -880,7 +880,7 @@ def noi_xuat_nhanh():
 
 
 # ───────────────────────── đặt vào phim (phim.py gọi) ─────────────────────────
-RAO = ('HangRao', 'CocTieu')      # dựng đứng dọc đường, không phải mặt đất
+from mat_san import BAC, CAU, DAT, NOI, RAO, mat_cau
 KHO_SAN = os.path.join(os.path.dirname(GOC_NGUON), 'do_san'); _SAN = {}
 def do_san():
     """Đồ vật có sẵn của app, {mã: thẻ}; do_san.py dựng ra."""
@@ -900,7 +900,7 @@ class Kho:
             if f and os.path.isfile(f):
                 with open(f, encoding='utf-8') as t: s.ds, s.d = json.load(t), g
                 break
-        s.col = None; s.nen = s.cay_rao = None; s.rao = []; s.tong = 0
+        s.col = None; s.nen = s.cay_rao = None; s.rao, s.cau = [], []; s.tong = 0
 
     def lay(s, ma, nhom):
         ten = dict(do_vat='đồ vật', hinh_anh='hình ảnh')[nhom]; m = s.ds.get(ma) if isinstance(ma, str) and MA.fullmatch(ma) else None
@@ -925,8 +925,9 @@ class Kho:
         """Độ cao mặt đất tại (x, y), gần mức z của đường nhất; không thấy thì trả z."""
         import bpy
         from mathutils import Vector
+        from mathutils.bvhtree import BVHTree
         if s.nen is None:
-            bpy.context.view_layer.update(); to = [o for o in bpy.data.collections['BOI_CANH'].all_objects if o.type == 'MESH' and not o.hide_render and sum(v > 60 for v in o.dimensions[:2]) == 2 and not o.name.startswith(('May', 'Troi', 'Nui'))]; s.nen = [(o, o.matrix_world.inverted()) for o in to if not o.name.startswith(RAO)]; s.rao = [o for o in to if o.name.startswith(RAO)]
+            bpy.context.view_layer.update(); to = [o for o in bpy.data.collections['BOI_CANH'].all_objects if o.type == 'MESH' and not o.hide_render and sum(v > 60 for v in o.dimensions[:2]) == 2 and not o.name.startswith(('May', 'Troi', 'Nui'))]; s.nen = [(o, o.matrix_world.inverted()) for o in to if o.name.startswith(DAT + NOI)]; s.rao = [o for o in to if o.name.startswith(RAO)]; s.cau = [BVHTree.FromPolygons([o.matrix_world @ v.co for v in o.data.vertices], [f.vertices[:] for f in o.data.polygons]) for o in bpy.data.collections['BOI_CANH'].all_objects if o.type == 'MESH' and not o.hide_render and o.name.startswith(CAU)]
         tot = None
         for o, m in s.nen:
             t = z + 8.
@@ -936,7 +937,26 @@ class Kho:
                 p = o.matrix_world @ p; t = p.z - .01
                 if p.z < z - 25: break
                 if abs((o.matrix_world.to_3x3() @ n).normalized().z) > .5 and (tot is None or p.z > tot and p.z < z + 3 or tot > z + 3 and p.z < tot): tot = p.z
+        for c in s.cau:
+            k = mat_cau(c, x, y, z)
+            if k is not None: tot = k if tot is None else max(tot, k)
         return z if tot is None else tot
+
+    def len_cau(s, q, ngang, r, ten):
+        """Đặt ở cầu: mọi chân phải nằm trên mặt cầu, phía trong tay vịn. Chỗ không phải cầu thì giữ nguyên."""
+        P = s.p.ven_duong(q, ngang, 0); s.mat_dat(P.x, P.y, P.z); d = 1 if ngang > 0 else -1; P = s.p.ven_duong(q, 4.2 * d, 0)
+        if not any(mat_cau(c, P.x, P.y, P.z) is not None for c in s.cau): return ngang
+        def du(n):
+            for a, b in ((0, 0), (r, 0), (-r, 0), (0, r), (0, -r)):
+                P = s.p.ven_duong(min(max(q + a, 0), s.p.dai), n + b, 0)
+                if abs(n + b) > 4.2 and not any(mat_cau(c, P.x, P.y, P.z) is not None and c.ray_cast((P.x, P.y, P.z + 2.2), (0, 0, -1), 2.2 - BAC)[0] is None for c in s.cau): return False
+            return True
+        P = s.p.ven_duong(q, ngang, 0)
+        if s.mat_dat(P.x, P.y, P.z) > P.z - 1 and not any(mat_cau(c, P.x, P.y, P.z) is not None for c in s.cau): return ngang      # đầu cầu, đã ra tới đất liền
+        n = next((n for n in np.arange(abs(ngang), 4.2 - 1e-6, -.1) if du(n * d)), None)
+        if n is None: n = max(4.2, min(abs(ngang), 4.5)); s.nhac.append(f'{ten} to quá, không có chỗ trên lề cầu ở mét {q:.0f}: đổi s ra khỏi cầu')
+        elif abs(ngang) - n > .6: s.nhac.append(f'{ten} ở mét {q:.0f}, ngang {ngang:g} là ngoài thành cầu, app đặt vào ngang {n * d:.1f}: muốn chỗ khác thì đổi s')
+        return n * d
 
     def ne_rao(s, V, q, ngang, goc):
         """Cọc tiêu, hàng rào dọc đường là một lưới liền nên không ẩn từng cái được: món chạm vào thì nhích ra chỗ trống gần nhất, tối đa chừng hai mét, không lấn lòng đường."""
@@ -954,6 +974,17 @@ class Kho:
         if not vuong(q, ngang): return q, ngang
         cho = sorted((math.hypot(a, b), a, b) for a in np.arange(-22, 23) * .1 for b in np.arange(-22, 23) * .1 if abs(ngang + b) >= ho - 1e-6 and (ngang + b) * ngang > 0)
         return next(((q + a, ngang + b) for _, a, b in cho if not vuong(q + a, ngang + b)), (q, ngang))
+
+    def ne_doc(s, V, q, ngang, goc, r):
+        """Bờ suối, mép vách dốc quá thì món chôn một bên: nhích tới chỗ bằng hơn trong vòng ba mét, không có thì để nguyên."""
+        def lun(q_, n_):
+            P = s.p.ven_duong(q_, n_, 0); z = [s.mat_dat(P.x + a * r, P.y + b * r, P.z) for a, b in ((0, 0), (.7, 0), (-.7, 0), (0, .7), (0, -.7))]; return z[0] - min(z), z[0] - P.z
+        if lun(q, ngang)[0] <= .5: return q, ngang
+        for _, a, b in sorted((math.hypot(a, b), a, b) for a in np.arange(-10, 11) * .3 for b in np.arange(-10, 11) * .3 if math.hypot(a, b) <= 3 and abs(ngang + b) >= 4.2 + min(r, abs(ngang) - 4.2) and (ngang + b) * ngang > 0):
+            if 0 <= q + a <= s.p.dai: d, z = lun(q + a, ngang + b)
+            else: continue
+            if d < .3 and z > -1.5 and s.ne_rao(V, q + a, ngang + b, goc) == (q + a, ngang + b): return q + a, ngang + b
+        return q, ngang
 
     def tren_mat_dat(s, q, ngang, r):
         P = s.p.ven_duong(q, ngang, 0)
@@ -976,7 +1007,11 @@ class Kho:
             than = _than(theo.xe); bpy.context.view_layer.update(); M = than.matrix_world.inverted() @ theo.xe.matrix_world; P = M @ Vector((ngang, -q, cao)); s.them(me, ten, P, xoay, co, than); s.vat[-1]['nv'] = theo
             return theo._vi_tri(0.)[0] + Vector((0, 0, cao + h / 2))
         if abs(ngang) >= 4.2 and cao < 1.2: q, ngang = s.ne_rao(V * co, q, ngang, xoay)
-        D = V[V[:, 2] <= .1 * V[:, 2].max() + .02]; P = s.tren_mat_dat(q, ngang, min(float(np.linalg.norm(D[:, :2], axis=1).max()) * co, 3)); P.z += cao;      # dò đất trong vùng chân, không theo tán cây
+        D = V[V[:, 2] <= .1 * V[:, 2].max() + .02]
+        if abs(ngang) >= 4.2 and cao < 1.2: ngang = s.len_cau(q, ngang, float(np.linalg.norm(D[:, :2], axis=1).max()) * co, ten)
+        rd = min(float(np.linalg.norm(D[:, :2], axis=1).max()) * co, 3)
+        if abs(ngang) >= 4.2 and cao < 1.2: q, ngang = s.ne_doc(V * co, q, ngang, xoay, rd)
+        P = s.tren_mat_dat(q, ngang, rd); P.z += cao      # dò đất trong vùng chân, không theo tán cây
         _, g = s.p.duong(q); s.them(me, ten, P, g + xoay, co, q=q); return P + Vector((0, 0, h / 2))
 
     def tam_anh(s, ma, q, ngang, rong, cao, xoay):
@@ -1027,7 +1062,7 @@ class Kho:
         vat = [v for v in s.vat if not v['cha'] and not v.get('don')]
         if not vat: return
         for v in vat: v['don'] = True
-        bpy.context.view_layer.update(); lon = {o for o, _ in s.nen or ()}; ds = [o for o in bpy.data.collections['BOI_CANH'].all_objects if o.type == 'MESH' and not o.hide_render and o not in lon and max(o.dimensions[:2]) < 60]
+        bpy.context.view_layer.update(); lon = {o for o, _ in s.nen or ()}; ds = [o for o in bpy.data.collections['BOI_CANH'].all_objects if o.type == 'MESH' and not o.hide_render and o not in lon and not o.name.startswith(CAU) and max(o.dimensions[:2]) < 60]
         if not ds: return
         G = np.array([[*sum((np.array(c[:]) for c in o.bound_box), np.zeros(3)) / 8] for o in ds]); W = np.array([o.matrix_world for o in ds]); G = np.einsum('nij,nj->ni', W[:, :3, :3], G) + W[:, :3, 3]; R = np.array([o.dimensions.length / 2 for o in ds])
         for v in vat:

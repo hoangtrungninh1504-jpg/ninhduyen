@@ -15,6 +15,7 @@ import bpy, chung, math, re, sys, zlib
 import numpy as np
 from mathutils import Matrix, Vector
 from mathutils.bvhtree import BVHTree
+import mat_san
 
 FPS = 24
 LE = 24              # mỗi cú tính dư ngần này khung ở hai đầu, để hai cú hòa hình vào nhau được
@@ -251,7 +252,7 @@ class Can:
             c, r = kho[k]; M = np.array(o.matrix_world); r = r*np.linalg.norm(M[:3, :3], axis=0).max()
             if r > 3000 and not o.name.startswith(MAT_DAT): continue      # núi ở chân trời
             T.append(M[:3, :3] @ c+M[:3, 3]); R.append(r); s.o.append(o)
-        s.T, s.R = np.array(T).reshape(-1, 3), np.array(R); s.cay, s.nd = {}, {}; s.dat = np.flatnonzero(s.R > 60); s.het = np.flatnonzero(s.R <= 3000); s.gan_ = s.het      # mặt đất rộng chỉ để đo độ cao, không tính là vật chắn
+        s.T, s.R = np.array(T).reshape(-1, 3), np.array(R); s.cay, s.nd = {}, {}; s.dat_may = np.flatnonzero(s.R > 60); s.dat = np.array([i for i in s.dat_may if s.o[i].name.startswith(mat_san.DAT)], int); s.cau = [[o, None] for o in s.o if o.name.startswith(mat_san.CAU)]; s.het = np.flatnonzero(s.R <= 3000); s.gan_ = s.het      # mặt đất rộng chỉ để đo độ cao, không tính là vật chắn
 
     def quanh(s, X, xa=6.):
         """Chỉ giữ vật gần đường máy và nhân vật trong cú."""
@@ -281,15 +282,24 @@ class Can:
             if k[0] is not None: g = min(g, (M @ k[0]-A).length)
         return g
 
-    def cao_may(s, x, y, z): g = s.cao_dat(x, y, z); return g if s.bien is None else max(g, s.bien+.25)      # máy quay không chìm dưới biển
+    def cao_may(s, x, y, z): g = s._do_xuong(s.dat_may, x, y, z); return g if s.bien is None else max(g, s.bien+.25)      # máy quay không chìm dưới biển
 
     def cao_dat(s, x, y, z):
-        """Độ cao mặt đất ở (x, y), dò từ độ cao z xuống."""
+        """Độ cao mặt đất cho chân người ở (x, y), dò từ độ cao z xuống; z cao hơn mặt đường 1,2 m. Chỉ tính các vật ghi trong mat_san.py."""
+        g = s._do_xuong(s.dat, x, y, z)
+        for c in s.cau:
+            o = c[0]; K = o.matrix_world
+            if (K.translation.x-x)**2+(K.translation.y-y)**2 > 1e6 or c[1] is False: continue
+            if c[1] is None: c[1] = BVHTree.FromPolygons([K @ v.co for v in o.data.vertices], [f.vertices[:] for f in o.data.polygons])
+            k = mat_san.mat_cau(c[1], x, y, z-1.2); g = g if k is None else max(g, k)
+        return g
+
+    def _do_xuong(s, dat, x, y, z):
         g = -1e9
         if s.bien is not None and 'DiaHinh' in bpy.data.objects:      # cảnh có biển: ra khỏi đường thì theo đất rừng, xuống tận đáy cát
             if s.dh is None: s.dh = BVHTree.FromObject(bpy.data.objects['DiaHinh'], s.dg)
             k = s.dh.ray_cast((x, y, z), (0, 0, -1)); g = k[0].z if k[0] is not None else g
-        for i in s.dat:
+        for i in dat:
             if (s.T[i, 0]-x)**2+(s.T[i, 1]-y)**2 > s.R[i]**2: continue
             c, n, M = s._cua(i); a = n @ Vector((x, y, z)); h = (n.to_3x3() @ Vector((0, 0, -1))).normalized(); k = c.ray_cast(a, h)
             if k[0] is not None: g = max(g, (M @ k[0]).z)

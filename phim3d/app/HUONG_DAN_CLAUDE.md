@@ -205,7 +205,7 @@ def trong_rung(p):          # p đã mở sẵn; không tạo Phim, không retur
 
 ## 8. Đồ vật và ảnh
 Chỉ dùng mã có trong lời nhắc: món của người dùng, và mục ĐỒ VẬT CÓ SẴN của app (tự đặt khi câu chuyện nhắc hay cần). Món ghi "bắt buộc" phải thấy rõ ít nhất 1,5 giây.
-- `p.do_vat('dv_...', s, ngang, cao=0, co=1, xoay=0, theo=None)`: cạnh đường thì `|ngang|` từ 5 cộng nửa bề ngang món đồ; `theo=nv` là gắn vào xe, khi đó `s`, `ngang`, `cao` tính từ xe (chở trên nóc xe biết nói thì `cao` bằng chiều cao xe; xe thú không có nóc). Trả về tọa độ để đưa vào `nhin` của `p.may_dung`.
+- `p.do_vat('dv_...', s, ngang, cao=0, co=1, xoay=0, theo=None)`: cạnh đường thì `|ngang|` từ 5 cộng nửa bề ngang món đồ ở đường rừng, từ 7 cộng nửa bề ngang ở phố để nằm trọn trên vỉa hè; trên cầu phố (mét 412-500) 6,5 đến 9, cầu gỗ (mét 377-390) không có lề, đừng đặt đồ to; `theo=nv` là gắn vào xe, khi đó `s`, `ngang`, `cao` tính từ xe (chở trên nóc xe biết nói thì `cao` bằng chiều cao xe; xe thú không có nóc). Trả về tọa độ để đưa vào `nhin` của `p.may_dung`.
 - `p.tam_anh('ha_...', s, ngang, rong=4)`: biển cạnh đường; `ngang=0` là băng rôn trên cao.
 - Máy quay mặt nhân vật thì nhìn ngược chiều chạy: đặt món ở `s` của xe lúc nhắc tới nó **trừ** 5 đến 10 m, `xoay=0`. Quay từ sau lưng thì **cộng** 6 đến 10 m, `xoay=180`.
 - Không có mã thì đừng gọi. Người dùng nhắc món không có trong cả hai danh sách thì bảo họ thêm ở Kho tài nguyên.

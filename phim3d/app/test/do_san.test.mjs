@@ -65,4 +65,5 @@ test('cảnh gọi thẳng p.do_vat với mã có sẵn, không cần khai trư�
 
 test('đặt bên đường rừng: đứng trên đất, không đứng trên đỉnh cọc tiêu, không chạm rào', { skip: coBpy && existsSync(path.join(T, '..', '..', '.kho_dem')) ? false : 'chưa có bpy hoặc kho dựng sẵn' }, async () => {
   const r = await hoi(PY, [path.join(T, 'kiem_dat_do.py')], { hanGiay: 300 }); assert.equal(r.ma, 0, r.duoi.join('\n')); const k = JSON.parse(r.ra.trim().split('\n').at(-1)); assert.deepEqual(k.loi, []); assert.equal(k.so, 8);
+  for (const bc of ['rung', 'pho', 'mau_pho_bien', 'mau_dao_dua']) { const c = await hoi(PY, [path.join(T, 'kiem_mat_san.py'), bc], { hanGiay: 300 }); assert.equal(c.ma, 0, c.duoi.join('\n')); assert.deepEqual(JSON.parse(c.ra.trim().split('\n').at(-1)).loi, [], bc); }
 });
