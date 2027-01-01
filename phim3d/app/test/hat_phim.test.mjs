@@ -11,7 +11,7 @@ const { canhCoHat, coHat, docYeuCau, loiNhac } = await import('../kho.mjs'), { t
 const YC = { prompt: 'x', boi_canh: 'rung', chat_luong: 'nhap', dai: 15, nhan_vat: [], loi_thoai: [] };
 
 test('nhận ra lời kể có hát, không nhầm nhà hát, hạt, phát', () => {
-  for (const s of ['Bé Na hát một bài', 'cô ca sĩ bước ra', 'Hai xe HÁT vang', 'be na hat bai tet', 'cả nhóm song ca', 'Ngồi trong nhà hát, cô gái cất tiếng hát']) assert.ok(coHat(s), s);
+  for (const s of ['Bé Na hát một bài', 'cô ca sĩ bước ra', 'Hai xe HÁT vang', 'be na hat bai tet', 'cả nhóm song ca', 'Mẹ ru con ngủ dưới trăng', 'Ngồi trong nhà hát, cô gái cất tiếng hát']) assert.ok(coHat(s), s);
   for (const s of ['Xe chạy qua nhà hát lớn', 'hạt mưa rơi', 'Hổ không hát', 'phát hiện kho báu', 'mot hat dau', 'hắt xì', '', undefined]) assert.ok(!coHat(s), s);
   assert.ok(canhCoHat('def tao():\n    x = p.hat(na, 1, bai="a")')); assert.ok(!canhCoHat('# p.hat(na, 1)\nnv.noi(1, "la la")'));
 });

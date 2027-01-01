@@ -322,6 +322,7 @@ def gio_that(p, dau=0.):
     ra = []
     try:
         import tuong_tac
+        for t, ds, cau in getattr(p, '_gio_hat', []): ra.append(f"{', '.join(str(x.ten) for x in ds)} hát: " + ' | '.join(f'giây {a + dau:.1f} đến {b + dau:.1f} “{c}”' for a, b, c in cau) + (f'. Từ giây {t + dau:.1f} tới {cau[0][0] + dau:.1f} chỉ có nhạc dạo, miệng chưa hát' if cau[0][0] - t > 1 else ''))
         for ten, t, den, ds in getattr(p, '_gio_tt', []): ra.append(f"{tuong_tac.TUONG_TAC[ten][0]} ({', '.join(str(x.ten) for x in ds)}): giây {t + dau:.1f} đến {den + dau:.1f}")
         for n in p.nv:
             if not getattr(n, 'di_', None): continue

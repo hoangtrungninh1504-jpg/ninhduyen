@@ -348,7 +348,8 @@ def soan_bai(loi='nang_sang', hat=0, nhip=None, ten=None, phach=4, dao=2, giay=N
     if giay:      # cỡ bài tính bằng phách: dạo đầu, các câu, rồi hai phách hợp âm cuối
         nn = float(nhanh_nhat or NHANH_NHAT); rr = np.random.default_rng(0); moi = [_nhip_cau(w, rr, phach)[2]/2 for w in cau]; muon = float(nhip or 106); nhanh = lambda d: (d*phach+sum(moi)+2)*60/max(1., float(giay)-.35)
         while len(cau) > 1 and nhanh(1) > nn: moi.pop(); bo_cau.insert(0, ' '.join(cau.pop()))
-        dao = 2 if nhanh(2) <= muon*1.04 else 1; nhip = min(max(nn, nhanh(1)) if len(cau) == 1 else nn, max(min(muon, 84.), muon*.8, min(nhanh(dao), muon*1.2) if nhanh(dao) > muon else muon, nhanh(dao)))
+        dao = 2 if nhanh(2) <= muon*1.04 and 2*phach*60/muon <= .22*float(giay) else 1;      # dạo đầu không quá một phần năm bài
+        nhip = min(max(nn, nhanh(1)) if len(cau) == 1 else nn, max(min(muon, 84.), muon*.8, min(nhanh(dao), muon*1.2) if nhanh(dao) > muon else muon, nhanh(dao)))
     r = np.random.default_rng([sum(map(ord, ''.join(map(''.join, cau)))) % 65536, int(hat)]); nhip = float(nhip or r.integers(100, 117)); nhip = min(170., max(60., nhip)); vong = [(0, 5), (7, 0), (9, 5), (7, 0)] if r.random() < .5 else [(0, 9), (5, 7), (0, 5), (7, 0)]
     NOT, HA, b0, truoc = [], [], dao*phach, 4; cao = (-5, -3, 0, 2, 4, 7, 9, 12)
     net = {}; dang = DANG_CAU[int(r.integers(len(DANG_CAU)))]

@@ -54,5 +54,7 @@ def hat(phim, nv, t, tep=None, loi=None, bai=None, giong=None, den=None, kieu=No
         _dang_mieng(phim, x, t, nut, cau[-1][1]+.1)
         if getattr(x, 'la_nguoi', False): D.dang_hat(phim, x, t, cau[-1][1]+.2, nhip)
     if f: phim.tieng.append((max(0., t), f)); phim._hat.append((t, xong))
+    phim.__dict__.setdefault('_gio_hat', []).append((t, ds, cau))
+    if cau[0][0]-t > 1.5: canh_bao(f'bài hát dạo nhạc, tới giây {cau[0][0]:.1f} mới có giọng, hát tới giây {cau[-1][1]:.1f}: cú cận mặt người hát đặt trong khoảng đó, cú toàn cảnh hay khán giả thì đặt lúc dạo nhạc')
     for a, c, chu_ in cau: phan_canh.ghi_hat(ds[0], ' và '.join(str(x.ten) for x in ds) if len(ds) < 3 else f'{ds[0].ten} và các bạn', a, c, chu_[:1].upper()+chu_[1:], ds)
     return xong

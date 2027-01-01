@@ -54,6 +54,7 @@ if phan == 'chung':
     c = p.dien_vien('Hổ Lửa', s=98); p.tuong_tac('go_cua', 1, c); lanh(c)
     h = p.hat(nhom[0], 1, bai='Nắng lên rồi, ta cùng hát nhé')
     if not h > 2: loi.append('hát xong quá sớm')
+    if not (p._gio_hat and 1 < p._gio_hat[0][2][0][0] < 5): loi.append('không báo giờ bắt đầu có giọng hát')
     xe = p.them('lam_lam', s=100, toc_do=0); h = p.hat([*nhom, xe], 1, bai='Nắng lên rồi dậy thôi / Mình cùng hát vang lời'); p.nhay('nhay_vui', nhom, t=1, den=h, nhac=h)
     if not (h <= p.giay and h.cau and xe.loi.get(xe.mat.name) and all(len(n.nut_dt) for n in nhom) and h.nhip['bpm'] > 60): loi.append('cả nhóm hát mà có người không mở miệng, hoặc quá giờ')
     import contextlib, io      # cách gọi cũ vẫn phải chạy, chỉ cảnh báo
