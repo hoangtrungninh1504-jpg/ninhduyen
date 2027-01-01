@@ -180,6 +180,7 @@ class DienVien(NhanVat):
         for t0, v in s.lui: dung[:, :2] += muot((T-t0)/.8)[:, None]*v
         roi = np.linalg.norm(dung[:, :2]-goc_, axis=1) > .02      # bước tới ôm, bắt tay người khác: đo đất ở chỗ đang đứng thật
         if s.p._bc not in ('phong',) and (abs(SN[:, 1]).max() > 2.6 or roi.any()): pos[:, 2] = s._mat_dat(dung, SN, roi)
+        s._ra_le = (abs(SN[:, 1]) >= 2.6) | roi
         if s.chuyen_xe: LX.dat_cho(s, T, pos, h)      # sau khi đo đất, kẻo người ngồi trên xe bị kéo xuống đường
         for t0, v in s.lui: pos[:, :2] += muot((T-t0)/.8)[:, None]*v
         return pos, h, kieu
@@ -201,6 +202,23 @@ class DienVien(NhanVat):
             for v in getattr(s, 'viec_dt', None) or ():
                 if v['ten'] == 'chèo thuyền': ra = ra+np.maximum(c.bien+.03-ra, 0)*muot((T-v['t']+.15)/.4)*(1-muot((T-v['den']-.0)/.4))
         return ra
+
+    def _cao_chan(s, pos):
+        """Con nhiều chân xoè rộng đứng bắc qua bó vỉa, sườn cỏ: mỗi chân đạp lên đất ngay dưới nó. Trả về hàm(chỗ bàn chân (T,3)) -> đất ở đó cao hơn đất dưới thân bao nhiêu (T,)."""
+        from may_quay import can
+        X = s.X; n = len(pos); ra = s._ra_le[:n]; c = None
+        if s.p._bc != 'phong' and not s.chuyen_xe and ra.any() and (X.kieu == 'bon_chan' or getattr(X, 'chan_them', ()) or s.ghep and s.t.r.get('chan_phu')): c = can(s.p)
+        if c is None: return lambda P: np.zeros(n)
+        L = X.L*s.co; nho = {}; c.quanh(pos)
+        def dat_o(x, y, z):
+            k = (round(x*50), round(y*50))
+            if k not in nho: nho[k] = max(c.cao_dat(x+a, y+b, z+1.2) for a, b in ((0, 0), (.015, 0), (-.015, 0), (0, .015), (0, -.015)))
+            return nho[k]
+        def do(P):
+            g = pos[:, 2].copy()
+            for i in np.flatnonzero(ra): z = dat_o(P[i, 0], P[i, 1], pos[i, 2]); g[i] = z if abs(z-pos[i, 2]) < 1 else pos[i, 2]
+            return np.clip(em_tran(g, 2)-pos[:, 2], -.2*L, .5*L)
+        return do
 
     def _s(s, t):
         q = s._xep_di(); v = s.s0
@@ -303,11 +321,11 @@ class DienVien(NhanVat):
         if s.ghep: chan_phu.hop_dang(K, s.t.r)
         if s.ghep and s.t.r.get('chan_phu'): can = can*0      # sáu, tám chân thì không phải dồn người về chân trụ
         # bàn chân: bước đi và động tác cùng nằm trong một hệ, rồi giữ yên chỗ chạm đất
-        buoc_ = {k: tuple(x[dm:] for x in v) for k, v in dd.giai().items()}; dat = {}; s.kiem = bao = {}; bay = K['bay'][:, 0]*L
+        buoc_ = {k: tuple(x[dm:] for x in v) for k, v in dd.giai().items()}; dat = {}; s.kiem = bao = {}; bay = K['bay'][:, 0]*L; cao_chan = s._cao_chan(pos)
         for c in X.chi.values():
             if c.loai != 'chan': continue
             P, H, G, cham, cao = buoc_[c.ten]; t = c.ten[-1]; kc = 'chan_'+t if c.ten.startswith('chan') else 'truoc_'+t; kb = 'ban_'+t if c.ten.startswith('chan') else 'ban_truoc_'+t; o = K[kc]
-            lech = nhan(quanh(LEN, H), np.stack([c.ben*o[:, 0], -o[:, 1], 0*o[:, 0]], 1))*L; W = P+lech; z = np.maximum(o[:, 2]*L, 0)+cao; W, them = giu_chan(W, z, L, dt, np.maximum(truot, np.clip(w*4, 0, 1)*(cao > 0)), bao); z = z+them; cham2 = np.clip(1-z/(.03*L), 0, 1)*cham; W[:, 2] = pos[:, 2]+z
+            lech = nhan(quanh(LEN, H), np.stack([c.ben*o[:, 0], -o[:, 1], 0*o[:, 0]], 1))*L; W = P+lech; z = np.maximum(o[:, 2]*L, 0)+cao; W, them = giu_chan(W, z, L, dt, np.maximum(truot, np.clip(w*4, 0, 1)*(cao > 0)), bao); z = z+them; cham2 = np.clip(1-z/(.03*L), 0, 1)*cham; W[:, 2] = pos[:, 2]+z+cao_chan(W)
             K[kb] = K[kb]+np.stack([G, 0*G], 1); q = nhan(T_(Z), W-pos)/co; q[:, 2] += bay/co; dat[c.ten] = (q, H-h, cham2*np.clip(1-bay/(.03*L), 0, 1))
         s._thang_bang(K, dat, can*(1-np.clip(w, 0, 1)), bay); s._ap_san(K, dat, pos, bay)
         # giải, đặt tay vào mốc, đẩy tay khỏi thân
@@ -341,7 +359,7 @@ class DienVien(NhanVat):
             if sau < .006 or lan == 3: break
             for k, v in d.items():
                 if abs(v).max() > .003: day[k] = day.get(k, 0)+em(v*1.15, 2)
-        if s.ghep: chan_phu.buoc_theo(X, R, s.t.r, dat)
+        if s.ghep: chan_phu.buoc_theo(X, R, s.t.r, dat, lambda q: cao_chan(pos+nhan(Z, q)*co)/co)
         for ten in X.chuoi:
             if ten.startswith(('toc', 'phu')) and not any('@'+X.ten[i] in K for i in X.chuoi[ten]): lo_xo_chuoi(X, R, ten, pos, h, F_, 55, 7.5, 1.0, lech=.7 if ten.startswith('phu_voi') else None); s._giu_toc(R, ten)
             elif ten.startswith('tai'): lo_xo_chuoi(X, R, ten, pos, h, F_, 140, 13, 0., s._dang_tai(ten, K, T))
@@ -350,7 +368,7 @@ class DienVien(NhanVat):
                 if he_d < 1:      # bụng nhện nặng, chỉ nhún nhẹ
                     rieng_ = [(i, T_(R.G[:, X.cha[i]])@R.G[:, i]) for i in X.chuoi[ten]]
                     for i, q in rieng_: R.dat(i, R.G[:, X.cha[i]]@tron_xoay(np.broadcast_to(np.eye(3), q.shape), q, np.full(n, he_d)))
-        s._chan_them(R, buoc_, pos, h, Z, bay); s._theo(R); s._mat_xuong(R, T); s._do_kiem(R, dat, pos, Z, bao); return dict(R=R, pos=pos, h=h, K=K, T=T, dat=dat)
+        s._chan_them(R, buoc_, pos, h, Z, bay, cao_chan); s._theo(R); s._mat_xuong(R, T); s._do_kiem(R, dat, pos, Z, bao); return dict(R=R, pos=pos, h=h, K=K, T=T, dat=dat)
 
     def _giu_toc(s, R, ten):
         """Tóc dài bay, rủ theo đà nhưng không văng ra trước mặt, quấn cằm, và không chui vào lưng."""
@@ -463,11 +481,11 @@ class DienVien(NhanVat):
         while t < T[-1]: d = rg.uniform(.5, 1.2); g = (T >= t) & (T < t+d); x[g] = rg.choice((-1, 1))*rg.uniform(.12, .35); t += d+rg.uniform(1., 2.6)
         F['nhin_x'] = np.clip(F['nhin_x']+em(x, 1), -1, 1); return F
 
-    def _chan_them(s, R, buoc_, pos, h, Z, bay):
+    def _chan_them(s, R, buoc_, pos, h, Z, bay, cao_chan):
         """Chân thứ 5 tới 8 (nhện, bọ): bàn chân đứng yên chỗ nó chạm đất, gối giữ hướng gập lúc dựng. Chống hai chân sau đứng lên thì các chân này co theo thân."""
         X = s.X; kh = lambda u, v: np.stack([u, v, np.cross(u, v)], -1)
         for c in getattr(X, 'chan_them', ()):
-            P, H, G, cham, cao = buoc_[c.ten]; W = P.copy(); W[:, 2] = pos[:, 2]+cao; E = nhan(T_(Z), W-pos)/s.co; E[:, 2] += bay/s.co+X.D[c.ban][2]; Gg = R.G[:, c.goc]; R.dat(c.tren, Gg); a = R.P[:, c.tren]; g = muot(R.dung)[:, None]
+            P, H, G, cham, cao = buoc_[c.ten]; W = P.copy(); W[:, 2] = pos[:, 2]+cao+cao_chan(P); E = nhan(T_(Z), W-pos)/s.co; E[:, 2] += bay/s.co+X.D[c.ban][2]; Gg = R.G[:, c.goc]; R.dat(c.tren, Gg); a = R.P[:, c.tren]; g = muot(R.dung)[:, None]
             E = E*(1-g)+(R.P[:, c.goc]+nhan(Gg, np.broadcast_to(X.D[c.ban]-X.D[c.goc], E.shape)))*g; A0, B0, C0 = X.D[c.tren], X.D[c.duoi], X.D[c.ban]; d1, d2 = np.linalg.norm(B0-A0), np.linalg.norm(C0-B0); n0 = chuan(np.cross(C0-A0, B0-A0)); d = E-a; l = np.clip(np.linalg.norm(d, axis=1), abs(d1-d2)*1.05+1e-4, (d1+d2)*.998); u = chuan(d); n_ = nhan(Gg, np.broadcast_to(n0, d.shape)); n_ = chuan(n_-u*(n_*u).sum(1, keepdims=True)); v = np.cross(n_, u)
             x = (d1*d1-d2*d2+l*l)/(2*l); y = np.sqrt(np.maximum(d1*d1-x*x, 0)); goi = a+u*x[:, None]+v*y[:, None]; co = a+u*l[:, None]
             R.dat(c.tren, kh(chuan(goi-a), n_)@kh(chuan(B0-A0), n0).T); R.dat(c.duoi, kh(chuan(co-goi), n_)@kh(chuan(C0-B0), n0).T); R.dat(c.ban, quanh(LEN, H-h))

@@ -20,11 +20,11 @@ def hop_dang(K, r):
         K['khuyu_'+t] = np.asarray(K['khuyu_'+t])*.4
 
 
-def buoc_theo(X, R, r, dat):
+def buoc_theo(X, R, r, dat, cao_dat):
     """Đặt các chân phụ: cùng quãng dời với chân mẫu nên đứng yên khi chân mẫu đứng yên, kể cả lúc bò ngang và quay người."""
     for a, b, p, mau in r.get('chan_phu') or ():
         if mau not in dat or a not in X.ten: continue
-        c = X.chi[mau]; q, phi = dat[mau][0], dat[mau][1]; ia, ib = X.so(a), X.so(b); g = X.cha[ia]; G = R.G[:, g]; Z = quanh(LEN, np.asarray(phi, float)); san = A((X.D[c.ban][0], X.D[c.ban][1], 0.)); P0 = A(p, float); dich = q+nhan(Z, P0-san)
+        c = X.chi[mau]; q, phi = dat[mau][0], dat[mau][1]; ia, ib = X.so(a), X.so(b); g = X.cha[ia]; G = R.G[:, g]; Z = quanh(LEN, np.asarray(phi, float)); san = A((X.D[c.ban][0], X.D[c.ban][1], 0.)); P0 = A(p, float); goc_q = q-np.stack([0*phi, 0*phi, cao_dat(q)], 1); dich = goc_q+nhan(Z, P0-san); dich[:, 2] += cao_dat(dich)      # bỏ phần đất dưới chân mẫu, lấy đất dưới chính chân này
         D0, D1 = X.D[ia], X.D[ib]; d1, d2 = np.linalg.norm(D1-D0), np.linalg.norm(P0-D1); tren = nhan(G, np.broadcast_to(LEN, (R.T, 3))); goc = R.diem(g, D0); B, C, _, be = hai_doan(goc, dich, d1, d2, tren); be0 = chuan(D1-D0-(P0-D0)*((D1-D0)@(P0-D0))/((P0-D0)@(P0-D0)))
         if be0[2] < .2: be0 = A((0, 0, 1.))
         R.dat(ia, khung(B-goc, be)@khung(D1-D0, be0).T); R.dat(ib, khung(C-B, be)@khung(P0-D1, be0).T); R.P[:, ib] = B
