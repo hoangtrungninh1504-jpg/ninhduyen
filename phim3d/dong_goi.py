@@ -38,7 +38,7 @@ BAT_BUOC = [
     "app/mo_app.mjs", "app/cua_so.mjs", "app/tro_app.mjs", "app/ban_cu.mjs", "app/loi_tat.mjs", "app/powershell.mjs",
     "app/web/logo.ico", "app/chu_mo/thieu_node.txt", "app/chu_mo/dang_cai_node.txt",
     "app/chu_mo/node_cu.txt", "app/chu_mo/co_loi.txt", "app/chu_mo/giai_nen.txt", "app/chu_mo/nhan_phim.txt", "app/chu_mo/duong_dan_dai.txt",
-    "app/web3d/ve.html", "app/web3d/ve.js", "app/web3d/hieu_ung.js", "nguon/hieu_ung.py", "nguon/xuat_nhanh.py",
+    "app/web3d/ve.html", "app/web3d/ve.js", "app/web3d/hieu_ung.js", "nguon/hieu_ung.py", "nguon/thoi_tiet.py", "nguon/xuat_nhanh.py",
     "nguon/dien_vien.py", "nguon/xuong.py", "nguon/nv_ghep.py", "nguon/kho_nv.py", "nguon/nguoi.py", "nguon/con_vat.py", "nguon/may_moc.py", "nguon/dong_tac.py", "nguon/dong_tac_chay.py", "nguon/dong_tac_ngoai.py", "nguon/nhay_mua.py", "nguon/hat.py", "nguon/tuong_tac.py", "nguon/cam_xuc_than.py", "nguon/net_mat.py", "nguon/thu_vien_dt.py",
     "nguon/chung.py", "nguon/thu.py", "nguon/phim.py", "nguon/duong_rung.py",
     "nguon/thanh_pho.py", "nguon/xe_song.py", "nguon/kho_dem.py", "nguon/phong.py",

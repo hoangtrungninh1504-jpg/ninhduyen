@@ -116,7 +116,7 @@ DIỄN VIÊN CÓ TAY CHÂN, ghi mã vào "dien_vien", chỉ khi câu chuyện c�
 ${dienVienCo()}
 
 NƠI CHỐN: ${[...noiCo(v)].filter(([m]) => an(m) || v.boi_canh === m || v.boi_canh_them?.includes(m)).map(([m, t]) => `\n- '${m}': ${t}, ${tinhNoi(v, m)}`).join('')}${noi}
-Mỗi nơi chỉ có đúng buổi, mùa ghi ở trên và giữ nguyên suốt chương. Chọn "noi" theo buổi, mùa, thời tiết của câu chuyện: chuyện ban đêm thì mọi chương ban đêm phải ở nơi ban đêm. Máy chưa vẽ được mưa rơi, chỉ có tiếng mưa: chuyện có mưa thì chọn nơi ban đêm hoặc u ám nhất, để mưa qua tiếng, qua nét mặt, đừng viết việc hay lời thoại đòi nhìn thấy hạt mưa.
+Mỗi nơi chỉ có đúng buổi, mùa ghi ở trên và giữ nguyên suốt chương. Chọn "noi" theo buổi, mùa, thời tiết của câu chuyện: chuyện ban đêm thì mọi chương ban đêm phải ở nơi ban đêm. Máy vẽ được mưa rơi, tuyết rơi, trời u ám ở mọi nơi: chương nào có thì ghi rõ trong việc của cảnh đó ("trời đang mưa"), người dựng gọi p.thoi_tiet('mua'); cảnh liền nhau cùng cơn mưa thì cảnh nào cũng ghi.
 
 NHẠC: ${v.am_thanh?.tu_dong || [...nhac.values()].some((x) => x.tep) ? 'mỗi chương ghi mã bản nhạc hợp tâm trạng, hoặc "" khi nên im' : 'người dùng không bật tiếng tự động, nên để "" trừ khi câu chuyện xin nhạc'}. Hai chương liền nhau cùng mã thì nhạc chạy tiếp không đứt, nên giữ một bản qua vài chương, chỉ đổi khi tâm trạng đổi. Mã: ${[...nhac.values()].map((x) => `'${x.ma}' (${x.ten}${x.tep ? ', của người dùng' : ''}${x.chon ? ', người dùng tự tay chọn' : ''})`).join(', ')}.${chinh.length ? ` ${chinh.map((x) => `'${x.ma}'`).join(', ')} do người dùng tự tay chọn nên phải là nhạc chính, dùng cho mọi chương có nhạc; chỉ chen bản khác khi câu chuyện nói rõ.` : ''}${mon.length ? `
 
