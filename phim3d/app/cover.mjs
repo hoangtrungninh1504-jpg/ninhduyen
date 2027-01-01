@@ -15,7 +15,7 @@ import { giuThuc } from './giu_thuc.mjs';
 import { BoCongCu } from './cover_tai.mjs';
 import { DAI_NHAT, DAI_PHIM, DOC_DUOC, KHONG_CHU_LON, TIENG, VAO, chepBanDung, chiaDoan, chu, docBanDung, docCheDo, docPhanTich, doiTenGoi, giuEdit, boChuLap, giuSoCau, gopLoi, layJson, loiKe, nhacPhanTich, nhacTom, nhacViet, raKichBan, so3, tongMau, vaoKhung, vaoKichBan } from './cover_viet.mjs';
 import { beCuDai, chiaKhuc, chiaPhan, khucViet, lapDanYCover } from './cover_dai.mjs';
-import { dienDuoc, doanVai, dongTacPhan, ganGocMay, vaiLuc, vaiTungCu } from './cover_dien.mjs';
+import { dienDuoc, doanVai, dongTacPhan, ganCapGiua, ganGocMay, vaiLuc, vaiTungCu } from './cover_dien.mjs';
 import { chepTep } from './khong_dung.mjs';
 import { chepMotChuong, docDy, maChuong } from './phim_dai.mjs';
 import { chamDiem, choTrang, docCham, loiSua, loiSuaHinh } from './cover_diem.mjs';
@@ -286,7 +286,7 @@ export class Cover {
     const sl = this.doc(x, 'so_lieu.json'); if (!sl) throw new SaiYeuCau('Chờ mổ video xong đã.'); const { tu, den } = x.doan ?? this.doanDau(sl);
     const cu = sl.cu.filter((c) => Math.min(c.den, den) - Math.max(c.tu, tu) >= 1.9 / 24).map((c, i) => ({ ...c, goc: c.so, so: i + 1, tu: so3(Math.max(c.tu, tu) - tu), den: so3(Math.min(c.den, den) - tu) })); cu[0].tu = 0; cu.at(-1).den = so3(den - tu); for (let i = 1; i < cu.length; i++) cu[i].tu = cu[i - 1].den;
     const loi = (this.doc(x, 'loi.json')?.cau ?? []).map((l, i) => ({ ...l, i })).filter((l) => l.tu >= tu - .15 && l.tu < den - .2).map((l) => ({ ...l, tu: +Math.max(0, l.tu - tu).toFixed(2), den: +Math.min(den - tu, l.den - tu).toFixed(2) }));
-    const pt = new Map((this.doc(x, 'phan_tich.json')?.cu ?? []).map((c) => [c.goc, c])); for (const c of cu) { const p = pt.get(c.goc); if (p) { c.co = p.co; if (p.mat) c.mat = p.mat; if (p.than) c.than = p.than; if (p.phan) c.phan = p.phan; } } // cỡ mặt Claude đo trên ảnh, để đặt máy cho đúng
+    const pt = new Map((this.doc(x, 'phan_tich.json')?.cu ?? []).map((c) => [c.goc, c])); for (const c of cu) { const p = pt.get(c.goc); if (p) { c.co = p.co; if (p.mat) c.mat = p.mat; if (p.than) c.than = p.than; if (p.phan) c.phan = p.phan; if (p.vai?.length > 1) c.vai = p.vai; } } // cỡ mặt Claude đo trên ảnh, để đặt máy cho đúng
     return { tu, den, sl: { ...sl, cu, dai: so3(den - tu), nhip: sl.nhip && { ...sl.nhip, phach: undefined } }, loi };
   }
   /** Mọi chữ của mẫu để so chép lời: cả bản máy nghe được lẫn bản người dùng sửa, của cả video. */
@@ -429,7 +429,7 @@ export class Cover {
         if (th.aborted) throw DA_DUNG(); if (gop) nhac.push(`${dai ? 'Mỗi phần phim' : 'Phim'} chỉ dựng tối đa 3 nơi, mỗi nơi từ 2,5 giây, nên app đã gộp vài nơi quá ngắn.`);
         const coTep = (i) => !!tep[i] && existsSync(tep[i]); cau.forEach((l, i) => { if (!coTep(i)) delete l.dau_wav; });
         const dungNv = nv.filter((m) => bd.cu.some((c) => c.nv.includes(m)) || cau.some((l) => l.ai === m)), tenNv = Object.fromEntries(nv.map((m) => [m, tenCua(m)])), edit = giuEdit(new Set(ch.che_do)), coWav = cau.some((_, i) => coTep(i)), mauSac = edit ? tongMau(sl.mau) : null, dien = edit ? this.nguoiDien(x, ch) : [], doHuong = edit ? this.nguoiDien(x, ch, true) : [], cuMau = new Map(sl.cu.map((c) => [c.goc, c]));
-        const nguon = (c) => { const m = cuMau.get(c.goc); return m ? tu + m.tu + (c.lech ?? 0) : null; }, dongTac = (cu, d_, loi) => (ganGocMay({ cu, loi, nguon, nguoi: doHuong }), dien.length ? dongTacPhan({ cu, doan: d_, loi, nguon, nguoi: dien, ten: tenCua }) : { them: '', tep: new Map() }), tepDt = [];
+        const nguon = (c) => { const m = cuMau.get(c.goc); return m ? tu + m.tu + (c.lech ?? 0) : null; }, dongTac = (cu, d_, loi) => (ganCapGiua(cu, (c) => (cuMau.get(c.goc)?.vai ?? []).map((v) => ch.vai[v])), ganGocMay({ cu, loi, nguon, nguoi: doHuong }), dien.length ? dongTacPhan({ cu, doan: d_, loi, nguon, nguoi: dien, ten: tenCua }) : { them: '', tep: new Map() }), tepDt = [];
         const chung = { chuyen_canh: 'cat', chat_luong: ch.chat_luong, hieu_ung: ch.hieu_ung, dai: bd.dai, ti_le: ch.ti_le, kieu_quay: 'tu_dong', phu_de: ch.phu_de, duyet: true, model: ch.model, nhan_vat: dungNv.map((ten) => ({ ten })), loi_thoai: cau.map((l, i) => ({ ai: l.ai, loi: l.chu, ...(coTep(i) ? { wav: dai ? readFileSync(tep[i]) : readFileSync(tep[i]).toString('base64'), so_tep: parseInt(l.dau_wav.slice(0, 12), 16) } : {}) })), am_thanh: { giong: giongApp, tu_dong: true, ...(maNhac && !nhacDai ? { chon: [maNhac] } : {}) } }; let v, bdPhim = bd;
         if (dai) {
           const { danY } = lapDanYCover({ phan: chia.phan, dai: bd.dai, tenNv, sl: edit ? sl : null, nhac: maNhac ?? ((p) => { const co = new Set((AM_SAN.nhac ?? []).map((n) => n.ma)), q = (bd.nhac_phan ?? []).filter((n) => n.tu <= p.dau + p.dai / 2 && co.has(n.ma)).at(-1)?.ma; return q ?? (co.has('nhac_vui') ? 'nhac_vui' : null); }), mauSac, them: (p) => { const d = dongTac(p.cu, p.doan, p.loi); tepDt.push(d.tep); return d.them; } }), noi = [...new Set(danY.chuong.flatMap((c) => [c.noi, ...(c.noi_them ?? [])]))]; bdPhim = { ...bd, cu: chia.cu.map((c, i) => ({ ...c, so: i + 1 })), loi: cau.map((l) => ({ ...l, tu: luc(l), den: so3(luc(l) + l.den - l.tu) })) };
