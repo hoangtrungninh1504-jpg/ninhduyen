@@ -360,6 +360,11 @@ def dam_bao(s, loi):
     return loi
 
 
+def canh_cua(a, b, t, them=1.6):
+    """Người đang tới cửa, nhảy lên, hay vừa nhảy xuống chính chiếc xe kia: đứng sát xe là đúng, không phải đâm nhau."""
+    return any((r.san or t >= r.t0-them) and t <= r.t3+them for n, x in ((a, b), (b, a)) for r in getattr(n, 'chuyen_xe', ()) if r.xe is x)
+
+
 def cung_xe(a, b, t=None):
     """Hai nhân vật này là xe và người đang ngồi trên nó, hoặc hai người cùng xe."""
     x = lambda n: {r.xe for r in getattr(n, 'chuyen_xe', ()) if t is None or (r.san or t >= r.t0) and t <= r.t3}
