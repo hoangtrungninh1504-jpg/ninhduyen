@@ -100,6 +100,20 @@ def dau_that():
     p = phim.Phim('pho', giay=3); p.dien_vien('anh_tuan', s=100, ngang=1); p.quay('ngang_mat', p.nv[0], tu=0, co='toan'); c = xong(p)[0]; assert c._giu_dau(c.r) is c.r
 
 
+def dau_canh():
+    """Cú mở cảnh: người quay lưng, thú, người đang đi, người ngồi xe, hai người hai hướng đều không làm máy vụt ở 6 khung đầu."""
+    phim.TI_LE = 16/9; xau = []
+    def mot(ma, **a): return lambda p: [p.dien_vien(ma, s=222, ngang=.2, **a)]
+    def di(p): n = p.dien_vien('anh_tuan', s=222, ngang=.2, quay=120); n.di(0, s=226, ngang=.2); return [n]
+    def ngoi(p): x = p.them('lam_lam', s=222, lan=-1.9, toc_do=6); n = p.dien_vien('be_na', s=222, ngang=1); n.len_xe(0, x); return [n]
+    def hai(p): return [p.dien_vien('anh_tuan', s=222, ngang=0, quay=180), p.dien_vien('be_na', s=222, ngang=1.2, quay=30)]
+    for ten, dung_, kieu in (('quay lưng', mot('dau_bep_tam', quay=180), [k for k in mq.KIEU if k not in (*mq.DOI, 'qua_vai')]), ('thú', mot('Chó Đốm', quay=150), ('cau_xuong', 'day_vao', 'bay')), ('đang đi', di, ('cau_xuong', 'bam_ngang')), ('ngồi xe', ngoi, ('cau_xuong', 'ngang_mat')), ('hai người', hai, ('hai_nguoi', 'qua_vai', 'goc_nhin'))):
+        for k in kieu:
+            p = phim.Phim('pho', giay=3); n = dung_(p); p.quay(k, n[0], toi=n[1] if len(n) > 1 else None, tu=0, den=3, co='toan'); w = quay_nhanh(xong(p)[0])[:6]/24
+            if w.max() > 2: xau.append((ten, k, w.round(1).tolist()))
+    assert not xau, xau
+
+
 def bang_va_loi():
     """Gọi noi() bằng tên tham số; hai con cùng loại; cú đầu không từ giây 0."""
     p, (a, b) = dung('phong', 5, [('ho', 60, -1.8, 0), ('ho', 80, 1.8, 0)]); assert a.noi(t=1.2, loi='Chào cả nhà!') > 1.2; b.noi(3, loi='Chào')
@@ -112,7 +126,7 @@ def bang_va_loi():
 
 if __name__ == '__main__':
     hong = 0
-    for f in (song_song, tu_dong, sung_te, phong_dung_luc, khong_quat, moi_kieu, cat_mat, dau_that, bang_va_loi):
+    for f in (song_song, tu_dong, sung_te, phong_dung_luc, khong_quat, moi_kieu, cat_mat, dau_that, dau_canh, bang_va_loi):
         try: f(); print('ĐẠT', f.__name__, flush=True)
         except Exception as e:
             hong += 1; print('HỎNG', f.__name__, type(e).__name__, e, flush=True)
