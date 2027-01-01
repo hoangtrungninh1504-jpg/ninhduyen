@@ -53,3 +53,10 @@ test('ô tìm nhân vật tìm được theo nhóm và tính, không chỉ theo 
   const doc = (f) => readFileSync(path.join(T, '../web/js', f), 'utf8');
   assert.match(doc('tuy_chon.js'), /t\.dataset\.tim/); assert.match(doc('lam_phim.js'), /tim: `\$\{x\.tinh\} \$\{x\.kieu \|\| x\.ngan\}`, nhom: x\.ngan/); assert.match(doc('trang_thai.js'), /x\.ngan \?\? ''/);
 });
+
+test('lời nhắc: chỉ mở thư mục của chính phim này, chương thì mở cả phim mẹ; đồ vật thường không lấy mẫu có mặt', () => {
+  const nhac = (id) => loiNhac({ id, ...yc(['co_lan']) });
+  assert.match(nhac('abc123'), /chỉ mở thư mục của chính phim này \(du_an\/abc123\)/); assert.match(nhac('abc123'), /phim khác của người dùng: không đọc/);
+  const chuong = nhac('20270101070104cf1b6ec0002'); assert.match(chuong, /chính phim này \(du_an\/20270101070104cf1b6e\)/); assert.match(chuong, /du_an\/20270101070104cf1b6e\/chuong_0002\/canh\.py/);
+  const md = readFileSync(path.join(T, '../DIEN_VIEN.md'), 'utf8'); assert.match(md, /Mọi mẫu `dv_` ở dòng trên đều \*\*có mắt, tay, chân\*\*/); assert.match(md, /'tay_chan': False, 'co_mat': False/);
+});
