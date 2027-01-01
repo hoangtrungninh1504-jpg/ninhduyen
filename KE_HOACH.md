@@ -84,12 +84,15 @@ Cập nhật 01/01/2027. Trạng thái: **Xong** (đã ở nhánh chính, đạt
 | Nhạc phim thiếu nhi | claude/ntv-nhay-hat | Đã gộp ở máy ghép cho bản sau, chờ kiểm | Thêm nhac_phim.test.mjs vào lượt kiểm |
 | Tuyết ban ngày ra màu nâu xám | claude/ntv-phim-3-phut | Đã gộp ở máy ghép cho bản sau, chờ kiểm | Xem hình trước, sau |
 | Nhiều người xuống cùng một cửa xe đứng chồng nhau; đi xuyên xe khi đứng khác bên cửa (lỗi có từ 68d4e7d) | claude/ntv-may-moc | Đang làm, hạn 07:20 UTC; không kịp thì bản kế, ưu tiên 1 | len_xe.test, xem hình |
-| Tê Đá ngồi hoặc ngã thì lơ lửng trên đuôi (lỗi có từ 68d4e7d) | chưa giao | Bản kế, ưu tiên 1 | Đo thân cách sàn, xem hình |
+| Tê Đá ngồi hoặc ngã thì lơ lửng trên đuôi; app tự cho người đi vòng quanh xe; trẻ ngồi sau xe đạp | claude/ntv-may-moc | Bản kế, ưu tiên 1 | Đo thân cách sàn, xem hình |
 | Váy Bé Na ngồi xổm còn vạt tam giác; ống chân Bạn Mai chọc qua vải | claude/ntv-nguoi | Bản kế | Xem hình 4 góc |
 | Tuyết ban đêm: bông xám, bụi bánh xe sẫm hơn đường (hieu_ung.py) | claude/ntv-phim-3-phut | Bản kế | Xem hình trước, sau |
 | "4 thu mình": thú không cúi đầu, không nhắm mắt nên không ra dáng sợ | claude/ntv-may-moc | Bản kế | Chân vẫn chạm đất, xem hình |
 | Thú mặc váy: mở thêm các con đã soi đạt ngoài 7 con đầu | claude/ntv-may-moc | Bản kế | Soi đủ góc, đủ dáng |
-| Cõng: chân người được cõng đạp như đi bộ; hát cầm ô quét qua mặt; dựa tường còn cách tường | claude/ntv-cam-xuc | Đang so với bản 68d4e7d xem mới hay cũ | Xem hình trước, sau |
+| Cõng: chân người được cõng đạp như đi bộ (lỗi có từ 68d4e7d); hát cầm ô quét qua mặt; dựa tường còn cách tường | claude/ntv-cam-xuc | Bản kế | Xem hình trước, sau |
+| Cõng khi cả hai đội nón lá thì bé lơ lửng (lỗi mới của e328faa) | claude/ntv-cam-xuc | Đang sửa, CHẶN đẩy bản sau; 07:25 UTC chưa có thì gỡ riêng phần vành mũ khi tính va chạm | Xem hình, dang_nguoi.test |
+| Kho chừng 40 đồ vật 3D có sẵn (nguon/do_san.py) | claude/ntv-con-vat | Bản kế | Xem hình từng món, giấy phép |
+| Hướng người theo mẫu cover | claude/ntv-cover-hinh | Bản kế | Đo trên video người thật |
 
 ## C. Chờ người dùng quyết
 | Việc | Ghi chú |
