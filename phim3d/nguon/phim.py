@@ -733,16 +733,18 @@ class Phim(_AmThanh, mq.MayQuay, hieu_ung.CuaPhim, thoi_tiet.CuaPhim):
     def _may(s, ten, tieu_cu):
         o = may_quay((0, 0, 0), (0, 1, 0), tieu_cu, ten); s.may.append(o); return o
 
-    def may_theo(s, nv, lech=None, nhin=None, tieu_cu=32, tu=0., den=None, lech2=None, rung=.012):
+    def may_theo(s, nv, lech=None, nhin=None, tieu_cu=32, tu=0., den=None, lech2=None, rung=None):
         """Máy chạy cùng nhân vật. lech tính theo xe (-Y là phía trước); lech2 = lệch lúc kết thúc để máy trượt dần."""
         nguoi = getattr(nv, 'la_nguoi', False); c = nv._cao if nguoi else 0; lech = lech or ((1.1*c, -2.2*c, .75*c) if nguoi else (3.5, -7, 1.8)); nhin = nhin or ((0, 0, .62*c) if nguoi else (0, -.3, 1.9))      # người nhỏ hơn xe: máy đứng gần theo cỡ người
+        # Rung tay máy 1,2 cm vừa cho máy cách xe 7 m. Cận mặt người ở 1,5 m mà giữ nguyên thì cả khung giật mấy lần mỗi giây, nên gần bao nhiêu bớt bấy nhiêu; quay người thì gần như đứng yên.
+        bien = lambda L: rung if rung is not None else .012*min(1., L.length/7.)*(.25 if nguoi else 1.)
         o = s._may('May_theo', tieu_cu); s._tt_may[o.name] = dict(nv=nv, theo=True, tieu_cu=tieu_cu, tu=tu, den=den); viet = den; den = den or s.giay
         def dat(t, het=None):
             k = muot01((t-tu)/max((het or den)-tu, .01))
             L = Vector(lech).lerp(Vector(lech2 or lech), k); P, h, _, _ = nv._vi_tri(t)
             if getattr(nv, 'viec_lai', ()): h = mq.huong_gia(nv, t, tu, den)
             R = lambda v: Vector((v.x*math.cos(h)-v.y*math.sin(h), v.x*math.sin(h)+v.y*math.cos(h), v.z))
-            P = P+Vector((0, 0, nv._bay(t))); o.location = P+R(L)+Vector((math.sin(t*23), math.sin(t*19+1), math.sin(t*27+2)))*rung
+            P = P+Vector((0, 0, nv._bay(t))); o.location = P+R(L)+Vector((math.sin(t*23), math.sin(t*19+1), math.sin(t*27+2)))*bien(L)
             nhin_vao(o, P+R(Vector(nhin)))
         return s._dat_may(o, tu, viet, dat, nv, bool(lech2))
 
@@ -882,6 +884,8 @@ class Phim(_AmThanh, mq.MayQuay, hieu_ung.CuaPhim, thoi_tiet.CuaPhim):
         if s.ct or s._tk: s.ghi_ke = s._lap_ke()
         for n in s.nv: n._chay(s.giay+s._dau_duoi/KHUNG_GIAY)
         s.kho_tn.don_cho(); s._sau_khi_chay()
+        for n in s.nv:
+            if getattr(n, 'ke', None): n._soi_chung()
         for x in getattr(s, '_do_roi', ()): import do_roi; do_roi.tung(s, *x)
         if s._khung_vua: s._ngam_khung()
         sc = bpy.context.scene; sc.frame_start, sc.frame_end = 1, s.so_khung

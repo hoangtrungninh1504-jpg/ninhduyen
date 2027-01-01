@@ -41,7 +41,7 @@ jobs:
       - name: Bài thử của mục Cover video
         run: |
           $env:PATH = "$PWD\bo_chay\python;$PWD\bo_chay\ffmpeg;$env:SystemRoot\System32;$env:SystemRoot"
-          .\bo_chay\node\node.exe --import ./app/test/ci/vo_mjs.mjs --test --test-reporter=spec app/test/cover.test.mjs app/test/cover_hinh.test.mjs app/test/cover_tieng.test.mjs app/test/cover_dong_tac.test.mjs
+          .\bo_chay\node\node.exe --import ./app/test/ci/vo_mjs.mjs --test --test-reporter=spec --test-reporter-destination=stdout --test-reporter=./app/test/ci/bo_qua.mjs --test-reporter-destination=stdout app/test/cover.test.mjs app/test/cover_hinh.test.mjs app/test/cover_tieng.test.mjs app/test/cover_dong_tac.test.mjs
           exit $LASTEXITCODE
       # Tải khoảng 855 MB nên chỉ chạy khi bấm tay.
       - name: Tải và chạy thật bộ công cụ Cover
@@ -75,17 +75,19 @@ jobs:
           $env:PATH = "$env:SystemRoot\System32;$env:SystemRoot"
           if (Get-Command node, python, ffmpeg -ErrorAction SilentlyContinue) { throw 'PATH vẫn còn node, python hoặc ffmpeg của máy' }
           $env:PATH = "$PWD\bo_chay\python;$PWD\bo_chay\ffmpeg;$env:PATH"   # bài thử gọi python và ffmpeg theo tên
+          $env:NTV_PYTHON = "$PWD\bo_chay\python\python.exe"; $env:NTV_PYTHON_BPY = $env:NTV_PYTHON; $env:NTV_PYTHON_THAT = $env:NTV_PYTHON; $env:NTV_PY_THAT = $env:NTV_PYTHON   # thiếu thì các bài dựng hình tự bỏ qua
           # ve_nhanh có bài canh giờ dưới 1 giây: chạy một mình để máy bận không làm trượt oan
-          .\bo_chay\node\node.exe --import ./app/test/ci/vo_mjs.mjs --test --test-reporter=spec app/test/ve_nhanh.test.mjs
+          .\bo_chay\node\node.exe --import ./app/test/ci/vo_mjs.mjs --test --test-reporter=spec --test-reporter-destination=stdout --test-reporter=./app/test/ci/bo_qua.mjs --test-reporter-destination=stdout app/test/ve_nhanh.test.mjs
           $m = $LASTEXITCODE
-          .\bo_chay\node\node.exe --import ./app/test/ci/vo_mjs.mjs --test --test-reporter=spec app/test/app.test.mjs app/test/tu_tao.test.mjs app/test/am_thanh.test.mjs app/test/nhac_phim.test.mjs app/test/tach_giong.test.mjs app/test/kho_tai_nguyen.test.mjs app/test/do_san.test.mjs app/test/hau_ky.test.mjs app/test/may_quay.test.mjs app/test/bo_nho.test.mjs app/test/giao_dien.test.mjs app/test/xem_nay.test.mjs app/test/sua_phim.test.mjs app/test/ke_cau_tha.test.mjs app/test/thu_vien.test.mjs app/test/phim_dai.test.mjs app/test/kho_tinh.test.mjs app/test/phim_rat_dai.test.mjs app/test/mo_app.test.mjs app/test/on_dinh.test.mjs app/test/mo_tat.test.mjs app/test/dang_mo.test.mjs app/test/tu_song.test.mjs app/test/cho_noi.test.mjs app/test/dien_vien_kho.test.mjs app/test/micro.test.mjs app/test/may_moc.test.mjs app/test/card.test.mjs app/test/may_yeu.test.mjs app/test/khong_dung.test.mjs app/test/khoa_nang.test.mjs app/test/bu_sang.test.mjs app/test/python_linux.test.mjs app/test/phim_do.test.mjs app/test/du_nguoi.test.mjs app/test/chon_kho.test.mjs
+          .\bo_chay\node\node.exe --import ./app/test/ci/vo_mjs.mjs --test --test-reporter=spec --test-reporter-destination=stdout --test-reporter=./app/test/ci/bo_qua.mjs --test-reporter-destination=stdout app/test/app.test.mjs app/test/tu_tao.test.mjs app/test/am_thanh.test.mjs app/test/nhac_phim.test.mjs app/test/tach_giong.test.mjs app/test/kho_tai_nguyen.test.mjs app/test/hau_ky.test.mjs app/test/may_quay.test.mjs app/test/ke_cau_tha.test.mjs app/test/thu_vien.test.mjs app/test/phim_dai.test.mjs app/test/kho_tinh.test.mjs app/test/mo_app.test.mjs app/test/on_dinh.test.mjs app/test/mo_tat.test.mjs app/test/tu_song.test.mjs app/test/dien_vien_kho.test.mjs app/test/micro.test.mjs app/test/may_moc.test.mjs app/test/khong_dung.test.mjs app/test/khoa_nang.test.mjs app/test/bu_sang.test.mjs app/test/python_linux.test.mjs
           if ($LASTEXITCODE -ne 0) { $m = $LASTEXITCODE }
           exit $m
       - name: Bài thử của mục Cover video
         if: ${{ !cancelled() }}
         run: |
           $env:PATH = "$PWD\bo_chay\python;$PWD\bo_chay\ffmpeg;$env:SystemRoot\System32;$env:SystemRoot"
-          .\bo_chay\node\node.exe --import ./app/test/ci/vo_mjs.mjs --test --test-reporter=spec app/test/cover.test.mjs app/test/cover_hinh.test.mjs app/test/cover_tieng.test.mjs app/test/cover_dong_tac.test.mjs app/test/cover_giao_dien.test.mjs
+          $env:NTV_PYTHON = "$PWD\bo_chay\python\python.exe"; $env:NTV_PYTHON_BPY = $env:NTV_PYTHON; $env:NTV_PYTHON_THAT = $env:NTV_PYTHON; $env:NTV_PY_THAT = $env:NTV_PYTHON
+          .\bo_chay\node\node.exe --import ./app/test/ci/vo_mjs.mjs --test --test-reporter=spec --test-reporter-destination=stdout --test-reporter=./app/test/ci/bo_qua.mjs --test-reporter-destination=stdout app/test/cover.test.mjs app/test/cover_hinh.test.mjs app/test/cover_tieng.test.mjs app/test/cover_dong_tac.test.mjs
           exit $LASTEXITCODE
       - name: Nạp bpy
         if: ${{ !cancelled() }}
@@ -190,8 +192,9 @@ jobs:
           - { ten: dang_nguoi, bai: 'app/test/dang_nguoi.test.mjs' }
           - { ten: vay_thu, bai: 'app/test/vay_thu.test.mjs' }
           - { ten: thu, bai: 'app/test/con_vat.test.mjs app/test/doi_thuong.test.mjs app/test/cam_xuc.test.mjs app/test/xe_tre_em.test.mjs app/test/vong_xe.test.mjs' }
-          - { ten: xe, bai: 'app/test/len_xe.test.mjs app/test/xe_re.test.mjs app/test/mau_xe.test.mjs app/test/dat_co.test.mjs' }
+          - { ten: xe, song: 2, bai: 'app/test/len_xe.test.mjs app/test/xe_re.test.mjs app/test/mau_xe.test.mjs app/test/dat_co.test.mjs' }
           - { ten: hinh, bai: 'app/test/bien.test.mjs app/test/chuyen_canh.test.mjs app/test/hieu_ung.test.mjs app/test/kho_dong_tac.test.mjs' }
+          - { ten: trinh_duyet, song: 2, bai: 'app/test/bo_nho.test.mjs app/test/chon_kho.test.mjs app/test/dang_mo.test.mjs app/test/du_nguoi.test.mjs app/test/may_yeu.test.mjs app/test/phim_do.test.mjs app/test/phim_rat_dai.test.mjs app/test/sua_phim.test.mjs app/test/xem_nay.test.mjs app/test/card.test.mjs app/test/cho_noi.test.mjs app/test/giao_dien.test.mjs app/test/cover_giao_dien.test.mjs app/test/do_san.test.mjs' }
           - { ten: may_quay, bai: 'app/test/co_canh.test.mjs app/test/cover_may.test.mjs app/test/dong_tac.test.mjs app/test/dong_tac_thu_vien.test.mjs app/test/nhay_hat.test.mjs' }
     defaults:
       run:
@@ -204,11 +207,18 @@ jobs:
         with: { python-version: '3.13' }
       - name: Gộp bộ chạy kèm (Node, Python, bpy, ffmpeg)
         run: python gop_bo_chay.py bo_chay "$env:RUNNER_TEMP\tam"
-      - name: Bài nặng, nhóm ${{ matrix.nhom.ten }}
+      - name: Cài bộ lái trình duyệt (dùng Edge có sẵn của máy)
+        if: ${{ matrix.nhom.ten == 'trinh_duyet' }}
         run: |
+          npm install --ignore-scripts --prefix "$env:RUNNER_TEMP\pw" playwright-core@1.63.0
+          "NODE_PATH=$env:RUNNER_TEMP\pw\node_modules;$PWD\app\test\ci\nut" >> $env:GITHUB_ENV
+      - name: Bài nặng, nhóm ${{ matrix.nhom.ten }}
+        env: { NTV_NHOM: "${{ matrix.nhom.ten }}" }
+        run: |
+          New-Item -ItemType Directory -Force .kho_dem | Out-Null   # có thư mục này thì bài chuyển cảnh mới chạy
           $env:PATH = "$PWD\bo_chay\python;$PWD\bo_chay\ffmpeg;$env:SystemRoot\System32;$env:SystemRoot"
           $env:NTV_PYTHON = "$PWD\bo_chay\python\python.exe"; $env:NTV_PYTHON_BPY = $env:NTV_PYTHON; $env:NTV_PYTHON_THAT = $env:NTV_PYTHON; $env:NTV_PY_THAT = $env:NTV_PYTHON   # thiếu thì các bài dựng hình tự bỏ qua
-          .\bo_chay\node\node.exe --import ./app/test/ci/vo_mjs.mjs --test --test-reporter=spec ${{ matrix.nhom.bai }}
+          .\bo_chay\node\node.exe --import ./app/test/ci/vo_mjs.mjs --test --test-concurrency=${{ matrix.nhom.song || 3 }} --test-reporter=spec --test-reporter-destination=stdout --test-reporter=./app/test/ci/bo_qua.mjs --test-reporter-destination=stdout ${{ matrix.nhom.bai }}
           exit $LASTEXITCODE
 
   # Mở, tắt, nâng cấp app trên Windows. LongPathsEnabled=0 như Windows 11 mặc định.
@@ -265,8 +275,6 @@ jobs:
         with: { node-version: '22' }
       - uses: actions/setup-python@v5
         with: { python-version: '3.13' }
-      - name: Bài thử của app
-        run: node --test --test-reporter=spec app/test/app.test.mjs app/test/mo_app.test.mjs app/test/on_dinh.test.mjs app/test/mo_tat.test.mjs
       - name: Cài thư viện dựng hình
         if: ${{ !cancelled() }}
         run: |
@@ -274,17 +282,19 @@ jobs:
           sudo apt-get install -y -q --no-install-recommends ffmpeg libgl1 libegl1 libsm6 libxi6 libxxf86vm1 libxfixes3 libxrender1 libxkbcommon0
           python -m venv "$RUNNER_TEMP/v"
           "$RUNNER_TEMP/v/bin/pip" install -q bpy==5.3.1 numpy scipy scikit-image pillow
-          echo "NTV_PYTHON=$RUNNER_TEMP/v/bin/python" >> "$GITHUB_ENV"
+          for b in NTV_PYTHON NTV_PYTHON_BPY NTV_PYTHON_THAT NTV_PY_THAT; do echo "$b=$RUNNER_TEMP/v/bin/python" >> "$GITHUB_ENV"; done
+      - name: Bài thử của app
+        run: node --test --test-reporter=spec --test-reporter-destination=stdout --test-reporter=./app/test/ci/bo_qua.mjs --test-reporter-destination=stdout app/test/app.test.mjs app/test/mo_app.test.mjs app/test/on_dinh.test.mjs app/test/mo_tat.test.mjs
       - name: Bài thử của máy vẽ nhanh
         run: |   # ve_nhanh có bài canh giờ dưới 1 giây: chạy một mình để máy bận không làm trượt oan
           m=0
-          node --test --test-reporter=spec app/test/ve_nhanh.test.mjs || m=1
-          node --test --test-reporter=spec app/test/tu_tao.test.mjs app/test/am_thanh.test.mjs app/test/nhac_phim.test.mjs app/test/tach_giong.test.mjs app/test/kho_tai_nguyen.test.mjs app/test/kho_dong_tac.test.mjs app/test/hau_ky.test.mjs app/test/may_quay.test.mjs app/test/hieu_ung.test.mjs app/test/chuyen_canh.test.mjs app/test/ke_cau_tha.test.mjs app/test/thu_vien.test.mjs app/test/phim_dai.test.mjs app/test/kho_tinh.test.mjs app/test/tu_song.test.mjs || m=1
+          node --test --test-reporter=spec --test-reporter-destination=stdout --test-reporter=./app/test/ci/bo_qua.mjs --test-reporter-destination=stdout app/test/ve_nhanh.test.mjs || m=1
+          node --test --test-reporter=spec --test-reporter-destination=stdout --test-reporter=./app/test/ci/bo_qua.mjs --test-reporter-destination=stdout app/test/tu_tao.test.mjs app/test/am_thanh.test.mjs app/test/nhac_phim.test.mjs app/test/tach_giong.test.mjs app/test/kho_tai_nguyen.test.mjs app/test/hau_ky.test.mjs app/test/may_quay.test.mjs app/test/ke_cau_tha.test.mjs app/test/thu_vien.test.mjs app/test/phim_dai.test.mjs app/test/kho_tinh.test.mjs app/test/tu_song.test.mjs || m=1
           exit $m
       - name: Bài thử của nhân vật, động tác
-        run: node --test --test-reporter=spec app/test/dien_vien_kho.test.mjs app/test/micro.test.mjs app/test/may_moc.test.mjs app/test/bien.test.mjs app/test/khong_dung.test.mjs app/test/khoa_nang.test.mjs app/test/bu_sang.test.mjs app/test/python_linux.test.mjs
+        run: node --test --test-reporter=spec --test-reporter-destination=stdout --test-reporter=./app/test/ci/bo_qua.mjs --test-reporter-destination=stdout app/test/dien_vien_kho.test.mjs app/test/micro.test.mjs app/test/may_moc.test.mjs app/test/khong_dung.test.mjs app/test/khoa_nang.test.mjs app/test/bu_sang.test.mjs app/test/python_linux.test.mjs
       - name: Bài thử của mục Cover video
-        run: node --test --test-reporter=spec app/test/cover.test.mjs app/test/cover_hinh.test.mjs app/test/cover_tieng.test.mjs app/test/cover_dong_tac.test.mjs
+        run: node --test --test-reporter=spec --test-reporter-destination=stdout --test-reporter=./app/test/ci/bo_qua.mjs --test-reporter-destination=stdout app/test/cover.test.mjs app/test/cover_hinh.test.mjs app/test/cover_tieng.test.mjs app/test/cover_dong_tac.test.mjs
       - name: Nạp bpy
         run: node app/test/ci/thu_may.mjs bpy
       - name: Dựng khung hình 320x180
@@ -320,6 +330,7 @@ jobs:
           - { ten: thu, bai: 'app/test/con_vat.test.mjs app/test/doi_thuong.test.mjs app/test/cam_xuc.test.mjs app/test/xe_tre_em.test.mjs app/test/vong_xe.test.mjs' }
           - { ten: xe, bai: 'app/test/len_xe.test.mjs app/test/xe_re.test.mjs app/test/mau_xe.test.mjs app/test/dat_co.test.mjs' }
           - { ten: trinh_duyet, bai: 'app/test/bo_nho.test.mjs app/test/chon_kho.test.mjs app/test/dang_mo.test.mjs app/test/du_nguoi.test.mjs app/test/may_yeu.test.mjs app/test/phim_do.test.mjs app/test/phim_rat_dai.test.mjs app/test/sua_phim.test.mjs app/test/xem_nay.test.mjs app/test/card.test.mjs app/test/cho_noi.test.mjs app/test/giao_dien.test.mjs app/test/cover_giao_dien.test.mjs app/test/do_san.test.mjs' }
+          - { ten: hinh, bai: 'app/test/bien.test.mjs app/test/chuyen_canh.test.mjs app/test/hieu_ung.test.mjs app/test/kho_dong_tac.test.mjs' }
           - { ten: may_quay, bai: 'app/test/co_canh.test.mjs app/test/cover_may.test.mjs app/test/dong_tac.test.mjs app/test/dong_tac_thu_vien.test.mjs app/test/nhay_hat.test.mjs' }
     defaults:
       run:
@@ -337,7 +348,7 @@ jobs:
           sudo apt-get install -y -q --no-install-recommends ffmpeg libgl1 libegl1 libsm6 libxi6 libxxf86vm1 libxfixes3 libxrender1 libxkbcommon0
           python -m venv "$RUNNER_TEMP/v"
           "$RUNNER_TEMP/v/bin/pip" install -q bpy==5.3.1 numpy scipy scikit-image pillow
-          echo "NTV_PYTHON=$RUNNER_TEMP/v/bin/python" >> "$GITHUB_ENV"
+          for b in NTV_PYTHON NTV_PYTHON_BPY NTV_PYTHON_THAT NTV_PY_THAT; do echo "$b=$RUNNER_TEMP/v/bin/python" >> "$GITHUB_ENV"; done
       - name: Cài trình duyệt cho bài thử màn hình
         if: ${{ matrix.nhom.ten == 'trinh_duyet' }}
         run: |
@@ -345,7 +356,8 @@ jobs:
           "$RUNNER_TEMP/pw/node_modules/.bin/playwright" install --with-deps chromium
           echo "NODE_PATH=$RUNNER_TEMP/pw/node_modules" >> "$GITHUB_ENV"
       - name: Bài nặng, nhóm ${{ matrix.nhom.ten }}
-        run: node --test --test-reporter=spec ${{ matrix.nhom.bai }}
+        env: { NTV_NHOM: "${{ matrix.nhom.ten }}" }
+        run: mkdir -p .kho_dem && node --test --test-reporter=spec --test-reporter-destination=stdout --test-reporter=./app/test/ci/bo_qua.mjs --test-reporter-destination=stdout ${{ matrix.nhom.bai }}
 
   # Đóng gói bản đầy đủ cho Windows để tải ở mục Artifacts của lượt chạy; chỉ khi cả hai máy thử đều đạt.
   dong_goi:
