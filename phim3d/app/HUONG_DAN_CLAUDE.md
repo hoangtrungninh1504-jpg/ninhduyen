@@ -61,6 +61,8 @@ Nút riêng: `may_xuc` `gau` 0 gập, 1 vươn lên · `may_bay` `bay` 0 lăn b�
 - Như thú: `mau_gau_nau` `mau_tho` `mau_meo` `mau_cun` `mau_gau_truc` `mau_cao` `mau_heo` `mau_bo` `mau_ech` `mau_rong` `mau_su_tu` `mau_vit` `mau_huou` `mau_ky_lan` `mau_gau_meo` `mau_cuu`
 - Xe: `mau_buyt_bien` `mau_ong_buyt` (cỡ `bac_buyt`), `mau_bo_rua` (`dom_dom`), `mau_xe_kem` `mau_lam_miet_vuon` (`lam_lam`), `mau_cuu_ho_tuyet` `mau_tuan_loc` (`cuu_hoa`), `mau_ben_bo_tot` (`ben_ut`), `mau_cong_chua_may` `mau_xe_dua` (`gio`)
 
+**Màu xe**: người dùng tả màu xe nào thì sơn đúng màu đó: `p.them('bac_buyt', s=40, mau='#2f6fd6')`, dùng được cho mọi xe biết nói, xe mẫu và xe bánh lớn của thú. Mã dùng chung để đoạn nào, chương nào cũng ra một màu: đỏ `#d8262c`, cam `#f08a24`, vàng `#f2c21a`, xanh lá `#2e9e4f`, xanh dương `#2f6fd6`, xanh ngọc `#1fb5b0`, tím `#7a3fb5`, hồng `#e0559a`, nâu `#7a4a28`, trắng `#f5f5f5`, xám `#8a9099`, đen `#22242a`. "Xanh" mà không nói rõ là xanh dương. Không tả màu xe thì bỏ trống.
+
 **Món riêng của người dùng** `nv_...`, `bc_...`: chỉ dùng mã có trong lời nhắc.
 
 **Thú cưỡi xe**: `doi = p.them(('soi', 'cuu_hoa'), s=20)`. Mặc định là mặt thú, thêm `_xe=True` là mặt xe, kể cả trong `p.quay`. Đẹp nhất trên `cuu_hoa`, `dom_dom`. Tránh `ben_ut`, cabin che mặt.
