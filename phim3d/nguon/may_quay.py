@@ -2,6 +2,7 @@
 
     p.quay('day_vao', ho, tu=0, den=3)                    # tiến vào mặt hổ
     p.quay('qua_vai', ho, toi=te, tu=3)                   # qua vai hổ nhìn mặt tê; bỏ den: quay tới cú sau
+    p.quay('ngang_mat', ho, co='can', mat=.5, may=(-.2, 0, 1.15))      # cover: mặt cao nửa hình, máy lia trái 0,2 bề ngang hình, phóng 1,15 lần
     p.rung_may(4.2, manh=1)                               # rung mạnh rồi tắt dần quanh giây 4,2
     p.dao_dien()                                          # hoặc để app tự dựng cả chuỗi cú theo lời thoại, hành động
 
@@ -258,9 +259,9 @@ TAY = ((.23, .55), (.57, .42), (1.1, .25), (1.9, .10)); XOC = ((3.1, .35), (5.3,
 
 # ───────────────────────── một cú máy ─────────────────────────
 class Cu:
-    def __init__(s, p, kieu, nv, tu, den, toi, co, ben, manh, tieu_cu, rung, cao, goc, nghieng, xe, phong=None):
+    def __init__(s, p, kieu, nv, tu, den, toi, co, ben, manh, tieu_cu, rung, cao, goc, nghieng, xe, phong=None, khop=None):
         s.p, s.kieu, s.nv, s.tu, s.den, s.toi, s.manh, s.tieu_cu, s.rung, s.cao, s.goc, s.nghieng, s.xe = p, kieu, nv, tu, den, toi, manh, tieu_cu, rung, cao, goc, nghieng, xe
-        s.co, s.ben, s.xong, s.loi, s.tu_dong, s.phong, s.truot, s.ca = co, ben, False, [], False, phong, 0., None; s.hat = zlib.crc32(f'{kieu}{tu:.2f}{nv.ten}'.encode()); s.o = p._may('May_'+kieu, 35); s.o['kieu'] = TEN_VIET[kieu]
+        s.khop = khop; s.co, s.ben, s.xong, s.loi, s.tu_dong, s.phong, s.truot, s.ca = co, ben, False, [], False, phong, 0., None; s.hat = zlib.crc32(f'{kieu}{tu:.2f}{nv.ten}'.encode()); s.o = p._may('May_'+kieu, 35); s.o['kieu'] = TEN_VIET[kieu]
         # khi phim ngắn hơn chỗ đặt thì cú không lên hình, vẫn giữ để thứ tự không đổi
 
     # ── bộ khung thời gian
@@ -324,6 +325,9 @@ class Cu:
             x = goc_ro(s.nv) if c1 in GAN or c0 in GAN else 90
             if c1 in GAN: g1 = min(max(g1, -x), x); y = x+(c0 not in GAN)*12; g0 = min(max(g0, -y), y)
             elif c0 in GAN: g0 = min(max(g0, -x), x)
+        if s.khop:      # đường máy lấy từ số đo: kiểu quay chỉ còn cho góc nhìn, không tự đi
+            g0 = g1 = (g0+g1)/2; c0 = c1; to1 = 1.
+            if e0 is not None: e0 = e1 = (e0+e1)/2
         tc = max((s.tieu_cu or tc)*m['tc'], 17 if ti_le() >= 1 else 14); goc = (g0+(g1-g0)*k)*m['goc_ti']+m['goc']; ben = s.ben*m['ben']; phi = goc*ben
         if e0 is None: nang = np.zeros(n)
         else: nang = e0+(e1-e0)*k+m['nang']+(s.cao or 0)
@@ -335,6 +339,7 @@ class Cu:
         if e0 is None:      # máy đặt ở độ cao cố định sát đất
             z = th['z']*max(.6, s._than(s.nv).cao/4); nang = np.degrees(np.arcsin(np.clip((z-A[:, 2])/np.maximum(d, 1), -.6, .6))); h = huong(phi, nang+m['nang']*.5)
         T = s._than(s.nv); hai = s.toi and s.kieu in DOI
+        if s.khop: d = d/m['d']*(s._do_co(A, h, d/m['d'], lens) if not hai else 1.)
         if not hai:
             tt = T.ra(A, h)+.9+.04*T.dai; dd = _mem(np.maximum(d, tt), 3); lens = lens*np.maximum(1, dd/d); d = dd
         if s.kieu == 'chong_mat':      # tiến vào mà cỡ mặt giữ nguyên: nền phía sau giãn ra
@@ -348,6 +353,20 @@ class Cu:
         if s.kieu == 'doi_net': r['doi'] = muot((s.u-.5)*s.dai_giay/.55+.5); r['mo'] = 0*mo+2.
         if hai and s.kieu in ('hai_nguoi', 'tren_cao'): r['mo'] = 0*mo+8.
         return r
+
+    def _do_co(s, A, h, d, lens):
+        """Máy ở A+h*d, ngắm thẳng vào A: phải lùi xa gấp mấy lần để đầu (mat) hoặc cả thân (than) cao đúng phần hình đã đo ở mẫu."""
+        ten = 'mat' if s.khop['mat'] else 'than' if s.khop['than'] else None
+        if not ten: return 1.
+        C = A+h*d[:, None]; X = getattr(s._than(s.nv), ten)[None]-C[:, None]; U = truc(-h)[1]; z = np.maximum(-np.einsum('nmk,nk->nm', X, h), .05); y = np.einsum('nmk,nk->nm', X, U)/z; return (y.max(1)-y.min(1))/2/tan_khung(lens)[1]/s.khop[ten]
+
+    def _di_theo_mau(s, r):
+        """Cho cả khung hình lia, ngẩng, phóng, xoay đúng như máy của video mẫu, tính từ giữa cú; mắt nhân vật vẫn phải ở trong hình."""
+        k = s.khop; n = max(1, s.k1-1-s.k0); u = np.clip((s.F-s.k0)/n, -.4, 1.4)-.5; giua = int(np.flatnonzero(s.trong)[len(np.flatnonzero(s.trong))//2]); th, tv = tan_khung(r['lens']); di = []
+        x, y, _ = s.chieu(r, s._khoi(s.nv, 'nhin')); z = max(k['phong'], 1/k['phong'])**.5
+        for q, v, le in ((x, -k['ngang'], .97), (y, -k['doc'], .95)):      # v: hình trôi bao nhiêu nửa khung về mỗi phía
+            a, b = (q[s.trong].min()*z, q[s.trong].max()*z); lo, hi = -le-a, le-b; v = np.sign(v)*min(abs(v), max(.02, (hi-lo)/2*1.1)); o = np.clip(0., lo+abs(v), hi-abs(v)) if hi-lo > 2*abs(v) else (lo+hi)/2; di.append(o+2*v*u)
+        r['yaw'] = r['yaw']+np.arctan(di[0]*th); r['pitch'] = r['pitch']-np.arctan(di[1]*tv); r['lens'] = r['lens']*k['phong']**u; r['lan'] = r['lan']+np.radians(k['xoay'])*u
 
     def _giay_phong(s):
         """zoom_nhanh phóng ngay sau cú giật mình, rung máy hoặc phanh trong cú; không có thì phóng sớm."""
@@ -438,7 +457,7 @@ class Cu:
         if s.truot:      # xe đổi làn: máy chỉ theo một phần, để thấy xe trượt ngang trong khung
             x = np.array([s.nv._lan(t) for t in s.t]); x = (s.truot*(x-(x[s.trong].min()+x[s.trong].max())/2))[:, None]*np.stack([np.cos(s.H0), np.sin(s.H0)], 1); Y, Z = Y.copy(), Z.copy(); Y[:, :2] -= x; Z[:, :2] -= x
         C = r['C'] if r.get('the_gioi') else Y[:, :3]+xoay(Y[:, 3], r['C']); A = Z[:, :3]+xoay(Z[:, 3], r['A']); C = C.copy(); v = vet(s.p, s.nv)[s.F][2]; f35 = 35/r['lens']
-        ten = s.rung if s.rung is not None else r['rung']; bien = RUNG[ten] if isinstance(ten, str) or ten is None else float(ten)
+        ten = s.rung if s.rung is not None else 'khong' if s.khop else r['rung']; bien = RUNG[ten] if isinstance(ten, str) or ten is None else float(ten)
         N = _nhieu(s.t, s.hat, TAY)*bien; N = N+(_nhieu(s.t, s.hat+7, XOC)*bien*np.clip(v/14, 0, 1.2)[:, None] if ten == 'ruot_duoi' else 0)
         for t0, manh, trong in s.p._rung_sk: x = s.t-t0; N = N+(_nhieu(s.t, s.hat % 97+int(t0*100), GIAT)*(manh*.75*np.where(x < 0, np.exp(-(x/.03)**2), np.exp(-3.2*np.maximum(x, 0)/trong))[:, None])*(np.abs(x) < 4*trong+.2)[:, None])
         C += N[:, [2, 0, 1]]*.018
@@ -466,7 +485,9 @@ class Cu:
         lan = r['lan']+(np.interp(s.t, [s.tu, s.tu+s.dai_giay], s.nghieng) if s.nghieng is not None else 0)
         if ten == 'ruot_duoi' or s.kieu in ('bam_sau', 'vuot_dau'): lan = lan+_mem(np.clip(-np.degrees(np.gradient(np.unwrap(Y[:, 3]))*FPS)*.16, -4, 4), 6)      # nghiêng theo cua
         a = np.radians(N*f35[:, None]); yaw, pitch, lan = yaw+a[:, 0], pitch+a[:, 1], np.radians(lan)+a[:, 2]*.6
-        r.update(C=C, yaw=np.unwrap(yaw), pitch=pitch, lan=lan); s._net(r); return r
+        r.update(C=C, yaw=np.unwrap(yaw), pitch=pitch, lan=lan)
+        if s.khop: s._di_theo_mau(r)
+        s._net(r); return r
 
     def _net(s, r):
         """Khoảng nét: mặt nhân vật chính, hoặc chuyển từ người này sang người kia."""
@@ -486,6 +507,7 @@ class Cu:
 
     def _chinh(s, r):
         """[(nhân vật, phần phải nằm trọn, các khung cần xét)]"""
+        if s.khop: return [(n, 'nhin' if r['co'] in GAN else 'mat', s.trong.copy()) for n in (s.nv, s.toi if s.kieu in DOI else None) if n]
         t = s.trong.copy(); co = r['co']; ten = {'toan': 'than', 'dai_canh': 'than', 'trung': 'mat', 'can': 'mat', 'dac_ta': 'nhin'}[co]
         if s.kieu in ('zoom_nhanh', 'day_vao', 'keo_ra') and not (s.co and len(s.co) == 1 and s.co[0] in ('toan', 'dai_canh')): ten = 'mat' if co != 'dac_ta' else 'nhin'
         if s.kieu in ('hai_nguoi', 'doi_net') or s.kieu == 'tren_cao' and s.toi: return [(s.nv, ten, t), (s.toi, ten, t)]
@@ -693,15 +715,25 @@ def _so(x, ten):
 class MayQuay:
     def _bat_dau_may(s): s._cu_may, s._rung_sk, s._can, s.ben = [], [], None, None
 
-    def quay(s, kieu, nv=None, tu=0., den=None, toi=None, co=None, ben=None, manh=1., tieu_cu=None, rung=None, cao=None, goc=None, nghieng=None, giay_phong=None, _xe=False):
+    def quay(s, kieu, nv=None, tu=0., den=None, toi=None, co=None, ben=None, manh=1., tieu_cu=None, rung=None, cao=None, goc=None, nghieng=None, giay_phong=None, mat=None, than=None, may=None, _xe=False):
         """Một cú máy theo tên kiểu. nv: nhân vật (hoặc [a, b]); toi: nhân vật thứ hai. co: 'dai_canh' 'toan' 'trung' 'can' 'dac_ta', hoặc (đầu, cuối).
         ben: 'trai' 'phai' của xe, để trống thì theo cả phim. manh: 0,3 nhẹ tới 1,5 mạnh. Bỏ den thì quay tới cú sau.
+        mat: cả đầu (đỉnh đầu tới cằm, không kể tai, sừng) cao bao nhiêu so với bề cao hình, 0,05 tới 1,3; than: cả người hay cả xe cao bao nhiêu. Ghi một trong hai là ra cỡ chính xác, co chỉ còn lo bố cục. may=(ngang, doc, phong, xoay): cả cú máy lia bao nhiêu bề ngang hình (phải dương),
+        ngẩng bao nhiêu bề cao hình (lên dương), cuối cú phóng to gấp mấy lần đầu cú, hình xoay mấy độ; (0, 0, 1) là đứng yên hẳn. Có mat, than hoặc may thì kiểu quay chỉ quyết định góc nhìn.
         giay_phong: zoom_nhanh phóng ở giây nào của phim; để trống thì theo lúc giật mình, rung máy, phanh trong cú."""
         k = TEN_KHAC.get(kieu, kieu)
         if k not in KIEU: raise ValueError(f"không có kiểu quay {kieu!r}, chọn một trong: {', '.join(KIEU)}")
         if isinstance(nv, (list, tuple)):
             if len(nv) != 2: raise ValueError('nv là một nhân vật, hoặc đúng hai nhân vật [a, b]')
             nv, toi = nv
+        khop = None
+        if mat is not None or than is not None or may is not None:      # số đo từ video mẫu
+            if mat is not None: mat = min(1.3, max(.05, _so(mat, 'mat')))
+            if than is not None: than = min(3., max(.05, _so(than, 'than')))
+            m = [_so(x, 'may') for x in (may if isinstance(may, (list, tuple)) else () if may is None else (may,))]
+            if len(m) > 4: raise ValueError('may là (ngang, doc, phong, xoay), từ một tới bốn số')
+            m += [0., 0., 1., 0.][len(m):]; khop = dict(mat=mat, than=than, ngang=min(1.5, max(-1.5, m[0])), doc=min(1.5, max(-1.5, m[1])), phong=min(4., max(.25, m[2])), xoay=min(45., max(-45., m[3])))
+            if k not in QUANH or k in ('zoom_nhanh', 'chong_mat', 'lia_nhanh', 'doi_net'): k = 'hai_nguoi' if toi or isinstance(nv, (list, tuple)) else 'ngang_mat'
         nv = nv or (s.nv[0] if s.nv else None)
         for n in (nv, toi):
             if n is not None and n not in s.nv or n is nv and nv is None: raise ValueError('quay cần nhân vật do p.them(...) trả về')
@@ -718,7 +750,7 @@ class MayQuay:
         if tieu_cu is not None: tieu_cu = min(135., max(14., _so(tieu_cu, 'tieu_cu')))
         if nghieng is not None: nghieng = [max(-20., min(20., _so(x, 'nghieng'))) for x in (nghieng if isinstance(nghieng, (list, tuple)) else (nghieng, nghieng))][:2]
         if s.ben is None: s.ben = 'trai' if nv.lan <= 0 else 'phai'      # phía tim đường: thoáng hơn, và cả phim giữ một phía
-        b = 1. if (ben or s.ben) == 'trai' else -1.; c = Cu(s, k, nv, tu, den, toi, co, b, min(1.6, max(.2, _so(manh, 'manh'))), tieu_cu, rung if rung is None or isinstance(rung, str) else _so(rung, 'rung'), None if cao is None else _so(cao, 'cao'), None if goc is None else _so(goc, 'goc'), nghieng, _xe, None if giay_phong is None else _so(giay_phong, 'giay_phong'))
+        b = 1. if (ben or s.ben) == 'trai' else -1.; c = Cu(s, k, nv, tu, den, toi, co, b, min(1.6, max(.2, _so(manh, 'manh'))), tieu_cu, rung if rung is None or isinstance(rung, str) else _so(rung, 'rung'), None if cao is None else _so(cao, 'cao'), None if goc is None else _so(goc, 'goc'), nghieng, _xe, None if giay_phong is None else _so(giay_phong, 'giay_phong'), khop)
         s._cu_may.append(c); s._cat(c.o, tu)
         if hasattr(s, 'cu'): s.cu.append(dict(o=c.o, tu=tu, den=den, dat=c.dat, nv=nv, truot=False, khung=max(0, round(tu*FPS))))      # để bộ chuyển cảnh hòa được hai cú
         return c

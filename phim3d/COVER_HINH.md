@@ -84,3 +84,29 @@ Số đo (máy 4 nhân, Linux, đọc chữ bằng rapidocr):
 | Video 30 phút 720p, 1200 cú (phim app lặp lại 150 lần) | đủ 1200 cú, đỉnh bộ nhớ 473 MB, 16 phút lúc máy đang bận việc khác |
 
 Chỗ hay sót: quét, vòng tròn, hòa mờ khi máy cũng đang lia nhanh. Chưa thử: Windows thật, phim người thật quay ngoài đời (video thử theo quy ước là tự dựng), Dolby Vision.
+
+## Đặt máy theo số đo của mẫu
+
+`p.quay(kiểu, nv, tu, den, co=, mat=, than=, may=(ngang, doc, phong, xoay))` trong `nguon/may_quay.py`. Ghi `mat`, `than` hoặc `may` thì kiểu quay chỉ còn quyết định góc nhìn; không ghi thì mọi kiểu quay y như trước.
+
+- `mat`: cả đầu, từ đỉnh đầu tới cằm, không kể tai, sừng, cao bao nhiêu so với bề cao hình. `than`: cả người, hoặc cả thú lẫn xe; dùng cho toàn cảnh vì lúc đó đầu quá nhỏ để đo.
+- `may`: cho **cả cú**, không phải mỗi giây. Lia phải, ngẩng lên là dương; `phong` là cuối cú to gấp mấy lần đầu cú. Mắt nhân vật luôn được giữ trong hình: lia quá xa thì bị bớt lại.
+- Claude ước lượng `mat`, `than` lúc xem ảnh mẫu (`phan_tich.json`); chuyển động lấy từ `hinh.json`. `loiKe` viết sẵn cả lệnh để Claude chép vào cảnh. Người dùng đổi cỡ cảnh trên trang thì bỏ `mat`, `than` của cú đó.
+- Xe phải đứng ở các cú này: máy bám xe đang chạy thì nền tự trôi, không khớp mẫu được.
+
+Kiểm: `app/test/cover_may.test.mjs`.
+
+Đo trên năm mẫu tự dựng có đáp án (30 cú: người, thú trên xe, khung dọc), chạy trọn quy trình bằng Claude thật, mỗi mẫu một lượt trước và một lượt sau, thước chấm giữ nguyên:
+
+| Mẫu | Máy quay, trước | Máy quay, sau |
+|---|---|---|
+| 1, hai người trò chuyện | 68 | 98 |
+| 2, thú trên xe | 79 | 95 |
+| 3, người lẫn thú trong rừng | 81 | 89 |
+| 4, cắt nhanh, nhiều cận mặt | 75 | 85 |
+| 5, khung dọc | 57 | 88 |
+| Trung bình | 72 | 91 |
+
+Cỡ nhân vật lệch so với mẫu, trung bình mỗi cú: mẫu 1 từ 12% xuống 8%, mẫu 2 từ 13% xuống 4%, mẫu 3 từ 17% xuống 9%, mẫu 5 từ 33% xuống 9%. Mẫu 4 trước lệch 57%; sau thì chưa đo được vì phim chia nhiều đoạn, lệnh máy trong cảnh ghi lệch khoảng 10%.
+
+Mỗi lượt Claude viết một khác nên điểm xê dịch vài điểm: mẫu 2 chạy lại lần nữa được 91. Thước chấm còn nhảy bậc ở cú máy đi rất nhẹ (dưới khoảng 3% bề ngang hình): lệch một chút cũng mất nửa điểm của cú đó; cố ý chưa sửa.
