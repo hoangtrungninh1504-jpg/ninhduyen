@@ -202,6 +202,12 @@ class Canh:
         from dien_vien import ghi_khoa
         n, nv = s.n, s.nv; o = khoi.vat(f"DT_{nv.ma}_{len(nv.viec_dt_xong)}_{ten}", s.cot, muot_); P = np.broadcast_to(np.asarray(P, float), (n, 3)); G = np.broadcast_to(np.eye(3) if G is None else np.asarray(G, float), (n, 3, 3)); co = np.asarray(co, float); co = np.broadcast_to(co[:, None] if co.ndim == 1 and len(co) == n else co, (n, 3))
         ghi_khoa(o, 'location', s.pos+nhan(s.Z, P)*nv.co); ghi_khoa(o, 'rotation_quaternion', quat(s.Z@G)); ghi_khoa(o, 'scale', np.maximum(co*s.hien[:, None]*nv.co, 1e-3)); s.ds.append((ten, o)); return o
+    def mat_nuoc(s, p):
+        """Câu ở biển thì phao nổi trên mặt biển; chỗ khác giữ nguyên độ cao p."""
+        from may_quay import can
+        b = can(s.nv.p); b = b if b is not None and b.bien is not None else None; i = s.i
+        if b is None: return p[2]
+        w = s.pos[i]+s.Z[i]@p*s.nv.co; return p[2] if b.cao_dat(w[0], w[1], w[2]+3) > b.bien else float((b.bien+.04-s.pos[i, 2])/s.nv.co)
     def tb(s, P): return P[s.g].mean(0)
 
 
@@ -252,7 +258,7 @@ def _viet(c):
 def _cau(c):
     a, *_ = c.ban('P'); b, *_ = c.ban('T'); keo = muot((c.pha-7.9)/.7)*(1-muot((c.pha-11.2)/.8)); giat = muot((c.pha-6.8)/.15)*(1-muot((c.pha-7.8)/.3)); nh = np.radians(26-16*giat+30*keo); hd = np.stack([.16+0*nh, -np.cos(nh), np.sin(nh)], 1); G = _thanh(a, a+hd*.72+chuan(b-a)*.28); l = 2.6*c.u; cach_ = float(np.median(np.linalg.norm(b-a, axis=1)[c.g])); r = c.day; con = lambda x: .28*c.u*np.clip((x-cach_)/l, 0, 1)**2
     k = Khoi(); k.ong([(-.22*c.u, 0, 0), (0, 0, 0), (cach_*1.15, 0, 0)], r*1.25, 'go_dam'); X_ = np.linspace(cach_*1.15, cach_+l, 9); k.ong([(x, 0, -con(x)) for x in X_], np.linspace(r*.95, r*.35, 9), 'rom'); k.tien([(0, -r), (r*2.4, -r), (r*2.4, r), (0, r)], 'xam', (cach_*.5, 0, -r*2.6), truc=(0, 1, 0)); k.ong([(cach_*.5, r*1.2, -r*2.6), (cach_*.5, r*3, -r*2.6), (cach_*.5, r*3, -r*5)], r*.4, 'do', m=8); c.dat('can_cau', k, a, G)
-    ngon = a+nhan(G, A((cach_+l, 0, -con(cach_+l)))); nen = ngon[c.g][np.argsort(keo[c.g])[:max(3, len(c.g)//4)]].mean(0); nuoc = A((nen[0], nen[1]-.25*c.u, .05*c.u))
+    ngon = a+nhan(G, A((cach_+l, 0, -con(cach_+l)))); nen = ngon[c.g][np.argsort(keo[c.g])[:max(3, len(c.g)//4)]].mean(0); nuoc = A((nen[0], nen[1]-.25*c.u, .05*c.u)); nuoc[2] = c.mat_nuoc(nuoc)
     phao = nuoc+np.stack([.02*c.u*np.sin(c.T*1.7), .015*c.u*np.cos(c.T*1.3), .025*c.u*np.sin(c.T*3.1)-giat*(.05*c.u+.03*c.u*np.sin(c.T*30))], 1); treo = ngon+A((0, 0, -.95*c.u))+np.stack([.10*c.u*np.sin(c.T*5), 0*c.T, 0*c.T], 1); phao = phao*(1-keo[:, None])+treo*keo[:, None]
     d = phao-ngon; k = Khoi(); k.ong([(0, 0, 0), (.5, 0, 0), (1, 0, 0)], .003*c.H, 'trang', m=6); dl = np.linalg.norm(d, axis=1); c.dat('day_cau', k, ngon, _thanh(ngon, phao), np.stack([dl, 0*dl+1, 0*dl+1], 1))
     k = Khoi(); R = .055*c.u; k.tien([(0, -R), (R*.8, -R*.6), (R, 0)], 'trang'); k.tien([(R, 0), (R*.8, R*.6), (0, R)], 'do'); k.ong([(0, 0, R*.8), (0, 0, R*1.9)], R*.2, 'do', m=8); c.dat('phao', k, phao)
@@ -327,11 +333,11 @@ def _ngu(c):
     # chăn: mặt vải phủ lên đúng thân đang nằm, từ ngực xuống quá bàn chân
     nguc = float(c.R.P[i, c.X.vai_tro['nguc'], 1]); y1, y0 = nguc-.00*c.H, float(lo[1])-.10*c.H; nx, ny = 33, 37; X_, Y_ = np.linspace(x-w*.97, x+w*.97, nx), np.linspace(y0, y1, ny); Zm = np.full((ny, nx), 0.); ix = np.clip(np.round((co_[:, 0]-X_[0])/(X_[1]-X_[0])).astype(int), 0, nx-1); iy = np.round((co_[:, 1]-Y_[0])/(Y_[1]-Y_[0])).astype(int); ok = (iy >= 0) & (iy < ny); np.maximum.at(Zm, (iy[ok], ix[ok]), co_[ok, 2])
     from scipy.ndimage import maximum_filter, gaussian_filter
-    Zm = maximum_filter(Zm, 5); Zm = np.maximum(gaussian_filter(Zm, 2.), gaussian_filter(Zm, 1.)*.0)+.035*c.H; mep = np.minimum(1, (1-np.abs(np.linspace(-1, 1, nx)))*6); Zm = d*1.3+(np.maximum(Zm-d*1.3, 0))*(muot(mep)[None]*muot(np.linspace(0, 1, ny)*7)[:, None])+.006*c.H*np.sin(np.linspace(0, 19, nx))[None]*np.sin(np.linspace(0, 11, ny))[:, None]
+    Zm = maximum_filter(Zm, 5); Zm = np.maximum(gaussian_filter(Zm, 2.), gaussian_filter(Zm, 1.)*.9)+.045*c.H; mep = np.minimum(1, (1-np.abs(np.linspace(-1, 1, nx)))*6); Zm = d*1.3+(np.maximum(Zm-d*1.3, 0))*(muot(mep)[None]*muot(np.linspace(0, 1, ny)*7)[:, None])+.006*c.H*np.sin(np.linspace(0, 19, nx))[None]*np.sin(np.linspace(0, 11, ny))[:, None]
     V = np.stack([np.broadcast_to(X_, (ny, nx)), np.broadcast_to(Y_[:, None], (ny, nx)), Zm], -1).reshape(-1, 3); k = Khoi(); F = [(a*nx+b, a*nx+b+1, (a+1)*nx+b+1, (a+1)*nx+b) for a in range(ny-1) for b in range(nx-1)]; o_ = A((x, (y0+y1)/2, 0)); V2 = V.copy(); V2[:, 2] = np.maximum(V2[:, 2]-.022*c.H, d*.9); k._them(V-o_, F, 'tim'); k._them(V2-o_, [f[::-1] for f in F], 'hong'); vien = [*range(nx), *(a*nx+nx-1 for a in range(1, ny)), *range((ny-1)*nx+nx-2, (ny-1)*nx-1, -1), *(a*nx for a in range(ny-2, 0, -1))]; m = nx*ny; n_ = len(vien); E = np.concatenate([V[vien], V2[vien]])-o_; k._them(E, [(j, j+n_, (j+1) % n_+n_, (j+1) % n_) for j in range(n_)], 'hong'); k.V = [v for v in k.V]
     bien = V[(ny-1)*nx:(ny-1)*nx+nx]-o_; k.ong(bien+A((0, 0, -.004*c.H)), .022*c.H, 'trang'); rng = np.random.default_rng(2)
     for a, b in rng.integers((3, 4), (ny-4, nx-4), (16, 2)): p = V[a*nx+b]-o_; k.cau(p, (.022*c.H, .022*c.H, .010*c.H), 'vang', 10)
-    c.dat('chan', k, o_, None, np.stack([0*c.T+1, 0*c.T+1, 1+.035*np.sin(c.nhip*math.pi/2-math.pi/2)], 1))
+    o = c.dat('chan', k, o_, None, np.stack([0*c.T+1, 0*c.T+1, 1+.035*np.sin(c.nhip*math.pi/2-math.pi/2)], 1)); o.data.attributes.new('sang_min', 'FLOAT', 'POINT').data.foreach_set('value', np.full(len(o.data.vertices), .8, 'f'))      # nếp chăn lõm không bị sạm
 
 
 def _doc(c):

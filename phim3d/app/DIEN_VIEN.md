@@ -70,4 +70,5 @@ Bãi cát thoáng, có dù, khăn, lâu đài cát, xô, bóng, phao bày sẵn.
 
 - `quay=-90` là nhìn ra biển, `quay=90` là nhìn vào bờ. Lâu đài cát (chiếm chừng 1 m, đừng đặt người trùng chỗ) của `mau_dao_dua` ở `s=204, ngang=-39`; của `mau_pho_bien` ở `s=183, ngang=-307`.
 - Biển làm nền, thấy mặt người đang nhìn vào bờ: `p.may_dung(p.ven_duong(208, -41, -1.2), p.ven_duong(204.5, -51, -2.6), 32)`. Nhìn vào bờ, thấy bãi và hàng dừa: `p.may_dung(p.ven_duong(207, -52, -1.6), p.ven_duong(204.5, -44, -2.3), 30)`. Mặt nước `mau_dao_dua` thấp hơn đường khoảng 3,8 m nên `cao` của máy là số âm; ở `mau_pho_bien` thấp hơn khoảng 3,6 m.
+- `chèo thuyền` ở chỗ nước nông thì thuyền nổi trên sóng; `câu cá` đứng chỗ nước nông, `quay=-90`, thì phao nổi ngoài khơi. `thả diều`, `vẽ`, `chụp ảnh` đứng trên cát khô.
 - Từ đường xuống bãi xa, đừng bắt đi bộ cả quãng: đặt người ở bãi từ đầu cảnh. Xe không xuống bãi được.
