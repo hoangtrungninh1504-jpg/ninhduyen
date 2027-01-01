@@ -614,6 +614,7 @@ class CuaPhim:
 
     def _do_va(s):
         """Hai xe chồng hộp lên nhau trong lúc làm trò thì nhắc."""
+        import len_xe
         def goc(n, v):
             K = n._do(); lo, hi = K['lo'], K['hi']; c, d = math.cos(v['h']), math.sin(v['h']); return np.array([[v['P'].x+x*c-y*d, v['P'].y+x*d+y*c] for x, y in ((lo[0], lo[1]), (hi[0], lo[1]), (hi[0], hi[1]), (lo[0], hi[1]))])
         for i, a in enumerate(s.nv):
@@ -622,6 +623,7 @@ class CuaPhim:
                 if getattr(a, 'la_nguoi', False) and getattr(b, 'la_nguoi', False): continue      # hai người được bắt tay, ôm nhau
                 for f in range(0, s.so_khung, 2):
                     if va and any(-.15 < f/24-x < 1. for x in va): continue      # húc vui có chủ ý
+                    if len_xe.cung_xe(a, b, f/24): continue      # người đang ngồi trong xe thì dĩ nhiên nằm trong hộp xe
                     A, B = goc(a, a.vet[f+1]), goc(b, b.vet[f+1]); lon = 9.
                     if abs(a.vet[f+1]['P'].z-b.vet[f+1]['P'].z) > 3: continue
                     for Q in (A, B):
@@ -698,7 +700,7 @@ class Dung:
             V = -huong*(.06*v+(1.3 if cung else .5))+(kh-.5)*[1.6, 1.6, .6]+[0, 0, .75 if cung else .5]
             d.them(m, C+(kh-.5)*[.35, .35, .1], u-kh[:, 0]*tre, V, .55+.45*kh[:, 1]+.45*manh, -.25, 1.6, (.20+.06*manh)*to, (.62+1.0*manh)*to, mau, (.42 if cung else .36 if rung else .24)+.25*manh, np.array(duong)*.5+.5*mau, quay=(kh[:, 2]-.5)*2.2, hinh=rg.integers(0, 4, m), san=z, rg=rg)
         day = lambda v: (1.15 if rung else .62)*min(1, max(0, (v-6)/7))*k*(.6 if k < 1 else 1)      # số hạt bụi mỗi mét
-        nhip = 0; v = vet[1]['v']
+        nhip = 0; v = vet[1]['v']; co_may = 0 if p._kieu_xe(n) == 'xe_dap' else 1
         for b in r_sau[:4] if vet[1]['khong'] < .3 and not getattr(n, 'la_nguoi', False) else ():      # đầu phim xe đang chạy thì sau xe đã có bụi
             for x in rg.random(round(v*day(v))):
                 c_ = n._chieu(0); q = n.s0-c_*(v*x+b[1]+b[2]*.25)
@@ -722,8 +724,8 @@ class Dung:
                     for c in ([b] if manh < 1.1 else []):
                         A, B = d.diem(n, t, (c[0], c[1], 0)), d.diem(n, (f+1)/24, (c[0], c[1], 0)); D = B-A; A[2], B[2] = v0['z0'], v1['z0']; D[2] = 0; L = float(np.hypot(*D[:2]))
                         if .02 < L < 3: P = (A+B)/2; P[2] += .025; d.them(1, P, u, D/L*(L+.03), 7., c0=c[3]*.78, c1=c[3]*.78, mau=(.07, .06, .07) if not rung else (.26, .17, .10), dam=.5*max(truot, phanh, chay), kieu=VET, rg=rg)
-            # khói xả: phì phò lúc chậm, dày khi tăng ga
-            nhip += du_u*(3.2+2.5*min(1, max(0, a/6)))*min(1, k+.2)
+            # khói xả: phì phò lúc chậm, dày khi tăng ga (xe đạp không có máy)
+            nhip += du_u*(3.2+2.5*min(1, max(0, a/6)))*min(1, k+.2)*co_may
             if nhip >= 1 and v < 13+6*(a > 2):
                 nhip -= 1; C = d.diem(n, t, (K['lo'][0]*.45, K['hi'][1]*.93, min(.55, .25*K['hi'][2]))); kh = rg.random(3); d.them(1, C, u, -huong*(.9-.35*v*.1)+(kh-.5)*.4+[0, 0, .55], .9, -.35, 1.5, .10*to, .42*to, (.83, .84, .88), .42, (.93, .94, .97), quay=1., hinh=int(kh[0]*4), rg=rg)
             elif nhip >= 1: nhip -= 1

@@ -936,8 +936,9 @@ def xuat_canh(phim, thu_muc, rong, cao, bao=None):
                 f = int((np.abs(Hm[:, q] - .6 * Hm[:, q].max()) + phim.nv[q].tay_che([a for a, _ in HINH])).argmin()) if getattr(phim.nv[q], 'viec_dt', None) else int(np.abs(Hm[:, q] - .6 * Hm[:, q].max()).argmin()); V, T, n = [], [], 0
                 for i, o in enumerate(dong):
                     if xe_cua.get(o.name) != q or any(m and m.name.startswith('MMKinh') for m in o.data.materials): continue      # mũ kính, nắp ly trong suốt không che sáng
+                    if '_SONG_GAM' in o.name or '_BOT_GAM' in o.name: continue      # con sóng ôm sát thuyền, sóng trong và sáng: không in vệt đen loang lổ lên vỏ
                     me = o.data; me.calc_loop_triangles(); Md = dat_o(f, i); v = _lay(me.vertices, 'co', 3) @ Md[:3, :3].T + Md[:3, 3]; V.append(v); T.append(_lay(me.loop_triangles, 'vertices', 3, 'i') + n); n += len(v)
-                troi_cua[q] = f, CheTroiNho(np.concatenate(V), np.concatenate(T), nv_goc[q][f], min(.05, max(.014, .014*phim.nv[q]._cao)) if getattr(phim.nv[q], 'la_nguoi', False) else None)
+                troi_cua[q] = f, CheTroiNho(np.concatenate(V), np.concatenate(T), nv_goc[q][f], min(.05, max(.014, .014*phim.nv[q]._cao)) if getattr(phim.nv[q], 'la_nguoi', False) else .025 if phim._kieu_xe(phim.nv[q]) in ('xe_may', 'xe_dap') else None)      # xe hai bánh mảnh, ô 5 cm làm giỏ, yếm loang tối
             return troi_cua[q]
         nv_goc = [np.array([n._vi_tri((a - 1) / 24)[0].z for a, _ in HINH]) for n in phim.nv]
         def nuong(L, i, G):
