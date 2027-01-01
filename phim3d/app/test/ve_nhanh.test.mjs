@@ -182,6 +182,20 @@ test('xem thử của Claude dùng máy vẽ nhanh', hangCan, async () => {
   writeFileSync(h.d(v.id, 'canh.py'), '# LOI\n'); const l = await hoi(process.execPath, [...VO, path.join(T, '..', 'xem_thu.mjs'), v.id, '1']); assert.equal(l.ma, 2); assert.match(l.ra, /LỖI: Dòng 3/);
 });
 
+test('xem thử: nhiều giây một lần, lệnh trùng xếp hàng, báo giờ thật, nhắc khi xem quá nhiều bản', hangCan, async () => {
+  const h = new HangDoi(), v = viec(h, 'xemthu02', '# xem nhiều\n'), xem = (...ts) => hoi(process.execPath, [...VO, path.join(T, '..', 'xem_thu.mjs'), v.id, ...ts]), K = h.d(v.id, '.xem_thu.khoa'); h.luu(v);
+  const co = (f) => { const b = readFileSync(h.d(v.id, f)); return [b.readUInt32BE(16), b.readUInt32BE(20)]; };
+  // hai lệnh cùng lúc: cảnh chỉ dựng một lần, cả hai đều có ảnh
+  const [a, b] = await Promise.all([xem('1.5'), xem('0.5', '1')]); for (const r of [a, b]) { assert.equal(r.ma, 0, r.duoi.join('\n')); assert.match(r.ra, /GIỜ THẬT: Bắt tay \(A, B\): giây 1\.0 đến 2\.0/); }
+  assert.equal(lanDung(h, v.id), 1, 'lệnh trùng không dựng đôi'); assert.ok(!existsSync(K), 'xong thì gỡ khóa');
+  const r = await xem('0', '0.5', '1', '1', '1.5', '2'); assert.match(r.ra, /5 ảnh soi kỹ.*3 cột.*giây 0, 0\.5, 1, 1\.5, 2/); assert.deepEqual(co('xem_thu.png'), [3 * 640 + 12, 2 * 360 + 6]); assert.equal(lanDung(h, v.id), 1);
+  for (const ts of [['1', 'x'], ['0', '1', '1.1', '1.2', '1.3', '1.4', '1.5'], ['99'], ['dai', '-1']]) assert.equal((await xem(...ts)).ma, 2, ts.join(' '));
+  // lệnh trước chết ngang để lại khóa: không được chờ mãi
+  const chet = spawn(process.execPath, ['-e', '']); await new Promise((x) => chet.on('close', x)); writeFileSync(K, String(chet.pid)); assert.equal((await xem('1')).ma, 0); assert.ok(!existsSync(K));
+  // đếm theo bản cảnh khác nhau, xem lại cùng bản không tính
+  assert.doesNotMatch((await xem('1')).ra, /bản cảnh thứ/); for (let i = 2; i <= 6; i++) { writeFileSync(h.d(v.id, 'canh.py'), `# xem nhiều ${i}\n`); const q = await xem('1'); assert.equal(/bản cảnh thứ 6/.test(q.ra), i === 6, `bản ${i}`); }
+});
+
 test('Cài đặt cho biết kiểu vẽ và card, không gọi EEVEE là nhanh', hangCan, async () => {
   const t = await M.mayNhanh({ lai: true }); assert.deepEqual([t.may, t.phan_mem], ['AMD Radeon 780M Graphics', false]);
   // Trình duyệt đầu hỏng thì thử cái thứ hai, giống lúc vẽ thật.

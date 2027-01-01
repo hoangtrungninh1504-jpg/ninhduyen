@@ -401,8 +401,8 @@ export function loiNhac(v, { loi } = {}) {
 THÔNG SỐ BẮT BUỘC
 Mã việc: ${v.id}
 Tệp duy nhất được viết: ${tep}
-Xem thử một ảnh: node app/xem_thu.mjs ${v.id} <giây>
 Xem thử cả phim, mỗi cú ba ảnh ghép chung: node app/xem_thu.mjs ${v.id} dai
+Soi kỹ thêm tới 6 giây trong cùng một lần: node app/xem_thu.mjs ${v.id} dai 4.5 12.8 (bỏ chữ dai nếu chỉ cần soi các giây đó)
 Độ dài: đúng ${v.dai} giây
 ${nhacQuay(v)}
 Bối cảnh: ${v.boi_canh === 'tu_chon' ? `bạn tự chọn ${nen.join(' hoặc ')} cho hợp câu chuyện${bcRieng.length ? `; nhưng nếu câu chuyện diễn ra ở ${bcRieng.map((c) => `"${c.ten}" thì bắt buộc dùng '${c.ma}'`).join(', ở ')}` : ''}. Câu chuyện đi qua nhiều nơi thì làm nhiều đoạn (mục 7), mỗi nơi một Doan` : v.boi_canh_them?.length ? `phim đi qua đúng các nơi sau theo thứ tự, mỗi nơi một Doan (mục 7): ${[v.boi_canh, ...v.boi_canh_them].map(tenBc).join(', rồi ')}` : `${tenBc(v.boi_canh)}; chỉ thêm nơi khác khi câu chuyện nói rõ là sang nơi đó`}${anBc.length ? `

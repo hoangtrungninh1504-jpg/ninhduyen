@@ -69,7 +69,7 @@ export async function chuanBiCanh({ canh, dai, rong, cao, bao, kho: KHO = KHO_PH
     // Tiếng nằm sẵn trong bản cất này. Cảnh cất từ bản app cũ chưa có thì lấy trong thư mục việc hiện tại.
     const tieng = t.tieng.map(([g, f, ...q]) => { const ten = path.basename(f.replace(/\\/g, '/')); return [g, [path.join(dich, ten), path.join(path.dirname(canh), ten)].find((o) => existsSync(o)) ?? f, ...q]; });
     const kh = path.join(dich, 'ke_hoach.json'); if (existsSync(kh)) copyFileSync(kh, path.join(path.dirname(canh), 'ke_hoach.json')); // chương của phim dài: tiếng trộn sau, từ đúng kế hoạch của bản cảnh này
-    return { thuMuc: dich, tieng, nhac: t.nhac, nhacAm: t.nhac_am ?? [], amKho: t.am_kho, amQuen: t.am_quen ?? null, phanCanh: t.phan_canh ?? null, coSan }; };
+    return { thuMuc: dich, tieng, nhac: t.nhac, nhacAm: t.nhac_am ?? [], amKho: t.am_kho, amQuen: t.am_quen ?? null, phanCanh: t.phan_canh ?? null, gioThat: t.gio_that ?? [], coSan }; };
   if (du(dich) && duGiong(dich, path.dirname(canh))) return doc(true);
   const tam = `${dich}.${randomBytes(4).toString('hex')}.dang`; mkdirSync(tam, { recursive: true });
   try {
