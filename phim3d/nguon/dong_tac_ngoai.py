@@ -296,6 +296,20 @@ def _ham_xoay(v, do=18.):
     return v
 
 
+def bo_co_goi(d, han=105.):
+    """Người mặc váy co gối sát ngực (ngồi bó gối, co chân ngồi dậy) thì vải không còn chỗ nằm, váy tốc ngược. Quãng nào đùi nâng quá han độ so với thân thì giữ dáng ngay trước quãng đó rồi nối sang dáng sau quãng. Trả về (bản mới, có phải giữ quãng nào không); cả tệp đều co thì báo lỗi."""
+    P = d['P']; n = len(P); x = chuan(P[:, HONG].mean(1)-P[:, VAI].mean(1)); goc = np.max([np.degrees(np.arccos(np.clip((chuan(P[:, GOI[j]]-P[:, HONG[j]])*x).sum(1), -1, 1))) for j in (0, 1)], 0)
+    co = np.convolve(goc > han, np.ones(13), 'same') > 0
+    if not co.any(): return d, False
+    tot = np.flatnonzero(~co)
+    if len(tot) < 6: raise ValueError('động tác này co gối sát ngực suốt, người mặc váy không làm được. Dùng động tác khác, hoặc cho nhân vật mặc quần')
+    xa = tot[np.clip(np.searchsorted(tot, np.arange(n), 'right')-1, 0, len(tot)-1)]; sau = tot[np.clip(np.searchsorted(tot, np.arange(n)), 0, len(tot)-1)]; con = sau-np.arange(n); w = np.where(sau > xa, 1-muot(np.clip(con/10, 0, 1)), 0.)      # đứng yên ở dáng trước, 10 khung cuối mới sang dáng sau
+    ra = dict(d)
+    for k, v in d.items():
+        if isinstance(v, np.ndarray) and len(v) == n and v.dtype.kind == 'f': u = w.reshape(-1, *[1]*(v.ndim-1)); ra[k] = np.where(co.reshape(u.shape), v[xa]*(1-u)+v[sau]*u, v)
+    return ra, True
+
+
 def kenh(d, X, giu_cho=True):
     """Đổi sang kênh tư thế của bộ xương X. giu_cho: hông dời theo video; False thì nhảy tại chỗ."""
     from nv_ghep import goc_cnx
