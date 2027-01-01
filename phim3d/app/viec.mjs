@@ -1,6 +1,6 @@
 // Hàng đợi: mỗi lần một việc. Claude viết canh.py, sau đó app tự render; dừng giữa chừng thì làm tiếp được.
 import { createHash, randomBytes } from 'node:crypto';
-import { copyFileSync, cpSync, existsSync, mkdirSync, openSync, readSync, closeSync, fstatSync, readFileSync, readdirSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { copyFileSync, cpSync, existsSync, lstatSync, mkdirSync, openSync, readSync, closeSync, fstatSync, readFileSync, readdirSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { mkdir, readFile, readdir } from 'node:fs/promises';
 import path from 'node:path';
 import { chay, dangXemThu, doiTen } from './tien_trinh.mjs';
@@ -16,7 +16,7 @@ import { banMoi, caNhom, docDoan, ghepPhim, nhomCua, suyBan, traBia } from './th
 import { chac, ghiBen, loiDia } from './ben_vung.mjs';
 import { chacDan, chepTep, xoaDan } from './khong_dung.mjs';
 import { CHUONG, duongViec } from './ma_viec.mjs';
-import { PhimDai, chepChuong, docDy, khoaSua, ngansangDai } from './phim_dai.mjs';
+import { PhimDai, chepChuong, docDy, khoaSua, maChuong, ngansangDai } from './phim_dai.mjs';
 import { cauGianDoan, docPhim } from './khoi_phuc.mjs';
 import { nhoVe } from './con_sot.mjs';
 import { giuThuc } from './giu_thuc.mjs';
@@ -138,9 +138,23 @@ export class HangDoi {
     const noi = [...ma.matchAll(/\b(?:Phim|Doan)\(\s*(?:bc\s*=\s*)?(['"])([a-z]\w*)\1/g)].map((m) => m[2]), r = noi.length ? noi : undefined; this.noiNho.set(id, { t, noi: r }); return r;
   }
 
+  /** Ảnh xem_dai.png Claude đang soi: { luc, lan, than }. Chỉ trong lúc Claude viết, chỉ ảnh dựng ở lượt này, và phải là tệp PNG thường đã ghi đủ. coThan: đọc cả ruột ảnh. */
+  xemNay(v, coThan = false) {
+    if (v?.trang_thai !== 'claude') return null; let id = v.id;
+    if (v.chuong) { const k = `${v.id}|${v.chuong.nay}|${v.chuong.luc}`; if (!v.chuong.nay) return null; if (this.xemChuong?.k !== k) { const c = docDy(this, v.id)?.chuong[v.chuong.nay - 1]; this.xemChuong = { k, id: c && maChuong(v.id, c.ma) }; } id = this.xemChuong.id; if (!id) return null; }
+    const f = this.d(id, 'xem_dai.png'); let h = null;
+    try {
+      const t = lstatSync(f); if (!t.isFile() || t.size < 60 || t.size > 40e6 || t.mtimeMs < (v.bat_dau ?? 0) - 2000) return null;
+      let than = null; const dau = Buffer.alloc(8), cuoi = Buffer.alloc(12); if (coThan) { than = readFileSync(f); than.copy(dau, 0, 0, 8); than.copy(cuoi, 0, than.length - 12); } else { h = openSync(f, 'r'); readSync(h, dau, 0, 8, 0); readSync(h, cuoi, 0, 12, t.size - 12); }
+      if (dau.toString('latin1') !== '\x89PNG\r\n\x1a\n' || cuoi.toString('latin1', 4, 8) !== 'IEND') return null; // đang ghi dở
+      let lan = 1; try { lan = Math.max(1, Number(JSON.parse(readFileSync(this.d(id, '.xem_thu.lan'), 'utf8')).dai) || 1); } catch { /* không đếm được */ }
+      return { luc: Math.round(t.mtimeMs), lan, ...(than ? { than } : {}) };
+    } catch { return null; } finally { if (h !== null) closeSync(h); }
+  }
+
   danhSach(loc = () => true) {
     const cho = [...this.ds.values()].filter((v) => v.trang_thai === 'cho').sort((a, b) => a.xep_luc - b.xep_luc).map((v) => v.id);
-    return [...this.ds.values()].filter((v) => !v.xoa_luc && !this.dangXoa.has(v.id) && loc(v)).sort((a, b) => b.tao_luc - a.tao_luc).map(({ phien, canh_xong, dau_goc, rieng, da_hoi_am, ve_xong, hau_xong, truoc_sua, loi_canh, sua_dai, tieng_xong, ...v }) => ({ ...v, ...catDai(v), noi_canh: v.chuong ? undefined : this.noiCanh(v.id), cho_thu: cho.indexOf(v.id) + 1 || undefined, co_canh: this.coCanh(v.id), co_bia: this.bia(v.id) !== null, co_phan_canh: v.chuong ? existsSync(this.d(v.id, 'phan_canh.json')) : existsSync(this.d(v.id, 'cu_01.png')), co_srt: existsSync(this.d(v.id, 'phim.srt')), co_khung_nay: this.anhNay?.id === v.id || undefined }));
+    return [...this.ds.values()].filter((v) => !v.xoa_luc && !this.dangXoa.has(v.id) && loc(v)).sort((a, b) => b.tao_luc - a.tao_luc).map(({ phien, canh_xong, dau_goc, rieng, da_hoi_am, ve_xong, hau_xong, truoc_sua, loi_canh, sua_dai, tieng_xong, ...v }) => ({ ...v, ...catDai(v), noi_canh: v.chuong ? undefined : this.noiCanh(v.id), cho_thu: cho.indexOf(v.id) + 1 || undefined, co_canh: this.coCanh(v.id), co_bia: this.bia(v.id) !== null, co_phan_canh: v.chuong ? existsSync(this.d(v.id, 'phan_canh.json')) : existsSync(this.d(v.id, 'cu_01.png')), co_srt: existsSync(this.d(v.id, 'phim.srt')), co_khung_nay: this.anhNay?.id === v.id || undefined, xem_nay: this.xemNay(v) ?? undefined }));
   }
 
   bia(id) { return ['bia.png', 'xem_thu.png'].map((f) => this.d(id, f)).find((f) => existsSync(f)) ?? null; }
