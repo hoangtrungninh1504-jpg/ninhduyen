@@ -23,6 +23,7 @@ import { docDangMo, ghiDangMo, giuCho } from './mot_app.mjs';
 import { batLoiLa, moNhatKy } from './nhat_ky.mjs';
 import { donKhungHuy, trongGB } from './o_dia.mjs';
 import { Cover, NANG_NHAT as NANG_NHAT_CV } from './cover.mjs';
+import { Card } from './card.mjs';
 import { KhoTaiNguyen, nganAmThanh, NANG_NHAT as NANG_NHAT_TN } from './kho_tai_nguyen.mjs';
 
 const CONG = 4173, SO_CONG = 20;
@@ -98,6 +99,7 @@ export function taoServer({ hang = new HangDoi(), xuong = new Xuong(), am = new 
         if (url === '/logo-rieng.png') return tep(tepLogo(), 'image/png');
         if (/^\/api\/cover(?:\/|$)/.test(url) && cover.xemDuong(url, { json, tep, taiVe })) return;
         if (await tro.xem(url, res, json)) return;
+        if (url === '/api/card') return json(await card.xem());
         if (url === '/api/song') return json({ app: 'ntv-render-video-game', dau: DAU });
         if (url === '/api/kho') {
           const co = (o) => Object.entries(o).map(([ma, x]) => ({ ma, ...x, an: AN.has(ma), anh: existsSync(path.join(PHIM3D, 'anh', `${ma}.png`)) }));
@@ -153,6 +155,7 @@ export function taoServer({ hang = new HangDoi(), xuong = new Xuong(), am = new 
       let d; try { d = JSON.parse(Buffer.concat(khuc).toString('utf8') || '{}'); } catch { return json({ loi: 'JSON không hợp lệ' }, 400); }
       if (d === null || typeof d !== 'object') return json({ loi: 'JSON không hợp lệ' }, 400);
       if (await tro.lam(url, d ?? {}, json)) return;
+      if (await card.lam(url, d ?? {}, json)) return;
       const tatGiong = () => { if (d?.am_thanh && giong && !giong.co) d.am_thanh.giong = false; }; // máy không đọc được thì không hứa với Claude là có tiếng nói
       if (url === '/api/viec') { tatGiong(); return json({ id: hang.tao(d).id }, 201); }
       if (url === '/api/logo') { if (d.xoa === true) { xoaLogo(); return json(null); } return json(await luuLogo(d)); }
@@ -212,6 +215,7 @@ export function taoServer({ hang = new HangDoi(), xuong = new Xuong(), am = new 
     }
   });
   srv.hang = hang; srv.xuong = xuong; srv.am = am; srv.kho = kho; srv.thuVien = thuVien; srv.cover = cover; srv.kiemLai = kiem;
+  const card = srv.card = new Card({ hang, kiem });
   const tro = srv.tro = new TroApp(srv, { hang, xuong, am, kho, caiVao, kiem, dau: AN_TOAN });
   return srv;
 }
@@ -280,7 +284,7 @@ if (chayThang(import.meta.url)) {
   try { srv.tro.ghiNho({ cong }); } catch (e) { console.error('Không ghi nhớ được cổng:', e.message); }
   srv.hang.keTiep();
   let dangTat = false;
-  srv.tat = async () => { if (dangTat) return; dangTat = srv.dangTat = true; srv.dangCai?.huy(); srv.xuong.dung(); srv.am.dung(); srv.tro.banCu.dung(); await Promise.all([srv.cover.tat(), srv.hang.tat(), srv.kho.dung(), dongCuaSo()]); process.exit(0); };
+  srv.tat = async () => { if (dangTat) return; dangTat = srv.dangTat = true; srv.dangCai?.huy(); srv.xuong.dung(); srv.am.dung(); srv.tro.banCu.dung(); await Promise.all([srv.card.dungLai(), srv.cover.tat(), srv.hang.tat(), srv.kho.dung(), dongCuaSo()]); process.exit(0); };
   for (const s of ['SIGINT', 'SIGTERM', 'SIGHUP', 'SIGBREAK']) process.on(s, srv.tat);
   const duoc = await moCuaSo(u, async () => srv.tro.dem.so); srv.tro.dangMo = false; await baoMo({ u, cua_so: duoc });
   if (process.env.NTV_AN) canhVang({ dem: srv.tro.dem, ban: () => srv.tro.ban(), tat: srv.tat }); // không có cửa sổ đen thì phải tự biết lúc tắt
