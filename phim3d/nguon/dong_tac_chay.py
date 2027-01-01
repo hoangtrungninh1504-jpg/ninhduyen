@@ -192,7 +192,7 @@ class DuongDi:
     def _pha(s):
         X, L = s.X, s.X.L*s.to; v = np.gradient(s.pos[:, :2], s.dt, axis=0) if len(s.t) > 1 else np.zeros((1, 2)); v = np.linalg.norm(v, axis=1); w = abs(np.gradient(np.unwrap(s.h), s.dt)) if len(s.t) > 1 else v*0; s.v = v
         for a, b in s.rieng: v[a:b+1] = 0; w[a:b+1] = 0      # đoạn đi theo động tác riêng: bước chân do động tác đó lo
-        g = lambda k: A([DANG_DI[q][k] for q in s.kieu]); chuan_ = g('chuan')*math.sqrt(L/.8)*1.0; ti = np.clip(v/np.maximum(chuan_*L/.8, 1e-3), .02, 4); sai = g('sai')*(.74 if X.kieu == 'bon_chan' else 1.)*L*np.clip(ti, .15, 2.4)**.45; f = np.maximum(v/sai, np.minimum(w/math.radians(95), 1.6)); f = np.where(v+w*.2 < .02, 0, f); ch = g('cham'); ph = np.zeros(len(v)); nho = 99
+        g = lambda k: A([DANG_DI[q][k] for q in s.kieu]); chuan_ = g('chuan')*math.sqrt(L/.8)*1.0; ti = np.clip(v/np.maximum(chuan_*L/.8, 1e-3), .02, 4); sai = g('sai')*(.74 if X.kieu == 'bon_chan' else 1.)*L*np.clip(ti, .15, 2.4)**.45; f = np.maximum(v/sai, np.minimum(w/math.radians(95), 1.6) if not getattr(X, 'chan_them', ()) else np.minimum(w/math.radians(34), 3.2)); f = np.where(v+w*.2 < .02, 0, f); ch = g('cham'); ph = np.zeros(len(v)); nho = 99
         for i in range(1, len(v)):      # cất bước: một chân nhấc lên ngay, vài bước đầu ngắn và nhanh hơn
             nho = nho+1 if f[i] > 0 else 0; ph[i] = ph[i-1]+(f[i]+f[i-1])/2*s.dt*(1.45 if nho < .45/s.dt and i > 2 else 1)
             if nho == 1 and i > 2: ph[i] += (ch[i]-.02-ph[i]) % .5
@@ -227,7 +227,7 @@ class DuongDi:
 
     def giai(s):
         """{tên chân: (chỗ ngoài đời, hướng rad, nhấc gót độ, chạm, cao)}. Chân chạm đất đứng yên tuyệt đối."""
-        X = s.X; T = len(s.t); L = X.L*s.to; ds = [c for c in X.chi.values() if c.loai == 'chan']; lech = lech_chan(X, s.kieu); ra = {}
+        X = s.X; T = len(s.t); L = X.L*s.to; ds = [*(c for c in X.chi.values() if c.loai == 'chan'), *getattr(X, 'chan_them', ())]; lech = {**lech_chan(X, s.kieu), **{c.ten: c.lech for c in getattr(X, 'chan_them', ())}}; ra = {}      # chân thừa của nhện, bọ cũng có chỗ đặt riêng
         for so, c in enumerate(ds):
             san = A((X.D[c.ban][0], X.D[c.ban][1], 0.))*s.to; quang = s._buoc_gon(s.chan(lech[c.ten]), san, so); quang = s._chen(quang); cho = lambda f: s.pos[min(max(int(f), 0), T-1)]+nhan(quanh(LEN, s.h[min(max(int(f), 0), T-1)]), san); P = np.empty((T, 3)); H = np.empty(T); G = np.zeros(T); cham = np.ones(T); cao = np.zeros(T)
             moc = [0, *[(b+a2)//2 if b < a2 else b for (_, b), (a2, _) in zip(quang, quang[1:])], *([T-1] if quang else [])]      # chỗ đặt chân: ngay dưới người ở giữa quãng chạm đất
@@ -259,7 +259,7 @@ class DuongDi:
 def lech_chan(X, kieu):
     k = kieu[len(kieu)//2] if len(kieu) else 'di'; chan = [c for c in X.chi.values() if c.loai == 'chan']
     if len(chan) == 2: return {'chan_T': .0, 'chan_P': .5}
-    if X.kieu == 'bon_chan': return dict(chan_T=0., truoc_T=.25, chan_P=.5, truoc_P=.75) if k != 'chay' else dict(chan_T=0., chan_P=.10, truoc_T=.48, truoc_P=.60)
+    if X.kieu == 'bon_chan': return dict(chan_T=0., truoc_T=.25, chan_P=.5, truoc_P=.75) if k != 'chay' or getattr(X, 'chan_them', ()) else dict(chan_T=0., chan_P=.10, truoc_T=.48, truoc_P=.60)
     return {c.ten: (.5*((i//2+i) % 2)) for i, c in enumerate(chan)}
 
 
