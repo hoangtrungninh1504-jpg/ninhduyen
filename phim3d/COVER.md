@@ -79,10 +79,14 @@ Mặc định cover cả video, người dùng thu lại một đoạn được.
 
 **Đo thật** (máy 4 nhân, không card đồ họa): video 30 phút, 1.080 cú: đổi video 3 phút, tìm chỗ cắt 2 đến 8 phút, nghe lời khoảng 15 phút; bộ nhớ cao nhất khoảng 3 GB (lúc nghe lời). Lượt này dùng Claude giả để thử luồng viết 65 phần, chưa vẽ thành phim 30 phút.
 
+**Lấy từ bản cũ**: `ban_cu.mjs` chép cả `cover/` (video mẫu đã mổ, kịch bản, công thức), bỏ thư mục nháp; phim phải đổi mã khi lấy về thì video mẫu trỏ theo mã mới. Bộ công cụ trong `.moi_truong/cover` không chép, tải lại.
+
 **Chữ lớn trên hình** viết bằng tiếng của phim. Chữ Nhật, Trung, Hàn, Nga, Hy Lạp mượn phông đậm có sẵn trên máy; chữ Thái, Ả Rập, Hindi chưa vẽ được trên hình (phụ đề không dính hạn chế này).
 
 ## Diễn viên có tay chân (`app/cover_dien.mjs`)
 Vai trong mẫu là người thì Claude gợi ý diễn viên có tay chân. Khi giữ cách edit, app bắt dáng người trong mẫu sau lúc viết kịch bản, đoán người nào là vai nào theo cú có mặt (`doanVai`), cắt động tác theo từng cú thành tệp `dt_*.dongtac.json` đặt cạnh `canh.py`, rồi dặn Claude gọi đúng tệp. Đoán sai thì người dùng chọn lại ở mục Động tác. Chỉ loại có hai tay hai chân mới theo được.
+
+118 diễn viên đều gán được cho vai. 87 người có dáng người (hai tay, hai chân) thì nhận được động tác bắt từ mẫu; con bốn chân, cá, rắn, côn trùng thì Claude tự cho diễn.
 
 ## 5. Bảng điểm đo gì
 Chấm hai lần: trên bảng phân cảnh (trước khi vẽ, lệch thì tự nhờ Claude sửa, tối đa hai lần, và chỉ khi người dùng chưa tự nhờ sửa) và trên phim đã vẽ.
