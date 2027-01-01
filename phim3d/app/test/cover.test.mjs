@@ -57,6 +57,15 @@ test('bộ dựng hình cài dở, Python chưa có numpy: nói rõ phải cài 
   try { const c = Object.assign(Object.create(Cover.prototype), { goc: d }); await assert.rejects(c.py('cover_do.py', ['x']), (e) => /Cài phần còn thiếu/.test(c.noiLoi(e))); } finally { if (cu === undefined) delete process.env.NTV_PYTHON; else process.env.NTV_PYTHON = cu; }
 });
 
+test('đồ vật trong kho vào được Cover: Claude thấy danh sách, mã lạ bị bỏ, sửa kịch bản không mất, phim nhận đúng món', () => {
+  const o = { nv: ['ho'], bc: ['rung'] }, cu = cuBd(4).map((c, i) => ({ ...c, mon: [['dv_luatri', 'dv_leutri', 'dv_luatri'], 'x', ['dv_khongc', 'dv_luatri', 7, 'constructor'], undefined][i] })), bd = V.docBanDung({ ten: 'A', cu }, { sl: SL, co: true, dai: 10, ...o });
+  assert.deepEqual(bd.cu.map((c) => c.mon), [['dv_luatri', 'dv_leutri'], [], ['dv_luatri'], []]); assert.deepEqual(V.monPhim(bd.cu), ['dv_luatri', 'dv_leutri']); assert.deepEqual(V.vaoKichBan(V.raKichBan(bd), bd, o).cu.map((c) => c.mon), bd.cu.map((c) => c.mon));
+  const ke = V.loiKe({ bd, doan: [{ noi: 'rung', tu: 0, den: 10 }], tenNv: {}, sl: SL, tenBc: (m) => m }); assert.match(ke, /Cú 1:.*Phải thấy rõ đồ vật: 'dv_luatri' Đống lửa trại, 'dv_leutri' Lều cắm trại/); assert.doesNotMatch(ke, /Cú 2:.*Phải thấy rõ đồ vật/);
+  const kho = { nhan_vat: [], boi_canh: [] }, nhac = () => V.nhacViet({ sl: SL, loi: [], pt: { tom_tat: 'x', cu: SL.cu.map(() => ({ co: 'trung', vai: [], ke: 'x' })), vai: [], noi: [] }, cd: new Set(['toan_bo']), cua: 'khac', vaiNv: {}, noiBc: {}, kho, tieng: 'vi', yeu_cau: '', dai: 10, them: 0, tenNv: {} }); assert.match(nhac(), /dv_ruongk Rương kho báu/);
+  K.AN.add('dv_ruongk'); try { assert.doesNotMatch(nhac(), /dv_ruongk/); } finally { K.AN.delete('dv_ruongk'); }
+  assert.equal(V.monPhim(Array.from({ length: 12 }, (_, i) => ({ mon: [[...K.TN.keys()].filter((m) => m.startsWith('dv_'))[i]] }))).length, 8);
+});
+
 test('chống chép lời: câu gần giống bị bắt, câu mới và câu cảm thán thì không', () => {
   const goc = [{ chu: 'Đứng lại, trả bánh cho ta!' }]; for (const s of ['Đứng lại! Trả bánh cho ta', 'đứng lại trả bánh cho tôi ngay', 'Này cậu kia, đứng lại, trả bánh cho ta! Không thì đừng có trách tớ nhé.']) assert.equal(V.cauChep([{ chu: s }], goc).length, 1, s);
   for (const s of ['Bánh của ta đâu mất rồi?', 'Ơ kìa!', 'Chờ tớ với nào bạn ơi']) assert.equal(V.cauChep([{ chu: s }], goc).length, 0, s); assert.ok(V.chepHinh('coca cola', ['COCA COLA']) && !V.chepHinh('BÙM!', ['COCA COLA'])); assert.ok(V.giongLoi('待って、私も行きます', '待って私も行きます') > .9);

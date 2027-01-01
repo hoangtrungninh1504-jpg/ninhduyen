@@ -1,6 +1,6 @@
 // Các ô chọn dùng ở nhiều nơi: model, logo, âm trong kho, đồ vật và ảnh. Trang Làm phim, hộp Sửa phim, hộp Phụ đề và logo cùng dùng.
 import { api } from './api.js';
-import { $, $$, bao, boDau, congTac, docLogo, el, ic, nut, nutNghe, oChon, so, truong } from './chung.js';
+import { $, $$, bao, boDau, congTac, docLogo, dongTo, el, ic, moTo, nut, nutHinh, nutNghe, oChon, so, truong } from './chung.js';
 import { KHO, dsAm, monNgan, taiKho } from './trang_thai.js';
 
 export const oModel = (v, doi) => {
@@ -32,9 +32,9 @@ export function oAmKho(chon, doi, { nhieu = 12 } = {}) {
 }
 
 /** Đồ vật 3D và ảnh để đặt vào phim: món của người dùng ở trên, kho có sẵn chia ngăn gập lại ở dưới. Gõ tìm thì ngăn nào có món khớp tự mở. */
-export function oTaiNguyen(chon, doi, { nhieu = 8, khac = [] } = {}) { // khac: [[tên nhóm, lời nói thêm, [thẻ]]], những nhóm khác nằm chung ô tìm
-  const ds = [...monNgan('do_vat'), ...monNgan('hinh_anh')]; if (!ds.length && !khac.length) return null;
-  const the = (x) => oThe({ kieu: 'checkbox', ten: 'tn', ma: x.ma, chon: chon.includes(x.ma), hinh: x.hinh, chu: x.ten, tim: `${x.tinh ?? ''} ${x.ngan ?? ''}`, dau: '✓', doi: (o) => { if (!o.checked) chon.splice(chon.indexOf(x.ma), 1); else if (chon.length >= nhieu) { o.checked = false; return bao(`Mỗi phim chọn tối đa ${nhieu} đồ vật và ảnh.`, { xau: true }); } else chon.push(x.ma); dem(); doi(); } });
+export function oTaiNguyen(chon, doi, { nhieu = 8, khac = [], anh = true } = {}) { // khac: [[tên nhóm, lời nói thêm, [thẻ]]], những nhóm khác nằm chung ô tìm
+  const ds = [...monNgan('do_vat'), ...(anh ? monNgan('hinh_anh') : [])]; if (!ds.length && !khac.length) return null;
+  const the = (x) => oThe({ kieu: 'checkbox', ten: 'tn', ma: x.ma, chon: chon.includes(x.ma), hinh: x.hinh, chu: x.ten, tim: `${x.tinh ?? ''} ${x.ngan ?? ''}`, dau: '✓', doi: (o) => { if (!o.checked) chon.splice(chon.indexOf(x.ma), 1); else if (chon.length >= nhieu) { o.checked = false; return bao(anh ? `Mỗi phim chọn tối đa ${nhieu} đồ vật và ảnh.` : `Mỗi cú máy đặt tối đa ${nhieu} đồ vật.`, { xau: true }); } else chon.push(x.ma); dem(); doi(); } });
   const cua = ds.filter((x) => x.nguon !== 'san'), san = ds.filter((x) => x.nguon === 'san');
   const ngan = [...new Set(san.map((x) => x.ngan))].map((t) => { const l = san.filter((x) => x.ngan === t), so_ = el('span', {}); return { l, so_, chon: () => l.filter((x) => chon.includes(x.ma)).length, o: el('details', { open: l.some((x) => chon.includes(x.ma)) }, el('summary', {}, `${t} `, so_), el('div', { class: 'luoi' }, l.map(the))) }; });
   for (const [t, ta, l] of khac) { const so_ = el('span', {}), dem_ = () => l.filter((x) => $('input', x).checked).length; ngan.push({ l, so_, chon: dem_, o: el('details', { open: dem_() > 0, onchange: () => dem() }, el('summary', {}, `${t} `, so_), ta && el('p', { class: 'mo nho' }, ta), el('div', { class: 'luoi nv' }, l)) }); }
@@ -46,6 +46,11 @@ export function oTaiNguyen(chon, doi, { nhieu = 8, khac = [] } = {}) { // khac: 
     khong.textContent = n ? '' : 'Không có đồ vật nào khớp. Thử một từ ngắn hơn.';
   };
   return el('div', { class: 'tn-kho' }, cua.length > 0 && el('div', { class: 'luoi' }, cua.map(the)), ngan.length > 0 && [el('label', { class: 'tim' }, el('span', { class: 'an' }, 'Tìm trong kho đồ vật có sẵn'), ic('tim'), el('input', { class: 'o', type: 'search', name: 'tim-do', placeholder: `Tìm trong ${ngan.reduce((a, g) => a + g.l.length, 0)} đồ vật có sẵn`, oninput: loc })), ngan.map((g) => g.o), khong]);
+}
+/** Đồ vật của một cú máy: món đã chọn thành thẻ nhỏ có nút bỏ, nút thêm mở tờ chọn từ kho. chon là mảng mã, sửa tại chỗ. */
+export function oMonCu(chon, doi, { cu, nhieu = 4 } = {}) {
+  const o = el('div', { class: 'mon-cu' }), ve = () => o.replaceChildren(...[chon.length > 0 && el('ul', { class: 'da-chon', 'aria-label': `Đồ vật trong cú ${cu}` }, chon.map((m) => { const x = monNgan('do_vat').find((y) => y.ma === m), ten = x?.ten ?? 'Món đã ẩn'; return el('li', {}, x?.hinh && el('img', { src: x.hinh, alt: '' }), el('span', {}, ten), nutHinh('dong', `Bỏ ${ten} khỏi cú ${cu}`, () => { chon.splice(chon.indexOf(m), 1); ve(); doi(); $('.pc-them', o)?.focus(); })); })),
+    chon.length < nhieu && el('button', { type: 'button', class: 'pc-them', 'aria-label': `Đặt đồ vật vào cú ${cu}`, onclick: () => moTo({ ten: `Đồ vật trong cú ${cu}`, than: [el('p', { class: 'mo' }, 'Claude sẽ đặt món bạn chọn vào cú máy này.'), oTaiNguyen(chon, () => {}, { nhieu, anh: false })], chan: [nut('Xong', () => dongTo(), { kieu: 'chinh' })], khiDong: () => { ve(); doi(); $('.pc-them', o)?.focus(); } }) }, 'Đặt đồ vật')].filter(Boolean)); ve(); return o;
 }
 /** Ô tìm theo tên đặt trên các nhóm thẻ. Tờ dựng lại sau mỗi lần chọn nên chữ đang tìm giữ ở TIM; mở tờ thì xóa. */
 export const TIM = { q: '' };

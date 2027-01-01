@@ -432,7 +432,7 @@ export class PhimDai {
     const { h, v } = this, s = v.sua_dai; if (!s) return;
     if (this.dy.da_sua !== s.khoa) {
       let sua = new Map(), dy = { ...this.dy, chuong: this.dy.chuong.map((c) => ({ ...c })) };
-      if (s.chuong) { const c = dy.chuong.find((x) => x.ma === s.chuong), cu = c.dai; if (s.dai_chuong) c.dai = s.dai_chuong; ghiSua(c, v.yeu_cau); sua.set(c.ma, { yeu_cau: v.yeu_cau, ...(cu !== c.dai ? { dai_cu: cu } : {}) }); dy.den = v.dai; }
+      if (s.chuong) { const c = dy.chuong.find((x) => x.ma === s.chuong), cu = c.dai; if (s.dai_chuong) c.dai = s.dai_chuong; ghiSua(c, v.yeu_cau); c.mon = [...new Set([...(c.mon ?? []), ...Object.keys(v.tai_nguyen ?? {}).filter((m) => v.yeu_cau.includes(m))])]; /* món vừa chọn thêm phải được chép vào chương này */ sua.set(c.ma, { yeu_cau: v.yeu_cau, ...(cu !== c.dai ? { dai_cu: cu } : {}) }); dy.den = v.dai; }
       else if (v.den && v.dai === this.dy.den) dy.chuong.forEach((c, i) => { const a = Math.max(0, v.tu - this.t[i]), b = Math.min(c.dai, v.den - this.t[i]); if (b - a > .05) ghiSua(c, v.yeu_cau, a > 0 || b < c.dai ? `giây ${+a.toFixed(1)} đến ${+b.toFixed(1)}: ` : ''); if (b - a > .05) sua.set(c.ma, { yeu_cau: v.yeu_cau, ...(a > 0 || b < c.dai ? { tu: +a.toFixed(2), den: +b.toFixed(2) } : {}) }); });
       else ({ dy, sua } = await this.hoi(lan, (q) => nhacSuaDanY(v, dy, q), (x) => docSuaDanY(x, v, dy), 'Claude đang tìm những chương cần sửa'));
       this.doiDy(dy);

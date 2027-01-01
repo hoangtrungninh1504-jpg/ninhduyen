@@ -1,7 +1,8 @@
 // Trang Phân cảnh: xem từng cú máy, sửa tại chỗ, đổi thứ tự. Mọi thay đổi gom thành lời nhờ Claude sửa qua /api/viec/<mã>/sua.
 import { api } from './api.js';
 import { $, $$, bao, docTo, el, giay, hoi, ic, itDong, khoiTrong, nho, veDau, lam, nut, nutHinh, oChon, oDoan, phutGiay, truong } from './chung.js';
-import { DANG, KHO, TT, giaiDoan, layNV, layViec, lenh, nhanBan, nhomCua, tenPhim, tiLe } from './trang_thai.js';
+import { DANG, KHO, TT, giaiDoan, layNV, layViec, lenh, monNgan, nhanBan, nhomCua, tenPhim, tiLe } from './trang_thai.js';
+import { oMonCu } from './tuy_chon.js';
 import { choChep, hoiXuat, khungThay } from './phong_chieu.js';
 
 export const TEN = 'Phân cảnh';
@@ -104,6 +105,7 @@ function veSua() {
   veLoi();
   $('#sua').replaceChildren(truong(`Chuyện xảy ra trong cú ${i + 1}${c.noiDien && new Set(n.goc.map((x) => x.noiDien)).size > 1 ? ` (${c.noiDien})` : ''}`, el('textarea', { class: 'o', name: 'ta', maxlength: 600, value: c.ta, oninput: (e) => { c.ta = e.target.value; doi(); } })),
     el('div', { class: 'truong' }, el('span', { class: 'pc-dong' }, 'Lời thoại', c.loi.length < 3 && el('button', { type: 'button', class: 'pc-them', onclick: () => { c.loi.push({ ai: ai[0] ?? '', chu: '' }); veSua(); $('.pc-cau:last-child input').focus(); } }, 'Thêm câu')), noi),
+    el('div', { class: 'truong' }, el('span', {}, 'Đặt thêm đồ vật'), oMonCu(c.mon ??= [], doi, { cu: i + 1 })),
     el('fieldset', { class: 'truong' }, el('legend', {}, 'Góc máy'), oDoan('goc-may', g.map((x) => [x, x]), c.co, (v) => { c.co = v; doi(); })),
     el('div', { class: 'hai pc-ba' }, truong('Máy quay', oChon(q.map((x) => [x, x.replace(/^Máy (.)/, (_, a) => a.toUpperCase())]), c.may, (v) => { c.may = v; doi(); })), truong('Vào cú này', oChon(TEN_VAO[c.vaoCu] ? [['', `Giữ như cũ (${TEN_VAO[c.vaoCu]})`], ...VAO.slice(1)] : VAO, c.vao, (v) => { c.vao = v; doi(); }, { disabled: !i })), el('div', { class: 'truong' }, el('span', { id: 'l-dai' }, 'Độ dài'), el('div', { class: 'buoc', role: 'group', 'aria-labelledby': 'l-dai' }, el('button', { type: 'button', 'aria-label': 'Ngắn hơn nửa giây', onclick: buoc(-.5) }, '−'), dai, el('button', { type: 'button', 'aria-label': 'Dài hơn nửa giây', onclick: buoc(.5) }, '+')))),
     el('div', { class: 'nut-hang pc-nut' }, nut('Nhờ Claude sửa cú này', veLai, { kieu: 'can-mang', hinh: 'lai' }), el('span', { class: 'dai' }), nutChu('trai', 'Đưa cú này lên trước', 'Lên trước', () => chuyen(-1), { disabled: !i }), nutChu('phai', 'Đưa cú này ra sau', 'Ra sau', () => chuyen(1), { disabled: i === n.cu.length - 1 }), nutChu('cop', 'Nhân đôi cú này', 'Nhân đôi', nhanDoi), nutChu('xoa', 'Xóa cú này', 'Xóa', xoaCu)),
@@ -123,9 +125,13 @@ function khacNhau(c, n = N()) {
   if (c.so === null || c.nhan !== undefined) return []; const g = n.goc[c.so], d = [];
   if (c.ta.trim() && c.ta.trim() !== g.ta) d.push(`chuyện xảy ra: ${gonCau(c.ta)}`);
   if (JSON.stringify(loiSach(c)) !== JSON.stringify(loiSach(g))) d.push(loiSach(c).length ? `lời thoại đúng từng chữ: ${loiSach(c).map((l) => `${l.ai || 'nhân vật phù hợp'} nói "${l.chu}"`).join('; ')}` : 'bỏ hết lời thoại');
+  if (tenMon(c)) d.push(tenMon(c));
   if (c.co !== g.co) d.push(`góc máy ${c.co.toLowerCase()}`); if (c.may !== g.may) d.push(c.may.toLowerCase().replace(/^(?!máy)/, 'máy '));
   if (c.vao) d.push(`vào cú này bằng ${c.vao.toLowerCase()}`); if (Math.abs(c.dai - g.dai) > .05) d.push(`dài ${giay(c.dai)} thay vì ${giay(g.dai)}`); return d;
 }
+/** Đồ vật vừa thêm ở các cú, để app chép vào phim và Claude buộc phải đặt. */
+const monThem = (ds = N().cu) => [...new Set(ds.flatMap((c) => c.mon ?? []))];
+const tenMon = (c) => c.mon?.length && `đặt thêm vào cú này, thấy rõ trong hình: ${c.mon.map((m) => `${monNgan('do_vat').find((x) => x.ma === m)?.ten ?? 'đồ vật'} ('${m}')`).join(', ')}`;
 const daDoi = (c, n) => c.so === null || c.nhan !== undefined || khacNhau(c, n).length > 0;
 const thuTu = (n = N()) => { const { cu } = n, g = cu.filter((c) => c.so !== null && c.nhan === undefined).map((c) => c.so); return g.some((x, i) => i && x < g[i - 1]) ? g : null; };
 const boDi = (n = N()) => { const { cu, goc } = n, con = new Set(cu.filter((c) => c.nhan === undefined).map((c) => c.so)); return goc.filter((c) => !con.has(c.so)); };
@@ -133,7 +139,7 @@ const soDoi = (n = N()) => n.cu.filter((c) => daDoi(c, n)).length + boDi(n).leng
 /** Độ dài mới của phim khi các cú cộng lại khác trước; undefined khi vẫn như cũ. Phim chỉ nhận số giây chẵn. */
 function daiMoi() { const n = N(), t = n.cu.reduce((a, c) => a + c.dai, 0), { min, canh: max } = KHO.dai, d = Math.max(min, Math.min(max, Math.round(t))); return Math.abs(t - n.tong) > .4 && d !== Math.round(n.tong) ? d : undefined; }
 function loiNho() {
-  const { cu, goc, tong } = N(), d = [], ta = (c) => [gonCau(c.ta), loiSach(c).length && `lời thoại: ${loiSach(c).map((l) => `${l.ai || 'nhân vật phù hợp'} nói "${l.chu}"`).join('; ')}`, `góc máy ${c.co.toLowerCase()}`, c.may.toLowerCase(), `dài ${giay(c.dai)}`].filter(Boolean).join(', ');
+  const { cu, goc, tong } = N(), d = [], ta = (c) => [gonCau(c.ta), loiSach(c).length && `lời thoại: ${loiSach(c).map((l) => `${l.ai || 'nhân vật phù hợp'} nói "${l.chu}"`).join('; ')}`, `góc máy ${c.co.toLowerCase()}`, c.may.toLowerCase(), tenMon(c), `dài ${giay(c.dai)}`].filter(Boolean).join(', ');
   const sau = (i) => { const t = cu.slice(0, i).findLast((c) => c.so !== null && c.nhan === undefined); return t ? `ngay sau cú ${t.so + 1}` : 'ở đầu phim'; };
   for (const c of boDi()) d.push(`Bỏ cú ${c.so + 1}.`);
   cu.forEach((c, i) => { if (c.so === null) d.push(`Thêm một cú mới ${sau(i)}: ${ta(c)}.`); else if (c.nhan !== undefined) d.push(`Quay thêm một cú giống cú ${c.nhan + 1}, đặt ${sau(i)}: ${ta(c)}.`); else { const k = khacNhau(c); if (k.length) d.push(`Cú ${c.so + 1}: ${k.join('; ')}.`); } });
@@ -146,7 +152,7 @@ async function guiSua(d) {
 }
 function veLai() {
   const c = N().cu[chon]; if (c.so === null || c.nhan !== undefined) return bao('Cú này mới thêm nên phải gửi cả phim. Bấm nút Gửi Claude ở đầu trang.', { xau: true });
-  const k = khacNhau(c), khac = soDoi() - (k.length ? 1 : 0), gui = (yc) => { const f = () => guiSua({ cu: c.so + 1, yeu_cau: yc }); if (khac) hoi({ ten: 'Chỉ gửi cú này?', than: el('p', {}, `Còn ${khac} chỗ khác bạn đã sửa mà chưa gửi. Gửi riêng cú này thì những chỗ đó sẽ mất.`), nut: 'Chỉ gửi cú này', dong: 'Xem lại', lam: f }); else f(); };
+  const k = khacNhau(c), khac = soDoi() - (k.length ? 1 : 0), gui = (yc) => { const f = () => guiSua({ cu: c.so + 1, yeu_cau: yc, tai_nguyen: monThem([c]) }); if (khac) hoi({ ten: 'Chỉ gửi cú này?', than: el('p', {}, `Còn ${khac} chỗ khác bạn đã sửa mà chưa gửi. Gửi riêng cú này thì những chỗ đó sẽ mất.`), nut: 'Chỉ gửi cú này', dong: 'Xem lại', lam: f }); else f(); };
   if (k.length) return gui(`${k.join('; ')}.`);
   const o = el('textarea', { class: 'o', maxlength: 1000, required: true, placeholder: 'Ví dụ: cho Hổ chớp mắt rồi mới gầm' });
   hoi({ ten: `Muốn đổi gì ở cú ${chon + 1}?`, than: truong('Nói cho Claude biết', o), nut: 'Nhờ Claude sửa', lam: () => { if (!o.value.trim()) throw new Error('Viết điều bạn muốn đổi trước đã.'); setTimeout(() => gui(o.value.trim())); } }); o.focus();
@@ -154,7 +160,8 @@ function veLai() {
 function veCa() {
   const v = phim(), y = loiNho(); if (N().cu.some((c) => c.so === null && !c.ta.trim())) return bao('Cú mới thêm chưa kể chuyện gì xảy ra. Viết một câu cho cú đó trước đã.', { xau: true });
   if (y.length > 4000) return bao('Sửa nhiều quá trong một lần. Gửi bớt một nửa trước, xong gửi tiếp.', { xau: true });
-  if (y) return guiSua({ yeu_cau: y, dai: daiMoi() });
+  const mon = monThem(); if (mon.length > 8) return bao('Mỗi lần gửi thêm tối đa 8 đồ vật khác nhau. Bỏ bớt vài món.', { xau: true });
+  if (y) return guiSua({ yeu_cau: y, dai: daiMoi(), tai_nguyen: mon });
   if (v.trang_thai === 'duyet') return lam(async () => { await lenh(() => api.vePhim(id)); location.hash = `#dang-ve/${id}`; }, $('#pc-ve'));
   hoiXuat(v, 'Bạn chưa sửa gì ở phân cảnh. Muốn vẽ lại nét hơn hay đổi khung hình?');
 }

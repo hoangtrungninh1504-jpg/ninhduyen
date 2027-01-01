@@ -1,7 +1,7 @@
 // Cover cả video dài: chia theo chỗ cắt thật của mẫu thành các chương tối đa 30 giây, rồi giao cho máy làm phim dài (phim_dai.mjs) viết, vẽ, làm tiếp và sửa từng chương.
 import { createHash } from 'node:crypto';
 import { CANH_DAI, laDV } from './kho.mjs';
-import { CAU_CHUONG, FPS, chiaDoan, gopLoi, loiKe, so3 } from './cover_viet.mjs';
+import { CAU_CHUONG, FPS, chiaDoan, gopLoi, loiKe, monPhim, so3 } from './cover_viet.mjs';
 
 const khung = (t) => Math.round(t * FPS);
 export const XE_NHIEU = 4, DV_NHIEU = 8, CU_CHUONG = 22;
@@ -55,11 +55,11 @@ export function chiaPhan(bd) {
 }
 
 /** Các phần -> dan_y.json. Câu có tệp giọng thì đã gắn dau_wav (dấu của tệp). Mỗi chương có khoa: trùng khoa là y nguyên, dùng lại hình đã vẽ được (không tính câu dặn chung, để app đổi câu dặn thì phim cũ khỏi vẽ lại). them(p, nv): dặn riêng cho phần đó. */
-export function lapDanYCover({ phan, dai, tenNv, sl, nhac, mauSac, them = () => '' }) {
+export function lapDanYCover({ phan, dai, tenNv, sl, nhac, mauSac, them = () => '', mon = [] }) { // mon: đồ vật đã chép vào phim
   const loi = [], chuong = phan.map((p, k) => {
     const nv = [...new Set([...p.cu.flatMap((c) => c.nv), ...p.loi.map((l) => l.ai)])], dv = nv.filter((m) => laDV(m)), doan = p.doan;
     const rieng = them(p, nv), bang = loiKe({ bd: p, doan, tenNv, sl: { cu: sl?.cu ?? [], nhip: null }, coWav: p.loi.some((l) => l.dau_wav), nhac: null, tenBc: (m) => `'${m}'`, mauSac, trongPhimDai: true, them: rieng });
-    const c = { ma: k + 1, ten: `Phần ${k + 1}`, dai: p.dai, noi: doan[0].noi, ...(doan.length > 1 ? { noi_them: doan.slice(1).map((d) => d.noi) } : {}), nhan_vat: nv.filter((m) => !laDV(m)).map((m) => ({ ten: m })), ...(dv.length ? { dien_vien: dv } : {}), viec: p.cu.map((x) => x.ke).join('. ').slice(0, 1400), ket: p.cu.at(-1).ke.slice(0, 500), vao: k && ['den', 'trang'].includes(p.vao) ? p.vao : 'cat', nhac: (typeof nhac === 'function' ? nhac(p) : nhac) ?? '', thoai: p.loi.map((l) => loi.push(l)), mon: [], bang };
+    const c = { ma: k + 1, ten: `Phần ${k + 1}`, dai: p.dai, noi: doan[0].noi, ...(doan.length > 1 ? { noi_them: doan.slice(1).map((d) => d.noi) } : {}), nhan_vat: nv.filter((m) => !laDV(m)).map((m) => ({ ten: m })), ...(dv.length ? { dien_vien: dv } : {}), viec: p.cu.map((x) => x.ke).join('. ').slice(0, 1400), ket: p.cu.at(-1).ke.slice(0, 500), vao: k && ['den', 'trang'].includes(p.vao) ? p.vao : 'cat', nhac: (typeof nhac === 'function' ? nhac(p) : nhac) ?? '', thoai: p.loi.map((l) => loi.push(l)), mon: monPhim(p.cu).filter((m) => mon.includes(m)), bang };
     c.khoa = createHash('sha256').update(JSON.stringify([c.dai, c.noi, c.noi_them, c.nhan_vat, c.dien_vien, c.vao, nv.map((m) => tenNv[m]), p.tom_tat, p.am, doan, p.cu, mauSac, rieng, p.loi.map((l) => [l.ai, l.chu, l.dau_wav, l.tu, l.den])])).digest('hex').slice(0, 24); return c;
   });
   return { danY: { mach: [], chuong, den: dai }, loi };
