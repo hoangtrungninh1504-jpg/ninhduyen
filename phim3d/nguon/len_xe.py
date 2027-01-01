@@ -19,6 +19,7 @@ F_ = 24; LAI_MAX = .56      # góc lái lớn nhất của xe (rad), xem THUOC_T
 VO_CUC = 1e6
 SOM = {'may_bay': 1.9, 'thuyen': 1.45, 'tau_hoa': 1.5}      # thành cao, có cánh: vọt lên trước rồi mới vào ghế, khỏi chui qua cánh, mạn thuyền, vách buồng lái
 CO_CHAN = .30      # co chân lúc nhảy qua thành xe, phần của cỡ người
+NHUONG = .8      # hai người cùng cửa: người sau nhảy khi người trước đã đi được chừng này quãng nhảy
 HAI_BANH = ('xe_dap', 'xe_may')      # xe chỉnh được yên, ghi đông theo người lái (chinh_xe.py)
 TEN_CHO = {'lai': 'ghế lái', 'ben': 'ghế cạnh người lái', 'sau': 'ghế sau'}
 
@@ -231,6 +232,10 @@ def _doi_vo_lang(xe, tam, e):
 
 
 # ───────────────────────── móc vào DienVien ─────────────────────────
+def _ho_doan(a, b, c):
+    d = b-a; return float(np.linalg.norm(a+d*np.clip((c-a)@d/max(d@d, 1e-9), 0, 1)-c))
+
+
 def _cho_trong(s, r, t, len_, tu=None):
     """Nhiều người lên, xuống một cửa: người sau đứng nhích dọc thân xe (cửa sau đuôi thì nhích ngang) tới chỗ trống gần nhất, khỏi chồng khít lên nhau."""
     P = s.p; toa = lambda q: np.array(P.duong(min(max(q[0], 0.), P.dai))[0][:2])+np.array([math.cos(h_ := P.duong(min(max(q[0], 0.), P.dai))[1]), math.sin(h_)])*q[1]; co = []
@@ -245,9 +250,24 @@ def _cho_trong(s, r, t, len_, tu=None):
     if tu is not None: o = toa(tu); ds.sort(key=lambda l: .5*math.hypot(*l)+float(np.linalg.norm(toa(r.cua(t, l))-o)) if any(l) else 0.)      # lên xe: chỗ trống gần phía mình đang đứng, khỏi đi cắt ngang nhau
     for l in ds:
         q = toa(r.cua(t, l)); ho = min([float(np.linalg.norm(q-c))-k for c, k in co] or [9.])
-        if ho >= 0: return l
+        if ho >= 0 and (tu is None or all(_ho_doan(o, q, c) >= .42 for c, _ in co)): return l      # chỗ trống mà đường tới đó không giẫm qua người đang đợi
         if tot is None or ho > tot[0]+1e-6: tot = ho, l
     return tot[1]
+
+
+def _cho_luot(s, r, t, dai, hs=NHUONG):
+    """Người khác đang nhảy qua đúng cửa này thì đợi họ vào ghế, xuống tới đất rồi mới nhảy, khỏi nhập vào nhau giữa không trung. Xe đang chạy thì không đợi được."""
+    for _ in range(12):
+        t_ = t
+        for n in s.p.nv:
+            for q in getattr(n, 'chuyen_xe', ()) if n is not s else ():
+                if q.xe is not r.xe or math.dist(q.c['cua'], r.c['cua']) > .8: continue
+                for a, b in ([] if q.san else [(q.t0, q.t1)])+([(q.t2, q.t3)] if q.t2 < VO_CUC else []):
+                    if a-hs*dai < t_ < a+hs*(b-a): t_ = round(a+hs*(b-a), 3)
+        if t_ == t: return t
+        if math.dist(r.cua(t_, r.lech_len), r.cua(t, r.lech_len)) > .08: return t
+        t = t_
+    return t
 
 
 def _sai_ben(s, r, o, t):
@@ -286,6 +306,7 @@ def len_xe(s, t, xe, cho=None):
     if t <= 0: s.chuyen_xe.append(r); s.cat.append(r); return 0.
     a = s._xep_di(); den = max([t, *(d['den'] for d in a)]) if a and a[-1]['den'] > t else t; q = r.cua(den); o = s._cuoi_duong(); xa = math.dist(q, o); r.lech_len = _cho_trong(s, r, den+max(xa/1.2, 0)*(xa > .2), True, o); q = r.cua(den, r.lech_len); xa = math.dist(q, o); _sai_ben(s, r, o, den)
     if xa > .2: den = s.di(den, s=q[0], ngang=q[1], toc=None if xa < 8 else 2.6, kieu='di' if xa < 8 else 'chay')
+    den = _cho_luot(s, r, den, .95+.12*max(0., c['ngoi'][2]-.6))
     r.t0 = den; r.t1 = round(den+.95+.12*max(0., c['ngoi'][2]-.6), 3); s.chuyen_xe.append(r); s.cat.append(r); s._kq = None; return r.t1
 
 
@@ -295,6 +316,7 @@ def xuong_xe(s, t):
     if not s.chuyen_xe or s.chuyen_xe[-1].t2 < VO_CUC: raise ValueError(f'{s.ten} đang không ngồi trên xe nào')
     r = s.chuyen_xe[-1]
     if t < r.t1: raise ValueError(f'{s.ten} tới giây {r.t1:g} mới ngồi xong, xuống xe sau đó')
+    t = _cho_luot(s, r, t, .95+.10*max(0., r.c['ngoi'][2]-.6), .4)
     r.t2, r.t3 = t, round(t+.95+.10*max(0., r.c['ngoi'][2]-.6), 3); s._kq = None; r.lech = _cho_trong(s, r, r.t3, False)
     P, h, _, _ = r.xe._vi_tri(r.t3); x, y = r.c['cua']; g = math.atan2(x, -(y-r.c['ngoi'][1])) if abs(x) < .3 else math.copysign(math.pi/2, x); s.quay_.append((t, h+g-s.p.duong(min(max(r.xe.s0+r.xe._s(r.t3), 0), s.p.dai))[1], None, .3)); return r.t3
 

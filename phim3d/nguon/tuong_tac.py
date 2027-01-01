@@ -170,7 +170,8 @@ class Than:
         q = do('dau')
         if q is not None: lo, hi = np.percentile(q, 1.5, 0), np.percentile(q, 98.5, 0); c, r = (lo+hi)/2, (hi-lo)/2
         else: z = (P['dau'][2]*.98+H)/2; r = A_(.82, .86, 1.)*(H-z); c = A_(P['dau'][0], P['dau'][1]-.06*r[1], z)
-        s.dau_c, s.dau_r = c-P['dau'], r; them('dau', c, c, r)
+        s.dau_c, s.dau_r = c-P['dau'], r; them('dau', c, c, r); q = do('dau')
+        s.gay = np.zeros((0, 3)) if q is None else (lambda q: np.stack([q[(q @ v).argmax()] for a_ in np.linspace(0, math.pi, 13) for z_ in (-.5, 0, .5) for v in [A_(math.cos(a_), math.sin(a_), z_)]]))(q-P['dau'])      # các điểm nhô xa nhất phía sau đầu: búi tóc, tóc dày
         if len(s.mu):      # mũ: mỗi lát một đĩa dẹt, vành rộng chóp nhọn đều theo đúng dáng
             z0, z1 = s.mu[:, 2].min(), s.mu[:, 2].max(); m = np.linspace(z0, z1, 6)
             for a_, b_ in zip(m, m[1:]):
@@ -977,10 +978,24 @@ def cuoi(A, lung_cao=None, rong=None, nhip=4., bpm=100., nhun=.07):
 
 def dua(A, nhip=6.):
     """Dựa lưng vào tường phía sau, một chân chống tường, hai tay chống hông, thở ra rồi nhìn quanh."""
-    k = Kich('dựa tường', [A], nhip); gap = -9; ds = .2*A.dai_chan; kh, _ = dang_nghieng(gap); kh['dau'] = (6, 0, 0); H = A.cao
-    ts = lambda y: (kh, (0, y, -.035)); t1 = nhip*.28; k.dang(0, 0, *ts(.1)); k.nhin = [(0, nhip*.35, nhip*.65, cho((H, -H, H*.8)), .7), (0, nhip*.68, nhip+1, cho((-H, -H, H*.9)), .7)]
-    yt = ds+max(float(P[:, 1].max()) for u in (t1, nhip*.5, nhip*.95) for kk, P in mat_ngoai(A, k.tinh(u)['the'][0]) if kk in ('hong', 'lung', 'nguc', 'dau'))
-    k.moc[0] = []; dy = ds/A.dai_chan; k.dang(0, 0); k.dang(0, t1*.5, *dang_nghieng(6, .03)); k.dang(0, t1, *ts(.1+dy)); k.dang(0, nhip*.62, {**kh, 'nguc': (-5, 0, 4)}, ts(.1+dy)[1]); k.dang(0, nhip, *ts(.1+dy))
+    k = Kich('dựa tường', [A], nhip); k.mem = .02; ds = .2*A.dai_chan; H = A.cao; t1 = nhip*.28; toc = .03*H if 'phu_toc_1' in A.P else 0.      # tóc dài thả sau lưng cần một khe để nằm
+    def sau(kh):
+        """Chỗ nhô ra sau nhất của từng phần thân."""
+        k.moc[0] = []; k.dang(0, 0, kh, (0, .1, -.035)); k._nho.clear(); r = {}
+        for kk, P in mat_ngoai(A, k.tinh(0)['the'][0]): r[kk] = max(r.get(kk, -9), float(P[:, 1].max()))
+        p_, R_ = k.tinh(0)['the'][0]['dau']; return r['hong'], max(r['lung'], r['nguc']), max(r['dau'], float((p_+A.gay @ R_.T)[:, 1].max()) if len(A.gay) else -9)
+    tot = None
+    for g1 in range(-16, 21, 2):       # hông và lưng cùng chạm tường: dò độ ngả của hông, độ cong của lưng
+        for g2 in (-8, -4, 0, 4, 8):
+            kh = {'hong': (g1, 0, 0), 'lung': (g2*.5, 0, 0), 'nguc': (g2*.5, 0, 0), 'co': (-(g1+g2)*.4, 0, 0), 'dau': (-(g1+g2)*.5, 0, 0)}; yh, yl, _ = sau(kh); gia = abs(yh-yl-toc)/H+.0012*abs(g2)+.0006*abs(g1)
+            if tot is None or gia < tot[0]: tot = (gia, kh, max(yh, yl+toc))
+    _, kh, yt = tot
+    dang = lambda c_, x: {**kh, 'co': (kh['co'][0]+c_, 0, x*.3), 'dau': (kh['dau'][0]-c_*.35, 0, x*.7)}
+    for c_ in range(0, 49, 4):       # đầu to, tóc búi: cúi cổ ra trước cho đầu không lún vào tường, kể cả lúc ngoái nhìn hai bên
+        if max(sau(dang(c_, x))[2] for x in (0, 38, -38))+toc*.5 <= yt-.012*H: break
+    yt += ds; dy = ds/A.dai_chan; ho = (0, .1+dy, -.035); k.moc[0] = []; k.dang(0, 0); k.dang(0, t1*.5, *dang_nghieng(6, .03))
+    for t, x, n in ((t1, 0, 0), (nhip*.42, 0, 0), (nhip*.52, 38, 2), (nhip*.64, 38, 2), (nhip*.76, -38, -2), (nhip, -38, -2)): k.dang(0, t, {**dang(c_, x), 'nguc': (kh['nguc'][0], 0, n)}, ho)
+    k._nho.clear()
     k.vat['tuong'] = dict(loai='tuong', duong=cho((0, yt, 0)), hinh=[('hop', (0, .05*H, H*.75), (H*.9, .05*H, H*.75))]); z = max(A.P['hong'][2]*.93-.03*A.dai_chan, cao_vai(A)-.03*A.dai_chan-.84*tay_day(A))
     c = A.P['co_chan_P']; q = A.khoi[A.theo_khop['co_chan_P'][0]]; got = float(q[1][1]+q[3][1]); R = quay(78, 0, 0); zc = A.P['goi_P'][2]*.6; day = A_(0, (q[1][1]+q[2][1])/2, -c[2]); hp = k.tinh(nhip)['the'][0]['hang_P'][0]
     while np.linalg.norm(A_(c[0], yt, zc)-R @ day-hp) > .96*sum(A.chan['P']) and zc < hp[2]: zc += .02*A.cao
@@ -1032,8 +1047,8 @@ def _dap_tay(A, B, nhip, xa):
 
 def om(A, B, nhip=6.4):
     gon = ((0, .15, .5, True), (.03, .15, .5, True), (0, .15, .5, 'nam'), (.02, .15, .5, 'ho')); vong = ((0, .25, .24), (0, .5, .24), (7, .4, .3))
-    if len(A.mu) or len(B.mu): vong = tuple((*v, False, b) for b in (.55, .35, 0.) for v in (vong[0], vong[2]))      # đội mũ: ưu tiên hai đầu lệch hẳn sang hai bên, không với tới thì mới đứng thẳng nhau
-    return _thu_khe((A, B), lambda e: _om(A, B, nhip, *e), (*vong, *gon) if min(tay_day(t)/(nua_vai(t)+bung_truoc(t)) for t in (A, B)) > 1.1 else gon, False)       # luôn thử ôm vòng tay trước, không được mới đổi kiểu
+    if len(A.mu) or len(B.mu): vong = tuple((*v, False, b) for b, v in ((.35, vong[0]), (0., vong[0]), (.35, vong[2]), (0., vong[2])))      # đội mũ: ưu tiên hai đầu lệch hẳn sang hai bên, không với tới thì mới đứng thẳng nhau
+    return _thu_khe((A, B), lambda e: _om(A, B, nhip, *e), (*vong, *gon) if min(tay_day(t)/(nua_vai(t)+bung_truoc(t)) for t in (A, B)) > 1.1 else gon, False, _vong_lung if len(A.mu) or len(B.mu) else None)       # luôn thử ôm vòng tay trước, không được mới đổi kiểu
 
 
 def _om(A, B, nhip, cui, tre, dai, gon=False, ben=0.):
@@ -1062,15 +1077,15 @@ def _om(A, B, nhip, cui, tre, dai, gon=False, ben=0.):
         return sat(k, t1, dat, xa=.6*C.cao, lan=7, khop=khop) if khop else sat(k, (0, t1, t2), dat, khe=khe)
     if len(C.mu) or len(N.mu):       # đội mũ: ngửa, nghiêng đầu, lệch người sang bên tới khi vành mũ không cấn mà vẫn đứng sát được
         goc_, x0, tot, nv_ = (vc[0]['dau'], vn[0]['dau']), x, None, k.nv; k.nv = [t.tran or t for t in nv_]; d0 = do_xa(); k.nv = nv_      # d0: không mũ thì đứng cách bao xa; gần hơn nữa là ép tay vào người
-        for m in ((1., 1.5, 2.2) if not ben else (2., 3., 4.)):
-            for p, r_, kia in ((0, 0, 0), (-16, 0, 0), (-30, 0, 0), (-10, 14, 0), (-12, 26, 0), (18, 6, 0), (0, -24, 0), (-40, 0, 0), (-30, 0, -16), (-12, 20, -16)):      # kia: người không mũ ngẩng lên
-                x = x0*m
-                for v, g_, th in zip((vc, vn), goc_, (C, N)): v[0]['dau'] = (g_[0]+p, g_[1]-r_, g_[2]) if len(th.mu) else (g_[0]+kia, *g_[1:])
-                u = do_xa(('hong', 'lung', 'nguc', 'co', 'dau')); gia = max(u, d0)+.10*abs(x-x0)+.35*max(0, ben*((C.tran or C).dau_r[0]+(N.tran or N).dau_r[0])-x)+.0006*C.cao*(abs(p)+abs(r_)+abs(kia))
-                if tot is None or gia < tot[0]: tot = (gia, x, vc[0]['dau'], vn[0]['dau'])
+        ung = [(.10*abs(x0*m-x0)+.0006*C.cao*(abs(p)+abs(r_)+abs(kia)+.5*abs(ngoanh))+.35*max(0, ben*((C.tran or C).dau_r[0]+(N.tran or N).dau_r[0])-x0*m), x0*m, p, r_, kia, ngoanh) for m in ((1., 1.5, 2.2) if not ben else (2., 3., 4.)) for p, r_, kia, ngoanh in ((0, 0, 0, 0), (-16, 0, 0, 0), (-30, 0, 0, 0), (-10, 14, 0, 0), (-12, 26, 0, 0), (18, 6, 0, 0), (0, -24, 0, 0), (-40, 0, 0, 0), (-30, 0, -16, 0), (-12, 20, -16, 0), (-6, 6, 0, 24), (4, 10, 0, 40))]      # kia: người không mũ ngẩng lên; ngoanh: quay mặt qua vai, mũ lưỡi trai cần thế này
+        for phat, x, p, r_, kia, ngoanh in sorted(ung, key=lambda u: u[0]):       # thế ít gượng nhất trước; giá không bao giờ dưới d0+phat nên hết cửa thắng thì thôi
+            if tot is not None and d0+phat >= tot[0]: break
+            for v, g_, th in zip((vc, vn), goc_, (C, N)): v[0]['dau'] = (g_[0]+p, g_[1]-r_, g_[2]+ngoanh) if len(th.mu) else (g_[0]+kia, *g_[1:])
+            gia = max(do_xa(('hong', 'lung', 'nguc', 'co', 'dau')), d0)+phat
+            if tot is None or gia < tot[0]: tot = (gia, x, vc[0]['dau'], vn[0]['dau'])
         _, x, vc[0]['dau'], vn[0]['dau'] = tot
     d = do_xa()
-    if len(C.mu) or len(N.mu): d = max(d+.008*N.cao, d0); dat(d); k._nho.clear()
+    if len(C.mu) or len(N.mu): d = max(d+.002*N.cao, d0); dat(d); k._nho.clear()
     if nam:
         VV = [None, None]; VV[c], VV[n] = vc, vn; q = cho_truoc(A, B, VV, min(max(min(cao_vai(A), cao_vai(B)), max(cao_vai(t)-.6*t.dai_tay for t in (A, B))), max(cao_vai(A), cao_vai(B)))-.25*min(A.dai_tay, B.dai_tay), d); X_, da_, db_, z_, ka, kb, gia_ = q
         if da_+db_ > d: d = da_+db_
@@ -1107,17 +1122,27 @@ def _om(A, B, nhip, cui, tre, dai, gon=False, ben=0.):
     return k
 
 
-def _thu_khe(nv, ham, cac_khe, bat_buoc=True):
+def _vong_lung(k):
+    """Phạt cái ôm mà không bàn tay nào vòng ra được sau lưng người kia (0 là đạt)."""
+    h = k.tinh(k.dai*.45)['the']; goc = 0.
+    for i in (0, 1):
+        for b in BEN: q = (h[i][f'co_tay_{b}'][0]+h[i][f'co_tay_{b}'][1] @ k.nv[i].bam[f'long_{b}']-h[1-i]['nguc'][0]) @ h[1-i]['nguc'][1]; goc = max(goc, math.degrees(math.atan2(abs(q[0]), -q[1])))
+    return max(0., 115-goc)*.0006
+
+
+def _thu_khe(nv, ham, cac_khe, bat_buoc=True, phat=None):
     """Dựng với vài khoảng hở, lấy bản đầu tiên đạt, không có thì bản lún ít nhất."""
     tot = loi = None
     for e in cac_khe:
+        if phat and tot and tot[2] and e[3]: break      # đã có cái ôm đạt, chỉ tay chưa vòng hẳn: khỏi thử các kiểu ôm gọn
         try:
             with _tho_(*nv): k = chot_cham(ham(e))
         except ValueError as x: loi = x; continue
         k._nho.clear(); q = k.kiem(); g = q['cham']*4+q['lun']+max(0, q['co_tay']-92)*.01+.03*len(k.ghi_chu.get('khong_cham', ()))+.06*(not q['dat'])
         if q['dat']: j = k.giat()/k.muc_giat; g += max(0, j-1)*.1; q['dat'] = j < 1
+        xau = phat(k) if phat else 0.; g += xau
         if tot is None or g < tot[0]: tot = (g, k, q['dat'])
-        if q['dat'] and not k.ghi_chu.get('khong_cham'): break
+        if q['dat'] and not k.ghi_chu.get('khong_cham') and not xau: break
     if tot is None or bat_buoc and loi and not tot[2]: raise loi      # đã rõ là hai người này không với tới nhau
     return tot[1]
 
@@ -1314,7 +1339,7 @@ def tao(ten, *than, **ts):
     n = TUONG_TAC[ten][1]
     if len(than) != n: raise ValueError(f"tương tác '{ten}' cần {n} nhân vật, đang có {len(than)}")
     if any(t.bon_chan for t in than): raise ValueError('con vật đứng bốn chân chưa làm được tương tác bằng tay, hãy chọn thân đứng hai chân')
-    if ten != 'om': than = [t.tran or t for t in than]      # chỉ cái ôm mới tránh vành mũ; cõng, khoác vai mà né mũ thì hai người đứng xa nhau, tay với hụt
+    if ten not in ('om', 'dua'): than = [t.tran or t for t in than]      # chỉ cái ôm, dựa tường mới tránh vành mũ; cõng, khoác vai mà né mũ thì hai người đứng xa nhau, tay với hụt
     return chot_cham(TUONG_TAC[ten][2](*than, **ts))
 
 

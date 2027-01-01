@@ -22,14 +22,21 @@ Cập nhật 01/01/2027. Trạng thái: **Xong** (đã ở nhánh chính, đạt
 | Cover: câu thoại hết gọi tên người thật | claude/ntv-cover-video | Xong | Có bài kiểm; dùng giọng gốc thì giữ tên |
 | Mang video cover từ bản app cũ sang | claude/ntv-cover-video | Xong | Có bài kiểm; chưa thử thư mục cũ thật của người dùng |
 | Bắt chuyển động người thật | claude/ntv-cover-dong-tac | Xong (13d6fb2) | Giữ cả phần sửa của phiên nhân vật |
-| Cover: góc máy, cận mặt giống mẫu hơn | claude/ntv-cover-hinh | Đã gộp ở máy ghép cho bản sau (f1c7004), chờ kiểm | Điểm máy quay tăng trên 5 mẫu, không sửa thước đo |
-| Cover: mẫu quay cận tay, cận chân thì phim không thành cận mặt; không nhấc nhân vật để bù cho máy | claude/ntv-cover-video | Đang làm | Bài kiểm đạt và xem hình một phim thật có cú cận chân |
-| Cover: máy quăng đầu cú khi diễn viên đổi sang động tác bắt được | claude/ntv-cover-hinh | Đang làm | may=(0, 0, 1) thì máy không dời; phim 2 diễn viên trên 90 điểm máy quay |
+| Cover: góc máy, cận mặt giống mẫu hơn | claude/ntv-cover-hinh, đã gộp ở claude/ntv-cover-video | Đã gộp ở nhánh ban-ke, chờ kiểm | Phim thật: xe 40 giây 3 chương 56 lên 94, 2 diễn viên 11 giây 100; không sửa thước đo |
+| Cover: mẫu quay cận tay, cận chân thì phim không thành cận mặt; không nhấc nhân vật để bù cho máy | claude/ntv-cover-video | Đã gộp ở nhánh ban-ke, chờ kiểm | Bài kiểm đạt; phim thật có cú cận chân đã xem hình, đúng mẫu; cận tay chưa thử phim thật |
+| Cover: máy quăng đầu cú khi diễn viên đổi sang động tác bắt được | claude/ntv-cover-hinh, đã gộp ở claude/ntv-cover-video | Đã gộp ở nhánh ban-ke, chờ kiểm | Máy dời 0 m; vẽ lại phim thật 28 lên 100 điểm máy quay |
+| Cover: tự sửa lỗi hoạt ảnh một lần sau khi vẽ xong | claude/ntv-cover-video | Xong ở claude/ntv-ghep | Chạy thật một lần trên phim 9 giây: sửa được, thêm khoảng 3 phút; phim nhiều chương chưa thử thật |
+| Cover ca thật của người dùng (ếch, heo, sói): khung khẩu hiệu không in ở mọi cú; mẫu ít câu thì phim ít câu; một cú đủ 5, 6 con; ô dặn riêng luôn hiện | claude/ntv-cover-video | Đã gộp ở nhánh ban-ke, chờ kiểm | Mẫu tự tạo 44 giây 32 cú vẽ trọn bằng Claude thật 95 điểm, đã xem hình; chưa thử các con nằm đè, tựa lên nhau |
+| Cover: cận mặt cả nhóm 2, 3 con bị quay rộng thành toàn thân | claude/ntv-cover-hinh | Đã gộp ở nhánh ban-ke (de976ee), chờ kiểm | Cú 3, 7, 24 của mẫu tự tạo ra đúng cỡ cận |
+| Cover: chạy trọn đường "Làm thử 15 giây đầu" rồi "Lấy cả video" trên mẫu tự vẽ trên 2 phút, có khẩu hiệu suốt | claude/ntv-cover-video | Đã gộp chung ở nhánh ban-ke, chờ chạy thử | Claude thật ra trọn phim, xem hình, đo thời gian |
+| Các con nằm tựa vào nhau; con nhỏ đi trên lưng, bụng con lớn | Chờ phiên chính chia: động tác mới cần phiên nhân vật, động tác; phần nhận ra từ mẫu và dặn Claude thì claude/ntv-cover-video | Chưa làm, đã đề xuất | Hình thật: thân chạm nhau, không xuyên, không lơ lửng |
+| Ôm, bắt tay đặt ở giây 0: khung đầu người thứ hai ngồi thụp rồi bật dậy, tóc văng xuyên nón; ôm khi người thứ nhất quay lưng lại thì người thứ hai đi xuyên qua, app không báo (lỗi cũ) | claude/ntv-cam-xuc | Chưa làm | Cảnh tái hiện: anh_tuan ngang=3.9 quay=90, co_lan ngang=2.9 quay=-90, om ở giây 0 và 0,7 |
+| Cầm ô: trước, sau động tác toàn thân ô biến mất rồi hiện lại đột ngột | claude/ntv-cam-xuc | Chưa làm, nhỏ | Xem khung chạy liền |
 | Cover: nút cất động tác bắt được vào Kho | claude/ntv-cover-video | Chưa làm | Bấm ở trang Cover, thấy món trong ngăn Động tác |
 | Cover: nghe đủ câu khi nhạc nền to | claude/ntv-cover-tieng | Xong; chưa thử phim thật | Số trước, sau ở COVER.md; chưa thử phim thật, chưa chạy Windows |
 | Claude viết cảnh nhanh hơn: xem thử ít lần hơn | claude/ntv-thu-app-that | Xong; chưa đo lại bằng Claude thật sau khi gộp | So 2 phim mỗi bên, chất lượng không giảm |
 | Dựng cảnh bằng Python nhanh hơn | agent trong phiên chính | Xong (981ccef, kho_tinh đạt) | Đầu ra giống hệt trước khi sửa |
-| Đóng gói đủ bản nặng, bản nhẹ, mã nguồn | nhánh chính | Xong, lượt 53094743332 ra đủ ba gói, đã gửi (68d4e7d) | Lượt kiểm ra đủ ba gói |
+| Đóng gói đủ bản nặng, bản nhẹ, mã nguồn | nhánh chính | Xong, lượt 53111451292 (18ec1ba) ra đủ ba gói, đã gửi; lượt trước 53094743332 (68d4e7d) | Lượt kiểm ra đủ ba gói |
 | Phim 3 phút không lời, kịch bản kịch tính, nhiều hiệu ứng, nhạc sôi động cho trẻ em | claude/ntv-phim-3-phut | Đang làm | Đủ 180 giây, người xem độc lập kể lại được chuyện, đã gửi người dùng |
 | Nhạc thiếu nhi sôi động, hay hơn nhạc mẫu đang có | claude/ntv-nhay-hat | Đang làm | Người dùng nghe thấy hay hơn nhạc mẫu |
 
@@ -51,20 +58,20 @@ Cập nhật 01/01/2027. Trạng thái: **Xong** (đã ở nhánh chính, đạt
 | Nằm, gập bụng theo tệp động tác: chân có lúc giật | claude/ntv-nhan-vat-dong-tac | Chưa làm | Đo và xem hình trên video người thật |
 | Động tác kết thúc ở tư thế ngồi thì đứng lên đột ngột | claude/ntv-nhan-vat-dong-tac | Chưa làm | Đo và xem hình trên video người thật |
 | Người mặc váy, nhất là trẻ em: váy lật ở động tác ngồi, đá, nhảy | claude/ntv-nguoi | Xong. Đo lại bằng hai bộ đo riêng: không thấy da hở ở nửa trên đùi, cả khi ngồi xe; váy còn phồng nhẹ khi trồng chuối, lăn, nhặt. Chưa quét mọi mẫu với mọi động tác ở phiên ghép | Bài kiểm quét mọi mẫu mặc váy; người khác đo lại bằng số và hình |
-| Hát khi cầm lồng đèn, muôi: đồ che mặt | claude/ntv-cam-xuc | Đã gộp ở máy ghép cho bản sau, chờ kiểm | Xem hình trước, sau |
-| Cô Lan ngồi ghế: tóc văng ra trước, quấn cằm | claude/ntv-cam-xuc | Đã gộp ở máy ghép cho bản sau, chờ kiểm | Xem hình trước, sau |
-| Tương tác dua: tay không chạm hông | claude/ntv-cam-xuc | Đã gộp ở máy ghép cho bản sau, chờ kiểm | Xem hình trước, sau |
-| Ôm: vành mũ đầu bếp cấn đầu người kia | claude/ntv-cam-xuc | Đã gộp ở máy ghép cho bản sau, chờ kiểm | Xem hình trước, sau |
+| Hát khi cầm lồng đèn, muôi: đồ che mặt | claude/ntv-cam-xuc | Xong, vào nhánh chính ở 18ec1ba | Xem hình trước, sau |
+| Cô Lan ngồi ghế: tóc văng ra trước, quấn cằm | claude/ntv-cam-xuc | Xong, vào nhánh chính ở 18ec1ba | Xem hình trước, sau |
+| Tương tác dua: tay không chạm hông | claude/ntv-cam-xuc | Xong, vào nhánh chính ở 18ec1ba | Xem hình trước, sau |
+| Ôm: vành mũ đầu bếp cấn đầu người kia | claude/ntv-cam-xuc | Xong, vào nhánh chính ở 18ec1ba | Xem hình trước, sau |
 | Soi lỗi độc lập | claude/ntv-soi-loi | Đã ghép tới f6e7d5e, còn Đang làm | |
 | LỖI NGƯỜI DÙNG: kể hổ, gấu, 3 xe mà phim bỏ gấu, chỉ một xe, lại báo "app chưa có" | claude/ntv-soi-loi | Đã ghép. Phim Claude thật đạt khi có chọn sẵn Hổ, Bến Út (bản cũ cùng lựa chọn: bỏ gấu, một xe); không chọn sẵn ai cũng đạt | du_nguoi.test.mjs; phim đúng lời kể đó đủ hổ, gấu, 3 xe, không thoại, cả khi chọn sẵn và không chọn |
 | Màu xe theo lời kể (mọi xe biết nói, xe mẫu, xe bánh lớn của thú) | claude/ntv-soi-loi | Xong, phiên GHÉP xác nhận đã gộp và vẽ thử đúng màu | mau_xe.test.mjs, phim Claude thật "xe buýt xanh" |
 | Nhắc phim đang dở ở trang chính; bấm Làm tiếp thì phim dở chạy trước phim chờ | claude/ntv-soi-loi | Xong, phiên GHÉP báo đã gộp | Bài kiểm, ảnh 1366x768 và màn hẹp |
 | Gõ không dấu nhận đồ vật trong kho, siết tên âm | claude/ntv-soi-loi | Xong, phiên GHÉP báo đã gộp | Tên từ hai tiếng, không trùng món khác; tên một tiếng vẫn phải có dấu |
 | Nút Dừng lúc Claude viết kịch bản Cover | claude/ntv-soi-loi | Xong, phiên GHÉP báo đã gộp | Dừng rồi viết lại với lựa chọn cũ và mới |
-| Soi hình độc lập 3b528eb: lên xuống xe, trẻ đi xe đạp, ba sừng, lộn nhào, ba con thú mặc váy | claude/ntv-soi-loi (hai agent con) | Soi xong 3b528eb, bcf187b, 12da53f. Ba lỗi chặn đã được sửa ở e5cd172, đang soi lại. Chờ quyết: Tê Đá ngồi lơ lửng (lỗi cũ). Chưa soi: vỉa hè, dốc rõ, khổ dọc | Ảnh từng mục, xếp loại |
+| Soi hình độc lập 3b528eb: lên xuống xe, trẻ đi xe đạp, ba sừng, lộn nhào, ba con thú mặc váy | claude/ntv-soi-loi (hai agent con) | Soi xong 3b528eb, bcf187b, 12da53f. e5cd172: xuống xe chồng nhau đã hết, váy thủng đã đổi yếm. Còn chặn: câu nhắc sai bên cửa không tới xem_thu; Cún, Mèo, Bò, Gấu Trúc nhào lộn rách váy, đề nghị mặc yếm. Chờ quyết: ba mẫu váy có sẵn hở gót khi chạy, nhào lộn; Tê Đá ngồi lơ lửng (lỗi cũ). Chưa soi: vỉa hè, dốc rõ, khổ dọc. 14f78aa: Chị Linh ngồi, phim 8 xe, khung phải bớt và nút Làm lại cho đủ (6 thành 12 xe) đều đạt bằng Claude thật. 2f0b417: câu nhắc bên cửa và đợi lượt ở cửa xe đạt | Ảnh từng mục, xếp loại |
 | Phim 3 phút bằng Claude thật | claude/ntv-thu-app-that | Đang làm | Xem hết chỗ nối, tiếng |
 | Ngăn Động tác trong Kho tài nguyên | claude/ntv-cam-xuc | Xong | Xem thử, thêm, xóa, gọi được trong phim |
-| Xuất 2K, 4K phim nhiều chương | claude/ntv-con-vat | Đã đo, sửa bộ nhớ; đã gộp ở máy ghép cho bản sau, chờ kiểm | |
+| Xuất 2K, 4K phim nhiều chương | claude/ntv-con-vat | Đã đo, sửa bộ nhớ. Xong, vào nhánh chính ở 18ec1ba | |
 | Nâng mức 100 câu thoại cho phim rất dài | claude/ntv-con-vat | Xong | |
 | Ô chờ ở màn Đang vẽ hiện đúng bối cảnh của phim | claude/ntv-con-vat | Xong | |
 | Ánh sáng bù khi vẽ bằng Blender | claude/ntv-nguoi | Xong | |
@@ -72,29 +79,31 @@ Cập nhật 01/01/2027. Trạng thái: **Xong** (đã ở nhánh chính, đạt
 | Soi lại 14 điệu nhảy, cầm đồ, ôm sau khi sửa hướng bàn tay phải | claude/ntv-nguoi, claude/ntv-nhay-hat | Đang làm | Người soi khác người làm |
 | Gói nhẹ cho Linux chưa có Python 3.13 | claude/ntv-nhay-hat | Xong | |
 | Nhép miệng đúng chỗ có giọng với bài hát của người dùng | claude/ntv-nhay-hat | Xong; chưa chạy bộ nghe Spleeter thật ở phiên ghép | Có số đo |
-| Lên, xuống xe hết nhảy cóc, xe đỗ hết nháy; trẻ lái xe đạp vừa tầm; ba sừng; lộn xong đứng lại | claude/ntv-may-moc | Đã gộp ở máy ghép cho bản sau, chờ kiểm. Thêm bcf187b: hết nhắc nhầm đâm nhau khi lên xuống xe, tàu hỏa có bậc lên | len_xe, xe_tre_em, con_vat; xem hình |
+| Lên, xuống xe hết nhảy cóc, xe đỗ hết nháy; trẻ lái xe đạp vừa tầm; ba sừng; lộn xong đứng lại | claude/ntv-may-moc | Xong, vào nhánh chính ở 18ec1ba. Thêm bcf187b: hết nhắc nhầm đâm nhau khi lên xuống xe, tàu hỏa có bậc lên | len_xe, xe_tre_em, con_vat; xem hình |
 | Màu xe theo lời kể (xe buýt xanh ra cam); nhắc phim dở ở trang chính | claude/ntv-soi-loi | Đang làm | Xem hình trước, sau; bài kiểm |
-| Người dùng kể "hổ và gấu đuổi theo 3 chiếc xe" mà phim bỏ gấu, chỉ có một xe, app báo "chưa có" (lỗi người dùng gặp trên 68d4e7d) | claude/ntv-soi-loi | Đã gộp ở máy ghép cho bản sau (996cddb); phim Claude thật đạt ở nhánh Soi lỗi | Kể lại đúng câu đó: đủ hổ, gấu, ba xe; không báo nhầm; có bài kiểm |
-| Người dùng không tìm thấy chỗ chọn nhân vật, bối cảnh, âm thanh từ kho ở trang Làm phim | claude/ntv-cover-giao-dien | Đã gộp ở máy ghép cho bản sau (b5d1a71), chờ kiểm | Nhìn vào trang thấy ngay chỗ chọn; gộp giữ cả phần nhắc phim dở efe9c6f; có bài kiểm, xem hình |
+| Người dùng kể "hổ và gấu đuổi theo 3 chiếc xe" mà phim bỏ gấu, chỉ có một xe, app báo "chưa có" (lỗi người dùng gặp trên 68d4e7d) | claude/ntv-soi-loi | Xong, vào nhánh chính ở 18ec1ba (996cddb); phim Claude thật đạt ở nhánh Soi lỗi | Kể lại đúng câu đó: đủ hổ, gấu, ba xe; không báo nhầm; có bài kiểm |
+| Người dùng không tìm thấy chỗ chọn nhân vật, bối cảnh, âm thanh từ kho ở trang Làm phim | claude/ntv-cover-giao-dien | Xong, vào nhánh chính ở 18ec1ba (b5d1a71) | Nhìn vào trang thấy ngay chỗ chọn; gộp giữ cả phần nhắc phim dở efe9c6f; có bài kiểm, xem hình |
 | Vạt váy Bé Na chĩa nhọn | claude/ntv-nguoi | Đang làm | Xem hình trước, sau; bài kiểm |
-| Thú mặc váy: mặc lại váy kín, ảnh Kho khớp phim | claude/ntv-may-moc | Đã gộp ở máy ghép cho bản sau, chờ kiểm | vay_thu.test.mjs, xem hình |
-| Chim vỗ cánh, bốn con vẫy đuôi, bốn con thu mình | claude/ntv-may-moc | Đã gộp ở máy ghép cho bản sau, chờ kiểm | |
-| Tông màu nối giữa các chương | claude/ntv-thu-app-that | Đã gộp ở máy ghép cho bản sau, chờ kiểm | |
-| Xe thú chở hai khách | claude/ntv-nhan-vat-dong-tac | Đã gộp ở máy ghép cho bản sau, chờ kiểm | |
-| Nhạc phim thiếu nhi | claude/ntv-nhay-hat | Đã gộp ở máy ghép cho bản sau, chờ kiểm | Thêm nhac_phim.test.mjs vào lượt kiểm |
-| Tuyết ban ngày ra màu nâu xám | claude/ntv-phim-3-phut | Đã gộp ở máy ghép cho bản sau, chờ kiểm | Xem hình trước, sau |
-| Nhiều người xuống cùng một cửa xe đứng chồng nhau; đi xuyên xe khi đứng khác bên cửa (lỗi có từ 68d4e7d) | claude/ntv-may-moc | Đã gộp ở máy ghép cho bản sau (e5cd172): xuống xe cách nhau, sai bên thì nhắc; tự đi vòng để bản kế | len_xe.test, xem hình |
+| Thú mặc váy: mặc lại váy kín, ảnh Kho khớp phim | claude/ntv-may-moc | Xong, vào nhánh chính ở 18ec1ba | vay_thu.test.mjs, xem hình |
+| Chim vỗ cánh, bốn con vẫy đuôi, bốn con thu mình | claude/ntv-may-moc | Xong, vào nhánh chính ở 18ec1ba | |
+| Tông màu nối giữa các chương | claude/ntv-thu-app-that | Xong, vào nhánh chính ở 18ec1ba | |
+| Xe thú chở hai khách | claude/ntv-nhan-vat-dong-tac | Xong, vào nhánh chính ở 18ec1ba | |
+| Nhạc phim thiếu nhi | claude/ntv-nhay-hat | Xong, vào nhánh chính ở 18ec1ba | Thêm nhac_phim.test.mjs vào lượt kiểm |
+| Tuyết ban ngày ra màu nâu xám | claude/ntv-phim-3-phut | Xong, vào nhánh chính ở 18ec1ba | Xem hình trước, sau |
+| Nhiều người xuống cùng một cửa xe đứng chồng nhau; đi xuyên xe khi đứng khác bên cửa (lỗi có từ 68d4e7d) | claude/ntv-may-moc | Xong, vào nhánh chính ở 18ec1ba (e5cd172): xuống xe cách nhau, sai bên thì nhắc; tự đi vòng để bản kế | len_xe.test, xem hình |
 | Tê Đá ngồi hoặc ngã thì lơ lửng trên đuôi; app tự cho người đi vòng quanh xe; trẻ ngồi sau xe đạp | claude/ntv-may-moc | Bản kế, ưu tiên 1 | Đo thân cách sàn, xem hình |
 | Váy Bé Na ngồi xổm còn vạt tam giác; ống chân Bạn Mai chọc qua vải | claude/ntv-nguoi | Bản kế | Xem hình 4 góc |
 | Tuyết ban đêm: bông xám, bụi bánh xe sẫm hơn đường (hieu_ung.py) | claude/ntv-phim-3-phut | Bản kế | Xem hình trước, sau |
 | "4 thu mình": thú không cúi đầu, không nhắm mắt nên không ra dáng sợ | claude/ntv-may-moc | Bản kế | Chân vẫn chạm đất, xem hình |
 | Thú mặc váy: mở thêm các con đã soi đạt ngoài 7 con đầu | claude/ntv-may-moc | Bản kế | Soi đủ góc, đủ dáng |
-| Hát cầm ô quét qua mặt; dựa tường còn cách tường | claude/ntv-cam-xuc | Bản kế | Xem hình trước, sau |
-| Cõng khi cả hai đội nón lá thì bé lơ lửng (lỗi mới của e328faa) | claude/ntv-cam-xuc | Đã gộp ở máy ghép cho bản sau (c2056e1), chờ kiểm | Xem hình, dang_nguoi.test |
-| Lượt kiểm trên GitHub: bài nặng ra 7 máy Windows, 7 máy Linux chạy song song; "ôm khi đội mũ" chia 12 phần (om_mu.test.mjs) vì bị cắt ở 20 phút lúc máy quá tải; ve_nhanh.test chạy một mình vì bài canh giờ 0,7 giây trượt oan trên Windows | phiên ghép | Đã viết, chờ chạy trên GitHub | Đủ mọi bài, mọi cặp, ngưỡng đo giữ nguyên; đóng gói chờ mọi job đạt |
-| Kho chừng 40 đồ vật 3D có sẵn (nguon/do_san.py) | claude/ntv-con-vat | Bản kế | Xem hình từng món, giấy phép |
-| Bắt chuyển động dừng hẳn với "max() iterable argument is empty" (cover_dong_tac.py dòng 550, 565); người chạy về phía máy bị xoay lưng dần | claude/ntv-cover-dong-tac | Bản kế, ưu tiên 1 | Đoạn video tái hiện của phiên Mổ hình chạy hết, hướng người không trôi |
-| Hướng người, góc máy theo mẫu cover | claude/ntv-cover-hinh | Xong ở nhánh (5f38f1c), ghép vào bản kế | Đo trên video người thật |
+| Hát cầm ô quét qua mặt; dựa tường còn cách tường | claude/ntv-cam-xuc | Chờ ghép, bài kiểm và khung chạy liền đã xem | Xem hình trước, sau |
+| Hai người đều đội mũ ôm nhau: tay không vòng ra lưng | claude/ntv-cam-xuc | Chờ ghép, bài kiểm và khung chạy liền đã xem | Phép đo hai_mu, xem phim chạy liền |
+| Cõng khi cả hai đội nón lá thì bé lơ lửng (lỗi mới của e328faa) | claude/ntv-cam-xuc | Xong, vào nhánh chính ở 18ec1ba (c2056e1) | Xem hình, dang_nguoi.test |
+| Lượt kiểm trên GitHub về dưới 30 phút: bài nặng ra 7 máy Windows, 7 máy Linux song song; ôm khi đội mũ chia nhỏ; ve_nhanh.test chạy một mình | phiên ghép | Xong: lượt 53111451292 đạt 20 job trong 29 phút | Không bớt bài nào; đóng gói vẫn chờ mọi job đạt |
+| Bài có trình duyệt thật (khoảng 14 tệp) và một phần bài dựng hình trên Windows trước giờ tự bỏ qua trên GitHub, chỉ chạy ở máy ghép: cài trình duyệt ở Ubuntu, trỏ Python có bpy ở Windows | phiên ghép | Đã viết ở nhánh ban-ke, chưa chạy thử | Nhật ký không còn bỏ qua các bài đó vì thiếu trình duyệt, thiếu bpy |
+| Kho chừng 40 đồ vật 3D có sẵn (nguon/do_san.py) | claude/ntv-con-vat | Đã gộp ở máy ghép cho bản kế (nhánh ban-ke), chờ kiểm: 55 món, c4351ec | Xem hình từng món, giấy phép |
+| Bắt chuyển động dừng hẳn với "max() iterable argument is empty" (cover_dong_tac.py dòng 550, 565); người chạy về phía máy bị xoay lưng dần | claude/ntv-cover-dong-tac | Đã gộp ở máy ghép cho bản kế (nhánh ban-ke), chờ kiểm (4ba389a), phiên Mổ hình đã thử đúng tệp gốc | Đoạn video tái hiện của phiên Mổ hình chạy hết, hướng người không trôi |
+| Hướng người, góc máy theo mẫu cover | claude/ntv-cover-hinh | Đã gộp ở máy ghép cho bản kế (nhánh ban-ke), chờ kiểm (5f38f1c) | Đo trên video người thật |
 
 ## C. Chờ người dùng quyết
 | Việc | Ghi chú |
