@@ -114,13 +114,14 @@ Cập nhật 01/01/2027. Trạng thái: **Xong** (đã ở nhánh chính, đạt
 | Hướng người, góc máy theo mẫu cover | claude/ntv-cover-hinh | Đã gộp ở máy ghép cho bản kế (nhánh ban-ke), chờ kiểm (5f38f1c) | Đo trên video người thật |
 | Lời nhắc sai bên cửa, đâm xe, đổi động tác không hiện ở xem_thu.mjs | claude/ntv-may-moc | Xong, Soi lỗi báo đạt (2f0b417) | Bài kiểm đọc đầu ra thật của xem_thu.mjs |
 | Nhiều người cùng cửa nhập vào nhau giữa không trung lúc nhảy lên, xuống | claude/ntv-may-moc | Xong, Soi lỗi báo đạt xe buýt; chưa soi Lam Lam, Bến Út | kiem_cua_xe.py đo khoảng cách lúc nhảy, đã xem hình buýt, Lam Lam |
+| LỖI NGƯỜI DÙNG GẶP (2f0b417): ba người lên cùng cửa, người thứ ba bị đẩy xa 3,4 m rồi bay xuyên hông xe | claude/ntv-may-moc | Xong phần làm, chờ Soi lỗi | Mọi thứ tự đứng: nhảy cách cửa nhiều nhất 1,24 m, hai người cách nhau ít nhất 0,46 m; đã xem hình Lam Lam, Bến Út |
 | Người đứng khác bên cửa tự vòng qua đầu, đuôi xe; đang đi tới xe không khuỵu sát đất | claude/ntv-may-moc, agent 1 | Xong phần làm, chờ Soi lỗi | Đo không xuyên thân ở 14 xe, xem phim liền |
 | Trẻ ngồi sau xe đạp như đứng; ông nội lòi giày, lòi đầu khi lái Lam Lam, lên buýt | claude/ntv-may-moc, agent 1 | Xong phần làm, chờ Soi lỗi | Hình trước, sau |
 | Tê Đá ngồi, ngã lơ lửng; đo thân chạm đất mọi thú hai chân | claude/ntv-may-moc, agent 2 | Xong phần làm, chờ Soi lỗi | Bài kiểm mọi con |
 | Thu mình ra dáng sợ: cúi cổ, nhắm mắt mà chân vẫn đứng đất | claude/ntv-may-moc, agent 2 | Xong phần làm, chờ Soi lỗi | kiem_ho_chan.py và hình |
 | Ba Sừng ngồi đuôi chui đất | claude/ntv-may-moc, agent 2 | Xong phần làm, chờ Soi lỗi | |
-| Công Xoè Đuôi nằm ngửa, lăn bị quạt đuôi đội lên 34 đến 53 cm | claude/ntv-may-moc | Chưa làm | Quạt đuôi khép hoặc ẩn hai động tác này cho Công |
-| Trâu, Voi 4 ngồi lún mông 11 đến 15 cm; tay robot, Tivi lăn lún 8 đến 11 cm; Ốc lăn hở 7,5 cm; Sách, Lon ngã lún 4 đến 5 cm | claude/ntv-may-moc | Chưa làm | kiem_cham_san.py |
+| Công Xoè Đuôi nằm ngửa, lăn bị quạt đuôi đội lên 34 đến 53 cm | claude/ntv-may-moc | Đang làm, agent 2 | Quạt đuôi khép hoặc ẩn hai động tác này cho Công |
+| Trâu, Voi 4 ngồi lún mông 11 đến 15 cm; tay robot, Tivi lăn lún 8 đến 11 cm; Ốc lăn hở 7,5 cm; Sách, Lon ngã lún 4 đến 5 cm | claude/ntv-may-moc | Đang làm, agent 2 | kiem_cham_san.py |
 | Động tác thư viện có ghi nét mặt (uống nước, ngã...) gọi bằng lam thì không ra nét mặt | claude/ntv-may-moc | Chưa làm, ảnh hưởng cả người nên làm riêng | Xem hình người và thú |
 | Lên xe: Hươu Cao Ráo (cứu hỏa, buýt), chân người lớn (buýt ghế sau_3, Bến Út, cảnh sát) chạm vỏ một, hai khung | claude/ntv-may-moc | Chưa làm | kiem_lot_vo.py |
 | Váy thú may thành tấm vải riêng: bảy con cũ và 16 con mới kín khi đứng, ngồi, chạy, lộn; con chưa hợp vóc mặc yếm đúng màu và app nhắc; Khủng Long Bạo Chúa Nhí chọn đồ thì hiện | claude/ntv-may-moc, agent 3 | Xong phần làm, chờ Soi lỗi | vay_thu.test.mjs, đã xem hình chạy và nhào lộn 12 con |
