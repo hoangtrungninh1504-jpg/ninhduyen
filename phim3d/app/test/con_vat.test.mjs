@@ -25,6 +25,9 @@ test('dựng mỗi loại một con: khớp đủ, trọng số đúng, miệng 
 test('vẹt, dơi vỗ cánh thì cánh đập thật, lượn thì giang cánh', { skip: !coBpy && 'máy này chưa có bộ dựng hình (đặt NTV_PYTHON_BPY)', timeout: 300e3 }, async () => {
   const [ma, s] = await chayTep('kiem_dap_canh.py'); assert.equal(ma, 0, s.slice(-900));
 });
+test('lộn người xong không giật, không xoay thừa: cua, ốc, thú, chim, đồ vật', { skip: !coBpy && 'máy này chưa có bộ dựng hình (đặt NTV_PYTHON_BPY)', timeout: 300e3 }, async () => {
+  const [ma, s] = await chayTep('kiem_lon_giat.py'); assert.equal(ma, 0, s.slice(-900));
+});
 // NTV_KIEM_HET=1: thêm mọi mẫu và mọi lựa chọn, mất chừng mười phút.
 test('mọi mẫu, mọi lựa chọn trong bảng', { skip: !(coBpy && process.env.NTV_KIEM_HET) && 'chỉ chạy khi đặt NTV_KIEM_HET=1' }, async () => {
   for (const [k, n] of [['mau', 4], ['chon', 4]]) for (const [ma, s] of await Promise.all([...Array(n).keys()].map((i) => chay(k, `${i}`, `${n}`)))) assert.equal(ma, 0, s.slice(-1500));
