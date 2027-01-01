@@ -19,8 +19,8 @@ GAI_XOAC = .75      # một chân đá, hai đùi xoạc quá 50 độ: vải gi
 GAP_SAU, GAU_GAP, XUYEN_GAP = math.radians(125), .20, .65      # đùi co quá 125 độ là ép sát bụng, vải dồn nếp lẫn vào thân: chỉ cần gấu không lật
 MAU = [(t, m) for t, m in C.mau_san().items() if C.du(m)[3].get('trang_phuc') == 'vay']; assert len(MAU) >= 3
 _sua = lambda ten, **g: (lambda m: {'ma': 'thu_'+ten, 'loai': m['loai'], 'ten': ten, 'gia_tri': {**m['gia_tri'], 'trang_phuc': 'vay', **g}})
-TU_TAO = [_sua(t, mau_ao='#e0567e', mau_quan='#e0567e')(C.mau_san()[t]) for t in ('Cún Đốm', 'Mèo Mướp', 'Bò Sữa Tươi', 'Gấu Trúc Non')]      # người dùng đổi sang váy trên thân đã soi đạt
-DAT = [t for t, m in C.mau_san().items() if C.mac_vay_duoc(C.du(m)[3])]; assert len(DAT) == 7, DAT      # thân khác chọn váy thì mặc yếm
+TU_TAO = [_sua(t, mau_ao='#e0567e', mau_quan='#e0567e')(C.mau_san()[t]) for t in ('Thỏ Bông', 'Kỳ Lân Mơ', 'Bướm Xuân')]      # người dùng đổi màu trên thân đã soi đạt
+DAT = [t for t, m in C.mau_san().items() if C.mac_vay_duoc(C.du(m)[3])]; assert sorted(DAT) == sorted(['Thỏ Bông', 'Kỳ Lân Mơ', 'Bướm Xuân']), DAT      # thân khác chọn váy thì mặc yếm: soi hình thấy váy Cún, Mèo, Bò, Gấu Trúc còn rách khi nhào lộn
 VIEC = [('lam', k) for k in [*D.THU_VIEN, *thu_vien_dt.KHO] if k[:2] != '4 ' and k.split()[0] not in ('chim', 'cá', 'côn')]+[('dang', k) for k in D.DANG]+[('chan', k) for k in D.CHAN_HANG]+[('nhay', k) for k in nhay_mua.DIEU if k != 'bon_chan']+[('cam_xuc', k) for k in net_mat.NET]+[('di', k) for k in ('di', 'chay', 'ron_ren', 'nhun_nhay', 'hung_dung', 'met')]
 NGAN = [v for v in VIEC if v[1] in ('ngồi', 'nhảy lên', 'đá bóng', 'nhào lộn', 'lộn trên không', 'đứng thở', 'chạy', 'chay', 'di', 'lăn', 'ngã')]+[v for v in VIEC if v[0] in ('dang', 'chan')]
 a = sys.argv[1] if len(sys.argv) > 1 else '1/1'; loi, bang, bo = [], [], []
