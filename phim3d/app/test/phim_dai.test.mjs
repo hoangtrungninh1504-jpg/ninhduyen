@@ -197,7 +197,7 @@ test('câu chuyện tả áo, tóc của người: lời nhắc viết từng ch
 });
 
 test('đang vẽ chương đầu: giờ còn lại tính theo số phút Claude vừa viết thật, không theo con số áng chừng', async () => {
-  const d = mkdtempSync(path.join(GOC, 'gio ')), id = '20260101000000dddddd', v = { id, dai: 60, prompt: 'x', loi_thoai: [], nhan_vat: [] }; let thay = null;
+  const d = mkdtempSync(path.join(GOC, 'gio ')), id = '20260101000000dddddd', v = { id, dai: 60, prompt: 'x', loi_thoai: [], nhan_vat: [], chat_luong: 'nhap', ti_le: 'ngang' }; let thay = null;
   const hang = { goc: d, ds: new Map(), d: (...x) => path.join(d, duongViec(x[0]), ...x.slice(1)), duong: duongViec, luu() {}, dauVe: () => 'x', async lamMot(c) { c.giay_viet = 1400; c.con_lai = 60; thay = v.con_lai; throw new Error('đủ rồi'); } };
   mkdirSync(hang.d(id), { recursive: true }); writeFileSync(hang.d(id, 'dan_y.json'), JSON.stringify({ mach: [], den: 60, chuong: [1, 2, 3].map((ma) => ({ ma, ten: 'C', dai: 20, noi: 'rung', nhan_vat: [], viec: 'v', ket: '', vao: 'cat', nhac: '', thoai: [], mon: [] })) }));
   const p = new P.PhimDai(hang, v); p.so = { viet: [], ve: [], dai: [] }; p.da = [{}, {}, {}]; await assert.rejects(p.chayQua({}, false), /đủ rồi/); assert.ok(thay >= 60 + 2 * 1400, `còn ${thay} giây`);
