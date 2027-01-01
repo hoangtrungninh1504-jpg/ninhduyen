@@ -100,9 +100,9 @@ Video không nằm trong kho mã. Nguồn đều ghi phạm vi công cộng ho�
 
 **Dùng được** (trượt chân trung bình 0 tới 0,75 cm mỗi khung, không lật tay chân): một người thấy trọn thân, đứng, đi, nhảy, nâng gối, vung tay; hai người ngồi nói, kể cả chân khuất sau bàn; cận nửa người vung tay nói; quỳ, hít đất; hai người không che nhau nhiều; máy yên hoặc lia êm.
 
-**Dùng được nhưng phải xem lại**: chạy (dáng đúng; chạy thẳng về phía máy thì quãng đường ngắn hơn bản gốc, app ưu tiên không trượt chân); gập bụng nhìn ngang, nằm ngửa co gối (đúng dáng, chân bị che thì là đoán); hai người lướt qua nhau; nhân vật ngồi vẫn cần đặt ghế trong cảnh.
+**Dùng được nhưng phải xem lại**: chạy (dáng đúng; chạy thẳng về phía máy thì quãng đường ngắn hơn bản gốc, app ưu tiên không trượt chân); gập bụng nhìn ngang (đúng dáng, chân bị che thì là đoán); hai người lướt qua nhau; nhân vật ngồi vẫn cần đặt ghế trong cảnh.
 
-**Chưa dùng được**: người bị người khác hay cây che phần lớn thời gian (người đi phía trong ở đoạn 1953, người sau hàng cây: nhầm trước với sau lưng, app có câu báo); cảnh cắt liên tục, người ra vào hình như đoạn quần vợt; cận chỉ thấy chân hoặc tay.
+**Chưa dùng được**: nằm ngửa hẳn (hết giật nhưng vẫn sai dáng: người thật nằm phẳng co gối, nhân vật nửa nằm nửa ngồi, chân gần duỗi; sai từ lúc bắt dáng); người bị người khác hay cây che phần lớn thời gian (người đi phía trong ở đoạn 1953, người sau hàng cây: nhầm trước với sau lưng, app có câu báo); cảnh cắt liên tục, người ra vào hình như đoạn quần vợt; cận chỉ thấy chân hoặc tay.
 
 Đo với phần đọc ở nhánh claude/ntv-nhan-vat-dong-tac, commit 675c381: 19 đoạn, 32 tệp người, 23 tệp không có lần lật tay chân nào (xoay trên 45 độ trong một khung), 9 tệp còn lại cộng 29 lần, nhiều nhất là đoạn nằm ngửa và người sau hàng cây.
 
@@ -116,7 +116,7 @@ Video không nằm trong kho mã. Nguồn đều ghi phạm vi công cộng ho�
 | Người sau hàng cây | 16,8 | 2,2 |
 | Gập bụng: cú giật chân lớn nhất | 104 cm mỗi khung bình phương | 28 |
 | Lật tay chân, cộng 34 tệp | 29 | 21 |
-| Nằm rồi đứng dậy đi, hông nhanh nhất | 1,2 m/giây | 0,8 m/giây, có ngả người lấy đà |
+| Nằm rồi đứng dậy làm việc khác, hông nhanh nhất | 1,2 tới 1,4 m/giây | 0,8 tới 1,0 m/giây, có ngả người lấy đà |
 
 Còn lại: người bị che gần hết (đoạn 1953, người đi phía trong) vẫn trượt 13 cm/giây; lúc vào tư thế chống đẩy chân lết khoảng nửa giây.
 
