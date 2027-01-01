@@ -46,6 +46,17 @@ test('bản nháp nét hơn chỉ bật khi phim nháp gần nhất vẽ nhanh b
   assert.deepEqual([v(), v({ phan_mem: true }), v({ phan_mem: undefined }), v({ giay_khung: .1 }), v({ nhap_net: true, giay_khung: .1 }), v({ nhap_net: true, giay_khung: .3 }), v({ may: 'CYCLES' })], [true, false, false, false, true, false, false]);
 });
 
+test('thứ app không có: lời nhắc đòi Claude ghi ra, app đọc được và giữ theo phim', async () => {
+  const { docThay } = await import('../claude.mjs');
+  assert.deepEqual(docThay('Rùa bơi.\n\n- **THAY: “thú mỏ vịt” => vịt vàng.**\n`THAY: xe ngựa -> bỏ`\nTHAY: Xe ngựa => xe bò'), { chu: 'Rùa bơi.', thay: [{ goc: 'thú mỏ vịt', dung: 'vịt vàng' }, { goc: 'xe ngựa', dung: '' }] });
+  assert.deepEqual(docThay('Tôi thay áo: đỏ => xanh.'), { chu: 'Tôi thay áo: đỏ => xanh.', thay: [] }); assert.deepEqual(docThay(undefined), { chu: '', thay: [] });
+  const id = await tao({ prompt: 'CO_THAY thú mỏ vịt ngồi khinh khí cầu' }), v = await toi(id, 'xong', 'loi'), thay = [{ goc: 'thú mỏ vịt', dung: 'vịt vàng' }, { goc: 'khinh khí cầu', dung: '' }];
+  assert.equal(v.ghi_chu, 'Hổ chạy qua rừng.'); assert.deepEqual(v.da_thay, thay); assert.match(nhatKy(id)[0].p, /`THAY: thứ trong lời kể => thứ đã dùng`/);
+  assert.deepEqual((await goi('/api/trang-thai')).j.viec.find((x) => x.id === id).da_thay, thay, 'trang web nhận được');
+  const s = await goi(`/api/viec/${id}/sua`, { than: { yeu_cau: 'nhanh hơn' } }), moi = await toi(s.j.id, 'xong', 'loi');
+  assert.match(nhatKy(s.j.id).at(-1).p, /Bản trước đang thay: thú mỏ vịt => vịt vàng; khinh khí cầu => bỏ/); assert.equal(moi.da_thay, undefined, 'bản sửa không còn thay thì thôi báo');
+});
+
 test('luồng việc: Claude viết, app dựng, xem và tải được phim', async () => {
   const id = await tao(), v = await toi(id, 'xong', 'loi');
   assert.equal(v.trang_thai, 'xong', v.loi);

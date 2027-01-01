@@ -269,7 +269,7 @@ ${c.dien_vien?.length ? `Diễn viên của chương này: ${c.dien_vien.join(',
 /* ── Chương như một phim con ── */
 
 const CHUYEN_VE = ['trang_thai', 'card', 'may', 'giay_khung', 'giay_dung', 'nhac_ve', 'phan_mem', 'do_ve', 'model_that', 'model_dung', 'model_vi'];
-const GIU = ['phien', 'canh_xong', 'dau_goc', 've_xong', 'hau_xong', 'bang_xong', 'loi_canh', 'ghi_chu', 'giay_viet', 'giay_lam', 'da_hoi_am', 'co_cu', 'cu_luc', 'yeu_cau', 'dai_cu', 'tu', 'den', 'canh_nguyen', 'ma_hoa'];
+const GIU = ['phien', 'canh_xong', 'dau_goc', 've_xong', 'hau_xong', 'bang_xong', 'loi_canh', 'ghi_chu', 'da_thay', 'giay_viet', 'giay_lam', 'da_hoi_am', 'co_cu', 'cu_luc', 'yeu_cau', 'dai_cu', 'tu', 'den', 'canh_nguyen', 'ma_hoa'];
 const nhat = (o, ma) => { const r = Object.fromEntries(Object.entries(o ?? {}).filter(([m]) => ma.includes(m))); return Object.keys(r).length ? r : undefined; };
 export const coPhim = (f) => { try { return statSync(f).size > 0; } catch { return false; } };
 /** Hai tên cùng trỏ một tệp để không tốn thêm chỗ; ổ không cho (USB, FAT) thì chép. */
@@ -281,6 +281,8 @@ async function noiChuong(a, b) {
 
 export class PhimDai {
   constructor(hang, v) { this.h = hang; this.v = v; this.doiDy(docDy(hang, v.id) ?? { chuong: [], mach: [], den: 0 }); }
+  /** Những thứ phải thay ở mọi chương, mỗi thứ kể một lần. */
+  gopThay() { const d = new Map(); this.dy.chuong.forEach((_, i) => { for (const t of this.lay(i).da_thay ?? []) if (!d.has(t.goc.toLowerCase())) d.set(t.goc.toLowerCase(), t); }); this.v.da_thay = d.size ? [...d.values()].slice(0, 12) : undefined; }
   doiDy(dy) { this.dy = dy; this.t = batDau(dy.chuong); this.capNhat(); }
   capNhat(them = {}) { this.v.chuong = { ...this.v.chuong, tong: this.dy.chuong.length, xong: this.v.chuong?.xong ?? 0, ...them }; }
   id(i) { return maChuong(this.v.id, this.dy.chuong[i].ma); }
@@ -424,7 +426,7 @@ export class PhimDai {
       try { await h.lamMot(c, lan); } catch (e) { if (lan.huy || h.tatHan) throw e; h.luu(c); throw Object.assign(e, { message: ['dang_nhap', 'het_luot', 'mang', 'model', 'chua_cai'].includes(e.maLoi) ? e.message : `Chương ${i + 1} (${c.ten}): ${e.message}` }); }
       if (chiBang) { c.bang_xong = h.dauVe(c); await this.anhNho(c, lan); this.don(c); h.luu(c); }
       const viet = daViet ? 0 : c.giay_viet ?? 0; if (viet) this.so.viet.push(viet); if (!c.san) { this.so.ve.push(Math.max(1, (Date.now() - t0) / 1000 - viet)); this.so.dai.push(c.dai); }
-      xong[i] = true; this.da[i] = { viet: true, ve: true }; v.khung = chiBang ? 0 : Math.round((this.t[i] + c.dai) * FPS); h.luu(v);
+      this.gopThay(); xong[i] = true; this.da[i] = { viet: true, ve: true }; v.khung = chiBang ? 0 : Math.round((this.t[i] + c.dai) * FPS); h.luu(v);
     }
   }
   /** Ảnh phân cảnh PNG của phim ngắn -> JPG nhỏ, vì phim dài có hàng trăm cú. */

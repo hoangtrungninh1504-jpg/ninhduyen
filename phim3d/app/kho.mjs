@@ -445,5 +445,6 @@ ${loi.slice(0, 1500)}
 </loi>
 ` : ''}
 Không cần liệt kê thư mục hay đọc mã của app.
-Xong thì trả lời người dùng bằng tiếng Việt, tối đa 4 câu, không nói về mã nguồn, ảnh xem thử hay cảnh báo: cảnh diễn ra thế nào, và nếu có điều gì phải đổi so với yêu cầu thì nói rõ. Con vật, đồ vật hay người nào trong câu chuyện mà app không có nên phải thay hoặc bỏ thì phải nói tên: app chưa có con gì, đã dùng con gì thay.`;
+Xong thì trả lời người dùng bằng tiếng Việt, tối đa 4 câu, không nói về mã nguồn, ảnh xem thử hay cảnh báo: cảnh diễn ra thế nào, và nếu có điều gì phải đổi so với yêu cầu thì nói rõ. Con vật, đồ vật hay người nào trong câu chuyện mà app không có nên phải thay hoặc bỏ thì phải nói tên: app chưa có con gì, đã dùng con gì thay.
+Sau câu trả lời, mỗi thứ như vậy ghi thêm một dòng riêng đúng khuôn \`THAY: thứ trong lời kể => thứ đã dùng\`, bỏ hẳn thì \`THAY: thứ trong lời kể => bỏ\`. App đọc các dòng này để báo cho người dùng, nên cả tên lẫn thứ thay viết bằng chữ dễ hiểu, không viết mã. Ví dụ: \`THAY: thú mỏ vịt => vịt vàng\`. Chỉ ghi khi hình dáng trong phim khác thứ người dùng kể: có đúng con đó trong kho dù mang tên riêng khác thì không phải là thay. Không thay gì thì không ghi dòng nào.${v.da_thay?.length ? `\nBản trước đang thay: ${v.da_thay.map((t) => `${t.goc} => ${t.dung || 'bỏ'}`).join('; ')}. Thứ nào bản này vẫn thay thì ghi lại.` : ''}`;
 }
