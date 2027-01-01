@@ -807,6 +807,7 @@ class Dung:
     def bay(d, ten, m, t, dai, to, khoa):
         """Hạt trôi trong một hộp luôn bao quanh máy quay: ra khỏi mép này thì vào lại mép kia."""
         hinh, mau, co, roi, troi, quay, kieu = d.BAY_KIEU[ten]; rg = _hat('bay', ten, khoa); p = d.p; kh = rg.random((m, 6)); c = co*to*(.45+1.3*kh[:, 5]**2 if ten == 'dom_sang' else .75+.6*kh[:, 5]); u = p.gio(t); het = p.gio(p.giay+1) if dai is None else p.gio(t+dai); mau = np.array(mau)[rg.integers(0, len(mau), m)]
+        if ten == 'tuyet': g = np.maximum(np.asarray(d.anh_sang, float)*np.ones(3), .05); mau = mau*np.array((.93, .97, 1.))*min(1., max(.66, 1.5*float(g.mean())))/g      # trời xám hay đêm thì nắng bù ngả vàng, sẫm: bông tuyết vẫn phải trắng hơn mặt đường
         d.them(m, kh[:, :3], u, np.c_[(kh[:, 3]-.3)*2*troi, (kh[:, 4]-.5)*2*troi, np.full(m, roi)*(.7+.6*kh[:, 5])], max(.3, het-u), 0, 0, c, c, mau, .95 if ten != 'cat' else .4, mau*.8, None, quay*(kh[:, 3]-.5)*2, BAY, d.ohinh(hinh), vien=-1. if ten in ('dom_sang', 'cat') else 0., rg=rg, nhom=BAY)      # vien=-1: đốm sáng mềm, nhấp nháy
 
     def troi(d, w):
