@@ -4,7 +4,7 @@ import { copyFileSync, cpSync, existsSync, lstatSync, mkdirSync, openSync, readS
 import { mkdir, readFile, readdir } from 'node:fs/promises';
 import path from 'node:path';
 import { chay, dangXemThu, doiTen } from './tien_trinh.mjs';
-import { docThay, docHelp, docSuKien, giaiThichLoi, khongCoModel, maLoi, thamSoClaude, timClaude } from './claude.mjs';
+import { docThay, docHelp, docSuKien, giaiThichLoi, keQua, khongCoModel, maLoi, thamSoClaude, timClaude } from './claude.mjs';
 import { APP, DU_AN, MOI_TRUONG, PHIM3D, coNhanh, envClaude, envDung, kieuVe, mayVe, pythonMoiTruong, thieuNhanh, thuMayVe, timFfmpeg } from './moi_truong.mjs';
 import { chuanBiCanh, giuCanh, khoaCanh } from './canh_nhanh.mjs';
 import { laHetDia, veNhanh } from './ve_nhanh.mjs';
@@ -26,6 +26,10 @@ import { docCachDat, hoanThien, layLogo, lechKet, lechMoDau, lenhMotKhung, nhoCa
 
 export const MA = /^[a-z0-9]{6,40}$/;
 const DANG = new Set(['claude', 'render']);
+/** Người dùng chờ bao lâu: từ lúc bấm tới lúc xong, gồm chờ lượt, Claude viết, dựng, vẽ. Không tính lúc phim đứng chờ người dùng duyệt bảng phân cảnh. Làm tiếp phim dở thì tính từ lúc bấm Làm tiếp. */
+export function tinhCho(v, duyet, nay = Date.now()) {
+  const giay = (v.giay_truoc ?? 0) + Math.max(0, Math.round((nay - Math.max(v.xep_luc ?? nay, v.cho_tu ?? 0)) / 1000)); Object.assign(v, duyet ? { giay_truoc: giay } : { giay_cho: giay, giay_truoc: undefined }); v.cho_tu = undefined;
+}
 const FPS = 24, DAU_CHEP = 'dang_chep'; // tệp đánh dấu trong thư mục phim đang chép dở
 /** Giây mỗi khung, đo từ khung thứ năm: trang vẽ gửi dồn mấy khung đầu một lượt nên tính cả chúng thì "còn vài giây" mà thật ra còn cả chục phút. */
 export const nhipVe = (moc) => (moc.length > 6 ? (moc.at(-1)[0] - moc[4][0]) / 1000 / (moc.at(-1)[1] - moc[4][1]) : null);
@@ -377,7 +381,7 @@ export class HangDoi {
     const suaCanh = v.ve_lai && v.trang_thai === 'loi'; if (suaCanh && existsSync(this.d(id, 'canh.py'))) copyFileSync(this.d(id, 'canh.py'), this.d(id, 'canh_goc.py'));
     // Phim đang làm dở mà app bị tắt thì làm nốt trước các phim còn chờ.
     const xep_luc = v.trang_thai === 'gian_doan' ? Math.min(Date.now(), ...[...this.ds.values()].filter((x) => x.trang_thai === 'cho').map((x) => x.xep_luc - 1)) : Date.now();
-    this.doiVaGhi(v, { trang_thai: 'cho', buoc: 'Đang chờ tới lượt', xep_luc, loi: undefined, ma_loi: undefined, loi_ky_thuat: undefined, con_lai: undefined, ve_lai: suaCanh ? undefined : v.ve_lai },
+    this.doiVaGhi(v, { trang_thai: 'cho', buoc: 'Đang chờ tới lượt', xep_luc, cho_tu: Date.now(), loi: undefined, ma_loi: undefined, loi_ky_thuat: undefined, con_lai: undefined, ve_lai: suaCanh ? undefined : v.ve_lai },
       () => { if (!v.hieu_ung) { v.hieu_ung = v.canh_xong ? 'tat' : 'vua'; this.ghiHieuUng(v); } }); // phim cũ đã viết xong cảnh thì không tự thêm hiệu ứng
     this.keTiep(); return v;
   }
@@ -404,7 +408,7 @@ export class HangDoi {
     const v = this.lay(id), f = this.d(id, 'canh.py');
     if (v.chuong) { const p = new PhimDai(this, v), ds = p.dy.chuong; return (async () => ({ ma: (await Promise.all(ds.map(async (c, i) => `# ════ Chương ${i + 1}: ${c.ten} ════\n${await readFile(this.d(p.id(i), 'canh.py'), 'utf8').catch(() => '# chưa viết\n')}`))).join('\n'), ghi_chu: ds.map((c, i) => `${i + 1}. ${c.ten} (${c.dai} giây): ${c.viec}${c.lan_sua?.length ? ` Đã sửa: ${c.lan_sua.join('; ')}.` : ''}`).join('\n'), prompt: v.prompt, loi_thoai: v.loi_thoai, yeu_cau: v.yeu_cau ?? '' }))(); }
     if (!existsSync(f)) throw Object.assign(new SaiYeuCau('Claude chưa viết xong cảnh này.'), { ma: 404 });
-    return { ma: readFileSync(f, 'utf8'), ghi_chu: v.ghi_chu ?? '', prompt: v.prompt, yeu_cau: v.yeu_cau ?? '' };
+    const ma = readFileSync(f, 'utf8'); return { ma, ghi_chu: v.ghi_chu ?? '', ghi_ngo: keQua(v.ghi_chu, ma), prompt: v.prompt, yeu_cau: v.yeu_cau ?? '' };
   }
 
   keTiep() {
@@ -413,7 +417,7 @@ export class HangDoi {
     if (!v) return;
     const lan = this.dang = { v, huy: false, t: null };
     giuThuc(() => this.lam(v, lan)).then(
-      (kq) => { this.boBanDuyet(v); traBia(this, v); Object.assign(v, kq === 'duyet' ? { trang_thai: 'duyet', buoc: 'Bảng phân cảnh đã sẵn sàng, chờ bạn xem.', con_lai: undefined } : { ve_lai: undefined, trang_thai: 'xong', buoc: 'Xong', xong_luc: Date.now(), con_lai: undefined }); },
+      (kq) => { this.boBanDuyet(v); traBia(this, v); tinhCho(v, kq === 'duyet'); Object.assign(v, kq === 'duyet' ? { trang_thai: 'duyet', buoc: 'Bảng phân cảnh đã sẵn sàng, chờ bạn xem.', con_lai: undefined } : { ve_lai: undefined, trang_thai: 'xong', buoc: 'Xong', xong_luc: Date.now(), con_lai: undefined }); },
       (e) => {
         if (e.taiCanh) console.error(`Phim ${v.id}: ${e.message}`);
         if (this.tatHan) Object.assign(v, { buoc: cauGianDoan(v), trang_thai: 'gian_doan' });

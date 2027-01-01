@@ -129,6 +129,18 @@ export function docThay(chu) {
   return { chu: con.join('\n').trim(), thay };
 }
 
+/* Việc hay bị kể quá trong câu trả lời, và dấu vết phải có trong canh.py nếu việc đó diễn thật. Hộp quà của app không mở nắp được nên không có dấu vết nào. */
+const KE_QUA = [
+  ['trao, tặng đồ', /(?:^|[^\p{L}])(?:trao|tặng)(?![\p{L}])(?!\s+đổi)/iu, /dua_nhan/], ['mở quà', /(?:^|[^\p{L}])mở\s+(?:\p{L}+\s+){0,2}(?:quà|hộp(?!\s+số))(?![\p{L}])/iu, null],
+  ['bắt tay', /bắt tay(?!\s+(?:vào|làm|ngay))/iu, /bat_tay|bắt tay/], ['khiêu vũ', /khiêu vũ/iu, /khieu_vu/], ['khoác vai', /khoác vai/iu, /khoac_vai/], ['đập tay', /đập tay/iu, /dap_tay/],
+  ['pháo hoa', /pháo hoa/iu, /phao_hoa|pho_dem/],
+];
+/** Việc Claude kể trong câu trả lời mà canh.py không có lệnh nào làm. Chỉ xét những việc đối chiếu chắc được; câu có "không", "chưa", "muốn" là đang nói điều thiếu nên bỏ qua. */
+export function keQua(chu, ma) {
+  const lenh = String(ma ?? '').replace(/"""[\s\S]*?"""/g, '').replace(/^\s*#.*$/gm, '').replace(/\.noi\([^\n]*/g, ''), cau = String(chu ?? '').split(/[.!?;\n]+/).filter((c) => !/(?:^|[^\p{L}])(?:không|chưa|muốn|thay|bỏ)(?![\p{L}])/iu.test(c));
+  return KE_QUA.filter(([, noi, co]) => cau.some((c) => noi.test(c)) && !(co && co.test(lenh))).map(([ten]) => ten);
+}
+
 export const khongCoModel = (chu) => /model/i.test(chu) && /not (exist|found|available|have access)|may not exist|unavailable|invalid model|no access/i.test(chu);
 
 /** Loại lỗi khi gọi Claude, để trang chọn đúng nút giúp người dùng: dang_nhap | het_luot | model | mang | dung. */

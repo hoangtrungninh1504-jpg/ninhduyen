@@ -60,6 +60,8 @@ Cập nhật 01/01/2027. Trạng thái: **Xong** (đã ở nhánh chính, đạt
 | Động tác kết thúc ở tư thế ngồi thì đứng lên đột ngột | claude/ntv-nhan-vat-dong-tac | Chưa làm | Đo và xem hình trên video người thật |
 | Người mặc váy, nhất là trẻ em: váy lật ở động tác ngồi, đá, nhảy | claude/ntv-nguoi | Xong. Đo lại bằng hai bộ đo riêng: không thấy da hở ở nửa trên đùi, cả khi ngồi xe; váy còn phồng nhẹ khi trồng chuối, lăn, nhặt. Chưa quét mọi mẫu với mọi động tác ở phiên ghép | Bài kiểm quét mọi mẫu mặc váy; người khác đo lại bằng số và hình |
 | Hát khi cầm lồng đèn, muôi: đồ che mặt | claude/ntv-cam-xuc | Xong, vào nhánh chính ở 18ec1ba | Xem hình trước, sau |
+| L7: ghi chú chỉ kể việc có trên hình; trang ghi đúng tổng thời gian chờ | claude/ntv-soi-loi | Đã sửa, đang chờ một phim Claude thật | ghi_chu.test.mjs; phim sinh nhật có trao quà, mở quà, pháo hoa |
+| Soi độc lập ad1354d so với fe776a4, sáu mục | claude/ntv-soi-loi (hai agent con) | Đang làm, hạn 10:35 | Ảnh từng mục, xếp loại |
 | Cô Lan ngồi ghế: tóc văng ra trước, quấn cằm | claude/ntv-cam-xuc | Xong, vào nhánh chính ở 18ec1ba | Xem hình trước, sau |
 | Tương tác dua: tay không chạm hông | claude/ntv-cam-xuc | Xong, vào nhánh chính ở 18ec1ba | Xem hình trước, sau |
 | Ôm: vành mũ đầu bếp cấn đầu người kia | claude/ntv-cam-xuc | Xong, vào nhánh chính ở 18ec1ba | Xem hình trước, sau |
