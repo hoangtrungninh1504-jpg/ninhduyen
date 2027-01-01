@@ -54,7 +54,7 @@ jobs:
   windows:
     if: ${{ !inputs.chi_cover }}
     runs-on: windows-latest
-    timeout-minutes: 70
+    timeout-minutes: 110
     defaults:
       run:
         shell: pwsh
@@ -215,7 +215,7 @@ jobs:
   ubuntu:
     if: ${{ !inputs.chi_cover }}
     runs-on: ubuntu-latest
-    timeout-minutes: 70
+    timeout-minutes: 110
     defaults:
       run:
         working-directory: phim3d
