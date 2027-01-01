@@ -74,9 +74,9 @@ class DienVien(NhanVat):
     def len_xe(s, t, xe, cho=None):
         """Đi tới cửa xe rồi nhảy lên ngồi; t=0 là ngồi sẵn từ đầu. cho: 'lai' 'ben' 'sau' 'sau_2'..., bỏ trống thì ghế trống đầu tiên. Trả về giây ngồi xong."""
         return LX.len_xe(s, t, xe, cho)
-    def nam(s, t, dang='ngửa', den=None, mat='ngu', quay=0.):
+    def nam(s, t, dang='ngửa', den=None, mat='ngu', quay=0., day='êm'):
         """Nằm (ngửa, nghiêng, sấp) hoặc ngồi bệt một mình, thở đều."""
-        return TN.nam(s, t, dang, den, mat, quay)
+        return TN.nam(s, t, dang, den, mat, quay, day)
     def di_tren(s, t, lon, den=None, tu=None, toi=None, cho=None, quay=None):
         """Đi (tu, toi) hoặc đứng (cho) trên mình con lớn đang nằm, chân bám theo cả lúc nó thở."""
         return TN.di_tren(s, t, lon, den, tu, toi, cho, quay)
@@ -387,16 +387,18 @@ class DienVien(NhanVat):
             by = np.max([0*T, *(l.nang(T) for l in vo)], 0)[:, None]; do_ = np.max([0*T, *(l.nang(T)*l.dt.canh_bay for l in vo)], 0); q = (1-chiem)[:, None]*(1 if doi else by); f = .12+.85*do_*np.sin(T*2*math.pi*2.6); dap = np.stack([.93*np.cos(f), .93*np.sin(f), .10+0*f], 1)
             for b in 'TP':
                 for k, v in (('tay_', (A((.74, .02, -.22))+np.stack([0*T, 0*T, .05*np.sin(T*2.4)], 1))*(1-by)+dap*by if doi else dap), ('long_', A((.1, 1., .1))*(1-by)+np.stack([-np.sin(f), np.cos(f), 0*f], 1)*by if doi else np.stack([-np.sin(f), np.cos(f), 0*f], 1)), ('khuyu_', 0.), ('ngon_', A((0., 0, 0, 0, 0, .3)))): K[k+b] = K[k+b]*(1-q)+v*q
+        dau_ngu = np.zeros((n, 3))
         for (t0, ten, trong), sau in zip(getattr(s, 'nm', []), [*getattr(s, 'nm', [])[1:], (1e9, '', .3)]):
             q = muot((T-t0)/max(trong*1.5, .01))*(1-muot((T-sau[0])/max(sau[2]*1.5, .01)))
             for k, v in net_mat.mat_cua(ten)[1].items(): K[k] = K[k]+q[:, None]*A(v)*(.5 if X.kieu == 'bon_chan' else 1)
+            if s.tua and ten == 'ngu': dau_ngu += q[:, None]*A(net_mat.mat_cua(ten)[1].get('dau', (0, 0, 0)))*(.5 if X.kieu == 'bon_chan' else 1)      # ngủ gục: dáng nằm đã lo cái đầu
         if not any(c.loai == 'chan' for c in X.chi.values()):      # rắn, cá, sâu: đi bằng cách uốn mình, sóng chạy dọc thân theo quãng đường
             q = np.r_[0, np.cumsum(np.linalg.norm(np.diff(pos[:, :2], axis=0), axis=1))]; v = np.gradient(q)*F_; w_ = em(np.clip(v/(.25*L+.05), 0, 1), 3); ds = [i for t in X.chuoi if t.startswith('duoi') for i in X.chuoi[t]]; dai = max(.3, float(np.ptp(s._V[:, 1]))); f = q/(dai*.55)*2*math.pi; bi = (26. if s.ghep and s.t.loai == 'ran' else 12.)*(s.t.r.get('uon', 1.) if s.ghep else 1.)
             K['lung'] = K['lung']+np.stack([0*f, 0*f, bi*.45*np.sin(f+.9)*w_], 1); K['dau'] = K['dau']-np.stack([0*f, 0*f, bi*.35*np.sin(f+.9)*w_], 1)
             for j, i in enumerate(ds): k_ = '@'+X.ten[i]; K[k_] = K.get(k_, np.zeros((n, 3)))+np.stack([0*f, 0*f, bi*np.sin(f-.85*(j+1))*w_], 1)
         for k_, (do_, hz, ph_) in ((s.t.r.get('vo_canh') or {}) if s.ghep else {}).items(): f = 2*math.pi*(T*hz+ph_); K['@'+k_] = K.get('@'+k_, np.zeros((n, 3)))+np.stack([0*f, do_*np.sin(f), 0*f], 1)      # cánh chuồn chuồn vỗ suốt
         bam = LX.tron(s, T, K, M, tron_lop, nen, truot, can) if s.chuyen_xe else {}
-        he = float(((s.t.r.get('he_so') or {}) if s.ghep else {}).get('dau', 1)); K['dau'] = K['dau']*he; K['giu_dau'] = K['giu_dau']*he      # mặt nằm trên thân (ly, sách...) thì đầu chỉ quay một phần
+        he = float(((s.t.r.get('he_so') or {}) if s.ghep else {}).get('dau', 1)); K['dau'] = K['dau']*he; dau_ngu = dau_ngu*he; K['giu_dau'] = K['giu_dau']*he      # mặt nằm trên thân (ly, sách...) thì đầu chỉ quay một phần
         for _, t, lo_ in s.cam_do: c_ = s._co_do(T, lo_)[:, None]; K['ngon_'+t] = K['ngon_'+t]*(1-c_)+A((.8, 1., 1., 1., 1., 0.))*c_; K.update({k: v*(1-c_) for k, v in K.items() if k[:6] == '@ngon_' and f'_{t}_' in k})      # nắm lấy đồ đang cầm
         if s.ghep: chan_phu.hop_dang(K, s.t.r)
         if s.ghep and s.t.r.get('chan_phu'): can = can*0      # sáu, tám chân thì không phải dồn người về chân trụ
@@ -441,7 +443,7 @@ class DienVien(NhanVat):
             for k, v in d.items():
                 if abs(v).max() > .003: day[k] = day.get(k, 0)+em(v*1.15, 2)
         if s.ghep: chan_phu.buoc_theo(X, R, s.t.r, dat, lambda q: cao_chan(pos+nhan(Z, q)*co)/co)
-        if s.tua: TN.dat(s, R, T, pos, h)      # đang nằm tựa nhau: giữ đúng dáng đã xếp khít với các con kia
+        if s.tua: TN.dat(s, R, T, pos, h, dau=K['dau'][:n]-dau_ngu)      # đang nằm tựa nhau: giữ đúng dáng đã xếp khít với các con kia
         for ten in X.chuoi:
             if ten.startswith(('toc', 'phu')) and not any('@'+X.ten[i] in K for i in X.chuoi[ten]): lo_xo_chuoi(X, R, ten, pos, h, F_, 55, 7.5, 1.0, lech=.7 if ten.startswith('phu_voi') else None); s._giu_toc(R, ten)
             elif ten.startswith('tai'): lo_xo_chuoi(X, R, ten, pos, h, F_, 140, 13, 0., s._dang_tai(ten, K, T))
@@ -537,11 +539,12 @@ class DienVien(NhanVat):
 
     def _do_kiem(s, R, dat, pos, Z, bao):
         X = s.X; L = X.L; thap = 0.; ngoai = 1. if not s.chuyen_xe else ~np.any([LX.khung(s, r, s._T+.35) | LX.khung(s, r, s._T-.35) for r in s.chuyen_xe], 0)      # trên xe thì không có mặt đất để mà chìm
+        nam_ = 1.*(TN.san_san(s, s._T) < .01) if s.tua else 1.      # đang nằm tựa: dáng đã thả theo da thật, ước chừng theo khớp thì báo nhầm
         for c in X.chi.values():
             if c.loai == 'chan' and c.ten in dat:
                 W = pos+nhan(Z, R.P[:, c.ban])*s.co; ch = (dat[c.ten][2] > .95) & ((R.dung < .05) | (c.goc == X.vai_tro['hong'])); q = R.loi['hut_'+c.ten]*ch*ngoai; bao['hut'] = max(bao.get('hut', 0), float(np.minimum(q[1:], q[:-1]).max()/L))      # lỡ đúng một khung lúc nhấc chân thì mắt không thấy
             if c.loai != 'chan': bao['hut_tay'] = max(bao.get('hut_tay', 0), float(R.loi['hut_'+c.ten].max()/c.dai))
-        for i in (X.vai_tro['hong'], X.vai_tro['dau'], *(c.ban for c in X.chi.values() if c.loai == 'tay')): thap = min(thap, float(((R.P[:, i, 2]-X.r[i]*.5)*ngoai).min()))
+        for i in (X.vai_tro['hong'], X.vai_tro['dau'], *(c.ban for c in X.chi.values() if c.loai == 'tay')): thap = min(thap, float(((R.P[:, i, 2]-X.r[i]*.5)*ngoai*nam_).min()))
         bao['chim'] = -thap/L
 
     # ── mặt

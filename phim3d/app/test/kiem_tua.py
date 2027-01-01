@@ -34,6 +34,13 @@ def tren(ca):
     return dict(lun=max(x[a, n][0] for x in r for a in range(n)), ho=max(min(x[a, n][1] for a in range(n)) for x in r), tho=max(cao)-min(cao), nhanh=float(v.max()*24), cuoi=float(kq['pos'][150:168, 2].max()))
 
 
+def dau():
+    """Nằm tựa mà vẫn quay đầu, nói, chớp mắt; giây 6,5 giật mình dậy."""
+    p = Phim('phong', giay=8); a, b, c = [p.dien_vien(m, s=60+i) for i, m in enumerate(('cv_heo', 'cv_ech', 'be_na'))]; p.tua_nhau(0, [a, (b, a, 'bụng'), (c, a, 'lưng', 'ngồi')], den=6.5, day='giật mình'); b.cam_xuc(1, 'vui'); b.noi(2, 'Chào bạn heo, bạn ngủ ngon không?'); b.lam(3.5, 'lắc đầu', den=5); b.chop(1.9); c.lam(3.5, 'gật đầu', den=5); may(p); p.hoan_tat(); ra = {}
+    k = b._dung_san(); G = k['R'].G[:, b.X.vai_tro['dau']]; goc = lambda f: float(np.degrees(np.arccos(np.clip((np.trace(G[40].T@G[f])-1)/2, -1, 1)))); z = k['R'].P[:, b.X.vai_tro['dau'], 2]; cuoi = z[-12]; r = [do_tua.do([a, b, c], f)[0] for f in range(50, 155, 10)]
+    return dict(quay=max(goc(f) for f in range(84, 122)), mieng=float(b.F['mo'][48:80].max()-b.F['mo'][30]), chop=float(b.F['mi_T'][44:56].max()), lun=max(x[q][0] for x in r for q in x), day=float(np.argmax(z[157:] > .93*cuoi)/24), dung=float(cuoi/b.X.D[b.X.vai_tro['dau']][2]))
+
+
 def loi():
     ra = {}
     def thu(ten, f):
@@ -47,6 +54,7 @@ def loi():
 
 if __name__ == '__main__':
     q, ds = sys.argv[1], sys.argv[2:]
-    if q == '--loi': print(json.dumps(loi(), ensure_ascii=False))
+    if q == '--dau': print(json.dumps(dau()))
+    elif q == '--loi': print(json.dumps(loi(), ensure_ascii=False))
     else:
         for x in ds: print('@@'+json.dumps({x: tua(x) if q == '--tua' else cho(x) if q == '--cho' else tren(TREN[int(x)])}, ensure_ascii=False), flush=True)

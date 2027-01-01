@@ -49,6 +49,17 @@ cv_meo4|cv_ech4>0:lưng
 Cá Sấu Sông|Ếch Cốm>0:lưng|Cóc Tía>0:đầu
 co_lan|be_na>0:vai|cu_ti>1:đùi|Mèo Vàng>0:chân
 dv_dua_hau|dv_kem>0:bụng`.split('\n');
+const DANG = `anh_tuan>>ngồi|chi_linh>0:lưng>ngồi|Mèo Vàng>0:đùi
+Gấu Nâu Bự>>ngồi|cv_ech>0:lưng>ngồi|be_na>0:vai>ngồi
+Heo Hồng|be_na>0:bụng>ngồi|Ếch Cốm>0:đầu>sấp
+cv_heo>>nghiêng|cv_ech>0:bụng>ngửa|cv_ech>1:hông>nghiêng
+Voi Con>>nghiêng|Thỏ Bông>0:lưng>ngồi|cu_ti>0:bụng>nghiêng
+Chó Đốm>>ngồi|cu_ti>0:vai>ngồi
+ong_noi>>ngồi|be_bong>0:đùi>ngửa|cu_ti>0:lưng>ngồi
+rb_ti_tach>>sấp|rb_tivi>0:lưng>sấp
+Gấu Trúc Non>>ngửa|Thỏ Bông>0:bụng>nghiêng
+dv_tra_sua>>ngồi|dv_banh_mi>0:lưng>ngồi
+co_lan>>ngồi|be_na>0:vai>ngồi|cu_ti>1:vai>ngồi`.split('\n');
 
 describe('đo trên lưới Blender', { concurrency: 3 }, () => {
 for (let n = 0; n < 3; n += 1) {
@@ -64,13 +75,17 @@ for (const ds of [['0', '2'], ['1', '4'], ['3']]) {
     for (const [k, v] of Object.entries(d)) { assert.ok(v.lun < .01, `cảnh ${k}: lún ${v.lun} m`); assert.ok(v.ho < .02, `cảnh ${k}: hở ${v.ho} m`); assert.ok(v.tho > .005, `cảnh ${k}: con nằm không thở (${v.tho} m)`); assert.ok(v.nhanh < 7, `cảnh ${k}: nhảy cóc ${v.nhanh} m/giây`); assert.ok(v.cuoi < .03, `cảnh ${k}: xuống rồi mà còn lơ lửng ${v.cuoi} m`); }
   });
 }
-for (let n = 0; n < 3; n += 1) {
-  const ds = CHO.filter((_, i) => i % 3 === n);
-  test(`mỗi con tựa đúng phần thân được chỉ ${n + 1}/3: ${ds.length} nhóm`, bo, async () => {
+for (const [ten, NHOM] of [['mỗi con tựa đúng phần thân được chỉ', CHO], ['mỗi con một dáng, dựa lưng, ngồi, nằm lẫn nhau', DANG]]) for (let n = 0; n < 3; n += 1) {
+  const ds = NHOM.filter((_, i) => i % 3 === n);
+  test(`${ten} ${n + 1}/3: ${ds.length} nhóm`, bo, async () => {
     const { ma, ra } = await chay('--cho', ...ds); assert.equal(ma, 0, ra.slice(-2500)); const d = doc(ra); assert.equal(Object.keys(d).length, ds.length); assert.doesNotMatch(ra, /CẢNH BÁO/);
     for (const [k, v] of Object.entries(d)) { assert.ok(v.lun < .01, `${k}: lún ${v.lun} m`); assert.ok(v.ho < .02, `${k}: hở ${v.ho} m`); assert.ok(v.dung_cho < .02, `${k}: còn cách đúng chỗ tựa ${v.dung_cho} m`); }
   });
 }
+test('đang nằm tựa: quay đầu, nói, chớp mắt được mà không lún; giật mình thì bật dậy nhanh', bo, async () => {
+  const { ma, ra } = await chay('--dau'); assert.equal(ma, 0, ra.slice(-2500)); const d = JSON.parse(ra.trim().split('\n').at(-1));
+  assert.ok(d.quay > 12, `đầu chỉ quay ${d.quay} độ`); assert.ok(d.mieng > .15, `miệng không nói ${d.mieng}`); assert.ok(d.chop > .6, `mắt không chớp ${d.chop}`); assert.ok(d.lun < .01, `lún ${d.lun} m`); assert.ok(d.day < 1, `dậy chậm ${d.day} giây`); assert.ok(d.dung > .6, 'dậy rồi chưa đứng thẳng');
+});
 test('gọi sai thì báo lỗi dễ hiểu, có gợi ý', bo, async () => {
   const { ma, ra } = await chay('--loi'); assert.equal(ma, 0, ra.slice(-2500)); const d = JSON.parse(ra.trim().split('\n').at(-1));
   assert.match(d.kieu, /ý bạn là/); assert.match(d.mot_con, /2 tới 5/); assert.match(d.chua_nam, /không nằm suốt/); assert.match(d.dang, /ngửa, nghiêng, sấp, ngồi/); assert.match(d.tua_lai, /đang tựa/); assert.match(d.cho, /chân, hông, bụng/); assert.match(d.to_qua, /co=/); assert.match(d.phan, /không có chỗ tựa/); assert.match(d.vong, /vòng tròn/); assert.match(d.ngoai, /cùng danh sách/);

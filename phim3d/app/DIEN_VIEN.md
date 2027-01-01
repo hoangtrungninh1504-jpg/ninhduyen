@@ -76,6 +76,9 @@ meo.di_tren(2, heo, den=8, tu='chân', toi='ngực')           # con nhỏ nhả
 - `kieu`: `'dua_vai'` ngồi sát cạnh, ngả đầu vào nhau; `'goi_dau'` gối đầu lên bụng con đầu; `'gac_len'` nằm sấp gác nửa mình lên. `mat=None` để tự đặt nét mặt, hoặc gọi `cam_xuc`, `noi` như thường sau khi đã nằm.
 - Muốn rõ con nào tựa vào đâu thì ghi `(con, tựa vào ai, 'phần thân')`, phần: bụng ngực vai lưng đầu hông đùi chân. Con được tựa phải có trong danh sách; không với tới thì app in `CẢNH BÁO` và cho nằm sát chỗ gần nhất:
   `p.tua_nhau(0, [heo, (ech1, heo, 'bụng'), (ech2, ech1, 'vai'), (ech3, heo, 'đầu')])`
+- Mỗi con một dáng: thêm `'ngửa'`, `'nghiêng'`, `'sấp'`, `'ngồi'` ở cuối; con nằm trên đất ghi `(con, 'ngồi')`. Ngồi dựa `'lưng'` một con đang ngồi là tựa lưng vào nhau, dựa `'vai'` là ngồi sát cạnh, dựa `'bụng'` con đang nằm là lấy bụng làm gối tựa:
+  `p.tua_nhau(0, [(bo, 'ngồi'), (me, bo, 'lưng', 'ngồi'), (meo, bo, 'đùi', 'sấp')], den=8, day='giật mình')`
+- Đang nằm vẫn `cam_xuc`, `noi`, `chop`, `lam(t, 'lắc đầu')` được, đầu quay vừa đủ để không lún vào bạn. `day='giật mình'`: tới `den` thì bật dậy; bỏ trống thì dậy từ từ. `gau.nam(...)` cũng nhận `day`.
 - `tua_nhau` để `t` ít nhất 3 giây nếu muốn thấy đi lại rồi nằm; con nằm phải nằm suốt lúc con khác đứng trên. Con đi trên nên nhỏ bằng nửa con nằm trở xuống: `p.dien_vien('Mèo Vàng', co=.45)`. Chỗ: chân hông bụng lưng ngực vai đầu.
 - Máy nên đặt cao 1,5 đến 2 m nhìn xuống: `p.may_dung(p.ven_duong(97, -1.2, 1.9), p.ven_duong(94, 0, .25), 38)`.
 
