@@ -20,7 +20,7 @@ def hat(phim, nv, t, tep=None, loi=None, bai=None, giong=None, den=None, kieu=No
     import dien_vien as D, hat as H, phan_canh
     so, canh_bao = D._so, D.canh_bao; ds = list(nv) if isinstance(nv, (list, tuple)) else [nv]; t = so(t, 'thời điểm')
     if not ds or not all(hasattr(x, 'mat') and hasattr(x, 'loi') for x in ds): raise ValueError('p.hat cần nhân vật, hoặc danh sách nhân vật, vd p.hat(na, 1, bai="câu một / câu hai")')
-    if not tep and not (bai or loi): raise ValueError('p.hat cần lời: bai="câu một / câu hai"')
+    if not tep and not (bai or loi): bai = 'nang_sang'; canh_bao('p.hat không có lời nên app hát bài có sẵn "Nắng sáng". Muốn bài hợp câu chuyện thì đưa lời: bai="câu một / câu hai"')
     if tep and isinstance(tep, str) and not bai and not os.path.splitext(tep)[1] and tep not in phim._mon: raise ValueError(f"không có bài '{tep}' trong phim. Muốn app tự hát thì đưa lời vào bai=...")
     cau, nhip, f = [], None, None
     if tep:
@@ -29,7 +29,7 @@ def hat(phim, nv, t, tep=None, loi=None, bai=None, giong=None, den=None, kieu=No
             else: k = H.nhep(D._tim_tep(str(phim._mon[tep].get('tep') or tep+'.wav')) if tep in phim._mon else D._tim_tep(tep), loi=loi); het = t+max([m[-1][0] for m in k['nut'].values() if m], default=1.); _dang_mieng(phim, x, t, k['nut'], het); f = f or (x is ds[0] and phim.tieng.append((max(0., t), D._tim_tep(str(phim._mon[tep].get('tep') or tep+'.wav')) if tep in phim._mon else D._tim_tep(tep))))
         r = Xong(round(float(het), 3)); return r
     lo = bai or loi; het_phim = phim.giay if den is None else min(phim.giay, so(den, 'den')); giay = het_phim-t
-    if giay < 3: raise ValueError(f'bài hát ở giây {t:g} chỉ còn {max(0, giay):.1f} giây, cần ít nhất 3 giây. Cho hát sớm hơn hoặc đổi den')
+    if giay < 3: canh_bao(f'bài hát ở giây {t:g} chỉ còn {max(0, giay):.1f} giây nên chưa kịp thành câu. Cho hát sớm hơn hoặc đổi den, cần ít nhất 3 giây'); giay = 3.
     kieu = kieu or H.kieu_hop(H.BAI[lo][1] if lo in H.BAI else lo) if isinstance(lo, str) else kieu or H.kieu_hop(lo)
     if kieu not in H.KIEU_DEM: raise ValueError(f"không có kiểu nhạc '{kieu}', chọn trong: {', '.join(H.KIEU_DEM)}")
     b = H.soan_bai(lo, nhip=H.KIEU_DEM[kieu][0], nhanh_nhat=H.KIEU_DEM[kieu][1], giay=giay); q = 60/b['nhip']
@@ -49,7 +49,7 @@ def hat(phim, nv, t, tep=None, loi=None, bai=None, giong=None, den=None, kieu=No
     nhieu = [n[4] for n in b['not']]; cau = [(round(t+min(c[0] for c, i in zip(chu, nhieu) if i == j), 2), round(t+max(c[1] for c, i in zip(chu, nhieu) if i == j), 2), ' '.join(c[2] for c, i in zip(chu, nhieu) if i == j)) for j in sorted(set(nhieu))]
     goc = [c.strip(' ,;') for c in (H.BAI[lo][1] if isinstance(lo, str) and lo in H.BAI else re.split(r'[/\n]+', lo) if isinstance(lo, str) else lo) if c.strip()]
     if len(goc) == len(cau)+len(b['bo']): cau = [(a, c, goc[i]) for i, (a, c, _) in enumerate(cau)]      # phụ đề giữ chữ hoa, dấu câu như lời gốc
-    het = min(het_phim, t+b['het']*q+.6); xong = Xong(round(het, 3)); xong.cau, xong.nhip, xong.tu = cau, nhip, t;
+    het = max(t, min(het_phim, t+b['het']*q+.6)); xong = Xong(round(het, 3)); xong.cau, xong.nhip, xong.tu = cau, nhip, t;
     for x in ds:
         _dang_mieng(phim, x, t, nut, cau[-1][1]+.1)
         if getattr(x, 'la_nguoi', False): D.dang_hat(phim, x, t, cau[-1][1]+.2, nhip)

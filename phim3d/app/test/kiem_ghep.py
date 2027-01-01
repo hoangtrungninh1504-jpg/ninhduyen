@@ -56,7 +56,11 @@ if phan == 'chung':
     if not h > 2: loi.append('hát xong quá sớm')
     xe = p.them('lam_lam', s=100, toc_do=0); h = p.hat([*nhom, xe], 1, bai='Nắng lên rồi dậy thôi / Mình cùng hát vang lời'); p.nhay('nhay_vui', nhom, t=1, den=h, nhac=h)
     if not (h <= p.giay and h.cau and xe.loi.get(xe.mat.name) and all(len(n.nut_dt) for n in nhom) and h.nhip['bpm'] > 60): loi.append('cả nhóm hát mà có người không mở miệng, hoặc quá giờ')
-    sai('hát không có lời', lambda: p.hat(nhom[0], 1), 'cần lời'); sai('hát lúc hết phim', lambda: p.hat(nhom[0], 7, bai='a b c'), 'cần ít nhất 3 giây'); sai('kiểu nhạc lạ', lambda: p.hat(nhom[0], 1, bai='a b c', kieu='rock'), 'kiểu nhạc')
+    import contextlib, io      # cách gọi cũ vẫn phải chạy, chỉ cảnh báo
+    for ten, f, can in (('hát không có lời', lambda: p.hat(nhom[0], 1), 'không có lời'), ('hát lúc gần hết phim', lambda: p.hat(nhom[0], 7, bai='a b c'), 'ít nhất 3 giây'), ('hát sau khi hết phim', lambda: p.hat(nhom[0], 9), 'ít nhất 3 giây')):
+        with contextlib.redirect_stdout(io.StringIO()) as r1, contextlib.redirect_stderr(io.StringIO()) as r2: f()
+        if can not in r1.getvalue()+r2.getvalue(): loi.append(f'{ten}: không cảnh báo')
+    sai('kiểu nhạc lạ', lambda: p.hat(nhom[0], 1, bai='a b c', kieu='rock'), 'kiểu nhạc')
     sai('thú bốn chân bắt tay', lambda: p.tuong_tac('bat_tay', 1, a, p.dien_vien('Ngựa Nâu', s=85)), 'không có đủ hai tay'); sai('điệu lạ', lambda: p.nhay('dieu_la', nhom), 'điệu'); p.hoan_tat()
 if phan == 'tep':
     G_ = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'cover_dong_tac', 'mau_that')
