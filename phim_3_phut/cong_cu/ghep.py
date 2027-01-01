@@ -10,7 +10,7 @@ DAI = [json.load(open(f'{G}/chuong_{i}/viec.json'))['dai'] for i in range(1, 8)]
 
 # đoạn biển (44-72) bị quầng nắng làm bạc màu: kéo tương phản, độ rực vào êm sau chỗ quét màu và nhả ra trước chỗ quét sau
 _K = 'clip((t-44.6)/.6,0,1)*clip((71.4-t)/.6,0,1)'
-MAU = f"eq=eval=frame:contrast='1+.13*{_K}':brightness='-.045*{_K}':saturation='1+.14*{_K}'"
+MAU = f"eq=eval=frame:contrast='1+.10*{_K}':brightness='-.05*{_K}':saturation='1+.16*{_K}':gamma='1-.14*{_K}'"
 
 
 def ff(*a, **k):
