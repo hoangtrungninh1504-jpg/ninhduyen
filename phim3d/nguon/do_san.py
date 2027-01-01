@@ -170,6 +170,18 @@ def banh_sinh_nhat():
     s.cau(.032, (0, 0, z+.02), DO, 14, nham=.3); return s.xong(cao=.62)
 
 def hop_qua(): return tu_mon('hop_qua', XANH, VANG).xong(cao=.62)
+def li_xi():
+    """Bao lì xì đỏ dựng đứng, nắp gập và hình bông mai năm cánh vàng."""
+    s = Vat(); s.hop((.17, .016, .26), (0, 0, .13), DO, .006, nham=.4); s.them(([(-.085, -.010, .258), (.085, -.010, .258), (.03, -.013, .205), (-.03, -.013, .205), (-.085, -.007, .258), (.085, -.007, .258), (.03, -.007, .205), (-.03, -.007, .205)], [(0, 3, 2, 1), (4, 5, 6, 7), (0, 1, 5, 4), (1, 2, 6, 5), (2, 3, 7, 6), (3, 0, 4, 7)]), '#c81e2c', .45)
+    for i in range(5): a = pi/2+2*pi*i/5; s.cau((.021, .006, .021), (cos(a)*.026, -.010, .105+sin(a)*.026), VANG, 14, nham=.35, kim=.3)
+    s.cau((.012, .008, .012), (0, -.012, .105), CAM, 12); s.hop((.15, .004, .006), (0, -.009, .030), VANG, .002, nham=.35, kim=.3); s.hop((.15, .004, .006), (0, -.009, .180), VANG, .002, nham=.35, kim=.3); return s.xong(cao=.26)
+def phao_hoa_tay():
+    """Que pháo bông: tay cầm là que, đầu que tóe tia sáng. Mọi tia là khối phát sáng nên tách riêng được để cho lấp lánh."""
+    s = Vat(); s.ong([(0, 0, 0), (0, 0, .34)], .006, SAT, 8, 2, kim=.4, nham=.4); s.ong([(0, 0, .20), (0, 0, .36)], .010, '#7a6a55', 8, 2); n = 46
+    for i in range(n):
+        z = 1-2*(i+.5)/n; r = math.sqrt(1-z*z); a = i*2.39996; u = np.array((cos(a)*r, sin(a)*r, z)); l = .09+.07*((i*37) % 11)/10; c = np.array((0, 0, .38)); s.ong([tuple(c+u*.012), tuple(c+u*l)], [.0045, .0015], ('#fff3b0', '#ffd24a', '#ffb02e')[i % 3], 5, 1, sang=1.)
+        if i % 3 == 0: s.cau(.008, tuple(c+u*(l+.012)), '#fff8d8', 8, sang=1.)
+    s.cau(.022, (0, 0, .38), '#ffffff', 12, sang=1.); return s.xong(cao=.56)
 def chong_qua():
     s = Vat()
     for co, c, g, a, b in (((.52, .46, .36), (0, 0, .18), 8, DO, VANG), ((.40, .36, .28), (-.02, .01, .50), -14, NGOC, TRANG), ((.26, .24, .20), (.02, 0, .74), 22, TIM, HONG), ((.26, .26, .24), (.44, -.12, .12), -25, VANG, DO)):
@@ -476,6 +488,8 @@ DS = {
     'dv_dubien': (du_bai_bien, 'Dù bãi biển', 'Bàn ghế', 'dù lớn sọc đỏ trắng cắm trên cát'),
     'dv_banhkm': (banh_sinh_nhat, 'Bánh sinh nhật', 'Tiệc', 'bánh kem ba tầng có nến đang cháy'),
     'dv_hopqua': (hop_qua, 'Hộp quà', 'Tiệc', 'hộp quà xanh thắt nơ vàng'),
+    'dv_baolix': (li_xi, 'Bao lì xì', 'Tiệc', 'bao lì xì đỏ hình hoa mai, tặng ngày Tết'),
+    'dv_phaoho': (phao_hoa_tay, 'Pháo hoa cầm tay', 'Tiệc', 'que pháo bông tóe tia sáng'),
     'dv_chongq': (chong_qua, 'Chồng quà', 'Tiệc', 'bốn hộp quà nhiều màu xếp chồng'),
     'dv_bongby': (chum_bong, 'Chùm bóng bay', 'Tiệc', 'bảy quả bóng bay nhiều màu'),
     'dv_congbb': (cong_bong, 'Cổng bóng bay', 'Tiệc', 'cổng chào kết bằng bóng bay'),
@@ -528,6 +542,7 @@ DS = {
 # cách gọi khác trong lời kể, ngoài đúng tên món
 GOI = {
     'dv_bantrn': ['bàn tròn'], 'dv_banpnc': ['bàn picnic', 'bàn cắm trại'], 'dv_ghegoo': ['ghế tựa'], 'dv_ghedau': ['ghế đẩu', 'ghế nhựa'], 'dv_ghecvn': ['ghế đá', 'ghế băng'], 'dv_ghebai': ['ghế bãi biển', 'ghế tắm nắng'], 'dv_dubien': ['ô che nắng', 'dù che nắng', 'dù to'],
+    'dv_baolix': ['lì xì', 'phong bao đỏ', 'bao đỏ', 'tiền mừng tuổi'], 'dv_phaoho': ['pháo bông', 'que pháo hoa', 'que pháo bông', 'pháo sáng cầm tay'],
     'dv_banhkm': ['bánh kem', 'bánh gato'], 'dv_hopqua': ['gói quà', 'món quà'], 'dv_chongq': ['đống quà', 'nhiều hộp quà', 'nhiều quà'], 'dv_bongby': ['bóng bay', 'bong bóng bay'], 'dv_congbb': ['cổng chào'], 'dv_cupvan': ['chiếc cúp', 'cúp vô địch'], 'dv_denlog': ['đèn lồng'], 'dv_cayoel': ['cây noel', 'cây thông giáng sinh'],
     'dv_leutri': ['cái lều', 'dựng lều', 'túp lều', 'lều trại', 'cắm trại'], 'dv_luatri': ['lửa trại', 'đống lửa', 'đốt lửa'], 'dv_ruongk': ['rương vàng', 'hòm kho báu', 'kho báu'], 'dv_thungg': ['hòm gỗ'], 'dv_thungr': ['thùng rượu'], 'dv_xehang': ['xe đẩy', 'xe bán kem', 'quầy hàng rong'], 'dv_xecutk': ['xe rùa'],
     'dv_biendg': ['biển dừng', 'biển stop'], 'dv_bienmt': ['biển chỉ đường', 'bảng chỉ đường'], 'dv_nongth': ['cọc tiêu', 'nón giao thông'], 'dv_raocan': ['rào chắn'], 'dv_cotden': ['cột đèn'], 'dv_dength': ['đèn đỏ', 'đèn xanh'], 'dv_homthu': ['thùng thư', 'hộp thư'], 'dv_bephao': ['bể phao', 'hồ bơi phao', 'bể bơi'],

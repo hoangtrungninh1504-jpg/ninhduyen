@@ -8,6 +8,8 @@
 {"ma": "dv_dubien", "ten": "Dù bãi biển", "ngan": "Bàn ghế", "tinh": "dù lớn sọc đỏ trắng cắm trên cát", "kich": [2.48, 2.48, 2.35], "tam_giac": 2500, "goi": ["ô che nắng", "dù che nắng", "dù to"], "dau": "721b506f5026"},
 {"ma": "dv_banhkm", "ten": "Bánh sinh nhật", "ngan": "Tiệc", "tinh": "bánh kem ba tầng có nến đang cháy", "kich": [0.76, 0.76, 0.62], "tam_giac": 8262, "goi": ["bánh kem", "bánh gato"], "dau": "db1e4da2b44d"},
 {"ma": "dv_hopqua", "ten": "Hộp quà", "ngan": "Tiệc", "tinh": "hộp quà xanh thắt nơ vàng", "kich": [0.46, 0.42, 0.62], "tam_giac": 8844, "goi": ["gói quà", "món quà"], "dau": "60eb388008e5"},
+{"ma": "dv_baolix", "ten": "Bao lì xì", "ngan": "Tiệc", "tinh": "bao lì xì đỏ hình hoa mai, tặng ngày Tết", "kich": [0.17, 0.03, 0.26], "tam_giac": 1792, "goi": ["lì xì", "phong bao đỏ", "bao đỏ", "tiền mừng tuổi"], "dau": "b5351c45d9a3"},
+{"ma": "dv_phaoho", "ten": "Pháo hoa cầm tay", "ngan": "Tiệc", "tinh": "que pháo bông tóe tia sáng", "kich": [0.35, 0.32, 0.56], "tam_giac": 2216, "goi": ["pháo bông", "que pháo hoa", "que pháo bông", "pháo sáng cầm tay"], "dau": "bcf7bf23f8bf"},
 {"ma": "dv_chongq", "ten": "Chồng quà", "ngan": "Tiệc", "tinh": "bốn hộp quà nhiều màu xếp chồng", "kich": [0.89, 0.56, 0.92], "tam_giac": 7840, "goi": ["đống quà", "nhiều hộp quà", "nhiều quà"], "dau": "5aa76a548d61"},
 {"ma": "dv_bongby", "ten": "Chùm bóng bay", "ngan": "Tiệc", "tinh": "bảy quả bóng bay nhiều màu", "kich": [1.07, 1.04, 2.52], "tam_giac": 8362, "goi": ["bóng bay", "bong bóng bay"], "dau": "d4edde2efa43"},
 {"ma": "dv_congbb", "ten": "Cổng bóng bay", "ngan": "Tiệc", "tinh": "cổng chào kết bằng bóng bay", "kich": [4.13, 0.81, 3.0], "tam_giac": 8417, "goi": ["cổng chào"], "dau": "1723e3c11266"},
