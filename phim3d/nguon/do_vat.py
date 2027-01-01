@@ -1009,6 +1009,9 @@ class Kho:
         if abs(ngang) >= 4.2 and cao < 1.2: q, ngang = s.ne_rao(V * co, q, ngang, xoay)
         D = V[V[:, 2] <= .1 * V[:, 2].max() + .02]
         if abs(ngang) >= 4.2 and cao < 1.2: ngang = s.len_cau(q, ngang, float(np.linalg.norm(D[:, :2], axis=1).max()) * co, ten)
+        if 'PHO_Dat' in bpy.data.objects and 4.2 <= abs(ngang) < 9 and cao < .3:
+            P = s.p.ven_duong(q, ngang, 0); z = [s.mat_dat(P.x + a, P.y + b, P.z) - P.z for a, b in ((math.cos(g) * x - math.sin(g) * y, math.sin(g) * x + math.cos(g) * y) for g in [s.p.duong(q)[1] + xoay] for x, y, _ in D[::max(1, len(D) // 60)] * co)]
+            if min(z) < .06 and max(z) > .1 and max(z) < .4: s.nhac.append(f'{ten} ở mét {q:.0f}, ngang {ngang:g} nằm nửa dưới đường nửa trên vỉa hè: tăng |ngang| lên khoảng {abs(ngang) + .1 + max(0., 6.5 - min(abs(ngang + b) for b in (float(D[:, :2].min()) * co, float(D[:, :2].max()) * co))):.1f}')
         rd = min(float(np.linalg.norm(D[:, :2], axis=1).max()) * co, 3)
         if abs(ngang) >= 4.2 and cao < 1.2: q, ngang = s.ne_doc(V * co, q, ngang, xoay, rd)
         P = s.tren_mat_dat(q, ngang, rd); P.z += cao      # dò đất trong vùng chân, không theo tán cây
@@ -1079,12 +1082,37 @@ class Kho:
             me = v['o'].data; me.calc_loop_triangles(); T = np.array([t.vertices[:] for t in me.loop_triangles]); V = np.array([x.co[:] for x in me.vertices]); M = np.array(v['o'].matrix_world); v['diem'] = _mau_mat(V, T, 1500)[0] @ M[:3, :3].T + M[:3, 3]
         return v['diem']
 
+    def nhac_nguoi(s):
+        """Diễn viên đứng lâu trùng chỗ hàng rào, cọc tiêu, hoặc ngoài thành cầu: chỉ nhắc, không dời."""
+        import bpy
+        from mathutils import Vector
+        from mathutils.bvhtree import BVHTree
+        p = s.p; ds = [n for n in p.nv if getattr(n, 'la_nguoi', False) and not getattr(n, 'chuyen_xe', None)]
+        if not ds or p._bc == 'phong': return []
+        ra = []; Q = np.arange(0, p.dai + .1, 1.); tim = np.array([p.duong(float(q))[0][:] for q in Q]); s.mat_dat(*tim[0])
+        if s.rao and s.cay_rao is None: s.cay_rao = [BVHTree.FromPolygons([o.matrix_world @ v.co for v in o.data.vertices], [f.vertices[:] for f in o.data.polygons]) for o in s.rao]
+        for n in ds:
+            K = n._do(); r = min(.16, .5 * float(K['hi'][0])); cao = float(K['hi'][2]); dem = {}; nho = {}
+            for t in np.arange(0, p.giay, .25):
+                P = n._vi_tri(float(t))[0]; i = int(((tim[:, :2] - P[:2]) ** 2).sum(1).argmin()); k = tuple(round(v, 2) for v in P)
+                if k not in nho:
+                    X = tim[i]; lech = float(np.hypot(*(np.array(P[:2]) - X[:2])))
+                    vuong = any(c.find_nearest(Vector((P.x, P.y, P.z + h)), r)[0] is not None for c in (s.cay_rao or ()) if s.rao for h in (.35, .75) if h < cao)
+                    hang = not vuong and lech > 4.2 and bool(s.cau) and P.z - s.mat_dat(P.x, P.y, float(X[2])) > 1.2 and P.z < X[2] + .6 or not vuong and 9 < lech < 16 and P.z < X[2] - 2.5 and 'PHO_Cau' in bpy.data.objects      # phố: ngoài thành cầu là sông
+                    nho[k] = 'rao' if vuong else 'cau' if hang else None
+                if nho[k]: dem.setdefault(nho[k], []).append((float(t), float(Q[i])))
+            for k, d in dem.items():
+                if len(d) < 3: continue      # chạy lướt qua thì thôi
+                t, q = d[0]; ra.append(f'{n.ten} ở giây {t:.1f}, mét {q:.0f} ' + ('đứng trùng hàng rào hoặc cọc tiêu, rào xuyên qua người: đổi ngang hoặc s' if k == 'rao' else 'đứng ngoài thành cầu: bớt |ngang|'))
+        return ra
+
     def canh_bao(s):
         """Lời nhắc khi vật chắn đường, bị xe đâm phải hoặc cắm vào thân xe. Gọi khi diễn xuất đã xong."""
         import bpy
-        if not s.vat: return []
+        nguoi = s.nhac_nguoi()
+        if not s.vat: return nguoi
         s.don_cho()
-        sc = bpy.context.scene; cu = sc.frame_current; ra = list(s.nhac); p = s.p
+        sc = bpy.context.scene; cu = sc.frame_current; ra = nguoi + list(s.nhac); p = s.p
         gan, tam = {}, {v['o'] for v in s.vat}
         for n in p.nv: gan[n.ten, id(n)] = [o for o in n.xe.children_recursive if o.type == 'MESH' and o not in tam and not o.hide_render]
         try:
