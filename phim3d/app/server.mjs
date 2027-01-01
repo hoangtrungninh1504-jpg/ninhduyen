@@ -212,7 +212,7 @@ export function taoServer({ hang = new HangDoi(), xuong = new Xuong(), am = new 
     }
   });
   srv.hang = hang; srv.xuong = xuong; srv.am = am; srv.kho = kho; srv.thuVien = thuVien; srv.cover = cover; srv.kiemLai = kiem;
-  const tro = srv.tro = new TroApp(srv, { hang, xuong, am, kho, caiVao, kiem, dau: AN_TOAN });
+  const tro = srv.tro = new TroApp(srv, { hang, xuong, am, kho, cover, caiVao, kiem, dau: AN_TOAN });
   return srv;
 }
 

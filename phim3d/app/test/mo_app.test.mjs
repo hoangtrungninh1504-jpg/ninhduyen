@@ -12,7 +12,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const T = path.dirname(fileURLToPath(import.meta.url)), PHIM3D = path.resolve(T, '../..'), GOC = mkdtempSync(path.join(tmpdir(), 'ntv mở '));
-Object.assign(process.env, { NTV_DU_AN: path.join(GOC, 'moi', 'du_an'), NTV_TU_TAO: path.join(GOC, 'moi', 'tu_tao'), NTV_KHO_AM: path.join(GOC, 'moi', 'kho_am'), NTV_KHO_TN: path.join(GOC, 'moi', 'kho_tn'), NTV_MOI_TRUONG: path.join(GOC, 'moi', 'mt'), NTV_CLAUDE: path.join(T, 'claude_gia.mjs'), NTV_TRINH_DUYET: path.join(GOC, 'khong_co') });
+Object.assign(process.env, { NTV_DU_AN: path.join(GOC, 'moi', 'du_an'), NTV_TU_TAO: path.join(GOC, 'moi', 'tu_tao'), NTV_KHO_AM: path.join(GOC, 'moi', 'kho_am'), NTV_KHO_TN: path.join(GOC, 'moi', 'kho_tn'), NTV_COVER: path.join(GOC, 'moi', 'cover'), NTV_MOI_TRUONG: path.join(GOC, 'moi', 'mt'), NTV_CLAUDE: path.join(T, 'claude_gia.mjs'), NTV_TRINH_DUYET: path.join(GOC, 'khong_co') });
 const { taoServer, moCong } = await import('../server.mjs');
 const { canhVang, hoSoCuaSo, moCuaSo, thamSoCuaSo } = await import('../cua_so.mjs');
 const { trongThuMucTam } = await import('../mo_app.mjs');
@@ -171,6 +171,22 @@ test('lấy phim bản cũ qua app: chép đủ, bản cũ nguyên vẹn, hiện
   assert.equal(new HangDoi().ds.size, 3, 'mở lại app vẫn thấy');
   const lai = await goi('/api/ban-cu/lay', { thu_muc: d }); assert.equal(lai.ma, 400); assert.match(lai.j.loi, /đã có đủ/);
   srv.xuong.xoa('nv_abc123'); srv.xuong.ds.set('nv_zzzzzz', { ma: 'nv_zzzzzz', nhom: 'nhan_vat', loai: 'thu', ten: 'gấu mật' }); await lay(srv.tro.banCu, d); assert.equal(srv.xuong.lay('nv_abc123').ten, 'Gấu Mật (bản cũ)', 'trùng tên thì thêm chữ, không lẫn hai món');
+});
+
+test('mục Cover của bản cũ theo sang: video mẫu, công thức, phim vẫn nối đúng, bỏ nháp, không ghi đè', async () => {
+  const d = banCu('cu cover'), C = path.join(d, 'cover'), moi = process.env.NTV_COVER, hang = new HangDoi(), xuong = new Xuong(), { Cover } = await import('../cover.mjs'); mkdirSync(path.join(d, 'app'), { recursive: true }); writeFileSync(path.join(d, 'app', 'server.mjs'), '');
+  const tao = (g, ma, them = {}) => { mkdirSync(path.join(g, ma, 'anh'), { recursive: true }); writeFileSync(path.join(g, ma, 'xem.mp4'), 'hình'); writeFileSync(path.join(g, ma, 'anh', 'cu_01.jpg'), 'ảnh'); writeFileSync(path.join(g, ma, 'thong_tin.json'), JSON.stringify({ ma, ten: 'Mẫu cũ', tao_luc: 1, dai: 10, trang_thai: 'xong', kb: { trang_thai: 'chua' }, phim: [], ...them })); };
+  tao(C, 'cv_aaaaaaaa', { phim: [{ id: ID(2), nhom: ID(2) }] }); tao(C, 'cv_bbbbbbbb', { trang_thai: 'mo' }); tao(C, 'cv_cccccccc'); tao(moi, 'cv_cccccccc', { ten: 'Của bản này' }); mkdirSync(path.join(C, 'cv_aaaaaaaa', 'tam_ve')); writeFileSync(path.join(C, 'cv_aaaaaaaa', 'tam_ve', 'x.wav'), 'nháp'); mkdirSync(path.join(C, 'cv_dddddddd')); writeFileSync(path.join(C, 'cv_dddddddd', 'thong_tin.json'), '{hỏng');
+  writeFileSync(path.join(C, 'cong_thuc.json'), JSON.stringify({ ds: [{ ma: 'ct_1', ten: 'Cũ', cu: [] }, { ma: 'ct_2', ten: 'Trùng', cu: [] }] })); writeFileSync(path.join(moi, 'cong_thuc.json'), JSON.stringify({ ds: [{ ma: 'ct_2', ten: 'Của bản này', cu: [] }] }));
+  // Phim 2: bản này chỉ có bản dở, bản cũ đã xong, nên phim lấy về mang mã mới.
+  for (const [g, tt] of [[path.join(d, 'du_an'), 'xong'], [process.env.NTV_DU_AN, 'gian_doan']]) { const f = path.join(g, ID(2)); mkdirSync(f, { recursive: true }); let j = { id: ID(2), nhom: ID(2), tao_luc: 1 }; try { j = JSON.parse(readFileSync(path.join(f, 'viec.json'))); } catch { /* chưa có */ } writeFileSync(path.join(f, 'viec.json'), JSON.stringify({ ...j, trang_thai: tt })); if (tt === 'xong') writeFileSync(path.join(f, 'phim.mp4'), 'phim'); }
+  const truoc = chup(d), cover = new Cover({ hang, am: null, thuMuc: moi }), l = new LayBanCu({ hang, xuong, cover }); const x = await l.xem(d); assert.deepEqual([x.cover, x.cong_thuc, x.da_co.cover, x.hong], [2, 1, 1, 1]); const tt = await lay(l, d); assert.equal(tt.loi, null); assert.match(tt.chu, /2 video mẫu ở mục Cover, 1 công thức cover/);
+  assert.deepEqual(chup(d), truoc, 'bản cũ không đổi'); const a = cover.lay('cv_aaaaaaaa'); assert.notEqual(a.phim[0].id, ID(2)); assert.equal(hang.ds.get(a.phim[0].id).trang_thai, 'xong', 'video mẫu trỏ đúng phim đã lấy về'); assert.equal(cover.lay('cv_bbbbbbbb').trang_thai, 'huy', 'đang mổ dở thì không tự chạy'); assert.equal(cover.lay('cv_cccccccc').ten, 'Của bản này');
+  assert.equal(readFileSync(path.join(moi, 'cv_aaaaaaaa', 'anh', 'cu_01.jpg'), 'utf8'), 'ảnh'); assert.ok(!existsSync(path.join(moi, 'cv_aaaaaaaa', 'tam_ve')) && !existsSync(path.join(moi, 'cv_dddddddd'))); assert.deepEqual(cover.congThuc().map((c) => c.ten), ['Của bản này', 'Cũ']);
+  await cover.tat(); const mo = new Cover({ hang, am: null, thuMuc: moi }); assert.equal(mo.ds.size, 3, 'mở lại app vẫn thấy'); await mo.tat(); const k = await lapKeHoach(d); assert.ok(!k.muc.some((m) => ['cover', 'cong_thuc'].includes(m.loai))); assert.equal(k.da_co.cover, 3);
+  // Bản cũ chỉ dùng mục Cover thì vẫn nhận ra; thư mục bộ công cụ tên cover thì không nhầm là bản cũ.
+  const c2 = path.join(GOC, 'chi cover'); tao(path.join(c2, 'cover'), 'cv_eeeeeeee'); assert.throws(() => docThuMuc(c2), /không có phim/); mkdirSync(path.join(c2, 'app')); writeFileSync(path.join(c2, 'app', 'server.mjs'), ''); assert.equal(docThuMuc(path.join(c2, 'cover')), c2); assert.deepEqual((await timBanCu({ goc: [[GOC, 2]] })).filter((y) => y.thu_muc === c2).map((y) => [y.phim, y.cover]), [[0, 1]]);
+  rmSync(moi, { recursive: true }); rmSync(c2, { recursive: true }); rmSync(d, { recursive: true });
 });
 
 test('logo của bản cũ theo sang, không ghi đè logo của bản này', async () => {

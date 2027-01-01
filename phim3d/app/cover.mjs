@@ -59,14 +59,17 @@ export function ghepHinh(sl, h) {
 export class Cover {
   constructor({ hang, am, thuMuc = KHO_COVER, claude = timClaude, congCu = new BoCongCu(), coGiong = () => true, nhip = 2000 } = {}) {
     Object.assign(this, { hang, am, goc: thuMuc, timClaude: claude, cc: congCu, coGiong, help: null, viec: null, viecNhe: null, cho: [], dangCho: new Set(), ds: new Map(), dangTat: false });
-    for (const m of existsSync(thuMuc) ? readdirSync(thuMuc) : []) {
-      if (!MA_CV.test(m)) continue; const x = docBen(this.d(m, 'thong_tin.json'), (y) => y.ma === m).du;
-      if (!x) { // app bị tắt lúc đang nhận tệp: chỉ còn video dở, không ai mở được nữa
-        try { if (readdirSync(this.d(m)).every((f) => f === 'goc')) rmSync(this.d(m), { recursive: true, force: true }); } catch { /* lần sau dọn */ } continue; }
-      if (['cho', 'mo'].includes(x.trang_thai)) x.trang_thai = 'huy'; if (x.kb?.trang_thai === 'dang') x.kb = this.coTep(m, 'ban_dung.json') ? { trang_thai: 'xong' } : { trang_thai: 'loi', loi: 'App bị tắt lúc Claude đang viết. Bấm viết lại.' };
-      this.ds.set(m, x);
-    }
+    for (const m of existsSync(thuMuc) ? readdirSync(thuMuc) : []) this.napMa(m);
     this.hen = setInterval(() => this.xemPhim().catch((e) => console.error('Chấm phim cover lỗi:', e)), nhip); this.hen.unref();
+  }
+
+  /** Đọc một video từ đĩa vào danh sách: lúc mở app, và lúc vừa lấy về từ bản cũ. */
+  napMa(m) {
+    if (!MA_CV.test(m)) return; const x = docBen(this.d(m, 'thong_tin.json'), (y) => y.ma === m).du;
+    if (!x) { // app bị tắt lúc đang nhận tệp: chỉ còn video dở, không ai mở được nữa
+      try { if (readdirSync(this.d(m)).every((f) => f === 'goc')) rmSync(this.d(m), { recursive: true, force: true }); } catch { /* lần sau dọn */ } return; }
+    if (['cho', 'mo'].includes(x.trang_thai)) x.trang_thai = 'huy'; if (x.kb?.trang_thai === 'dang') x.kb = this.coTep(m, 'ban_dung.json') ? { trang_thai: 'xong' } : { trang_thai: 'loi', loi: 'App bị tắt lúc Claude đang viết. Bấm viết lại.' };
+    this.ds.set(m, x);
   }
 
   d(ma, ...t) { return path.join(this.goc, ma, ...t); }
