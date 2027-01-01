@@ -1193,7 +1193,7 @@ def day_du(ct):
 
 def nam_tay(ben, k=1.):
     """Góc các khớp ngón để nắm vật cầm: {khớp: (x, y, z) độ}."""
-    s = 1 if ben == 'T' else -1; return {**{f'ngon_{n}_{ben}_{i}': (0., s*(80 if i == 1 else 95)*k, 0.) for n in ('tro', 'giua', 'ut') for i in (1, 2)}, f'ngon_cai_{ben}_1': (0., s*35*k, s*30*k), f'ngon_cai_{ben}_2': (0., 0., s*45*k)}
+    s = 1 if ben == 'T' else -1; return {**{f'ngon_{n}_{ben}_{i}': (0., s*(80 if i == 1 else 95)*k, 0.) for n in ('tro', 'giua', 'nhan', 'ut') for i in (1, 2)}, f'ngon_cai_{ben}_1': (0., s*35*k, s*30*k), f'ngon_cai_{ben}_2': (0., 0., s*45*k)}
 
 def dung(ct, cot):
     """Dựng một người. Xem đầu tệp về cách dùng kết quả."""
