@@ -619,7 +619,7 @@ class Phim(_AmThanh, mq.MayQuay, hieu_ung.CuaPhim):
     def __init__(s, boi_canh, giay=4):
         s.giay = _so(giay, 'giay')
         if not .1 <= s.giay <= 300: raise ValueError('giay phải từ 0.1 đến 300')
-        canh_moi(); s._xong = False; s.nv = []; s.may = []; s.tieng = []; s._bat_dau_am(boi_canh); s._bat_dau_may(); s.cu = []; s.ct = []; s.ke = None; s._tk = None; s._dau_duoi = s._le = 0; s.ghi_ke = []
+        canh_moi(); s._xong = False; s.nv = []; s.may = []; s.tieng = []; s._bat_dau_am(boi_canh); s._bat_dau_may(); s.cu = []; s.ct = []; s.ke = None; s._tk = None; s._dau_duoi = s._le = 0; s.ghi_ke = []; s._khung_vua = []
         c = bo_suu_tap('BOI_CANH'); s.rieng = _mon_rieng(); bc = s.rieng.get(boi_canh) if isinstance(boi_canh, str) else None
         if bc and bc.get('nhom') == 'boi_canh': b = None
         elif boi_canh == 'phong': import phong as b      # nền trơn để chụp ảnh nhân vật
@@ -723,6 +723,27 @@ class Phim(_AmThanh, mq.MayQuay, hieu_ung.CuaPhim):
         o = s._may('May_dung', tieu_cu); s._tt_may[o.name] = dict(nv=nhin if isinstance(nhin, NhanVat) else None, nhin=None if isinstance(nhin, NhanVat) else nhin, tieu_cu=tieu_cu, tu=tu, den=den)
         def dat(t, het=None): o.location = vi_tri; nhin_vao(o, nhin._vi_tri(t)[0]+Vector((0, 0, .62*nhin._cao if getattr(nhin, 'la_nguoi', False) else 1.6)) if isinstance(nhin, NhanVat) else nhin)
         return s._dat_may(o, tu, den, dat, nhin if isinstance(nhin, NhanVat) else None, False)
+
+    def may_khung(s, nv, huong=(3.4, -8.4, 2.), tieu_cu=40, day=.88, t=1., ti_le=16/9):
+        """Máy chụp ảnh giới thiệu: đứng yên, nhìn từ phía huong (so với nhân vật, -Y là trước mặt), lùi vừa đủ để cả nhân vật ở giây t
+        chiếm đúng phần day của khung hình. Đo bằng lưới thật đã uốn nên vừa với mọi loài, mọi dáng."""
+        o = s.may_theo(nv, lech=huong, nhin=(0, 0, 0), tieu_cu=tieu_cu, rung=0); s._khung_vua.append((o, nv, Vector(huong), tieu_cu, day, t, ti_le)); return o
+
+    def _ngam_khung(s):
+        sc = bpy.context.scene; cu = sc.frame_current
+        for o, nv, huong, tieu_cu, day, t, ti_le in s._khung_vua:
+            sc.frame_set(min(s.so_khung, 1+max(0, round(t*KHUNG_GIAY)))); dg = bpy.context.evaluated_depsgraph_get(); P = []
+            for q in [nv.xe, *nv.xe.children_recursive]:
+                if q.type != 'MESH' or q.hide_render or not len(q.data.vertices): continue
+                e = q.evaluated_get(dg); m = e.to_mesh(); v = np.empty(len(m.vertices)*3, 'f'); m.vertices.foreach_get('co', v); M = np.array(e.matrix_world); P.append(v.reshape(-1, 3)@M[:3, :3].T+M[:3, 3]); e.to_mesh_clear()
+            if not P: continue
+            P = np.concatenate(P); h = nv._vi_tri(t)[1]; c, n = math.cos(h), math.sin(h); d = Vector((huong.x*c-huong.y*n, huong.x*n+huong.y*c, huong.z)).normalized(); quat = d.to_track_quat('Z', 'Y'); R = np.array(quat.to_matrix()); q = P@R; sau = -q[:, 2]      # trục máy: x phải, y lên, z ngược hướng nhìn
+            tn = 18/tieu_cu*day; td = tn/ti_le; a, b = (q[:, 0]-tn*sau).max(), (-q[:, 0]-tn*sau).max(); e_, f_ = (q[:, 1]-td*sau).max(), (-q[:, 1]-td*sau).max()
+            lui = min(-(a+b)/(2*tn), -(e_+f_)/(2*td)); dat = Vector(R@np.array([(a-b)/2, (e_-f_)/2, -lui]))      # bốn mép khung chạm khung bao, phần thừa chia đều hai bên
+            o.animation_data_clear(); o.rotation_mode = 'QUATERNION'; o.location = dat; o.rotation_quaternion = quat
+            o.delta_location = (0, 0, 0); o.delta_rotation_quaternion = (1, 0, 0, 0); o.keyframe_insert('location', frame=1); o.keyframe_insert('rotation_quaternion', frame=1)
+            for k in [k for k in s._quay if k[0] == o.name]: s._quay[k] = dat.copy(), quat.copy()      # hiệu ứng ghi lại máy từ bảng này
+        sc.frame_set(cu); bpy.context.view_layer.update()
 
     def _dat_may(s, o, tu, den, dat, nv, truot):
         c = dict(o=o, tu=tu, den=den, dat=dat, nv=nv, truot=truot, khung=max(0, round(tu*24)))
@@ -830,6 +851,7 @@ class Phim(_AmThanh, mq.MayQuay, hieu_ung.CuaPhim):
         if s.ct or s._tk: s.ghi_ke = s._lap_ke()
         for n in s.nv: n._chay(s.giay+s._dau_duoi/KHUNG_GIAY)
         s.kho_tn.don_cho(); s._sau_khi_chay()
+        if s._khung_vua: s._ngam_khung()
         sc = bpy.context.scene; sc.frame_start, sc.frame_end = 1, s.so_khung
         sc.render.use_motion_blur = True; sc.render.motion_blur_shutter = .4
         sc.camera = s.may[0]
