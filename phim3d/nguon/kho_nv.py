@@ -54,7 +54,7 @@ def dung(ma, col):
     g = tim(ma)
     if not g:
         import difflib; co = {_khoa(x): x for a, (_, _, t) in _ghep().items() for x in (a, t)}; co.update({k: k for k in d}); q = difflib.get_close_matches(_khoa(ma), co, 4, .45)
-        raise ValueError(f"không có nhân vật '{ma}'" + (f", gần giống: {', '.join(co[x] for x in q)}" if q else ''))
+        raise ValueError(f"không có nhân vật '{ma}'" + (f", tên gần giống: {', '.join(co[x] for x in q)}" if q else '') + '. Nếu thay bằng con khác hay món khác thì phải nói rõ cho người dùng biết')
     a, m, ct, ten = g; import nv_ghep
     import kho_dem; return _cam(nv_ghep.Ghep(kho_dem.nhan_vat(m.__name__, ct, col), _khoa(a)), ct), ten, _khoa(a)
 

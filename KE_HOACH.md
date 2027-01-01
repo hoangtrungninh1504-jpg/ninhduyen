@@ -15,13 +15,13 @@ Cập nhật 01/01/2027. Trạng thái: **Xong** (đã ở nhánh chính, đạt
 | Xuất nét xem chỗ trống trước khi vẽ | claude/ntv-con-vat | Xong | |
 | Hướng dẫn đúng về biển | claude/ntv-bien | Xong | |
 | Bắt tay êm, ngón tay và nét mặt từ tệp động tác | claude/ntv-cam-xuc, claude/ntv-nhan-vat-dong-tac | Xong | |
-| Cover cả video dài | claude/ntv-cover-video | Đang làm | Ra trọn một phim cover trên 1 phút bằng Claude thật, tắt app làm tiếp được |
+| Cover cả video dài | claude/ntv-cover-video | Đã ghép phần đạt (39fad82) ở claude/ntv-ghep, còn Đang làm | Ra trọn một phim cover trên 1 phút bằng Claude thật, tắt app làm tiếp được |
 | Cover chọn được 26 nhân vật, 18 bối cảnh mẫu và 118 diễn viên | claude/ntv-cover-video | Đang làm | Bài kiểm chọn từng món trang đang hiện |
 | Cover theo đúng động tác người trong video | claude/ntv-cover-video | Đang làm | Tệp động tác tự sang phim, không phải tải tay |
 | Cover: thứ tiếng chưa đọc được thì báo rõ, giữ giọng gốc | claude/ntv-cover-video | Đang làm | Thử tiếng Thái hoặc Khmer |
 | Cover: câu thoại hết gọi tên người thật | claude/ntv-cover-video | Đang làm | |
 | Mang video cover từ bản app cũ sang | claude/ntv-cover-video | Đang làm | Có bài kiểm |
-| Bắt chuyển động người thật | claude/ntv-cover-dong-tac | Chờ ghép (13d6fb2) | Giữ cả phần sửa của phiên nhân vật |
+| Bắt chuyển động người thật | claude/ntv-cover-dong-tac | Xong ở claude/ntv-ghep, chờ vào nhánh chính (13d6fb2) | Giữ cả phần sửa của phiên nhân vật |
 | Cover: góc máy, cận mặt giống mẫu hơn | claude/ntv-cover-hinh | Đang làm | Điểm máy quay tăng trên 5 mẫu, không sửa thước đo |
 | Cover: nghe đủ câu khi nhạc nền to | claude/ntv-cover-tieng | Đang làm | Có số trước, sau |
 | Claude viết cảnh nhanh hơn: xem thử ít lần hơn | claude/ntv-thu-app-that | Đang làm | So 2 phim mỗi bên, chất lượng không giảm |
@@ -31,17 +31,21 @@ Cập nhật 01/01/2027. Trạng thái: **Xong** (đã ở nhánh chính, đạt
 ## B. Bản sau nữa
 | Việc | Nhánh | Trạng thái | Thế nào là xong |
 |---|---|---|---|
-| 14 dáng bàn tay | claude/ntv-dong-tac | Chờ ghép (4c0cac5) | Xem lại hình mọi điệu nhảy, cầm đồ, ôm, bắt tay |
-| 21 đồ vật mới, hình xem thử trong xưởng to hơn | claude/ntv-may-moc | Đang làm | |
+| 14 dáng bàn tay | claude/ntv-dong-tac | Xong ở claude/ntv-ghep, chờ vào nhánh chính (4c0cac5); mới xem hình hát, nhảy hip hop, vẫy, ôm, bắt tay | Xem lại hình mọi điệu nhảy, cầm đồ, ôm, bắt tay |
+| 21 đồ vật mới, hình xem thử trong xưởng to hơn | claude/ntv-may-moc | Xong ở claude/ntv-ghep, chờ vào nhánh chính (a746144) | |
 | Con vật mới: cua, rùa biển, nhện, ốc sên, trâu, hươu cao cổ... | claude/ntv-may-moc | Đang làm | Xem hình từng con |
-| Claude nói rõ khi phải thay con vật, đồ vật | claude/ntv-may-moc | Đang làm | |
+| Claude nói rõ khi phải thay con vật, đồ vật | claude/ntv-may-moc | Xong ở claude/ntv-ghep, chờ vào nhánh chính; chưa thử Claude thật | |
 | Xe rẽ, lùi, quay đầu, ngược chiều, va chạm vui | claude/ntv-xe-re | Đang làm | Cảnh cũ không đổi |
 | Người, thú, robot lên xe lái, xuống xe | claude/ntv-them-xe | Đang làm | Tay đúng vô lăng, không lún |
 | Xe máy, xe đạp, cảnh sát, cứu thương, máy xúc, tàu hỏa, máy bay, thuyền | claude/ntv-them-xe | Đang làm | Chọn được trong Kho |
 | Biển có sóng, bọt, bãi cát để chơi | claude/ntv-bien | Đang làm | |
 | Động tác đời thường: vẽ, câu cá, chụp ảnh, chèo thuyền, ăn, ngủ... | claude/ntv-bien | Đang làm | |
 | Máy 8 GB RAM không tràn bộ nhớ; trang Đang mở app; app không đứng khi chép tệp | claude/ntv-cover-giao-dien | Đang làm | |
-| Chân hết trượt khi đi theo tệp động tác | claude/ntv-nhan-vat-dong-tac | Đang làm | |
+| Chân hết trượt khi đi theo tệp động tác | claude/ntv-nhan-vat-dong-tac | Xong ở claude/ntv-ghep, chờ vào nhánh chính (908860e), phần còn nợ ở ba dòng dưới | |
+| Chạy theo tệp động tác chân còn trượt khoảng 20 cm/s khi dữ liệu nhiễu | claude/ntv-nhan-vat-dong-tac | Chưa làm | Đo và xem hình trên video người thật |
+| Nằm, gập bụng theo tệp động tác: chân có lúc giật | claude/ntv-nhan-vat-dong-tac | Chưa làm | Đo và xem hình trên video người thật |
+| Động tác kết thúc ở tư thế ngồi thì đứng lên đột ngột | claude/ntv-nhan-vat-dong-tac | Chưa làm | Đo và xem hình trên video người thật |
+| Trẻ em mặc váy ngồi xổm thì váy lật ngược | claude/ntv-nguoi | Đang làm | Xem hình người mặc váy ngồi, cúi |
 | Soi lỗi độc lập | claude/ntv-soi-loi | Đang làm | |
 | Phim 3 phút bằng Claude thật | claude/ntv-thu-app-that | Đang làm | Xem hết chỗ nối, tiếng |
 

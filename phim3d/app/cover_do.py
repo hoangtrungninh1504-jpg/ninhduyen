@@ -45,11 +45,18 @@ def _giua_hoa(X, a, b, dau, cuoi):
     return giua, dai
 
 
+class _Thuc:
+    """Hình nhỏ dạng số thực 0..1, mỗi khung một hàng; đổi lúc cần để video hàng giờ không nằm hết trong bộ nhớ."""
+    def __init__(s, nho): s.n = nho
+    def __getitem__(s, i):
+        a = s.n[i]; x = np.asarray(a[..., ::2, ::2, :], np.float32)/255; return x.reshape(-1) if a.ndim == 3 else x.reshape(len(a), -1)
+
+
 def tim_cat(nho):
     """nho: (n, cao, rong, 3) uint8. Trả về [(khung bắt đầu cú mới, 'cat' hoặc 'hoa', số khung chuyển)]."""
     n = len(nho)
     if n < 6: return []
-    H = np.stack([_bieu_do(k) for k in nho]); X = nho[:, ::2, ::2].astype(np.float32).reshape(n, -1)/255
+    H = np.stack([_bieu_do(k) for k in nho]); X = _Thuc(nho)
     kc = lambda a, b: float(np.abs(H[a]-H[b]).sum()/2)*.6+min(1., float(np.abs(X[a]-X[b]).mean())*4)*.4
     d = np.array([0.]+[kc(i-1, i) for i in range(1, n)])
     cat = []
@@ -146,10 +153,11 @@ def do_mau(k):
 
 
 # ---------------------------------------------------------------- tiếng
-def doc_wav(tep):
+def doc_wav(tep, tu=0, giay=None):
+    """Đoạn [tu, tu+giay) giây của tệp WAV, số thực."""
     with wave.open(tep, 'rb') as w:
         if w.getsampwidth() != 2: raise ValueError('cần WAV 16 bit')
-        a = np.frombuffer(w.readframes(w.getnframes()), '<i2').astype(np.float32).reshape(-1, w.getnchannels())/32768; return a, w.getframerate()
+        hz = w.getframerate(); w.setpos(min(w.getnframes(), int(tu*hz))); return np.frombuffer(w.readframes(w.getnframes() if giay is None else int(giay*hz)), '<i2').astype(np.float32).reshape(-1, w.getnchannels())/32768, hz
 
 
 def do_to(a, hz):
@@ -192,19 +200,36 @@ def bat_nhip(a, hz):
 
 
 def main(ffmpeg, tep, wav, ra):
-    nho = []; xam = []
+    # Khung hình để trong hai tệp tạm và đọc qua memmap: nửa giờ phim là 1,5 GB, ba giờ thì không máy nào chứa nổi.
+    tam = [ra+'.nho', ra+'.xam']; n = 0
+    try: _do(ffmpeg, tep, wav, ra, tam)
+    finally:
+        import gc; gc.collect()
+        for f in tam:
+            try: os.remove(f)
+            except OSError: pass
+
+
+def _do(ffmpeg, tep, wav, ra, tam):
+    n = 0; fn, fx = open(tam[0], 'wb'), open(tam[1], 'wb')
     for k in doc_khung(ffmpeg, tep, RD, CD, 'rgb24'):
-        nho.append(((k[::2, ::2].astype(np.uint16)+k[1::2, ::2]+k[::2, 1::2]+k[1::2, 1::2]) >> 2).astype(np.uint8)); xam.append(k.dot(np.array([.299, .587, .114], np.float32)).astype(np.uint8))
-        if len(nho) % 120 == 0: bao(khung=len(nho))
-    if not nho: raise SystemExit('Không đọc được khung hình nào.')
-    nho = np.stack(nho); n = len(nho); bao(buoc='cat'); cat = tim_cat(nho); moc = [0]+[c[0] for c in cat]+[n]; cu = []
+        fn.write(((k[::2, ::2].astype(np.uint16)+k[1::2, ::2]+k[::2, 1::2]+k[1::2, 1::2]) >> 2).astype(np.uint8).tobytes()); fx.write(k.dot(np.array([.299, .587, .114], np.float32)).astype(np.uint8).tobytes()); n += 1
+        if n % 120 == 0: bao(khung=n)
+    fn.close(); fx.close()
+    if not n: raise SystemExit('Không đọc được khung hình nào.')
+    nho, xam = np.memmap(tam[0], np.uint8, 'r', shape=(n, CD//2, RD//2, 3)), np.memmap(tam[1], np.uint8, 'r', shape=(n, CD, RD)); bao(buoc='cat'); cat = tim_cat(nho); moc = [0]+[c[0] for c in cat]+[n]; cu = []
     for i, (a, b) in enumerate(zip(moc, moc[1:])):
         m = do_may(xam, a, b); lay = np.unique(np.linspace(a+min(2, (b-a)//3), max(a, b-1-min(2, (b-a)//3)), 5).round().astype(int))
         cu.append(dict(so=i+1, tu=round(a/FPS, 4), den=round(b/FPS, 4), vao=cat[i-1][1] if i else 'dau', chuyen=round((cat[i-1][2] if i else 0)/FPS, 3), may=m, ten_may=ten_may(m), mau=do_mau(nho[lay])))
         if i % 8 == 0: bao(cu=i+1, tong=len(moc)-1)
     kq = dict(fps=FPS, khung=n, dai=round(n/FPS, 4), cu=cu, mau=do_mau(nho[np.linspace(0, n-1, min(n, 24)).round().astype(int)]), to=[], nhip=None)
     if wav != '-':
-        bao(buoc='tieng'); a, hz = doc_wav(wav); kq['to'] = do_to(a, hz); kq['nhip'] = bat_nhip(a[:hz*180], hz)
+        bao(buoc='tieng'); t = 0
+        while True:      # từng phút một
+            a, hz = doc_wav(wav, t, 60)
+            if not len(a): break
+            kq['to'] += do_to(a, hz); t += 60
+        kq['nhip'] = bat_nhip(*doc_wav(wav, 0, 180))
     with open(ra+'.dang', 'w', encoding='utf-8') as f: json.dump(kq, f, ensure_ascii=False)
     os.replace(ra+'.dang', ra)
 

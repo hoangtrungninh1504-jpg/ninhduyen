@@ -21,7 +21,7 @@ Không đổi nghĩa trường cũ; phần đọc nào không biết thì bỏ q
 | `bat_dau` | khung đầu của tệp nằm ở giây nào trong video |
 | `cu` | các cú máy của người này: `{tu, den, may, ngua, chac_dung}`, giây của video. `may`: `dung_yen`, `lia` (máy xoay), `di_theo` (máy chạy theo), `phong`, `khong_ro`. **Qua chỗ cắt, `goc` bắt đầu lại từ (0, 0)** và hướng người tính theo máy quay mới, nên đừng nối `goc` hay làm mượt qua ranh giới cú |
 | `khong_dung` | `{tu, den, ly_do}`: đoạn không dùng được |
-| `nua_tren` | `{tu, den}`: chỉ thấy nửa người trên, chân là đoán |
+| `nua_tren` | `{tu, den}`: chỉ thấy nửa người trên, chân là đoán. Ở các đoạn này hông được nâng tin lên 0,35 và khớp khuất trong hình lên 0,31 để bên nhận dùng chỗ đoán thay vì bỏ trống |
 | `ngon` | `{"T": [...], "P": [...]}`, mỗi khung `[cái, trỏ, giữa, nhẫn, út, tin]` hoặc `null`; 0 duỗi, 1 nắm |
 | `net_mat` | `{nut: [may, cuoi, ham, tron, nham_mat, nhin_x, nhin_z, buon], gia_tri: [mỗi khung 8 số hoặc null]}`. `nhin_x` dương là nhìn về bên trái của nhân vật, `nhin_z` dương là nhìn lên |
 
@@ -67,7 +67,7 @@ Video thử tự dựng bằng bpy (`app/test/cover_dong_tac/dung_video.py`), 64
 | Máy chạy song song người đi | 7,0 | 9,8 | 4,4 | 10,4 | 2,88 / 3,25 |
 | Hai người đi qua nhau rồi cắt máy, người 1 | 7,3 | 9,6 | 6,6 | 6,2 | 2,99 / 3,17; 1,70 / 1,75 |
 | Hai người, người 2 | 8,0 | 15,3 | 7,9 | 5,5 | 3,03 / 3,17; 1,47 / 1,75 |
-| **Trung bình** | **7,3** | **11,3** | **6,0** | **5,3** | |
+| **Trung bình** | **7,3** | **11,3** | **6,0** | **4,9** | |
 
 - Nhầm người: 0 khung ở đoạn hai người, qua cả lúc che nhau và chỗ cắt máy. Đoạn này hai người mặc khác màu.
 - Rung thêm so với động tác thật: khoảng 0,2 cm mỗi khung.
@@ -86,8 +86,31 @@ Ca khó:
 
 Tốc độ, 4 nhân Xeon 2,1 GHz không card: khoảng 14 khung mỗi giây cho một người, tức 1 phút video khoảng 1 phút 45 giây. Đoạn hai người khoảng 9 khung mỗi giây; mức `ky` khoảng 10. Bộ nhớ khoảng 410 MB.
 
+## Thử trên người thật quay
+15 đoạn, 4 tới 10 giây, mỗi đoạn bắt dáng rồi đưa sang `p.dien_vien` bằng `lam(..., 'n.dongtac.json')`, vẽ bằng máy vẽ nhanh và xem cạnh video gốc. Không có đáp án bằng số cho người thật; đánh giá bằng mắt, cộng với số đo trượt, lật, giật trên nhân vật.
+Video không nằm trong kho mã. Nguồn đều ghi phạm vi công cộng hoặc CC0 trên archive.org, người trong hình không phải người nổi tiếng:
+
+| Video | Đoạn đã thử (giây) |
+|---|---|
+| Không quân Mỹ, 2011, `https://archive.org/details/gov.dod.dimoc.614892` | 341 nhảy dang chân, nâng gối; 350 hai người lướt qua nhau; 362 chạy về phía máy; 367 chạy ngang, máy lia; 430 hít đất; 538 gập bụng |
+| Centron, 1953, đen trắng, `https://archive.org/details/HealthYo1953` | 218 hai người đi sát nhau, máy lia |
+| Bộ Tư pháp Mỹ, `https://archive.org/details/gov.doj.ncj.212894` | 485 hai người ngồi nói; 573 ngồi sau bàn, máy lia vào |
+| Bộ Nông nghiệp Mỹ, 1983, `https://archive.org/details/gov.ntis.a09529vnb1` | 368 quần vợt; 484 hai người chạy cùng; 1094 ngồi nói cận nửa người; 1105 nấu ăn; 1185 vung tay, rồi chuyển cảnh mờ dần |
+| C. E. Price, 2007, `https://archive.org/details/CEP_00_070` | 0 đi sau hàng cây |
+
+**Dùng được** (trượt chân trung bình 0 tới 0,75 cm mỗi khung, không lật tay chân): một người thấy trọn thân, đứng, đi, nhảy, nâng gối, vung tay; hai người ngồi nói, kể cả chân khuất sau bàn; cận nửa người vung tay nói; quỳ, hít đất; hai người không che nhau nhiều; máy yên hoặc lia êm.
+
+**Dùng được nhưng phải xem lại**: chạy (dáng đúng; chạy thẳng về phía máy thì quãng đường ngắn hơn bản gốc, app ưu tiên không trượt chân); gập bụng, nằm (thân đúng, chân có lúc duỗi sai hoặc giật); hai người lướt qua nhau; nhân vật ngồi vẫn cần đặt ghế trong cảnh.
+
+**Chưa dùng được**: người bị người khác hay cây che phần lớn thời gian (người đi phía trong ở đoạn 1953, người sau hàng cây: nhầm trước với sau lưng, app có câu báo); cảnh cắt liên tục, người ra vào hình như đoạn quần vợt; cận chỉ thấy chân hoặc tay.
+
+**Chưa thử**: điệu nhảy thật (nguồn CC0 ở Wikimedia không tải được lúc làm), video dọc quay điện thoại, đám đông trên 2 người, trẻ nhỏ.
+
+Chuyển cảnh mờ dần thì app không thấy chỗ cắt, nhưng vẫn tách đúng người theo màu áo; có `hinh.json` thì chắc hơn.
+Tốc độ trên video thật, 4 nhân không card: 1 giây video mất khoảng 2 giây với một người, 4 giây với hai người đi sát nhau.
+
 ## Giới hạn và phần chưa kiểm
-- **Mới đo trên người dựng 3D, chưa đo trên video người thật.** Số trên bảng không phải lời hứa cho video thật.
+- Bảng sai số bằng xăng-ti-mét đo trên người dựng 3D; video người thật mới xem bằng mắt và đo độ trượt, lật (mục trên).
 - **Chưa chạy trên Windows.** Bộ chạy có bản cài cho Windows, mã không dùng gì riêng của Linux.
 - Hai người mặc giống nhau: dựa vào chỗ đứng và đà đi, `chac_dung_nguoi` thấp thì phải nhờ người dùng xem lại.
 - Người hơi xoay (dưới 30 độ) thường bị đo thành xoay ít hơn.
@@ -96,5 +119,5 @@ Tốc độ, 4 nhân Xeon 2,1 GHz không card: khoảng 14 khung mỗi giây cho
 - Tối đa 5 phút đầu video. Không bắt được thú bốn chân.
 
 ## Bài kiểm
-`node --test app/test/cover_dong_tac.test.mjs`: 10 bài không cần mô hình (ghép dáng, máy xoay, máy theo, phóng, che khuất, giật, nối người, cắt nhảy, báo lỗi), thêm 1 bài chạy trọn trên `di_ngang.mp4` khi máy có mô hình.
+`node --test app/test/cover_dong_tac.test.mjs`: 14 bài không cần mô hình (ghép dáng, máy xoay, máy theo, phóng, che khuất, giật, mặt đất, che người bên cạnh, nhầm trước sau, nối người, cắt nhảy, báo lỗi), thêm 1 bài chạy trọn trên `di_ngang.mp4` khi máy có mô hình.
 Đo lại cả bảng: `dung_video.py <vid>` (cần bpy, scikit-image), chạy `cover_dong_tac.py` ra `<kq>/<tên đoạn>`, rồi `do_sai_so.py <vid> <kq>`.

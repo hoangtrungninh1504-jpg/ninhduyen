@@ -154,12 +154,13 @@ export class HangDoi {
     writeFileSync(this.d(v.id, 'tai_nguyen.json'), JSON.stringify(v.tai_nguyen));
   }
 
-  tao(d) {
-    const { yc, giong } = docYeuCau(this.layGiongCu(d)), dat = d.logo === undefined ? null : docCachDat(d.logo), l = layLogo();
+  /** danY: phim cover dài đã có sẵn dàn ý chia theo chỗ cắt của mẫu; chuanBi: đặt thêm tệp vào thư mục phim trước khi tới lượt. */
+  tao(d, { danY, chuanBi } = {}) {
+    const { yc, giong } = docYeuCau(danY ? d : this.layGiongCu(d), { cover: !!danY }), dat = d.logo === undefined ? null : docCachDat(d.logo), l = layLogo();
     if (d.logo !== undefined && l) nhoCachDat(dat);
     if (dat && l) yc.logo = { ...dat, sang: l.sang };
     if (yc.chat_luong === 'nhap' && this.nhapNet()) yc.nhap_net = true;
-    return this.them({ ...yc, tieu_de: tieuDe(yc.prompt), ...(laDai(yc.dai) ? { chuong: { tong: 0, xong: 0 } } : {}) }, (v) => { this.ghiAm(v); this.ghiTn(v); this.ghiHieuUng(v); if (yc.logo) copyFileSync(tepLogo(), this.d(v.id, 'logo.png')); for (const g of giong) writeFileSync(this.d(v.id, g.tep), g.b); if (yc.rieng) writeFileSync(this.d(v.id, 'tu_tao.json'), JSON.stringify(yc.rieng)); });
+    return this.them({ ...yc, tieu_de: tieuDe(yc.prompt), ...(laDai(yc.dai) ? { chuong: { tong: 0, xong: 0 } } : {}) }, (v) => { this.ghiAm(v); this.ghiTn(v); this.ghiHieuUng(v); if (yc.logo) copyFileSync(tepLogo(), this.d(v.id, 'logo.png')); for (const g of giong) writeFileSync(this.d(v.id, g.tep), g.b); if (yc.rieng) writeFileSync(this.d(v.id, 'tu_tao.json'), JSON.stringify(yc.rieng)); if (danY) writeFileSync(this.d(v.id, 'dan_y.json'), JSON.stringify(danY)); chuanBi?.(v); });
   }
 
   /** Dùng lại lời kể của phim cũ: { tu_phim, tep } thay cho wav thì lấy tệp giọng ngay trong phim đó. */
@@ -190,7 +191,7 @@ export class HangDoi {
     return this.them({ prompt, boi_canh, boi_canh_them, chuyen_canh, dai, nhan_vat, loi_thoai, phien, model, model_that, rieng, hieu_ung: c.hieu_ung ?? 'tat', ti_le, kieu_quay, phu_de: phu_de ?? true, logo, duyet, ...(am_thanh ? { am_thanh: docAm(null, '', am_thanh) } : {}), ...(tai_nguyen ? { tai_nguyen: docTn(null, '', tai_nguyen) } : {}), chat_luong: c.chat_luong, nhap_net, tieu_de: c.tieu_de, sao: c.sao, nhom: nhomCua(c), ban: banMoi(this, c), goc: id, dau_goc: this.dauVanTay(this.d(id, 'canh.py')), ...(nhieu ? { chuong: { tong: c.chuong?.tong ?? 1, xong: 0 }, ...(doi.yeu_cau ? { sua_dai: { khoa: khoaSua() } } : {}) } : {}), ...doi }, (v) => {
       if (c.chuong) chepChuong(this, c, v); else if (thanhDai) ngansangDai(this, c, v);
       this.ghiAm(v, id); this.ghiTn(v, id);
-      for (const f of [...(nhieu ? [] : ['canh.py']), 'xem_thu.png', 'tu_tao.json', 'logo.png', ...loi_thoai.map((t) => t.tep).filter(Boolean)]) if (existsSync(this.d(id, f))) copyFileSync(this.d(id, f), this.d(v.id, f));
+      for (const f of [...(nhieu ? [] : ['canh.py']), 'xem_thu.png', 'tu_tao.json', 'logo.png', ...loi_thoai.map((t) => t.tep).filter(Boolean), ...readdirSync(this.d(id)).filter((f) => f.endsWith('.dongtac.json'))]) if (existsSync(this.d(id, f))) copyFileSync(this.d(id, f), this.d(v.id, f));
       if (doi.rieng) writeFileSync(this.d(v.id, 'tu_tao.json'), JSON.stringify(doi.rieng));
       this.ghiHieuUng(v);
     });
@@ -231,7 +232,7 @@ export class HangDoi {
   /** Yêu cầu sửa chỉ rõ một chương (từ trang Phân cảnh): { id, chuong, gui, dai }. */
   docSuaDai(v, d) {
     if (d?.chuong === undefined) return null; const c = docDy(this, v.id)?.chuong.find((x) => x.ma === d.chuong); if (!c) throw new SaiYeuCau('Không tìm thấy chương này.');
-    const moi = d.dai_chuong ?? c.dai; if (!Number.isInteger(moi) || moi < 2 || laDai(moi)) throw new SaiYeuCau('Mỗi chương dài từ 2 đến 30 giây.');
+    const moi = d.dai_chuong ?? c.dai; if (moi !== c.dai && (!Number.isInteger(moi) || !Number.isInteger(c.dai) || moi < 2 || laDai(moi))) throw new SaiYeuCau('Mỗi chương dài từ 2 đến 30 giây.');
     return { id: `${v.id}c${String(c.ma).padStart(4, '0')}`, chuong: c.ma, gui: { chuong: c.ma, ...(moi !== c.dai ? { dai_chuong: moi } : {}) }, dai: moi !== c.dai ? { dai: v.dai - c.dai + moi } : {} };
   }
 
