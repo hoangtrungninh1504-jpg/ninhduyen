@@ -95,3 +95,18 @@ Chỗ hay sót: quét, vòng tròn, hòa mờ khi máy cũng đang lia nhanh. Ch
 - Xe phải đứng ở các cú này: máy bám xe đang chạy thì nền tự trôi, không khớp mẫu được.
 
 Kiểm: `app/test/cover_may.test.mjs`.
+
+Đo trên năm mẫu tự dựng có đáp án (30 cú: người, thú trên xe, khung dọc), chạy trọn quy trình bằng Claude thật, mỗi mẫu một lượt trước và một lượt sau, thước chấm giữ nguyên:
+
+| Mẫu | Máy quay, trước | Máy quay, sau |
+|---|---|---|
+| 1, hai người trò chuyện | 68 | 98 |
+| 2, thú trên xe | 79 | 95 |
+| 3, người lẫn thú trong rừng | 81 | 89 |
+| 4, cắt nhanh, nhiều cận mặt | 75 | 85 |
+| 5, khung dọc | 57 | 88 |
+| Trung bình | 72 | 91 |
+
+Cỡ nhân vật lệch so với mẫu, trung bình mỗi cú: mẫu 1 từ 12% xuống 8%, mẫu 2 từ 13% xuống 4%, mẫu 3 từ 17% xuống 9%, mẫu 5 từ 33% xuống 9%. Mẫu 4 trước lệch 57%; sau thì chưa đo được vì phim chia nhiều đoạn, lệnh máy trong cảnh ghi lệch khoảng 10%.
+
+Mỗi lượt Claude viết một khác nên điểm xê dịch vài điểm: mẫu 2 chạy lại lần nữa được 91. Thước chấm còn nhảy bậc ở cú máy đi rất nhẹ (dưới khoảng 3% bề ngang hình): lệch một chút cũng mất nửa điểm của cú đó; cố ý chưa sửa.
