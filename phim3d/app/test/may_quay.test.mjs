@@ -49,3 +49,6 @@ const py = process.env.NTV_PYTHON_BPY || pythonMoiTruong(), coBpy = spawnSync(py
 test('đường máy đo bằng số: thấy mặt, không đảo hướng, không quất, không cắt mặt', { skip: !coBpy && 'máy này chưa có bộ dựng hình (đặt NTV_PYTHON_BPY)' }, () => {
   const r = spawnSync(py, [path.join(APP, 'test', 'kiem_may_quay.py')], { encoding: 'utf8', timeout: 600e3 }); assert.equal(r.status, 0, r.stdout.split('\n').filter((d) => d.startsWith('HỎNG')).join('\n') || r.stderr.slice(-800));
 });
+test('người đang nói bị con khác che mặt: đo đúng phần mặt thấy được và nhắc người viết cảnh', { skip: !coBpy && 'máy này chưa có bộ dựng hình (đặt NTV_PYTHON_BPY)' }, () => {
+  const r = spawnSync(py, [path.join(APP, 'test', 'kiem_mat_noi.py')], { encoding: 'utf8', timeout: 300e3 }); assert.equal(r.status, 0, r.stdout.split('\n').filter((d) => d.startsWith('HỎNG')).join('\n') || r.stderr.slice(-800));
+});

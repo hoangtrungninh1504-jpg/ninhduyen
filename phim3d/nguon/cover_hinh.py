@@ -378,6 +378,33 @@ def _cung_canh(sl, a, b):
     return bool(sau[tr].mean() < .65*goc[tr].mean() or (doi.sum() > 30 and (sau < .5*goc)[doi].mean() > .4))
 
 
+def _phong_cap(A, B):
+    """Hình A phóng to (dương) hay thu nhỏ bao nhiêu thì ra hình B: (độ khớp, số lần). Dò thô, cho hai khung liền nhau trong lúc máy phóng nhanh."""
+    from scipy.ndimage import map_coordinates
+    h, w = A.shape[:2]; y, x = np.mgrid[:h, :w]; tot = (-1., 1.)
+    for R, H, chieu in ((A, B, 1), (B, A, -1)):
+        R = R.astype(np.float32)
+        for z in (1.06, 1.14, 1.23, 1.33, 1.45, 1.6, 1.8):
+            e = (1-1/z)/2; X, Y = (x-(w-1)/2)/z+(w-1)/2, (y-(h-1)/2)/z+(h-1)/2
+            for u in (-e, 0, e):
+                for v in (-e, 0, e): tot = max(tot, (_tq(np.stack([map_coordinates(R[..., c], (Y+v*h, X+u*w), order=1, mode='nearest') for c in range(3)], 2), H), z**chieu))
+    return tot
+
+
+def _dang_phong(T, t):
+    """Khung t nằm giữa một cú phóng nhanh: từ ba cặp khung liền nhau trở lên cùng phóng một chiều, cặp nào cũng khớp, cộng lại từ 1,6 lần. Chỗ cắt thì cặp (t-1, t) không khớp kiểu gì."""
+    k, z = _phong_cap(T[t-1], T[t])
+    if k < .72 or abs(math.log(z)) < .09: return False
+    dem, tong = 1, abs(math.log(z))
+    for buoc in (-1, 1):
+        i = t+buoc
+        while 0 < i < len(T) and abs(i-t) < 12:
+            a, b = _phong_cap(T[i-1], T[i])
+            if a < .72 or math.log(b)*math.log(z) <= 0 or abs(math.log(b)) < .09: break
+            dem += 1; tong += abs(math.log(b)); i += buoc
+    return dem >= 3 and tong > math.log(1.6)
+
+
 def soi_kieu(sl, a, b, so=25, nhieu=16):
     """Khung a còn nguyên hình cũ, khung b đã là hình mới: kiểu chuyển nào giải thích được các khung ở giữa? Máy đang lia thì cho hai hình trôi tiếp như đang đi.
     Trả về (kiểu, hướng, tiến độ từng khung, sai số, sai số nếu coi là cắt thẳng), sai số tính theo độ khác nhau giữa hai hình."""
@@ -451,7 +478,14 @@ def tim_cat(sl):
             if sang[t:t+q].max() > sang[t-1]+12 and not (chop and t-chop[-1] < .15*fps): chop.append(int(t))
             continue
         if chop and t-chop[-1] <= max(2, .3*fps) and _tq(T[max(0, chop[-1]-1)], T[min(n-1, t+1)]) > .8: continue
+        if max(r[t-1], r[min(n-1, t+1)]) > .2*r[t] and _dang_phong(T, int(t)): continue      # khớp kém liền mấy khung chứ không đơn độc một khung: máy phóng nhanh
         ra.append(dict(khung=int(t), kieu='cat', huong='', dau=int(t)-1, cuoi=int(t), tin=round(float(min(1, .5+r[t]-nen[t])), 2)))
+    # cắt giữa hai cú cùng người cùng nền, chỉ khác cỡ: dời hay phóng cũng khớp, nhưng cả hình nhảy đúng một khung giữa hai quãng êm thì không máy nào đi được thế
+    K = np.zeros(n, np.float32)
+    for g in range(1, n, 2048): e = min(n, g+2048); U = T[g-1:e].reshape(e-g+1, -1).astype(np.int16); K[g:e] = np.abs(U[1:]-U[:-1]).mean(1)
+    for t in np.flatnonzero(K > 15):
+        if t < 5 or t > n-6 or che[t-1:t+2].any() or any(abs(c['khung']-t) < 4 for c in ra) or K[t] < 5*max(K[t-4:t].max(), K[t+1:t+5].max()) or max(_tq(T[t-1], T[t]), _tq(T[t-1], T[t+2])) > .7: continue
+        ra.append(dict(khung=int(t), kieu='cat', huong='', dau=int(t)-1, cuoi=int(t), tin=.85))
     # phim đổi kiểu quét, đổi tốc độ khung: chỗ cắt bị trộn vào đúng một khung, độ tụt chia đôi cho hai khung nên bước trên bỏ sót
     for t in np.flatnonzero((doi[1:-1] > .3) & (doi[2:] > .3))+1:
         if che[t] or che[t+1] or t < 2 or t > n-3 or any(abs(c['khung']-t) < 4 for c in ra): continue

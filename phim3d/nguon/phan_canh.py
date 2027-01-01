@@ -65,7 +65,7 @@ class _Nhin:
     def den(s, t):
         f = min(s.p.so_khung, 1+max(0, round(t*24))); s.sc.frame_set(f)
         may = next((m.camera for m in sorted(s.sc.timeline_markers, key=lambda m: -m.frame) if m.camera and m.frame <= f), None) or s.sc.camera
-        s.may = may; dg = bpy.context.evaluated_depsgraph_get(); e = may.evaluated_get(dg)
+        s.may = may; s.dg = dg = bpy.context.evaluated_depsgraph_get(); e = may.evaluated_get(dg)
         P = e.calc_matrix_camera(dg, x=round(1000*s.ti_le), y=1000); s.V = P @ e.matrix_world.inverted(); s.mat_may = e.matrix_world.translation.copy()
         s.lens = e.data.lens; return s
 
@@ -84,6 +84,34 @@ class _Nhin:
         q = [s.diem(c+ngang*(a*r)+len_*(b*r)) for a in (-1, 1) for b in (thap, .7)]
         if any(x is None for x in q): return None
         return min(x for x, _ in q), min(y for _, y in q), max(x for x, _ in q), max(y for _, y in q), truoc.dot((s.mat_may-c).normalized())
+
+    def thay_mat(s, goc, nv):
+        """Phần mặt (0..1) thấy được từ máy: chín điểm trên mặt còn trong hình và không bị nhân vật khác che. Kèm tên con che nhiều nhất. Nhà cửa, cây cối không tính, bộ máy quay đã lo."""
+        if goc.name in s.dv: m, len_, truoc = s.dv[goc.name].truc_mat(s.sc.frame_current)
+        else:
+            m = [o.matrix_world.translation for o in s.bo[goc.name]]
+            if len(m) < 2: return None
+            len_, truoc = goc.matrix_world.col[2].to_3d().normalized(), -goc.matrix_world.col[1].to_3d().normalized()
+        c = (m[0]+m[1])/2; r = (m[0]-m[1]).length; ngang = (m[1]-m[0])/max(r, 1e-6); cua_ai = {}; thay, che = 0, {}
+        if truoc.dot((s.mat_may-c).normalized()) < .1: return 0., None      # quay lưng
+        for n in s.p.nv:
+            for o in (n.xe, n.mat, *n.xe.children_recursive): cua_ai[o.name] = n
+        for a in (-.6, 0, .6):
+            for b in (-.75, -.25, .25):
+                v = c+ngang*(a*r)+len_*(b*r)+truoc*(.15*r); q = s.diem(v)
+                if not q or not (0 < q[0] < 1 and 0 < q[1] < 1): continue
+                d = v-s.mat_may; xa = d.length; h = d/max(xa, 1e-6); tu = s.mat_may.copy(); ai = None
+                for _ in range(12):      # đi xuyên qua chính mình và vật không vẽ
+                    con = xa-(tu-s.mat_may).length-.02
+                    if con <= 0: break
+                    trung, p, _, _, o, _ = s.sc.ray_cast(s.dg, tu, h, distance=con)
+                    if not trung: break
+                    n = cua_ai.get(o.name)
+                    if n is not None and n is not nv and not o.hide_render: ai = n; break
+                    tu = p+h*.005
+                if ai is None: thay += 1
+                else: che[str(ai.ten)] = che.get(str(ai.ten), 0)+1
+        return thay/9, max(che, key=che.get) if che else None
 
     def than(s, n):
         q = [s.diem(o.matrix_world @ Vector(v)) for o in s.bo[n.xe.name, 'than'] for v in o.bound_box]
@@ -152,6 +180,15 @@ def so_lieu(p, ma='', ti_le=16/9, dau=0., cuoi=True):
             if not (m and m[0] < .95 and m[2] > .05 and m[1] < .95 and m[3] > .05): nhac.append((1, f'giây {giua:.1f}: {q["ai"]} đang nói nhưng mặt không ở trong hình, quay cú đó về {q["ai"]} hoặc dời câu nói'))
             elif m[4] < .1: nhac.append((2, f'giây {giua:.1f}: {q["ai"]} đang nói mà quay lưng về máy'))
             elif m[4] < .42 and not s_da_nhac(N): nhac.append((2, f'giây {giua:.1f}: {q["ai"]} đang nói mà mặt quay ngang gần hết, đưa máy ra chếch phía trước'))
+            # mặt người nói có bị con khác che không: xem vài lúc trong câu
+            a, b = q['tu'], min(q['den'], giay-1/24); k = max(2, min(7, round((b-a)/.5))); do = []
+            for i in range(k):
+                u = a+(b-a)*(i+.5)/k; N.den(u); w = N.thay_mat(goc, nv)
+                if w: do.append((u, *w))
+            if do: x['thay'] = [[round(u-a, 2), round(w, 2)] for u, w, _ in do]      # giây tính từ đầu câu
+            bi = [d for d in do if d[2] and d[1] < .5]
+            if bi and len(bi) >= max(1, .3*len(do)): ten = [d[2] for d in bi]; nhac.append((1, f'giây {bi[0][0]:.1f} tới {bi[-1][0]:.1f}: {q["ai"]} đang nói mà {max(set(ten), key=ten.count)} đứng che quá nửa mặt, dời chỗ đứng cho hai mặt lệch nhau, hoặc đổi goc, ben của cú đó'))
+            N.den(max(0., giua))
             # phụ đề nằm dưới; mặt ai chiếm chỗ đó mà phía trên trống thì đưa chữ lên trên
             mat = [w for w in (N.mat(n_) for nv_ in p.nv for n_ in {nv_.mat, nv_.xe} if not (n_ is nv_.xe and nv_.thu and nv_.xe_cam)) if w and w[2] > .1 and w[0] < .9 and w[4] > .1]
             duoi = .30 if ti_le < 1 else .17

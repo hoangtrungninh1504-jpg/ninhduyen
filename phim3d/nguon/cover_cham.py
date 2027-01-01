@@ -104,7 +104,7 @@ def soi_loi(sl, cu, chop=()):
             if not ok[[t-3, t-2, t-1, t+3]].all() or min(sl.do[a+t, 0], sl.do[a+t+1, 0]) < .55 or che[a+t] or v[t] < .03 or v[t] < 3.2*np.sort(q)[-2 if ve else -1] or (ra and ra[-1]['loai'] == 'may_giat' and a+t-ra[-1]['den']*fps < 3): continue
             ra.append(dict(loai='may_giat', tu=gio(a+t-1), den=gio(a+t), nang=min(1., .4+v[t]*4), cau=f'Giây {G(a+t)}: máy quay giật mạnh một cái.'))
     # nhấp nháy: một vùng đổi rồi trở lại ngay khung sau; nhảy chỗ: một vùng đổi hẳn trong đúng một khung mà trước sau đều êm
-    r_may = {round(r['den']*fps) for r in ra if r['loai'] == 'may_giat'}; nhay = np.zeros(n, np.float32); o_nhay = {}; nhac = []
+    r_may = {round(r['den']*fps) for r in ra if r['loai'] == 'may_giat'}; nhay = np.zeros(n, np.float32); o_nhay = {}; vung = {}; nhac = []
     for c in cu:
         for a in range(c['s0'], c['s1']-1, 240):
             b = min(c['s1'], a+244); M = np.asarray(B[a:b]).astype(np.float32); V = M @ np.array([.299, .587, .114], np.float32); m = len(V)
@@ -121,7 +121,7 @@ def soi_loi(sl, cu, chop=()):
                 # đồ vật lướt nhanh qua cũng đổi rồi trở lại: nhấp nháy thật thì trước và sau đó hoặc đứng yên, hoặc lặp đúng nhịp ấy
                 if q.any() and t >= 2 and t+2 < m: nho = .35*np.minimum(np.abs(D[t]), np.abs(D[t+1])); q &= ((np.abs(D[t-1]) < nho) | (np.abs(D[t-1]+D[t]) < nho)) & ((np.abs(D[t+2]) < nho) | (np.abs(D[t+1]+D[t+2]) < nho))
                 q = nd.binary_opening(q, np.ones((2, 2)))
-                if q.sum() >= 6 and not _luot_qua(M[t-1], M[t], M[t+1], q): nhay[f] = q.mean(); y, x = np.argwhere(q).mean(0); o_nhay[f] = (y/q.shape[0], x/q.shape[1])
+                if q.sum() >= 6 and not _luot_qua(M[t-1], M[t], M[t+1], q): nhay[f] = q.mean(); y, x = np.argwhere(q).mean(0); o_nhay[f] = (y/q.shape[0], x/q.shape[1]); vung[f] = q
                 elif 2 <= t < m-2 and r_may.isdisjoint((f-1, f, f+1)):
                     dot = X[t]; ben = np.maximum(np.maximum(X[t-1], X[t+1]), np.maximum(X[t-2], X[t+2])); q = nd.binary_opening((dot > 14) & (dot > 2.5*np.maximum(ben, 2)), np.ones((2, 2)))
                     if q.sum() >= 8 and q.mean() < .45: nhac.append((f, q, M[t-1], M[t]))
@@ -133,6 +133,11 @@ def soi_loi(sl, cu, chop=()):
         while j+1 < len(ds) and ds[j+1]-ds[j] <= .35*fps: j += 1
         a, b = int(ds[i]), int(ds[j]); to = float(nhay[a:b+1].max()); y, x = o_nhay[int(a+nhay[a:b+1].argmax())]; i = j+1
         if any(abs(a-q) <= 2 for q in chop) and to > .5: continue      # chớp sáng cả hình: cố ý
+        # chữ lớn rơi vào từng chữ cái: mỗi chỗ chỉ đổi một lần rồi tới chỗ kế bên, đi đều một chiều. Nhấp nháy thật thì lặp lại ở đúng một chỗ
+        k = [f for f in range(a, b+1) if nhay[f] > 0]
+        if len(k) >= 3 and sum(vung[f].sum() for f in k) < 1.3*np.any([vung[f] for f in k], 0).sum():
+            di = np.array([o_nhay[f] for f in k]); xa = np.ptp(di, 0); c = int(xa.argmax())
+            if xa[c] > .06 and abs(np.corrcoef(k, di[:, c])[0, 1]) > .9: continue
         ra.append(dict(loai='nhap_nhay', tu=gio(a), den=gio(b+1), nang=min(1., .3+2*to+.05*(b-a)), lan=int((nhay[a:b+1] > 0).sum()), cho=[round(float(x), 2), round(float(y), 2)], cau=f'Giây {G(a)}{f" đến {G(b+1)}" if b-a > 3 else ""}: {"cả hình" if to > .5 else "phần "+cho(y, x)+" của hình"} nhấp nháy{" liên tục" if b-a > 3 else ""}.'))
     truoc = -99
     for f, q, I, K in nhac:
