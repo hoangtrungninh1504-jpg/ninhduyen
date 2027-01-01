@@ -22,5 +22,8 @@ test('sửa phim: bỏ trống ô độ dài là giữ nguyên độ dài; số 
     assert.match(await p.textContent('#hop .loi'), /Viết điều bạn muốn sửa/); assert.equal(gui.length, 0, 'không nhờ Claude đổi phim thành 0 giây');
     await p.fill('#hop textarea', 'cho Hổ cười'); await lam.click(); await p.waitForSelector('#hop .loi:text("thử")'); assert.deepEqual([gui[0].yeu_cau, gui[0].dai], ['cho Hổ cười', undefined]);
     await o.fill('1'); await gap.click(); assert.ok(!await o.isVisible()); await lam.click(); await o.waitFor({ state: 'visible' }); assert.equal(gui.length, 1); assert.ok(await o.evaluate((n) => n === document.activeElement), 'đứng ngay ở ô sai');
+    // bấm đúp nút thùng rác: lệnh thứ hai không bỏ thêm phim nào nên không được báo là hai lần
+    const q = await b.newPage(); q.setDefaultTimeout(15000); await q.goto(`${u}/#thu-vien`); await q.locator('.phim button[aria-label^="Xóa phim"]').evaluate((n) => { n.click(); n.click(); });
+    await q.waitForSelector('text=Hoàn tác'); await q.waitForTimeout(600); assert.match(await q.textContent('body'), /Đã bỏ “Hổ dạo” vào Thùng rác/); assert.doesNotMatch(await q.textContent('body'), /2 lần liền/); await q.click('text=Hoàn tác'); await q.waitForSelector('.phim .bia');
   } finally { await b.close(); await srv.hang.tat(); srv.close(); srv.closeAllConnections(); rmSync(GOC, { recursive: true, force: true, maxRetries: 20, retryDelay: 250 }); }
 });
