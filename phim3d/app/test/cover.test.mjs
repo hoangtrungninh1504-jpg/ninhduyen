@@ -207,7 +207,7 @@ test('mọi nhân vật, bối cảnh trang cho chọn đều gán được vào
 test('tiếng máy chưa đọc được: vẫn nhận, viết lời đúng tiếng, không vẽ chữ lớn; tên người trong mẫu đổi theo vai', async () => {
   for (const m of ['th', 'ms', 'tl', 'km', 'lo', 'my', 'fa', 'he', 'no']) { assert.match(V.TIENG[m], /^Tiếng \S/); assert.ok(!V.DOC_DUOC.has(m), m); } assert.equal(V.DOC_DUOC.size, 31); assert.ok((await goi('/api/cover')).j.tieng.th);
   assert.ok(V.giongLoi('ฉันจะไปกินข้าวที่บ้านเพื่อนวันนี้', 'ฉันจะไปกินข้าวที่บ้านเพื่อนพรุ่งนี้') > .6, 'chữ viết liền vẫn so được từng từ'); assert.ok(V.giongLoi('ฉันจะไปกินข้าวที่บ้านเพื่อนวันนี้', 'แมวตัวใหญ่นอนหลับอยู่บนหลังคา') < .4);
-  const d = [{ goi: 'Raja', ten: 'Anh Tuấn' }, { goi: 'Raja Chari', ten: 'Anh Tuấn' }, { goi: 'ケン', ten: 'Gió' }]; assert.equal(V.doiTenGoi('Raja Chari, RAJA! Rajas ケンさん', d), 'Anh Tuấn, Anh Tuấn! Rajas Gióさん'); assert.equal(V.doiTenGoi('Đi nào $&', [{ goi: 'nào', ten: '$1' }]), 'Đi $1 $&'); assert.equal(V.doiTenGoi('x', []), 'x');
+  const d = [{ goi: 'Raja', ten: 'Anh Tuấn' }, { goi: 'Raja Chari', ten: 'Anh Tuấn' }, { goi: 'ケン', ten: 'Gió' }]; assert.equal(V.doiTenGoi('Raja Chari, RAJA! Rajas ケンさん', d), 'Anh Tuấn, Anh Tuấn! Rajas Gióさん'); assert.equal(V.doiTenGoi('Đi nào $&', [{ goi: 'nào', ten: '$1' }]), 'Đi $1 $&'); assert.equal(V.doiTenGoi('x', []), 'x'); assert.equal(V.doiTenGoi('Trả đây, bác Hồ ơi! Chào bác Hổ.', [{ goi: 'Hồ', ten: 'Anh Tuấn' }]), 'Trả đây, Anh Tuấn ơi! Chào bác Hổ.'); assert.equal(V.doiTenGoi('bác Hồ', [{ goi: 'Hồ', ten: 'Gió' }]), 'bác Gió');
 });
 
 test('phim vẽ xong có lỗi hoạt ảnh: tự nhờ sửa và vẽ lại đúng một lần rồi báo; sửa hỏng thì vẫn giữ bản đã vẽ', async () => {

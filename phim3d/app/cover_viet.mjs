@@ -115,7 +115,8 @@ const coTen = (s, t) => new RegExp(mauTen(t), 'iu').test(String(s).normalize('NF
 /** cap: [{ goi, ten }]. Tên dài thay trước, mỗi chỗ thay một lần. */
 export function doiTenGoi(s, cap) {
   const ds = cap.filter((c) => c.goi && c.ten && c.goi.toLowerCase() !== c.ten.toLowerCase()).sort((a, b) => b.goi.length - a.goi.length); if (!ds.length) return s;
-  return String(s).normalize('NFC').replace(new RegExp(ds.map((c) => mauTen(c.goi)).join('|'), 'giu'), (m) => ds.find((c) => c.goi.normalize('NFC').toLowerCase() === m.toLowerCase())?.ten ?? m);
+  const XUNG = '(?:anh|chị|bác|cô|chú|ông|bà|bé|em|cậu|dì|thầy)', co = new RegExp(`^${XUNG} `, 'iu'); // “bác Hồ ơi” mà tên mới là “Anh Tuấn” thì thành “Anh Tuấn ơi”, không thành “bác Anh Tuấn ơi”
+  return String(s).normalize('NFC').replace(new RegExp(`((?<![\\p{L}\\p{M}])${XUNG} )?(${ds.map((c) => mauTen(c.goi)).join('|')})`, 'giu'), (ca, xung, m) => { const t = ds.find((c) => c.goi.normalize('NFC').toLowerCase() === m.toLowerCase())?.ten; return t ? (xung && !co.test(t) ? xung : '') + t : ca; });
 }
 
 /* ── Bước 2: viết kịch bản và bảng dựng ── */
