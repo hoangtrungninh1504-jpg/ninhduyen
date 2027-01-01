@@ -16,7 +16,7 @@
 
 ## Đặt máy bằng tọa độ
 Khi người dùng tả góc mà `p.quay` không có, hoặc cho các pha trên. Trộn được với `p.quay`.
-- `p.may_theo(nv, lech=(x, y, z), nhin=(x, y, z), tieu_cu=32, tu=0, den=None, lech2=None, rung=.012)`: gắn theo xe. **y âm là phía trước mặt**, x dương là bên trái xe. `lech2` là chỗ máy trượt tới, phải ghi `den`.
+- `p.may_theo(nv, lech=(x, y, z), nhin=(x, y, z), tieu_cu=32, tu=0, den=None, lech2=None, rung=None)`: gắn theo xe. **y âm là phía trước mặt**, x dương là bên trái xe. `lech2` là chỗ máy trượt tới, phải ghi `den`. Bỏ trống `rung`: app tự rung nhẹ, càng gần càng bớt; chỉ ghi số khi chuyện cần máy rung thật.
 - `p.may_dung(vi_tri, nhin, tieu_cu=35, tu=0, den=None)`: máy đứng yên; `nhin` là tọa độ hoặc nhân vật. `vi_tri = p.ven_duong(q, ngang, cao)`.
 
 | Cú | lech | nhin | tieu_cu |
