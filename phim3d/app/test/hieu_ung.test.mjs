@@ -65,6 +65,7 @@ test('mưa, tuyết, trời u ám ở mọi nơi; hát giữ micro; mặt diễn
   const tb = (a, y0, y1) => { let s = 0; for (let i = y0 * 960; i < y1 * 960; i++) s += a[i]; return s / ((y1 - y0) * 960); }, rao = await ve('kho_rao'), mua = await ve('mua');
   const ruc = (a) => { let n = 0; for (let i = 0; i < a.length; i += 3) n += Math.max(a[i], a[i + 1], a[i + 2]) - Math.min(a[i], a[i + 1], a[i + 2]); return n / (a.length / 3); };
   assert.ok(ruc(mua) < ruc(rao) * .7, `trời mưa phải xám hơn: ${ruc(mua)} ${ruc(rao)}`); assert.ok(tb(mua, 0, 180) > 45, 'trời mưa không được tối om');
-  const sang = await ve('bong'), c = path.join(d, 'bong', 'canh.json'), J = JSON.parse(readFileSync(c, 'utf8')); for (const v of J.vat_lieu) delete v.tham_so.dien_vien; writeFileSync(c, JSON.stringify(J)); const toi = await ve('bong');
-  let hon = 0, kem = 0; for (let i = 0; i < sang.length; i++) { if (sang[i] > toi[i] + 6) hon++; if (sang[i] < toi[i] - 12) kem++; } assert.ok(hon > 300 && kem < hon / 10, `đèn phụ: sáng hơn ${hon}, tối đi ${kem}`);
+  const bong = await ve('bong'); let n = 0, do_ = 0;      // áo hồng của bé đứng trong bóng nhà ở Phố Tết: không có ánh sáng bù thì chỉ còn khoảng 160
+  for (let y = 100; y < 150; y++) for (let x = 190; x < 250; x++) { const [r, g, b] = bong.subarray((y * 320 + x) * 3, (y * 320 + x) * 3 + 3); if (r > g * 1.5 && r > b * 1.05 && b > g) { n++; do_ += r; } }
+  assert.ok(n > 300 && do_ / n > 195, `nhân vật đứng trong bóng bị tối: ${n} điểm, ${do_ / n}`);
 });
