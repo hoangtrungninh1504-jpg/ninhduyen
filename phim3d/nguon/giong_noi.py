@@ -65,11 +65,37 @@ def _mon(ma):
     except (OSError, ValueError): return {}
 
 
+# giọng con vật, đồ vật: bậc 0 rất trầm tới 4 rất cao; (độ cao Hz, cỡ cổ họng, thêm)
+BAC_GIONG = ((118, .82, dict(tram=3, sang=2, gam=.08, len=.95, toc=.92)), (160, .91, dict(tram=1, sang=1)), (226, 1., {}), (290, 1.1, dict(len=1.1, toc=1.03)), (345, 1.19, dict(len=1.12, toc=1.08)))
+LOAI_BAC = {k: b for b, t in {      # tên loài -> bậc; tên dài xét trước ("cá voi" trước "voi", "chuột túi" trước "chuột")
+    0: 'hổ|sư tử|gấu|voi|hà mã|tê giác|tê đá|tê|trâu|cá sấu|sấu|cá voi|cá mập|khủng long|rồng|khỉ đột|đại bàng', 1: 'sói|bò|ngựa|lạc đà|hươu cao cổ|đà điểu|lợn rừng|hải cẩu|rùa|cóc|cú|báo|ngỗng|bạch tuộc',
+    2: 'chó|cún|dê|hươu|nai|cáo|khỉ|chuột túi|ngựa vằn|kỳ lân|lợn|heo|cừu|gấu trúc|gà trống|gà mái|công|cò|thiên nga|rắn|hổ mang|ếch|tắc kè|nhện|cua|cá heo|ốc|cá ngựa|mực',
+    3: 'mèo|thỏ|nhím|vịt|vẹt|bồ câu|cánh cụt|dơi|cá|tôm|sứa|sao biển|châu chấu|dế|còng|hamster', 4: 'chuột|sóc|chim|chim sẻ|gà con|ong|bướm|kiến|bọ|bọ rùa|sâu|chuồn chuồn'}.items() for k in t.split('|')}
+LOAI_TEN = re.compile(r'(?<!\w)('+'|'.join(sorted(LOAI_BAC, key=len, reverse=True))+r')(?!\w)')
+
+
+def _giong_con(ct, v, h):
+    """Giọng theo loài, cỡ và cách gọi trong tên: mèo, thỏ cao; hổ, gấu, voi trầm; "con", "nhí", "non" thì cao hơn. Cùng loài vẫn lệch nhau chút ít."""
+    ten = unicodedata.normalize('NFC', str(ct.get('ten') or '')).lower(); loai = ct.get('loai'); co = lambda s: re.search(rf'(?<!\w)(?:{s})(?!\w)', ten); cao = v.get('cao')
+    xung = 'ong' if re.match(r'(ông|cụ)\s', ten) else 'ba' if co('bà nội|bà ngoại') or ten.startswith('bà ') else 'nu' if re.match(r'(cô|chị|dì|mẹ)\s', ten) else 'nam' if re.match(r'(anh|chú|bác|cậu|thầy|lính)\s', ten) else None
+    m = LOAI_TEN.search(ten) or LOAI_TEN.search({'ho': 'hổ', 'soi': 'sói', 'te': 'tê', 'sau': 'sấu'}.get(v.get('dau_rieng'), ''))
+    if xung and not m: g = dict(GIONG[xung])
+    else:
+        if m: b = LOAI_BAC[m[1]]
+        else:
+            b = {'robot': 2, 'quai_vat': 1, 'ngoai_hanh_tinh': 3, 'chim': 3, 'ca': 3, 'ech': 2, 'con_trung': 4, 'con_trung_bo': 4, 'do_vat': 2+(h[3] & 1)}.get(loai, 2)
+            if isinstance(cao, (int, float)) and loai == 'hai_chan': b = 3 if cao < 1.3 else 2 if cao < 1.6 else 1
+        if co('nhí|non|tí hon|bé|baby') or re.search(r'(?<!bế )(?<!mẹ )(?<!gà )con$', ten): b = min(4, b+2)
+        elif co('bự|khổng lồ|to lớn|già'): b = max(0, b-1)
+        f, c, them = BAC_GIONG[b]; g = {**GOC, **them, 'f0': f, 'co': c, 'ten': ct.get('ten') or ''}
+    g['f0'] = g['f0']*2**((h[1]/255*2-1)*1.3/12); g['co'] = g['co']*(1+(h[2]/255*2-1)*.025); return g
+
+
 def giong_hop(ct, ma=''):
     """Giọng của diễn viên có tay chân: người thì theo tuổi và giới, mỗi người lệch nhau một chút; con khác thì suy từ công thức, mã."""
     ct = ct if isinstance(ct, dict) else {}; v = {**ct, **(ct.get('gia_tri') or {})}; h = hashlib.sha256(str(ma or ct.get('ma') or ct.get('ten')).encode()).digest()
     if isinstance(v.get('giong'), str) and v['giong'] in GIONG: return GIONG[v['giong']]
-    if ct.get('loai') not in (None, 'nguoi') or not ({'tuoi', 'gioi', 'toc', 'ao'} & set(v)): return chon_giong(ma or ct)
+    if ct.get('loai') not in (None, 'nguoi') or not ({'tuoi', 'gioi', 'toc', 'ao'} & set(v)): return _giong_con(ct, v, h) if ct.get('loai') else chon_giong(ma or ct)
     try: tuoi = float(v.get('tuoi', 25))
     except (TypeError, ValueError): tuoi = 25.
     nu = v.get('gioi') == 'nu'; g = dict(GIONG['ti_hon' if tuoi < 3 else 'be' if tuoi < 13 else ('ba' if nu else 'ong') if tuoi >= 60 else 'nu' if nu else 'nam'])

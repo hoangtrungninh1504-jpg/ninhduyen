@@ -105,6 +105,9 @@ def hat():
     for k in H.KIEU_DEM: be = H.nhac_dem(H.soan_bai(loi[:2], phach=3 if k == 'ru' else 4), 62, k); x = sum(be.values()); assert np.isfinite(x).all() and A.do_to(x) > -45, k
     import giong_noi as G
     gh = lambda **v: G.giong_hop({'gia_tri': v}, 'x')['ten']; assert [gh(tuoi=6, gioi='nu'), gh(tuoi=27, gioi='nu'), gh(tuoi=30), gh(tuoi=78), gh(tuoi=74, gioi='nu')] == ['Em bé', 'Cô gái', 'Chàng trai', 'Ông già', 'Bà già'], 'giọng không hợp tuổi, giới'
+    cv = lambda ten, loai='hai_chan', **v: G.giong_hop({'loai': loai, 'ten': ten, 'gia_tri': {'giong': 'tu_dong', **v}}, ten)['f0']
+    nho, to = [cv(x) for x in ('Mèo Mướp', 'Thỏ Bông', 'Sóc Nâu', 'Chim Sẻ Nâu', 'Chuột Nhắt Anh Hùng', 'Gà Con Chiếp Chiếp')], [cv(x) for x in ('Hổ Lửa', 'Gấu Nâu Bự', 'Voi Xám', 'Hà Mã Bụng Bự', 'Trâu Đồng Làng', 'Cá Voi Bự')]; assert min(nho) > 250 and max(to) < 150, (nho, to)
+    assert cv('Voi Con') > cv('Voi Xám')*1.5 and cv('Chuột Túi Mẹ Bế Con') < 260 and cv('Gấu Trúc Non') > 280 and cv('Hổ Lửa') != cv('Hổ Rừng') and cv('Mimi', dau_rieng='ho') < 150 and G.giong_hop({'loai': 'bon_chan', 'ten': 'Mèo', 'gia_tri': {'giong': 'khong_lo'}})['f0'] == 92, 'giọng con vật ngược dáng'
     if not G.co_giong(): print('BỎ QUA phần tự hát: máy chưa có bộ giọng (NTV_GIONG)'); return
     import tempfile; goc, tam = tempfile.mkdtemp, []; tempfile.mkdtemp = lambda *a, **k: tam.append(goc(*a, **k)) or tam[-1]
     w = ['cùng', 'học', 'bài', 'chăm', 'ngoan']; T = H._goc_tieng([w])[0]; dai = [len(x)/G.HZ_GOC for x in T]; assert len(T) == 5 and min(dai) > .15 and .25 < np.median(dai) < .9, f'Piper đọc chậm không như mong đợi: {dai}'      # kéo giãn nhiều là lời lại khó nghe, xem cham_loi_hat.py
