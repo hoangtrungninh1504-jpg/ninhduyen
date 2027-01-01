@@ -59,8 +59,14 @@ function hoiLop(v) {
     try { await lenh(() => api.hoanThien(v.id, { phu_de: !!pd, logo: KHO.logo || v.logo ? x : null })); } finally { clearInterval(nhip); if (CH) moChieu(v.id, false); } bao('Đã ghép lại phim');
   } });
 }
-/** Khung báo những thứ app không có nên Claude đã thay hoặc bỏ. Không có gì thì trả về null. */
-export const khungThay = (v, lop = '') => (v.da_thay?.length ? el('div', { class: `da-thay ${lop}`.trim(), role: 'note' }, el('b', {}, 'App chưa có vài thứ bạn kể'), el('ul', {}, v.da_thay.map((t) => el('li', {}, t.dung ? [el('i', {}, t.goc), ': đã thay bằng ', el('i', {}, t.dung)] : [el('i', {}, t.goc), ': đã bỏ khỏi phim'])))) : null);
+/** Hai loại tách riêng: app thật sự chưa có nên đã thay hoặc bỏ; app có mà phim phải bớt, kèm lý do và nút làm lại cho đủ. Không có gì thì trả về null. */
+export function khungThay(v, lop = '') {
+  const ds = v.da_thay ?? [], chua = ds.filter((t) => !t.bot), bot = ds.filter((t) => t.bot); if (!ds.length) return null; const dam = (x) => el('i', {}, x);
+  const lamDu = (e) => lam(async () => { const r = await lenh(() => api.suaPhim(v.id, { yeu_cau: `Thêm cho đủ như lời kể: ${bot.map((t) => (t.dung ? `${t.goc} (phim đang chỉ có ${t.dung})` : t.goc)).join('; ')}. Kho có sẵn, cho họ tham gia câu chuyện và được nhìn rõ.`, chat_luong: v.chat_luong })); if (CH) $('#chieu').close(); location.hash = `#dang-ve/${r.id}`; }, e.currentTarget);
+  return el('div', { class: `da-thay ${lop}`.trim(), role: 'note' },
+    chua.length ? [el('b', {}, 'App chưa có vài thứ bạn kể'), el('ul', {}, chua.map((t) => el('li', {}, t.dung ? [dam(t.goc), ': đã thay bằng ', dam(t.dung)] : [dam(t.goc), ': đã bỏ khỏi phim'])))] : null,
+    bot.length ? [el('b', {}, 'Phim này chưa đủ như bạn kể'), el('ul', {}, bot.map((t) => el('li', {}, dam(t.goc), t.dung ? [': phim chỉ có ', dam(t.dung)] : ': chưa có trong phim', t.vi ? `, vì ${t.vi}` : ', dù app có sẵn'))), ['xong', 'duyet'].includes(v.trang_thai) ? nut('Làm lại cho đủ', lamDu, { kieu: 'can-mang' }) : null] : null);
+}
 export async function xemKichBan(v) {
   let k; try { k = await api.kichBan(v.id); } catch (e) { return bao(e.message, { xau: true }); } const am = amPhim(v), muc = (ten, chu) => chu && [el('h3', {}, ten), el('p', { class: 'dan' }, chu)];
   hoi({ ten: 'Lời kể và ghi chú', than: [el('div', { class: 'kb' }, muc('Bạn kể', keGon(k.prompt)), muc(v.den ? `Bạn nhờ sửa, từ giây ${so(v.tu, 2)} đến giây ${so(v.den, 2)}` : 'Bạn nhờ sửa', k.yeu_cau), muc('Claude trả lời', k.ghi_chu), muc('Âm lấy từ kho', am.join(', ')), el('details', {}, el('summary', {}, 'Phần mã của cảnh'), el('pre', { class: 'ma', tabindex: 0 }, k.ma)))], dong: 'Quay lại' });
