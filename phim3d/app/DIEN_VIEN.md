@@ -31,11 +31,13 @@ meo = p.dien_vien('Mèo Vàng', s=203, ngang=-.6, quay=180)
 ## 3. Động tác
 - `nv.lam(t, 'vẫy', den=3)`. Bỏ `den` thì làm một lượt. Trả về giây xong.
 - Có sẵn: đứng thở, nhảy lên, nhảy xa, ngồi, đứng dậy, cúi, nhặt, ném, bắt, đẩy, kéo, leo, ngã, lăn, nhào lộn, lộn trên không, đánh võ vui, đá bóng, vẫy, chỉ, vỗ tay, gật, lắc, khoanh tay, nấu ăn, nếm thử, gõ máy, uống nước, bơi, bò, reo mừng, nhún vai, suy nghĩ, chào khán giả. Bốn chân: `4 ngồi` `4 nằm` `4 lắc mình` `4 vồ`. Chim: `chim đậu` `chim lượn`.
+- **Cử chỉ bàn tay**: `ok` `ngón cái lên` `ngón cái xuống` `chữ V` `trái tim hai tay` `tim ngón tay` `chỉ trỏ` `đếm 1` ... `đếm 5` `đếm 1 tới 5` `nắm đấm` `vẫy ngón` `suỵt` `gọi điện` `chắp tay` `khoanh tay`. Ví dụ `na.lam(2, 'ok', den=5)`; mặc định tay phải, thêm `guong=True` là tay trái. Muốn khán giả thấy rõ thì cho máy quay gần, từ ngực lên.
+  Thú, robot, đồ vật bốn ngón làm được hết (đếm 5 dùng hai tay). Chim không có ngón cái: không làm được ok, ngón cái, tim, gọi điện. Con bốn chân, cá, rắn không làm được. Gọi nhầm thì app báo rõ.
 - **Động tác bất kỳ**: viết dáng ở từng nhịp, app tự nối êm, tự giữ chân:
 ```python
 na.lam(2, [(0, dict(tay_P='giơ cao', hong=(.1, 0, 0))), (1, dict(tay_P='hông', tay_T='giơ cao', hong=(-.1, 0, 0))), (2, dict(tay='trước thấp'))], bpm=110, den=5)
 ```
-  Từ dùng cho tay: `buông` `giơ cao` `dang ngang` `ra trước` `trước thấp` `trước cao` `thu` `hông` `gối` `miệng` `má` `đầu`, thêm `nắm` `xoè` `chỉ` `cầm`. `than='cúi 15'`, `dau='nghiêng trái 10'`, `dang='ngồi xổm'`, `chan_P='co gối'`.
+  Từ dùng cho tay: `buông` `giơ cao` `dang ngang` `ra trước` `trước thấp` `trước cao` `thu` `hông` `gối` `miệng` `má` `đầu`, thêm `nắm` `xoè` `chỉ` `cầm` `ok` `ngón cái` `chữ v` `tim ngón tay` `một ngón` `ba ngón` `bốn ngón` `năm ngón` `gọi điện`; giơ cạnh mặt là `khoe`; bàn tay hướng đâu: `lòng trước`, `ngón tay lên`. Ví dụ `tay_P='khoe, lên 0.15, chữ v'`. Danh sách nhịp có `den` thì lặp lại tới giây đó. `than='cúi 15'`, `dau='nghiêng trái 10'`, `dang='ngồi xổm'`, `chan_P='co gối'`.
 
 ## 4. Mặt, lời, cảm xúc
 - `nv.cam_xuc(t, tên)`: `thuong vui cuoi cuoi_tit nham_hiem tu_tin gian buon khoc ngac_nhien so ngu met nghi_ngo suy_nghi ghet ngai yeu treu phung_phiu quyet_tam`. Trộn được: `nv.cam_xuc(2, {'vui': .6, 'ngac_nhien': .5})`.
