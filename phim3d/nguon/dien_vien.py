@@ -25,7 +25,7 @@ class DienVien(NhanVat):
         goc['ten_nhan_vat'] = ten; super().__init__(phim, goc, None, s0, ngang, 0.); s.ten, s.ma, s.X, s.t, s.co = ten, ma, X, t, co; s.la_nguoi = True; s.ghep = getattr(t, 'r', None) is not None
         if s.ghep: t._len(ma, c, goc); s.ox, s.luoi = t.ox, t.luoi; nv_ghep.moc_da(t)
         else: s.ox, s.luoi = tao_hinh.len_blender(t, ma, c, goc)
-        s.lenh, s.di_, s.quay_, s.ke, s.ganh = [], [], [], [], []; s.huong0 = math.radians(quay); s.L = X.L*co; s._kq = None; s.kiem = {}; s.mau_nen = 'dung_tho'
+        s.lenh, s.di_, s.quay_, s.ke, s.ganh, s.tuong_ = [], [], [], [], [], []; s.huong0 = math.radians(quay); s.L = X.L*co; s._kq = None; s.kiem = {}; s.mau_nen = 'dung_tho'
         s.cam_do = [(o, k[-1], (getattr(t, 'cam', None) or {}).get(k[-1])) for o, k in (t.cung if s.ghep else ()) if k.startswith('ban_tay') and o.type == 'MESH' and o.name.split('.')[0].endswith('vat_'+k[-1])]; s.cat, s.lui, s.hat_, s.chuyen_xe = [], [], [], []      # hat_: các quãng đang hát; đồ cầm sẵn trong tay; cat: các quãng cất đi cho rảnh tay
         V = np.concatenate([*t.V, *(nv_ghep._dinh(o) for o in t.dau_vat)] if s.ghep else [m['v'] for m in t.manh])*co; s._V = V; s._cao, s._truoc = float(V[:, 2].max()), float(-V[:, 1].min())*.75; s._than_ = _Than(s); s._goc_ro = 90.
 
@@ -402,6 +402,7 @@ class DienVien(NhanVat):
         s._di_lop = di_lop
         nen = Lop(thu_vien_dt.lay(s.mau_nen, X), -9, 1e4, 60, vao=.01); nen.nhip0 = (zlib.crc32(s.ma.encode()) % 100)/25; lenh, tho, dung_len = s._ngoi_dung(di_lop, T)
         for l, l0 in zip(lenh, s.lenh): l.bu = s._bu_lop(l0, doi, h) if doi else None
+        cam_ = [_tay_cam(t_, lo_, -9, 1e4) for _, t_, lo_ in s.cam_do if lo_ == 'o']; lenh = [*cam_, *lenh]
         K, M, truot, can = tron_lop(X, [nen, *sorted([*lenh, *di_lop], key=lambda l: (l not in di_lop, getattr(l, 'uu', 0), l.t0))], T)
         for a, b in dung_len:      # đứng lên: từng chân một nhấc đặt về chỗ, không lết cả hai
             i, k = (int(np.clip(round(x*F_)+1, 0, n-1)) for x in (a, b))
@@ -412,7 +413,7 @@ class DienVien(NhanVat):
         rieng += [(int(np.clip(round(a_*F_)+1, 0, n-1)), int(np.clip(round(b_*F_)+1, 0, n-1))) for a_, b_ in s.ganh]
         dm = 8; dem = lambda x: np.concatenate([np.repeat(x[:1], dm, 0), x]); dd = (LX.DuongDiXe if s.chuyen_xe else DuongDi)(X, np.r_[T[0]-np.arange(dm, 0, -1)/F_, T], dem(pos), dem(h), dem(kieu), co, [(a+dm, b+dm) for a, b in rieng], [(a+dm, b+dm) for a, b in bay_]); D, w = dd.than(); D = {k: v[dm:] for k, v in D.items()}; w = w[dm:]      # vài khung đứng yên trước đầu phim: đi ngay từ giây 0 vẫn cất bước đàng hoàng
         chiem = np.zeros(n)      # chiem: phần tay đã có động tác riêng thì không vung theo bước
-        for l in s.lenh:
+        for l in [*cam_, *s.lenh]:
             if any(k.startswith('tay') for k in l.dt.duong) and not getattr(l.dt, 'canh_bay', None): chiem = np.maximum(chiem, l.nang(T))
         for k, v in D.items():
             if k.split('_')[0] in ('tay', 'long', 'ngon', 'gap', 'khuyu'): q = (w*(1-chiem))[:, None]; K[k] = K[k]*(1-q)+v*q
@@ -476,7 +477,7 @@ class DienVien(NhanVat):
                 if abs(v).max() > .003: day[k] = day.get(k, 0)+em(v*1.15, 2)
         if s.ghep: chan_phu.buoc_theo(X, R, s.t.r, dat, lambda q: cao_chan(pos+nhan(Z, q)*co)/co)
         for ten in X.chuoi:
-            if ten.startswith(('toc', 'phu')) and not any('@'+X.ten[i] in K for i in X.chuoi[ten]): lo_xo_chuoi(X, R, ten, pos, h, F_, 55, 7.5, 1.0, lech=.7 if ten.startswith('phu_voi') else None); s._giu_toc(R, ten)
+            if ten.startswith(('toc', 'phu')) and not any('@'+X.ten[i] in K for i in X.chuoi[ten]): lo_xo_chuoi(X, R, ten, pos, h, F_, 55, 7.5, 1.0, lech=.7 if ten.startswith('phu_voi') else None); s._giu_toc(R, ten, pos, h)
             elif ten.startswith('tai'): lo_xo_chuoi(X, R, ten, pos, h, F_, 140, 13, 0., s._dang_tai(ten, K, T))
             elif ten == 'duoi' and not any('@'+X.ten[i] in K for i in X.chuoi[ten]): 
                 lo_xo_chuoi(X, R, ten, pos, h, F_, 75, 9, 0., s._dang_duoi(K, T)); he_d = float(((s.t.r.get('he_so') or {}) if s.ghep else {}).get('duoi', 1))
@@ -485,7 +486,7 @@ class DienVien(NhanVat):
                     for i, q in rieng_: R.dat(i, R.G[:, X.cha[i]]@tron_xoay(np.broadcast_to(np.eye(3), q.shape), q, np.full(n, he_d)))
         s._duoi_dat(R, bay); s._chan_them(R, buoc_, pos, h, Z, bay, cao_chan); s._theo(R); s._vay_thu(R); s._mat_xuong(R, T); s._do_kiem(R, dat, pos, Z, bao); return dict(R=R, pos=pos, h=h, K=K, T=T, dat=dat)
 
-    def _giu_toc(s, R, ten):
+    def _giu_toc(s, R, ten, pos, h):
         """Tóc dài bay, rủ theo đà nhưng không văng ra trước mặt, quấn cằm, và không chui vào lưng."""
         if not ten.startswith(('phu_toc', 'toc')): return
         X = s.X; ds = X.chuoi[ten]; cha = X.cha[ds[0]]; G = R.G[:, cha]; sg = {'_T': 1, '_P': -1}.get(ten[-2:], 0); chan_ = lambda v, m, e=.06: m+e*np.logaddexp(0, (v-m)/e)      # chặn dưới êm, không khựng
@@ -497,12 +498,16 @@ class DienVien(NhanVat):
                 q = nhan(T_(Gn), R.P[:, i]+nhan(G, d)*l-R.P[:, ng])-(X.C[i]-X.D[ng]); y = y+np.maximum(-q[:, 1]-.01, 0)/l*(q[:, 2]+X.C[i][2] < X.D[int(np.ravel(X.vai_tro['co'])[0])][2])*.9
             y = np.clip(y, -.97, .97); xz = np.stack([x, d[:, 2]], 1); xz = xz/np.maximum(np.linalg.norm(xz, axis=1, keepdims=True), 1e-6)*np.sqrt(1-y**2)[:, None]; v = np.stack([xz[:, 0], y, xz[:, 1]], 1)
             if sg: z = -chan_(-v[:, 2], min(.5, -r[2]), .08); x = v[:, 0]; v = np.stack([x+sg*(np.sqrt(x**2+np.maximum(1-(v[:, :2]**2).sum(1)-z**2, 0))-np.abs(x)), v[:, 1], z], 1)      # bím, chùm hai bên: bay lên vừa phải, không đâm ngang như que
-            m = nhan(G, chuan(v)); R.dat(i, huong_toi(nhan(Gi, np.broadcast_to(r, (R.T, 3))), m)@Gi)
+            m = nhan(G, chuan(v))
+            for P0, n in s.tuong_:      # dựa tường: tóc nằm trước mặt tường
+                Zi = T_(quanh(LEN, h)); n_ = nhan(Zi, np.broadcast_to(n, (R.T, 3))); sau_ = .042*s._cao-((pos+nhan(quanh(LEN, h), R.P[:, i]+m*l)*s.co-P0)*n).sum(1); m = chuan(m+n_*np.clip(sau_/(l*s.co), 0, 1.5)[:, None])
+            R.dat(i, huong_toi(nhan(Gi, np.broadcast_to(r, (R.T, 3))), m)@Gi)
     def _co_do(s, T, loai=None):
         """1 khi đồ cầm sẵn đang ở trong tay, 0 khi đã cất. Micro thì nhảy, diễn vẫn cầm, chỉ cất khi bắt tay, ôm (mục có thêm True)."""
         w = np.ones(len(T))
         for a, b, *chung in s.cat:
             if loai == 'mic' and not chung: continue
+            if loai == 'o': a, b = a-.35, b+.45      # ô to: cất trước khi tay rời đi, tay về chỗ rồi mới mở ra
             w = np.minimum(w, 1-muot((T-a+.3)/.25)*(1-muot((T-b)/.25)))
         return w
     def _dang_hat(s, T):
@@ -778,6 +783,10 @@ class _Than:
 _g = np.arange(24)+.5; HUONG_CAU = np.stack([np.sin(np.arccos(1-2*_g/24))*np.cos(2.4*_g), np.sin(np.arccos(1-2*_g/24))*np.sin(2.4*_g), 1-2*_g/24], 1)
 
 
+def _tay_cam(b, loai, t0, t1):
+    """Tay cầm đồ lúc không diễn gì: đồ thường thì buông bên hông, ô thì dựng đứng che đầu."""
+    o = loai == 'o'; d = DongTac('cam_o' if o else 'cam_thap', 4, {q: {'tay_'+b: (.30+c, .46, .02) if o else (.26+c, .16+c, -.86), 'long_'+b: (-1, .1, 0), 'khuyu_'+b: 0, 'gap_'+b: (0, 0), **({'huong_'+b: (0, 1, .05)} if o else {})} for q, c in ((0, 0), (2, .02 if o else .05))}, lap=True)
+    return Lop(d, t0, t1, 60, .45, .5, chi=[k+'_'+b for k in ('tay', 'khuyu', 'long', 'gap', 'huong', 'vai')])
 def ghi_khoa(o, duong, V, dau=0):
     """Ghi cả dãy khung một lượt, nhanh hơn keyframe_insert hàng trăm lần. V (n, k), khung đầu = dau."""
     from bpy_extras import anim_utils
@@ -838,7 +847,8 @@ def hat(phim, x, t, tep=None, loi=None, bai=None, giong='be', to=1.):
         for l in x.lenh[so:]: l.to = .5
         for _, b, loai in x.cam_do:      # chỉ micro mới đưa lên miệng; tay cầm đồ khác buông thấp bên hông, ô thì che trên đầu, tay kia múa
             if loai in ('mic', 'dan_ghita'): continue
-            d = DongTac('cam_thap', 4, {q: {'tay_'+b: (.30+c, .46, .02) if loai == 'o' else (.26+c, .16+c, -.86), 'long_'+b: (-1, .1, 0), 'khuyu_'+b: 0, 'gap_'+b: (0, 0), **({'huong_'+b: (0, 1, .05)} if loai == 'o' else {})} for q, c in ((0, 0), (2, .05))}, lap=True); x.lenh.append(Lop(d, max(0., t-.04), het, 60, .45, .5, chi=[k_+'_'+b for k_ in ('tay', 'khuyu', 'long', 'gap', 'huong', 'vai')]))
+            for l in x.lenh[so:]: l.dt = copy.copy(l.dt); l.dt.duong = {k_: v for k_, v in l.dt.duong.items() if not (k_.endswith('_'+b) and k_.split('_')[0] in ('tay', 'khuyu', 'long', 'gap', 'huong', 'vai', 'ngon'))}      # điệu đung đưa không kéo tay này
+            x.lenh.append(_tay_cam(b, loai, max(0., t-.04), het))
     if f: phim.tieng.append((max(0., t), f))
     if tep and dau > 1.5: canh_bao(f'bài hát dạo nhạc, tới giây {t+dau:.1f} mới có giọng: cú cận mặt đang hát nên đặt từ lúc đó')
     return round(het, 3), f
@@ -880,6 +890,7 @@ def tuong_tac(phim, ten, t, a, b=None, **ts):
     vat = TT.dung_vat(k, phim.cot, dat=False)
     for tv, duong in k.duong_vat.items():
         o = vat[tv]; o.rotation_mode = 'QUATERNION'
+        if tv == 'tuong': a.tuong_.append((goc+Z@A(duong[0][1], float), Z@A((0, -1., 0))))
         m = t+A([q[0] for q in duong])*60/k.bpm; X_ = goc+A([q[1] for q in duong])@Z.T; Q = quat(Z@tu_quat(A([q[2] for q in duong]))); ghi_khoa(o, 'location', np.stack([np.interp(gio, m, X_[:, j]) for j in range(3)], 1)); ghi_khoa(o, 'rotation_quaternion', chuan(np.stack([np.interp(gio, m, Q[:, j]) for j in range(4)], 1)))
         if tv in ('coc', 'qua') and duong[-1][1][2]-duong[0][1][2] > .05: ghi_khoa(o, 'scale', np.repeat(np.maximum(1-muot((gio-t-giay+.15)/.25), 1e-3)[:, None], 3, 1))      # làm xong thì cất, không để cốc lơ lửng khi tay đã buông
     return round(t+giay, 3)

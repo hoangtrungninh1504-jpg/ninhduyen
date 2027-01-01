@@ -361,7 +361,7 @@ class Cu:
     def _hai(s, ten, kia=None):
         """Khối bao của hai nhân vật trong hệ của giá máy, theo từng khung."""
         ra = []
-        for n in (s.nv, kia or s.toi): P, h = s._cho(n, False); ra.append(xoay(-s.H0, xoay(h, np.repeat(getattr(s._than(n), ten)[None], len(h), 0))+P[:, None]-s.P0[:, None]))
+        for n in (s.nv, kia or s.toi): P, h = s._cho(n, ten in ('mat', 'nhin', 'diem')); ra.append(xoay(-s.H0, xoay(h, np.repeat(getattr(s._than(n), ten)[None], len(h), 0))+P[:, None]-s.P0[:, None]))
         return ra
 
     def _theo_xe(s, X):
@@ -374,8 +374,9 @@ class Cu:
     def _nguon(s, co, tc, h, them=1., tho=False):
         """Tâm ngắm và khoảng cách để cỡ cảnh co vừa khung khi nhìn từ hướng h."""
         ten, sh, sw, mo = CO[co]; ca = s.ca if s.kieu in CA_HAI and co not in GAN and not tho else None; hai = not tho and s.kieu in DOI and s.toi or ca      # tho: chỉ tính riêng nhân vật, chưa xét thứ tự cỡ
-        X = np.concatenate(s._hai('than' if co not in GAN else 'tren', ca), 1) if hai else s._theo_xe(getattr(s._than(s.nv), ten))
-        if hai: sh, sw = (.76 if co == 'toan' else .34, .92) if ca else (min(sh, .6), .84)
+        nhom = hai and not ca and s._nhom(co)      # mẫu quay cận cả nhóm: khung theo các khuôn mặt, chịu cắt thân, _vua_mat lo cỡ
+        X = np.concatenate(s._hai('diem' if nhom else 'than' if co not in GAN else 'tren', ca), 1) if hai else s._theo_xe(getattr(s._than(s.nv), ten))
+        if hai: sh, sw = (.76 if co == 'toan' else .34, .92) if ca else (1., 1.) if nhom else (min(sh, .6), .84)
         if ti_le() < 1: sw = min(.9, sw*1.15); sh *= .8
         A = (X.min(1)+X.max(1))/2; r = X-A[:, None]; R, U = truc(-h); th, tv = tan_khung(tc); th, tv = np.broadcast_to(th, len(h))[:, None], np.broadcast_to(tv, len(h))[:, None]
         t = lambda v: np.einsum('nmk,nk->nm', np.broadcast_to(r, (len(h), *r.shape[1:])), v); sau = t(h)
@@ -439,7 +440,7 @@ class Cu:
             z = th['z']*max(.6, s._than(s.nv).cao/4); nang = np.degrees(np.arcsin(np.clip((z-A[:, 2])/np.maximum(d, 1), -.6, .6))); h = huong(phi, nang+m['nang']*.5)
         T = s._than(s.nv); hai = s.toi and s.kieu in DOI
         if hai and s._khoa(): t = s.trong; A = np.repeat((A[t].min(0)+A[t].max(0))[None]/2, n, 0); d = np.full(n, d[t].max()); X, X0 = [np.repeat(q[t].mean(0)[None], n, 0) for q in (X, X0)]
-        if s.khop: d = d/m['d']*(s._do_co(A, h, d/m['d'], lens) if not hai else 1.)
+        if s.khop: d = d/m['d']*(s._do_co(A, h, d/m['d'], lens) if not hai else s._vua_mat(A, h, d/m['d'], lens, c1) if s._nhom(c1) else 1.)
         if not hai:
             tt = s._ra(T, A, h)+.9+.04*T.dai; dd = _mem(np.maximum(d, tt), 3); lens = lens*np.maximum(1, dd/d); d = dd
         if s.kieu == 'chong_mat':      # tiến vào mà cỡ mặt giữ nguyên: nền phía sau giãn ra
@@ -447,7 +448,7 @@ class Cu:
         if s.kieu == 'zoom_nhanh':
             sh, sw = CO[c1][1:3]; giua = s._theo_xe(s._than(s.nv).giua(CO[c1][0])[None])[:, 0]; l1 = np.minimum(s._ong(s._theo_xe(getattr(s._than(s.nv), CO[c1][0])), giua, A+h*d[:, None], sh, sw), 135.); x = (s.t-s.tu-s._giay_phong())/.30
             z = muot(x)*(1+.05*np.exp(-np.maximum(x-1, 0)*1.6)*np.sin(np.minimum(np.maximum(x-1, 0)*2.6, np.pi))); lens = np.exp(np.log(lens)+(np.log(np.maximum(l1, lens*1.15))-np.log(lens))*z); kb = z; A = A+(giua-A)*z[:, None]; mo = mo0+(mo1-mo0)*muot(x)
-        C = A+h*(d*(.62 if s.kieu == 'lia_nhanh' and s.toi else 1.))[:, None]; r = dict(C=C, A=A, lens=lens, mo=mo, phi=phi, X=X, X0=X0, kb=np.clip(kb, 0, 1), tre=th.get('tre', 4.6), rung=th.get('rung', 'chan_may'), cy=th.get('cy'), lan=np.zeros(n), co=c1, co0=c0)
+        C = A+h*(d*(.62 if s.kieu == 'lia_nhanh' and s.toi else 1.))[:, None]; r = dict(C=C, A=A, lens=lens, mo=mo, phi=phi, X=X, X0=X0, kb=np.clip(kb, 0, 1), tre=th.get('tre', 4.6), rung=th.get('rung', 'chan_may'), cy=0. if s._nhom(c1) else th.get('cy'), lan=np.zeros(n), co=c1, co0=c0)
         if 'lan' in th: a, b = th['lan'] if not s.khop else [sum(th['lan'])/2]*2; r['lan'] = (a+(b-a)*k)*ben*min(M, 1.4)
         if s.kieu == 'lia_nhanh': s._lia(r, c1)
         if s.kieu == 'doi_net': r['doi'] = muot((s.u-.5)*s.dai_giay/.55+.5); r['mo'] = 0*mo+2.
@@ -460,11 +461,23 @@ class Cu:
         if not ten: return 1.
         C = A+h*d[:, None]; X = s._theo_xe(getattr(s._than(s.nv), ten))-C[:, None]; U = truc(-h)[1]; z = np.maximum(-np.einsum('nmk,nk->nm', X, h), .05); y = np.einsum('nmk,nk->nm', X, U)/z; return (y.max(1)-y.min(1))/2/tan_khung(lens)[1]/s.khop[ten]
 
+    def _nhom(s, co): return bool(s.khop and s.toi and s.kieu in DOI and co in ('can', 'dac_ta'))      # mẫu quay cận mặt hai nhân vật
+
+    def _vua_mat(s, A, h, d, lens, co):
+        """Cận mặt hai nhân vật: lùi gấp mấy lần để mặt to trung bình đúng cỡ của mẫu (không đo được thì theo cỡ cảnh), mép mặt được tràn khung nhưng mắt, miệng cả hai phải còn trong hình."""
+        R, U = truc(-h); th, tv = tan_khung(lens); i = int(np.flatnonzero(s.trong)[s.trong.sum()//2]); muon = s.khop['mat'] or (.5 if co == 'can' else .75); M, N = s._hai('mat'), s._hai('diem')
+        def do(f):
+            C = (A+h*(d*f)[:, None])[i]; x = lambda X, t, k: (lambda q: q @ t[i]/np.maximum(-(q @ h[i]), .05)/k[i])(X[i]-C); return np.mean([np.ptp(x(X, U, tv))/2 for X in M]), max(np.ptp(np.concatenate([x(X, t, k) for X in N]))/2 for t, k in ((R, th), (U, tv)))      # máy ngắm vào giữa hai mặt nên tính nửa bề trải
+        a, b = .15, 4.
+        for _ in range(26): g = (a*b)**.5; to, xa = do(g); a, b = (g, b) if to > muon or xa > .93 else (a, g)
+        return b
+
     def _di_theo_mau(s, r):
         """Cho cả khung hình lia, ngẩng, phóng, xoay đúng như máy của video mẫu, tính từ giữa cú; mắt nhân vật vẫn phải ở trong hình."""
         k = s.khop; n = max(1, s.k1-1-s.k0); u = np.clip((s.F-s.k0)/n, -.4, 1.4)-.5; giua = int(np.flatnonzero(s.trong)[len(np.flatnonzero(s.trong))//2]); th, tv = tan_khung(r['lens']); di = []
         z0, z1 = k['phong']**-.5, k['phong']**.5; x, y, _ = s.chieu(r, s._khoi(s.nv, 'mat'))
         if (y[s.trong].max(1)-y[s.trong].min(1)).max()*max(z0, z1) > 1.2: x, y, _ = s.chieu(r, s._khoi(s.nv, 'nhin'))      # cận quá thì chỉ giữ mắt, còn lại giữ trọn đầu
+        if s._nhom(r['co']): x, y = [np.concatenate(q, 1) for q in zip(*(s.chieu(r, s._khoi(n, 'diem'))[:2] for n in (s.nv, s.toi)))]
         tb = (z1-z0)/np.log(k['phong']) if abs(z1-z0) > .01 else 1.      # đầu cú, cuối cú to nhỏ khác nhau; tb: trung bình cả cú
         for q, v, le in ((x, -k['ngang'], .97), (y, -k['doc'], .95)):      # v: hình trôi bao nhiêu nửa khung về mỗi phía
             a, b = q[s.trong].min(1), q[s.trong].max(1); ga, gb = 2*z1/(z0+z1), 2*z0/(z0+z1); v = v/tb; kh = le/k['phong']**u[s.trong]      # đầu nào đang phóng to thì nhân vật lệch khỏi chỗ cũ ít hơn, trên hình hai đầu lệch bằng nhau
@@ -586,7 +599,7 @@ class Cu:
             ds = [(the(r['X']), 1.)] if r.get('kb') is None or r['kb'].min() > .99 else [(the(r['X0']), 1-r['kb']), (the(r['X']), r['kb'])]; doc = ti_le() < 1; lx = ly = np.zeros(n)
             c = CAO_KHUNG[r['co']] if r['cy'] is None else r['cy']
             if r['cy'] is None and r.get('co0') and r.get('kb') is not None: c = CAO_KHUNG[r['co0']]*(1-r['kb'])+c*r['kb']
-            c += .08 if doc else 0; m_ = 1.2 if s.kieu in ('ne_xe', 'vuot_dau', 'vut_qua') else 3
+            c += .08 if doc and not s._nhom(r['co']) else 0; m_ = 1.2 if s.kieu in ('ne_xe', 'vuot_dau', 'vut_qua') else 3
             for _ in range(4):      # ống kính rộng làm hình méo khi lệch tâm, nên ngắm, đo lại rồi chỉnh
                 y, q = _ngam(f, lx, ly); g, R, U = truc_nhin(dict(yaw=y, pitch=q, lan=0*y)); K = 0
                 for X, w in ds: z = np.maximum(np.einsum('nmk,nk->nm', X, g), .1); u, v = np.einsum('nmk,nk->nm', X, R)/z/th[:, None], np.einsum('nmk,nk->nm', X, U)/z/tv[:, None]; K = K+w*np.stack([(u.max(1)+u.min(1))/2, (v.max(1)+v.min(1))/2, (u.max(1)-u.min(1))/2, (v.max(1)-v.min(1))/2])
@@ -639,7 +652,7 @@ class Cu:
 
     def _chinh(s, r):
         """[(nhân vật, phần phải nằm trọn, các khung cần xét)]"""
-        if s.khop: return [(n, 'nhin' if r['co'] in GAN else 'mat', s.trong.copy()) for n in (s.nv, s.toi if s.kieu in DOI else None) if n]
+        if s.khop: return [(n, ('diem' if s._nhom(r['co']) else 'nhin') if r['co'] in GAN else 'mat', s.trong.copy()) for n in (s.nv, s.toi if s.kieu in DOI else None) if n]
         t = s.trong.copy(); co = r['co']; ten = {'toan': 'than', 'dai_canh': 'than', 'trung': 'mat', 'can': 'mat', 'dac_ta': 'nhin'}[co]
         if s.kieu in ('zoom_nhanh', 'day_vao', 'keo_ra') and not (s.co and len(s.co) == 1 and s.co[0] in ('toan', 'dai_canh')): ten = 'mat' if co != 'dac_ta' else 'nhin'
         if s.kieu in ('hai_nguoi', 'doi_net') or s.kieu == 'tren_cao' and s.toi: return [(s.nv, ten, t), (s.toi, ten, t)]

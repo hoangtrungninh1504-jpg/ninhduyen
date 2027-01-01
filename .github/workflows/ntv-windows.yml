@@ -78,7 +78,7 @@ jobs:
           # ve_nhanh có bài canh giờ dưới 1 giây: chạy một mình để máy bận không làm trượt oan
           .\bo_chay\node\node.exe --import ./app/test/ci/vo_mjs.mjs --test --test-reporter=spec app/test/ve_nhanh.test.mjs
           $m = $LASTEXITCODE
-          .\bo_chay\node\node.exe --import ./app/test/ci/vo_mjs.mjs --test --test-reporter=spec app/test/app.test.mjs app/test/tu_tao.test.mjs app/test/am_thanh.test.mjs app/test/nhac_phim.test.mjs app/test/tach_giong.test.mjs app/test/kho_tai_nguyen.test.mjs app/test/kho_dong_tac.test.mjs app/test/hau_ky.test.mjs app/test/may_quay.test.mjs app/test/hieu_ung.test.mjs app/test/chuyen_canh.test.mjs app/test/bo_nho.test.mjs app/test/giao_dien.test.mjs app/test/xem_nay.test.mjs app/test/sua_phim.test.mjs app/test/ke_cau_tha.test.mjs app/test/thu_vien.test.mjs app/test/phim_dai.test.mjs app/test/kho_tinh.test.mjs app/test/phim_rat_dai.test.mjs app/test/mo_app.test.mjs app/test/on_dinh.test.mjs app/test/mo_tat.test.mjs app/test/dang_mo.test.mjs app/test/tu_song.test.mjs app/test/bien.test.mjs app/test/cho_noi.test.mjs app/test/dien_vien_kho.test.mjs app/test/micro.test.mjs app/test/may_moc.test.mjs app/test/card.test.mjs app/test/may_yeu.test.mjs app/test/khong_dung.test.mjs app/test/khoa_nang.test.mjs app/test/bu_sang.test.mjs app/test/python_linux.test.mjs app/test/phim_do.test.mjs app/test/du_nguoi.test.mjs app/test/chon_kho.test.mjs
+          .\bo_chay\node\node.exe --import ./app/test/ci/vo_mjs.mjs --test --test-reporter=spec app/test/app.test.mjs app/test/tu_tao.test.mjs app/test/am_thanh.test.mjs app/test/nhac_phim.test.mjs app/test/tach_giong.test.mjs app/test/kho_tai_nguyen.test.mjs app/test/do_san.test.mjs app/test/hau_ky.test.mjs app/test/may_quay.test.mjs app/test/bo_nho.test.mjs app/test/giao_dien.test.mjs app/test/xem_nay.test.mjs app/test/sua_phim.test.mjs app/test/ke_cau_tha.test.mjs app/test/thu_vien.test.mjs app/test/phim_dai.test.mjs app/test/kho_tinh.test.mjs app/test/phim_rat_dai.test.mjs app/test/mo_app.test.mjs app/test/on_dinh.test.mjs app/test/mo_tat.test.mjs app/test/dang_mo.test.mjs app/test/tu_song.test.mjs app/test/cho_noi.test.mjs app/test/dien_vien_kho.test.mjs app/test/micro.test.mjs app/test/may_moc.test.mjs app/test/card.test.mjs app/test/may_yeu.test.mjs app/test/khong_dung.test.mjs app/test/khoa_nang.test.mjs app/test/bu_sang.test.mjs app/test/python_linux.test.mjs app/test/phim_do.test.mjs app/test/du_nguoi.test.mjs app/test/chon_kho.test.mjs
           if ($LASTEXITCODE -ne 0) { $m = $LASTEXITCODE }
           exit $m
       - name: Bài thử của mục Cover video
@@ -191,6 +191,7 @@ jobs:
           - { ten: vay_thu, bai: 'app/test/vay_thu.test.mjs' }
           - { ten: thu, bai: 'app/test/con_vat.test.mjs app/test/doi_thuong.test.mjs app/test/cam_xuc.test.mjs app/test/xe_tre_em.test.mjs app/test/vong_xe.test.mjs' }
           - { ten: xe, bai: 'app/test/len_xe.test.mjs app/test/xe_re.test.mjs app/test/mau_xe.test.mjs app/test/dat_co.test.mjs' }
+          - { ten: hinh, bai: 'app/test/bien.test.mjs app/test/chuyen_canh.test.mjs app/test/hieu_ung.test.mjs app/test/kho_dong_tac.test.mjs' }
           - { ten: may_quay, bai: 'app/test/co_canh.test.mjs app/test/cover_may.test.mjs app/test/dong_tac.test.mjs app/test/dong_tac_thu_vien.test.mjs app/test/nhay_hat.test.mjs' }
     defaults:
       run:
@@ -206,6 +207,7 @@ jobs:
       - name: Bài nặng, nhóm ${{ matrix.nhom.ten }}
         run: |
           $env:PATH = "$PWD\bo_chay\python;$PWD\bo_chay\ffmpeg;$env:SystemRoot\System32;$env:SystemRoot"
+          $env:NTV_PYTHON = "$PWD\bo_chay\python\python.exe"; $env:NTV_PYTHON_BPY = $env:NTV_PYTHON; $env:NTV_PYTHON_THAT = $env:NTV_PYTHON; $env:NTV_PY_THAT = $env:NTV_PYTHON   # thiếu thì các bài dựng hình tự bỏ qua
           .\bo_chay\node\node.exe --import ./app/test/ci/vo_mjs.mjs --test --test-reporter=spec ${{ matrix.nhom.bai }}
           exit $LASTEXITCODE
 
@@ -264,7 +266,7 @@ jobs:
       - uses: actions/setup-python@v5
         with: { python-version: '3.13' }
       - name: Bài thử của app
-        run: node --test --test-reporter=spec app/test/app.test.mjs app/test/mo_app.test.mjs app/test/on_dinh.test.mjs app/test/mo_tat.test.mjs app/test/dang_mo.test.mjs
+        run: node --test --test-reporter=spec app/test/app.test.mjs app/test/mo_app.test.mjs app/test/on_dinh.test.mjs app/test/mo_tat.test.mjs
       - name: Cài thư viện dựng hình
         if: ${{ !cancelled() }}
         run: |
@@ -277,12 +279,12 @@ jobs:
         run: |   # ve_nhanh có bài canh giờ dưới 1 giây: chạy một mình để máy bận không làm trượt oan
           m=0
           node --test --test-reporter=spec app/test/ve_nhanh.test.mjs || m=1
-          node --test --test-reporter=spec app/test/tu_tao.test.mjs app/test/am_thanh.test.mjs app/test/nhac_phim.test.mjs app/test/tach_giong.test.mjs app/test/kho_tai_nguyen.test.mjs app/test/kho_dong_tac.test.mjs app/test/hau_ky.test.mjs app/test/may_quay.test.mjs app/test/hieu_ung.test.mjs app/test/chuyen_canh.test.mjs app/test/bo_nho.test.mjs app/test/giao_dien.test.mjs app/test/xem_nay.test.mjs app/test/sua_phim.test.mjs app/test/ke_cau_tha.test.mjs app/test/thu_vien.test.mjs app/test/phim_dai.test.mjs app/test/kho_tinh.test.mjs app/test/phim_rat_dai.test.mjs app/test/cho_noi.test.mjs app/test/tu_song.test.mjs app/test/phim_do.test.mjs app/test/du_nguoi.test.mjs app/test/chon_kho.test.mjs || m=1
+          node --test --test-reporter=spec app/test/tu_tao.test.mjs app/test/am_thanh.test.mjs app/test/nhac_phim.test.mjs app/test/tach_giong.test.mjs app/test/kho_tai_nguyen.test.mjs app/test/kho_dong_tac.test.mjs app/test/hau_ky.test.mjs app/test/may_quay.test.mjs app/test/hieu_ung.test.mjs app/test/chuyen_canh.test.mjs app/test/ke_cau_tha.test.mjs app/test/thu_vien.test.mjs app/test/phim_dai.test.mjs app/test/kho_tinh.test.mjs app/test/tu_song.test.mjs || m=1
           exit $m
       - name: Bài thử của nhân vật, động tác
-        run: node --test --test-reporter=spec app/test/dien_vien_kho.test.mjs app/test/micro.test.mjs app/test/may_moc.test.mjs app/test/bien.test.mjs app/test/card.test.mjs app/test/may_yeu.test.mjs app/test/khong_dung.test.mjs app/test/khoa_nang.test.mjs app/test/bu_sang.test.mjs app/test/python_linux.test.mjs
+        run: node --test --test-reporter=spec app/test/dien_vien_kho.test.mjs app/test/micro.test.mjs app/test/may_moc.test.mjs app/test/bien.test.mjs app/test/khong_dung.test.mjs app/test/khoa_nang.test.mjs app/test/bu_sang.test.mjs app/test/python_linux.test.mjs
       - name: Bài thử của mục Cover video
-        run: node --test --test-reporter=spec app/test/cover.test.mjs app/test/cover_hinh.test.mjs app/test/cover_tieng.test.mjs app/test/cover_dong_tac.test.mjs app/test/cover_giao_dien.test.mjs
+        run: node --test --test-reporter=spec app/test/cover.test.mjs app/test/cover_hinh.test.mjs app/test/cover_tieng.test.mjs app/test/cover_dong_tac.test.mjs
       - name: Nạp bpy
         run: node app/test/ci/thu_may.mjs bpy
       - name: Dựng khung hình 320x180
@@ -317,6 +319,7 @@ jobs:
           - { ten: vay_thu, bai: 'app/test/vay_thu.test.mjs' }
           - { ten: thu, bai: 'app/test/con_vat.test.mjs app/test/doi_thuong.test.mjs app/test/cam_xuc.test.mjs app/test/xe_tre_em.test.mjs app/test/vong_xe.test.mjs' }
           - { ten: xe, bai: 'app/test/len_xe.test.mjs app/test/xe_re.test.mjs app/test/mau_xe.test.mjs app/test/dat_co.test.mjs' }
+          - { ten: trinh_duyet, bai: 'app/test/bo_nho.test.mjs app/test/chon_kho.test.mjs app/test/dang_mo.test.mjs app/test/du_nguoi.test.mjs app/test/may_yeu.test.mjs app/test/phim_do.test.mjs app/test/phim_rat_dai.test.mjs app/test/sua_phim.test.mjs app/test/xem_nay.test.mjs app/test/card.test.mjs app/test/cho_noi.test.mjs app/test/giao_dien.test.mjs app/test/cover_giao_dien.test.mjs app/test/do_san.test.mjs' }
           - { ten: may_quay, bai: 'app/test/co_canh.test.mjs app/test/cover_may.test.mjs app/test/dong_tac.test.mjs app/test/dong_tac_thu_vien.test.mjs app/test/nhay_hat.test.mjs' }
     defaults:
       run:
@@ -335,6 +338,12 @@ jobs:
           python -m venv "$RUNNER_TEMP/v"
           "$RUNNER_TEMP/v/bin/pip" install -q bpy==5.3.1 numpy scipy scikit-image pillow
           echo "NTV_PYTHON=$RUNNER_TEMP/v/bin/python" >> "$GITHUB_ENV"
+      - name: Cài trình duyệt cho bài thử màn hình
+        if: ${{ matrix.nhom.ten == 'trinh_duyet' }}
+        run: |
+          npm install --prefix "$RUNNER_TEMP/pw" playwright@1.63.0
+          "$RUNNER_TEMP/pw/node_modules/.bin/playwright" install --with-deps chromium
+          echo "NODE_PATH=$RUNNER_TEMP/pw/node_modules" >> "$GITHUB_ENV"
       - name: Bài nặng, nhóm ${{ matrix.nhom.ten }}
         run: node --test --test-reporter=spec ${{ matrix.nhom.bai }}
 

@@ -190,12 +190,24 @@ async function layXem(v) {
     // Ảnh cụt đuôi trình duyệt vẫn coi là tải xong, nên tự xem đủ tệp rồi mới thay ảnh đang có.
     const r = await fetch(api.uXemNay(v)), b = new Uint8Array(await r.arrayBuffer()); if (!r.ok || String.fromCharCode(...b.slice(-8, -4)) !== 'IEND') return;
     const anh = new Image(); anh.alt = ''; anh.src = await new Promise((ok, hong) => { const f = new FileReader(); f.onload = () => ok(f.result); f.onerror = hong; f.readAsDataURL(new Blob([b], { type: 'image/png' })); }); await anh.decode();
-    const m = layViec(v.id); if (!m || khoaXem(m) !== k || xemTai !== kt) return; xemNay = { khoa: k, luc: x.luc, lan: x.lan, hinh: anh }; if (goc && v.id === idNay && giaiDoan(m) === 'viet') gaXem(xemNay);
+    const m = layViec(v.id); if (!m || khoaXem(m) !== k || xemTai !== kt) return; xemNay = { khoa: k, luc: x.luc, lan: x.lan, hinh: anh, ti_le: m.ti_le }; if (goc && v.id === idNay && giaiDoan(m) === 'viet') gaXem(xemNay);
   } catch { /* hỏng hay đang đổi: giữ ảnh cũ, lần hỏi sau thử lại */ } finally { if (xemTai === kt) xemTai = ''; }
+}
+/** Xếp lại tấm ghép của Claude (mỗi hàng một cú) thành lưới vừa khung w x h, giữ thứ tự và giữ các ảnh của một cú cạnh nhau. Tấm không đúng cỡ ô quen thuộc thì null. */
+export function luoiVua(W, H, tiLe_, w, h) {
+  const LE = 6, [a, b] = { doc: [270, 480], vuong: [480, 480] }[tiLe_] ?? [480, 270], cot = (W + LE) / (a + LE), hang = (H + LE) / (b + LE); if (!Number.isInteger(cot) || !Number.isInteger(hang)) return null;
+  const n = cot * hang, buoc = tiLe_ === 'doc' && cot % 2 === 0 ? cot / 2 : cot, to = (c) => Math.min(w / (c * (a + LE) - LE), h / (Math.ceil(n / c) * (b + LE) - LE)); let c = cot; for (let k = buoc; k <= n; k += buoc) if (to(k) > to(c) * 1.02) c = k;
+  return { LE, a, b, cot, n, c, hang: Math.ceil(n / c) };
+}
+function xepXem(hinh, tiLe_, w, h) {
+  const g = luoiVua(hinh.naturalWidth, hinh.naturalHeight, tiLe_, w, h); if (!g || g.c === g.cot) return hinh;
+  const o = el('canvas', { width: g.c * (g.a + g.LE) - g.LE, height: g.hang * (g.b + g.LE) - g.LE }), k = o.getContext('2d'); k.fillStyle = '#fff'; k.fillRect(0, 0, o.width, o.height);
+  for (let i = 0; i < g.n; i++) k.drawImage(hinh, (i % g.cot) * (g.a + g.LE), Math.floor(i / g.cot) * (g.b + g.LE), g.a, g.b, (i % g.c) * (g.a + g.LE), Math.floor(i / g.c) * (g.b + g.LE), g.a, g.b);
+  return o;
 }
 function gaXem(x) {
   const kh = $('#ve-hinh'); if (!kh) return; const cu = $('.xem-nay', kh); if (x && cu?.dataset.luc === String(x.luc)) return; cu?.remove(); kh.setAttribute('aria-label', x ? `Bản nháp thứ ${x.lan}, Claude còn đang chỉnh` : 'Khung hình của phim'); if (!x) return;
-  kh.append(el('div', { class: 'xem-nay', 'data-luc': x.luc }, x.hinh, el('p', {}, `Bản nháp thứ ${x.lan}, Claude còn đang chỉnh`)));
+  kh.append(el('div', { class: 'xem-nay', 'data-luc': x.luc }, xepXem(x.hinh, x.ti_le, kh.clientWidth, kh.clientHeight - 40), el('p', {}, `Bản nháp thứ ${x.lan}, Claude còn đang chỉnh`)));
 }
 
 /* Khung đang vẽ, máy chủ đổi ảnh mỗi 1,5 giây. Giữ lại một khung cho mỗi cú để dải cú máy có hình thật dù chưa có bảng phân cảnh. */

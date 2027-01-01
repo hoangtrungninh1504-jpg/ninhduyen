@@ -51,5 +51,5 @@ test('phim dài: diễn viên người dùng chọn được ghi đúng ô dien_
 
 test('ô tìm nhân vật tìm được theo nhóm và tính, không chỉ theo tên', () => {
   const doc = (f) => readFileSync(path.join(T, '../web/js', f), 'utf8');
-  assert.match(doc('tuy_chon.js'), /t\.dataset\.tim/); assert.match(doc('lam_phim.js'), /tim: `\$\{x\.tinh\} \$\{x\.ngan\}`/); assert.match(doc('trang_thai.js'), /x\.ngan \?\? ''/);
+  assert.match(doc('tuy_chon.js'), /t\.dataset\.tim/); assert.match(doc('lam_phim.js'), /tim: `\$\{x\.tinh\} \$\{x\.kieu \|\| x\.ngan\}`, nhom: x\.ngan/); assert.match(doc('trang_thai.js'), /x\.ngan \?\? ''/);
 });

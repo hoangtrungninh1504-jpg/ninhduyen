@@ -59,4 +59,15 @@ def micro(viec):
 w, d0 = micro(lambda p, a, b: p.nhay('nhay_vui', [a], t=.2)); can(w.min() > .99, 'nhảy mà mất micro')
 w, d = micro(lambda p, a, b: p.hat(a, .3, bai='Nắng lên rồi, ta cùng hát nhé')); can(w.min() > .99, 'hát mà mất micro'); gan = float(np.median(d[100:118])); can(gan < .4 < np.median(d0), f'hát mà micro xa miệng {gan:.2f}')
 w, _ = micro(lambda p, a, b: p.tuong_tac('bat_tay', 1, a, b)); can(w.min() < .05, 'bắt tay mà vẫn cầm micro')
+# 6. tuyết ngày lẫn đêm: bông tuyết và tuyết bánh xe hất lên trắng, ngả xanh chứ không nâu, không sẫm; cảnh không tuyết thì bụi giữ nguyên màu cũ
+def mau_hat(bc, troi=None):
+    json.dump({'muc': 'vua'}, open('hieu_ung.json', 'w')); p = Phim(bc, giay=3); x = p.them('dom_dom', s=100, lan=-1.7, toc_do=12); x.truot(.5, 'trai', dai=1.3)
+    if troi: p.thoi_tiet(troi)
+    p.may_theo(x, lech=(4, 5, 2), nhin=(0, 0, .8), tieu_cu=28); p.hoan_tat(); A = p.lam_hu()['hat']; k = A[:, 21].astype(int)
+    return A[(k == H.BAY) & (A[:, 22] == H.HINH_TEN.index('tuyet'))][:, 12:19], A[k == H.KHOI][:, 12:19]
+for bc, troi in (('mau_pho_tuyet', None), ('pho', 'tuyet'), ('mau_pho_dem', 'tuyet'), ('mau_dem_trang', 'tuyet')):
+    bay, bui = mau_hat(bc, troi)
+    for ten, m, san in (('bông tuyết', bay, .6), ('tuyết bánh xe', bui, .6)):
+        can(len(m) > 5, f'{bc}: không có {ten}'); c = m[:, :3] if len(m) else np.ones((1, 3))
+        can((c[:, 2] >= c[:, 0]).all(), f'{bc}: {ten} ngả vàng, nâu {c.mean(0).round(2)}'); can(c.mean() > san, f'{bc}: {ten} sẫm {c.mean(0).round(2)}')
 print(json.dumps(dict(loi=loi), ensure_ascii=False))

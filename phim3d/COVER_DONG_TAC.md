@@ -119,10 +119,11 @@ Tốc độ trên video thật, 4 nhân không card: 1 giây video mất khoản
 - **Chưa chạy trên Windows.** Bộ chạy có bản cài cho Windows, mã không dùng gì riêng của Linux.
 - Hai người mặc giống nhau: dựa vào chỗ đứng và đà đi, `chac_dung_nguoi` thấp thì phải nhờ người dùng xem lại.
 - Người hơi xoay (dưới 30 độ) thường bị đo thành xoay ít hơn.
-- Máy tiến hay lùi về phía người dễ bị hiểu là phóng. Cảnh chuyển mờ dần nên lấy chỗ cắt từ `hinh.json`.
+- Máy chạy lùi trước người đang chạy, đi: nhận ra nhờ nền thu nhỏ mà người giữ nguyên cỡ, ghi `may: di_theo` và giữ hướng người so với máy. Không biết máy đi bao xa nên `goc` gần như đứng tại chỗ.
+- Máy tiến lại gần một người đứng yên thì vẫn bị hiểu là phóng. Cảnh chuyển mờ dần nên lấy chỗ cắt từ `hinh.json`.
 - Nét mặt trên người thử chỉ kiểm là khớp gói gốc, chưa có đáp án để đo.
 - Tối đa 5 phút đầu video. Không bắt được thú bốn chân.
 
 ## Bài kiểm
-`node --test app/test/cover_dong_tac.test.mjs`: 15 bài không cần mô hình (ghép dáng, máy xoay, máy theo, phóng, che khuất, giật, mặt đất, che người bên cạnh, nhầm trước sau, nối người, cắt nhảy, báo lỗi), thêm 1 bài chạy trọn trên `di_ngang.mp4` khi máy có mô hình.
+`node --test app/test/cover_dong_tac.test.mjs`: 17 bài không cần mô hình (ghép dáng, máy xoay, máy theo, phóng, che khuất, giật, mặt đất, che người bên cạnh, nhầm trước sau, nối người, cắt nhảy, báo lỗi), thêm 1 bài chạy trọn trên `di_ngang.mp4` khi máy có mô hình.
 Đo lại cả bảng: `dung_video.py <vid>` (cần bpy, scikit-image), chạy `cover_dong_tac.py` ra `<kq>/<tên đoạn>`, rồi `do_sai_so.py <vid> <kq>`.
