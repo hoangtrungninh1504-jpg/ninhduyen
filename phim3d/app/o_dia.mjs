@@ -17,7 +17,7 @@ export function canTrong(can, thuMuc, viec, sau) {
   for (const d of [thuMuc].flat()) {
     const co = trongGB(d); if (co === null || co >= can) continue;
     const o = /^[a-z]:/i.exec(path.resolve(d))?.[0].toUpperCase();
-    throw Object.assign(new SaiYeuCau(`Ổ đĩa${o ? ` ${o}` : ''} chỉ còn ${(Math.floor(co * 10) / 10).toFixed(1).replace('.', ',')} GB trống, cần ít nhất ${can} GB để ${viec}. Dọn bớt chỗ (Thùng rác, thư mục Tải xuống, phim không cần nữa) rồi ${sau}.`), { hetDia: true });
+    throw Object.assign(new SaiYeuCau(`Ổ đĩa${o ? ` ${o}` : ''} chỉ còn ${(Math.floor(co * 10) / 10).toFixed(1).replace('.', ',')} GB trống, cần ít nhất ${String(can).replace(".", ",")} GB để ${viec}. Dọn bớt chỗ (Thùng rác, thư mục Tải xuống, phim không cần nữa) rồi ${sau}.`), { hetDia: true });
   }
 }
 

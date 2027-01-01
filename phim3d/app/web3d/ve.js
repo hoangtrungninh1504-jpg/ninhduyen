@@ -116,8 +116,8 @@ const FS_ANH_SANG = `
 uniform sampler2D uVL, uLUT; uniform sampler2DShadow uB0, uB1, uB2;
 uniform samplerCube uMT; uniform float uCoMT;
 uniform vec3 uMat, uNang, uNangMau; uniform vec4 uBv[3]; uniform vec2 uBz[3]; uniform vec3 uLx, uLy;
-uniform vec4 uSuong; uniform vec2 uSuongXa; uniform float uGiay; uniform int uSoDen; uniform vec4 uDen[24]; uniform int uSoXe; uniform vec4 uXe[24];   // mỗi đèn: (vị trí, cos ngoài), (hướng, cos trong), (màu*cường độ)
-const float PI=3.14159265;
+uniform vec4 uTT; uniform vec4 uSuong; uniform vec2 uSuongXa; uniform float uGiay; uniform int uSoDen; uniform vec4 uDen[24]; uniform int uSoXe; uniform vec4 uXe[24];   // mỗi đèn: (vị trí, cos ngoài), (hướng, cos trong), (màu*cường độ)
+const float PI=3.14159265,BU_MUC=.86,BU_MANH=.85;      // mức sáng tối thiểu (so với chỗ nắng), phần được bù
 struct Vl { vec3 mau; float nham, kim, phu, px, che; vec3 sang; };
 vec3 troi(float z, float hang){ return textureLod(uLUT,vec2((z*.5+.5)*${((LUT_W - 1) / LUT_W).toFixed(6)}+${(.5 / LUT_W).toFixed(6)},(hang+.5)/${LUT_H}.),0.).rgb; }     // Lod tường minh: hàm này nằm trong nhánh rẽ, bộ dịch của Direct3D không phải tính đạo hàm
 // nhân vật phản chiếu cảnh thật quanh nó; vật tĩnh dùng dải màu trời là đủ
@@ -152,6 +152,15 @@ float gamXe(vec3 W, vec3 N){ float o=0.; if(N.z<.5) return 1.;
   for(int i=0;i<uSoXe;i++){ vec4 a=uXe[i*3],b=uXe[i*3+1],c=uXe[i*3+2]; vec3 p=W-a.xyz; float h=-dot(p,cross(b.xyz,c.xyz)); if(h<-.05||h>4.) continue;
     vec2 q=abs(vec2(dot(p,b.xyz),dot(p,c.xyz)))-vec2(a.w,b.w); float t=length(max(q,0.))-min(max(-max(q.x,q.y),0.),.5); o=max(o,.86*exp(-1.5*max(t+.3,0.))*exp(-.45*max(h,0.))); }
   return 1.-o; }
+// Ánh sáng bù cho nhân vật: đứng trong bóng nhà thì mặt vẫn đọc rõ. Chỉ bù phần thiếu so với mức sáng chung của cảnh (nắng + trời), nên chỗ đang nắng giữ nguyên,
+// bóng vẫn còn nhưng nông hơn, cảnh đêm tự có mức thấp. Bù mạnh ở mặt quay về máy, tắt dần trong hốc (miệng, gầm xe). co: ánh sáng đã có trên mặt này.
+vec3 bu(Vl m, vec3 N, vec3 V, vec3 co){
+#ifdef KHONG_BU
+  return vec3(0.);
+#endif
+  if(vTinh>.5) return vec3(0.); const vec3 Y=vec3(.3,.6,.1); float nang=dot(uNangMau,Y);
+  float muc=BU_MUC*(nang*.6/PI+dot(troi(0.,8.),Y)),thieu=max(muc-dot(co,Y)/max(dot(m.mau,Y),.02),0.);
+  return m.mau*(1.-m.kim)*mix(vec3(1.),uNangMau/max(nang,1e-3),.5)*thieu*BU_MANH*(.45+.55*max(dot(N,V),0.))*smoothstep(.1,.7,m.che); }
 uniform sampler3D uKV; uniform vec4 uKVg; uniform vec3 uKVz, uTroiE, uDoi;     // (góc x, góc y, 1/cạnh, bật), (z đáy, 1/cao, cạnh), trời trung bình, ánh dội từ vật che
 // phần trời thấy được tại điểm này, dạng cầu hài bậc 1: (tổng, xyz)
 vec4 troiThay(vec3 N){ const vec4 mo=vec4(6.28319,0.,0.,3.14159); if(uKVg.w<.5) return mo; vec3 p=vW+N*1.5,q=vec3((p.xy-uKVg.xy)*uKVg.z,(p.z-uKVz.x)*uKVz.y); vec2 e=abs(q.xy-.5); float k=clamp((.5-max(e.x,e.y))*14.,0.,1.);
@@ -164,6 +173,7 @@ vec4 chieu(Vl m, vec3 N, vec3 V){
   float mo=1.; if(uKVg.w>.5){ vec3 p=vW+N*1.5,q=vec3((p.xy-uKVg.xy)*uKVg.z,(p.z-uKVz.x)*uKVz.y); vec4 k=textureLod(uKV,q,0.); mo=clamp((k.a*1.5708+dot(k.rgb*2.-1.,N)*1.5708)/PI/max((1.+N.z)*.5,.2),0.,1.); vec2 e=abs(q.xy-.5); mo=mix(1.,mix(.4,1.,mo),clamp((.5-max(e.x,e.y))*14.,0.,1.)*clamp((1.6-q.z)*2.,0.,1.)); }
   vec3 nen=(kt*troi(N.z,8.)*che+(F+(.04+.6*f)*m.phu)*troi(R.z,(m.phu>0.?.06:r)*7.)*mix(.4,1.,che)*(vTinh>.5?.5:1.))*mo;
   float g=max(dot(R,L),0.),e=2./max(r*r*r*r,.002); vec3 tt=(kt/PI+F0*min(e*.1,6.)*exp2((g-1.)*e*.7))*uNangMau*s;
+  nen+=bu(m,N,V,nen+tt);
   return raMau(nen+tt+m.sang,nen); }
 #else
 vec4 chieu(Vl m, vec3 N, vec3 V){
@@ -186,14 +196,26 @@ vec4 chieu(Vl m, vec3 N, vec3 V){
   nen+=(F0*ab.x+ab.y*min(1.,m.px*4.))*mix(uDoi,moiTruong(R,r),che_)*soi*duoi;
   tt+=(F0+(1.-F0)*pow(1.-vh,5.))*ggx(nh,nl,nv,a)*uNangMau*s;
   for(int i=0;i<uSoDen;i++){ vec4 p=uDen[i*3],h=uDen[i*3+1]; vec3 l=p.xyz-vW; float d2=max(dot(l,l),.04); l/=sqrt(d2);
-    tt+=kt*uDen[i*3+2].rgb*smoothstep(p.w,h.w,dot(-l,h.xyz))*max(dot(N,l),0.)/(d2*PI); }
-  if(m.phu>0.){ float f=(.04+.96*pow(1.-nv,5.))*m.phu; nen=nen*(1.-f)+f*mix(uDoi,moiTruong(R,.06),che_)*duoi; tt=tt*(1.-f)+(.04+.96*pow(1.-vh,5.))*m.phu*ggx(nh,nl,nv,.022)*uNangMau*s; }
+    tt+=kt*uDen[i*3+2].rgb*smoothstep(p.w,h.w,dot(-l,h.xyz))*max(dot(N,l),0.)/(d2*PI);
+    if(!nv_&&uTT.x>0.&&m.phu>.1){ vec3 g=normalize(l+V); float c=max(dot(N,g),0.); tt+=uDen[i*3+2].rgb*m.phu*.05*min(ggx(c,max(dot(N,l),0.),nv,.10),6.)*max(dot(N,l),0.)/max(d2*.12,1.); } }     // đèn loang trên đường ướt
+  if(m.phu>0.){ float f=min((.04+.96*pow(1.-nv,5.))*m.phu,.85); nen=nen*(1.-f)+f*mix(uDoi,moiTruong(R,.06),che_)*duoi; tt=tt*(1.-f)+(.04+.96*pow(1.-vh,5.))*m.phu*ggx(nh,nl,nv,.022)*uNangMau*s; }
   if(!nv_) nen*=gamXe(vW,N);
+  nen+=bu(m,N,V,nen+tt);
   return raMau(nen+tt+m.sang,nen); }
 #endif
 Vl docVl(){ int i=int(vM); vec4 a=texelFetch(uVL,ivec2(0,i),0),b=texelFetch(uVL,ivec2(1,i),0),c=texelFetch(uVL,ivec2(2,i),0);
   Vl m; int co=int(b.w); m.mau=(co&1)!=0?vC.rgb:a.rgb; m.mau=vT.w<0.?mix(vT.rgb,m.mau,vC.a):m.mau*vT.rgb;
   m.nham=a.w; m.kim=b.x; m.phu=b.y; m.px=b.z; m.che=(co&16)!=0?.5:vC.a; m.sang=((co&4)!=0?m.mau*c.w*((co&16)!=0?vC.a:1.):c.rgb)*((co&8)!=0?vT.w:1.); return m; }
+// thời tiết: uTT = (độ ướt, độ phủ tuyết, giây, 0); chỉ cảnh tĩnh, mặt ngửa lên trời
+float bamTT(vec2 p){ vec3 q=fract(vec3(p.xyx)*.1031); q+=dot(q,q.yzx+33.33); return fract((q.x+q.y)*q.z); }
+float vanTT(vec2 p){ vec2 i=floor(p),f=fract(p); f=f*f*(3.-2.*f); return mix(mix(bamTT(i),bamTT(i+vec2(1.,0.)),f.x),mix(bamTT(i+vec2(0.,1.)),bamTT(i+vec2(1.,1.)),f.x),f.y); }
+void thoiTiet(inout Vl m, inout vec3 N){ float d=length(vW-uMat);
+  if(uTT.y>0.&&N.z>.3){ float n=vanTT(vW.xy*1.7)*.35+vanTT(vW.xy*.37)*.65,k=smoothstep(.3,.75,N.z)*smoothstep(.98-uTT.y*.5,1.12-uTT.y*.42,n+.28*uTT.y); m.mau=mix(m.mau,vec3(.62,.68,.78),k*.85); m.nham=mix(m.nham,.7,k); }
+  if(uTT.x>0.&&N.z>.6){ float la=smoothstep(.03,.12,m.mau.g-.5*(m.mau.r+m.mau.b)),w=uTT.x*smoothstep(.6,.95,N.z),nen=w*(1.-la);     // cỏ lá chỉ sẫm đi, mặt cứng thì bóng
+    float v=smoothstep(.50,.64,vanTT(vW.xy*.21)*.65+vanTT(vW.xy*.83)*.35)*nen*smoothstep(.97,.995,N.z);     // vũng nước nông
+    m.mau*=1.-.14*w-.20*nen-.14*v; m.nham=mix(m.nham,mix(.36,.08,v),nen); m.phu=max(m.phu,nen*mix(1.1,4.5,v));
+    if(d<26.&&v>.02){ vec2 g=vec2(0.); for(int j=0;j<2;j++){ vec2 q=vW.xy*(1.9+float(j)*.8)+float(j)*7.3,c=floor(q); float h=bamTT(c),t=uTT.z*1.5+h*9.; vec2 r=fract(q)-.5-(vec2(bamTT(c+floor(t)+3.1),bamTT(c-floor(t)+8.7))-.5)*.5; float l=length(r),a=fract(t); g+=r/max(l,1e-3)*sin((l-a*.45)*42.)*smoothstep(.14,0.,abs(l-a*.45))*(1.-a); }
+      N=normalize(N+vec3(g*.16*v*smoothstep(26.,10.,d),0.)); } } }
 vec3 phapTuyen(vec3 V){ vec3 N=normalize(vN),g=cross(dFdx(vW),dFdy(vW)); if(vTinh>.5){ float d=dot(N,V); if(abs(N.z)>.5){ vec3 T=N.z>0.?N:-N; float k=smoothstep(.05,.45,-dot(T,V)); return normalize(mix(T,-T,k)+V*1.4*k*(1.-k)); } return (abs(d)>.15?d>0.:abs(N.z)>.5?N.z>0.:gl_FrontFacing)?N:-N; }    // cảnh tĩnh: đạo hàm ở viền tam giác sai làm sống đồi lấm tấm chấm đen
   g*=dot(g,V)<0.?-1.:1.; return dot(N,g)<0.?-N:N; }
 `;
@@ -237,6 +259,7 @@ uniform sampler2D uAnh;
   return DAU + '//DEFS\n' + vao + FS_ANH_SANG + `
 void main(){ vec3 V=normalize(uMat-vW),N=phapTuyen(V); Vl m=docVl();
 ${than}
+${loai === 'nen' ? 'if(vTinh>.5&&uTT.x+uTT.y>0.) thoiTiet(m,N);' : ''}
 ${ket} }`;
 }
 const VS_PHU = DAU + 'out vec2 vU; void main(){ vec2 p=vec2(gl_VertexID==1?3.:-1.,gl_VertexID==2?3.:-1.); vU=p*.5+.5; gl_Position=vec4(p,UZ,1.); }';
@@ -301,7 +324,7 @@ function donCanh() {
 }
 function dungCT(vs, fs, defs = []) { const k = [vs, fs, ...defs].join('\u0001'); let c = khoCT.get(k); if (!c) khoCT.set(k, c = dichCT(vs, fs, defs)); return c; }
 function dichCT(vs, fs, defs = []) {        // biên dịch song song: chỉ kiểm lỗi ở kiemCT()
-  const d = [`BONG_ ${BONG}.`, ...(NHE ? ['NHE'] : []), ...defs].map(x => `#define ${x}\n`).join(''), p = gl.createProgram(), sh = [];
+  const d = [`BONG_ ${BONG}.`, ...(NHE ? ['NHE'] : []), ...(q_('bu') === '0' ? ['KHONG_BU'] : []), ...defs].map(x => `#define ${x}\n`).join(''), p = gl.createProgram(), sh = [];
   for (const [t, m] of [[gl.VERTEX_SHADER, vs], [gl.FRAGMENT_SHADER, fs]]) { const s = gl.createShader(t); gl.shaderSource(s, m.replace('//DEFS\n', d)); gl.compileShader(s); gl.attachShader(p, s); sh.push(s); }
   gl.linkProgram(p); return { p, sh, u: null, dem: -1 };
 }
@@ -414,7 +437,7 @@ async function nap(url = '/', header = {}, co = null) {
   const maxT = gl.getParameter(gl.MAX_RENDERBUFFER_SIZE); if (Math.max(s.w, s.h) > maxT) throw new Loi(`Card đồ họa chỉ vẽ được tới ${maxT} điểm.`);
   // vật liệu
   const VL = J.vat_lieu.length ? J.vat_lieu : [{ mau: [.8, .8, .8], nham: .5 }], vt = new Float32Array(VL.length * 16);
-  VL.forEach((v, i) => vt.set([...(v.mau || [.8, .8, .8]).slice(0, 3), v.nham ?? .5, v.kim_loai || 0, v.phu_bong || 0, v.tham_so?.bong ?? .5, (v.dung_mau_dinh ? 1 : 0) | (v.tham_so?.tu_sang ? 4 : 0) | (v.tham_so?.theo_sang ? 8 : 0) | (v.tham_so?.sang_dinh ? 16 : 0) | (v.tham_so?.mot_mat ? 32 : 0), ...(v.phat_sang || [0, 0, 0]).slice(0, 3), v.tham_so?.tu_sang || 0], i * 16));
+  VL.forEach((v, i) => vt.set([...(v.mau || [.8, .8, .8]).slice(0, 3), v.nham ?? .5, v.kim_loai || 0, v.phu_bong || 0, v.tham_so?.bong ?? .5, (v.dung_mau_dinh ? 1 : 0) | (v.tham_so?.tu_sang ? 4 : 0) | (v.tham_so?.theo_sang ? 8 : 0) | (v.tham_so?.sang_dinh ? 16 : 0) | (v.tham_so?.mot_mat ? 32 : 0) | (v.tham_so?.dien_vien ? 64 : 0), ...(v.phat_sang || [0, 0, 0]).slice(0, 3), v.tham_so?.tu_sang || 0], i * 16));
   if (VL.length > gl.getParameter(gl.MAX_TEXTURE_SIZE)) throw new Loi('Quá nhiều vật liệu.');
   tex2D(U.vl, gl.RGBA32F, 4, VL.length, gl.RGBA, gl.FLOAT, vt);
   const loai = VL.map(loaiCT);
@@ -574,7 +597,7 @@ function chupMT(s, P) {
     const nenXa = d => d.l.bk > 300 && d.l.hi[2] < 0 && d.l.hi[2] - d.l.lo[2] < 1; ds.sort((a, b) => nenXa(b) - nenXa(a)); let xoa = false;
     for (const d of ds) for (const g of d.l.doan) { if (g.loai === 'kinh') continue; if (nenXa(d)) xoa = true; else if (xoa) { gl.clear(gl.DEPTH_BUFFER_BIT); xoa = false; } const c = g.ct, u = c.u; gl.useProgram(c.p);
       if (c.dem !== s.dem) { c.dem = s.dem; gl.uniformMatrix4fv(u.uVP, false, VP); gl.uniform3fv(u.uMat, P); gl.uniform3fv(u.uNang, s.nang); gl.uniform3fv(u.uNangMau, s.nangMau); gl.uniform4fv(u.uBv, [1e7, 0, 0, 1, 1e7, 0, 0, 1, 1e7, 0, 0, 1]); gl.uniform2fv(u.uBz, [1, 1, 1, 1, 1, 1]); gl.uniform3fv(u.uLx, [1, 0, 0]); gl.uniform3fv(u.uLy, [0, 1, 0]);
-        gl.uniform4f(u.uSuong, 0, 0, 0, 0); gl.uniform1f(u.uGiay, 0); gl.uniform1i(u.uSoDen, 0); gl.uniform1i(u.uHT, s.hT); gl.uniform1i(u.uSoXe, 0); gl.uniform1f(u.uCoMT, 0); if (u.uSoBD !== undefined) gl.uniform1i(u.uSoBD, 0); }
+        gl.uniform4f(u.uSuong, 0, 0, 0, 0); gl.uniform4f(u.uTT, 0, 0, 0, 0); gl.uniform1f(u.uGiay, 0); gl.uniform1i(u.uSoDen, 0); gl.uniform1i(u.uHT, s.hT); gl.uniform1i(u.uSoXe, 0); gl.uniform1f(u.uCoMT, 0); if (u.uSoBD !== undefined) gl.uniform1i(u.uSoBD, 0); }
       if (g.anh && s.anh[g.anh]) { gl.activeTexture(gl.TEXTURE0 + U.anh); gl.bindTexture(gl.TEXTURE_2D, s.anh[g.anh]); } datGio(c, d.l.gio); gl.bindVertexArray(d.l.vao); gl.vertexAttribIPointer(4, 1, gl.UNSIGNED_INT, 4, d.o * 4); gl.drawElementsInstanced(gl.TRIANGLES, g.so, gl.UNSIGNED_INT, (d.l.c0 + g.dau) * 4, d.n); }
     const c = s.ctTroi; gl.useProgram(c.p); gl.uniform3fv(c.u.uR, R); gl.uniform3fv(c.u.uT, T); gl.uniform3fv(c.u.uS, F.map(v => -v)); gl.bindVertexArray(s.vaoRong); gl.depthMask(false); gl.drawArrays(gl.TRIANGLES, 0, 3); gl.depthMask(true); });
   gl.bindVertexArray(null); gl.activeTexture(gl.TEXTURE0 + U.mt); gl.bindTexture(gl.TEXTURE_CUBE_MAP, s.tMT); gl.generateMipmap(gl.TEXTURE_CUBE_MAP);
@@ -638,7 +661,7 @@ function ve(i) {
   const den = []; let soDen = 0; for (const d of s.den) { const e = d.manh[i], o = i * 16, M = d.M; if (e < 1e-3 || soDen >= 8) continue; const h = chuan([-M[o + 8], -M[o + 9], -M[o + 10]]), c = Math.cos(d.goc / 2); den.push(M[o + 12], M[o + 13], M[o + 14], c, ...h, c + (1 - c) * Math.max(.02, d.mem), ...d.mau.map(v => v * e / (4 * Math.PI)), 0); soDen++; }
   gl.bindFramebuffer(gl.FRAMEBUFFER, s.fMS); gl.viewport(0, 0, s.w, s.h); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT); const su = s.J.suong;
   const dat = c => { if (c === ctNay && c.dem === s.dem) return; gl.useProgram(c.p); ctNay = c; if (c.dem === s.dem) return; c.dem = s.dem; const u = c.u; gl.uniformMatrix4fv(u.uVP, false, VP); gl.uniform3fv(u.uMat, P); gl.uniform3fv(u.uNang, s.nang); gl.uniform3fv(u.uNangMau, s.nangMau);
-    gl.uniform4fv(u.uBv, Bv); gl.uniform2fv(u.uBz, Bz); gl.uniform3fv(u.uLx, s.lx); gl.uniform3fv(u.uLy, s.ly); gl.uniform4f(u.uSuong, ...(su ? su.mau.slice(0, 3) : [0, 0, 0]), su ? su.toi_da ?? 1 : 0); gl.uniform2f(u.uSuongXa, su?.gan || 0, su?.xa || 1); gl.uniform1f(u.uGiay, ((s.J.khung_dau || 0) + (s.J.gio ? s.J.gio[i] : i)) / (s.J.fps || 24)); gl.uniform1i(u.uSoDen, soDen); if (soDen) gl.uniform4fv(u.uDen, den); gl.uniform1i(u.uHT, s.hTinh); gl.uniform1f(u.uCoMT, coMT); gl.uniform1i(u.uSoXe, xe.length / 12); if (xe.length) gl.uniform4fv(u.uXe, xe); };
+    gl.uniform4fv(u.uBv, Bv); gl.uniform2fv(u.uBz, Bz); gl.uniform3fv(u.uLx, s.lx); gl.uniform3fv(u.uLy, s.ly); gl.uniform4f(u.uSuong, ...(su ? su.mau.slice(0, 3) : [0, 0, 0]), su ? su.toi_da ?? 1 : 0); gl.uniform2f(u.uSuongXa, su?.gan || 0, su?.xa || 1); gl.uniform4f(u.uTT, s.J.thoi_tiet?.uot?.[i] ?? 0, s.J.thoi_tiet?.tuyet?.[i] ?? 0, i / (s.J.fps || 24), 0); gl.uniform1f(u.uGiay, ((s.J.khung_dau || 0) + (s.J.gio ? s.J.gio[i] : i)) / (s.J.fps || 24)); gl.uniform1i(u.uSoDen, soDen); if (soDen) gl.uniform4fv(u.uDen, den); gl.uniform1i(u.uHT, s.hTinh); gl.uniform1f(u.uCoMT, coMT); gl.uniform1i(u.uSoXe, xe.length / 12); if (xe.length) gl.uniform4fv(u.uXe, xe); };
   for (const lop of ['nen', 'khac']) for (const d of chinh) for (const g of d.l.doan) { if (g.loai === 'kinh' || (g.loai === 'nen') !== (lop === 'nen')) continue; dat(g.ct); if (g.anh && s.anh[g.anh]) { gl.activeTexture(gl.TEXTURE0 + U.anh); gl.bindTexture(gl.TEXTURE_2D, s.anh[g.anh]); } dungVao(d.l.vao); datBD(g.ct, d.ts, d.hX); datGio(g.ct, d.l.gio); veDoan(d, g.dau, g.so); }
   // lông: các lớp vỏ, bớt lớp theo cỡ trên màn hình
   for (const f of s.long) { if (!f.d.hien) continue; const r = nhin(...f.d.cau); if (r < 0) continue; const px = f.d.cau[3] / Math.max(r, .5) * pxK, dl = f.l.daiLong * pxK / Math.max(r, .5), n = Math.round(Math.max(NHE ? 4 : 5, Math.min(NHE ? 5 : 32, dl / 2))), c = f.l.ctLong; if (px < 9 || !f.l.soLong) continue;

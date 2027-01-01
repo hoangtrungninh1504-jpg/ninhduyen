@@ -116,13 +116,13 @@ function capChu(v) {
   const o = $('#ve-so'); if (!o || !v) return; const gd = giaiDoan(v), da = v.bat_dau ? Math.max(0, (Date.now() - v.bat_dau) / 1000) : 0, d = [];
   capPhu(v, gd);
   if (v.chuong && ['viet', 'dung', 've', 'ghep'].includes(gd)) {
-    const c = v.chuong; d.push((v.buoc ?? '').replace(/đang chuyển cảnh sang máy vẽ nhanh/i, 'Đang chuẩn bị nhân vật và bối cảnh'), c.ten && c.nay ? `“${c.ten}”` : '', c.tong ? `Đã xong ${c.xong} trên ${c.tong} chương${v.con_lai ? `, còn khoảng ${lau(v.con_lai > 600 ? Math.round(v.con_lai / 300) * 300 : v.con_lai)}` : ''}` : `Đã làm ${lau(da)}`);
+    const c = v.chuong; d.push((v.buoc ?? '').replace(/đang chuyển cảnh sang máy vẽ nhanh/i, 'Đang chuẩn bị nhân vật và bối cảnh'), c.ten && c.nay ? `“${c.ten}”` : '', c.tong ? `Đã xong ${c.xong} trên ${c.tong} chương${v.con_lai ? `, còn khoảng ${lau(v.con_lai > 600 ? Math.round(v.con_lai / 300) * 300 : v.con_lai)}` : `, đã làm ${lau(da)}`}` : `Đã làm ${lau(da)}`);
   } else {
   if (gd === 'cho') { const truoc = Math.max(0, (v.cho_thu ?? 1) - 1) + (TT.viec.some((x) => ['claude', 'render'].includes(x.trang_thai)) ? 1 : 0); d.push(truoc ? `Còn ${truoc} phim phía trước` : 'Sắp tới lượt', 'Tới lượt thì app tự làm, bạn không cần chờ ở đây.'); }
   if (gd === 'viet') { const u = uocViet(); d.push(v.buoc && !/^Đang gọi/.test(v.buoc) ? v.buoc : 'Đang gửi lời kể cho Claude', `Đã làm ${lau(da)}${u && u > da ? `, thường mất ${lau(u > 90 ? Math.round(u / 60) * 60 : u)}` : ''}`); }
   if (gd === 'dung') d.push((v.buoc ?? '').replace(/^Đang chuyển cảnh sang máy vẽ nhanh/, 'Đang chuẩn bị nhân vật và bối cảnh') || 'Đang chuẩn bị nhân vật và bối cảnh', `Đã làm ${lau(da)}`);
   if (gd === 've') { const i = cuTai(v)[0]; d.push(v.con_lai ? `Còn khoảng ${lau(v.con_lai)}` : 'Đang ước thời gian', bang ? `Đang vẽ cú ${i + 1} trên ${bang.cu.length}` : `Đã vẽ ${Math.floor(v.khung / v.tong * 100)}% phim`); }
-  if (gd === 'ghep') d.push(...(v.ghep ? [v.buoc, v.con_lai ? `Còn khoảng ${lau(v.con_lai)}` : ''] : ['Đang ghép giọng, nhạc và tiếng động vào phim', 'Còn vài giây nữa']));
+  if (gd === 'ghep') d.push(...(v.ghep ? [v.buoc, v.con_lai ? `Còn khoảng ${lau(v.con_lai)}` : ''] : [v.buoc || 'Đang ghép giọng, nhạc và tiếng động vào phim', `Đã làm ${lau(da)}`]));
   }
   if (gd === 'duyet') d.push(v.sua_hong ? v.buoc : `${bang ? `${bang.cu.length} cảnh quay ngắn (cú máy). ` : ''}Xem qua từng cú, ưng thì bấm Vẽ cả phim.`);
   if (gd === 'xong') d.push(`${daiPhim(v.dai)}, ${tenNet(v)}. Đã cất vào Thư viện.`, v.giay_lam ? `Làm trong ${lau(v.giay_lam)}.` : '');

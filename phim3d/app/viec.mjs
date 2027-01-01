@@ -24,6 +24,10 @@ import { docCachDat, hoanThien, layLogo, lechKet, lechMoDau, lenhMotKhung, nhoCa
 export const MA = /^[a-z0-9]{6,40}$/;
 const DANG = new Set(['claude', 'render']);
 const FPS = 24;
+/** Giây mỗi khung, đo từ khung thứ năm: trang vẽ gửi dồn mấy khung đầu một lượt nên tính cả chúng thì "còn vài giây" mà thật ra còn cả chục phút. */
+export const nhipVe = (moc) => (moc.length > 6 ? (moc.at(-1)[0] - moc[4][0]) / 1000 / (moc.at(-1)[1] - moc[4][1]) : null);
+/** GB phải còn trống để vẽ rồi ghép: bản sạch và bản có chữ cùng nằm trên ổ một lúc, mỗi điểm ảnh mỗi giây chừng nửa byte. */
+export const choPhim = (rong, cao, dai) => Math.max(.2, Math.ceil((.1 + rong * cao * .5 * dai * 2 / 2 ** 30) * 10) / 10);
 
 const anhDu = (f) => { // PNG bị cắt ngang khi tắt máy thì không có khối IEND ở cuối
   let h;
@@ -65,7 +69,7 @@ const KHOA_SUA = ['yeu_cau', 'rieng', 'model', 'dau_goc', 'ghi_chu', 'am_thanh',
 
 export class HangDoi {
   constructor({ thuMuc = DU_AN, claude = timClaude } = {}) {
-    this.goc = thuMuc; this.timClaude = claude; this.ds = new Map(); this.dang = null; this.help = null; this.tatHan = false; this.dangGhep = new Set(); this.ngan = new Set(); this.anhNay = null; this.banTv = 0; this.moLuc = randomBytes(4).toString('hex');
+    this.goc = thuMuc; this.timClaude = claude; this.ds = new Map(); this.dang = null; this.help = null; this.tatHan = false; this.dangGhep = new Set(); this.tienGhep = new Map(); this.ngan = new Set(); this.anhNay = null; this.banTv = 0; this.moLuc = randomBytes(4).toString('hex');
     mkdirSync(thuMuc, { recursive: true });
     for (const id of readdirSync(thuMuc)) {
       if (!MA.test(id)) continue;
@@ -464,6 +468,7 @@ export class HangDoi {
     const canh = this.d(v.id, 'canh.py'), tong = Math.round(v.dai * FPS), tam = this.d(v.id, 'phim.mp4'), t0 = Date.now();
     Object.assign(v, { trang_thai: 'render', buoc: 'Đang dựng nhân vật và bối cảnh', tong, khung: 0, may: 'NHANH', con_lai: undefined });
     this.luu(v);
+    canTrong(choPhim(rong, cao, v.dai), [this.goc], `vẽ phim ${rong}x${cao}`, 'bấm Làm lại'); // biết thiếu chỗ thì nói ngay, đừng để vẽ nửa giờ rồi mới hỏng
     let tDung = 0; const c = await chuanBiCanh({ canh, dai: v.dai, rong, cao, chayPy: (...ts) => this.chayCho(lan, ...ts), bao: this.baoDung(v, lan) })
       .catch((e) => { if (!e.taiCanh) e.message = `Không chuyển được cảnh: ${e.message}`; throw e; });
     if (lan.huy || this.tatHan) throw new Error('Đã hủy');
@@ -475,21 +480,22 @@ export class HangDoi {
     try {
       const r = await veNhanh({
         thuMucCanh: c.thuMuc, tepRa: tam, rong, cao, tong, tieng: c.tieng, ffmpeg: timFfmpeg(), tinHieu: dung.signal,
-        baoMay: (m) => { v.card = m.phanMem ? 'bộ xử lý (chưa dùng được card đồ họa)' : m.mayVe; },
+        baoMay: (m) => { v.card = m.phanMem ? 'bộ xử lý' : m.mayVe; },
         baoAnh: (than) => { if (lan.t === may) this.anhNay = { id: v.cha ?? v.id, than }; },
         baoKhung: (n) => {
           if (lan.huy) return;
           if (n === 1) { v.giay_dung = Math.round((Date.now() - t0) / 1000); moc.length = 0; } // vẽ lại từ đầu thì đo lại từ đầu
           v.khung = n; moc.push([Date.now(), n]);
-          const g = moc.length > 1 ? (moc.at(-1)[0] - moc[0][0]) / 1000 / (n - 1) : null;
+          const g = nhipVe(moc);
           if (g) { v.giay_khung = +g.toFixed(3); v.con_lai = Math.round(g * (tong - n)); }
           v.buoc = n < tong ? 'Đang vẽ từng khung hình' : 'Đang ghép video';
         },
       });
       if (r.soDo.matHieuUng) v.nhac_ve = `Card đồ họa không vẽ được phần hiệu ứng nên phim này không có khói lửa, chữ nổi. Cập nhật trình điều khiển card rồi bấm Làm lại. Lý do: ${r.soDo.matHieuUng}`;
+      if (r.baoCard) v.nhac_ve = [v.nhac_ve, r.baoCard].filter(Boolean).join(' '); // phải bớt chi tiết hay đổi sang bộ xử lý thì nói rõ
       Object.assign(v, { giay_lam: Math.round((Date.now() - t0) / 1000), phan_mem: r.phanMem,
         // số đo từng chặng, để biết chậm ở đâu khi người dùng gửi viec.json
-        do_ve: { dung_canh_s: +(tDung / 1000).toFixed(1), canh_co_san: c.coSan, ve_s: +r.giayVe.toFixed(1), ms_moi_khung: r.soDo.msMoiKhung, cho_card_ms: r.soDo.choCard, doc_ms: r.soDo.docMs, js_ms: r.soDo.cpuMoiKhung, tam_giac: r.soDo.tamGiacTB, tam_giac_bong: r.soDo.tamGiacBongTB, lenh_ve: r.soDo.lenhVe, nap_ms: r.soDo.nap_ms, che_do_nhe: r.soDo.nhe, msaa: r.soDo.msaa, bo_nho_mb: r.soDo.boNhoMB, ma_hoa: r.maHoa, trinh_duyet: r.trinhDuyet } });
+        do_ve: { dung_canh_s: +(tDung / 1000).toFixed(1), canh_co_san: c.coSan, ve_s: +r.giayVe.toFixed(1), ms_moi_khung: r.soDo.msMoiKhung, cho_card_ms: r.soDo.choCard, doc_ms: r.soDo.docMs, js_ms: r.soDo.cpuMoiKhung, tam_giac: r.soDo.tamGiacTB, tam_giac_bong: r.soDo.tamGiacBongTB, lenh_ve: r.soDo.lenhVe, nap_ms: r.soDo.nap_ms, che_do_nhe: r.soDo.nhe, muc_ve: r.muc || undefined, msaa: r.soDo.msaa, bo_nho_mb: r.soDo.boNhoMB, ma_hoa: r.maHoa, trinh_duyet: r.trinhDuyet } });
     } finally { lan.t = null; this.anhNay = null; }
     v.con_lai = undefined; v.buoc = 'Đang ghép video';
     rmSync(this.d(v.id, 'phim'), { recursive: true, force: true }); rmSync(this.d(v.id, 'khung.txt'), { force: true });
@@ -582,12 +588,13 @@ export class HangDoi {
     const ghiXong = (cong) => { this.ghiSrt(v, cong, cau); v.mo_dau_s = cong || undefined; v.phim_luc = Date.now(); };
     v.nhac_hau = undefined;
     if (!logo && !(v.phu_de && cau.length)) { if (existsSync(sach)) await doiTen(sach, phim); return ghiXong(0); }
-    const goc = existsSync(sach) ? sach : phim;
+    const goc = existsSync(sach) ? sach : phim, tong = v.dai * FPS + lech * FPS, trongHang = v.trang_thai !== 'xong';
+    const coTien = (l, ts, o) => chayFf(l, ['-progress', 'pipe:1', ...ts], { ...o, dong: (d) => { const m = /^frame=\s*(\d+)/.exec(d); if (!m) return; const p = Math.min(99, Math.floor(+m[1] / tong * 100)); if (trongHang) v.buoc = `Đang ghép phụ đề và logo, ${p}%`; else this.tienGhep.set(v.id, p); } });
     try {
-      const r = await hoanThien({ goc, ra: tam, tam: this.d(v.id), rong, cao, dai: v.dai, phuDe: v.phu_de ? cau : [], logo, anhLogo: this.d(v.id, 'logo.png'), ffmpeg: timFfmpeg(), chayFf }); v.nhac_hau = r.nhac ?? undefined; v.thieu_logo = r.boLogo || undefined;
+      const r = await hoanThien({ goc, ra: tam, tam: this.d(v.id), rong, cao, dai: v.dai, phuDe: v.phu_de ? cau : [], logo, anhLogo: this.d(v.id, 'logo.png'), ffmpeg: timFfmpeg(), chayFf: coTien }); v.nhac_hau = r.nhac ?? undefined; v.thieu_logo = r.boLogo || undefined;
       if (goc === phim) await doiTen(phim, sach);
       await doiTen(tam, phim); ghiXong(r.boLogo ? 0 : lech);
-    } catch (e) { rmSync(tam, { force: true }); if (!existsSync(phim) && existsSync(sach)) renameSync(sach, phim); if (goc === phim) ghiXong(0); throw e; }
+    } catch (e) { rmSync(tam, { force: true }); if (!existsSync(phim) && existsSync(sach)) renameSync(sach, phim); if (goc === phim) ghiXong(0); throw e; } finally { this.tienGhep.delete(v.id); }
   }
 
   /** Việc ngắn trên phim đã xong, chạy ngoài hàng đợi; mỗi phim một việc một lúc. */

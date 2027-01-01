@@ -67,5 +67,24 @@ if phan == 'tep':
     if len(N.doc(sua(cu='x', bat_dau=[]))['P']) != len(j['khop']): loi.append('trường cu hỏng làm hỏng cả tệp')
     q = sua(); [q['khop'][i].__setitem__(15, None) for i in range(20, 30)]
     if not np.isfinite(N.doc(q)['P']).all(): loi.append('khớp khuất không được bù')
+    # ngón tay, nét mặt, nửa người, chỗ cắt đổi góc máy, người khuất giữa chừng, khử rung
+    n = len(j['khop']); ok_ = [.5, .6, 0., .05, .05, .9]; tay = [ok_ if i < n//2 else [.9, .95, 1., 1., 1., .9] for i in range(n)]; tay[5] = None
+    mat = dict(nut=['cuoi', 'ham', 'la_lung'], gia_tri=[[.8, .5, 9.] if i < n//2 else None for i in range(n)])
+    d = N.doc(sua(ngon={'T': tay}, net_mat=mat)); K = N.kenh(d, b.X); q = K.duong['ngon_T']
+    if not (q[n//4, 1] > .5 and q[n//4, 2:5].max() < .1 and q[-8, 1:5].min() > .9): loi.append(f'ngón tay trong tệp không tới bàn tay: {q[n//4].round(2)} {q[-8].round(2)}')
+    if set(K.nut) != {'cuoi', 'ham'}: loi.append(f'nét mặt trong tệp không tới nhân vật: {set(K.nut)}')
+    for hong in ({'T': 'x'}, 5, {'T': [[1, 2]]*n}, {'P': [[float('nan')]*6]*n}): N.kenh(N.doc(sua(ngon=hong, net_mat=hong, nua_tren=hong, cu=hong)), b.X)
+    c = p.dien_vien('co_lan', s=95); c.lam(.2, N.kenh(d, c.X)); lanh(c)
+    if {x for x, _ in getattr(c, 'nut_dt', [])} != {'cuoi', 'ham'}: loi.append('nét mặt bắt từ video không đi cùng động tác')
+    q = sua(cu=[dict(tu=0., den=m/24), dict(tu=m/24, den=9.)]); Z = quanh(LEN, math.radians(140.)); q['khop'][m:] = [[[*(Z@np.array(x[:3])), x[3]] for x in f] for f in q['khop'][m:]]; d = N.doc(q); h = d['P'][:, 23]-d['P'][:, 24]; h = np.degrees(np.unwrap(np.arctan2(h[:, 1], h[:, 0])))
+    if np.abs(np.diff(h)).max() > 12 or not any('góc máy' in x for x in d['ghi_chu']): loi.append(f'đổi góc máy làm người xoay giật {np.abs(np.diff(h)).max():.0f} độ')
+    dai_ = sua(khop=j['khop']*3, goc=None); dai_['khop'][n:2*n] = [[None]*33]*n; d = N.doc(dai_)
+    if len(d['P']) != 3*n or not any('giữ dáng' in x for x in d['ghi_chu']): loi.append('người khuất giữa phim làm mất cả phần sau')
+    rg = np.random.default_rng(2); P0 = np.array([[x[:3] for x in f] for f in j['khop']], float); r = N.doc(N.ghi(P0+rg.normal(0, .015, P0.shape)))['P']; rung = lambda x: np.linalg.norm(np.diff(x[5:-5], n=3, axis=0), axis=-1).mean()
+    if rung(r) > .12*rung(P0+rg.normal(0, .015, P0.shape)) or np.linalg.norm(r-P0, axis=-1).mean() > .03: loi.append(f'khử rung kém {rung(r):.4f}, lệch {np.linalg.norm(r-P0, axis=-1).mean():.3f}')
+    K = N.kenh(N.doc(sua(nua_tren=[dict(tu=0, den=99)])), b.X).duong
+    if max(K['chan_T'][:, 2].max(), np.ptp(K['chan_T'][:, :2], axis=0).max()) > .02: loi.append('chỉ thấy nửa người trên mà chân vẫn ngọ nguậy')
+    g = N._ghim(np.stack([np.linspace(0, .5, 60), 0*np.zeros(60), np.zeros(60)], 1), np.ones(60, bool)); v = np.linalg.norm(np.diff(g[:, :2], axis=0), axis=1) > 1e-4
+    if (v & (g[1:, 2] < .005) & (g[:-1, 2] < .005)).any() or not v.any(): loi.append('chân trôi trên mặt đất thay vì nhấc lên bước')
     f = os.path.join(tam, 'hong.dongtac.json'); open(f, 'w').write('{hong'); sai('tệp hỏng', lambda: N.doc(f), 'hỏng'); sai('bốn chân', lambda: p.dien_vien('Ngựa Nâu', s=85).lam(1, t), 'không có hai tay'); p.hoan_tat()
 print(json.dumps(dict(loi=loi), ensure_ascii=False))

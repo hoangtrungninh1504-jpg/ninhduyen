@@ -11,7 +11,10 @@ const trang = await (await fetch(url)).text();
 if (!trang.includes('_giup.js')) await json('/loi', { loi: 'thiếu mã giúp' });
 if (kieu === 'trang_sap') { const c = new AbortController(); fetch(new URL('/giu', url), { headers: { 'x-viec': ma }, signal: c.signal }).catch(() => {}); setTimeout(() => c.abort(), 200); await new Promise(() => {}); }
 if (kieu === 'khong_webgl') { await json('/loi', { loi: 'Trình duyệt không mở được WebGL2', card: true }); await new Promise(() => {}); }
-await json('/may', { may: 'ANGLE (AMD, AMD Radeon 780M Graphics (0x000015BF) Direct3D11 vs_5_0 ps_5_0, D3D11)' });
+await json('/may', { may: process.argv.includes('--use-angle=swiftshader') ? 'ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)' : 'ANGLE (AMD, AMD Radeon 780M Graphics (0x000015BF) Direct3D11 vs_5_0 ps_5_0, D3D11)' });
+const cpu = process.argv.includes('--use-angle=swiftshader');
+if (kieu === 'het_nho' && url.searchParams.get('nhe') !== '1') { await json('/loi', { loi: 'Card đồ họa hết bộ nhớ khi nạp cảnh.' }); await new Promise(() => {}); }
+if (kieu === 'card_hong' && !cpu) { await json('/loi', { loi: 'Card đồ họa ngắt giữa chừng', mat: true }); await new Promise(() => {}); }
 const c = await goi('/canh.json').then((r) => r.json(), () => null);
 if (c && url.searchParams.get('phim') === '1') { const p = await (await goi('/phim.json')).json(); Object.assign(c, { khung: p.khung, rong: p.rong, cao: p.cao }); for (const d of p.doan.slice(1)) await (await goi(`/${d}/canh.bin`)).arrayBuffer(); }
 if (kieu === 'nhip') for (let i = 0; i < 12; i++) { await goi('/nhip', ''); await new Promise((r) => setTimeout(r, 200)); } // lâu chưa có khung nhưng vẫn báo còn sống

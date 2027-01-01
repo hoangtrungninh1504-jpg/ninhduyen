@@ -696,7 +696,8 @@ def bat(video, thu_muc, **tuy):
     for so, (vs, chac) in enumerate(noi_nguoi(vet, tuy['nguoi'], cu), 1):
         i0, K, T, G, H, net, tt = ghep_nguoi(vs, troi, co, tieu, cu, N); T, dau = do_tin(K, T, H, net, co[1]); xau, nua, _ = nhan_xet(T, dau, i0, tuy['tu']); n = len(K); g = lambda k: round((k + i0) / FPS + tuy['tu'], 3)
         kh = [[None if t < .005 or np.isnan(p[0]) else [*np.round(p, 3).tolist(), round(float(t), 2)] for p, t in zip(a, b)] for a, b in zip(K, T)]
-        thong = [dict(tu=g(d['tu']), den=g(d['den']), may=d['may'], ngua=d['ngua'], chac_dung=d['chac_dung']) for d in sorted(tt, key=lambda d: d['tu'])]; ty = lambda ds: round(sum(d['den'] - d['tu'] for d in ds) * FPS / n, 3)
+        cho = {k: (q['hop'][0] + q['hop'][2]) / 2 / co[0] for v in vs for k, q in v.k.items()}; dau_cu = lambda d: [cho[k] for k in range(i0 + d['tu'], i0 + d['den']) if k in cho][:10]      # lúc mới vào cú đứng ở đâu trên hình, 0 mép trái, 1 mép phải: để biết ai là ai
+        thong = [dict(tu=g(d['tu']), den=g(d['den']), may=d['may'], ngua=d['ngua'], chac_dung=d['chac_dung'], ngang_hinh=round(float(np.median(dau_cu(d) or [.5])), 3)) for d in sorted(tt, key=lambda d: d['tu'])]; ty = lambda ds: round(sum(d['den'] - d['tu'] for d in ds) * FPS / n, 3)
         d = dict(loai='ntv_dong_tac', phien_ban=1, ten=f'Người {so}', fps=FPS, he_truc='app', khop=kh, goc=np.round(G, 3).tolist(), lap=False, guong=False, nguon='bắt từ video', bat_dau=g(0), cu=thong, khong_dung=xau, nua_tren=nua)
         if tuy['tay'] and (q := ngon_tay(vs, i0, n)): d['ngon'] = q
         if tuy['mat'] and (q := net_mat(vs, i0, n)): d['net_mat'] = q
