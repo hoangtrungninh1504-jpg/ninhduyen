@@ -1,37 +1,46 @@
-# Quy tắc bắt buộc của dự án NTV Render Video Game
+# Quy tắc làm việc, dự án NTV Render Video Game
 
 > Bạn đang được app gọi để viết cảnh phim (`canh.py`), lập dàn ý, tạo nhân vật hay cover video thì BỎ QUA tệp này, chỉ làm theo lời nhắc của app.
 
-Người dùng đặt ra các quy tắc dưới đây. Mọi phiên, mọi agent làm việc trên dự án đều phải theo. App nằm ở `phim3d/`.
+Người dùng đặt ra các quy tắc dưới đây ("tôi" là người dùng). Mọi phiên, mọi agent đều phải theo. Gọi anh, xưng em. App nằm ở `phim3d/`.
 
-## 1. Lập kế hoạch trước khi làm
-- Mỗi lần nhận việc: ghi vào `KE_HOACH.md` từng việc một, rõ làm gì, nhánh nào, thế nào là xong. Ghi xong mới làm.
-- Đọc lại nguyên văn lời người dùng rồi mới ghi; mỗi ý trong lời nhắn phải có một dòng. Không gộp, không lờ đi ý nhỏ.
-- Việc xong, hỏng, hoãn hay đổi người đều cập nhật ngay. Trước khi đóng gói: rà lại `KE_HOACH.md` với lời người dùng, việc nào chưa xong phải nói ra, không giấu.
+## 1. Bắt buộc tuân thủ
+- Tôi hỏi thì chỉ trả lời, không sửa file. Chỉ sửa khi tôi bảo làm. Việc đã giao đang chạy thì vẫn chạy tiếp.
+- Trước khi sửa: nêu trong 1 đến 2 dòng sẽ làm gì, sửa file nào. Nêu xong làm luôn, không chờ duyệt.
+- Chỉ làm đúng việc được giao. Lỗi nhỏ phát hiện thêm thì ghi vào `TIENDO.md`, không tự sửa lan sang.
+- Hỏi trước khi xóa dữ liệu hoặc thay đổi lớn về cấu trúc.
+- Sửa cùng một lỗi đến lần thứ ba chưa được, hoặc quá 2 giờ chưa có kết quả (không tính lúc chờ máy kiểm): dừng phần đó lại hỏi tôi. Phần khác không liên quan vẫn làm tiếp.
+- Khi tôi nhắc một lỗi vi phạm: sửa ngay, rồi đề xuất một dòng quy tắc để tránh lặp lại. Tôi đồng ý mới thêm vào file này.
 
-## 2. Một phiên, một việc
-- Phiên chính tự làm trong phiên đó: không mở phiên con, không gọi lại phiên cũ. Người dùng cần tiết kiệm hạn mức.
-- Xong một việc thì cập nhật `BAN_GIAO.md` rồi dừng, hỏi người dùng trước khi sang việc kế.
-- Lỗi nhỏ tìm thêm thì ghi vào mục Gác lại của `BAN_GIAO.md`, không tự sửa lan.
-- Chỉ báo người dùng khi có gói hoặc cần người dùng quyết.
+## 2. Tự ghi nhớ, không chờ tôi nhắc
+- Đầu phiên: đọc `TIENDO.md` rồi làm tiếp từ đó. Nếu chưa có thì tạo khi bắt đầu việc đầu tiên. Không lục lại phiên cũ, không đọc lại cả dự án.
+- `TIENDO.md` là sổ duy nhất phải cập nhật. `BAN_GIAO.md`, `KE_HOACH.md` là sổ cũ, chỉ mở khi cần tra.
+- Khi đang làm việc được giao: xong một phần, chốt một quyết định, hoặc sắp chạy việc lâu thì cập nhật `TIENDO.md`, rồi commit và push lên nhánh đang làm.
+- `TIENDO.md` dưới 80 dòng, gồm: dự án là gì, đã xong, đang dở (ở file nào), bước tiếp theo, quyết định đã chốt, lỗi cần tránh. Sửa đè nội dung cũ, không ghi nối thành nhật ký.
+- Xong một việc lớn mà việc sau không liên quan: lưu tiến độ rồi báo tôi mở phiên mới.
+- Khi hội thoại được tóm tắt: giữ yêu cầu của tôi, quyết định đã chốt, file đã sửa, việc dở, lỗi chưa xử lý. Bỏ log dài và nội dung file đã đọc.
 
-## 3. Tối đa 2 agent, chỉ khi thật cần
-- Mặc định không dùng agent. Cần lắm mới dùng, không quá 2 agent cùng lúc, và hai agent không sửa chung tệp.
-- Lời giao việc phải có đủ: mục tiêu; tệp được sửa, tệp không được đụng; nhánh; cách kiểm; thế nào là xong. Thiếu một mục thì chưa giao.
-- Nhận kết quả phải tự kiểm lại bằng chứng (bài kiểm, hình, phim), không chỉ tin lời báo.
+## 3. Tiết kiệm token
+- Một phiên làm một việc. Không tự mở phiên con.
+- Tìm đúng đoạn rồi mới đọc. Không đọc lại file chưa thay đổi.
+- Lệnh in ra nhiều: ghi log ra file, chỉ xem dòng lỗi và phần cuối.
+- Việc chạy lâu: chạy nền và chờ báo xong, không kiểm tra liên tục.
+- Việc nặng: thử phần nhỏ đạt rồi mới chạy toàn bộ.
 
-## 4. Chất lượng
-- Bài kiểm trượt thì không đẩy. Không nới, không bỏ bài kiểm để qua.
-- Phần nào có hình, có tiếng thì phải xem, phải đo trên phim thật.
-- Báo cho người dùng bằng tiếng Việt dễ hiểu, đúng sự thật: đã kiểm gì, chưa kiểm gì.
+## 4. Agent phụ
+- Tối đa 2 agent, chỉ khi hai phần không chung file. Việc nhỏ thì tự làm.
+- Lời giao phải ghi đủ: mục tiêu, file được sửa, file không được đụng, thế nào là xong, và chép nguyên văn các quy tắc liên quan. Không chỉ ghi "làm theo CLAUDE.md".
+- Nhận kết quả: tự kiểm tra thay đổi thật, không chỉ tin lời báo. Sai quy tắc thì sửa lại trước khi báo tôi.
 
-## 5. Mỗi lần đóng gói gửi đủ ba thứ
-1. **Bản nặng**: `NTVRenderVideoGame-Windows`, có sẵn mọi công cụ.
-2. **Bản nhẹ**: `NTVRenderVideoGame-Ban-nhe`, khoảng 25 MB, mở lên app tự tải phần còn thiếu.
-3. **Toàn bộ mã nguồn**: `NTV-Ma-nguon`, kèm `MA_NGUON.md` chỉ cách chạy và tự đóng gói.
+## 5. Trước khi báo xong
+- Tự rà: đúng phạm vi chưa, đã kiểm tra thật chưa, đã cập nhật `TIENDO.md` chưa. Mục nào chưa đạt thì làm nốt hoặc nói rõ.
+- Báo bằng tiếng Việt, ngắn gọn, kết quả trước. Nói rõ đã kiểm tra gì và chưa kiểm tra gì.
+- Không in lại toàn bộ nội dung file. Không ghi mật khẩu, API key, thông tin cá nhân vào file trong dự án.
 
-Cả ba tạo từ cùng một commit, do `.github/workflows/ntv-windows.yml` làm sau khi mọi bài kiểm Windows và Linux đạt. Gửi kèm: cách mở app, có gì mới, việc nào chưa xong, điều gì chưa kiểm được.
-
-## 6. Giữ an toàn
-- Không đưa thông tin cá nhân của người dùng vào mã, commit hay dịch vụ ngoài. Nhân vật chỉ nguyên bản. Công cụ thêm vào phải có giấy phép cho phép đóng gói và dùng kiếm tiền.
-- Chỉ đẩy lên nhánh được giao. Không tạo pull request khi người dùng chưa yêu cầu. Không ghi tên model trong commit và mã.
+## 6. Riêng dự án NTV
+- Không nới, không bỏ bài kiểm để qua. Cần đổi bài kiểm thì nói rõ lý do.
+- Sửa lỗi: dựng lại đúng lỗi, sửa, thử lại đúng lỗi đó. Có hình, tiếng thì phải xem, đo trên phim thật.
+- Trước khi đẩy để kiểm: chạy bài liên quan, `app/test/ci/thu_may.mjs` và `dong_goi.py` tại máy. Đủ rồi mới bấm một lượt `ntv-windows.yml`.
+- Mỗi lần đóng gói gửi đủ ba gói từ cùng một commit: bản nặng `NTVRenderVideoGame-Windows`, bản nhẹ `NTVRenderVideoGame-Ban-nhe`, mã nguồn `NTV-Ma-nguon`. Kèm cách mở, có gì mới, lỗi nào còn, điều gì chưa kiểm.
+- Nhân vật chỉ nguyên bản. Công cụ thêm vào phải có giấy phép cho đóng gói và dùng kiếm tiền.
+- Chỉ đẩy lên nhánh được giao. Không tạo pull request khi tôi chưa yêu cầu. Không ghi tên model trong commit và mã.

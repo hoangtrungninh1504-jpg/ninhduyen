@@ -436,7 +436,7 @@ jobs:
           (cd phim3d && python dong_goi.py --ra "$RUNNER_TEMP/nhe.zip")
           unzip -q "$RUNNER_TEMP/nhe.zip" -d "$RUNNER_TEMP/nhe"
           mkdir "$RUNNER_TEMP/nguon"
-          git archive --format=tar HEAD phim3d CLAUDE.md KE_HOACH.md MA_NGUON.md .github/workflows/ntv-windows.yml .github/workflows/ntv-goi-nhe.yml | tar -x -C "$RUNNER_TEMP/nguon"
+          git archive --format=tar HEAD phim3d CLAUDE.md TIENDO.md KE_HOACH.md MA_NGUON.md .github/workflows/ntv-windows.yml .github/workflows/ntv-goi-nhe.yml | tar -x -C "$RUNNER_TEMP/nguon"
       - uses: actions/upload-artifact@v4
         with:
           name: NTVRenderVideoGame-Ban-nhe

@@ -1,3 +1,5 @@
+> Sổ cũ, chỉ để tra. Tiến độ hiện tại ở `TIENDO.md`.
+
 # Bàn giao cho phiên mới (01/01/2027, 17h50)
 
 Đọc tệp này trước. Chỉ mở KE_HOACH.md khi cần tra; không đọc lại lịch sử phiên cũ, không gọi lại phiên cũ.

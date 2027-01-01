@@ -1,3 +1,5 @@
+> Sổ cũ, chỉ để tra. Tiến độ hiện tại ở `TIENDO.md`.
+
 # Sổ kế hoạch
 
 Cập nhật 01/01/2027. Trạng thái: **Xong** (đã ở nhánh chính, đạt bài kiểm), **Chờ ghép** (phiên làm báo xong, chưa vào nhánh chính), **Đang làm**, **Chưa làm**, **Cần anh** (chỉ người dùng làm được).

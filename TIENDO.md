@@ -1,0 +1,45 @@
+# Tiến độ NTV Render Video Game
+
+## Dự án là gì
+App Windows làm phim hoạt hình 3D từ lời kể: Claude viết cảnh, app dựng hình, tiếng, ghép phim. Mã ở `phim3d/` (`app/` giao diện và hàng đợi, `nguon/` nhân vật, xe, tiếng). Nhánh chính đang làm: `claude/ntv-ghep`.
+Máy người dùng: Windows, Ryzen 7 H 255, Radeon 780M, 31 GB RAM. Bản cũ: phim 12 giây chờ 4 phút 29, Claude chiếm 4 phút 22; phim 300 giây, 14 chương mất 2 giờ 32.
+
+## Đã xong
+- Gói mới nhất người dùng có: e402d9e (lượt 53159320972, đạt Windows và Linux).
+- Việc 1: giọng con vật đúng loài (`nguon/kho_nv.py`, `giong_noi.py`, bài `kiem_giong_con_vat.py`), gộp pháo hoa, trang Làm phim, Kho, Cover.
+- Việc 2, tốc độ: đã gộp vào `claude/ntv-ghep` (8e3389f), đạt trên Linux. Claude giả: phim 15 giây xem được sau 159 đến 199 giây (trước 306 đến 392); phim 120 giây còn khoảng 95 giây (trước 197).
+
+## Đang dở
+- Việc 2 trên Windows: lượt lặp bài mới 53175551010.
+- Việc 3, lỗi xe: agent làm ở nhánh tại máy `viec-3`, chưa đẩy. Người lớn teo khi lên xe, rô bốt chìm đầu, cửa xe quét qua người: đã có bản sửa, đang chạy đủ bộ kiểm.
+
+## Bước tiếp theo
+1. Việc 3 xong: xem ảnh trước và sau. Xét commit 2465c58 (bài kiểm bỏ phần đuôi bật lúc nhào lộn): giữ hay trả lại.
+2. Gộp `viec-3`, thêm bài kiểm mới của nó vào `ntv-windows.yml` ở cả Windows và Ubuntu.
+3. Chạy bài liên quan, `thu_may.mjs`, `dong_goi.py`, rồi bấm một lượt `ntv-windows.yml` đầy đủ.
+4. Đạt thì gửi đủ ba gói, cập nhật tệp này, dừng hỏi người dùng.
+
+## Quyết định đã chốt
+- Phim dài viết cùng lúc: mặc định 3 chương, chọn 1 tới 5, ít RAM tự giảm, hết lượt Claude thì giữ chương đã xong.
+- Việc 2 và 3 chạy song song bằng 2 agent, chia theo `app/` và `nguon/`.
+- App coi là hoàn chỉnh khi: Việc 2, 3 vào gói đạt Windows; người dùng làm 5 phim không hỏng; chờ ngắn hơn trước; lỗi khó chịu đã sửa. (Em đề nghị, chưa được xác nhận.)
+- Đề nghị bộ 10 lời kể mẫu để so các gói: chờ người dùng gửi.
+
+## Chưa kiểm được
+- Claude thật: tốc độ, bản xem trước (cần dòng `# ĐỦ:`), độ liền mạch giữa các chương viết cùng lúc.
+- Giọng con vật mới đo độ cao, chưa nghe bằng tai. Bộ nhớ thật khi viết 3 chương cùng lúc.
+
+## Lỗi nhỏ gác lại
+- Váy chưa kín khi ngồi xổm, nhìn từ trước (`claude/ntv-nguoi` 4bad4b7, chưa gộp).
+- Pháo hoa Phố Tết: cắt sang cận mặt thì bông nở lơ lửng ngang đầu.
+- Con vật tự tạo mà tên không nhắc loài ("Miu") thì giọng chọn theo cỡ người; chọn giọng trong xưởng là được.
+- Một trình duyệt vẽ sập đúng lúc hết khung thì lùi về vẽ một trình duyệt, phim đúng nhưng chậm.
+- Viết 3 chương có thể mở tới 6 trình duyệt ngắn hạn: để ý máy 14 đến 16 GB.
+- Chưa gộp: cầm, tung, trao đồ (`ntv-con-vat`), nằm tựa nhau (`ntv-dong-tac`), `ntv-cam-xuc`, `ntv-cover-*`, 12 chuyện thử (`ntv-thu-24`).
+
+## Lỗi cần tránh
+- Không mở nhiều phiên cùng sửa một tệp; xong phần nào gộp ngay phần đó.
+- Không đẩy khi chưa chạy `thu_may.mjs kho`: lượt đầu Việc 1 trượt vì vậy.
+- Bài kiểm trên Windows: tách dòng bằng `/\r?\n/`; không xóa thư mục đang đứng trong đó.
+- Bài kiểm sinh `nhac_hat_*.wav` trong `phim3d/`: không `git add` nhầm.
+- Sửa chỗ đợi cửa xe từng sinh lỗi người bay xuyên xe: chạy lại đủ bài xe.
