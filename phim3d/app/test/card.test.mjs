@@ -56,7 +56,7 @@ test('card thiếu bộ nhớ: vẽ nhẹ dần tới khi được, báo lời t
 
 test('card hỏng hẳn: chuyển sang bộ xử lý thay vì bỏ phim; chọn bộ xử lý thì vẽ thẳng, không báo lỗi', can, async () => {
   rmSync(tep, { force: true }); const r = await gia('card_hong', () => ve()); assert.equal(r.phanMem, true); assert.match(r.baoCard, /Card đồ họa bị lỗi.*bộ xử lý/); assert.ok(nhatKy().at(-1).ts.includes('--use-angle=swiftshader'));
-  dat({ chon: { ma: 'cpu', ten: 'bộ xử lý', kieu: 'cpu' } }); const n = nhatKy().length, c = await gia('card_hong', () => ve()); assert.deepEqual([c.phanMem, c.baoCard, nhatKy().length - n], [true, '', 1]); rmSync(tep);
+  dat({ chon: { ma: 'cpu', ten: 'bộ xử lý', kieu: 'cpu' } }); const n = nhatKy().length, c = await gia('card_hong', () => ve()); assert.deepEqual([c.phanMem, c.baoCard], [true, '']); const mo = nhatKy().slice(n); assert.equal(mo.length, c.soDo.so_trinh_duyet ?? 1, 'không lần nào hỏng phải mở lại'); assert.ok(mo.every((x) => x.ts.includes('--use-angle=swiftshader'))); rmSync(tep);
 });
 
 test('card đã chọn nay không còn: vẽ bằng card khác và nói rõ', can, async () => {

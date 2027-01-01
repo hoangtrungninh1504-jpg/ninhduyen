@@ -18,7 +18,7 @@ if (viec === 'nhanh') {
     writeFileSync(path.join(ra, 'phim.json'), JSON.stringify({ khung: 2 * n, doan: ['', 'doan_1'], hinh: [0, 1].flatMap((d) => Array.from({ length: n }, (_, f) => (d === 0 ? f >= n - 4 : f < 4) ? [d, f, { k: 'pha', v: [1], mau: [[0, 0, 0]] }] : [d, f])) }));
     writeFileSync(path.join(ra, 'them.json'), JSON.stringify({ tieng: [], nhac: [], dai_bin: 16, doan: [['', 16], ['doan_1', 16]] })); process.exit(0);
   }
-  writeFileSync(path.join(ra, 'them.json'), JSON.stringify({ tieng: [], nhac: ['thử nhắc'], gio_that: ['Bắt tay (A, B): giây 1.0 đến 2.0'], ...(/# CÓ CÚ/.test(readFileSync(canh, 'utf8')) ? { phan_canh: { cu: [{ tu: 0, den: 1, ai: [] }], loi: [] } } : {}) })); process.exit(0);
+  writeFileSync(path.join(ra, 'them.json'), JSON.stringify({ tieng: [], nhan_vat: [[...ma.replace(/^\s*#.*$/gm, '').matchAll(/'([^']+)'/g)].map((m) => [m[1]])], nhac: ['thử nhắc'], gio_that: ['Bắt tay (A, B): giây 1.0 đến 2.0'], ...(/# CÓ CÚ/.test(readFileSync(canh, 'utf8')) ? { phan_canh: { cu: [{ tu: 0, den: 1, ai: [] }], loi: [] } } : {}) })); process.exit(0);
 }
 bao({ buoc: 'render', tong: giay * 24 });
 mkdirSync(path.join(d, 'phim'), { recursive: true });

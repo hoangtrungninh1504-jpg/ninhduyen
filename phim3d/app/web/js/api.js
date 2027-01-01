@@ -33,6 +33,7 @@ class Api {
 
   /* Phim */
   taoPhim(d) { return this.goi('/api/viec', d); }
+  giuBanDau(id) { return this.goi(`/api/viec/${id}/giu-ban-dau`, {}); }   // dừng chỉnh, lấy bản xem trước làm phim
   huy(id) { return this.goi(`/api/viec/${id}/huy`, {}); }
   lamLai(id) { return this.goi(`/api/viec/${id}/lam-lai`, {}); }
   veLai(id) { return this.goi(`/api/viec/${id}/ve-lai`, {}); }
@@ -98,6 +99,7 @@ class Api {
   uTai(v, gi = 'tai') { return `/api/viec/${v.id}/${gi}`; }        // tai | tai-bia | srt
   uCu(v, i, luc = 0) { return `/api/viec/${v.id}/cu/${String(i + 1).padStart(2, '0')}?l=${luc}`; }
   uXemNay(v) { return `/api/viec/${v.id}/xem-nay?l=${v.xem_nay?.luc ?? 0}`; }   // ảnh Claude đang soi
+  uBanDau(v) { return `/api/viec/${v.id}/ban-dau?l=${v.ban_dau?.luc ?? 0}`; }   // phim của bản xem trước
   uKhungNay(v) { return `/api/viec/${v.id}/khung-nay?k=${v.khung ?? 0}`; }
   uAm(x) { return x.tieng ?? `/am/${x.ma}.wav?l=${x.luc ?? 0}`; }
   uAnhThu(k) { return `/anh-thu/${k}.png`; }

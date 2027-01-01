@@ -5,7 +5,7 @@ import { spawn } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
 import { createReadStream, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { rm } from 'node:fs/promises';
-import { homedir, tmpdir, totalmem } from 'node:os';
+import { availableParallelism, cpus, freemem, homedir, tmpdir, totalmem } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { chay, doiTen, heThong, hoi } from './tien_trinh.mjs';
@@ -276,38 +276,42 @@ export function tepTrong(goc, duong) {
   try { const g = realpathSync(goc), f = realpathSync(path.join(g, r)); return f.startsWith(g + path.sep) && statSync(f).isFile() ? f : null; } catch { return null; }
 }
 
-async function veMotLuot({ cach, bot = '', canhJson, phimJson, thuMucCanh, tepRa, rong, cao, tong, tieng, ffmpeg, baoKhung, baoMay, tinHieu, trinhDuyet, maHoa, hanMoMs, hanKhungMs, anh, dau, den, it, ds, baoAnh, raTrong }) {
+/** Một lượt vẽ: trang vẽ gửi khung, app rót đúng thứ tự vào một ffmpeg. so > 1: chừng ấy trình duyệt vẽ xen kẽ khung (1, 5, 9... rồi 2, 6, 10...),
+ *  nên phim ra giống từng byte so với một trình duyệt. Một trình duyệt sập thì chỉ nó mở lại và vẽ nốt những khung của nó. */
+async function veMotLuot({ cach, bot = '', canhJson, phimJson, thuMucCanh, tepRa, rong, cao, tong, tieng, ffmpeg, baoKhung, baoMay, tinHieu, trinhDuyet, maHoa, hanMoMs, hanKhungMs, anh, dau, den, it, ds, baoAnh, raTrong, so = 1 }) {
   const co = rong * cao * 4, cho = new Map(), tam = ds ? tepRa : tepRa.replace(/(\.\w+)$/, '_tam$1');
-  let tiep = 0, dangGhi = false, soDo = {}, ff = null, lat = null, henKhung = null, p = null, xongHinh, lucDau = 0, lucAnh = 0, dangNen = false;
-  const duHinh = new Promise((r) => { xongHinh = r; });
-  const dongHo = () => { clearTimeout(henKhung); henKhung = setTimeout(() => p?.baoHong(new LoiVeNhanh(`Trang vẽ đứng ở khung ${tiep}/${tong} quá ${Math.round(hanKhungMs / 1000)} giây.`, { doiMay: tiep === 0, thuLai: tiep > 0 })), hanKhungMs); };
+  let tiep = 0, dangGhi = false, soDo = {}, ff = null, lat = null, henKhung = null, xongHinh, hongHet, het = false, lucDau = 0, lucAnh = 0, dangNen = false;
+  const duHinh = new Promise((r, h) => { xongHinh = r; hongHet = h; }), ps = Array(so).fill(null); duHinh.catch(() => {});
+  const dongHo = () => { clearTimeout(henKhung); henKhung = setTimeout(() => ps[tiep % so]?.baoHong(new LoiVeNhanh(`Trang vẽ đứng ở khung ${tiep}/${tong} quá ${Math.round(hanKhungMs / 1000)} giây.`, { doiMay: tiep === 0, thuLai: tiep > 0 })), hanKhungMs); };
   const loiFf = (r) => laHetDia(r.duoi) ? new LoiVeNhanh('Ổ đĩa đã đầy nên không ghi được phim. Dọn bớt chỗ trống rồi bấm Làm lại.', { hetDia: true }) : new LoiVeNhanh(`Ghép video dừng giữa chừng: ${r.duoi.trim().slice(-300) || `mã ${r.ma}`}`, { maHoa: true });
   // Khung chưa tới lượt thì chưa đọc: dữ liệu nằm lại ở trình duyệt, nên bộ nhớ không phình khi ffmpeg chậm.
   const rot = async () => {
-    if (dangGhi) return; dangGhi = true;
+    if (dangGhi) return; dangGhi = true; let chu = ps[tiep % so];
     try {
       while (cho.has(tiep)) {
+        chu = ps[tiep % so]; // trình duyệt đã gửi khung này: nó sập thì chỉ nó phải mở lại
         const { req, gui, l } = cho.get(tiep); cho.delete(tiep);
         if (!ff) {
           lat = l; lucDau = Date.now();
           ff = moFfmpeg(ffmpeg, anh ? ['-y', '-loglevel', 'error', '-f', 'rawvideo', '-pix_fmt', 'rgba', '-s', `${rong}x${cao}`, '-i', 'pipe:0', ...(l ? ['-vf', 'vflip'] : []), ...(ds ? ['-frames:v', String(tong), '-start_number', '1'] : ['-frames:v', '1', '-update', '1']), '-pix_fmt', 'rgb24', ds ? path.basename(tam) : path.resolve(tam)] : thamSoFfmpeg({ rong, cao, tong, tieng, lat: l, maHoa, tepRa: tam, it }), ds ? path.dirname(tam) : undefined); // chạy trong thư mục ra để dấu % của đường dẫn không lẫn với mẫu số thứ tự
-          ff.xong.then((r) => { if (tiep < tong || r.ma !== 0) p?.baoHong(loiFf(r)); });
+          ff.xong.then((r) => { if (tiep < tong || r.ma !== 0) hongHet(loiFf(r)); });
         }
         if (l !== lat) throw new LoiVeNhanh('Trang vẽ đổi chiều hình giữa phim.');
         // Cứ 1,5 giây giữ lại một khung cho màn Đang vẽ; ảnh trước chưa nén xong thì bỏ lượt này.
         const giu = baoAnh && !dangNen && Date.now() >= lucAnh ? [] : null; let n = 0;
-        for await (const b of req) { n += b.length; giu?.push(b); if (!(await ff.ghi(b))) throw loiFf(await ff.xong); }
-        if (n !== co) throw new LoiVeNhanh(`Khung ${tiep} bị cắt ngang.`);
+        const ca = so > 1 ? [] : null; // nhiều trình duyệt: nhận trọn khung rồi mới ghi, để cái này sập giữa khung thì phim không hỏng
+        for await (const b of req) { n += b.length; giu?.push(b); if (ca) ca.push(b); else if (!(await ff.ghi(b))) throw loiFf(await ff.xong); }
+        if (n !== co) throw new LoiVeNhanh(`Khung ${tiep} bị cắt ngang.`, { thuLai: so > 1 });
+        for (const b of ca ?? []) if (!(await ff.ghi(b))) return void hongHet(loiFf(await ff.xong));
         tiep++; gui(204); dongHo(); baoKhung?.(tiep, tong);
         if (giu) { dangNen = true; lucAnh = Date.now() + 1500; pngNho(giu, rong, cao, l).then(baoAnh).catch(() => {}).finally(() => { dangNen = false; }); }
       }
       if (tiep === tong) { clearTimeout(henKhung); ff.het(); xongHinh(); }
-    } catch (e) { p?.baoHong(e instanceof LoiVeNhanh ? e : new LoiVeNhanh(`Mất khung ${tiep}: ${e.message}`, { thuLai: true })); } finally { dangGhi = false; }
+    } catch (e) { chu?.baoHong(e instanceof LoiVeNhanh ? e : new LoiVeNhanh(`Mất khung ${tiep}: ${e.message}`, { thuLai: true })); } finally { dangGhi = false; }
   };
-  try {
-    dongHo();
-    p = await moPhien({
-      trinhDuyet, cach, tinHieu, hanMoMs, themUrl: bot + (phimJson ? '&phim=1' : '') + (ds ? `&ds=${ds.join(',')}` : anh ? `&tu=${dau}&den=${dau + 1}` : den ? `&tu=${dau}&den=${den}` : '') + (it ? '&it=1' : '') + (raTrong ? '&trong=1' : '') + themVe(), trang: () => readFileSync(path.join(WEB3D, 've.html'), 'utf8'),
+  /** Mở trình duyệt thứ k, chỉ cho nó vẽ những khung còn thiếu của nó. */
+  const mo = (k) => { const cua = so > 1 ? Array.from({ length: tong }, (_, i) => i).filter((i) => i >= tiep && i % so === k).map((i) => (ds ? ds[i] : dau + i)) : ds; return moPhien({
+      trinhDuyet, cach, tinHieu, hanMoMs, themUrl: bot + (phimJson ? '&phim=1' : '') + (cua ? `&ds=${cua.join(',')}` : anh ? `&tu=${dau}&den=${dau + 1}` : den ? `&tu=${dau}&den=${den}` : '') + (it ? '&it=1' : '') + (raTrong ? '&trong=1' : '') + themVe(), trang: () => readFileSync(path.join(WEB3D, 've.html'), 'utf8'),
       tep: (d) => {
         if (d === '/phim.json' && phimJson) return { than: phimJson, kieu: 'application/json' };
         if (d === '/canh.json') return { than: canhJson, kieu: 'application/json' };
@@ -318,33 +322,44 @@ async function veMotLuot({ cach, bot = '', canhJson, phimJson, thuMucCanh, tepRa
         const m = /^\/khung\/(\d{1,6})$/.exec(duong);
         if (m) {
           const i = ds ? ds.indexOf(+m[1]) : +m[1] - dau, dai = Number(req.headers['content-length']);
-          if (i < 0 || i >= tong || i < tiep || cho.has(i) || dai !== co) { req.resume(); gui(409); throw new LoiVeNhanh(dai !== co ? `Khung ${i} dài ${dai} byte, cần ${co} (${rong}x${cao}).` : `Khung ${i} không đúng thứ tự.`); }
+          if (i < 0 || i >= tong || i < tiep || i % so !== k || cho.has(i) || dai !== co) { req.resume(); gui(409); throw new LoiVeNhanh(dai !== co ? `Khung ${i} dài ${dai} byte, cần ${co} (${rong}x${cao}).` : `Khung ${i} không đúng thứ tự.`); }
           cho.set(i, { req, gui, l: req.headers['x-lat'] === '1' }); await rot(); return;
         }
         if (duong === '/nhip') { req.resume(); gui(204); if (tiep < tong) dongHo(); return; } // trang còn sống nhưng đang vẽ hình phụ, chưa có khung để gửi
         if (duong === '/trong' && raTrong) { // ảnh nhân vật đã tách nền, tới trước khung cuối
-          const k = []; let n = 0; for await (const b of req) if ((n += b.length) < 8e6) k.push(b);
-          const b = Buffer.concat(k); if (n < 8e6 && b.toString('latin1', 1, 4) === 'PNG') writeFileSync(raTrong, b); gui(204); return;
+          const kh = []; let n = 0; for await (const b of req) if ((n += b.length) < 8e6) kh.push(b);
+          const b = Buffer.concat(kh); if (n < 8e6 && b.toString('latin1', 1, 4) === 'PNG') writeFileSync(raTrong, b); gui(204); return;
         }
-        if (duong === '/xong') { let s = ''; for await (const c of req) if (s.length < 20000) s += c; try { soDo = JSON.parse(s); } catch { /* không bắt buộc */ } gui(204); if (tiep < tong && !cho.size && !dangGhi) throw new LoiVeNhanh(`Trang vẽ dừng sớm ở khung ${tiep}/${tong}.`); return; }
+        if (duong === '/xong') { let s = ''; for await (const c of req) if (s.length < 20000) s += c; try { soDo = JSON.parse(s); } catch { /* không bắt buộc */ } gui(204); if (so === 1 && tiep < tong && !cho.size && !dangGhi) throw new LoiVeNhanh(`Trang vẽ dừng sớm ở khung ${tiep}/${tong}.`); return; }
         return false;
       },
-    });
-    p.coMay.then((m) => baoMay?.({ mayVe: tenCard(m), phanMem: laPhanMem(m) }));
-    await Promise.race([duHinh, p.hong]);
-    for (let k = 0; k < 20 && soDo && !Object.keys(soDo).length; k++) await new Promise((r) => setTimeout(r, 10)); // số đo của trang tới ngay sau khung cuối
-    const giayVe = (Date.now() - lucDau) / 1000, may = p.may, dong = p.dongLai(); // đóng trình duyệt trong lúc ffmpeg ghi nốt
+    }); };
+  const chayMot = async (k) => {
+    for (let lai = 0; ; lai++) {
+      const p = ps[k] = await mo(k); if (het) return void await p.dongLai(); // phần khác hỏng trong lúc đang mở: khối catch đã đóng xong danh sách cũ, cái mới này phải tự đóng
+      if (k === 0) p.coMay.then((m) => baoMay?.({ mayVe: tenCard(m), phanMem: laPhanMem(m) }));
+      try { return await Promise.race([duHinh, p.hong]); } catch (e) {
+        if (so === 1 || lai || !e.thuLai || e.huy || het || tinHieu?.aborted) throw e;
+        for (const [i, x] of cho) if (i % so === k) { x.req.resume(); cho.delete(i); }
+        await p.dongLai(); if (het) return; dongHo();
+      }
+    }
+  };
+  try {
+    dongHo(); await Promise.all(ps.map((_, k) => chayMot(k))); const p = ps[0];
+    for (let k = 0; k < 20 && !Object.keys(soDo).length; k++) await new Promise((r) => setTimeout(r, 10)); // số đo của trang tới ngay sau khung cuối
+    const giayVe = (Date.now() - lucDau) / 1000, may = p.may, dong = Promise.all(ps.map((x) => x.dongLai())); // đóng trình duyệt trong lúc ffmpeg ghi nốt
     const r = await ff.xong; await dong;
     if (tinHieu?.aborted) throw new LoiVeNhanh('Đã hủy', { huy: true });
     if (r.ma !== 0 || !ds && (!existsSync(tam) || !statSync(tam).size)) throw loiFf(r);
     if (!ds && !anh) await chacDan(tam);
     if (!ds) await doiTen(tam, tepRa);
-    return { mayVe: tenCard(may), chuoi: may, phanMem: laPhanMem(may), trinhDuyet: tenTrinhDuyet(trinhDuyet), maHoa: anh ? null : maHoa[1], giayVe, soDo };
+    return { mayVe: tenCard(may), chuoi: may, phanMem: laPhanMem(may), trinhDuyet: tenTrinhDuyet(trinhDuyet), maHoa: anh ? null : maHoa[1], giayVe, soDo: so > 1 ? { ...soDo, msMoiKhung: +(giayVe * 1000 / tong).toFixed(1), so_trinh_duyet: so } : soDo };
   } catch (e) {
-    if (e instanceof LoiVeNhanh) e.card = !!p?.may && !laPhanMem(p.may); // trang đã mở được bằng card thật
-    ff?.giet(); await Promise.all([p?.dongLai(), ff?.xong]); if (!ds) rmSync(tam, { force: true });
+    const p = ps.find((x) => x?.may); het = true; if (e instanceof LoiVeNhanh) e.card = !!p && !laPhanMem(p.may); // trang đã mở được bằng card thật
+    ff?.giet(); await Promise.all([...ps.map((x) => x?.dongLai()), ff?.xong]); if (!ds) rmSync(tam, { force: true });
     throw e;
-  } finally { clearTimeout(henKhung); }
+  } finally { het = true; clearTimeout(henKhung); }
 }
 
 /** Các mức vẽ nhẹ dần khi card thiếu bộ nhớ hoặc hỏng: đủ; bớt khử răng cưa và phản chiếu; chế độ nhẹ. */
@@ -368,6 +383,14 @@ export function nhacNho(rong, cao, ten, gb = ramGB()) {
   return gb < can + 3.5 ? { nang: true, chu: `Máy có ${s(gb)} GB bộ nhớ, bản ${ten} cần máy từ ${Math.ceil(can + 3.5)} GB nên có thể hỏng giữa chừng. Nên chọn độ nét thấp hơn.` } : { nang: false, chu: `Máy có ${s(gb)} GB bộ nhớ nên app vẽ bản ${ten} thành từng khúc ngắn cho đỡ nặng. Đóng bớt app khác trong lúc vẽ.` };
 }
 
+/* ── Vẽ bằng bộ xử lý ── */
+/** Trình duyệt vẽ bằng bộ xử lý chỉ dùng chừng một nhân, nên máy nhiều nhân thì mở vài cái cùng vẽ. Mỗi cái cần moi GB của phần bộ nhớ đang trống, chừa 1,5 GB. Đo thật ở 640x360: bốn cái dùng 2,9 GB. */
+export const nhoTrang = (rong, cao) => .7 + rong * cao * 1.9e-7;
+export const soTrinhDuyetCpu = ({ nhan = availableParallelism?.() ?? cpus().length, trong = freemem() / 2 ** 30, moi = 1 } = {}) => Math.max(1, Math.min(6, nhan, Math.floor((trong - 1.5) / moi)));
+let cpuLanTruoc = null; // lượt vẽ trước của chính app này thấy vẽ bằng gì
+/** Máy này vẽ bằng bộ xử lý? Chỉ đọc điều đã biết (người dùng chọn, lượt vẽ trước, lần app kiểm máy), không mở trình duyệt để thử. Chưa biết thì coi như có card. */
+async function laCpu(cach) { if (cach?.cpu) return true; if (cpuLanTruoc !== null) return cpuLanTruoc; try { return JSON.parse(readFileSync(path.join((await import('./moi_truong.mjs')).MOI_TRUONG, 'may_nhanh.json'), 'utf8')).phan_mem === true; } catch { return false; } }
+
 /** Vẽ phim thành từng khúc rồi nối lại không mã hóa lần nữa. Hỏng giữa chừng thì chỉ vẽ lại khúc đang dở, miễn vẫn cùng trình duyệt, mức chi tiết và bộ mã hóa. */
 function taoKhuc({ tong, moiKhuc, tepRa, tieng, ffmpeg, tinHieu }) {
   const n = Math.round(tong / moiKhuc), moc = Array.from({ length: n + 1 }, (_, i) => Math.round(tong * i / n)), tam = tepRa.replace(/(\.\w+)$/, '_khuc'), xong = new Map(); let khoa = null;
@@ -386,7 +409,7 @@ function taoKhuc({ tong, moiKhuc, tepRa, tieng, ffmpeg, tinHieu }) {
   } };
 }
 
-export async function veNhanh({ thuMucCanh, tepRa, rong, cao, tong, tieng = [], ffmpeg = 'ffmpeg', baoKhung, baoMay, tinHieu, anhTai, baoAnh, raTrong, trinhDuyet, hanMoMs = CHO_MO, hanKhungMs = 180000, tietKiem = mucNhoMay(rong, cao) }) {
+export async function veNhanh({ thuMucCanh, tepRa, rong, cao, tong, tieng = [], ffmpeg = 'ffmpeg', baoKhung, baoMay, tinHieu, anhTai, baoAnh, raTrong, trinhDuyet, hanMoMs = CHO_MO, hanKhungMs = 180000, tietKiem = mucNhoMay(rong, cao), soMay }) {
   const C = await import('./card.mjs'), cach = await C.cachVe(), ds = trinhDuyet ? [trinhDuyet] : C.xepTrinhDuyet(dsTrinhDuyet(), cach).slice(0, 2);
   if (!ds.length) throw new LoiVeNhanh('Không thấy Microsoft Edge, Chrome hay trình duyệt cùng loại trên máy.');
   if (rong % 2 || cao % 2) throw new LoiVeNhanh('Cỡ hình phải là số chẵn.');
@@ -398,11 +421,14 @@ export async function veNhanh({ thuMucCanh, tepRa, rong, cao, tong, tieng = [], 
   if (dsAnh) tong = dsAnh.length; else if (anh) tong = 1; else if (soKhung !== tong) throw new LoiVeNhanh(`Cảnh có ${soKhung} khung, phim cần ${tong}.`);
   const canhJson = JSON.stringify({ ...c, rong, cao }), chung = { canhJson, phimJson: phim && JSON.stringify({ ...phim, rong, cao }), thuMucCanh, tepRa, rong, cao, tong, tieng, ffmpeg, baoKhung, baoMay, tinHieu, hanMoMs, hanKhungMs, anh, baoAnh, raTrong, ds: dsAnh, dau: anh && !dsAnh ? Math.max(0, Math.min(soKhung - 1, anhTai)) : 0 };
   const it = !anh && !!tietKiem, khuc = it && tong > tietKiem.khuc * 1.5 ? taoKhuc({ tong, moiKhuc: tietKiem.khuc, tepRa, tieng, ffmpeg, tinHieu }) : null;
+  // Card thật thì một trình duyệt đã dùng hết card.
+  const soCho = (cpu) => (it || raTrong || anh && !dsAnh ? 1 : Math.min(soMay ?? (cpu ? soTrinhDuyetCpu({ moi: nhoTrang(rong, cao) }) : 1), Math.ceil(tong / (anh ? 3 : 12)))); let so = soCho(!trinhDuyet && await laCpu(cach));
   let maHoa = anh ? null : await chonMaHoa({ ffmpeg, rong, cao, tinHieu }), loi, daLai = -1, coCard = false, hetNho = false; const dau = cach?.cpu ? 0 : C.mucNho(rong * cao); let muc = dau;
   const luot = async (td, cachNay, m) => {
     for (;;) try {
-      const ts = { ...chung, trinhDuyet: td, cach: cachNay, bot: MUC_VE[m], maHoa, it }; return await (khuc ? khuc.ve(ts, [td, m, JSON.stringify(cachNay), maHoa.join()].join('|')) : veMotLuot(ts)); } catch (e) {
+      const ts = { ...chung, trinhDuyet: td, cach: cachNay, bot: MUC_VE[m], maHoa, it, so }; return await (khuc ? khuc.ve(ts, [td, m, JSON.stringify(cachNay), maHoa.join()].join('|')) : veMotLuot(ts)); } catch (e) {
       if (e.huy || tinHieu?.aborted) throw new LoiVeNhanh('Đã hủy', { huy: true });
+      if (so > 1 && !e.hetDia && !e.maHoa) { so = 1; continue; } // mở nhiều cái mà hỏng hai lần, có thể vì thiếu bộ nhớ: vẽ lại bằng một cái
       if (!e.maHoa || !maHoa || maHoa[1] === 'libx264') throw e;
       maHoa = X264(Math.min(rong, cao)); daThu.set(`${ffmpeg}|${rong}x${cao}`, maHoa); // card mã hóa hỏng giữa phim: vẽ lại, mã hóa bằng CPU
     }
@@ -410,7 +436,7 @@ export async function veNhanh({ thuMucCanh, tepRa, rong, cao, tong, tieng = [], 
   const xong = (r, them = {}) => { const lech = cach?.khop && !cach.khop(r.chuoi) ? cach.chon.ten : null; return { ...r, muc, baoCard: C.cauBao({ muc: r.phanMem ? 0 : muc, hetNho, tuCu: dau > 0 && muc === dau, lech, mat: cach?.mat ? cach.chon.ten : null, may: r.phanMem ? 'bộ xử lý' : r.mayVe, ...them }) }; };
   try {
   for (let i = 0; i < ds.length;) {
-    try { const r = await luot(ds[i], cach, muc); if (hetNho && !r.phanMem) await C.nhoMuc(rong * cao, muc, r.mayVe); return xong(r); } catch (e) {
+    try { const r = await luot(ds[i], cach, muc); if (!trinhDuyet) cpuLanTruoc = r.phanMem; if (hetNho && !r.phanMem) await C.nhoMuc(rong * cao, muc, r.mayVe); return xong(r); } catch (e) {
       loi = e; if (e.huy) throw e; coCard ||= e.card === true;
       // Thiếu bộ nhớ thì vẽ nguyên mức cũ cũng hỏng lại: bớt chi tiết ngay.
       if (e.card && laHetNho(e.message) && muc < 2) { hetNho = true; muc++; continue; }
@@ -421,7 +447,7 @@ export async function veNhanh({ thuMucCanh, tepRa, rong, cao, tong, tieng = [], 
     }
   }
   // Card mở được trang mà vẽ không nổi: bộ xử lý qua chính trình duyệt đó vẫn nhanh hơn Blender nhiều.
-  if (coCard && !cach?.cpu) try { muc = 0; return xong(await luot(ds[0], C.raThamSo('cpu'), 0), { lui: 'cpu' }); } catch (e) { if (e.huy) throw e; }
+  if (coCard && !cach?.cpu) try { muc = 0; so = soCho(true); return xong(await luot(ds[0], C.raThamSo('cpu'), 0), { lui: 'cpu' }); } catch (e) { if (e.huy) throw e; }
   throw loi;
   } finally { khuc?.bo(); }
 }

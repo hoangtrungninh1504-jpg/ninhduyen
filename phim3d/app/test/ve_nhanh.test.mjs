@@ -26,7 +26,7 @@ const cho = async (f, noi) => { for (let i = 0; i < 400; i++) { if (await f()) r
 const nhatKy = () => readFileSync(LOG, 'utf8').trim().split('\n').map((l) => JSON.parse(l)), song = (pid) => { try { process.kill(pid, 0); return true; } catch { return false; } };
 /** Lần mở cuối: tiến trình đã tắt và hồ sơ tạm đã xóa. */
 const sach = async () => { const x = nhatKy().at(-1), hs = x.ts.find((a) => a.startsWith('--user-data-dir=')).slice(16); assert.ok(x.coHoSo); await cho(() => !song(x.pid), 'trình duyệt tắt'); assert.ok(!existsSync(hs), 'xóa hồ sơ tạm'); assert.ok(!existsSync(path.join(GOC, 'ra_tam.mp4'))); };
-after(() => { try { rmSync(GOC, { recursive: true, force: true, maxRetries: 20, retryDelay: 250 }); } catch { /* Windows còn giữ tệp tạm */ } });
+after(() => { setTimeout(() => process.exit(1), 30000).unref(); /* sót máy chủ vẽ thì thoát, không treo lượt kiểm */ try { rmSync(GOC, { recursive: true, force: true, maxRetries: 20, retryDelay: 250 }); } catch { /* Windows còn giữ tệp tạm */ } });
 
 test('đủ khung, đúng thứ tự, đúng chiều, có tiếng; trình duyệt tắt và hồ sơ được xóa', can, async () => {
   const wav = path.join(GOC, 'a.wav'); assert.equal((await hoi('ffmpeg', ['-y', '-loglevel', 'error', '-f', 'lavfi', '-i', 'sine=d=0.5', wav])).ma, 0);
@@ -66,6 +66,26 @@ test('card bị ngắt hoặc trình duyệt sập giữa phim: mở lại một
     const r = await gia(k, () => ve({ baoKhung: (x) => n.push(x) })); assert.equal(r.maHoa, 'libx264'); assert.equal(nhatKy().length, truoc + 2, k);
     assert.deepEqual(n.slice(-48), Array.from({ length: 48 }, (_, i) => i + 1)); await sach();
   }
+});
+
+test('vẽ bằng bộ xử lý: nhiều trình duyệt vẽ xen kẽ ra đúng từng byte như một cái; một cái sập thì chỉ nó vẽ lại khung của nó; hủy thì tắt hết', can, async () => {
+  const f = (t) => path.join(GOC, t), mo = (tu) => nhatKy().slice(tu), ds = (x) => new URL(x.ts.at(-1)).searchParams.get('ds')?.split(',').map(Number); let truoc = nhatKy().length;
+  await ve({ tepRa: f('mot.mp4') }); assert.equal(nhatKy().length, truoc + 1, 'card thật thì vẫn một trình duyệt'); const mot = readFileSync(f('mot.mp4')); truoc++;
+  const n = [], r = await ve({ tepRa: f('bon.mp4'), soMay: 4, baoKhung: (x) => n.push(x) }); assert.equal(r.soDo.so_trinh_duyet, 4); assert.ok(readFileSync(f('bon.mp4')).equals(mot)); assert.deepEqual(n, Array.from({ length: 48 }, (_, i) => i + 1));
+  assert.deepEqual(mo(truoc).map(ds).sort((a, b) => a[0] - b[0]).map((x) => [x.length, ...x.slice(0, 2)]), [0, 1, 2, 3].map((k) => [12, k, k + 4])); await Promise.all(mo(truoc).map((x) => cho(() => !song(x.pid), 'tắt đủ bốn cái')));
+  truoc = nhatKy().length; process.env.NTV_GIA_CO = f('co_nhieu'); await gia('sap', () => ve({ tepRa: f('sap.mp4'), soMay: 4 })); assert.ok(readFileSync(f('sap.mp4')).equals(mot), 'sập giữa khung mà phim vẫn đúng từng byte');
+  const lai = mo(truoc); assert.equal(lai.length, 5, 'chỉ mở lại một cái'); assert.equal(ds(lai[4]).length, 9, 'ba khung đã xong không vẽ lại'); assert.equal(new Set(ds(lai[4]).map((k) => k % 4)).size, 1);
+  truoc = nhatKy().length; await gia('sap_mai', () => ve({ tepRa: f('mai.mp4'), soMay: 4 })); assert.ok(readFileSync(f('mai.mp4')).equals(mot), 'sập mãi thì vẽ lại bằng một trình duyệt'); assert.equal(ds(mo(truoc).at(-1)), undefined); await Promise.all(mo(truoc).map((x) => cho(() => !song(x.pid), 'sập mãi cũng không sót cái nào')));
+  truoc = nhatKy().length; const h = new AbortController(); setTimeout(() => h.abort(), 700); await assert.rejects(gia('cham', () => ve({ tepRa: f('huy.mp4'), soMay: 4, tinHieu: h.signal })), /Đã hủy/); await Promise.all(mo(truoc).map((x) => cho(() => !song(x.pid), 'hủy thì tắt hết'))); assert.ok(!existsSync(f('huy_tam.mp4')));
+  await ve({ tepRa: f('a_%02d.png'), anhTai: [1, 5, 9, 20, 30, 40, 47] }); await ve({ tepRa: f('b_%02d.png'), anhTai: [1, 5, 9, 20, 30, 40, 47], soMay: 3 }); for (let i = 1; i < 8; i++) assert.ok(readFileSync(f(`a_0${i}.png`)).equals(readFileSync(f(`b_0${i}.png`))), `ảnh ${i}`);
+  assert.deepEqual([[4, 12], [16, 12], [4, 4], [4, 2], [4, .5], [1, 12]].map(([nhan, trong]) => V.soTrinhDuyetCpu({ nhan, trong, moi: 1 })), [4, 6, 2, 1, 1, 1], 'máy 8 GB đang trống 4 GB chỉ mở hai cái');
+});
+
+test('nhiều trình duyệt sập sát nhau: cái đang mở lại lúc phần khác hỏng hẳn cũng phải tắt, không chạy ngầm', can, async () => {
+  const truoc = existsSync(LOG) ? nhatKy().length : 0, ra = path.join(GOC, 'lech.mp4');
+  try { for (let i = 0; i < 24; i++) { process.env.NTV_GIA_LECH = String(i % 8 * 100 + 50); await gia('sap_lech', () => ve({ tepRa: ra, soMay: 4 })); assert.ok(statSync(ra).size > 500, `lượt ${i}`); } } finally { delete process.env.NTV_GIA_LECH; }
+  const mo = nhatKy().slice(truoc); assert.ok(mo.length >= 24 * 5, `chỉ mở ${mo.length} trình duyệt, chưa dựng đúng cảnh sập`); await new Promise((r) => setTimeout(r, 1500));
+  const sot = mo.filter((x) => song(x.pid)); for (const x of sot) process.kill(x.pid, 'SIGKILL'); assert.equal(sot.length, 0, `sót ${sot.length} trong ${mo.length} trình duyệt`);
 });
 
 test('độ dài lẻ: đủ khung, tiếng không làm phim dài hay ngắn đi', can, async () => {
