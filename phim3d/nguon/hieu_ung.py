@@ -930,10 +930,32 @@ def ve_hinh():
     _nho['hinh'] = np.stack(ra); return _nho['hinh']
 
 
+# Chữ Nhật, Trung, Hàn, Nga, Hy Lạp: phông của app không có, mượn phông đậm có sẵn trên máy. Chữ cần ghép nét theo từ (Thái, Ả Rập, Hindi) thì không vẽ từng chữ được.
+PHONG_MAY = dict(
+    nhat=('YuGothB.ttc', 'meiryob.ttc', 'msgothic.ttc', 'ヒラギノ角ゴシック W8.ttc', 'ヒラギノ角ゴシック W6.ttc', 'NotoSansCJK-Bold.ttc', 'wqy-zenhei.ttc', 'msyhbd.ttc'),
+    hoa=('msyhbd.ttc', 'msyh.ttc', 'simhei.ttf', 'PingFang.ttc', 'STHeiti Medium.ttc', 'NotoSansCJK-Bold.ttc', 'wqy-zenhei.ttc', 'YuGothB.ttc', 'malgunbd.ttf'),
+    han=('malgunbd.ttf', 'malgun.ttf', 'AppleSDGothicNeo.ttc', 'NotoSansCJK-Bold.ttc', 'NanumGothicBold.ttf', 'wqy-zenhei.ttc'),
+    nga=('segoeuib.ttf', 'arialbd.ttf', 'Arial Bold.ttf', 'DejaVuSans-Bold.ttf', 'LiberationSans-Bold.ttf', 'NotoSans-Bold.ttf'))
+def _phong_may(c):
+    n = ord(c); loai = 'nga' if 0x370 <= n < 0x530 and c.isalpha() else 'nhat' if 0x3000 <= n < 0x3100 or 0xFF01 <= n <= 0xFF9F else 'han' if 0xAC00 <= n <= 0xD7A3 else 'hoa' if 0x3400 <= n < 0xA000 else None
+    if loai is None or c in '\u3099\u309a': return None
+    k = 'may', c
+    if k not in _nho:
+        from PIL import ImageFont
+        _nho[k] = None
+        for ten in PHONG_MAY[loai]:
+            if ('f', ten) not in _nho:
+                try: _nho['f', ten] = ImageFont.truetype(ten, round(O_SDF*4/EM))
+                except OSError: _nho['f', ten] = None
+            f = _nho['f', ten]
+            if f and (c.isspace() or bytes(f.getmask(c)) != bytes(f.getmask('\U0010ffff'))): _nho[k] = f; break      # phông không có chữ này thì ra ô vuông trống
+    return _nho[k]
+
+
 def _phong(c):
     n = ord(c); viet = n in (0x102, 0x103, 0x110, 0x111, 0x128, 0x129, 0x168, 0x169, 0x1A0, 0x1A1, 0x1AF, 0x1B0) or 0x1EA0 <= n <= 0x1EF9
     ten = 'vietnamese' if viet else 'latin' if n < 0x100 or 0x2000 <= n < 0x2070 or n in (0x20AC, 0x2122) else 'latin-ext' if n < 0x250 else None
-    if ten is None: return None
+    if ten is None: return _phong_may(c)
     if ten not in _nho:
         from PIL import ImageFont
         _nho[ten] = ImageFont.truetype(PHONG.format(ten), round(O_SDF*4/EM))
