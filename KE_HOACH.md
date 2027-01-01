@@ -89,8 +89,8 @@ Cập nhật 01/01/2027. Trạng thái: **Xong** (đã ở nhánh chính, đạt
 | Tuyết ban đêm: bông xám, bụi bánh xe sẫm hơn đường (hieu_ung.py) | claude/ntv-phim-3-phut | Bản kế | Xem hình trước, sau |
 | "4 thu mình": thú không cúi đầu, không nhắm mắt nên không ra dáng sợ | claude/ntv-may-moc | Bản kế | Chân vẫn chạm đất, xem hình |
 | Thú mặc váy: mở thêm các con đã soi đạt ngoài 7 con đầu | claude/ntv-may-moc | Bản kế | Soi đủ góc, đủ dáng |
-| Cõng: chân người được cõng đạp như đi bộ (lỗi có từ 68d4e7d); hát cầm ô quét qua mặt; dựa tường còn cách tường | claude/ntv-cam-xuc | Bản kế | Xem hình trước, sau |
-| Cõng khi cả hai đội nón lá thì bé lơ lửng (lỗi mới của e328faa) | claude/ntv-cam-xuc | Đang sửa, CHẶN đẩy bản sau; 07:25 UTC chưa có thì gỡ riêng phần vành mũ khi tính va chạm | Xem hình, dang_nguoi.test |
+| Hát cầm ô quét qua mặt; dựa tường còn cách tường | claude/ntv-cam-xuc | Bản kế | Xem hình trước, sau |
+| Cõng khi cả hai đội nón lá thì bé lơ lửng (lỗi mới của e328faa) | claude/ntv-cam-xuc | Đã gộp ở máy ghép cho bản sau (c2056e1), chờ kiểm | Xem hình, dang_nguoi.test |
 | Kho chừng 40 đồ vật 3D có sẵn (nguon/do_san.py) | claude/ntv-con-vat | Bản kế | Xem hình từng món, giấy phép |
 | Bắt chuyển động dừng hẳn với "max() iterable argument is empty" (cover_dong_tac.py dòng 550, 565); người chạy về phía máy bị xoay lưng dần | claude/ntv-cover-dong-tac | Bản kế, ưu tiên 1 | Đoạn video tái hiện của phiên Mổ hình chạy hết, hướng người không trôi |
 | Hướng người, góc máy theo mẫu cover | claude/ntv-cover-hinh | Xong ở nhánh (5f38f1c), ghép vào bản kế | Đo trên video người thật |
