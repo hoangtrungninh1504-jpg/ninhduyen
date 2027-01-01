@@ -631,16 +631,19 @@ class Cu:
         def lan(v, k): i = np.clip(np.arange(len(v))[:, None]+np.arange(-k, k+1), 0, len(v)-1); return _mem(v[i].min(1), k/2)      # nhỏ nhất quanh đó rồi làm mềm: máy mở ra trước, không giật
         H = [hop(n, 'nhin') for n in chinh]; cat = any((np.maximum(np.maximum(-a, b), np.maximum(-c, d))[t] > 1).any() for a, b, c, d, _ in H); f = np.ones(len(s.F))
         if cat: a, b, c, d = [g([h[i] for h in H], 0) for i, g in enumerate((np.min, np.max, np.min, np.max))]; f = np.minimum(1, .84/np.maximum(np.maximum(b-a, d-c)/2, 1e-3)); f[~t] = 1
-        ben, khac, cu = lambda: [(n, hop(n, 'nhin')) for n in s.p.nv if n not in chinh and hasattr(n, '_dung_san')], 0, r
+        ben, khac, cu, them = lambda: [(n, hop(n, 'nhin')) for n in s.p.nv if n not in chinh and hasattr(n, '_dung_san')], 0, r, []
         for n, (a, b, c, d, z) in ben():
-            xa = np.maximum(np.maximum(-a, b), np.maximum(-c, d)); vao = t & (z > .3) & (a < 1) & (b > -1) & (c < 1) & (d > -1) & (d-c > .08); xau = vao & (xa > 1) & (xa < 1.6); khac += int((vao & (xa > 1)).sum())
-            if xau[t][-round(.5*FPS):].sum() > 5 or xau.sum() > .5*t.sum(): f = np.where(xau, np.minimum(f, .95/np.maximum(xa, 1e-3)), f); cat = True
+            xa = np.maximum(np.maximum(-a, b), np.maximum(-c, d)); vao = t & (z > .3) & (a < 1) & (b > -1) & (c < 1) & (d > -1) & (d-c > .08); xau = vao & (xa > 1) & (xa < 2); khac += int((vao & (xa > 1)).sum())
+            if xau[t][-round(.5*FPS):].sum() > 5 or xau.sum() > .5*t.sum(): them.append(n); q = [g([h[i] for h in H]+[v], 0) for i, (g, v) in enumerate(zip((np.min, np.max, np.min, np.max), (a, b, c, d)))]; f = np.where(xau, np.minimum(f, .88/np.maximum(np.maximum(q[1]-q[0], q[3]-q[2])/2, 1e-3)), f); cat = True
         if not cat: return r
         chi_ben = not any((np.maximum(np.maximum(-a, b), np.maximum(-c, d))[t] > 1).any() for a, b, c, d, _ in H)
         f = np.maximum(lan(f, 8), .55); r = {**r, 'lens': r['lens']*f}; th, tv = tan_khung(r['lens'])
         for _ in range(4):      # làm mềm xong còn hụt chút ở chỗ đầu đi nhanh thì chỉnh nốt
-            H, di = [hop(n, 'nhin') for n in chinh], []
-            for i in (0, 2): lo, hi = (-.9-np.min([h[i] for h in H], 0)), (.9-np.max([h[i+1] for h in H], 0)); o = np.where(lo < hi, np.clip(0., lo, hi), (lo+hi)/2); o[~t] = np.interp(np.flatnonzero(~t), np.flatnonzero(t), o[t]); di.append(_mem(o, 5))
+            H, N, di = [hop(n, 'nhin') for n in chinh], [hop(n, 'nhin') for n in them], []
+            for i in (0, 2):
+                lo, hi = (-.9-np.min([h[i] for h in H], 0)), (.9-np.max([h[i+1] for h in H], 0)); o = np.where(lo < hi, np.clip(0., lo, hi), (lo+hi)/2)
+                if N: a, b = (-.95-np.min([h[i] for h in H+N], 0)), (.95-np.max([h[i+1] for h in H+N], 0)); o = np.where(lo < hi, np.clip(np.where(a < b, np.clip(0., a, b), (a+b)/2), lo, hi), o)      # kéo con bên cạnh vào mà con chính vẫn trọn
+                o[~t] = np.interp(np.flatnonzero(~t), np.flatnonzero(t), o[t]); di.append(_mem(o, 5))
             r['yaw'] = r['yaw']+np.arctan(di[0]*th); r['pitch'] = r['pitch']-np.arctan(di[1]*tv)
         if chi_ben and sum(int((t & (z > .3) & (a < 1) & (b > -1) & (c < 1) & (d > -1) & (d-c > .08) & (np.maximum(np.maximum(-a, b), np.maximum(-c, d)) > 1)).sum()) for _, (a, b, c, d, z) in ben()) >= khac: return cu      # mở rộng mà con bên cạnh vẫn bị cắt thì thôi
         s._net(r); return r
