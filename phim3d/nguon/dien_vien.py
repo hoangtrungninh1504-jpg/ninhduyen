@@ -478,6 +478,12 @@ class DienVien(NhanVat):
                 for i in chon:
                     v = o.data.vertices[i]; q = sorted(((x.weight, g[x.group]) for x in v.groups), reverse=True)[:4]
                     if q and not (any(s.X.ten[j].startswith(bo) for _, j in q) if s._than_nguoi() else s.X.ten[q[0][1]].startswith(bo) or sum(w for w, j in q if s.X.ten[j].startswith(RU)) > .15): q += [(0., q[0][1])]*(4-len(q)); D.append((*v.co, 1.)); W.append([x for x, _ in q]); J.append([x for _, x in q])
+            if s.X.kieu == 'hai_chan' and not s._than_nguoi():      # đầu hộp, mũ kính, vỏ ngực, vỏ tay chân robot là khối cứng gắn vào khớp, không nằm trong da: cũng phải nằm trên đất
+                for o, k in s.t.cung:
+                    if o.type != 'MESH' or '_c_' not in o.name or k not in s.X.ten or k.startswith(('phu_', *bo)): continue
+                    V = nv_ghep._dinh(o); lo, hi = V.min(0), V.max(0)
+                    if k == 'dau' and not ((lo < s.X.tam_dau) & (s.X.tam_dau < hi)).all(): continue      # sừng, mào, nơ: không phải cái đầu
+                    for i in {*range(0, len(V), max(1, len(V)//40)), *(int(i) for i in np.argmax(V@h_.T, 0))}: D.append((*V[i], 1.)); W.append([1., 0., 0., 0.]); J.append([s.X.so(k)]*4)
             W = A(W, float).reshape(-1, 4); s._mau_d = A(D, float).reshape(-1, 4), A(J, int).reshape(-1, 4), W/np.maximum(W.sum(1, keepdims=True), 1e-9)
         return s._mau_d
     def _ap(s):
