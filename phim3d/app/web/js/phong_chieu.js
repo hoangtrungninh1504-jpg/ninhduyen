@@ -59,9 +59,9 @@ function hoiLop(v) {
     try { await lenh(() => api.hoanThien(v.id, { phu_de: !!pd, logo: KHO.logo || v.logo ? x : null })); } finally { clearInterval(nhip); if (CH) moChieu(v.id, false); } bao('Đã ghép lại phim');
   } });
 }
-/** Hai loại tách riêng: app thật sự chưa có nên đã thay hoặc bỏ; app có mà phim phải bớt, kèm lý do và nút làm lại cho đủ. Không có gì thì trả về null. */
+/** Hai loại tách riêng: app thật sự chưa có nên đã thay hoặc bỏ; app có mà phim phải bớt, kèm lý do và nút làm lại cho đủ. Không có gì, hoặc Claude còn đang viết (danh sách là của bản trước), thì trả về null. */
 export function khungThay(v, lop = '') {
-  const ds = v.da_thay ?? [], chua = ds.filter((t) => !t.bot), bot = ds.filter((t) => t.bot); if (!ds.length) return null; const dam = (x) => el('i', {}, x);
+  const ds = v.da_thay ?? [], chua = ds.filter((t) => !t.bot), bot = ds.filter((t) => t.bot); if (!ds.length || ['cho', 'claude'].includes(v.trang_thai)) return null; const dam = (x) => el('i', {}, x);
   const lamDu = (e) => lam(async () => { const r = await lenh(() => api.suaPhim(v.id, { yeu_cau: `Thêm cho đủ như lời kể: ${bot.map((t) => (t.dung ? `${t.goc} (phim đang chỉ có ${t.dung})` : t.goc)).join('; ')}. Kho có sẵn, cho họ tham gia câu chuyện và được nhìn rõ.`, chat_luong: v.chat_luong })); if (CH) $('#chieu').close(); location.hash = `#dang-ve/${r.id}`; }, e.currentTarget);
   return el('div', { class: `da-thay ${lop}`.trim(), role: 'note' },
     chua.length ? [el('b', {}, 'App chưa có vài thứ bạn kể'), el('ul', {}, chua.map((t) => el('li', {}, t.dung ? [dam(t.goc), ': đã thay bằng ', dam(t.dung)] : [dam(t.goc), ': đã bỏ khỏi phim'])))] : null,
