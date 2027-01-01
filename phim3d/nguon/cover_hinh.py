@@ -452,6 +452,14 @@ def tim_cat(sl):
             continue
         if chop and t-chop[-1] <= max(2, .3*fps) and _tq(T[max(0, chop[-1]-1)], T[min(n-1, t+1)]) > .8: continue
         ra.append(dict(khung=int(t), kieu='cat', huong='', dau=int(t)-1, cuoi=int(t), tin=round(float(min(1, .5+r[t]-nen[t])), 2)))
+    # phim đổi kiểu quét, đổi tốc độ khung: chỗ cắt bị trộn vào đúng một khung, độ tụt chia đôi cho hai khung nên bước trên bỏ sót
+    for t in np.flatnonzero((doi[1:-1] > .3) & (doi[2:] > .3))+1:
+        if che[t] or che[t+1] or t < 2 or t > n-3 or any(abs(c['khung']-t) < 4 for c in ra): continue
+        d = _khac(T[t-1], T[t+1])
+        if d < 12 or np.abs(T[t].astype(np.float32)-(T[t-1].astype(np.float32)+T[t+1])/2).mean() > .4*d or _tq(T[t-1], T[t+1]) > .5: continue
+        W = max(3, round(.2*fps)); ben = sorted(_khac(T[i-1], T[i+1]) for i in [*range(max(1, t-W-2), t-1), *range(t+3, min(n-1, t+W+3))])
+        if len(ben) < 4 or d < 1.5*ben[-2]: continue      # hai bên phải êm hơn hẳn: hòa mờ nhanh, người vung tay thì không
+        ra.append(dict(khung=int(t)+1, kieu='cat', huong='', dau=int(t)-1, cuoi=int(t)+1, tin=.8))
     # 3. chuyển từ từ: so hai đầu cửa sổ nhiều cỡ
     cung = sorted(c['khung'] for c in ra); ung = []
     for giay in (.25, .5, 1., 1.6, 2.4):
@@ -571,6 +579,7 @@ def _xet_ky(sl, a, b, noi):
     u = soi_kieu(sl, a, b); o = on(a, b)
     if u[3]-o > .62*(u[4]-o)+.01 or np.ptp(u[2]) < .5: return None
     kieu, huong, sai, cat = u[0], u[1], u[3], u[4]
+    if kieu in ('quet', 'tron', 'de', 'keo') and sai > .5*cat and do[a+1:b+1, 0].min() > .93 and np.hypot(*P[a+1:b+1, :2].sum(0)) > .2: return None      # dấu lấn mờ nhạt, cả hình cùng dời đi và khớp từng khung: người quay đầu sát máy, máy lia nhanh
     ten = {'hoa': 'hoa', 'quet': 'quet', 'tron': 'tron', 'day': 'lia', 'de': 'quet', 'keo': 'quet'}[kieu]
     return dict(khung=int(math.ceil(i-1e-3)), kieu=ten, huong=huong, dau=a, cuoi=b, tin=round(max(.3, 1-sai/max(.05, cat)), 2), loai=kieu)
 

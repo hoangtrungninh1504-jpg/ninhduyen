@@ -27,7 +27,7 @@ let vuaBo = null;   // { bao, ids, lan }: những lần bỏ liền nhau dùng c
 /** Bỏ phim vào Thùng rác, có Hoàn tác. caNhom: gồm mọi bản của phim. */
 export async function boVaoRac(ids, chu, caNhom = false) {
   const nay = document.activeElement?.closest?.('li[data-id]')?.dataset.id, ke = khung && $$('#phim-ds li.phim'), i = ke ? ke.findIndex((x) => x.dataset.id === nay) : -1, sau = i >= 0 && (ke[i + 1] ?? ke[i - 1])?.dataset.id;
-  const r = await lenh(() => api.boPhim(ids, caNhom)), gop = vuaBo && conBao(vuaBo.bao) ? vuaBo : { ids: [], lan: 0 }, tat = [...gop.ids, ...r.ids], lan = gop.lan + 1;
+  const r = await lenh(() => api.boPhim(ids, caNhom)), gop = vuaBo && conBao(vuaBo.bao) ? vuaBo : { ids: [], lan: 0 }, tat = [...gop.ids, ...r.ids], lan = gop.lan + (r.ids.length ? 1 : 0); // lệnh thừa của bấm đúp có khi trả lời trước lệnh thật
   if (!r.ids.length && gop.lan) return; // bấm đúp: lệnh sau không bỏ thêm phim nào, giữ nguyên lời báo đang hiện
   vuaBo = { ids: tat, lan, bao: bao(lan > 1 ? `Đã bỏ vào Thùng rác ${lan} lần liền` : chu, { nut: 'Hoàn tác', lam: () => lam(async () => { vuaBo = null; await lenh(() => api.layLaiPhim(tat, true)); bao('Phim đã về chỗ cũ'); }) }) };
   if (khung && !$('dialog[open]')) ($(`li[data-id="${sau}"] button`, khung) ?? $('h1', khung)).focus({ preventScroll: true });

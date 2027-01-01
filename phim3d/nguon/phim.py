@@ -393,7 +393,7 @@ class NhanVat(hieu_ung.CuaNhanVat, lai_xe.CuaXe):
             s._k(x, 'quang_duong', t, q+lan)
             s._k(x, 'lai', t, max(-.5, min(.5, dh/(max(q2-q, .3) if q2 >= q or not s.viec_lai else min(q2-q, -.3))*3.2+lech*.6+hd['lai']))+T('lai', t))
             r = min((abs(v) if s.viec_lai else v)/14, 1.3)*(1-khong)
-            s._k(x, 'nhun', t, r*(.022*math.sin(q*1.9+hat)+.014*math.sin(q*4.3+hat*2))+.006*math.sin(t*50+hat)+T('nhun', t)+hd['nhun'])
+            s._k(x, 'nhun', t, r*(.022*math.sin(q*1.9+hat)+.014*math.sin(q*4.3+hat*2))+.003*math.sin(t*24+hat)+T('nhun', t)+hd['nhun'])
             s._k(x, 'nghieng', t, r*(.018*math.sin(q*1.3+hat))+max(-.12, min(.12, dh/.15*v*.012))+T('nghieng', t)+hd['nghieng'])
             v3 = (s._q(t+.3)-q2)/.15
             s._k(x, 'chui', t, r*.012*math.sin(q*1.7+hat*3)+max(-.09, min(.09, -(v3-v)*.05))+T('chui', t)+hd['chui'])

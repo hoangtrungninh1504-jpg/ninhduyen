@@ -286,6 +286,7 @@ export class Cover {
     const sl = this.doc(x, 'so_lieu.json'); if (!sl) throw new SaiYeuCau('Chờ mổ video xong đã.'); const { tu, den } = x.doan ?? this.doanDau(sl);
     const cu = sl.cu.filter((c) => Math.min(c.den, den) - Math.max(c.tu, tu) >= 1.9 / 24).map((c, i) => ({ ...c, goc: c.so, so: i + 1, tu: so3(Math.max(c.tu, tu) - tu), den: so3(Math.min(c.den, den) - tu) })); cu[0].tu = 0; cu.at(-1).den = so3(den - tu); for (let i = 1; i < cu.length; i++) cu[i].tu = cu[i - 1].den;
     const loi = (this.doc(x, 'loi.json')?.cau ?? []).map((l, i) => ({ ...l, i })).filter((l) => l.tu >= tu - .15 && l.tu < den - .2).map((l) => ({ ...l, tu: +Math.max(0, l.tu - tu).toFixed(2), den: +Math.min(den - tu, l.den - tu).toFixed(2) }));
+    const pt = new Map((this.doc(x, 'phan_tich.json')?.cu ?? []).map((c) => [c.goc, c])); for (const c of cu) { const p = pt.get(c.goc); if (p) { c.co = p.co; if (p.mat) c.mat = p.mat; if (p.than) c.than = p.than; if (p.phan) c.phan = p.phan; } } // cỡ mặt Claude đo trên ảnh, để đặt máy cho đúng
     return { tu, den, sl: { ...sl, cu, dai: so3(den - tu), nhip: sl.nhip && { ...sl.nhip, phach: undefined } }, loi };
   }
   /** Mọi chữ của mẫu để so chép lời: cả bản máy nghe được lẫn bản người dùng sửa, của cả video. */
@@ -491,7 +492,7 @@ export class Cover {
   }
   /** Câu nói với người dùng về lần tự sửa đó. */
   baoSuaHinh(p) {
-    const s = p?.sua_hinh; if (!s) return null; const v = this.hang.ds.get(s.moi); if (s.con === 0) return `App thấy ${s.loi} lỗi hoạt ảnh nên đã tự sửa và vẽ lại, bản này không còn lỗi đó.`; if (s.con > 0) return `App đã tự sửa lỗi hoạt ảnh một lần, vẫn còn ${s.con} chỗ. Xem ở danh sách chỗ lệch.`;
+    const s = p?.sua_hinh; if (!s) return null; const v = this.hang.ds.get(s.moi); if (s.con === 0) return `App thấy ${s.loi} lỗi hoạt ảnh nên đã tự sửa và vẽ lại, bản này không còn lỗi rõ.${(p.diem?.them?.lech ?? []).some((l) => l.hoat_anh < 45) ? ' Chỗ nhẹ, có khi máy chấm nhầm, ghi ở danh sách bên dưới.' : ''}`; if (s.con > 0) return `App đã tự sửa lỗi hoạt ảnh một lần, vẫn còn ${s.con} chỗ. Xem ở danh sách chỗ lệch.`;
     return !v || ['loi', 'huy'].includes(v.trang_thai) ? `App thấy ${s.loi} lỗi hoạt ảnh, thử tự sửa nhưng chưa được. Đây là bản đã vẽ trước đó.` : `App thấy ${s.loi} lỗi hoạt ảnh nên đang tự sửa và vẽ lại một lần. Bản trước vẫn còn trong Thư viện.`;
   }
   async doPhim(v, th, x, p) {

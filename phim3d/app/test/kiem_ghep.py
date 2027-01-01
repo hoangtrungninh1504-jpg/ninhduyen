@@ -91,9 +91,10 @@ if phan == 'tep':
     from scipy.ndimage import gaussian_filter1d
     a2 = p.dien_vien('anh_tuan', s=70); a2.di(0, s=76); k = a2._dung_san(); P0, g0 = N.tu_nhan_vat(a2.X, k['R'], k['pos'], k['h'], a2.co); P0, g0 = P0[:84], g0[:84]; nh = lambda *c: rg.normal(0, .012, c)+4*gaussian_filter1d(rg.normal(0, .03, c), 4, axis=0)
     F = g0[:, None]+P0[:, 29:33]; that = (np.linalg.norm(np.gradient(F[..., :2], axis=0), axis=2)*24 < .12) & (F[..., 2] < F[..., 2].min()+.03); that = np.stack([that[:, i] | that[:, i+2] for i in (0, 1)], 1)
-    c2 = p.dien_vien('chi_linh', s=70); c2.lam(0, N.kenh(N.doc(N.ghi(P0+nh(84, 33, 3), goc=g0+.5*nh(84, 3))), c2.X)); R = c2._dung_san()['R']; v = []
+    c2 = p.dien_vien('chi_linh', s=70); c2.lam(0, N.kenh(N.doc(N.ghi(P0+nh(84, 33, 3), goc=g0+.5*nh(84, 3))), c2.X)); k2 = c2._dung_san(); R = k2['R']; v = []; Z2 = quanh(LEN, k2['h'])      # đo ngoài đời: gốc vị trí cũng đi theo người
     for q, t_ in enumerate('TP'):
-        l = c2.X.chi['chan_'+t_]; F = np.stack([R.diem(l.ban, np.array(l.got_diem)), R.diem(l.ban, np.array(l.mui_diem))], 1)[:84]; v.append(np.linalg.norm(np.gradient(F[..., :2], axis=0), axis=2).min(1)[12:76][that[12:76, q]]*24)
+        l = c2.X.chi['chan_'+t_]; F = np.stack([R.diem(l.ban, np.array(l.got_diem)), R.diem(l.ban, np.array(l.mui_diem))], 1); F = (np.einsum('tij,tkj->tki', Z2, F)*c2.co+k2['pos'][:, None])[:84]; v.append(np.linalg.norm(np.gradient(F[..., :2], axis=0), axis=2).min(1)[12:76][that[12:76, q]]*24)
+    print(f'chân trụ lết {np.concatenate(v).mean()*100:.2f} cm/s', file=sys.stderr)
     if np.concatenate(v).mean() > .13: loi.append(f'đi bộ theo tệp động tác mà chân lết {np.concatenate(v).mean()*100:.0f} cm/s')
     # động tác hết lúc đang ngồi: ngồi nguyên tới việc sau, đứng lên từ từ
     a3 = p.dien_vien('anh_tuan', s=70); a3.lam(0, [(0, dict(dang='đứng')), (1.2, dict(dang='ngồi xổm')), (4, dict(dang='ngồi xổm'))], den=4, bpm=60); k = a3._dung_san(); P0, g0 = N.tu_nhan_vat(a3.X, k['R'], k['pos'], k['h'], a3.co); d = N.doc(N.ghi(P0[:48], goc=g0[:48]))
@@ -123,6 +124,8 @@ if phan == 'tep':
                     if not q or any(c6.X.ten[j].startswith('vay_') for j, _ in q): continue
                     cao = np.minimum(cao, sum(w*(M[:, j, 2]@np.array((*v.co, 1.))) for j, w in q)/sum(w for _, w in q))
             if np.max(cao) > .05 or np.min(cao) < -.05: loi.append(f'mặc {ten} {dang}: thân cách sàn {np.min(cao):.2f} tới {np.max(cao):.2f} m')
+    c6 = p.dien_vien('cong_chua_sen', s=70); c6.lam(0, 'ngồi'); R = c6._dung_san()['R']; ch = min(float(R.diem(c6.X.chi['chan_'+t_].ban, np.array(c6.X.chi['chan_'+t_].got_diem))[50, 2]) for t_ in 'TP')
+    if ch > .05: loi.append(f'mặc đầm dài mà ngồi thì người lơ lửng {ch:.2f} m')
     # tệp khớp bắt từ người quay thật: ngồi thì ngồi suốt qua chỗ cắt, hít đất không bật dậy, nhảy không lật tay chân
     for ten, thap_, cao_ in (('hai_nguoi_ngoi_cat_1', .6, .8), ('quy_va_hit_dat_2', .15, .5), ('nhay_dang_1', .7, 1.0)):
         c5 = p.dien_vien('anh_tuan', s=70); d = N.doc(os.path.join(G_, ten+'.dongtac.json')); c5.lam(0, N.kenh(d, c5.X)); R = c5._dung_san()['R']; m = min(len(d['P'])-3, 92); h = R.P[4:m, 0, 2]; g = R.G[4:m][:, [q for t_ in 'TP' for q in (c5.X.chi['chan_'+t_].duoi, c5.X.chi['tay_'+t_].ban)]]; lat = np.degrees(np.arccos(np.clip((np.einsum('tkij,tkij->tk', g[1:], g[:-1])-1)/2, -1, 1))).max()

@@ -276,7 +276,7 @@ Nói thật trong một câu và làm ngay bản gần nhất. Không tự dựn
 
 | Xin | Làm thay |
 |---|---|
-| người, con vật, đồ vật không có trong mẫu | dò lại đủ danh sách trong `app/DIEN_VIEN.md` (có thể mang tên khác: hà mã, trâu, cua...). Thật sự không có thì lấy mẫu cùng dáng, đổi màu, và nói rõ trong câu trả lời đã thay con gì bằng con gì; mời người dùng tạo riêng ở Kho tài nguyên |
+| người, con vật, đồ vật không có trong mẫu | dò lại đủ danh sách trong `app/DIEN_VIEN.md` (có thể mang tên khác: hà mã, trâu, cua...). Thật sự không có thì lấy mẫu cùng dáng, đổi màu, và nói rõ trong câu trả lời đã thay con gì bằng con gì; mời người dùng tạo riêng ở Kho tài nguyên. Món đồ nhỏ không biết nói (khăn, lá thư, tấm lưới...) thì kể bằng động tác, hiệu ứng, lời thoại; đừng lấy một nhân vật có mặt, có chân đóng thay |
 | lặn dưới biển, vũ trụ | cảnh bên bờ biển ở `mau_dao_dua`; `mau_pha_le` |
 | tai nạn, lật xe, cháy nhà | húc vui bằng `a.va(b, t)`, suýt đâm, nổ khói hoạt hình; không ai đau |
 | đồ vật tự bay | đồ vật đứng yên hoặc gắn trên xe |

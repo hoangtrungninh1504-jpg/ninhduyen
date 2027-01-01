@@ -286,13 +286,15 @@ function thanhTrang(n) {
 /* Âm thanh: kho của bạn trước, rồi nhạc và tiếng app làm sẵn. Nghe thử không cất gì; chọn thì âm vào kho và vào phim luôn. */
 const AM_NHOM = [['nhac', 'khong_khi', 'Nhạc nền', (t) => `Nhạc ${t[0].toLowerCase()}${t.slice(1)}`], ['moi_truong', 'kieu', 'Tiếng nơi chốn', (t) => t], ['tieng_dong', 'kieu', 'Tiếng động', (t) => t]];
 const moAm = new Set(['nhac']);
+/** Âm có sẵn đang được tạo để đưa vào phim: bấm Làm phim lúc này thì chờ cho xong, kẻo phim thiếu nhạc vừa chọn. */
+const dangDua = new Set();
 function oAmPhim() {
   const co = dsAm(), ten = new Set(co.map((x) => boDau(x.ten))), sap = (x) => (S.am.includes(x.ma) ? 0 : 1);
   const san = !KHO.am.tao_duoc ? [] : AM_NHOM.map(([loai, truong_, nhan, goi]) => [loai, truong_, nhan, (KHO.am.bang.loai[loai]?.truong.find((t) => t.ma === truong_)?.chon ?? []).map((c) => ({ ma: c.ma, ten: goi(c.ten) })).filter((c) => !ten.has(boDau(c.ten)))]).filter(([, , , d]) => d.length);
   const hang = (loai, truong_, c) => {
     const d = { loai, gia_tri: { [truong_]: c.ma } }, tin = el('small', { class: 'mo nho khoi', role: 'status' }), li = el('li', { class: 'giong' });
     const nghe = nutNghe('', c.ten), thu = nutHinh('phat', `Nghe thử ${c.ten}`, () => lam(async () => { tin.textContent = 'Đang tạo tiếng, chờ vài giây'; try { const k = await api.amThanh('xem', d), n = nutNghe(api.uAmThu(k.khoa), c.ten); thu.replaceWith(n); n.click(); n.focus(); } finally { tin.textContent = ''; } }, thu)); thu.className = nghe.className; thu.replaceChildren(...nghe.childNodes);
-    const o = el('input', { type: 'checkbox', name: 'am-san', value: `${loai}-${c.ma}`, onchange: () => { if (S.am.length >= 12) { o.checked = false; return bao('Mỗi lần chọn tối đa 12 âm.', { xau: true }); } o.disabled = true; tin.textContent = 'Đang đưa vào phim'; lam(async () => { try { const r = await api.amThanh('luu', { ...d, ten: c.ten, ngan: loai }); S.am.push(r.ma); luu(); await taiKho(); doi(); veTo(); docTo(`Đã thêm ${c.ten}`); } catch (e) { o.checked = false; o.disabled = false; tin.textContent = ''; throw e; } }); } });
+    const o = el('input', { type: 'checkbox', name: 'am-san', value: `${loai}-${c.ma}`, onchange: () => { if (S.am.length >= 12) { o.checked = false; return bao('Mỗi lần chọn tối đa 12 âm.', { xau: true }); } o.disabled = true; tin.textContent = 'Đang đưa vào phim'; let xong; const cho = new Promise((r) => { xong = r; }); dangDua.add(cho); lam(async () => { let hong = null; try { const r = await api.amThanh('luu', { ...d, ten: c.ten, ngan: loai }); S.am.push(r.ma); luu(); await taiKho(); doi(); veTo(); docTo(`Đã thêm ${c.ten}`); } catch (e) { hong = e; o.checked = false; o.disabled = false; tin.textContent = ''; throw e; } finally { dangDua.delete(cho); xong(hong && `Chưa đưa được “${c.ten}” vào phim: ${hong.message} Chọn lại, hoặc bấm Làm phim lần nữa để làm không có âm này.`); } }); } });
     li.append(el('label', {}, o, el('span', {}, c.ten, tin)), thu); return li;
   };
   return [el('fieldset', { class: 'am-kho' }, el('legend', {}, 'Nhạc và tiếng'), el('p', { class: 'mo nho' }, 'Bấm nút tam giác để nghe thử, đánh dấu để dùng trong phim. Không chọn thì Claude tự chọn cho hợp cảnh.'),
@@ -370,6 +372,7 @@ function oDai() {
     ta.replaceChildren(...[
       el('p', { class: 'mo nho' }, dai ? `Phim dài được chia chừng ${u.chuong} chương. Claude lập dàn ý cả phim, viết rồi vẽ từng chương, sau đó app nối lại thành một phim. Chương nào xong được cất ngay, tắt máy giữa chừng vẫn làm tiếp được.` : `Chừng ${Math.max(1, Math.round(S.dai / 2.5))} cú máy.`),
       el('p', { class: 'nho' }, `${u.giay === null ? `${dai ? `Riêng phần Claude viết chừng ${lau(u.viet)}. ` : ''}Giờ vẽ thì chưa ước được vì máy này chưa vẽ phim nào.` : `Làm mất khoảng ${lau(Math.max(60, Math.round(u.giay / 60) * 60))} trên máy này.`} Cần khoảng ${nang(u.byte)} ổ đĩa${con ? `, máy còn ${nang(con * 2 ** 30)}` : ''}.${dai ? ` Dùng khoảng ${u.chuong + 1} lượt Claude.` : ''}`),
+      KHO.chat_luong[S.chat_luong].nhac_nho && el('p', { class: KHO.chat_luong[S.chat_luong].nhac_nho.nang ? 'loi' : 'nho', id: 'nhac-nho' }, KHO.chat_luong[S.chat_luong].nhac_nho.chu),
       quaMuc() && el('p', { class: 'loi' }, quaMuc()),
       thieu && el('p', { class: 'loi' }, 'Ổ đĩa có thể không đủ chỗ. Dọn bớt, giảm độ nét, hoặc làm phim ngắn hơn.'),
       S.dai > 600 && el('p', { class: 'dai-canh' }, `Phim rất dài: máy phải bật suốt ${u.giay === null ? 'nhiều giờ' : `khoảng ${lau(u.giay)}`}, tài khoản Claude có thể hết lượt giữa chừng. Khi đó app dừng ở chương đang làm, có lượt lại thì bấm Làm lại để đi tiếp. Nên thử một phim 1 phút trước.`),
@@ -395,6 +398,9 @@ async function gui(e, chapNhan = false) {
   if (TT.moi_truong && !TT.moi_truong.san && conThieu().length) { // vừa cài hoặc đăng nhập xong ở cửa sổ khác thì app chưa biết: xem lại rồi mới nói là thiếu
     n.disabled = true; n.textContent = 'Đang xem lại máy'; try { await lenh(() => api.kiemMay()); } catch (x) { return bl(x.message); } finally { n.disabled = false; n.textContent = 'Làm phim'; }
     if (!TT.moi_truong.san && conThieu().length) return hoiThieu();
+  }
+  if (dangDua.size) {
+    n.disabled = true; n.textContent = 'Đang đưa nhạc vào phim'; let hong; try { hong = (await Promise.all(dangDua)).find(Boolean); } finally { n.disabled = false; n.textContent = 'Làm phim'; } if (hong) return bl(hong);
   }
   const qua = quaMuc(); if (qua) return bl(qua);
   const mat = S.thoai.filter((c) => c.tung && !c.wav).length;
