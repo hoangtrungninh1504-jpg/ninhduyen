@@ -74,6 +74,8 @@ gau.nam(2, 'nghiêng', den=8)                                # nằm một mình
 meo.di_tren(2, heo, den=8, tu='chân', toi='ngực')           # con nhỏ nhảy lên đi trên mình con đang nằm, den thì nhảy xuống; cho='bụng': đứng yên một chỗ
 ```
 - `kieu`: `'dua_vai'` ngồi sát cạnh, ngả đầu vào nhau; `'goi_dau'` gối đầu lên bụng con đầu; `'gac_len'` nằm sấp gác nửa mình lên. `mat=None` để tự đặt nét mặt, hoặc gọi `cam_xuc`, `noi` như thường sau khi đã nằm.
+- Muốn rõ con nào tựa vào đâu thì ghi `(con, tựa vào ai, 'phần thân')`, phần: bụng ngực vai lưng đầu hông đùi chân. Con được tựa phải có trong danh sách; không với tới thì app in `CẢNH BÁO` và cho nằm sát chỗ gần nhất:
+  `p.tua_nhau(0, [heo, (ech1, heo, 'bụng'), (ech2, ech1, 'vai'), (ech3, heo, 'đầu')])`
 - `tua_nhau` để `t` ít nhất 3 giây nếu muốn thấy đi lại rồi nằm; con nằm phải nằm suốt lúc con khác đứng trên. Con đi trên nên nhỏ bằng nửa con nằm trở xuống: `p.dien_vien('Mèo Vàng', co=.45)`. Chỗ: chân hông bụng lưng ngực vai đầu.
 - Máy nên đặt cao 1,5 đến 2 m nhìn xuống: `p.may_dung(p.ven_duong(97, -1.2, 1.9), p.ven_duong(94, 0, .25), 38)`.
 

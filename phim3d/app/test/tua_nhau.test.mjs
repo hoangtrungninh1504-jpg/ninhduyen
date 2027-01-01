@@ -34,6 +34,22 @@ goi_dau|Voi Con|Cún Đốm
 goi_dau|Ngựa Nâu|be_na
 dua_vai|Gấu Nâu Bự|Heo Hồng|Thỏ Bông|Mèo Vàng|be_bong`.split('\n');
 
+const CHO = `cv_heo|cv_ech>0:bụng|cv_ech>1:vai|cv_ech>0:đầu
+Heo Hồng|Ếch Cốm>0:bụng|Ếch Cốm>1:lưng
+Gấu Nâu Bự|be_na>0:đùi|Mèo Vàng>1:bụng
+anh_tuan|chi_linh>0:vai|cu_ti>0:đùi
+Ngựa Nâu|be_na>0:bụng|Cún Đốm>1:ngực
+rb_ti_tach|Thỏ Bông>0:ngực
+Gấu Trúc Non|be_bong>0:hông|cu_ti>1:đầu
+Gấu Nâu Bự|Mèo Vàng>0:bụng|Chuột Nhắt Anh Hùng>0:vai|be_na>0:đùi
+ong_noi|be_bong>0:ngực|Cún Đốm>0:chân
+Bò Sữa Đồng Cỏ|Ếch Cốm>0:bụng|Cóc Tía>0:đầu
+cv_heo|cv_ech4>0:bụng|cv_coc>1:lưng
+cv_meo4|cv_ech4>0:lưng
+Cá Sấu Sông|Ếch Cốm>0:lưng|Cóc Tía>0:đầu
+co_lan|be_na>0:vai|cu_ti>1:đùi|Mèo Vàng>0:chân
+dv_dua_hau|dv_kem>0:bụng`.split('\n');
+
 describe('đo trên lưới Blender', { concurrency: 3 }, () => {
 for (let n = 0; n < 3; n += 1) {
   const ds = CAP.filter((_, i) => i % 3 === n);
@@ -48,9 +64,16 @@ for (const ds of [['0', '2'], ['1', '4'], ['3']]) {
     for (const [k, v] of Object.entries(d)) { assert.ok(v.lun < .01, `cảnh ${k}: lún ${v.lun} m`); assert.ok(v.ho < .02, `cảnh ${k}: hở ${v.ho} m`); assert.ok(v.tho > .005, `cảnh ${k}: con nằm không thở (${v.tho} m)`); assert.ok(v.nhanh < 7, `cảnh ${k}: nhảy cóc ${v.nhanh} m/giây`); assert.ok(v.cuoi < .03, `cảnh ${k}: xuống rồi mà còn lơ lửng ${v.cuoi} m`); }
   });
 }
+for (let n = 0; n < 3; n += 1) {
+  const ds = CHO.filter((_, i) => i % 3 === n);
+  test(`mỗi con tựa đúng phần thân được chỉ ${n + 1}/3: ${ds.length} nhóm`, bo, async () => {
+    const { ma, ra } = await chay('--cho', ...ds); assert.equal(ma, 0, ra.slice(-2500)); const d = doc(ra); assert.equal(Object.keys(d).length, ds.length); assert.doesNotMatch(ra, /CẢNH BÁO/);
+    for (const [k, v] of Object.entries(d)) { assert.ok(v.lun < .01, `${k}: lún ${v.lun} m`); assert.ok(v.ho < .02, `${k}: hở ${v.ho} m`); assert.ok(v.dung_cho < .02, `${k}: còn cách đúng chỗ tựa ${v.dung_cho} m`); }
+  });
+}
 test('gọi sai thì báo lỗi dễ hiểu, có gợi ý', bo, async () => {
   const { ma, ra } = await chay('--loi'); assert.equal(ma, 0, ra.slice(-2500)); const d = JSON.parse(ra.trim().split('\n').at(-1));
-  assert.match(d.kieu, /ý bạn là/); assert.match(d.mot_con, /2 tới 5/); assert.match(d.chua_nam, /không nằm suốt/); assert.match(d.dang, /ngửa, nghiêng, sấp, ngồi/); assert.match(d.tua_lai, /đang tựa/); assert.match(d.cho, /chân, hông, bụng/); assert.match(d.to_qua, /co=/);
+  assert.match(d.kieu, /ý bạn là/); assert.match(d.mot_con, /2 tới 5/); assert.match(d.chua_nam, /không nằm suốt/); assert.match(d.dang, /ngửa, nghiêng, sấp, ngồi/); assert.match(d.tua_lai, /đang tựa/); assert.match(d.cho, /chân, hông, bụng/); assert.match(d.to_qua, /co=/); assert.match(d.phan, /không có chỗ tựa/); assert.match(d.vong, /vòng tròn/); assert.match(d.ngoai, /cùng danh sách/);
 });
 });
 test('hướng dẫn có lệnh tựa nhau, nằm, đi trên mình', () => { const s = readFileSync(path.join(APP, 'DIEN_VIEN.md'), 'utf8'); for (const k of ['tua_nhau(', 'di_tren(', '.nam(', "'dua_vai'", "'goi_dau'", "'gac_len'"]) assert.ok(s.includes(k), k); });

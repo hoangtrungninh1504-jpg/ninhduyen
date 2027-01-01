@@ -3,7 +3,7 @@ import json, os, sys
 sys.path[:0] = [os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'nguon'), os.path.dirname(os.path.abspath(__file__))]
 import bpy, numpy as np
 from phim import Phim
-import do_tua
+import do_tua, tua_nhau
 
 TREN = [('goi_dau', ['Heo Hồng', 'Ếch Thể Thao', 'Ếch Thể Thao'], 'Mèo Vàng', .45, dict(tu='chân', toi='ngực')), ('gac_len', ['Gấu Nâu Bự', 'be_na'], 'Chuột Nhắt Anh Hùng', .4, dict(tu='hông', toi='ngực')),
         ('goi_dau', ['anh_tuan', 'cu_ti'], 'Mèo Vàng', .4, dict(cho='ngực')), ('gac_len', ['Voi Con', 'Thỏ Bông'], 'Cún Đốm', .4, dict(tu='mông', toi='ngực')), ('goi_dau', ['Heo Hồng', 'Ếch Cốm'], 'be_na', .4, dict(cho='bụng'))]
@@ -13,6 +13,17 @@ may = lambda p: p.may_dung((60, -4, 2), (60, 0, .5), 35)
 def tua(ca):
     k, *t = ca.split('|'); p = Phim('phong', giay=5); ds = [p.dien_vien(m, s=60+i*.1, ngang=i*.5) for i, m in enumerate(t)]; p.tua_nhau(0, ds, kieu=k); may(p); p.hoan_tat(); r = [do_tua.do(ds, f)[0] for f in (2, 40, 84)]
     return dict(lun=max(x[c][0] for x in r for c in x), ho=max(min(x[min(i, j), max(i, j)][1] for j in range(len(ds)) if j != i) for x in r for i in range(1, len(ds))))
+
+
+def cho(ca):
+    """'con|con>0:vai>dáng|...': mỗi con tựa đúng phần thân của con số mấy."""
+    p = Phim('phong', giay=5); ds, tu, ghi = [], [], []
+    for i, x in enumerate(ca.split('|')):
+        m, *q = x.split('>'); ds.append(p.dien_vien(m, s=60+i*.1, ngang=i*.5)); c = q[0].split(':') if q and q[0] else None
+        if c: ghi.append((i, int(c[0]), tua_nhau.ten_phan(c[1])))
+        tu.append((ds[i], *((ds[int(c[0])], c[1]) if c else (None, None)), *q[1:]) if q else ds[i])
+    p.tua_nhau(0, tu); may(p); p.hoan_tat(); r = [do_tua.do(ds, f)[0] for f in (2, 40, 84)]
+    return dict(lun=max(x[c][0] for x in r for c in x), ho=max([x[min(i, g), max(i, g)][1] for x in r for i, g, _ in ghi]), dung_cho=max([do_tua.cham_phan(ds[i], ds[g], [ds[g].X.ten[j] for j in tua_nhau.khop_phan(ds[g].X, k)], f) for i, g, k in ghi for f in (2, 40, 84)]))
 
 
 def tren(ca):
@@ -30,6 +41,7 @@ def loi():
         except ValueError as e: ra[ten] = str(e)
     p = Phim('phong', giay=5); a, b, c = (p.dien_vien(m, s=60+i, co=co) for i, (m, co) in enumerate((('Heo Hồng', 1), ('Ếch Cốm', 1), ('Mèo Vàng', .4))))
     thu('kieu', lambda: p.tua_nhau(0, [a, b], kieu='gối đầuu')); thu('mot_con', lambda: p.tua_nhau(0, [a])); thu('chua_nam', lambda: c.di_tren(0, a, cho='bụng')); thu('dang', lambda: a.nam(0, 'treo ngược'))
+    thu('phan', lambda: p.tua_nhau(0, [a, (b, a, 'cánh quạt')])); thu('vong', lambda: p.tua_nhau(0, [(a, b, 'vai'), (b, a, 'vai')])); thu('ngoai', lambda: p.tua_nhau(0, [a, (b, c, 'vai')]))
     p.tua_nhau(0, [a, b], kieu='gối đầu'); thu('tua_lai', lambda: p.tua_nhau(2, [a, b])); thu('cho', lambda: c.di_tren(0, a, cho='mũi')); thu('to_qua', lambda: p.dien_vien('Gấu Nâu Bự', s=61).di_tren(0, a, cho='bụng')); return ra
 
 
@@ -37,4 +49,4 @@ if __name__ == '__main__':
     q, ds = sys.argv[1], sys.argv[2:]
     if q == '--loi': print(json.dumps(loi(), ensure_ascii=False))
     else:
-        for x in ds: print('@@'+json.dumps({x: tua(x) if q == '--tua' else tren(TREN[int(x)])}, ensure_ascii=False), flush=True)
+        for x in ds: print('@@'+json.dumps({x: tua(x) if q == '--tua' else cho(x) if q == '--cho' else tren(TREN[int(x)])}, ensure_ascii=False), flush=True)

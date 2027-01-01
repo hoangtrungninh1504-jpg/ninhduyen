@@ -51,3 +51,18 @@ def do(ds, khung):
     for i in range(len(ds)):
         for j in range(i): ra[j, i] = cap(L[i], L[j])
     return ra, [float(-v[:, 2].min()) for v, _ in L]
+
+
+def phan(nv, khop, dg):
+    """Đỉnh ngoài đời của phần da mà xương trong khop kéo nhiều nhất."""
+    V = []
+    for o, W in [*nv.t.da, *((o, {k: None}) for o, k in nv.t.cung if o.type == 'MESH' and '_vat_' not in o.name and k in khop)]:
+        e = o.evaluated_get(dg); me = e.to_mesh(); v = np.empty(len(me.vertices)*3); me.vertices.foreach_get('co', v); M = np.array(e.matrix_world); v = v.reshape(-1, 3)@M[:3, :3].T+M[:3, 3]; e.to_mesh_clear(); ten = list(W)
+        if W[ten[0]] is None: V.append(v); continue
+        B = np.stack([np.asarray(W[k], float) for k in ten], 1); assert len(B) == len(v); V.append(v[np.isin(np.array(ten)[B.argmax(1)], khop)])
+    return np.concatenate(V)
+
+
+def cham_phan(A_, nv, khop, khung):
+    """Con A_ cách phần thân khop của nv bao nhiêu mét."""
+    bpy.context.scene.frame_set(khung); dg = bpy.context.evaluated_depsgraph_get(); b = BVHTree.FromPolygons(*(x.tolist() for x in luoi(A_, dg))); return min(b.find_nearest(Vector(p))[3] for p in phan(nv, khop, dg))
