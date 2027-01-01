@@ -66,6 +66,7 @@ Cập nhật 01/01/2027. Trạng thái: **Xong** (đã ở nhánh chính, đạt
 | Thú mặc váy (ba mẫu có sẵn và thú người dùng tự chọn váy) tạm đổi sang yếm vì váy thú chưa có quần trong; ảnh trong Kho còn hiện váy | claude/ntv-nguoi | Chưa làm, làm ngay bản sau | Mặc lại váy kín, ảnh Kho khớp phim |
 | Chim vỗ cánh; chân nhện, côn trùng; thú chân ngắn ngồi; cua, ốc lộn không giật; 4 vẫy đuôi, 4 thu mình | claude/ntv-may-moc | Chờ ghép bản sau | Đã kiểm con_vat, dat_co, dong_tac, dien_vien_kho |
 | Lên, xuống xe hết nhảy cóc, xe đỗ hết nháy; trẻ lái xe đạp vừa tầm; ba sừng; váy thú kín, mặc lại váy; lộn xong đứng lại | claude/ntv-may-moc | Chờ ghép bản sau | Đã chạy 46 bộ kiểm trên Linux. Thêm: hết nhắc nhầm đâm nhau lúc lên, xuống xe (14 xe); tàu hỏa có cửa, toa sau không xuyên vách |
+| Soi độc lập phần người khác: hát cầm đồ, tóc dài ngồi ghế, dựa tường, ôm đội mũ (e328faa); tuyết, bụi, pháo giấy (071939d, 057d537); váy Bé Na, Công chúa | claude/ntv-may-moc | Đang làm | Chỉ báo đạt hay chưa từng mục, không sửa mã; hạn 07:20 UTC |
 | Tông màu nối giữa các chương | claude/ntv-thu-app-that | Chờ ghép bản sau (bef334b) | |
 | Xe thú chở hai khách | claude/ntv-nhan-vat-dong-tac | Chờ ghép bản sau (4b4bb9a) | |
 | Nhạc phim thiếu nhi | claude/ntv-nhay-hat | Chờ ghép bản sau (d6c5aac, df832b9) | Thêm nhac_phim.test.mjs vào lượt kiểm |
