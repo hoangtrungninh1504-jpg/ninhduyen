@@ -661,7 +661,7 @@ class Cu:
         if s.kieu == 'goc_nhin': return [(s.toi, 'mat' if r.get('canh') else 'than', t)] if s.toi else []
         if s.kieu == 'qua_vai': return [(s.toi, 'mat', t)]
         if s.kieu == 'ne_xe': return [(s.nv, 'mat', t)]
-        if s.ca: return [(s.nv, ten, t), (s.ca, 'than', t & (r['kb'] > .9 if r['co0'] in GAN else True))]
+        if s.ca: return [(s.nv, ten, t), (s.ca, 'than', t & (r['kb'] > .9 if r.get('co0') in GAN else True))]
         return [(s.nv, ten, t)]
 
     def ra_ngoai(s, r):

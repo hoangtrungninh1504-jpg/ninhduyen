@@ -101,6 +101,9 @@ Cập nhật 01/01/2027. Trạng thái: **Xong** (đã ở nhánh chính, đạt
 | Tương tác đặt ở giây 0: người thứ hai ngồi thụp, bật dậy, tóc văng xuyên nón | claude/ntv-cam-xuc | Xong ở nhánh, chờ ghép | dang_nguoi.test phần toi, xem khung chạy liền |
 | Người thứ nhất quay lưng: người thứ hai đi xuyên qua, app không báo | claude/ntv-cam-xuc | Xong ở nhánh, chờ ghép | Đi vòng; không kịp giờ thì báo Claude; đo khoảng cách hai người |
 | Ô biến mất, hiện lại đột ngột quanh động tác toàn thân | claude/ntv-cam-xuc | Xong ở nhánh, chờ ghép | Cụp tán, thu cán; xem khung chạy liền |
+| Làm chung: nhắc Claude khi app dời chỗ đứng quá 0,5 m, lối tới bị người, con vật, đồ vật chắn, đang ngồi mà được ôm; chỗ dời tới có người thì chọn chỗ khác | claude/ntv-cam-xuc | Xong ở nhánh, chờ ghép | dang_nguoi.test phần nhac; chạy qua chay_canh xem |
+| Cõng, ôm với máy quay tự đặt có lúc dừng hẳn vì KeyError co0 (may_quay.py, lỗi ẩn từ trước) | claude/ntv-cam-xuc | Xong ở nhánh, chờ ghép | dang_nguoi.test phần nhac, may_quay.test |
+| Tự tránh người thứ ba; đứng dậy rồi mới ôm | claude/ntv-cam-xuc | Bản kế nữa | Hiện mới nhắc, chưa tự làm |
 | Cõng khi cả hai đội nón lá thì bé lơ lửng (lỗi mới của e328faa) | claude/ntv-cam-xuc | Xong, vào nhánh chính ở 18ec1ba (c2056e1) | Xem hình, dang_nguoi.test |
 | Lượt kiểm trên GitHub về dưới 30 phút: bài nặng ra 7 máy Windows, 7 máy Linux song song; ôm khi đội mũ chia nhỏ; ve_nhanh.test chạy một mình | phiên ghép | Xong: lượt 53111451292 đạt 20 job trong 29 phút | Không bớt bài nào; đóng gói vẫn chờ mọi job đạt |
 | Bài có trình duyệt thật (khoảng 14 tệp) và một phần bài dựng hình trên Windows trước giờ tự bỏ qua trên GitHub, chỉ chạy ở máy ghép: cài trình duyệt ở Ubuntu, trỏ Python có bpy ở Windows | phiên ghép | Đã viết ở nhánh ban-ke, chưa chạy thử | Nhật ký không còn bỏ qua các bài đó vì thiếu trình duyệt, thiếu bpy |

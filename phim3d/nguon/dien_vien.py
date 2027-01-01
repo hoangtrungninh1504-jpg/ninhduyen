@@ -237,7 +237,13 @@ class DienVien(NhanVat):
             di_ = _loi_vong(pos[i0, :2], X_[0], *vong['tranh']); can_ = s._giay_toi(di_[1]); san = not vong['ban'] and t0 < .9*can_      # san: chưa bận gì mà không đủ giờ đi tới, mở phim đã ở gần hoặc đứng sẵn tại chỗ
             a = 0 if san else min(max(0, i0-int(can_*F_)), i0); doi = pos[a:i0, :2].copy(); q = np.linspace(0, 1, i0-a) if i0 > a else np.zeros(0)
             if i0 > a: di_ = _loi_vong(doi[0], X_[0], *vong['tranh'])
-            xa = di_[1]; f0 = max(0., 1-t0/(.9*can_)) if san else 0.
+            xa = di_[1]; f0 = max(0., 1-t0/(.9*can_)) if san else 0.; vong['tu'] = max(0., float(T[a]))
+            if san and t0 >= 1. and xa >= .25:      # mở phim đã ở gần: chỗ đứng, lối đi trùng người khác thì chọn hướng khác
+                S0 = A([np.interp(f0*xa, di_[2], di_[0][:, j]) for j in (0, 1)]); v0 = S0-X_[0]; khac = [(A(m._toa(m.s0, m.lan)[0])[:2], _vai(s)+_vai(m)) for m in s._nguoi_khac(vong)]; trong = lambda L: all(np.linalg.norm(L-c, axis=1).min() > k for c, k in khac)
+                if khac and not trong(di_[0][di_[2] >= f0*xa-1e-6]):
+                    for g in (25, -25, 50, -50, 75, -75, 100, -100, 130, -130, 180):
+                        co_, si_ = math.cos(math.radians(g)), math.sin(math.radians(g)); L = _loi_vong(X_[0]+A((co_*v0[0]-si_*v0[1], si_*v0[0]+co_*v0[1])), X_[0], *vong['tranh'])
+                        if L[1] < 1.5*(1-f0)*xa+.1 and trong(L[0]): di_ = L; xa, f0 = L[1], 0.; break
             if san and (t0 < 1. or xa < .25):
                 pos[:i0, :2] = X_[0]; h[:i0] = H_[0]; c_, r_, *g_ = vong['tranh']
                 if t0 >= .3 and g_ and g_[0] is not None: pos[:i0, :2] += .9*r_*A((math.cos(g_[0]), math.sin(g_[0])))*(1-muot((T[:i0]-t0+.5)/.5))[:, None]      # sắp được cõng: đứng sau lưng rồi mới lên
@@ -259,6 +265,48 @@ class DienVien(NhanVat):
         if s.chuyen_xe: LX.dat_cho(s, T, pos, h)      # sau khi đo đất, kẻo người ngồi trên xe bị kéo xuống đường
         return pos, h, kieu
     def _giay_toi(s, xa): return max(.35, xa/(DANG_DI['di']['chuan']*math.sqrt(s.L/.8)*.85)+.3)      # đi bộ tới chỗ làm chung mất bao lâu
+
+    def _nguoi_khac(s, vong): return [m for m in s.p.nv if m is not s and m is not vong['voi'] and getattr(m, 'la_nguoi', False)]
+    def _soi_chung(s):
+        """Nhắc người viết cảnh về việc làm chung: app dời chỗ đứng đã ghi; lối đi tới có người, đồ vật chắn; đang ngồi mà được ôm, bắt tay."""
+        import tuong_tac as TT
+        for j, (t0, t1, X_, _, _, v) in enumerate(s.ke):
+            if v.get('voi') is None: continue
+            viec = TT.TUONG_TAC[v['ten']][0].lower(); a = v['voi']; s._vi_tri(0.); tu = v.get('tu', t0)
+            if not v['ban']:      # a. mở phim không ở chỗ đã ghi
+                c0 = A(s._toa(s.s0, s.lan)[0])[:2]; c1 = A(s._vi_tri(0.)[0])[:2]; l = float(np.linalg.norm(c1-c0))
+                if l > .5:
+                    q = np.arange(max(0., s.s0-l-2), min(s.p.dai, s.s0+l+2), .05); P = [s._toa(x, 0.) for x in q]; i = int(np.argmin([abs((c1-A(o)[:2])@A((-math.sin(h), math.cos(h)))) + .01*np.linalg.norm(c1-A(o)[:2]) for o, h in P])); o, h = P[i]; n = float((c1-A(o)[:2])@A((math.cos(h), math.sin(h))))
+                    canh_bao(f"{s.ten} không kịp đi từ s={s.s0:g}, ngang={s.lan:g} tới {viec} với {a.ten} ở giây {t0:g}, nên app cho mở phim đứng ở s={q[i]:.1f}, ngang={n:.1f} (dời {l:.1f} m): đặt lại máy quay theo chỗ này, hoặc đặt tương tác từ giây {v['lau']+.1:.1f} trở đi để giữ chỗ đã ghi")
+            T = np.arange(tu, t0+.01, 1/12) if t0-tu > .05 else A([t0]); L = A([A(s._vi_tri(t)[0]) for t in T]); chan_ = None      # b. lối đi
+            for m in s.p.nv:
+                if m is s or m is a or chan_: continue
+                nguoi_ = getattr(m, 'la_nguoi', False) and m.X.kieu == 'hai_chan'; hop = None if nguoi_ else _hop_dat(m)
+                if not nguoi_ and hop is None: continue
+                for t, P in zip(T, L):
+                    M, h = m._vi_tri(t)[:2]; d = P-A(M)
+                    if abs(d[2]) > 1.5: continue
+                    if nguoi_: cham = math.hypot(d[0], d[1]) < _vai(s)+_vai(m)
+                    else: x, y = d[0]*math.cos(h)+d[1]*math.sin(h), -d[0]*math.sin(h)+d[1]*math.cos(h); cham = hop[0][0]-_vai(s) < x < hop[1][0]+_vai(s) and hop[0][1]-_vai(s) < y < hop[1][1]+_vai(s)
+                    if cham: chan_ = m.ten, t; break
+            for w in s.p.kho_tn.vat:
+                if chan_ or w['cha']: continue
+                V = s.p.kho_tn.diem(w)
+                for t, P in zip(T, L):
+                    d = V-P; d = d[(d[:, 2] > .15) & (d[:, 2] < s._cao)]
+                    if len(d) and np.hypot(d[:, 0], d[:, 1]).min() < _vai(s): chan_ = w['ten'], t; break
+            if chan_: canh_bao(f"{s.ten} {'đi' if t0-tu > .05 else 'đứng'} xuyên vào {chan_[0]} ở giây {chan_[1]:.1f} trên lối tới {viec} với {a.ten}: dời {chan_[0]} ra chỗ khác, hoặc đổi s, ngang, quay của {a.ten}, {s.ten}")
+            for x in (s, a):      # c. đang ngồi, nằm
+                if x._dang_ngoi(t0): canh_bao(f"{x.ten} đang ngồi hoặc nằm ở giây {t0:g} thì tới lúc {viec} với {(a if x is s else s).ten}, sẽ bật dậy giữa chừng: cho động tác ngồi hết (den=) trước đó ít nhất 1,5 giây, hoặc đặt tương tác muộn hơn")
+    def _dang_ngoi(s, t):
+        """Ngay trước giây t (lúc bắt đầu làm chung) người còn ngồi, quỳ, nằm không."""
+        if any(r.t0 < t and r.t3 > t for r in s.chuyen_xe) or any(k[0] < t-.01 and k[1] > t+.01 for k in s.ke): return True      # còn trên xe, còn dở việc chung khác
+        ca = lambda l: 'hong' in l.dt.duong and not l.chi; sau = [l.t0 for l in s.lenh if ca(l)]+[d['t'] for d in s._xep_di()]
+        for l in s.lenh:
+            if not ca(l) or l.t0 >= t-.25: continue
+            giu = getattr(l, 'tu_het', False) and getattr(l.dt, 'giu_cuoi', False) and not any(l.t0 < q < t-.25 for q in sau)      # ngồi xuống rồi ngồi nguyên
+            if (giu or l.t1 > t-.6) and float(l.dt.lay('hong', A([l.nhip(A([min(t, l.t1)]))[0]]), None)[0, 2]) < -.2: return True
+        return False
 
     def _mat_dat(s, pos, SN, roi):
         """Độ cao mặt đất dưới chân khi ra khỏi lòng đường (vỉa hè, bãi cỏ)."""
@@ -313,7 +361,7 @@ class DienVien(NhanVat):
         return s._kq
     def _vi_tri(s, t):
         k = s._noi_cho(); i = min(max(t*F_+1, 0), len(k[0])-1); a = int(i); b = min(a+1, len(k[0])-1); u = i-a; P = k[0] if not s.chuyen_xe else k[0]+s._ha; return Vector(P[a]*(1-u)+P[b]*u), float(k[1][a]*(1-u)+k[1][b]*u), 0., s._s(t)
-    def _khoa_cho(s): return (len(s.di_), len(s.quay_), len(s.ke), len(s.lui), str([(d['t'], d['s'], d['ngang'], d['kieu'], d['toc'], d['den']) for d in s.di_]), LX.khoa(s), tuple((id(l), l.t0, l.t1, l.bpm, l.to) for l in s.lenh) if any(_do_doi(s.X, l) is not None for l in s.lenh) else 0, s.p.giay)
+    def _khoa_cho(s): return (len(s.di_), len(s.quay_), len(s.ke), len(s.lui), str([(d['t'], d['s'], d['ngang'], d['kieu'], d['toc'], d['den']) for d in s.di_]), LX.khoa(s), tuple((id(l), l.t0, l.t1, l.bpm, l.to) for l in s.lenh) if any(_do_doi(s.X, l) is not None for l in s.lenh) else 0, s.p.giay, [(m.s0, m.lan) for m in s.p.nv] if s.ke else 0)
     def _noi_cho(s):
         khoa = s._khoa_cho()
         if getattr(s, '_cho', (None,))[0] != khoa: s._cho = khoa, s._cho_dung((np.arange(round((s.p.giay+s.p._dau_duoi/F_)*F_)+3)-1)/F_)
@@ -675,6 +723,12 @@ def _loi_vong(p, q, tam=None, r=0., goc=None):
             for sg in (1, -1): quet = max(0., (sg*(gq-gp)) % (2*math.pi)-mo-dong); g = gp+sg*(mo+np.linspace(0, quet, max(2, int(quet/.05)))); ds.append((quet, np.concatenate([p[None], tam+r*np.stack([np.cos(g), np.sin(g)], 1), q[None]])))      # men quanh rồi mới bước vào
             V = min(ds, key=lambda x: x[0])[1]; c = np.r_[0, np.cumsum(np.linalg.norm(np.diff(V, axis=0), axis=1))]; m = max(8, int(c[-1]/.03)); k = np.linspace(0, c[-1], m); D = np.stack([np.interp(k, c, V[:, j]) for j in (0, 1)], 1); D = em(D, min(5, m//6)); D[0], D[-1] = p, q
     c = np.r_[0, np.cumsum(np.linalg.norm(np.diff(D, axis=0), axis=1))]; return D, float(c[-1]), c
+def _vai(x): return float(x.X.do['vai_x'])+.10      # nửa bề ngang người đứng thả tay
+def _hop_dat(m):
+    """Khung bao con vật, xe trong hệ của nó: (góc thấp, góc cao)."""
+    if getattr(m, 'la_nguoi', False): return m._V.min(0), m._V.max(0)
+    I = np.linalg.inv(np.array(m.xe.matrix_world)); B = [np.array([c[:] for c in o.bound_box])@(I@np.array(o.matrix_world))[:3, :3].T+(I@np.array(o.matrix_world))[:3, 3] for o in m.xe.children_recursive if o.type == 'MESH' and not o.hide_render]
+    return (np.concatenate(B).min(0), np.concatenate(B).max(0)) if B else None
 def _than(x):
     import tuong_tac as TT
     r = x.t.r; return TT.Than({**r, 'cung': [(o, k) for o, k in r.get('cung') or () if hasattr(getattr(o, 'data', None), 'vertices')]}, ten=x.ten)      # điểm mốc rỗng, chữ... không có da để đo
@@ -824,7 +878,7 @@ def tuong_tac(phim, ten, t, a, b=None, **ts):
         kc = nv_ghep.kenh_tu_dt(x.X, dt); nv_ghep.them_dich(x.X, dt, kc); C = A(dt['cho']); W = goc+(C[:, 1:3]@Z[:2, :2].T @ np.eye(2, 3)); 
         ban = max([0., *(d['den'] for d in x._xep_di() if d['t'] < t), *(v[1] for v in x.ke if v[0] < t)]); tranh = (cho_[0], sum(be), f+math.radians(dts[0]['cho'][0][3])+math.pi/2 if np.linalg.norm(W[0, :2]-cho_[0]) < .5*sum(be) else None) if i else (None, 0.); lau = x._giay_toi(_loi_vong(cho_[i], W[0, :2], *tranh)[1])
         if ban and t-ban < .45*lau: canh_bao(f"{x.ten} không kịp đi tới chỗ {ds[0].ten if i else 'mình'} để {TT.TUONG_TAC[ten][0].lower()} ở giây {t:g} vì tới giây {ban:g} mới rảnh, sẽ thấy lướt đi; đặt tương tác từ giây {ban+lau:.1f} trở đi, hoặc cho hai người đứng gần nhau hơn")
-        x.ke.append((t, t+giay, W[:, :2], np.radians(C[:, 3])+f, t+C[:, 0]*60/k.bpm, dict(tranh=tranh, ban=bool(ban)))); x.cat.append((t, t+giay, True)); x.lenh.append(Lop(kc, t-.18, t+giay+.12, k.bpm, .75, .7, pha=lambda q: (q-t)*k.bpm/60)); x._kq = None      # rời việc đang làm (múa, cầm micro) sớm và thong thả, xong trước lúc chạm như cũ; hết thì cũng về từ từ
+        x.ke.append((t, t+giay, W[:, :2], np.radians(C[:, 3])+f, t+C[:, 0]*60/k.bpm, dict(tranh=tranh, ban=bool(ban), voi=ds[0] if i else None, ten=ten, lau=lau))); x.cat.append((t, t+giay, True)); x.lenh.append(Lop(kc, t-.18, t+giay+.12, k.bpm, .75, .7, pha=lambda q: (q-t)*k.bpm/60)); x._kq = None      # rời việc đang làm (múa, cầm micro) sớm và thong thả, xong trước lúc chạm như cũ; hết thì cũng về từ từ
         for nut, m in (dt.get('nut') or {}).items(): x._them_nut(nut, [(t+q[0]*60/k.bpm, q[1]) for q in m])
     if len(ds) == 2 and ten in ('khieu_vu', 'om', 'dap_tay', 'cong', 'dau_vo'):      # xong thì mỗi người lùi nửa bước, không đứng dính nhau
         D = ds[1].ke[-1][2][-1]-ds[0].ke[-1][2][-1]; l = float(np.linalg.norm(D)); can_l = .55*(ds[0].X.do['vai_x']+ds[1].X.do['vai_x'])*2+.35
