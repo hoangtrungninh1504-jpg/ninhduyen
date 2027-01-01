@@ -249,6 +249,10 @@ test('cú dài bẻ ở lúc không ai nói và nhớ chỗ của mình; chỗ t
   const L = Array.from({ length: 600 }, (_, i) => `câu số ${i} kể về con hổ chạy qua phố ${i * 7}`), t0 = Date.now(); V.chepBanDung({ ten: 'a', tom_tat: '', am: '', cu: L.map((k) => ({ ke: `ngày xưa ${k}`, chu: '' })), loi: [] }, { loi: L.map((x) => x.replace('kể về', 'nói tới').replace('chạy', 'nhảy')), hinh: [] }); assert.ok(Date.now() - t0 < 8000);
 });
 
+test('phim nói tiếng nào thì chữ lớn trên hình viết tiếng đó', () => {
+  const p = V.nhacViet({ sl: SL, loi: [], pt: { tom_tat: 'x', cu: SL.cu.map(() => ({ co: 'can', may: 'x', huong: 'khong', vai: [], noi: 'b1', ke: '' })) }, cd: new Set(['cach_edit']), cua: 'khac', vaiNv: {}, noiBc: { b1: 'pho' }, kho: { nhan_vat: [], boi_canh: [] }, tieng: 'en', yeu_cau: '', dai: 10, them: 0, tenNv: { ho: 'Hổ' } }); assert.match(p, /Chữ lớn trên hình \(chu\) cũng viết bằng Tiếng Anh/);
+});
+
 test('hàng đợi: viết kịch bản không chặn việc khác; bấm Hủy lần app tự sửa thì app thôi hẳn', async () => {
   const c = new Cover({ hang: srv.hang, am: srv.am, thuMuc: path.join(GOC, 'cover3'), nhip: 1e6 }); let xong; const lau = c.xep('a', 'viet', () => new Promise((r) => { xong = r; })); let da = false; await c.xep('b', 've', async () => { da = true; }); assert.ok(da && c.dangCo('a', 'viet')); let hai = false; const v2 = c.xep('c', 'viet', async () => { hai = true; }); await new Promise((r) => setTimeout(r, 20)); assert.equal(hai, false, 'mỗi lúc một việc viết'); xong(); await lau; await v2; assert.ok(hai);
   const p = { yeu_cau_app: 'sửa đi', da_sua: [1] }; mkdirSync(srv.hang.d('20260101000000abcdef'), { recursive: true }); writeFileSync(srv.hang.d('20260101000000abcdef', 'dan_y.json'), JSON.stringify({ chuong: [{ ma: 1, dai: 5 }, { ma: 2, dai: 5 }] })); c.suaChuong({ id: '20260101000000abcdef', yeu_cau: undefined }, p, { cu: [], loi: [] }, { cu: [], loi: [] }); assert.equal(p.thoi_sua, true); await c.tat();
