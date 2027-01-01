@@ -30,8 +30,9 @@ Cập nhật 01/01/2027. Trạng thái: **Xong** (đã ở nhánh chính, đạt
 | Cover: cận mặt cả nhóm 2, 3 con bị quay rộng thành toàn thân | claude/ntv-cover-hinh | Đã gộp ở nhánh ban-ke (de976ee), chờ kiểm | Cú 3, 7, 24 của mẫu tự tạo ra đúng cỡ cận |
 | Cover: chạy trọn đường "Làm thử 15 giây đầu" rồi "Lấy cả video" trên mẫu tự vẽ trên 2 phút, có khẩu hiệu suốt | claude/ntv-cover-video | Đã gộp chung ở nhánh ban-ke, chờ chạy thử | Claude thật ra trọn phim, xem hình, đo thời gian |
 | Các con nằm tựa vào nhau; con nhỏ đi trên lưng, bụng con lớn | Chờ phiên chính chia: động tác mới cần phiên nhân vật, động tác; phần nhận ra từ mẫu và dặn Claude thì claude/ntv-cover-video | Chưa làm, đã đề xuất | Hình thật: thân chạm nhau, không xuyên, không lơ lửng |
-| Ôm, bắt tay đặt ở giây 0: khung đầu người thứ hai ngồi thụp rồi bật dậy, tóc văng xuyên nón; ôm khi người thứ nhất quay lưng lại thì người thứ hai đi xuyên qua, app không báo (lỗi cũ) | claude/ntv-cam-xuc | Chưa làm | Cảnh tái hiện: anh_tuan ngang=3.9 quay=90, co_lan ngang=2.9 quay=-90, om ở giây 0 và 0,7 |
-| Cầm ô: trước, sau động tác toàn thân ô biến mất rồi hiện lại đột ngột | claude/ntv-cam-xuc | Chưa làm, nhỏ | Xem khung chạy liền |
+| Ôm, bắt tay đặt ở giây 0: khung đầu người thứ hai ngồi thụp rồi bật dậy, tóc văng xuyên nón; ôm khi người thứ nhất quay lưng lại thì người thứ hai đi xuyên qua, app không báo (lỗi cũ) | claude/ntv-cam-xuc | Đã gộp ở nhánh ban-ke (6bf366e), phiên soi: đạt bản b5f4f7f, chờ kiểm bản gộp | Cảnh tái hiện: anh_tuan ngang=3.9 quay=90, co_lan ngang=2.9 quay=-90, om ở giây 0 và 0,7 |
+| Cầm ô: trước, sau động tác toàn thân ô biến mất rồi hiện lại đột ngột | claude/ntv-cam-xuc | Đã gộp ở nhánh ban-ke (6bf366e), phiên soi: đạt | Xem khung chạy liền |
+| Tới chỗ làm chung mà có người thứ ba chắn: người thứ hai đi xuyên qua; giờ đã có câu báo cho Claude (6bf366e), chưa tự tránh. Đồ vật chắn cũng chỉ báo | claude/ntv-cam-xuc | Chưa làm phần tự tránh | Chọn phía trống, tâm hai người cách trên 0,5 m |
 | Cover: nút cất động tác bắt được vào Kho | claude/ntv-cover-video | Chưa làm | Bấm ở trang Cover, thấy món trong ngăn Động tác |
 | Cover: nghe đủ câu khi nhạc nền to | claude/ntv-cover-tieng | Xong; chưa thử phim thật | Số trước, sau ở COVER.md; chưa thử phim thật, chưa chạy Windows |
 | Claude viết cảnh nhanh hơn: xem thử ít lần hơn | claude/ntv-thu-app-that | Xong; chưa đo lại bằng Claude thật sau khi gộp | So 2 phim mỗi bên, chất lượng không giảm |
@@ -125,7 +126,7 @@ Tốc độ trên card thật và mốc 15 giây trong 3 phút; cảnh báo củ
 Bản kế chỉ lấy việc đạt và được người khác soi; việc chưa kịp để bản sau, không giữ cả bản để chờ.
 | Việc | Ai làm | Nhánh | Thế nào là xong |
 |---|---|---|---|
-| Sửa do_san.test trượt trên Windows (lượt 53115214408) | Con vật | claude/ntv-con-vat | Chạy đạt trên Windows, không bỏ bài |
+| Sửa do_san.test trượt trên Windows (lượt 53115214408) | Phiên ghép đã làm | claude/ntv-ghep fe776a4 | Đã sửa ở bài kiểm, tái hiện đúng Node 26.15.1; chờ lượt 53118705874 |
 | Bài bấm nút chạy thật trên Windows bằng Edge; đọc và sửa lỗi Windows | Phiên mới: Windows | claude/ntv-windows | Lượt Windows đạt, danh sách bỏ qua có lý do từng bài |
 | Phim 15 giây xong trong 3 phút | Phiên mới: Tốc độ | claude/ntv-toc-do | 5 lượt Claude thật, trung bình dưới 180 giây cả viết và vẽ, điểm hình không thấp hơn bản hiện tại |
 | Cover video trên 2 phút, trọn phim | Phiên mới: Cover dài | claude/ntv-cover-dai | Hai phim trên 2 phút bằng Claude thật, tắt giữa chừng làm tiếp được |
