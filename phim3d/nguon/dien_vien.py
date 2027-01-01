@@ -90,7 +90,7 @@ class DienVien(NhanVat):
         if ten.endswith('.dongtac.json'):      # động tác bắt từ video
             import dong_tac_ngoai as N
             if s.X.kieu != 'hai_chan' or 'tay_T' not in s.X.chi: raise ValueError(f'{s.ten} không có hai tay hai chân nên không theo được động tác của người')
-            d = N.doc(_tim_tep(ten)); [canh_bao(f'{ten}: {c}') for c in d['ghi_chu']]; return N.kenh(d, s.X)
+            d = N.doc(_tim_tep(ten)); ra = N.kenh(d, s.X); [canh_bao(f'{ten}: {c}') for c in d['ghi_chu']]; return ra
         kho = s.p.__dict__.setdefault('_dt_kho', {}); k = (s.ma, ten)
         if k not in kho:
             import nhay_mua, dong_tac
