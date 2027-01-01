@@ -65,20 +65,23 @@ export function tenCu({ ke, co, ai = [] }) {
 const KHOA_SUA = ['yeu_cau', 'rieng', 'model', 'dau_goc', 'ghi_chu', 'am_thanh', 'hieu_ung', 'tai_nguyen', 'dai', 'dai_cu', 'tu', 'den', 'co_cu', 'canh_nguyen', 'loi_canh', 'sua_dai', 'chuong'];
 
 export class HangDoi {
-  constructor({ thuMuc = DU_AN, claude = timClaude } = {}) {
+  constructor({ thuMuc = DU_AN, claude = timClaude, nap = true } = {}) {
     this.goc = thuMuc; this.timClaude = claude; this.ds = new Map(); this.dang = null; this.help = null; this.tatHan = false; this.dangGhep = new Set(); this.tienGhep = new Map(); this.ngan = new Set(); this.anhNay = null; this.banTv = 0; this.moLuc = randomBytes(4).toString('hex');
     mkdirSync(thuMuc, { recursive: true });
-    for (const id of readdirSync(thuMuc)) {
-      if (!MA.test(id)) continue;
-      try {
-        const v = docPhim(path.join(thuMuc, id), id);
-        if (!v) continue;
-        if (DANG.has(v.trang_thai)) Object.assign(v, { buoc: cauGianDoan(v), trang_thai: 'gian_doan', con_lai: undefined });
-        this.ds.set(id, v);
-      } catch { /* thư mục lạ hoặc hỏng: bỏ qua, không xóa */ }
-    }
-    try { suyBan(this); } catch (e) { console.error('Không suy được số bản:', e); }
+    if (nap) { for (const id of readdirSync(thuMuc)) this.napMot(id); this.napXong(); }
   }
+  napMot(id) {
+    if (!MA.test(id)) return;
+    try {
+      const v = docPhim(path.join(this.goc, id), id);
+      if (!v) return;
+      if (DANG.has(v.trang_thai)) Object.assign(v, { buoc: cauGianDoan(v), trang_thai: 'gian_doan', con_lai: undefined });
+      this.ds.set(id, v);
+    } catch { /* thư mục lạ hoặc hỏng: bỏ qua, không xóa */ }
+  }
+  napXong() { try { suyBan(this); } catch (e) { console.error('Không suy được số bản:', e); } }
+  /** Lúc mở app, với nap: false: đọc từng phim và nhường giữa chừng. Chưa đọc xong thì chưa ai được dùng hàng đợi này. */
+  async napDan(nhuong, bao = () => {}) { const ds = readdirSync(this.goc); for (let i = 0; i < ds.length; i++) { this.napMot(ds[i]); bao(i + 1, ds.length); await nhuong(); } this.napXong(); return this; }
 
   /** Thư mục của một phim, hoặc của một chương trong phim dài. */
   duong(id) { return duongViec(id); }

@@ -11,21 +11,22 @@ import { AN, BOI_CANH, CHAT_LUONG, CHUYEN_CANH, DAI, HIEU_UNG, KIEU_QUAY, MODEL,
 import { layLogo, luuLogo, tepLogo, xoaLogo } from './hau_ky.mjs';
 import { HangDoi } from './viec.mjs';
 import { laHetDia } from './ve_nhanh.mjs';
-import { BANG, Xuong } from './tu_tao.mjs';
-import { KhoAm, NANG_NHAT, docCongThucAm, docWav, kiemGiong } from './am_thanh.mjs';
+import { BANG, TU_TAO, Xuong } from './tu_tao.mjs';
+import { KHO_AM, KhoAm, NANG_NHAT, docCongThucAm, docWav, kiemGiong } from './am_thanh.mjs';
 import { ThuVien, tenTai } from './thu_vien.mjs';
 import { TroApp, congDaDung, deHieu } from './tro_app.mjs';
 import { canhVang, dongCuaSo, moCuaSo } from './cua_so.mjs';
 import { chayThang } from './mo_app.mjs';
 import { dungConSot } from './con_sot.mjs';
 import { docPhienBan, tepHoTro } from './ho_tro.mjs';
-import { docDangMo, ghiDangMo, giuCho } from './mot_app.mjs';
+import { docDangMo, ghiDaNap, ghiDangMo, giuCho } from './mot_app.mjs';
+import { lamNong, taoNhuong } from './nap_dan.mjs';
 import { batLoiLa, moNhatKy } from './nhat_ky.mjs';
 import { donKhungHuy, trongGB } from './o_dia.mjs';
-import { Cover, NANG_NHAT as NANG_NHAT_CV } from './cover.mjs';
+import { Cover, KHO_COVER, NANG_NHAT as NANG_NHAT_CV } from './cover.mjs';
 import { Card } from './card.mjs';
 import { KHOA } from './khoa_nang.mjs';
-import { KhoTaiNguyen, nganAmThanh, NANG_NHAT as NANG_NHAT_TN } from './kho_tai_nguyen.mjs';
+import { KHO_TN, KhoTaiNguyen, nganAmThanh, NANG_NHAT as NANG_NHAT_TN } from './kho_tai_nguyen.mjs';
 
 const CONG = 4173, SO_CONG = 20;
 const DAU = createHash('sha256').update(PHIM3D).digest('hex').slice(0, 16); // nhận ra chính app này đang mở sẵn
@@ -53,7 +54,9 @@ const tenTep = (s) => s.replace(/[\\/:*?"<>|\u0000-\u001f]/g, ' ').replace(/[. ]
 /** Tên tệp tải về có dấu tiếng Việt; trình duyệt cũ dùng tên không dấu. */
 const taiVe = (ten, phu) => `attachment; filename="${phu}"; filename*=UTF-8''${encodeURIComponent(ten).replace(/['()*]/g, (c) => `%${c.charCodeAt(0).toString(16).toUpperCase()}`)}`;
 
-export function taoServer({ hang = new HangDoi(), xuong = new Xuong(), am = new KhoAm(), kho = new KhoTaiNguyen({ xuong }).cam(nganAmThanh(am, { docCongThucAm, docWav })), xemGiong = kiemGiong, xemMoiTruong = kiemTra, cai = caiDat, moClaude = moCuaSoClaude, thuLai = () => mayNhanh({ lai: true }), moThuMuc, may, cover: coverSan } = {}) {
+const taoKhoTn = (xuong, am) => new KhoTaiNguyen({ xuong }).cam(nganAmThanh(am, { docCongThucAm, docWav }));
+
+export function taoServer({ hang = new HangDoi(), xuong = new Xuong(), am = new KhoAm(), kho = taoKhoTn(xuong, am), xemGiong = kiemGiong, xemMoiTruong = kiemTra, cai = caiDat, moClaude = moCuaSoClaude, thuLai = () => mayNhanh({ lai: true }), moThuMuc, may, cover: coverSan } = {}) {
   const cover = coverSan ?? new Cover({ hang, am, coGiong: () => giong?.co !== false });
   const thuVien = new ThuVien(hang, { mo: moThuMuc });
   const caiVao = { chay: false, tien_do: null, loi: null };
@@ -233,7 +236,8 @@ async function laAppNay(cong) {
     const d = docDangMo(), dung = d?.song && d.cong === cong; // app của đúng thư mục này còn sống và giữ cổng này
     if (!dung && i >= 4) return false;
     if (dung && i === 1) console.log('App đang mở sẵn nhưng chưa trả lời, đang chờ...');
-    if (dung && i >= (Number(process.env.NTV_CHO_APP) || 20)) { console.error('App đang mở sẵn nhưng không trả lời. Đóng cửa sổ đen của app cũ rồi mở lại. Không thấy cửa sổ đó thì khởi động lại máy.'); process.exit(1); } // hai app cùng ghi một kho thì hỏng phim
+    // Đang đọc kho thì ổ đĩa có thể đứng rất lâu ở một tệp, nên chờ vài phút thay vì nửa phút.
+    if (dung && i >= (Number(process.env.NTV_CHO_APP) || (d.nap ? 120 : 20))) { console.error('App đang mở sẵn nhưng không trả lời. Đóng cửa sổ đen của app cũ rồi mở lại. Không thấy cửa sổ đó thì khởi động lại máy.'); process.exit(1); } // hai app cùng ghi một kho thì hỏng phim
   }
 }
 
@@ -261,26 +265,34 @@ if (chayThang(import.meta.url)) {
   let daMo = false; moNhatKy(); batLoiLa(() => daMo);
   // Dò app đang mở sẵn trước khi đọc hàng đợi, để hai cửa sổ không cùng làm một việc. Dò được cổng thì giữ luôn, không nhả ra rồi mở lại.
   // Bản đang chạy ẩn có thể ở cổng khác cổng đầu (lúc nó mở, cổng đầu bận), nên hỏi cổng nó ghi lại trước.
+  const nap = { xong: 0, tong: 0 }; // đã đọc mấy phim trên tổng số
+  const guiSom = (s, x, ma = 200) => { s.writeHead(ma, { ...AN_TOAN, 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' }); s.end(JSON.stringify(x)); };
+  const tra = { '/api/song': (q, s) => guiSom(s, { app: 'ntv-render-video-game', dau: DAU }), '/api/mo-app': (q, s) => guiSom(s, { cua_so: 0, dang_tat: false, dang_mo: true, dang_nap: nap }) };
   const tim = async () => {
     const dm = docDangMo(); for (const c of [dm?.song && dm.cong, congDaDung()]) if (c && await laAppNay(c)) return { cong: c, coSan: true };
-    const thu = http.createServer(), tha = giuCho(thu, DAU); return { ...await moCong(thu, Number(process.env.NTV_CONG) || CONG), thu, tha };
+    const thu = http.createServer(), tha = giuCho(thu, { tra, duoc: (q) => duocPhep(q.headers, thu.address()?.port), tuChoi: (s) => guiSom(s, deHieu({ loi: 'Từ chối' }), 403) }); return { ...await moCong(thu, Number(process.env.NTV_CONG) || CONG), thu, tha };
   };
   let { cong, coSan, thu, tha } = await tim();
-  // Vừa bấm Tắt app rồi mở lại: chờ app cũ tắt hẳn. Không trả lời nữa cũng có thể là vừa tắt xong giữa hai câu hỏi, nên dò lại vài lần.
-  for (let i = 0, im = 0; coSan && i < 60; i++) {
-    const m = await hoiTuXa(`http://127.0.0.1:${cong}`); if (m ? !m.dang_tat : ++im > 3) break;
-    await new Promise((r) => setTimeout(r, 250)); ({ cong, coSan, thu, tha } = await tim());
-  }
-  const u = `http://127.0.0.1:${cong}`;
-  if (coSan) { console.log(`App đang mở sẵn tại ${u}`);
-    // Bấm đúp hai lần liền: cửa sổ của lần đầu đang lên (hoặc còn đọc kho phim, chưa trả lời), chờ nó thay vì mở thêm cái nữa.
-    let m = await hoiTuXa(u); const cho = !m || m.dang_mo; for (let i = 0; i < 5 && !m; i++) m = await hoiTuXa(u);
-    for (let i = 0; i < 180 && m?.dang_mo; i++) { await new Promise((r) => setTimeout(r, 250)); m = await hoiTuXa(u); }
+  const lai = async () => { await new Promise((r) => setTimeout(r, 250)); ({ cong, coSan, thu, tha } = await tim()); };
+  // App đã mở sẵn ở tiến trình khác. Mỗi vòng hỏi nó một câu rồi chọn: nó vừa tắt hoặc chết thì dò lại (có thể tới lượt mình làm app), nó đang mở thì chờ, còn lại thì nhường.
+  // Nó bị đứng hẳn thì laAppNay() trong tim() báo người dùng rồi thoát.
+  for (let im = 0, tat = 0, cho = false, baoCho = false, het = Date.now() + 600e3; coSan;) {
+    const u = `http://127.0.0.1:${cong}`, m = await hoiTuXa(u);
+    if (!m && ++im <= 8) { cho = true; await lai(); continue; } if (m) im = 0;
+    if (m?.dang_tat && ++tat <= 60) { await lai(); continue; }
+    // Bấm đúp hai lần liền: cửa sổ của lần đầu đang lên, hoặc app còn đọc kho phim. Chờ nó thay vì mở thêm cái nữa.
+    if (m?.dang_mo) { cho = true; if (!(m.cua_so > 0) && Date.now() < het) { if (!baoCho) console.log('App đang mở sẵn và còn đang đọc kho phim, chờ nó xong...'); baoCho = true; await new Promise((r) => setTimeout(r, 250)); continue; } }
+    console.log(`App đang mở sẵn tại ${u}`);
     await baoMo({ u, cua_so: (cho && m?.cua_so > 0) || await moCuaSo(u, demTuXa(u)) }); process.exit(0);
   }
+  const u = `http://127.0.0.1:${cong}`;
   if (ghiDangMo(cong)) console.error('Lần trước app bị tắt ngang.');
   await dungConSot();
-  const srv = taoServer({ may: thu }); srv.tro.dangMo = true; tha(); daMo = true; donKhungHuy(srv.hang);
+  // Đọc từng phần, giữa chừng vẫn trả lời được: kho rất lớn hay ổ rất chậm thì lần mở thứ hai vẫn biết app này còn sống.
+  const nhuong = taoNhuong(); await lamNong([TU_TAO, KHO_AM, KHO_TN, path.join(KHO_TN, 'thung_rac'), KHO_COVER]);
+  const hang = await new HangDoi({ nap: false }).napDan(nhuong, (xong, tong) => Object.assign(nap, { xong, tong }));
+  const xuong = new Xuong(); await nhuong(); const am = new KhoAm(); await nhuong(); const kho = taoKhoTn(xuong, am); await nhuong();
+  const srv = taoServer({ may: thu, hang, xuong, am, kho }); ghiDaNap(cong); srv.tro.dangMo = true; tha(); daMo = true; donKhungHuy(srv.hang);
   console.log(`\nNTV Render Video Game đang chạy tại ${u}${process.env.NTV_AN ? '' : '\nGiữ cửa sổ này mở. Muốn tắt app thì đóng cửa sổ này, hoặc bấm Tắt app.'}`);
   try { srv.tro.ghiNho({ cong }); } catch (e) { console.error('Không ghi nhớ được cổng:', e.message); }
   srv.hang.keTiep();
