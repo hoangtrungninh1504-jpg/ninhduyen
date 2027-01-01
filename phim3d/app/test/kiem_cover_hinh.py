@@ -136,6 +136,21 @@ def chuyen_canh(d):
 
 
 @bai
+def cat_tron_khung(d):
+    """Phim đổi kiểu quét hay tốc độ khung: chỗ cắt bị trộn vào một khung, hai cú cùng tông và máy rung; người cử động mạnh thì không báo nhầm."""
+    dau = [0, 40, 85, 130, 170]; n = 210
+    def cua(i, f):      # mọi cú cùng một nền, chỉ khác chỗ đứng và nhân vật, nên độ tụt ở chỗ cắt nhỏ
+        t = f/24; return np.asarray(khung(5, x=.35*(i % 2)+.02*math.sin(t*19+i), y=.03*math.sin(t*23), z=1.25+.25*(i % 3), nv=[(.3+.4*(i % 2)+.10*math.sin(t*7), .55+.08*math.sin(t*11), .9, ((210, 60, 50), (60, 90, 200), (70, 170, 80))[i % 3])]), np.float32)
+    def sinh():
+        for f in range(n):
+            i = max(j for j in range(5) if dau[j] <= f); im = cua(i, f)
+            if i and f == dau[i]: im = (cua(i-1, f)+im)/2
+            yield np.clip(im, 0, 255).astype(np.uint8)
+    ghi(f'{d}/tronkhung.mp4', sinh()); h = mo(f'{d}/tronkhung.mp4', d, chu=False, anh=False); a = [(c['khung_tu'], c['chuyen']) for c in h['cu']][1:]; print('  ', a)
+    assert len(a) == 4 and all(abs(x-y) <= 1 and k == 'cat' for (x, k), y in zip(a, dau[1:])), a
+
+
+@bai
 def khong_cat(d):
     """Chớp sáng, khung lỗi, máy rung mạnh, máy lia nhanh rồi dừng, nhân vật to chạy ngang: không được báo là cắt."""
     def sinh():

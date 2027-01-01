@@ -83,14 +83,22 @@ Số đo (máy 4 nhân, Linux, đọc chữ bằng rapidocr):
 | Cấy giật, đứng hình, nhấp nháy, máy giật, khung đen vào phim app vẽ | tìm ra hết, đúng giây |
 | Video 30 phút 720p, 1200 cú (phim app lặp lại 150 lần) | đủ 1200 cú, đỉnh bộ nhớ 473 MB, 16 phút lúc máy đang bận việc khác |
 
-Chỗ hay sót: quét, vòng tròn, hòa mờ khi máy cũng đang lia nhanh. Chưa thử: Windows thật, phim người thật quay ngoài đời (video thử theo quy ước là tự dựng), Dolby Vision.
+Chỗ hay sót: quét, vòng tròn, hòa mờ khi máy cũng đang lia nhanh. Chưa thử: Windows thật, Dolby Vision, video quay bằng điện thoại.
+
+**Người thật.** Hai phim phạm vi công cộng, 44 phút, nguồn ở `COVER_DONG_TAC.md`: Không quân Mỹ (640x480) và Bộ Nông nghiệp Mỹ 1983 (bản 320x240, băng cũ). Không có đáp án sẵn nên soi bằng mắt:
+
+- 104 chỗ hòa mờ, trượt màn được xem lại: đúng cả 104. Chỗ cắt thẳng chưa soi hết, và chưa rà hết hai phim để đếm chỗ sót.
+- Hai đoạn 32 giây có đáp án ghi tay trước: 8 chỗ chuyển cảnh, lượt đầu tìm ra 7, sau khi sửa đủ 8. Chỗ sót là cắt bị trộn vào đúng một khung, hay gặp ở phim đổi kiểu quét, đổi tốc độ khung. Cả hai phim sau khi sửa: thêm 5 chỗ cắt thật, không thừa; ở bản đã đổi sang 24 hình mỗi giây thì thừa 1 (lúc hiệu ứng lật hình bắt đầu).
+- Ba chỗ báo nhầm là quét vì người quay đầu sát máy hoặc máy lia nhanh: đã sửa.
+- Còn lại: thẻ ảnh bay vào, lật ra trên cùng một nền vẫn được báo là quét (phim Không quân có 11 chỗ). Chữ nhỏ máy đọc còn sai.
+- Làm trọn cover bằng Claude từ hai đoạn đó, mỗi đoạn một lượt: 85 và 94 điểm (chấm trước khi sửa chỗ cắt trộn khung và cách máy vừa lia vừa phóng, chưa chạy lại trọn vòng). Riêng chương có cú vừa lia vừa phóng, vẽ lại bằng máy mới: máy quay từ 81 lên 87, nhân vật hết trôi khỏi hình. Cận bàn chân chạy bị làm thành cận mặt vì cỡ cảnh chỉ tính theo mặt. Tông màu lệch nhiều (23 và 58 điểm) vì Claude chọn bối cảnh khác màu.
 
 ## Đặt máy theo số đo của mẫu
 
 `p.quay(kiểu, nv, tu, den, co=, mat=, than=, may=(ngang, doc, phong, xoay))` trong `nguon/may_quay.py`. Ghi `mat`, `than` hoặc `may` thì kiểu quay chỉ còn quyết định góc nhìn; không ghi thì mọi kiểu quay y như trước.
 
 - `mat`: cả đầu, từ đỉnh đầu tới cằm, không kể tai, sừng, cao bao nhiêu so với bề cao hình. `than`: cả người, hoặc cả thú lẫn xe; dùng cho toàn cảnh vì lúc đó đầu quá nhỏ để đo.
-- `may`: cho **cả cú**, không phải mỗi giây. Lia phải, ngẩng lên là dương; `phong` là cuối cú to gấp mấy lần đầu cú. Mắt nhân vật luôn được giữ trong hình: lia quá xa thì bị bớt lại.
+- `may`: cho **cả cú**, không phải mỗi giây. Lia phải, ngẩng lên là dương; `phong` là cuối cú to gấp mấy lần đầu cú. Nhân vật luôn được giữ trong hình (trọn đầu, cận quá thì giữ mắt): lia quá xa thì bị bớt lại; vừa lia vừa phóng lớn thì hai đầu cú được tính riêng. Phóng tối đa 4 lần.
 - Claude ước lượng `mat`, `than` lúc xem ảnh mẫu (`phan_tich.json`); chuyển động lấy từ `hinh.json`. `loiKe` viết sẵn cả lệnh để Claude chép vào cảnh. Người dùng đổi cỡ cảnh trên trang thì bỏ `mat`, `than` của cú đó.
 - Xe phải đứng ở các cú này: máy bám xe đang chạy thì nền tự trôi, không khớp mẫu được.
 
