@@ -214,8 +214,8 @@ export class Cover {
   async chup(x, sl, th) {
     const d = (...t) => this.d(x.ma, 'anh', ...t); rmSync(d(), { recursive: true, force: true }); mkdirSync(d(), { recursive: true });
     const lay = sl.cu.map((c) => { const a = Math.round(c.tu * 24), b = Math.round(c.den * 24) - 1, le = Math.min(3, (b - a) >> 2); return [a + le, (a + b) >> 1, b - le]; }), kh = [...new Set(lay.flat())].sort((a, b) => a - b);
-    for (let i = 0; i < kh.length; i += 240) { // từng đợt 240 hình: biểu thức chọn khung dài quá thì ffmpeg không nhận, và khỏi giải mã lại cả video
-      const ds = kh.slice(i, i + 240), a = ds[0], loc = `select='${ds.map((k) => `eq(n,${k - a})`).join('+')}',scale='if(gt(iw,ih),480,-2)':'if(gt(iw,ih),-2,480)'`;
+    for (let i = 0; i < kh.length; i += 48) { // từng đợt 48 hình: ffmpeg mới không nhận biểu thức cộng quá dài (báo thiếu bộ nhớ), và khỏi giải mã lại cả video
+      const ds = kh.slice(i, i + 48), a = ds[0], loc = `select='${ds.map((k) => `eq(n,${k - a})`).join('+')}',scale='if(gt(iw,ih),480,-2)':'if(gt(iw,ih),-2,480)'`;
       const r = await this.chayTt(timFfmpeg(), [...KHOA, '-y', '-loglevel', 'error', ...(a ? ['-ss', ((a - .4) / 24).toFixed(4)] : []), '-i', this.d(x.ma, 'xem.mp4'), '-vf', loc, '-frames:v', String(ds.length), '-an', '-fps_mode', 'passthrough', '-q:v', '4', '-start_number', String(i + 1), d('k_%05d.jpg')], th);
       if (r.ma !== 0) { console.error('Chụp ảnh lỗi:', r.duoi.slice(-3).join(' ')); throw new Error('chụp ảnh từng cú không được'); }
     }
