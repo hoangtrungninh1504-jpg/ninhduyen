@@ -71,7 +71,7 @@ def ve(ds, tep, may, dich, fov=30, rong=1400, cao=900, nen=(.62, .80, .95), dat=
     w = bpy.data.worlds.new('W'); s.world = w; w.use_nodes = True; b = w.node_tree.nodes['Background']; b.inputs[0].default_value = (*nen, 1); b.inputs[1].default_value = .7
     mat_troi(42, -32, 2.5, (1, .95, .88)); me = mesh('San', [(-30, -30, 0), (30, -30, 0), (30, 30, 0), (-30, 30, 0)], [(0, 1, 2, 3)], [vat_lieu('San', dat, .9)]); vat_the('San', me, s.collection)
     m = may_quay(may, dich); m.data.sensor_fit = 'VERTICAL'; m.data.angle = math.radians(fov); bpy.context.view_layer.update()
-    P = NS(hoan_tat=lambda: None, hinh_goc=[(1, None)], so_khung=1, cot=cot, may_luc=None, _tk=None, gio=lambda t: t, cu_hien=lambda: [dict(khung=0)], nv=[NS(xe=nv['mat'], mat=nv['mat'], _vi_tri=lambda t: (NS(z=0.),)) for nv in nvs]); hieu_ung.xuat = lambda *a: None
+    P = NS(hoan_tat=lambda: None, hinh_goc=[(1, None)], so_khung=1, cot=cot, may_luc=None, _tk=None, _tt_troi=None, gio=lambda t: t, cu_hien=lambda: [dict(khung=0)], nv=[NS(xe=nv['mat'], mat=nv['mat'], _vi_tri=lambda t: (NS(z=0.),)) for nv in nvs]); hieu_ung.xuat = lambda *a: None
     tm = tempfile.mkdtemp(prefix='ntv_ng_'); xuat_nhanh.xuat_canh(P, tm, rong, cao); tep = os.path.abspath(tep)
     js = f"import {{veNhanh}} from {json.dumps('file://'+os.path.join(G, 'app', 've_nhanh.mjs'))}; await veNhanh({{thuMucCanh:{json.dumps(tm)},tepRa:{json.dumps(tep)},rong:{rong},cao:{cao},tong:1,anhTai:1,hanMoMs:120000,hanKhungMs:240000}}); process.exit(0)"
     r = subprocess.run(['node', '--input-type=module', '-e', js], capture_output=True, text=True); print(so, r.stderr[-600:] if r.returncode else 'ok', flush=True)

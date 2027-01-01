@@ -114,6 +114,22 @@ for sd3, ten, chu in ((bo_ngon('cai', 'nhan'), 'ok', 'ngón cái'.split()[1]), (
         dung(chu in str(e) and ten in str(e), f'câu báo khó hiểu: {e}')
 dung(d.lay('đếm 5', so_do=bo_ngon('cai', 'nhan'))['moc'], 'đếm 5 ba ngón')
 
+# 6d. Bò: em bé đầu to, lưng dài, tay ngắn vẫn ngẩng mặt, tay chống dưới vai
+def em_be():
+    k = {j: np.array(v, float) for j, v in d.THAN_MAU['nguoi'].items()}
+    for j in k:
+        if j.startswith(('hang', 'goi', 'co_chan', 'mui_chan')): k[j] = k[j] * [1, .6, .5]
+    for j in k:
+        if not j.startswith(('hang', 'goi', 'co_chan', 'mui_chan')): k[j] = k[j] - [0, 0, .335]
+    for s in 'TP':
+        g = k['vai_' + s].copy()
+        for j in k:
+            if j.startswith(('khuyu_' + s, 'co_tay_' + s, 'ban_tay_' + s)) or j.startswith('ngon') and f'_{s}_' in j: k[j] = g + (k[j] - g) * .62
+    return d.do_than(k)
+for sd6 in (d.do_than(), em_be()):
+    x = d.lay('bò', so_do=sd6); K = d._nhap(x, sd6); Rg, X = d._fk(K, sd6); cui_mat = np.degrees(np.arcsin(Rg['dau'][:, 2, 1])); duoi = np.stack([X['co_tay_' + s][:, 1] - X['vai_' + s][:, 1] for s in 'TP'])
+    dung(not d.kiem(x, sd6) and cui_mat.max() < 25 and abs(duoi).max() < .75 * sd6.tay, f'bò: mặt cúi {cui_mat.max():.0f} độ, tay lệch vai {abs(duoi).max() / sd6.tay:.2f} bề dài tay; {d.bao_loi(x, sd6)}')
+
 # 7. Mọi chữ ghi trong hướng dẫn đều dùng được, ví dụ đầu tệp chạy được
 H = d.__doc__
 def chu(tu, toi): return [q.strip() for q in H.split(tu, 1)[1].split(toi, 1)[0].replace(';', ',').replace('hoặc', '').replace('\n', ' ').split(',')]
