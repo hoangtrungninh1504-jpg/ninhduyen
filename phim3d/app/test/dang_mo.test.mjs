@@ -8,6 +8,7 @@ import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { chayTiep, dungHinh } from './ci/tam_ngung.mjs';
 
 const T = path.dirname(fileURLToPath(import.meta.url)), APP = path.dirname(T), GOC = mkdtempSync(path.join(tmpdir(), 'ntv đang mở ')), WIN = process.platform === 'win32';
 Object.assign(process.env, { NTV_DU_AN: path.join(GOC, 'goc', 'du_an'), NTV_MOI_TRUONG: path.join(GOC, 'goc', 'mt') });
@@ -63,10 +64,10 @@ test('app đầu chết giữa lúc đọc kho: lần mở thứ hai tự mở a
   await cho(() => dangChay(b) || b.ma !== undefined, 'lần hai thành app'); assert.ok(dangChay(b), b.nk); b.kill(); await b.het;
 });
 
-test('app đầu đứng hẳn giữa lúc đọc kho: lần mở thứ hai báo rõ rồi thôi', { skip: WIN && 'Windows không có SIGSTOP' }, async () => {
-  kho('dung', 120); const cong = CONG + 60, a = mo('dung', cong, { NTV_THU_CHAM: '60' }); await cho(async () => (await hoi(cong, '/api/mo-app'))?.j?.dang_nap?.tong, 'app đầu đang đọc'); assert.equal(JSON.parse(readFileSync(path.join(GOC, 'dung', 'mt', 'dang_mo.json'))).nap, true);
-  const b = mo('dung', cong, { NTV_CHO_APP: '2' }); await cho(() => /đang đọc kho phim/.test(b.nk), 'lần hai đang chờ'); a.kill('SIGSTOP');
-  try { await b.het; assert.equal(b.ma, 1, b.nk); assert.match(b.nk, /không trả lời/); assert.ok(!dangChay(b)); } finally { a.kill('SIGCONT'); } a.kill(); await a.het;
+test('app đầu đứng hẳn giữa lúc đọc kho: lần mở thứ hai báo rõ rồi thôi', async () => {
+  kho('dung', 120); const cong = CONG + 60, a = mo('dung', cong, { NTV_THU_CHAM: WIN ? '200' : '60' }); await cho(async () => (await hoi(cong, '/api/mo-app'))?.j?.dang_nap?.tong, 'app đầu đang đọc'); assert.equal(JSON.parse(readFileSync(path.join(GOC, 'dung', 'mt', 'dang_mo.json'))).nap, true);
+  const b = mo('dung', cong, { NTV_CHO_APP: '2' }); await cho(() => /đang đọc kho phim/.test(b.nk), 'lần hai đang chờ'); dungHinh(a);
+  try { await b.het; assert.equal(b.ma, 1, b.nk); assert.match(b.nk, /không trả lời/); assert.ok(!dangChay(b)); } finally { chayTiep(a); } a.kill(); await a.het;
 });
 
 /* ── Trang Đang mở app ── */

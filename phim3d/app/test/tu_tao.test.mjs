@@ -113,7 +113,6 @@ test('đổi bản app thì không tin ảnh cũ; lỗi dựng hình nói bằng
   assert.match(k, /^[a-f0-9]{24}$/); assert.notEqual(k, x.khoa(docCongThuc({ ...LOAI, gia_tri: {} })));
   const { tepMaDung } = await import('../canh_nhanh.mjs'); for (const t of ['phong.py', 'chay_canh.py', 'tuy_chon_nv.json']) assert.ok(tepMaDung().some((f) => f.endsWith(t)), t);
   const py = path.join(GOC, 'py_hong.mjs'); writeFileSync(py, `#!${process.execPath}\nconsole.log('@@NTV {"loi":"RuntimeError: Failed to create GPU context","tai_canh":false}'); process.exit(3);\n`); chmodSync(py, 0o755);
-  if (process.platform === 'win32') return;
   const cu = process.env.NTV_PYTHON; process.env.NTV_PYTHON = py;
   try { await assert.rejects(new Xuong({ thuMuc: path.join(GOC, 'ma') }).xem(mau('#700002')), (e) => /Bấm Xem thử lại/.test(e.message) && !/GPU|Runtime/.test(e.message)); } finally { process.env.NTV_PYTHON = cu; }
   assert.deepEqual(readdirSync(x.anhThu).filter((f) => f.startsWith('lam_')), []);

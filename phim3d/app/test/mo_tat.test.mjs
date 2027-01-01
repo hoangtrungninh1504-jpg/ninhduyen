@@ -7,6 +7,7 @@ import { chmodSync, copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSy
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { chayTiep, dungHinh } from './ci/tam_ngung.mjs';
 
 const T = path.dirname(fileURLToPath(import.meta.url)), APP = path.dirname(T), GOC = mkdtempSync(path.join(tmpdir(), 'ntv mở ')), WIN = process.platform === 'win32';
 const VO = WIN || process.env.NTV_THU_VO ? ['--import', pathToFileURL(path.join(T, 'ci', 'vo_mjs.mjs')).href] : [];
@@ -61,14 +62,15 @@ test('app chết ngang: lần mở sau dừng đúng tiến trình vẽ còn só
   if (!WIN) { b.kill('SIGTERM'); await b.het; assert.equal(b.ma, 0); assert.ok(!existsSync(path.join(GOC, 'sot', 'mt', 'dang_mo.json'))); }
 });
 
-test('app đang mở mà bị đứng: báo rõ, không mở app thứ hai', { skip: WIN && 'Windows không có SIGSTOP' }, async () => {
-  const cong = GOC_CONG + 620, a = mo('dung', cong); await cho(() => dangChay(a), 'mở'); a.kill('SIGSTOP');
-  try { const b = mo('dung', cong, { NTV_CHO_APP: '3' }); await b.het; assert.equal(b.ma, 1, b.nk); assert.match(b.nk, /không trả lời[\s\S]*Đóng cửa sổ/); assert.ok(!dangChay(b)); } finally { a.kill('SIGCONT'); } a.kill(); await a.het;
+test('app đang mở mà bị đứng: báo rõ, không mở app thứ hai', async () => {
+  const cong = GOC_CONG + 620, a = mo('dung', cong); await cho(() => dangChay(a), 'mở'); dungHinh(a);
+  try { const b = mo('dung', cong, { NTV_CHO_APP: '3' }); await b.het; assert.equal(b.ma, 1, b.nk); assert.match(b.nk, /không trả lời[\s\S]*Đóng cửa sổ/); assert.ok(!dangChay(b)); } finally { chayTiep(a); } a.kill(); await a.het;
 });
 
 test('chương trình lạ giữ cổng rồi trả lời nhỏ giọt hoặc ngắt ngang: app vẫn mở ở cổng khác', async () => {
   await Promise.all([(s) => { s.writeHead(200); const h = setInterval(() => s.write('x'), 200); s.on('close', () => clearInterval(h)); }, (s) => { s.writeHead(200, { 'content-length': 100 }); s.write('x'); setTimeout(() => s.destroy(), 100); }].map(async (kieu, i) => {
-    const cong = GOC_CONG + 660 + i * 30, la = http.createServer((q, s) => kieu(s)); await new Promise((r) => la.listen(cong, '127.0.0.1', r));
+    const la = http.createServer((q, s) => kieu(s)), nghe = (m, c) => new Promise((r) => { m.once('error', () => r(false)); m.listen(c, '127.0.0.1', () => r(true)); });
+    let cong = GOC_CONG + 660 + i * 200; for (;; cong += 2) { const ke = http.createServer(); if (!await nghe(ke, cong + 1)) continue; const duoc = await nghe(la, cong); await new Promise((r) => ke.close(r)); if (duoc) break; } // cổng có thể đang bị bài kiểm chạy song song giữ
     try { const a = mo(`la${i}`, cong); await cho(() => dangChay(a) || a.ma !== undefined, `kiểu ${i}`, 700); assert.equal(dangChay(a), String(cong + 1), a.nk); a.kill(); await a.het; } finally { la.close(); la.closeAllConnections(); }
   }));
 });

@@ -7,6 +7,7 @@ import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSyn
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { loiTat } from './ci/tam_ngung.mjs';
 
 const T = path.dirname(fileURLToPath(import.meta.url)), GOC = mkdtempSync(path.join(tmpdir(), 'ntv nhanh ')), GIA = path.join(T, 'trinh_duyet_gia.mjs');
 const LOG = path.join(GOC, 'trinh_duyet.jsonl'), WEB = path.join(GOC, 'web3d'), CANH = path.join(GOC, 'canh %d {x}');
@@ -105,7 +106,7 @@ test('máy chủ riêng chỉ nhận đúng mã, đúng Host, đúng Origin', ca
   assert.equal(await goi('/canh.json', { 'x-viec': ma, host: 'evil.com' }), 403); assert.equal(await goi('/xong', { 'x-viec': ma, origin: 'http://evil.com' }, 'POST'), 403);
   for (const u of ['/../server.mjs', '/%2e%2e/a', '/..%2f..%2fetc/passwd', '/C:%5Cx', '/.env']) assert.equal(await goi(u, { 'x-viec': ma }), 404, u);
   ac.abort(); assert.equal((await chay).huy, true);
-  writeFileSync(path.join(GOC, 'ngoai.txt'), 'x'); if (process.platform !== 'win32') { symlinkSync(path.join(GOC, 'ngoai.txt'), path.join(WEB, 'lien.js')); assert.equal(V.tepTrong(WEB, '/lien.js'), null); }
+  writeFileSync(path.join(GOC, 'ngoai.txt'), 'x'); if (loiTat(path.join(GOC, 'ngoai.txt'), path.join(WEB, 'lien.js'))) { assert.equal(V.tepTrong(WEB, '/lien.js'), null); }
   assert.equal(path.basename(V.tepTrong(WEB, '/ve.html')), 've.html');
 });
 
@@ -128,11 +129,11 @@ test('tìm trình duyệt, tên card, tham số mở trình duyệt', () => {
 test('bộ mã hóa của card chỉ dùng khi thử thật được', can, async () => {
   assert.equal((await V.chonMaHoa({ ffmpeg: 'ffmpeg', rong: 1920, cao: 1080 }))[1], 'libx264');
   // ffmpeg giả: "mã hóa" xong nhưng tệp ra là rác, app phải bỏ qua.
-  if (process.platform !== 'win32') {
-    const cham = path.join(GOC, 'ff_cham'), ac = new AbortController(), t0 = Date.now(); writeFileSync(cham, '#!/bin/sh\nexec sleep 20\n', { mode: 0o755 }); setTimeout(() => ac.abort(), 200);
+  {
+    const cham = path.join(GOC, 'ff_cham.mjs'), ac = new AbortController(), t0 = Date.now(); writeFileSync(cham, `#!${process.execPath}\nsetTimeout(() => {}, 20000);\n`, { mode: 0o755 }); setTimeout(() => ac.abort(), 200);
     await assert.rejects(ve({ ffmpeg: cham, rong: 3840, cao: 2160, tinHieu: ac.signal }), (e) => e.huy === true); assert.ok(Date.now() - t0 < 5000, 'hủy được lúc đang thử bộ mã hóa');
   }
-  if (process.platform !== 'win32') { const f = path.join(GOC, 'ff_gia'); writeFileSync(f, '#!/bin/sh\nfor a; do t="$a"; done\ncase "$t" in *.mp4) head -c 5000 /dev/zero > "$t";; esac\nexit 0\n'); chmodSync(f, 0o755); assert.equal((await V.chonMaHoa({ ffmpeg: f, rong: 64, cao: 36, nen: 'win32', epThu: true }))[1], 'libx264'); }
+  { const f = path.join(GOC, 'ff_gia.mjs'); writeFileSync(f, `#!${process.execPath}\nimport { writeFileSync } from 'node:fs'; const t = process.argv.at(-1); if (t.endsWith('.mp4')) writeFileSync(t, Buffer.alloc(5000));\n`); chmodSync(f, 0o755); assert.equal((await V.chonMaHoa({ ffmpeg: f, rong: 64, cao: 36, nen: 'win32', epThu: true }))[1], 'libx264'); }
 });
 
 /* Cả hàng đợi: cần nguon/xuat_nhanh.py vì app kiểm tệp đó trước khi chọn máy vẽ nhanh. */
@@ -158,8 +159,7 @@ test('máy vẽ nhanh hỏng thì nói lý do và dựng bằng Blender; lỗi t
 });
 
 test('ổ đĩa đầy thì báo rõ, không dựng lại bằng Blender', hangCan, async () => {
-  if (process.platform === 'win32') return;
-  const f = path.join(GOC, 'ff_day'); writeFileSync(f, '#!/bin/sh\nhead -c 20000 >/dev/null\necho "Error writing trailer: No space left on device" >&2\nexit 228\n', { mode: 0o755 });
+  const f = path.join(GOC, 'ff_day.mjs'); writeFileSync(f, `#!${process.execPath}\nlet n = 0; const het = () => { console.error('Error writing trailer: No space left on device'); process.exit(228); };\nprocess.stdin.on('data', (b) => { n += b.length; if (n >= 20000) het(); }).on('end', het);\n`, { mode: 0o755 });
   const cu = process.env.PHIM_FFMPEG; process.env.PHIM_FFMPEG = f;
   try { const h = new HangDoi(), v = await ketThuc(h, viec(h, 'diaday01', '# đầy\n')); assert.equal(v.trang_thai, 'loi'); assert.match(v.loi, /Ổ đĩa đã đầy/); assert.ok(!existsSync(h.d(v.id, 've.log'))); } finally { if (cu === undefined) delete process.env.PHIM_FFMPEG; else process.env.PHIM_FFMPEG = cu; }
 });
