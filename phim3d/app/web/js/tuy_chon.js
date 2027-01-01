@@ -31,10 +31,20 @@ export function oAmKho(chon, doi, { nhieu = 12 } = {}) {
   return el('ul', { class: 'giong-ds' }, ds.map((x) => el('li', { class: 'giong' }, el('label', {}, el('input', { type: 'checkbox', checked: chon.includes(x.ma), onchange: (e) => { if (!e.target.checked) chon.splice(chon.indexOf(x.ma), 1); else if (chon.length >= nhieu) { e.target.checked = false; return bao(`Mỗi lần chọn tối đa ${nhieu} âm.`, { xau: true }); } else chon.push(x.ma); doi(); } }), el('span', {}, x.ten, el('small', { class: 'mo nho khoi' }, `${KHO.am.loai[x.loai]}, ${so(x.dai, 0)} giây`))), nutNghe(api.uAm(x), x.ten))));
 }
 
-/** Đồ vật 3D và ảnh của người dùng để đặt vào phim. */
+/** Đồ vật 3D và ảnh để đặt vào phim: món của người dùng ở trên, kho có sẵn chia ngăn gập lại ở dưới. Gõ tìm thì ngăn nào có món khớp tự mở. */
 export function oTaiNguyen(chon, doi, { nhieu = 8 } = {}) {
   const ds = [...monNgan('do_vat'), ...monNgan('hinh_anh')]; if (!ds.length) return null;
-  return el('div', { class: 'luoi' }, ds.map((x) => oThe({ kieu: 'checkbox', ten: 'tn', ma: x.ma, chon: chon.includes(x.ma), hinh: x.hinh, chu: x.ten, dau: '✓', doi: (o) => { if (!o.checked) chon.splice(chon.indexOf(x.ma), 1); else if (chon.length >= nhieu) { o.checked = false; return bao(`Mỗi phim chọn tối đa ${nhieu} đồ vật và ảnh.`, { xau: true }); } else chon.push(x.ma); doi(); } })));
+  const the = (x) => oThe({ kieu: 'checkbox', ten: 'tn', ma: x.ma, chon: chon.includes(x.ma), hinh: x.hinh, chu: x.ten, tim: `${x.tinh ?? ''} ${x.ngan ?? ''}`, dau: '✓', doi: (o) => { if (!o.checked) chon.splice(chon.indexOf(x.ma), 1); else if (chon.length >= nhieu) { o.checked = false; return bao(`Mỗi phim chọn tối đa ${nhieu} đồ vật và ảnh.`, { xau: true }); } else chon.push(x.ma); dem(); doi(); } });
+  const cua = ds.filter((x) => x.nguon !== 'san'), san = ds.filter((x) => x.nguon === 'san');
+  const ngan = [...new Set(san.map((x) => x.ngan))].map((t) => { const l = san.filter((x) => x.ngan === t), so_ = el('span', {}); return { l, so_, o: el('details', { open: l.some((x) => chon.includes(x.ma)) }, el('summary', {}, `${t} `, so_), el('div', { class: 'luoi' }, l.map(the))) }; });
+  const dem = () => { for (const g of ngan) { const n = g.l.filter((x) => chon.includes(x.ma)).length; g.so_.textContent = n ? `(${g.l.length} món, đã chọn ${n})` : `(${g.l.length} món)`; } }; dem();
+  const khong = el('p', { class: 'mo', role: 'status' }), cu = new Map();
+  const loc = (e) => {
+    const q = boDau(e.target.value.trim()); let n = 0;
+    for (const g of ngan) { if (q && !cu.has(g)) cu.set(g, g.o.open); let k = 0; for (const t of $$('.chon', g.o)) { t.hidden = !boDau(`${$('b', t).textContent} ${t.dataset.tim}`).includes(q); if (!t.hidden) k++; } g.o.hidden = !k; n += k; if (q) g.o.open = k > 0; else if (cu.has(g)) { g.o.open = cu.get(g); cu.delete(g); } }
+    khong.textContent = n ? '' : 'Không có đồ vật nào khớp. Thử một từ ngắn hơn.';
+  };
+  return el('div', { class: 'tn-kho' }, cua.length > 0 && el('div', { class: 'luoi' }, cua.map(the)), san.length > 0 && [el('label', { class: 'tim' }, el('span', { class: 'an' }, 'Tìm trong kho đồ vật có sẵn'), ic('tim'), el('input', { class: 'o', type: 'search', name: 'tim-do', placeholder: `Tìm trong ${san.length} đồ vật có sẵn`, oninput: loc })), ngan.map((g) => g.o), khong]);
 }
 /** Ô tìm theo tên đặt trên các nhóm thẻ. Tờ dựng lại sau mỗi lần chọn nên chữ đang tìm giữ ở TIM; mở tờ thì xóa. */
 export const TIM = { q: '' };
