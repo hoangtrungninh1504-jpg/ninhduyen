@@ -72,7 +72,7 @@ export const layBC = (ma) => dsBoiCanh({ caAn: true }).find((x) => x.ma === ma);
 export const nganNV = (ds) => { const co = new Set(ds.map((x) => x.ngan)); return [...new Set(['Người', 'Thú trên xe bánh lớn', 'Xe biết nói', ...Object.values(KHO.bang.nhan_vat.loai).map((l) => l.ngan)])].filter((k) => k && co.has(k)); };
 export const HINH_DU = 'hinh/nv-ho.webp';
 
-export const NGAN = [['nhan_vat', 'Nhân vật', 'nguoi', 'Tạo nhân vật'], ['boi_canh', 'Bối cảnh', 'nui', 'Tạo bối cảnh'], ['do_vat', 'Đồ vật 3D', 'kho', 'Thêm đồ vật'], ['hinh_anh', 'Ảnh', 'anh', 'Thêm ảnh'], ['am_thanh', 'Âm thanh', 'loa', 'Thêm âm thanh'], ['logo', 'Logo', 'logo', 'Chọn ảnh logo']];
+export const NGAN = [['nhan_vat', 'Nhân vật', 'nguoi', 'Tạo nhân vật'], ['boi_canh', 'Bối cảnh', 'nui', 'Tạo bối cảnh'], ['do_vat', 'Đồ vật 3D', 'kho', 'Thêm đồ vật'], ['dong_tac', 'Động tác', 'chay', 'Thêm động tác'], ['hinh_anh', 'Ảnh', 'anh', 'Thêm ảnh'], ['am_thanh', 'Âm thanh', 'loa', 'Thêm âm thanh'], ['logo', 'Logo', 'logo', 'Chọn ảnh logo']];
 /** Các món của một ngăn. */
 export function monNgan(k) {
   if (k === 'nhan_vat' || k === 'boi_canh') { const luc = new Map(TN.mon.map((x) => [x.ma, x])); return (k === 'nhan_vat' ? dsNhanVat() : dsBoiCanh()).map((x) => ({ ...luc.get(x.ma), ...x, muc: k })); }
