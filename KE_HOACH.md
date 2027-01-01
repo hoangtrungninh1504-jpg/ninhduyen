@@ -27,11 +27,12 @@ Cập nhật 01/01/2027. Trạng thái: **Xong** (đã ở nhánh chính, đạt
 | Cover: tự sửa lỗi hoạt ảnh một lần sau khi vẽ xong | claude/ntv-cover-video | Xong ở claude/ntv-ghep | Chạy thật một lần trên phim 9 giây: sửa được, thêm khoảng 3 phút; phim nhiều chương chưa thử thật |
 | Cover: máy quăng đầu cú khi diễn viên đổi sang động tác bắt được | claude/ntv-cover-hinh, đã gộp ở claude/ntv-cover-video | Chờ ghép, bản sau | Máy dời 0 m; vẽ lại phim thật 28 lên 100 điểm máy quay |
 | Cover ca thật của người dùng (ếch, heo, sói): khung khẩu hiệu không in ở mọi cú; mẫu ít câu thì phim ít câu; một cú đủ 5, 6 con; ô dặn riêng luôn hiện | claude/ntv-cover-video | Chờ ghép, bản sau | Mẫu tự tạo 44 giây 32 cú vẽ trọn bằng Claude thật 95 điểm, đã xem hình; chưa thử các con nằm đè, tựa lên nhau |
-| Cover: cận mặt cả nhóm 2, 3 con bị quay rộng thành toàn thân | claude/ntv-cover-hinh | Chưa làm | Cú 3, 7, 24 của mẫu tự tạo ra đúng cỡ cận |
-| Gộp trang Cover mới (49ad63f), cận mặt cả nhóm (de976ee) và nhánh ghép 18ec1ba vào một commit sẵn cho phiên ghép | claude/ntv-cover-video | Đang kiểm | Trọn bộ trên Linux và GitHub đạt, phiên Giao diện đồng ý cách giữ cover.js (đã đồng ý) |
+| Cover: cận mặt cả nhóm 2, 3 con bị quay rộng thành toàn thân | claude/ntv-cover-hinh | Xong ở de976ee, đã gộp | Cú 3, 7, 24 của mẫu tự tạo ra đúng cỡ cận |
+| Gộp trang Cover mới (49ad63f), cận mặt cả nhóm (de976ee) và nhánh ghép 18ec1ba vào một commit sẵn cho phiên ghép | claude/ntv-cover-video | Xong ở 53d29ca, phiên ghép đã lấy | Trọn bộ trên Linux và GitHub đạt, phiên Giao diện đồng ý cách giữ cover.js (đã đồng ý) |
 | Cover: chạy trọn đường "Làm thử 15 giây đầu" rồi "Lấy cả video" trên mẫu tự vẽ trên 2 phút, có khẩu hiệu suốt | claude/ntv-cover-video | Đang làm | Claude thật ra trọn phim, xem hình, đo thời gian |
+| Cover, lỗi lộ ra khi chạy thật: bấm Vẽ lúc đang bắt động tác bị từ chối; mẫu chỉ kêu vài tiếng bị đoán sai thứ tiếng; góc hơi cao thành nhìn thẳng đỉnh đầu; bảng dựng cắt nhanh bị báo quá dài; vai cả nhóm chỉ ra một con | claude/ntv-cover-video | Đang kiểm | Có bài kiểm cho từng lỗi, phim thật không còn |
 | Các con nằm tựa vào nhau; con nhỏ đi trên lưng, bụng con lớn | Phiên Động tác (dáng tựa trước, đi trên mình con khác sau); claude/ntv-cover-video nhận ra từ mẫu và dặn Claude | Đang làm | Hình thật: thân chạm nhau, không xuyên, không lơ lửng |
-| Cover: nút cất động tác bắt được vào Kho | claude/ntv-cover-video | Chưa làm | Bấm ở trang Cover, thấy món trong ngăn Động tác |
+| Cover: nút cất động tác bắt được vào Kho | claude/ntv-cover-video | Xong, chờ ghép | Bấm ở trang Cover, thấy món trong ngăn Động tác |
 | Cover: nghe đủ câu khi nhạc nền to | claude/ntv-cover-tieng | Xong; chưa thử phim thật | Số trước, sau ở COVER.md; chưa thử phim thật, chưa chạy Windows |
 | Claude viết cảnh nhanh hơn: xem thử ít lần hơn | claude/ntv-thu-app-that | Xong; chưa đo lại bằng Claude thật sau khi gộp | So 2 phim mỗi bên, chất lượng không giảm |
 | Dựng cảnh bằng Python nhanh hơn | agent trong phiên chính | Xong (981ccef, kho_tinh đạt) | Đầu ra giống hệt trước khi sửa |

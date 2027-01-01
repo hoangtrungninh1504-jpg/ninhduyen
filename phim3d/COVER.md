@@ -113,6 +113,12 @@ Vai trong mẫu là người thì Claude gợi ý diễn viên có tay chân. Kh
 
 **Ai là ai qua chỗ cắt.** Máy nối người giữa các cú bằng màu áo nên có thể nhầm khi hai người mặc giống nhau. Vì vậy Claude kể vai của mỗi cú từ trái sang phải, máy ghi chỗ đứng (`cu[].ngang_hinh`), app ghép từng cú riêng (`vaiTungCu`). Hai người đứng sát nhau, hay số người khác số vai, thì theo vai chung của tệp. Người dùng sửa được từng cảnh ở mục Động tác.
 
+## Dáng nằm, tựa vào nhau (`app/cover_dang.mjs`)
+- Bước Claude xem ảnh ghi cho từng cú: `dang` (dua_vai, goi_dau, gac_len, nam), `tren` (con nhỏ đang ở trên mình con lớn nào), `xuong` (máy chúc xuống mấy độ). Vai là cả nhóm giống nhau thì ghi `so_con`.
+- App gộp các cú liền nhau cùng dáng thành một lần nằm rồi ghi sẵn lệnh `p.tua_nhau`, `nv.nam`, `p.di_tren` vào bảng dựng. Con đã nằm từ cú đầu thì nằm sẵn từ giây 0. Ở giữa có cú thấy nó đứng thì tính hai lần.
+- Giới hạn: mỗi lần tựa tối đa 5 con, cả nhóm một kiểu dáng; xe biết nói và thú ngồi xe không nằm được. Bố cục từng con tựa vào ai do app tự xếp quanh con đầu tiên.
+- Góc máy chúc dưới 45 độ giữ góc thường và cộng thêm độ cúi (`cao=`); từ 45 độ mới là "Từ trên cao".
+
 ## 5. Bảng điểm đo gì
 Chấm hai lần: trên bảng phân cảnh (trước khi vẽ, lệch thì tự nhờ Claude sửa, tối đa hai lần, và chỉ khi người dùng chưa tự nhờ sửa) và trên phim đã vẽ.
 Mười mục, mục nào không đo được thì bỏ khỏi điểm và ghi rõ. Số cú; giây cắt lệch tối đa 2 khung; cỡ cảnh (đo từ hình thật của app, thước khá thô nên trung cảnh và cận cảnh không phân biệt chắc); hướng hình trôi; chữ trên hình; lời đúng câu, lệch tối đa 0,25 giây; câu nào cũng nghe được tiếng. Phim đã vẽ thì thêm ba mục đo trên hình bằng `nguon/cover_cham.py`: máy quay, tông màu, lỗi hoạt ảnh. Bản dựng không có lời mà phim tự thêm câu nói thì bị trừ.
