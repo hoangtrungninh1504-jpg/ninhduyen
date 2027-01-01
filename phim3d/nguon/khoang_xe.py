@@ -67,7 +67,7 @@ def _cuu_hoa(s):
 
 def _ben_ut(s):
     from xe_song import da_giac
-    f0 = s.f0; cua = da_giac([(-1.12, 1.52), (-.98, 2.35), (-.20, 2.35), (-.20, 1.52)], .1)
+    f0 = s.f0; cua = da_giac([(-1.10, 1.70), (-.97, 2.33), (-.21, 2.33), (-.21, 1.56), (-.50, 1.56), (-.64, 1.70)], .08)      # không thấp hơn mép dưới cánh cửa, kẻo trụ trước của cánh bị cắt rời
     long_ = lambda x, y, z: _lon(f0(x, y, z)+.085, 1.42-z, -1.20-y, y+.07)
     _khoet(s, long_, lambda x, y, z: np.maximum(cua(y, z), .6-np.abs(x)), 1.40)
     for x in (.44, -.44): ghe_don(s, x, -.36, 1.42, 1.50, .25, .17, 0)

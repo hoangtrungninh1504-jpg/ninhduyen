@@ -13,7 +13,8 @@ KHE = .004
 
 def _hinh():
     from xe_song import da_giac as D, hop2
-    cs = D([(-.80, 1.02), (-.36, 1.78), (1.0, 1.77), (1.34, 1.06), (1.02, .82), (.90, .40), (-.66, .40)], .08); ch = D([(-2.27, 1.42), (-2.06, 2.35), (-1.38, 2.35), (-1.38, 1.42)], .1)
+    # cs: mép sau né chắn bùn, kẻo cửa mở ra mang theo cả mảng vè
+    cs = D([(-.80, 1.02), (-.36, 1.78), (1.0, 1.77), (1.32, 1.10), (.98, .96), (.80, .72), (.78, .40), (-.66, .40)], .08); ch = D([(-2.27, 1.42), (-2.06, 2.35), (-1.38, 2.35), (-1.38, 1.42)], .1)
     return {
         'canh_sat': lambda y, z: np.maximum(cs(y, z), y-.47), 'canh_sat_sau': lambda y, z: np.maximum(cs(y, z), .47-y),
         'cuu_thuong': D([(-1.74, 1.42), (-1.22, 2.36), (-.30, 2.36), (-.30, .62), (-1.18, .62), (-1.32, 1.05), (-1.60, 1.30)], .08),
@@ -71,20 +72,25 @@ def tach(s, kieu, vx, vl, lop):
     """Gọi trong Xe.vo sau khi khoét buồng lái. Trả về f của vỏ đã trừ các cánh; dựng lưới từng cánh vào s.cua_ = [(tên, cánh, khung bản lề, gốc)]."""
     f1, f0, H = s.f1, s.f0, _hinh(); s.cua_ = []; M = []; them_nut(s.goc, kieu)
     for i, L in enumerate(lop):      # khe đen chỉ vẽ ở mặt ngoài; mặt cắt quanh khung cửa giữ màu sơn
-        if 'khe' in L and kieu in CUA: lop[i] = dict(L, f=lambda x, y, z, f=L['f']: np.where(f0(x, y, z) < -.035, 9., f(x, y, z)))
+        if 'khe' not in L or kieu not in CUA: continue
+        g = L['f'] if kieu != 'canh_sat' else lambda x, y, z, h=H['canh_sat'], k=H['canh_sat_sau']: np.where(np.abs(x) > .5, np.where(y < .47, h(y, z), k(y, z)), 9.)
+        mat = (lambda x, y, z: np.abs(x)-(.625-.10*np.maximum(z-1., 0)-.15*np.maximum(.6-z, 0))) if kieu == 'lam_lam' else lambda x, y, z: f0(x, y, z)+.035      # Lam Lam: cabin áp sát thùng, phải tính theo mặt hông
+        lop[i] = dict(L, khe=max(L['khe'], .011), f=lambda x, y, z, g=g, mat=mat: np.where(mat(x, y, z) < 0, 9., g(x, y, z)))
     for ten, d in CUA.get(kieu, {}).items():
         h, b, day = H[d['hinh']], d['ben'], d['day']; mien = lambda x, y, z, h=h, b=b, day=day: np.maximum(np.maximum(h(y, z), -f0(x, y, z)-day), .28-b*x); M.append((d, lambda x, y, z, q=mien: q(x, y, z, day=DAY)))      # thân thủng hết bề dày vách, cánh mỏng hơn cũng vậy
         yl = d['y'][1] if d['sau'] else d['y'][0]; z = np.linspace(d['z'][0]+.15, d['z'][1]-.15, 7); ym = np.full(7, yl+(-.1 if d['sau'] else .1)); xl = float(s.hong_(ym, z)[:, 0].max())-.015; g = A(b*xl, yl, 0)
         e = s.rong(f'CUA_{ten}', s.than, g-A(0, 0, s.tam)); k = 'cua_'+(d['nut'] or ten)
         s.dk(e, 'rotation_euler', f'a*{-b*(-1 if d["sau"] else 1)*math.radians(d["goc"]):.4f}', 2, a=k); s.cua_.append((ten, d, e, g, h))
         lo = (min(b*.28, b*s.hi[0]), d['y'][0]-.03, d['z'][0]-.03); hi = (max(b*.28, b*s.hi[0]), d['y'][1]+.03, d['z'][1]+.03)
-        s.khoi(f'CUAVO_{ten}', lambda x, y, z, q=mien: np.maximum(f1(x, y, z), q(x, y, z)+KHE), lo, hi, vx, e, vl, lop, 9000, goc=tuple(g))
+        s.khoi(f'CUAVO_{ten}', lambda x, y, z, q=mien: np.maximum(f1(x, y, z), q(x, y, z)+KHE), lo, hi, vx, e, vl, lop, 9000, goc=tuple(g), mep=(f1, lambda x, y, z, q=mien: q(x, y, z)+KHE))
     def f(x, y, z):
         d = f1(x, y, z)
         for c, q in M:
             if np.max(y) < c['y'][0]-.1 or np.min(y) > c['y'][1]+.1: continue
             d = np.maximum(d, KHE-q(x, y, z))
         return d
+    def cat(x, y, z): return KHE-np.minimum.reduce([q(x, y, z) for _, q in M])
+    if M: s.mep_ = f1, cat
     return f if M else f1
 
 

@@ -357,11 +357,21 @@ class Xe:
         else: kw = kw or ban[k]; m = vat_lieu(t, **({**kw, 'mau': s.tuy['vl'][k]} if k in s.tuy.get('vl', ()) else kw))
         s.vl[k] = m; return m
     # ---- vỏ SDF
-    def khoi(s, t, f, lo, hi, vx, cha, vl, lop=(), dinh=None, goc=(0, 0, 0)):
+    def _ve_mep(s, v, mep, vx):
+        v = np.asarray(v, float).copy(); k = np.flatnonzero((np.abs(mep[0](*v.T)) < .62 * vx) & (np.abs(mep[1](*v.T)) < .62 * vx)); e = vx * .25
+        for _ in range(4):
+            if not len(k): break
+            P = v[k]; F = np.stack([g(*P.T) for g in mep], 1); J = np.stack([np.stack([(g(*(P + d).T) - g(*(P - d).T)) / (2 * e) for d in np.eye(3) * e], 1) for g in mep], 1)
+            a, b, c = (J[:, 0]**2).sum(1) + 1e-6, (J[:, 0] * J[:, 1]).sum(1), (J[:, 1]**2).sum(1) + 1e-6; D = a * c - b * b; ok = D > .05 * a * c; D = np.where(ok, D, 1.)
+            x, y = (c * F[:, 0] - b * F[:, 1]) / D, (a * F[:, 1] - b * F[:, 0]) / D; d = -(x[:, None] * J[:, 0] + y[:, None] * J[:, 1]) * ok[:, None]; v[k] = P + d * np.minimum(1, vx / np.maximum(np.linalg.norm(d, axis=1), 1e-9))[:, None]
+        return v
+    def khoi(s, t, f, lo, hi, vx, cha, vl, lop=(), dinh=None, goc=(0, 0, 0), mep=None):
+        """mep: (fa, fb) khi f = max(fa, fb): kéo các đỉnh sát giao tuyến về đúng giao tuyến, mép cắt thẳng nét chứ không răng cưa."""
         ax = [np.arange(a - 2 * vx, b + 2.01 * vx, vx, dtype='f4') for a, b in zip(lo, hi)]
         V = luoi_sdf(f, ax, vx)
         v, m, _, _ = marching_cubes(V, 0., spacing=(vx,) * 3, gradient_direction='ascent')
         v = v + A(*[a[0] for a in ax])
+        if mep: v = s._ve_mep(v, mep, vx)
         me = mesh(f'{s.ten}_{t}', v, m[:0], [vl])
         me.clear_geometry(); me.from_pydata(v.tolist(), [], m.tolist())
         if dinh and len(v) > dinh:
@@ -375,6 +385,10 @@ class Xe:
         X_ = [p[:, i] for i in range(3)]; e = vx * .45; N = np.zeros((n, 3))
         for i in range(3):
             a, b = list(X_), list(X_); a[i] = a[i] + e; b[i] = b[i] - e; N[:, i] = f(*a) - f(*b)
+        if mep:      # đỉnh trên mép: pháp tuyến theo mặt ngoài, khỏi vệt sáng tối dọc khe
+            k = np.abs(mep[0](*X_) - mep[1](*X_)) < vx * .12; Y = [x[k] for x in X_]
+            for i in range(3) if k.any() else ():
+                a, b = list(Y), list(Y); a[i] = a[i] + e; b[i] = b[i] - e; N[k, i] = mep[0](*a) - mep[0](*b)
         N /= np.linalg.norm(N, axis=1)[:, None] + 1e-9
         q = me.polygons[len(me.polygons) // 3]; d = sum(np.dot(np.array(q.normal), N[k]) for k in q.vertices)
         if d < 0: me.flip_normals()
@@ -683,7 +697,7 @@ class Xe:
         s.vl_hoc.node_tree.nodes['Principled BSDF'].inputs['Coat Weight'].default_value = 1
         f1 = cua_xe.tach(s, khoang_xe.KIEU, vx, vl, lop) if KHOANG else s.f1
         f = lambda x, y, z: s.khoet_mieng(f1(x, y, z), x, y, z)
-        s.khoi('VO', f, s.lo, s.hi, vx, s.than, vl, lop, dinh).location = (0, 0, -s.tam)
+        s.khoi('VO', f, s.lo, s.hi, vx, s.than, vl, lop, dinh, mep=getattr(s, 'mep_', None)).location = (0, 0, -s.tam)
         o = s.khoi('VOHAM', s.vo_ham, *s.ham_hop, .013 if s.mW < .5 else .017, s.ham_e, vl, lop, 9000, goc=tuple(s.ham_g))
         s.xong()
     def _san_dat(s):
