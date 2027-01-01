@@ -86,14 +86,15 @@ KIEU = None      # kiểu gốc của xe tự tạo đang dựng (len_xe.py đ�
 _MO = dict(lam_lam=_lam_lam, bac_buyt=_bac_buyt, cuu_hoa=_cuu_hoa, ben_ut=_ben_ut, gio=_gio, **dict.fromkeys(('canh_sat', 'cuu_thuong', 'may_xuc'), lambda s: None))      # ba xe sau vốn đã rỗng, chỉ tách cửa (cua_xe.py)
 # Chỗ ngồi: khoá như Xe.cho_ngoi. dich: vô lăng được dời tối đa mấy mét cho vừa người lái.
 _v = lambda x, y, z, r=.17, nga=30: ('vanh', x, y, z, r, nga, 1.1)
-def _buyt(x, y): return dict(ngoi=(x, y, 1.50), san=1.06, cua=(-1.75, .22), qua=(-1.0, .34, 1.75), tran=2.66, mat=2.10, ke=.35, truoc=y-.62)
+_qua_buyt = lambda y, giua=.20: round(((giua-.336*.22-.176*y)/.487+(.22+y)/2)/2, 3)      # đường nhảy là đường cong: chọn điểm giữa sao cho lúc lọt qua vách người ở đúng giữa cửa
+def _buyt(x, y): return dict(ngoi=(x, y, 1.50), san=1.06, cua=(-1.75, .22), qua=(-1.0, _qua_buyt(y), 1.75), tran=2.66, mat=2.10, ke=.35, truoc=y-.62)
 CHO = {
     'dom_dom': {'lai': dict(ngoi=(0, .10, .655), san=.60, cua=(1.15, .05), tay=('can', .19, -.455, .935, (0, -.46, .9), 90, 0.), truot=(-.10, .22), truoc=-.38),
                 'sau': dict(ngoi=(0, .66, .99), san=.62, cua=(1.15, .45), chan=(.36, .34, .62), yen=.20, truot=(0., .1))},
     'lam_lam': {'lai': dict(ngoi=(0, -.60, .83), san=.52, cua=(1.15, -.64), qua=(.62, -.60, 1.25), tay=_v(0, -1.0, 1.20, .15), dich=.16, chan=(.45, -1.02, .55), truot=(-.02, .03), tran=1.775, mat=1.46, ke=.22, truoc=-1.36),
                 **{k: dict(ngoi=(.42*g, y, .945), san=.68, cua=(0, 2.30), qua=(0, 1.55, 1.30), quay=-90*g, truoc=-.55, tran=1.77) for k, g, y in (('sau', 1, .20), ('sau_2', -1, .60), ('sau_3', 1, 1.05), ('sau_4', -1, 1.25))}},
     'bac_buyt': {'lai': dict(ngoi=(.52, -1.20, 1.53), san=1.43, cua=(1.75, -1.68), qua=(1.05, -1.68, 1.95), tay=_v(.52, -1.66, 1.86), dich=.14, truot=(-.03, .06), tran=2.70, mat=2.12, ke=.28, truoc=-2.05),
-                 'ben': dict(ngoi=(-.52, -1.20, 1.53), san=1.43, cua=(-1.75, .22), qua=(-1.0, .34, 1.75), tran=2.70, mat=2.12, ke=.28, truoc=-2.05), 'sau': _buyt(.55, -.22), 'sau_2': _buyt(.55, .60), 'sau_3': _buyt(-.55, .98), 'sau_4': _buyt(.55, 1.42)},
+                 'ben': dict(ngoi=(-.52, -1.20, 1.53), san=1.43, cua=(-1.75, .22), qua=(-1.0, _qua_buyt(-1.20, .17), 1.75), tran=2.70, mat=2.12, ke=.28, truoc=-2.05), 'sau': _buyt(.55, -.22), 'sau_2': _buyt(.55, .60), 'sau_3': _buyt(-.55, .98), 'sau_4': _buyt(.55, 1.42)},
     'cuu_hoa': {'lai': dict(ngoi=(.50, -1.40, 1.47), san=1.40, cua=(1.65, -1.78), qua=(1.05, -1.66, 1.90), tay=_v(.50, -1.82, 1.80), dich=.14, truot=(-.03, .06), tran=2.43, mat=2.0, ke=.25, truoc=-2.07),
                 'ben': dict(ngoi=(-.50, -1.40, 1.47), san=1.40, cua=(-1.65, -1.78), qua=(-1.05, -1.66, 1.90), tran=2.43, mat=2.0, ke=.25, truoc=-2.07),
                 'sau': dict(ngoi=(-.50, -.66, 1.47), san=1.40, cua=(-1.65, -.87), qua=(-1.05, -.78, 1.90), tran=2.43, mat=2.0, ke=.25, truoc=-1.16), 'sau_2': dict(ngoi=(.50, -.66, 1.47), san=1.40, cua=(1.65, -.87), qua=(1.05, -.78, 1.90), tran=2.43, mat=2.0, ke=.25, truoc=-1.16)},

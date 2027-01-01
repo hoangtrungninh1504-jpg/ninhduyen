@@ -22,8 +22,8 @@ ds = sys.argv[1:] or list(C.CUA); loi = []; p = Phim('phong', giay=12); nhom = [
 q = Phim('phong', giay=2); trong = q.them(ds[0], s=60); assert not [o for o in trong.xe.children_recursive if '_CUA_' in o.name], 'không ai lên xe mà cửa đã tách rời'
 p = Phim('phong', giay=12)
 for k in ds:
-    for cho in dict.fromkeys({v: c for c, v in C.CHO_CUA[k].items()}.values()):
-        x = p.them(k, s=60+13*i, lan=0, toc_do=0); cx, cy = LX.cac_cho(x)[cho]['cua']; a = p.dien_vien(NGUOI[i % 3], s=60+13*i-cy-2.2, ngang=cx*1.9)
+    for cho in C.CHO_CUA[k]:
+        x = p.them(k, s=40+12*i, lan=0, toc_do=0); cx, cy = LX.cac_cho(x)[cho]['cua']; a = p.dien_vien(NGUOI[i % 3], s=40+12*i-cy+(2.6 if i % 2 else -2.2), ngang=cx*1.15 if i % 2 else cx*1.9)      # người từ phía đuôi, người từ phía đầu xe đi dọc sát hông tới
         t = a.len_xe(.6, x, cho); x.toc(t+.6, 0); x.toc(t+1.2, 5); x.toc(t+2, 5); x.toc(t+2.6, 0); d = a.xuong_xe(t+3.2); a.di(d+.2, s=None, ngang=cx+np.sign(cx)*3, den=d+2); nhom.append((k, cho, x, a, t, d)); i += 1
 p.may_dung(p.ven_duong(50, 8, 4), p.ven_duong(70, 0, 1), 30); p.hoan_tat(); sc = bpy.context.scene
 for f in range(6, p.so_khung, 3):

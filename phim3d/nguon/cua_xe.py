@@ -60,13 +60,20 @@ def them_nut(goc, kieu):
     goc.update_tag(); bpy.context.view_layer.update()
 
 
+def canh_mo(kieu, cho, hong):
+    """Các điểm (x, y) nhìn từ trên xuống của cánh cửa vào chỗ này lúc mở hết: người đi bộ tới phải tránh. hong: nửa bề rộng xe."""
+    ra = []
+    for y, l, chieu, b, goc in ban_le(kieu, cho): u = np.arange(.04, l+.16, .04)[:, None]; d = A(b*hong*.94, y)+u*A(b*math.sin(goc), chieu*math.cos(goc)); ra += [d, d+.12*A(-b*math.cos(goc), chieu*math.sin(goc))]      # cả bề dày cánh
+    return np.concatenate(ra) if ra else np.zeros((0, 2))
+
+
 def tach(s, kieu, vx, vl, lop):
     """Gọi trong Xe.vo sau khi khoét buồng lái. Trả về f của vỏ đã trừ các cánh; dựng lưới từng cánh vào s.cua_ = [(tên, cánh, khung bản lề, gốc)]."""
     f1, f0, H = s.f1, s.f0, _hinh(); s.cua_ = []; M = []; them_nut(s.goc, kieu)
     for i, L in enumerate(lop):      # khe đen chỉ vẽ ở mặt ngoài; mặt cắt quanh khung cửa giữ màu sơn
         if 'khe' in L and kieu in CUA: lop[i] = dict(L, f=lambda x, y, z, f=L['f']: np.where(f0(x, y, z) < -.035, 9., f(x, y, z)))
     for ten, d in CUA.get(kieu, {}).items():
-        h, b, day = H[d['hinh']], d['ben'], d['day']; mien = lambda x, y, z, h=h, b=b, day=day: np.maximum(np.maximum(h(y, z), -f0(x, y, z)-day), .28-b*x); M.append((d, mien))
+        h, b, day = H[d['hinh']], d['ben'], d['day']; mien = lambda x, y, z, h=h, b=b, day=day: np.maximum(np.maximum(h(y, z), -f0(x, y, z)-day), .28-b*x); M.append((d, lambda x, y, z, q=mien: q(x, y, z, day=DAY)))      # thân thủng hết bề dày vách, cánh mỏng hơn cũng vậy
         yl = d['y'][1] if d['sau'] else d['y'][0]; z = np.linspace(d['z'][0]+.15, d['z'][1]-.15, 7); ym = np.full(7, yl+(-.1 if d['sau'] else .1)); xl = float(s.hong_(ym, z)[:, 0].max())-.015; g = A(b*xl, yl, 0)
         e = s.rong(f'CUA_{ten}', s.than, g-A(0, 0, s.tam)); k = 'cua_'+(d['nut'] or ten)
         s.dk(e, 'rotation_euler', f'a*{-b*(-1 if d["sau"] else 1)*math.radians(d["goc"]):.4f}', 2, a=k); s.cua_.append((ten, d, e, g, h))

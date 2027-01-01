@@ -69,7 +69,7 @@ def _duong_vong(s, r, o, t, xa_them=0.):
     from scipy.sparse.csgraph import dijkstra
     P = s.p; X, h, _, _ = r.xe._vi_tri(max(0., t)); R = A([[math.cos(h), -math.sin(h)], [math.sin(h), math.cos(h)]]); goc = A(X[:2]); cao = s._than_tt.cao*s.co
     def toa(q): Q, g = P.duong(min(max(q[0], 0.), P.dai)); return A((Q[0]+math.cos(g)*q[1], Q[1]+math.sin(g)*q[1]))
-    a = (toa(o)-goc)@R; b = A(r.c['cua'])+r.lech_len; V = [_vet_xe(r.xe, cao)]; M = []; nua = float(np.clip(TT.nua_vai(s._than_tt)*s.co+.06, .16, .42))
+    a = (toa(o)-goc)@R; b = A(r.c['cua'])+r.lech_len; import cua_xe; V = [_vet_xe(r.xe, cao), cua_xe.canh_mo(_kieu(r.xe), r.cho, float(r.xe._do()['hi'][0]))]; M = []; nua = float(np.clip(TT.nua_vai(s._than_tt)*s.co+.06, .16, .42))
     for n in P.nv:
         if n is s or n is r.xe: continue
         if getattr(n, 'la_nguoi', False):      # người còn đứng đó thì đi tránh ra
