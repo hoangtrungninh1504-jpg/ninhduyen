@@ -525,16 +525,27 @@ DS = {
 }
 
 
+# cách gọi khác trong lời kể, ngoài đúng tên món
+GOI = {
+    'dv_bantrn': ['bàn tròn'], 'dv_banpnc': ['bàn picnic', 'bàn cắm trại'], 'dv_ghegoo': ['ghế tựa'], 'dv_ghedau': ['ghế đẩu', 'ghế nhựa'], 'dv_ghecvn': ['ghế đá', 'ghế băng'], 'dv_ghebai': ['ghế bãi biển', 'ghế tắm nắng'], 'dv_dubien': ['ô che nắng', 'dù che nắng', 'dù to'],
+    'dv_banhkm': ['bánh kem', 'bánh gato'], 'dv_hopqua': ['gói quà', 'món quà'], 'dv_chongq': ['đống quà', 'nhiều hộp quà', 'nhiều quà'], 'dv_bongby': ['bóng bay', 'bong bóng bay'], 'dv_congbb': ['cổng chào'], 'dv_cupvan': ['chiếc cúp', 'cúp vô địch'], 'dv_denlog': ['đèn lồng'], 'dv_cayoel': ['cây noel', 'cây thông giáng sinh'],
+    'dv_leutri': ['cái lều', 'dựng lều', 'túp lều', 'lều trại', 'cắm trại'], 'dv_luatri': ['lửa trại', 'đống lửa', 'đốt lửa'], 'dv_ruongk': ['rương vàng', 'hòm kho báu', 'kho báu'], 'dv_thungg': ['hòm gỗ'], 'dv_thungr': ['thùng rượu'], 'dv_xehang': ['xe đẩy', 'xe bán kem', 'quầy hàng rong'], 'dv_xecutk': ['xe rùa'],
+    'dv_biendg': ['biển dừng', 'biển stop'], 'dv_bienmt': ['biển chỉ đường', 'bảng chỉ đường'], 'dv_nongth': ['cọc tiêu', 'nón giao thông'], 'dv_raocan': ['rào chắn'], 'dv_cotden': ['cột đèn'], 'dv_dength': ['đèn đỏ', 'đèn xanh'], 'dv_homthu': ['thùng thư', 'hộp thư'], 'dv_bephao': ['bể phao', 'hồ bơi phao', 'bể bơi'],
+    'dv_bongda': ['quả bóng', 'trái bóng', 'đá bóng'], 'dv_loathg': ['cái loa', 'dàn loa'], 'dv_trongx': ['dàn trống', 'cái trống', 'đánh trống'], 'dv_ghitar': ['ghi ta', 'guitar', 'cây đàn'], 'dv_huongd': ['hoa hướng dương'], 'dv_khomho': ['bụi hoa', 'luống hoa'], 'dv_tangda': ['hòn đá'], 'dv_caynam': ['cây nấm'], 'dv_bingoo': ['bí ngô', 'bí đỏ'], 'dv_duahau': ['dưa hấu'],
+    'dv_dongho': ['đồng hồ'], 'dv_balooo': ['cặp sách'],
+}
+
+
 def cat(L, tep): np.savez_compressed(tep, dinh=L['V'], mat=L['T'], mau=L['C'].reshape(-1, 3), vl_mat=L['M'], vl=L['vl'])
 
 def dung(ra, ma):
-    import bpy, do_vat as dv
+    import bpy, hashlib, do_vat as dv
     os.makedirs(ra, exist_ok=True); f = os.path.join(ra, 'do_san.json'); cu = {}
     if os.path.exists(f):
         with open(f, encoding='utf-8') as t: cu = {x['ma']: x for x in json.load(t)}
     for m in ma or DS:
         ham, ten, nhom, tinh = DS[m]; bpy.ops.wm.read_factory_settings(use_empty=True); L = ham(); tep = os.path.join(ra, m+'.npz'); cat(L, tep); dv.doc_luoi(tep); kich = [round(float(x), 2) for x in np.ptp(L['V'], 0)]
-        cu[m] = dict(ma=m, ten=ten, ngan=nhom, tinh=tinh, kich=kich, tam_giac=len(L['T'])); print(m, ten, kich, len(L['T']), os.path.getsize(tep)//1024, 'KB', flush=True)
+        cu[m] = dict(ma=m, ten=ten, ngan=nhom, tinh=tinh, kich=kich, tam_giac=len(L['T']), goi=GOI.get(m, []), dau=hashlib.sha256(open(tep, 'rb').read()).hexdigest()[:12]); print(m, ten, kich, len(L['T']), os.path.getsize(tep)//1024, 'KB', flush=True)
     with open(f, 'w', encoding='utf-8') as t: t.write('[\n'+',\n'.join(json.dumps(cu[m], ensure_ascii=False) for m in DS if m in cu)+'\n]\n')
 
 def chup(ra, ma):

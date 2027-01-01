@@ -26,6 +26,7 @@ import { docCongThuc } from './tu_tao.mjs';
 import { chuanBiCanh } from './canh_nhanh.mjs';
 import { NGUOI_MAU, docDongTac, dsSanDT, thamSoGhep, theSan, xemCuaToi } from './dong_tac_kho.mjs';
 import { veNhanh } from './ve_nhanh.mjs';
+import { DO_SAN, dsDoSan, tepDoSan, theDoSan } from './do_san.mjs';
 
 export const KHO_TN = process.env.NTV_KHO_TN || path.join(PHIM3D, 'kho_tn');
 export const NANG_NHAT = 200 * 1024 * 1024, NGAY_GIU = 30;
@@ -224,10 +225,10 @@ export class KhoTaiNguyen {
   lanLuot(f) { const r = this.doi.then(f).catch((e) => { throw dayDia(e); }); this.doi = r.catch(() => {}); return r; }
 
   /* Món có sẵn của app */
-  san(m) { return typeof m !== 'string' ? null : Object.hasOwn(THU, m) || Object.hasOwn(XE, m) ? 'nhan_vat' : ['rung', 'pho'].includes(m) ? 'boi_canh' : MAU.get(m)?.nhom ?? null; }
+  san(m) { return typeof m !== 'string' ? null : Object.hasOwn(THU, m) || Object.hasOwn(XE, m) ? 'nhan_vat' : ['rung', 'pho'].includes(m) ? 'boi_canh' : DO_SAN.has(m) ? 'do_vat' : MAU.get(m)?.nhom ?? null; }
   dsSan() {
     const m = (ma, muc, loai, x) => ({ ma, muc, loai, ten: x.ten, tinh: x.tinh ?? '', nguon: 'san', an: AN.has(ma), anh: existsSync(path.join(PHIM3D, 'anh', `${tepAnh(ma)}.png`)) ? `/anh/${tepAnh(ma)}.png` : null, luc: 0 }), tepAnh = (ma) => (BOI_CANH[ma] ? `${ma}_1` : ma);
-    return [...Object.entries(THU).map(([k, x]) => m(k, 'nhan_vat', 'thu', x)), ...Object.entries(XE).map(([k, x]) => m(k, 'nhan_vat', 'xe', x)), ...['rung', 'pho'].map((k) => m(k, 'boi_canh', k, { ten: BOI_CANH[k][0].toUpperCase() + BOI_CANH[k].slice(1) })), ...[...MAU.values()].map((x) => m(x.ma, x.nhom, x.loai, x))];
+    return [...Object.entries(THU).map(([k, x]) => m(k, 'nhan_vat', 'thu', x)), ...Object.entries(XE).map(([k, x]) => m(k, 'nhan_vat', 'xe', x)), ...['rung', 'pho'].map((k) => m(k, 'boi_canh', k, { ten: BOI_CANH[k][0].toUpperCase() + BOI_CANH[k].slice(1) })), ...[...MAU.values()].map((x) => m(x.ma, x.nhom, x.loai, x)), ...dsDoSan(AN)];
   }
   kiemAn(moi) {
     for (const [muc, ten] of [['nhan_vat', 'nhân vật'], ['boi_canh', 'bối cảnh']]) if (this.dsSan().filter((c) => c.muc === muc).every((c) => moi.has(c.ma))) throw new SaiYeuCau(`Cần giữ lại ít nhất một ${ten} có sẵn để app làm được phim.`);
@@ -250,11 +251,11 @@ export class KhoTaiNguyen {
   /** Phần riêng của thẻ động tác: số giây thật, lặp được không, hình xem thử đang đứng trên ai và một lượt dài bao lâu. */
   theDT(t) { return { dai: so(t.dai, 0, 300) ?? 0, lap: t.lap === true, mau: Object.hasOwn(NGUOI_MAU, t.mau) ? t.mau : null, giay: so(t.giay, .1, 10) ?? 3 }; }
   dangKy() {
-    TN.clear(); for (const c of theSan()) TN.set(c.ma, c);
+    TN.clear(); for (const c of [...theSan(), ...theDoSan()]) TN.set(c.ma, c);
     for (const c of this.ds.values()) TN.set(c.ma, { ...c, nhom: c.muc, duong: this.d(c.ma, { do_vat: 'luoi.npz', dong_tac: 'dong_tac.json' }[c.muc] ?? 'goc.png'), ...(c.muc === 'dong_tac' ? { goi: 'tep', giay: c.dai } : {}) });
   }
   trungTen(muc, ten, tru) { return this.ngan.get(muc).danhSach().some((c) => c.ma !== tru && thuong(c.ten) === thuong(ten)); }
-  tenTrong(muc, ten, dai = 60) { const san = this.dsSan().filter((c) => c.muc === muc && !MAU.has(c.ma)).map((c) => thuong(c.ten)); let t = ten.slice(0, dai), i = 2; while (this.trungTen(muc, t) || san.includes(thuong(t))) t = `${ten.slice(0, dai - 5).trim()} ${i++}`; return t; }
+  tenTrong(muc, ten, dai = 60) { const san = this.dsSan().filter((c) => c.muc === muc && !MAU.has(c.ma) && !DO_SAN.has(c.ma)).map((c) => thuong(c.ten)); let t = ten.slice(0, dai), i = 2; while (this.trungTen(muc, t) || san.includes(thuong(t))) t = `${ten.slice(0, dai - 5).trim()} ${i++}`; return t; }
 
   tenCho(ngan) { return (ten, dai) => this.tenTrong(ngan.ma, ten, dai); }
 
@@ -376,7 +377,7 @@ export class KhoTaiNguyen {
   }
   anh(ma) { return this.ds.has(ma) ? this.d(ma, 'anh.png') : null; }
   anhRac(ma) { return this.rac.has(ma) ? this.r(ma, 'anh.png') : null; }
-  luoi(ma) { return this.ds.get(ma)?.muc === 'do_vat' ? this.d(ma, 'luoi.npz') : null; }
+  luoi(ma) { return this.ds.get(ma)?.muc === 'do_vat' ? this.d(ma, 'luoi.npz') : tepDoSan(ma, 'npz'); }
 
   docDs(d) {
     const ds = Array.isArray(d?.ma) ? [...new Set(d.ma)] : [];

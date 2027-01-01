@@ -1,7 +1,9 @@
 // Kho đồ vật 3D có sẵn: đủ món, lưới và ảnh hợp lệ, gọn, đứng vững trên đất, dựng lại ra đúng hình đã cất.
-import test from 'node:test';
+import test, { after, before } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync, readdirSync, statSync } from 'node:fs';
+import { createRequire } from 'node:module';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { hoi } from '../tien_trinh.mjs';
@@ -17,3 +19,46 @@ test('đủ từ 40 món, mỗi món một lưới một ảnh, cả kho dưới
 });
 test('lưới từng món hợp lệ, đúng cỡ đã ghi, đứng vững trên mặt đất', { skip: coNp ? false : 'chưa có Python kèm numpy' }, async () => { const r = await kiem(); assert.deepEqual(r.loi, []); assert.equal(r.so, ds.length); });
 test('dựng lại từ do_san.py ra đúng hình đã cất', { skip: coBpy ? false : 'chưa có bpy' }, async () => { assert.deepEqual((await kiem('lai')).loi, []); });
+
+/* ── Nối vào app ── */
+const GOC = mkdtempSync(path.join(tmpdir(), 'ntv đồ sẵn ')); Object.assign(process.env, { NTV_DU_AN: path.join(GOC, 'du_an'), NTV_TU_TAO: path.join(GOC, 'tu_tao'), NTV_KHO_AM: path.join(GOC, 'kho_am'), NTV_KHO_TN: path.join(GOC, 'kho_tn'), NTV_MOI_TRUONG: path.join(GOC, 'mt') });
+const { doSanNhacTen, nhacDoSan } = await import('../do_san.mjs'), { AN, docYeuCau, loiNhac } = await import('../kho.mjs'), { taoServer, moCong } = await import('../server.mjs'), { nhacDanY } = await import('../phim_dai.mjs'), { khoaCanh } = await import('../canh_nhanh.mjs');
+let pw; try { pw = createRequire(import.meta.url)('playwright'); } catch { /* không có */ }
+let srv, u; before(async () => { srv = taoServer({ xemMoiTruong: async () => ({ muc: [], san: true }), xemGiong: async () => ({ co: true }) }); u = `http://127.0.0.1:${(await moCong(srv, 26000 + (process.pid % 15000))).cong}`; });
+after(async () => { await srv.hang.tat(); srv.close(); srv.closeAllConnections?.(); rmSync(GOC, { recursive: true, force: true, maxRetries: 20, retryDelay: 250 }); });
+const goi = async (d, than) => { const r = await fetch(u + d, than === undefined ? {} : { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(than) }); return { ma: r.status, kieu: r.headers.get('content-type'), b: Buffer.from(await r.arrayBuffer()) }; }, j = async (...x) => JSON.parse((await goi(...x)).b);
+const YC = { prompt: 'Hổ đi chơi', boi_canh: 'rung', chat_luong: 'nhap', dai: 10, nhan_vat: [], loi_thoai: [], phu_de: false };
+
+test('lời kể nhắc món nào thì nhận ra món đó: tên, cách gọi khác, gõ không dấu; không nhận nhầm', () => {
+  const t = (s, an) => doSanNhacTen(s, an).map((x) => x.ten).sort(); assert.deepEqual(t('Bé Na tìm thấy rương kho báu cạnh đống lửa trại, rồi cắt bánh kem.'), ['Bánh sinh nhật', 'Rương kho báu', 'Đống lửa trại'].sort());
+  assert.deepEqual(t('be na choi cau truot roi an dua hau'), ['Cầu trượt', 'Quả dưa hấu']); assert.deepEqual(t('Hổ leo lên cây thông Noel'), ['Cây thông Noel']); assert.deepEqual(t('Cô giáo bàn chuyện với cây bút'), []); assert.deepEqual(t('chơi cầu trượt', new Set(['dv_cautrt'])), []);
+});
+
+test('Claude có đủ danh sách món, biết món được nhắc; món đã ẩn thì không có; món tự tay chọn thì bắt buộc và được chép vào phim', async () => {
+  const n = loiNhac({ id: 'abc123', ...docYeuCau({ ...YC, prompt: 'Hổ mở rương kho báu' }).yc }); for (const x of ds) assert.ok(n.includes(`'${x.ma}' ${x.ten}`), x.ma); assert.match(n, /Câu chuyện có nhắc: 'dv_ruongk' Rương kho báu\./); assert.ok(nhacDoSan(new Set()).length < 5000, `${nhacDoSan(new Set()).length}`);
+  const { yc } = docYeuCau({ ...YC, tai_nguyen: ['dv_leutri'] }); assert.deepEqual([yc.tai_nguyen.dv_leutri.chon, yc.tai_nguyen.dv_leutri.tep, yc.tai_nguyen.dv_leutri.kich], [true, 'dv_leutri.npz', ds.find((x) => x.ma === 'dv_leutri').kich]); assert.match(loiNhac({ id: 'abc123', ...yc }), /"Lều cắm trại": mã 'dv_leutri'.*bắt buộc/); assert.equal(docYeuCau({ ...YC, prompt: 'Hổ mở rương kho báu' }).yc.tai_nguyen, undefined);
+  assert.match(nhacDanY({ dai: 40, prompt: 'x', chuyen_canh: 'cat' }, { tu: 0, den: 40, dy: { chuong: [], mach: [] }, khuc: 1, nhieu: 1 }), /ĐỒ VẬT CÓ SẴN.*xích đu/);
+  await goi('/api/kho-tn/xoa', { ma: ['dv_leutri'] }); assert.ok(AN.has('dv_leutri')); assert.ok(!nhacDoSan(AN).includes('dv_leutri')); const k = (await j('/api/kho-tn')).mon.find((x) => x.ma === 'dv_leutri'); assert.equal(k.an, true); await goi('/api/kho-tn/khoi-phuc', { ma: ['dv_leutri'] }); assert.ok(!AN.has('dv_leutri'));
+});
+
+test('trang lấy được ảnh và lưới từng món; mã lạ, đường dẫn lạ thì không', async () => {
+  const mon = (await j('/api/kho-tn')).mon.filter((x) => x.muc === 'do_vat'); assert.equal(mon.length, ds.length); assert.ok(mon.every((x) => x.nguon === 'san' && x.ngan && x.tinh));
+  const a = await goi(mon[0].anh); assert.deepEqual([a.ma, a.kieu], [200, 'image/webp']); assert.ok(a.b.equals(readFileSync(path.join(D, `${mon[0].ma}.webp`)))); assert.ok((await goi(`/api/kho-tn/${mon[0].ma}/luoi`)).b.equals(readFileSync(path.join(D, `${mon[0].ma}.npz`))));
+  for (const x of ['/do-san/dv_khongc.webp', '/do-san/do_san.json', '/do-san/..%2fapp%2fkho.webp', `/do-san/${mon[0].ma}.npz`]) assert.equal((await goi(x)).ma, 404, x);
+  assert.equal(khoaCanh(path.join(D, 'do_san.json'), 5).length, 24);
+});
+
+test('trang Làm phim và Kho: tìm, chọn món có sẵn, quá tám món thì báo; lọc theo ngăn', { skip: pw ? false : 'cần Playwright' }, async () => {
+  const b = await pw.chromium.launch(), p = await b.newPage({ viewport: { width: 1280, height: 860 } }), hong = [], chup = (t) => process.env.NTV_ANH && p.screenshot({ path: path.join(process.env.NTV_ANH, `${t}.png`) }); p.on('pageerror', (e) => hong.push(e.message));
+  try {
+    await p.goto(u); await p.waitForSelector('#loi-ke'); await p.evaluate(async () => { const { oTaiNguyen } = await import('/js/tuy_chon.js'), { moTo } = await import('/js/chung.js'), { taiKho } = await import('/js/trang_thai.js'); await taiKho(); window.chonThu = []; moTo({ ten: 'Đồ vật', than: [oTaiNguyen(window.chonThu, () => {})], chan: [], khiDong: () => {} }); });
+    assert.equal(await p.locator('#to details').count(), new Set(ds.map((x) => x.ngan)).size); assert.equal(await p.locator('#to details[open]').count(), 0); await p.fill('#to [name=tim-do]', 'rương'); assert.equal(await p.locator('#to .chon:visible').count(), 1); await p.click('#to .chon:visible'); assert.deepEqual(await p.evaluate(() => window.chonThu), ['dv_ruongk']); await chup('do_tim');
+    await p.fill('#to [name=tim-do]', 'khongcomonnay'); assert.match(await p.textContent('#to .tn-kho [role=status]'), /Không có đồ vật nào khớp/); await p.fill('#to [name=tim-do]', ''); await p.click('#to summary:has-text("Tiệc")'); for (let i = 0; i < 8; i++) await p.locator('#to details[open] .chon').nth(i).click(); assert.equal(await p.evaluate(() => window.chonThu.length), 8); await p.waitForSelector('text=tối đa 8 đồ vật'); assert.match(await p.textContent('#to summary:has-text("Tiệc")'), /đã chọn 7/); await p.waitForTimeout(500); await chup('do_chon');
+    await p.goto(`${u}/#kho/do_vat`); await p.reload(); await p.waitForSelector('#kho-than .mon'); assert.equal(await p.locator('#kho-than .mon').count(), ds.length); await p.waitForTimeout(600); await chup('do_kho'); await p.selectOption('#kho-than .am-loc select', 'Âm nhạc'); assert.equal(await p.locator('#kho-than .mon').count(), ds.filter((x) => x.ngan === 'Âm nhạc').length); await p.click('#kho-than .mon-xem'); await p.waitForSelector('#hop >> text=Đưa vào phim'); assert.equal(await p.locator('#hop input[type=range]').count(), 0, 'món có sẵn không chỉnh cỡ'); assert.deepEqual(hong, []);
+  } finally { await b.close(); }
+});
+
+test('cảnh gọi thẳng p.do_vat với mã có sẵn, không cần khai trước; mã sai thì báo rõ', { skip: coBpy && existsSync(path.join(T, '..', '..', '.kho_dem')) ? false : 'chưa có bpy hoặc kho dựng sẵn' }, async () => {
+  const d = path.join(GOC, 'canh'), chay = async (ma) => { mkdirSync(d, { recursive: true }); writeFileSync(path.join(d, 'canh.py'), `from phim import Phim\ndef tao():\n    p = Phim('rung', giay=2); x = p.them('dom_dom', s=50, lan=-1.6, toc_do=10); q = p.do_vat('${ma}', 72, 2, xoay=180); p.may_theo(x, lech=(2, -6, 2), nhin=(0, 0, .8)); return p\n`); return hoi(PY, [path.join(T, '..', 'chay_canh.py'), 'nhanh', path.join(d, 'canh.py'), '320', '180', '2', path.join(d, 'ra')], { hanGiay: 200 }); };
+  const r = await chay('dv_ruongk'); assert.equal(r.ma, 0, r.duoi.join('\n')); const nang = () => statSync(path.join(d, 'ra', 'canh.bin')).size, to = nang(), r2 = await chay('dv_tangda'); assert.equal(r2.ma, 0, r2.duoi.join('\n')); assert.ok(to - nang() > 100e3, `cảnh có rương ${to} byte, có tảng đá ${nang()} byte`); const h = await chay('dv_abcxyz'); assert.notEqual(h.ma, 0); assert.match(h.ra, /không có đồ vật 'dv_abcxyz'/);
+});
