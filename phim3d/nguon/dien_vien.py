@@ -224,14 +224,14 @@ class DienVien(NhanVat):
         return ra, tho, quang
 
     def _mau_da(s):
-        """Khoảng năm trăm điểm da kèm bốn xương nặng nhất, để biết thân đang cao thấp ra sao."""
+        """Khoảng năm trăm điểm da kèm bốn xương nặng nhất, để biết thân đang cao thấp ra sao. Gấu váy, tà áo, tóc không tính: chúng quét đất thì thân vẫn ở yên."""
         if getattr(s, '_mau_d', None) is None:
             D, J, W = [], [], []
             for o in s.luoi:
                 g = [s.X.so(v.name) for v in o.vertex_groups]; n = len(o.data.vertices)
                 for i in range(0, n, max(1, n*len(s.luoi)//500)):
                     v = o.data.vertices[i]; q = sorted(((x.weight, g[x.group]) for x in v.groups), reverse=True)[:4]
-                    if q: q += [(0., q[0][1])]*(4-len(q)); D.append((*v.co, 1.)); W.append([x for x, _ in q]); J.append([x for _, x in q])
+                    if q and not s.X.ten[q[0][1]].startswith(('vay_', 'phu_')): q += [(0., q[0][1])]*(4-len(q)); D.append((*v.co, 1.)); W.append([x for x, _ in q]); J.append([x for _, x in q])
             W = A(W, float).reshape(-1, 4); s._mau_d = A(D, float).reshape(-1, 4), A(J, int).reshape(-1, 4), W/np.maximum(W.sum(1, keepdims=True), 1e-9)
         return s._mau_d
     def _ap_san(s, K, dat, pos, bay):
