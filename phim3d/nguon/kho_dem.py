@@ -280,7 +280,7 @@ def nhan_vat(mo_dun, ct, col, them=''):
                 q = o.vertex_groups.new(name=k); u = np.round(np.asarray(u, float), 4)
                 for x in np.unique(u[u > 0]): q.add(np.nonzero(u == x)[0].tolist(), float(x), 'REPLACE')
         return tin, g
-    chu = json.dumps(ct, ensure_ascii=False, sort_keys=True, default=str)+them+str(T.BO_LONG); ma = re.sub(r'\W+', '_', str(ct if isinstance(ct, str) else ct.get('ma') or ct.get('ten') or 'nv').encode('ascii', 'ignore').decode())[:24]
+    chu = json.dumps([ct, m.MAU.get(ct)] if isinstance(ct, str) and isinstance(getattr(m, 'MAU', None), dict) else ct, ensure_ascii=False, sort_keys=True, default=str)+them+str(T.BO_LONG); ma = re.sub(r'\W+', '_', str(ct if isinstance(ct, str) else ct.get('ma') or ct.get('ten') or 'nv').encode('ascii', 'ignore').decode())[:24]
     tin, g = lay(f'nv_{mo_dun}_{ma}', mo_dun, col, dung, them=chu, ten_rieng=('objects', 'collections'))      # lưới, chất liệu tên chung ('dom', 'MM_CauMat'...) có đuôi .001 cũng không sao, không chỗ nào gọi theo tên
     if giu: return giu[0]
     nd, kc, im = tin.pop('_ghep')[0]; da = []

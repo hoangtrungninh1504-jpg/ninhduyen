@@ -4,6 +4,7 @@ import { copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync,
 import path from 'node:path';
 import { APP, MOI_TRUONG, PHIM3D, envDung, pythonMoiTruong, thuMucGiong } from './moi_truong.mjs';
 import { chay, doiTen } from './tien_trinh.mjs';
+import { chepTep } from './khong_dung.mjs';
 
 const KHO_PHIM = path.join(MOI_TRUONG, 'canh_nhanh'), GIU = 3;
 /** Cảnh đủ tệp và đọc được. Mất điện lúc vừa ghi có thể để lại tệp rỗng hoặc cụt: coi như chưa có để dựng lại. */
@@ -79,7 +80,7 @@ export async function chuanBiCanh({ canh, dai, rong, cao, bao, kho: KHO = KHO_PH
     if (!du(tam)) throw new Error('bộ dựng hình không ghi đủ tệp cảnh');
     // Cất tiếng cùng cảnh: tieng_phim.wav cạnh canh.py bị ghi đè ở lần dựng sau, và mất khi phim gốc bị xóa.
     const them = path.join(tam, 'them.json'), t = JSON.parse(readFileSync(them, 'utf8'));
-    t.tieng = t.tieng.map(([g, f], i) => { const ten = `tieng_${i + 1}${path.extname(f)}`; copyFileSync(path.resolve(path.dirname(canh), f), path.join(tam, ten)); return [g, ten]; });
+    for (const [i, x] of t.tieng.entries()) { const [g, f] = x, ten = `tieng_${i + 1}${path.extname(f)}`; await chepTep(path.resolve(path.dirname(canh), f), path.join(tam, ten)); t.tieng[i] = [g, ten]; }
     writeFileSync(them, JSON.stringify(t));
     // Máy trục trặc nên thiếu tiếng: vẫn dùng cho lần này, nhưng cất dưới tên riêng để lần sau dựng lại chứ không lấy bản câm.
     if (t.thieu_tieng) dich = path.join(KHO, `${khoa}.thieu.${randomBytes(4).toString('hex')}`);

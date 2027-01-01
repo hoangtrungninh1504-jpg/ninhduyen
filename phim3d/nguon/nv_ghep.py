@@ -68,9 +68,11 @@ class Ghep:
                     for n, j in NGON_TEN:
                         k1, k2 = f'{n}_{t}_1', f'{n}_{t}_2'
                         if k1 in kh: q.ngon.append(co(k1, k2)); q.so_ngon.append(j); q.lech_ngon.append(sg*{0: .3, 1: .16, 2: 0., 3: -.09, 4: -.18}[j])
+        from types import SimpleNamespace; X.chan_them = [SimpleNamespace(ten=n, loai='chan', tren=X.so(a), duoi=X.so(b), ban=X.so(c), goc=X.so(cha[a]), lech=float(l)) for n, (a, b, c, l) in (s.r.get('chan_them') or {}).items()]      # chân thứ 5 tới 8: dien_vien._chan_them giải sau cùng
         # bán kính phần thịt quanh từng xương, đo từ da thật
         X.xong()
         if not any(c.loai == 'chan' for c in X.chi.values()): X.L = max(.1, float(X.D[0][2]))
+        X.L *= float(s.r.get('sai_chan') or 1)
         X.do.setdefault('ban_tay', .1); X.do.setdefault('ban_chan', .1); X.do['vai_x'] = abs(kh['vai_T'][0]) if 'vai_T' in kh else .1; X.do['tay'] = X.chi['tay_T'].dai if 'tay_T' in X.chi else .3
         for (o, w), V in zip(s.da, s.V):
             for k, u in w.items():
@@ -189,7 +191,7 @@ def kenh_tu_dt(X, dt, he_so=None):
             sau = c.ten.startswith('chan'); xoay = R.G[:, c.ban]; g = goc_cnx(xoay); yaw = np.arctan2(xoay[:, 0, 1]*0+(xoay@(-TRUOC))[:, 0]*-1, (xoay@(-TRUOC))[:, 1]); pit = np.degrees(np.arcsin(np.clip(-(xoay@TRUOC)[:, 2], -1, 1))); san = A((X.D[c.ban][0], X.D[c.ban][1], 0.)); mui, got = A(c.mui_diem)-san, A(c.got_diem)-san; tua = np.where(pit[:, None] > 0, mui, got); Z = quanh(LEN, yaw); P = e-nhan(Z, tua+nhan(quanh(TRAI, np.radians(pit)), X.D[c.ban]-san-tua)); d = (P-san)/X.L
             K[('chan_' if sau else 'truoc_')+t] = np.stack([c.ben*d[:, 0], -d[:, 1], d[:, 2]], 1); K[('ban_' if sau else 'ban_truoc_')+t] = np.stack([pit, c.ben*np.degrees(np.unwrap(yaw))], 1)
             if sau:      # gối lệch so với chỗ mặc định
-                Zf = nhan(Z, np.broadcast_to(c.be, (n, 3))); hh = chuan(nhan(Gh, np.broadcast_to(c.be, (n, 3)))*A((1, 1, .3))); be = chuan(Zf*.55+hh*.45); K['goi_'+t] = _lech_goc(e-a, m-a, be, -c.ben, K, 'goi')
+                Zf = nhan(Z, np.broadcast_to(c.be, (n, 3))); be = huong_goi(Zf, Gh, c.be, chuan(e-a)); K['goi_'+t] = _lech_goc(e-a, m-a, be, -c.ben, K, 'goi')
         else:
             w = nhan(T_(N), e-a)/(c.dai*.995); K['tay_'+t] = w*(c.ben, 1, 1); be = nhan(N, np.broadcast_to(A((c.ben*.42, -.62, -.62)), (n, 3))); K['khuyu_'+t] = _lech_goc(e-a, m-a, be, c.ben*-1, K, 'khuyu'); Gb = R.G[:, c.ban]; K['long_'+t] = nhan(T_(N), nhan(Gb, X.long0[t]))*(c.ben, 1, 1); fd = nhan(Gb, X.C[c.ban]-X.D[c.ban]); K['huong_'+t] = nhan(T_(N), chuan(fd))*(c.ben, 1, 1)
             K['gap_'+t] = np.zeros((n, 2)); g = {}
@@ -202,6 +204,9 @@ def kenh_tu_dt(X, dt, he_so=None):
                     for i, l0 in zip(ds, L0): K['@'+X.ten[i]] = goc_cnx(T_(l0)@G.get(X.ten[i], I))
     for k, i in co.items():
         if i not in da and k in G: K['@'+k] = goc_cnx(G[k])
+    if getattr(X, 'chan_them', ()) and 'cóc' not in dt['ten']:      # nhện, bọ chân xoè ngang: góc chân của thú đứng thẳng làm gãy dáng, nên bàn chân đứng yên, thân nhún theo nhạc, chân trước chỉ nhấc lên
+        for c in X.chi.values():
+            sau = c.ten.startswith('chan'); t = c.ten[-1]; k = ('chan_' if sau else 'truoc_')+t; K[k] = np.stack([0*b, 0*b, 0*b if sau else np.clip(K[k][:, 2]-.10, 0, .6)], 1); K[('ban_' if sau else 'ban_truoc_')+t] = np.zeros((n, 2)); K.pop('goi_'+t, None)
     K.pop('@chia', None); k = KenhDT(dt, b, K)
     if dt.get('cu_chi'): them_dich(X, dt, k)      # tim, chắp tay, suỵt: bàn tay phải tới đúng chỗ
     return k

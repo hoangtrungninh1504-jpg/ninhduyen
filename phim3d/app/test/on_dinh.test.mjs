@@ -140,7 +140,7 @@ test('dọn khung của phim đã hủy quá 24 giờ, không đụng thứ khá
   const { donKhungHuy } = await import('../o_dia.mjs'), k = kho('don'), cu = Date.now() - 25 * 3600e3;
   const tao = (tt, luc, them = {}) => { const id = k.them({ trang_thai: tt, nhom: `don${luc}${tt}`, ban: 1 }, { 'khung.txt': 'x', ...them }), d = k.f(id, 'phim'); mkdirSync(path.join(d, 'dan'), { recursive: true }); for (const f of ['f_0001.png', 'f_0002.png', 'cua_toi.png', 'dan/f_0001.png', 'duoi_0_000.png', 'doan_0.json', 'tam_ve.png']) writeFileSync(path.join(d, f), 'x'); for (const f of [d, k.f(id, 'viec.json')]) utimesSync(f, new Date(luc), new Date(luc)); return id; };
   const a = tao('huy', cu), b = tao('huy', Date.now() - 3600e3), c = tao('gian_doan', cu), e = tao('loi', cu), x = tao('huy', cu), h = new HangDoi({ thuMuc: k.d }); h.ds.get(x).trang_thai = 'cho';
-  donKhungHuy(h); const co = (id) => readdirSync(k.f(id, 'phim')).sort();
+  await donKhungHuy(h); const co = (id) => readdirSync(k.f(id, 'phim')).sort();
   assert.deepEqual(co(a), ['cua_toi.png']); assert.ok(!existsSync(k.f(a, 'khung.txt')) && existsSync(k.f(a, 'canh.py')) && existsSync(k.f(a, 'viec.json')));
   for (const id of [b, c, e, x]) assert.equal(co(id).length, 7, h.ds.get(id).trang_thai);
 });
@@ -239,7 +239,7 @@ test('cài đặt: mọi bước không có phần trăm đều nói thường m
 test('tắt app giữa lúc tạo thư mục riêng: lần cài sau làm lại bước đó, không kẹt vì thiếu pip', { skip: WIN }, async () => {
   const d = path.join(GOC, 'cài dở'), mt = path.join(d, 'mt'), sh = (f, x) => { mkdirSync(path.dirname(f), { recursive: true }); writeFileSync(f, `#!/bin/sh\n${x}\n`); chmodSync(f, 0o755); };
   sh(path.join(mt, 'bin', 'python'), 'case "$*" in *pip*) echo "No module named pip" >&2; exit 1;; esac; exit 0'); // đúng bản 3.13 nhưng chưa có pip
-  sh(path.join(d, 'bin', 'python3.13'), `case "$*" in *venv*) echo "$*" > "${d}/da_tao"; exit 1;; esac; echo PY 3 13 1`);
+  sh(path.join(d, 'bin', 'python3.13'), `case "$*" in *"-m venv"*) echo "$*" > "${d}/da_tao"; exit 1;; esac; echo PY 3 13 1`);
   mkdirSync(path.join(mt, 'lib', 'python3.13', 'site-packages', 'pip'), { recursive: true });
   const env = { ...process.env, NTV_MOI_TRUONG: mt, PATH: `${path.join(d, 'bin')}:${process.env.PATH}` }; delete env.NTV_PYTHON;
   const r = await hoi(process.execPath, ['--input-type=module', '-e', `const { caiDat } = await import(${JSON.stringify(new URL('../moi_truong.mjs', import.meta.url).href)}); await caiDat(() => {}, () => {}).catch((e) => console.log(e.message));`], { env, hanGiay: 60 });

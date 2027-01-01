@@ -1,7 +1,7 @@
 // Trang Kho tài nguyên: nhân vật, bối cảnh, đồ vật 3D, động tác, ảnh, âm thanh, logo, thùng rác. Thêm, đổi tên, chỉnh, chia sẻ, bỏ và lấy lại.
 import { api } from './api.js';
 import { $, $$, bao, baoGio, congTac, el, hoi, ic, keo, khoiTrong, lam, lau, nang, nut, nutHinh, nutNghe, oChon, oDoan, so, tatNghe, truong, veDau } from './chung.js';
-import { HINH_DU, KHO, NGAN, TN, layBC, layNV, monNgan, nganNV, taiKho, timMon } from './trang_thai.js';
+import { TT, cauCho, HINH_DU, KHO, NGAN, TN, layBC, layNV, monNgan, nganNV, taiKho, timMon } from './trang_thai.js';
 import { S, dienForm, duaVao, luu } from './lam_phim.js';
 import { chonTepLogo } from './tuy_chon.js';
 import { moXuong } from './xuong.js';
@@ -88,7 +88,7 @@ async function napTep(ds) {
   const o = el('ul', { class: 'nap-ds' }), xong = [], trung = []; let nhac = ''; $('#kho-than').before(o); $('.kho').classList.add('dang-nap');
   for (const t of ds) {
     const chu = el('span', {}, `Đang thêm ${t.name}`), tk = el('div', { class: 'thanh', role: 'progressbar', 'aria-label': `Đang thêm ${t.name}`, 'aria-valuemin': 0, 'aria-valuemax': 100 }, el('i')), l = el('li', {}, chu, tk), amT = ngan === 'am_thanh' && !/\.ntv$/i.test(t.name); o.append(l);
-    let dem = null; const phan = (p) => { tk.style.setProperty('--p', p * 100); tk.setAttribute('aria-valuenow', Math.round(p * 100)); if (p === 1 && !dem) { const t0 = Date.now(); tk.className = 'go'; dem = setInterval(() => { chu.textContent = `Đang chuyển đổi ${t.name}, đã ${lau((Date.now() - t0) / 1000)}. Tệp nặng có thể mất vài phút.`; }, 1000); chu.textContent = `Đang chuyển đổi ${t.name}`; } };
+    let dem = null; const phan = (p) => { tk.style.setProperty('--p', p * 100); tk.setAttribute('aria-valuenow', Math.round(p * 100)); if (p === 1 && !dem) { const t0 = Date.now(); tk.className = 'go'; dem = setInterval(() => { const w = TT.cho_nang?.find((c) => c.loai === 'mo_hinh'); chu.textContent = w ? `${t.name}: ${cauCho(w.cho)}` : `Đang chuyển đổi ${t.name}, đã ${lau((Date.now() - t0) / 1000)}. Tệp nặng có thể mất vài phút.`; }, 1000); chu.textContent = `Đang chuyển đổi ${t.name}`; } };
     try { const max = amT ? KHO.am.nang_nhat : TN.gioi_han.mb * 1048576; if (t.size > max) throw new Error(`Tệp này nặng hơn ${Math.round(max / 1048576)} MB. Hãy dùng bản nhẹ hơn.`); const r = amT ? await api.amNhap(t, loaiAm, phan) : await api.tnNhap(t, phan); l.remove(); if (r.trung?.length) trung.push({ t, ds: r.trung }); else xong.push(r.ten ?? t.name); if (r.nhac) nhac = r.nhac; await taiKho(); }
     catch (e) { l.className = 'xau'; tk.remove(); chu.textContent = `${t.name}: ${e.message}`; l.append(nutHinh('dong', 'Ẩn dòng này', () => { l.remove(); if (!o.children.length) o.remove(); })); } finally { clearInterval(dem); }
   }

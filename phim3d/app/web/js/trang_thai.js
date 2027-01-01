@@ -2,7 +2,7 @@
 import { LoiMang, api } from './api.js';
 import { bao, boDau, hoaDau, nho } from './chung.js';
 
-export const TT = { viec: [], moi_truong: null, dang_kiem: false, cai: { chay: false }, giong: null, mat: false };
+export const TT = { viec: [], moi_truong: null, dang_kiem: false, cai: { chay: false }, giong: null, mat: false, dang_xoa: null };
 export let KHO = null, TN = { mon: [], rac: [], gioi_han: {} };
 /** Phim đã xong, dung lượng, phim mất tệp video, thùng rác. Chỉ tải lại khi máy chủ báo thư viện đổi. */
 export let TV = { dung_luong: {}, mat_tep: [], thung_rac: [], giu_ngay: 30, viec: [], phien_ban: null };
@@ -87,6 +87,9 @@ export async function taiKho() {
   [KHO, TN] = await Promise.all([api.kho(), api.khoTn()]); phat('kho');
 }
 
+/** Máy ít bộ nhớ làm từng việc nặng một: câu cho chỗ đang phải chờ. */
+export const cauCho = (ten) => `Đang chờ ${ten} xong. Máy này ít bộ nhớ nên app làm từng việc nặng một.`;
+
 /* ── Máy đã đủ chưa ── */
 export const conThieu = () => (TT.moi_truong?.muc ?? []).filter((m) => !m.tot && m.ma !== 'may_ve');
 /** Ba bước cho người mở app lần đầu. */
@@ -121,7 +124,7 @@ export async function capNhat() {
   } catch (e) {
     if (!TT.mat) { TT.mat = true; phat('mang'); }
     if (!(e instanceof LoiMang)) console.error(e);
-  } finally { dangHoi = false; if (!thoi) hen = setTimeout(capNhat, TT.mat ? 2000 : dangLam() || TT.cai.chay || TT.dang_kiem || !TT.moi_truong ? 1000 : 4000); }
+  } finally { dangHoi = false; if (!thoi) hen = setTimeout(capNhat, TT.mat ? 2000 : dangLam() || TT.dang_xoa || TT.cai.chay || TT.dang_kiem || !TT.moi_truong ? 1000 : 4000); }
 }
 document.addEventListener('visibilitychange', () => { if (!document.hidden && !thoi) capNhat(); });
 /** App đã tắt thì thôi hỏi. */
