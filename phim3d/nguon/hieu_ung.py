@@ -638,8 +638,10 @@ class Dung:
         d.dat_, d.duong_ = ((.93, .84, .69), (.74, .65, .52)) if p.loai_bc == 'rung' else ((.90, .90, .93), (.66, .67, .72))      # màu bụi đường, bụi lúc tan
         if toi: d.dat_, d.duong_ = (tuple(.5*x+.44 for x in q) for q in (d.dat_, d.duong_))      # ban đêm bụi nhạt màu đi, không ngả nâu
         tt = getattr(p, '_tt_troi', None) or {}
-        d.tuyet_ = p.mon_bc.get('gio') != 'dem' and (p.mon_bc.get('tuyet', 0) > 30 or tt.get('kieu') == 'tuyet')
-        if d.tuyet_: g = np.maximum(np.asarray(d.anh_sang, float)*np.ones(3), .05); d.dat_, d.duong_ = tuple(np.array((.95, .98, 1.))/g), tuple(np.array((.78, .87, 1.))/g)      # đường phủ tuyết: bánh xe hất tuyết trắng, không phải bụi nâu
+        d.xa_ = (.83, .84, .88), (.93, .94, .97)      # khói ống xả
+        d.tuyet_ = p.mon_bc.get('tuyet', 0) > 30 or tt.get('kieu') == 'tuyet'; dem = p.mon_bc.get('gio') == 'dem'
+        if d.tuyet_:      # đường phủ tuyết: bánh xe hất tuyết trắng, không phải bụi nâu; đêm thì trắng xanh, vẫn sáng hơn mặt đường
+            g = np.maximum(np.asarray(d.anh_sang, float)*np.ones(3), .05); d.dat_, d.duong_ = (tuple(np.array(c)/g) for c in (((.66, .77, .98), (.46, .57, .84)) if dem else ((.95, .98, 1.), (.78, .87, 1.)))); d.xa_ = tuple(tuple(np.array(c)*(.8 if dem else 1.)/g) for c in ((.84, .88, .94), (.92, .95, 1.)))
 
     def ohinh(d, ten): return HINH_TEN.index(ten)
 
@@ -721,7 +723,7 @@ class Dung:
             # khói xả: phì phò lúc chậm, dày khi tăng ga
             nhip += du_u*(3.2+2.5*min(1, max(0, a/6)))*min(1, k+.2)
             if nhip >= 1 and v < 13+6*(a > 2):
-                nhip -= 1; C = d.diem(n, t, (K['lo'][0]*.45, K['hi'][1]*.93, min(.55, .25*K['hi'][2]))); kh = rg.random(3); d.them(1, C, u, -huong*(.9-.35*v*.1)+(kh-.5)*.4+[0, 0, .55], .9, -.35, 1.5, .10*to, .42*to, (.83, .84, .88), .42, (.93, .94, .97), quay=1., hinh=int(kh[0]*4), rg=rg)
+                nhip -= 1; C = d.diem(n, t, (K['lo'][0]*.45, K['hi'][1]*.93, min(.55, .25*K['hi'][2]))); kh = rg.random(3); d.them(1, C, u, -huong*(.9-.35*v*.1)+(kh-.5)*.4+[0, 0, .55], .9, -.35, 1.5, .10*to, .42*to, d.xa_[0], .42, d.xa_[1], quay=1., hinh=int(kh[0]*4), rg=rg)
             elif nhip >= 1: nhip -= 1
             # lửa bứt tốc: gắn vào đuôi xe
             for w, e in viec:
@@ -764,7 +766,7 @@ class Dung:
     # ── món ghép sẵn
     def bui_vong(d, C, u, to, m, rg, v=0., h=0.):
         g = np.arange(m)/max(m, 1)*6.283+rg.random(); kh = rg.random((m, 3)); hu = np.c_[np.cos(g), np.sin(g), np.zeros(m)]
-        d.them(m, C+hu*.25*to+[0, 0, .12], u, hu*(2.6+1.6*kh[:, :1])*to+[math.sin(h)*v, -math.cos(h)*v, 0]+np.c_[0*g, 0*g, .5+.7*kh[:, 1]], .55+.35*kh[:, 2], -.2, 3.2, .28*to, .85*to, np.array(d.dat_)*.5+.5, .62, d.dat_, quay=(kh[:, 0]-.5)*3, hinh=rg.integers(0, 4, m), san=float(C[2]), rg=rg)
+        d.them(m, C+hu*.25*to+[0, 0, .12], u, hu*(2.6+1.6*kh[:, :1])*to+[math.sin(h)*v, -math.cos(h)*v, 0]+np.c_[0*g, 0*g, .5+.7*kh[:, 1]], .55+.35*kh[:, 2], -.2, 3.2, .28*to, .85*to, d.dat_ if d.tuyet_ else np.array(d.dat_)*.5+.5, .62, d.dat_, quay=(kh[:, 0]-.5)*3, hinh=rg.integers(0, 4, m), san=float(C[2]), rg=rg)
     def vong(d, C, u, r, song, mau, dam): d.them(1, C, u, (1, 0, 0), song, c0=.15*r, c1=r, mau=mau, dam=dam, kieu=VONG)
     def tia(d, C, u, m, to, rg):
         m = max(4, round(m*min(1.3, d.k+.3))); V = rg.normal(size=(m, 3)); V /= np.linalg.norm(V, axis=1)[:, None]; V[:, 2] = abs(V[:, 2])*.9+.15
@@ -801,7 +803,7 @@ class Dung:
     def bay(d, ten, m, t, dai, to, khoa):
         """Hạt trôi trong một hộp luôn bao quanh máy quay: ra khỏi mép này thì vào lại mép kia."""
         hinh, mau, co, roi, troi, quay, kieu = d.BAY_KIEU[ten]; rg = _hat('bay', ten, khoa); p = d.p; kh = rg.random((m, 6)); c = co*to*(.45+1.3*kh[:, 5]**2 if ten == 'dom_sang' else .75+.6*kh[:, 5]); u = p.gio(t); het = p.gio(p.giay+1) if dai is None else p.gio(t+dai); mau = np.array(mau)[rg.integers(0, len(mau), m)]
-        if ten == 'tuyet': g = np.maximum(np.asarray(d.anh_sang, float)*np.ones(3), .05); mau = mau*np.array((.93, .97, 1.))*min(1., max(.66, 1.5*float(g.mean())))/g      # trời xám hay đêm thì nắng bù ngả vàng, sẫm: bông tuyết vẫn phải trắng hơn mặt đường
+        if ten == 'tuyet': g = np.maximum(np.asarray(d.anh_sang, float)*np.ones(3), .05); mau = mau*np.array((.80, .90, 1.) if d.p.mon_bc.get('gio') == 'dem' else (.93, .97, 1.))*min(1., max(.95 if d.p.mon_bc.get('gio') == 'dem' else .66, 1.5*float(g.mean())))/g      # trời xám hay đêm thì nắng bù ngả vàng, sẫm: bông tuyết vẫn phải trắng hơn mặt đường
         d.them(m, kh[:, :3], u, np.c_[(kh[:, 3]-.3)*2*troi, (kh[:, 4]-.5)*2*troi, np.full(m, roi)*(.7+.6*kh[:, 5])], max(.3, het-u), 0, 0, c, c, mau, .95 if ten != 'cat' else .4, mau*.8, None, quay*(kh[:, 3]-.5)*2, BAY, d.ohinh(hinh), vien=-1. if ten in ('dom_sang', 'cat') else 0., rg=rg, nhom=BAY)      # vien=-1: đốm sáng mềm, nhấp nháy
 
     def troi(d, w):
