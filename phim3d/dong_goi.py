@@ -43,7 +43,7 @@ BAT_BUOC = [
     "nguon/chung.py", "nguon/thu.py", "nguon/phim.py", "nguon/duong_rung.py",
     "nguon/thanh_pho.py", "nguon/xe_song.py", "nguon/kho_dem.py", "nguon/phong.py",
     "nguon/tu_tao_nv.py", "nguon/tu_tao_bc.py", "nguon/do_vat.py", "nguon/phan_canh.py", "nguon/may_quay.py", "nguon/chuyen_canh.py", "nguon/cat_may.py", "nguon/bc_chung.py", "nguon/cover_hinh.py", "nguon/cover_cham.py", "nguon/cover_dong_tac.py", "app/web/phong/be-vietnam-pro-bold.ttf", "nguon/tuy_chon_nv.json", "nguon/tuy_chon_dv.json", "nguon/tuy_chon_nguoi.json", "nguon/tuy_chon_con_vat.json", "nguon/tuy_chon_may_moc.json", "nguon/tuy_chon_bc.json",
-    "nguon/am_thanh.py", "nguon/giong_noi.py", "nguon/giong_can.json", "nguon/tuy_chon_am.json",
+    "nguon/am_thanh.py", "nguon/nhac_phim.py", "nguon/giong_noi.py", "nguon/giong_can.json", "nguon/tuy_chon_am.json",
     "anh/ho.png", "anh/te.png",
     "app/ben_vung.mjs", "app/anh_nho.mjs", "app/khoi_phuc.mjs", "app/nhat_ky.mjs", "app/ho_tro.mjs", "app/o_dia.mjs", "app/con_sot.mjs", "app/mot_app.mjs",
     "app/giu_thuc.mjs", "app/giu_thuc.py", "app/canh_cha.py", "app/card.mjs", "app/do_card.py", "app/mau/1_ruot_duoi.py",

@@ -61,3 +61,10 @@ Lời nhắc gửi Claude phải tách hai trường hợp này: có tên trong 
 | ONNX Runtime | MIT | |
 
 Tách giọng không cho thêm quyền gì với bài hát. Spleeter cũng nhắc: dùng với nhạc có bản quyền thì phải được chủ bài hát cho phép. Đây là điều đọc được trên trang của các dự án, chưa có luật sư xem.
+
+## Nhạc phim thiếu nhi (`nguon/nhac_phim.py`)
+
+- Một chủ đề nguyên bản 8 ô nhịp (`CAU_A`), một câu đáp (`CAU_B`) và các kiểu chặng nối được với nhau: `mo_man`, `chu_de`, `duoi`, `ron_ren`, `buon`, `mung`, kết bằng `ket` hoặc `ket_em`. Giọng chỉ hát "na na" và hô "hê".
+- `phim([{'kieu': 'mo_man', 'den': 21.4}, {'kieu': 'duoi', 'den': 58, 'nhan': [43.2], 'nghi': [[50, 52]]}, ...])` cho ra bản nhạc -16 LUFS, mỗi chặng kết đúng giây đã hẹn. `nhan`: cú nhấn trùng hình. `nghi`: im hẳn.
+- Trong kho nhạc của app là sáu lựa chọn `nhi_*` của trường Không khí (`nhac_nhi_mung`...), dùng được mọi lựa chọn khác như các bản cũ.
+- Mọi tiếng tổng hợp bằng toán, không dùng mẫu thu. Bản riêng cho một phim: xem `nhac_mau/dom_dom.py`.
