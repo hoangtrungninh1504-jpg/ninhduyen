@@ -83,7 +83,7 @@ Cập nhật 01/01/2027. Trạng thái: **Xong** (đã ở nhánh chính, đạt
 | Xe thú chở hai khách | claude/ntv-nhan-vat-dong-tac | Đã gộp ở máy ghép cho bản sau, chờ kiểm | |
 | Nhạc phim thiếu nhi | claude/ntv-nhay-hat | Đã gộp ở máy ghép cho bản sau, chờ kiểm | Thêm nhac_phim.test.mjs vào lượt kiểm |
 | Tuyết ban ngày ra màu nâu xám | claude/ntv-phim-3-phut | Đã gộp ở máy ghép cho bản sau, chờ kiểm | Xem hình trước, sau |
-| Nhiều người xuống cùng một cửa xe đứng chồng nhau; đi xuyên xe khi đứng khác bên cửa (lỗi có từ 68d4e7d) | claude/ntv-may-moc | Đang làm, hạn 07:20 UTC; không kịp thì bản kế, ưu tiên 1 | len_xe.test, xem hình |
+| Nhiều người xuống cùng một cửa xe đứng chồng nhau; đi xuyên xe khi đứng khác bên cửa (lỗi có từ 68d4e7d) | claude/ntv-may-moc | Đã gộp ở máy ghép cho bản sau (e5cd172): xuống xe cách nhau, sai bên thì nhắc; tự đi vòng để bản kế | len_xe.test, xem hình |
 | Tê Đá ngồi hoặc ngã thì lơ lửng trên đuôi; app tự cho người đi vòng quanh xe; trẻ ngồi sau xe đạp | claude/ntv-may-moc | Bản kế, ưu tiên 1 | Đo thân cách sàn, xem hình |
 | Váy Bé Na ngồi xổm còn vạt tam giác; ống chân Bạn Mai chọc qua vải | claude/ntv-nguoi | Bản kế | Xem hình 4 góc |
 | Tuyết ban đêm: bông xám, bụi bánh xe sẫm hơn đường (hieu_ung.py) | claude/ntv-phim-3-phut | Bản kế | Xem hình trước, sau |

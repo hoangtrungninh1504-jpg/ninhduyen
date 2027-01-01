@@ -189,7 +189,7 @@ class DienVien(NhanVat):
         o = (s.s0, s.lan); ra = []; ban = -1e9; doi = s._doi_goc() if doi is None else doi
         for d in sorted([*s.di_, *LX.doan(s), *(dict(t=d['a'], doi=d) for d in doi)], key=lambda d: d['t']):
             if 'doi' in d: q = d['doi']; o = (o[0]+q['sn'][-1, 0], o[1]+q['sn'][-1, 1]); ban = max(ban, q['b']); continue
-            if 'chuyen' in d: q = d['chuyen'].cua(d['den']); ra.append(dict(d, ma=0, dt=None, kieu='di', quay=False, a=o, b=q)); o = q; ban = d['den']; continue
+            if 'chuyen' in d: q = d['chuyen'].cua(d['den'], d['chuyen'].lech); ra.append(dict(d, ma=0, dt=None, kieu='di', quay=False, a=o, b=q)); o = q; ban = d['den']; continue
             t = max(d['t'], ban); q = (o[0] if d['s'] is None else d['s'], o[1] if d['ngang'] is None else d['ngang']); l = math.hypot(q[0]-o[0], q[1]-o[1]); v = d['toc'] or (s._toc_dt(d['dt']) if d['dt'] else DANG_DI[d['kieu']]['chuan']*math.sqrt(s.L/.8)*.92*((s.t.r.get('nhanh') or 1.) if s.ghep else 1.)); dai = l/v+.35 if not d['den'] else max(d['den']-t, .2)
             ra.append(dict(d, ma=id(d), t=t, den=round(t+dai, 3), a=o, b=q)); o = q; ban = t+dai
         return ra
