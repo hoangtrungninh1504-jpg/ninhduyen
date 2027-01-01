@@ -11,3 +11,9 @@
 .viec-can .nut:not(.chinh){background:var(--chim2)}
 /* công cụ Cover video */
 #cd-cover{scroll-margin-top:70px}.cd #cd-cover li{padding:8px 0}.cc-ten{flex:1;min-width:0}.cc-ten small{display:block;font-size:14px}.cc-tai{display:grid;gap:8px;justify-items:start;margin:10px 0}.cc-tai .thanh{width:100%}
+/* card đồ họa */
+.cd .card-ds li{display:block;min-height:0}.card-o label{display:flex;gap:12px;align-items:center;padding:8px 0;min-height:48px;cursor:pointer;border-bottom:1px solid var(--vien)}.card-o input{appearance:none;width:22px;height:22px;margin:0;flex:none;border:2px solid var(--vien-dam);border-radius:50%;background:var(--chim);cursor:pointer}.card-o input:checked{border:7px solid var(--xanh);background:#fff}.card-o input:disabled{opacity:.5}
+.cd .card-ds li span{margin:0;font-size:16px;font-weight:700;color:var(--chu);text-align:left;width:auto;overflow-wrap:anywhere}.card-o small{display:block;font-size:14px;font-weight:400;color:var(--mo)}
+.card-h3{font-size:17px;margin:20px 0 6px}.card-lon{font-size:19px}.card-viec{display:grid;gap:8px;justify-items:start}.card-viec .thanh,.card-viec .go{width:100%}
+.card-toc{margin:10px 0;max-width:520px}.cd .card-toc li{flex-wrap:nowrap;padding:6px 12px;border-bottom:1px solid var(--vien)}.cd .card-toc li span{margin:0;color:var(--chu);width:auto;font-size:16px}.card-toc b{margin-left:auto;text-align:right}.card-toc em{font-style:normal;font-size:14px;font-weight:700;color:var(--tot);display:inline-flex;align-items:center;gap:4px}.card-toc .nen{background:var(--chim);box-shadow:inset 5px 0 0 var(--xanh)}.cd .card-toc+p+.nut{margin-top:10px}#card-do{margin-top:10px}
+.card-ds+p{margin-top:10px}

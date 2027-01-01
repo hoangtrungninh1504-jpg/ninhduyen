@@ -84,6 +84,9 @@ def hat():
     b = H.soan_bai('mua_roi'); assert b['not'][-1][2] == 0 and b == H.soan_bai('mua_roi') and all(abs(x[0]+x[1]) <= y[0]+1e-6 for x, y in zip(b['not'], b['not'][1:]))
     import giong_noi as G
     if not G.co_giong(): print('BỎ QUA phần tự hát: máy chưa có bộ giọng (NTV_GIONG)'); return
+    import tempfile; goc, tam = tempfile.mkdtemp, []; tempfile.mkdtemp = lambda *a, **k: tam.append(goc(*a, **k)) or tam[-1]
+    w = ['cùng', 'học', 'bài', 'chăm', 'ngoan']; T = H._goc_tieng([w])[0]; dai = [len(x)/G.HZ_GOC for x in T]; assert len(T) == 5 and min(dai) > .15 and .25 < np.median(dai) < .9, f'Piper đọc chậm không như mong đợi: {dai}'      # kéo giãn nhiều là lời lại khó nghe, xem cham_loi_hat.py
+    tempfile.mkdtemp = goc; assert tam and not any(map(os.path.exists, tam)), 'còn sót tệp tạm trong bộ giọng'
     x, t = H.tieng_hat(b, 'nu'); q = H.do_cao_do(x, t['cao']); l = np.array([abs(v) for _, v, _ in q]); print(f'nốt hát lệch: giữa {np.nanmedian(l):.1f}, xấu nhất {np.nanmax(l):.1f} phần trăm nửa cung, {int(np.isnan(l).sum())}/{len(l)} nốt không đo được'); assert np.nanmax(l) < 35 and np.isnan(l).sum() <= 1
     k = H.tu_hat(b, 'nu'); json.dumps({s: v for s, v in k.items() if s != 'tieng'}); cau = [[q for q, n in zip(k['chu'], b['not']) if n[4] == i] for i in range(4)]; m = H.nhep((k['tieng'], 48000), loi=[(c[0][0]-.1, c[-1][1]+.2, ' '.join(q[2] for q in c)) for c in cau]); e = [abs(p[0]-q[0]) for p, q in zip(m['chu'], k['chu'])]; print(f'khớp chữ: giữa {np.median(e)*1000:.0f} ms, 90% dưới {np.percentile(e, 90)*1000:.0f} ms'); assert len(e) == len(k['chu']) and np.percentile(e, 90) < .12
     r = H.nhep((k['tieng'], 48000)); t = np.arange(0, k['dai'], .04); co = lambda ds: np.array([any(a <= v < b_ for a, b_, *_ in ds) for v in t]); print(f"chỗ có giọng đoán đúng {(co(r['quang']) == co(k['chu'])).mean():.0%} thời gian"); assert (co(r['quang']) == co(k['chu'])).mean() > .8

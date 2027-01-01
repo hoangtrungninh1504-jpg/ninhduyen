@@ -10,7 +10,7 @@
 Đoán giọng hát trong bản nhạc trộn sẵn chỉ là ước lượng: nhạc dày hoặc có sáo, đàn kéo đi giai điệu thì có thể nhầm. Có tệp giọng tách riêng (cover_tieng) thì đưa vào `giong_rieng`,
 hoặc đưa lời kèm mốc giây. Tiếng tự hát chỉ dùng giọng Piper đi kèm app (CC BY 4.0) và nhạc cụ tổng hợp trong am_thanh.py; không bắt chước giọng người thật.
 """
-import json, math, os, re, sys, unicodedata
+import json, math, os, re, sys, time, unicodedata
 import numpy as np
 from scipy.ndimage import gaussian_filter1d, maximum_filter1d, median_filter, minimum_filter1d, uniform_filter1d
 
@@ -324,11 +324,42 @@ def _do_moc(cau, roi, hz):
     return list(zip(ra, ra[1:]+[m*.005]))
 
 
-def _goc_tieng(cau):
+def _tuoi(tep):
+    try: return time.time()-os.path.getmtime(tep)
+    except OSError: return 0.      # một lần chạy khác vừa dọn xong
+
+
+def _doc_cham(ds, cham):
+    """Đọc cả loạt câu chậm lại `cham` lần. Piper tự ngân dài cả phụ âm lẫn nguyên âm như người đọc chậm, rõ hơn hẳn so với đọc thường rồi kéo giãn.
+    Một tiến trình riêng, đọc xong thì tắt; đứng trong thư mục giọng và chỉ dùng tên tệp không dấu, như giong_noi._Piper."""
+    import giong_noi as G
+    import shutil, stat, subprocess, tempfile
+    d = G._thu_muc()
+    if not d: raise G.LoiGiong('Chưa có bộ giọng đọc (thư mục bo_chay/giong)')
+    loi = None
+    for t in os.listdir(d):      # lần trước bị tắt ngang thì còn sót thư mục tạm
+        x = os.path.join(d, t)
+        if re.fullmatch(r'tam_hat_\w+', t) and _tuoi(x) > 3600: shutil.rmtree(x, ignore_errors=True)
+    for lan in range(2):      # lần hai: bản sao ở thư mục tên không dấu, ghi được
+        ra = None
+        try:
+            g = d if lan == 0 else G._ban_sao(d); chay = os.path.join(g, G.CHAY); ra = tempfile.mkdtemp(prefix='tam_hat_', dir=g); ten = os.path.basename(ra); k = {'creationflags': 0x08000000} if os.name == 'nt' else {}
+            if os.name != 'nt' and not os.access(chay, os.X_OK): os.chmod(chay, os.stat(chay).st_mode | stat.S_IXUSR)
+            vao = b''.join(json.dumps({'text': c, 'output_file': f'{ten}/{i}.wav'}).encode('ascii')+b'\n' for i, c in enumerate(ds))
+            p = subprocess.run([chay, '--model', G.MO_HINH, '--config', G.MO_HINH+'.json', '--espeak_data', 'espeak-ng-data', '--json-input', '--sentence_silence', '0', '--noise_scale', '0.4', '--noise_w', '0.333', '--length_scale', f'{cham:.2f}', '--output_dir', '.'], cwd=g, input=vao, capture_output=True, timeout=60+4*len(ds), **k)
+            if p.returncode: raise G.LoiGiong('bộ đọc dừng giữa chừng: '+p.stderr.decode('utf-8', 'replace').strip()[-200:])
+            return [G._doc_wav(os.path.join(ra, f'{i}.wav')) for i in range(len(ds))]
+        except (OSError, subprocess.SubprocessError, G.LoiGiong) as e: loi = e
+        finally:
+            if ra: shutil.rmtree(ra, ignore_errors=True)
+    raise G.LoiGiong(f'Không đọc được lời bài hát: {loi}')
+
+
+def _goc_tieng(cau, cham=2.8):
     """Nhờ Piper đọc trọn từng câu cho tròn vành rõ chữ, rồi tách ra từng tiếng. cau: [[tiếng, ...], ...] -> [[(mảng 22050 Hz), ...], ...]."""
     import giong_noi as G
     doc = [[_de_ngan(w.lower()) for w in c] for c in cau]; khac = list(dict.fromkeys(w for c in doc for w in c)); cum = list(dict.fromkeys(' '.join(c) for c in doc))
-    with G._khoa: tho = G._goi_piper([w.capitalize()+'.' for w in khac]+[c.capitalize()+'.' for c in cum])
+    tho = _doc_cham([w.capitalize()+'.' for w in khac]+[c.capitalize()+'.' for c in cum], cham)
     roi = {w: G._cat_lang(np.asarray(x, float), G.HZ_GOC, .01, .01) for w, x in zip(khac, tho)}; lien = {c: G._cat_lang(np.asarray(x, float), G.HZ_GOC, .02, .04) for c, x in zip(cum, tho[len(khac):])}; tach = {}
     for c in doc:
         k = ' '.join(c)
@@ -353,6 +384,8 @@ def _mo_tieng(x, co_hong, cuoi=''):
     return dict(y=y, M=M, V=V, a=va, h0=h0, h1=h0+w, e=min(len(y)*d, b+.05), r=r, dau=max(0., va-max(0., M[0]*d)), to=dinh, mui=cuoi in ('m', 'n', 'ng', 'nh'))
 
 
+CHAM = 2.8      # Piper đọc chậm lại mấy lần trước khi đặt vào nốt: càng ít phải kéo giãn thì lời càng rõ
+KEO = .5        # phần kéo thêm: 0 là dồn hết vào một chỗ của nguyên âm, 1 là chia đều cả vần
 UON = {'sac': (-1.6, .13), 'nga': (-1.2, .15), 'hoi': (-1.0, .16), 'huyen': (.9, .13), 'nang': (1.1, .10), 'ngang': (-.35, .06)}      # đi vào nốt từ lệch mấy nửa cung, trong mấy giây
 
 
@@ -362,7 +395,7 @@ def _hat_tieng(p, dai, f_dich, g, rng):
     y, M, V, H = p['y'], p['M'], p['V'], G.HZ; toc = p['r']      # cổ họng to thì tiếng dài ra r lần, đọc nhanh lại cho đúng
     dau = min(.20, p['dau']); vao = (p['h0']-p['a'])/toc; ra_ = min(.32 if p['mui'] else .24, (p['e']-p['h1'])/toc*(1.15 if p['mui'] else 1.)); con = dai-vao-ra_      # phụ âm cuối m n ng nh giữ dài, nuốt mất là nghe ra chữ khác
     if con < .03: k = max(.3, (dai-.03-.8*ra_)/vao) if ra_*.8+.03 < dai*.75 else max(.3, (dai-.03)/(vao+ra_)); k2 = min(1., max(.3, (dai-.03-vao*min(k, 1))/ra_)); vao *= min(k, 1); ra_ *= k2; con = max(.03, dai-vao-ra_)
-    X = np.array([-dau, 0, vao, vao+con, vao+con+ra_]); Y = np.array([p['a']-p['dau'], p['a'], p['h0'], p['h1'], p['e']]); goc = int(.03*H); truoc = int(dau*H)+goc; out = np.zeros(truoc+int((dai+.06)*H)+goc); n = len(y)
+    X = np.array([-dau, 0, vao, vao+con, vao+con+ra_]); Y = np.array([p['a']-p['dau'], p['a'], p['h0'], p['h1'], p['e']]); X[2:4] += KEO*(np.interp(Y[2:4], [p['a'], p['e']], [0, X[4]])-X[2:4]); vao, con = X[2], X[3]-X[2]; goc = int(.03*H); truoc = int(dau*H)+goc; out = np.zeros(truoc+int((dai+.06)*H)+goc); n = len(y)
     kh = np.diff(M); trai = np.concatenate([[kh[0]], kh]); phai = np.concatenate([kh, [kh[-1]]]); giua = (M[1:]+M[:-1])/2; t = -dau; tre = 0.
     while t < dai+.02 and t < X[-1]:
         q = np.interp(t, X, Y)
@@ -387,7 +420,7 @@ def _bac_giong(g):
 def tieng_hat(bai, giong='be', chu_am=None, rung=.22, to_am=0.):
     """Chỉ phần giọng hát, một kênh 48 kHz. Trả về (mảng, thông tin): thông tin có chu_am, cao [(từ, tới, Hz)] để đo lại, chu [(từ, tới, chữ)]."""
     import giong_noi as G
-    g = dict(G.chon_giong(giong)); chu_am = int(chu_am if chu_am is not None else _bac_giong(g)); o = 60/bai['nhip']; N = bai['not']; cs = sorted({q[4] for q in N}); goc = [x for c in _goc_tieng([[q[3] for q in N if q[4] == i] for i in cs]) for x in c]; mo = [_mo_tieng(x, g['co'], _tach_tieng(q[3])[2]) for q, x in zip(N, goc)]; rng = np.random.default_rng(5)
+    g = dict(G.chon_giong(giong)); chu_am = int(chu_am if chu_am is not None else _bac_giong(g)); o = 60/bai['nhip']; N = bai['not']; cs = sorted({q[4] for q in N}); goc = [x for c in _goc_tieng([[q[3] for q in N if q[4] == i] for i in cs], CHAM) for x in c]; mo = [_mo_tieng(x, g['co'], _tach_tieng(q[3])[2]) for q, x in zip(N, goc)]; rng = np.random.default_rng(5)
     dai = int((bai['so_nhip']*o+.6)*G.HZ); ra = np.zeros(dai+G.HZ); cao, chu = [], []; hz = [440*2**((chu_am+q[2]+to_am-69)/12) for q in N]
     for i, (b, d, _, w, ci) in enumerate(N):
         t0 = b*o; cuoi_van = _tach_tieng(w)[2] in ('c', 'ch', 'p', 't'); lien = i+1 < len(N) and abs(N[i+1][0]-b-d) < .01; dt = d*o*(1. if lien else .96); sau = mo[i+1]['dau'] if lien else 0.
@@ -451,7 +484,7 @@ def tu_hat(bai='nang_sang', giong='be', ra=None, dem=True, chu_am=None, to_nhac=
     v = np.zeros((len(lop[0][0]), 2), 'f4')
     for x, l in lop: v += A.hai_ben(x.astype('f4'), l)[:len(v)]
     v = v+.16*A.vang(v, 48000, 1., 1.1, 4500)[:len(v)]
-    if dem: m = nhac_dem(bai, tt['chu_am']); n = min(len(m), len(v)); v = v[:n]; dv, dm = A.do_to(v, 48000), A.do_to(m, 48000); v = v+m[:n]*np.float32(10**((dv-8.5+float(to_nhac)-dm)/20))      # giọng nổi hơn nhạc 8,5 dB để nghe rõ lời
+    if dem: m = nhac_dem(bai, tt['chu_am']); n = min(len(m), len(v)); v = v[:n]; dv, dm = A.do_to(v, 48000), A.do_to(m, 48000); v = v+m[:n]*np.float32(10**((dv-11.5+float(to_nhac)-dm)/20))      # giọng nổi hơn nhạc 11,5 dB để nghe rõ lời
     v = A.ve_chuan(v, -16, 48000); kq = dict(dai=round(len(v)/48000, 3), nut=mieng_tu_chu(tt['chu']), chu=tt['chu'], nhip=thong_tin_nhip(bai), cao=tt['cao'], chu_am=tt['chu_am'], bai=bai)
     if ra: A.ghi_wav(ra, v, 48000); kq['tep'] = ra
     else: kq['tieng'] = v
