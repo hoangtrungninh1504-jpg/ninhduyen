@@ -2,10 +2,12 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { spawn, spawnSync } from 'node:child_process';
-import { readFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { XE, docYeuCau } from '../kho.mjs';
-import { APP, pythonMoiTruong } from '../moi_truong.mjs';
+import { APP, pythonMoiTruong, timFfmpeg } from '../moi_truong.mjs';
+import { timTrinhDuyet } from '../ve_nhanh.mjs';
 
 const py = process.env.NTV_PYTHON || process.env.NTV_PYTHON_BPY || pythonMoiTruong(), co = spawnSync(py, ['-c', 'import bpy, skimage']).status === 0, bo = { skip: !co && 'máy này chưa có bpy (đặt NTV_PYTHON)' };
 const chay = (...xe) => new Promise((xong) => { let ra = ''; const p = spawn(py, [path.join(APP, 'test', 'kiem_len_xe.py'), ...xe], { env: { ...process.env, PYTHONUTF8: '1' } }); p.stdout.on('data', (d) => { ra += d; }); p.stderr.on('data', (d) => { ra += d; }); p.on('close', (ma) => xong({ ma, ra })); });
@@ -21,6 +23,10 @@ test('xe mới dựng đúng cỡ, bánh chạm đất, đủ mặt, nút riêng
   const r = spawnSync(py, [path.join(APP, 'test', 'kiem_xe_moi.py'), ...MOI], { encoding: 'utf8', env: { ...process.env, PYTHONUTF8: '1', NTV_KHO_DEM: 'tat' } }); assert.equal(r.status, 0, (r.stdout + r.stderr).slice(-2500));
 });
 test('hướng dẫn nói tới lệnh lên xe', () => { const s = readFileSync(path.join(APP, 'DIEN_VIEN.md'), 'utf8'); for (const k of ['len_xe(', 'xuong_xe(', "'ben'"]) assert.ok(s.includes(k), k); });
+test('ngồi trên chắn bùn sau của mọi xe thú, bám xe khi chạy và nhảy, xuống xe êm', { ...bo, timeout: 600e3 }, async () => {
+  const { ma, ra } = await chay('--thu'); assert.equal(ma, 0, ra.slice(-2500)); const d = JSON.parse(ra.trim().split('\n').at(-1));
+  for (const k of ['ho', 'soi', 'te', 'sau']) { assert.ok(d[`lech_ghe_${k}`] < .01, `${k}: lệch ghế`); assert.ok((d[`lun_${k}`] ?? 0) < .06, `${k}: người lún vào mình thú ${d[`lun_${k}`]} m`); assert.ok(d[`nhanh_nhat_${k}`] < 16, `${k}: nhảy cóc`); assert.ok(d[`cao_cuoi_${k}`] < .02, `${k}: xuống xe còn lơ lửng`); }
+});
 for (const nhom of [...NHOM, []]) {
   test(nhom.length ? `lái được ${nhom.join(', ')}` : 'báo lỗi dễ hiểu khi hết chỗ, sai chỗ, bốn chân, xe thú', { ...bo, timeout: 600e3 }, async () => {
     const { ma, ra } = await chay(...(nhom.length ? nhom : ['--loi'])); assert.equal(ma, 0, ra.slice(-2500)); const d = JSON.parse(ra.trim().split('\n').at(-1));
@@ -28,7 +34,38 @@ for (const nhom of [...NHOM, []]) {
       if (`tay_xa_${k}` in d) assert.ok(d[`tay_xa_${k}`] < .06, `${k}: tay cách vành lái ${d[`tay_xa_${k}`]} m`);
       assert.ok(d[`lech_ghe_${k}`] < .01, `${k}: lệch ghế`); assert.ok((d[`qua_tran_${k}`] ?? 0) < .05, `${k}: thủng trần ${d[`qua_tran_${k}`]} m`);
       assert.ok(d[`nhanh_nhat_${k}`] < 16, `${k}: nhảy cóc`); assert.ok(d[`cao_cuoi_${k}`] < .02 && d[`xa_dich_${k}`] < .15, `${k}: xuống xe xong đứng sai chỗ`);
+      assert.ok(d[`chan_coc_${k}`] < .12, `${k}: lúc sắp nhảy lên, bàn chân nhảy cóc ${d[`chan_coc_${k}`]} m trong một khung`);
+      assert.ok(d[`may_rung_${k}`] < .006, `${k}: đỗ nổ máy mà thân xe giật từng khung ${d[`may_rung_${k}`]} m`);
+      assert.ok(d[`nhun_${k}`] > .08, `${k}: chạm đất khựng cứng, không nhún gối (${d[`nhun_${k}`]} phần cỡ người)`);
+      if (['may_bay', 'thuyen', 'tau_hoa'].includes(k)) assert.ok(d[`xuyen_vo_${k}`] < (k === 'tau_hoa' ? .06 : .08), `${k}: lên xuống xe người chui xuyên vỏ ${d[`xuyen_vo_${k}`]}`);
     }
-    if (!nhom.length) { assert.match(d.loi.het_cho, /đang có người/); assert.match(d.loi.cho_la, /các chỗ/); assert.match(d.loi.bon_chan, /hai tay hai chân/); assert.match(d.loi.xe_thu, /xe biết nói/); assert.match(d.loi.dang_ngoi, /xuong_xe/); assert.match(d.loi.chua_ngoi, /không ngồi/); }
+    if (!nhom.length) { assert.match(d.loi.het_cho, /đang có người/); assert.match(d.loi.cho_la, /các chỗ/); assert.match(d.loi.bon_chan, /hai tay hai chân/); assert.match(d.loi.xe_thu, /không có chỗ 'lai'/); assert.match(d.loi.dang_ngoi, /xuong_xe/); assert.match(d.loi.chua_ngoi, /không ngồi/); }
   });
 }
+test('lên, xuống toa sau tàu hỏa không xuyên vách toa', { ...bo, timeout: 300e3 }, () => {
+  const r = spawnSync(py, [path.join(APP, 'test', 'kiem_xuyen_toa.py')], { encoding: 'utf8', env: { ...process.env, PYTHONUTF8: '1' } }); assert.equal(r.status, 0, (r.stdout + r.stderr).slice(-1500));
+});
+test('nhắc "đâm vào nhau": không nhắc nhầm lúc lên, xuống, đứng cạnh xe; đâm thật thì vẫn nhắc', { ...bo, timeout: 300e3 }, () => {
+  const r = spawnSync(py, [path.join(APP, 'test', 'kiem_dam_xe.py')], { encoding: 'utf8', env: { ...process.env, PYTHONUTF8: '1' } }); assert.equal(r.status, 0, (r.stdout + r.stderr).slice(-1500));
+  const { can_nguoi, dung_trong, len_xe_khac, ...nham } = JSON.parse(r.stdout.trim().split('\n').at(-1));
+  assert.ok(can_nguoi && dung_trong && len_xe_khac, 'đâm thật mà không nhắc'); assert.ok(Object.keys(nham).length >= 15); assert.deepEqual(Object.entries(nham).filter(([, n]) => n), [], 'nhắc nhầm');
+});
+test('nhiều người lên, xuống một cửa không đứng chồng nhau; đứng sai bên cửa thì nhắc rõ', { ...bo, timeout: 600e3 }, () => {
+  const r = spawnSync(py, [path.join(APP, 'test', 'kiem_cua_xe.py')], { encoding: 'utf8', env: { ...process.env, PYTHONUTF8: '1' } }); assert.equal(r.status, 0, (r.stdout + r.stderr).slice(-2500));
+});
+
+const trinhDuyet = co ? timTrinhDuyet() : null, duXem = co && trinhDuyet && timFfmpeg();
+test('câu nhắc sai bên cửa hiện ra thật ở xem_thu.mjs, đúng bên thì không, phim nhiều đoạn ghi đúng đoạn', { skip: !duXem && 'thiếu bpy, trình duyệt hoặc ffmpeg', timeout: 900e3 }, async () => {
+  const goc = mkdtempSync(path.join(tmpdir(), 'ntv_nhac_')), env = { ...process.env, PYTHONUTF8: '1', NTV_DU_AN: goc, NTV_PYTHON: py, NTV_TRINH_DUYET: trinhDuyet };
+  const xem = (id, dai, than) => new Promise((xong) => {
+    const d = path.join(goc, id); mkdirSync(d, { recursive: true }); writeFileSync(path.join(d, 'viec.json'), JSON.stringify({ dai, ti_le: 'ngang' })); writeFileSync(path.join(d, 'canh.py'), `from phim import Phim, Doan\n${than}\n`);
+    let ra = ''; const p = spawn(process.execPath, [path.join(APP, 'xem_thu.mjs'), id, '1'], { env }); p.stdout.on('data', (x) => { ra += x; }); p.stderr.on('data', (x) => { ra += x; }); p.on('close', (ma) => xong({ ma, ra, loi: ra.split('\n').filter((l) => /^CẢNH BÁO:.*đi xuyên qua thân/.test(l)) })); });
+  const len = (xe, ngang) => `xe = p.them('${xe}', s=100, lan=0, toc_do=0); a = p.dien_vien('anh_tuan', s=100, ngang=${ngang}); a.len_xe(.3, xe, 'lai'); p.quay('ngang_mat', xe, tu=0)`;
+  const mot = (xe, ngang) => `def tao():\n    p = Phim('phong', giay=6)\n    ${len(xe, ngang)}\n    return p`;
+  try {
+    const [may, dung, hai] = await Promise.all([xem('nhacmot01', 6, mot('xe_may', -1.5)), xem('nhachai02', 6, mot('xe_may', 1.5)),
+      xem('nhacba003', 8, `def a(p): x = p.them('gio', s=50, toc_do=0); p.quay('ngang_mat', x, tu=0)\ndef b(p): ${len('gio', -3)}\ndef tao(): return [Doan('pho', 2, a), Doan('phong', 6, b)]`)]);
+    for (const r of [may, dung, hai]) assert.equal(r.ma, 0, r.ra.slice(-2000));
+    assert.equal(may.loi.length, 1, may.ra); assert.match(may.loi[0], /cửa chỗ đó ở bên trái/); assert.equal(dung.loi.length, 0, dung.ra); assert.equal(hai.loi.length, 1, hai.ra); assert.match(hai.loi[0], /Đoạn 2: /);
+  } finally { rmSync(goc, { recursive: true, force: true }); }
+});

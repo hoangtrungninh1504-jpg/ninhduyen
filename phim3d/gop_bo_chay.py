@@ -112,9 +112,12 @@ def main(dich, tam):
 if __name__ == '__main__':
     if sys.argv[1] == '--ma_nguon':
         os.makedirs(sys.argv[3], exist_ok=True)
-        for n, u in nguon_gpl(sys.argv[2]).items():
+        ng = nguon_gpl(sys.argv[2])
+        for n in os.listdir(sys.argv[3]):      # thư mục có thể lấy từ lượt trước: bỏ tệp của bản khác
+            if n not in ng: os.remove(os.path.join(sys.argv[3], n))
+        for n, u in ng.items():      # tệp đã có thì tai() bỏ qua
             for lan in range(6):      # máy chủ mã nguồn có lúc từ chối tạm thời
-                try: print('Đã tải', tai(u, os.path.join(sys.argv[3], n)), flush=True); break
+                try: print('Đã có', tai(u, os.path.join(sys.argv[3], n)), flush=True); break
                 except OSError as e:
                     if lan == 5: raise
                     print(f'Chưa tải được {n}: {e}, thử lại', flush=True); time.sleep(30*(lan+1))

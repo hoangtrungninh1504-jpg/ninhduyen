@@ -43,8 +43,10 @@ function demLan() {
   const f = path.join(d, '.xem_thu.lan'), ma = createHash('sha256').update(readFileSync(canh)).digest('hex').slice(0, 16); let c = null;
   try { c = JSON.parse(readFileSync(f, 'utf8')); } catch { /* lần đầu */ }
   if (!(c?.lan > 0) || Date.now() - c.luc > 1800e3) c = { lan: 0 }; const lan = c.ma === ma ? c.lan : c.lan + 1;
-  try { writeFileSync(f, JSON.stringify({ lan, ma, luc: Date.now() })); } catch { /* không đếm được cũng không sao */ } return lan;
+  try { writeFileSync(f, JSON.stringify({ lan, ma, luc: Date.now(), dai: c.dai })); } catch { /* không đếm được cũng không sao */ } return lan;
 }
+/** Ảnh xem_dai.png vừa đổi là của bản cảnh thứ mấy, để màn Đang vẽ ghi cho người dùng. */
+const ghiDai = () => { const f = path.join(d, '.xem_thu.lan'); try { writeFileSync(f, JSON.stringify({ ...JSON.parse(readFileSync(f, 'utf8')), dai: lan })); } catch { /* không đếm được cũng không sao */ } };
 const NHAC_LAN = 6;
 const xong = (cau, c) => {
   for (const s of c?.gioThat ?? []) console.log(`GIỜ THẬT: ${s}`);
@@ -72,7 +74,7 @@ const anhDai = (c) => trongTam(async (tam) => {
   const cu = c.phanCanh?.cu ?? []; if (!cu.length) throw new Error('không đọc được danh sách cú máy');
   const moi = cu.length <= 6 ? 3 : cu.length <= 9 ? 2 : 1, cot = (moi === 1 ? 3 : moi) * (doc ? 2 : 1);
   const o = cu.slice(0, 18).flatMap((x, i) => (moi === 3 ? [[x.tu + .1, 'vào'], [(x.tu + x.den) / 2, 'giữa'], [x.den - .1, 'ra']] : moi === 2 ? [[x.tu + .1, 'vào'], [x.den - .1, 'ra']] : [[(x.tu + x.den) / 2, 'giữa']]).map(([g, ten]) => ({ i, ten, k: Math.max(0, Math.min(dai * 24 - 1, Math.round(g * 24))) })));
-  const tep = await veKhung(c, tam, 'k', o.map((x) => x.k), doc ? 270 : 480, doc ? 480 : 2 * Math.round((480 * cao) / rong / 2)); await ghep(tam, tep, cot, anhCa);
+  const tep = await veKhung(c, tam, 'k', o.map((x) => x.k), doc ? 270 : 480, doc ? 480 : 2 * Math.round((480 * cao) / rong / 2)); ghiDai(); await ghep(tam, tep, cot, anhCa);
   return `Đã dựng xong ảnh ghép. Tệp: du_an/${cho}/xem_dai.png. ${cot} cột, đọc từ trái sang phải, từ trên xuống: ${o.map((x) => `cú ${x.i + 1} ${x.ten} (giây ${(x.k / 24).toFixed(1)})`).join(', ')}.`;
 });
 /** Soi kỹ: một giây thì một ảnh lớn, nhiều giây thì ghép chung một tấm. */

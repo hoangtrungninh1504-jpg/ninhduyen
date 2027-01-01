@@ -46,6 +46,16 @@ class KhongMoHinh(unittest.TestCase):
     def test_phong_khong_thanh_di_lai(s):
         phong = lambda t, D: ((0, -5., 1.4), (0, 0, .95), 28 + 8 * t); v, that, troi = gia(dv.dung_yen, phong); _, K, _, G, _, _, tt = ghep([v], troi, 72); s.assertLess(np.ptp(G, axis=0).max(), .25)
 
+    def test_may_lui_truoc_nguoi_chay_khong_lam_nguoi_xoay(s):
+        # người chạy lại, máy lùi cùng tốc độ: người đứng nguyên trên hình, nền thu nhỏ còn gần một nửa và trôi lệch sang bên
+        v, _, _ = gia(dv.dung_yen, dv.may_dung((0, -3., 1.4)), D=6); n = 144; troi = np.tile((1.2, 0, .44 ** (1 / n), 0, 1), (n, 1)); _, K, _, G, _, _, tt = ghep([v], troi, n)
+        h = K[:, 11] - K[:, 12]; h = np.degrees(np.unwrap(np.arctan2(h[:, 1], h[:, 0]))); s.assertLess(np.ptp(h), 12); s.assertLess(np.ptp(G, axis=0).max(), .4); s.assertEqual(tt[0]['may'], 'di_theo')
+
+    def test_vet_bi_go_het_khung_khong_lam_dung(s):
+        # vết ngắn nằm gọn trong vết dài của cùng một người, cộng một vết thứ ba nối tiếp: gỡ khung trùng xong vết ngắn rỗng; vòng sau từng dừng với "max() iterable argument is empty"
+        m = dv.may_dung((0, -5., 1.4)); dai, ngan, ba = (gia(dv.dung_yen, m, D, mau=c_, i0=i)[0] for D, i, c_ in ((2, 0, 5), (.25, 42, 5), (1, 56, 20))); n = c.noi_nguoi([dai, ngan, ba], 4, [0], 640)
+        s.assertEqual(len(n), 1); s.assertTrue(all(v.k for v in n[0][0])); s.assertEqual(sum(len(v.k) for v in n[0][0]), len({i for v in n[0][0] for i in v.k}))
+
     def test_khung_mat_va_nhan_xet(s):
         v, that, troi = gia(dv.di, dv.may_dung((0, -5.2, 1.4)), che=[(20, 44)]); i0, K, T_, G, H, net, tt = ghep([v], troi, 72); T2, dau = c.do_tin(K, T_, H, net, CAO)
         s.assertEqual(T2[20:44].max(), 0); xau, nua, _ = c.nhan_xet(T2, dau, i0, 0.); s.assertEqual([(x['tu'], x['den']) for x in xau], [(round(20 / 24, 3), round(44 / 24, 3))]); s.assertIn('không thấy', xau[0]['ly_do'])

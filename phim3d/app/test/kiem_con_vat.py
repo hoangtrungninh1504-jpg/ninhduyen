@@ -65,9 +65,27 @@ def moi(): chung.canh_moi(); return chung.bo_suu_tap('KIEM')
 def dung(ct, mat_do=1.): c = moi(); kq = C.dung(ct, c, mat_do); bpy.context.view_layer.update(); return kq
 
 
+def kiem_ba_sung(ct):
+    """Ba sừng: đúng ba cái (hai trên mắt, một trên mũi), gắn ở nửa đầu trên, không che mắt, không đâm vào hàm dưới khi há miệng."""
+    kq = dung(ct, .6); ds = [o for o in kq['mat'].children_recursive if o.type == 'MESH']; tim = lambda ten: next((o for o in ds if o.name.split('.')[0].endswith(ten)), None); o = tim('_sung'); assert o, f"{ct['ten']}: không có sừng"
+    w = lambda o: np.c_[dinh(o.data.vertices), np.ones(len(o.data.vertices))]@np.array(o.matrix_world).T[:, :3]; me = o.data; cha = list(range(len(me.vertices)))
+    def goc(i):
+        while cha[i] != i: cha[i] = cha[cha[i]]; i = cha[i]
+        return i
+    for a, b in (e.vertices for e in me.edges): cha[goc(a)] = goc(b)
+    V = w(o); nh = A([goc(i) for i in range(len(V))]); S = [V[nh == k] for k in np.unique(nh)]; assert len(S) == 3, f"{ct['ten']}: có {len(S)} sừng, phải là ba"
+    mt = [w(tim('_mat_'+t)) for t in 'TP']; tam = [(v.min(0)+v.max(0))/2 for v in mt]; r = np.ptp(mt[0], axis=0).max()/2; mui = min(S, key=lambda s: abs(s[:, 0].mean())); tren = [s for s in S if s is not mui]
+    assert abs(mui[:, 0].mean()) < .1*r and mui[:, 1].mean() < tam[0][1]-r and {np.sign(s[:, 0].mean()) for s in tren} == {1., -1.} and all(s[:, 2].min() > tam[0][2]+.6*r and s[:, 2].max() > mui[:, 2].max() for s in tren), f"{ct['ten']}: sừng đặt sai chỗ"
+    for s in S:      # nhìn thẳng và chếch 30 độ hai bên: sừng không đè lên tròng mắt
+        for g in np.radians((-30, 0, 30)):
+            h = A((np.cos(g), np.sin(g), 0)); k = A((np.sin(g), -np.cos(g), 0)); assert all(((np.hypot((s-c)@h, s[:, 2]-c[2]) < .55*r) & ((s-c)@k > 0)).sum() == 0 for c in tam), f"{ct['ten']}: sừng che mắt khi nhìn chếch {np.degrees(g):.0f} độ"
+    da, b = kq['da'][0][0], kq['da'][0][0].data.shape_keys.key_blocks; v = dinh(da.data.vertices); d = np.linalg.norm(dinh(b['ham'].data)-v, axis=1); ha = (dinh(b['ham'].data))[d > .2*d.max()]; assert np.linalg.norm(mui[:, None]-ha[None, ::2], axis=2).min() > .05*r, f"{ct['ten']}: há miệng chạm sừng mũi"
+
+
 if __name__ == '__main__':
     kieu = sys.argv[1] if len(sys.argv) > 1 else 'nhanh'; M = C.mau_san(); assert len(M) >= 24 and C.MAU.keys() == M.keys() and len({m['ma'] for m in M.values()}) == len(M)
     if kieu == 'nhanh':
+        kiem_ba_sung(M['Khủng Long Ba Sừng'])
         for l in C.bang(): kiem(dung(next(m for m in M.values() if m['loai'] == l), .6), False)
         kiem(dung({}, .6), False); kiem(dung({'ma': '../x y', 'loai': 'la_lung', 'gia_tri': {'cao': 1e9, 'duoi': 7, 'mau_chinh': 'do', 'than_beo': None, 'tai': 'khong_co'}}, .6), False)
         c = moi(); a, b = (C.dung(dict(M['Vịt Vàng'], ma=k), c, .35) for k in ('hai_a', 'hai_b')); a['mat']['ham'] = 1.; bpy.context.view_layer.update(); x, y = (q['da'][0][0].evaluated_get(bpy.context.evaluated_depsgraph_get()).data.shape_keys or q['da'][0][0].data.shape_keys for q in (a, b)); assert not {q.name for q in a['cot'].all_objects} & {q.name for q in b['cot'].all_objects}

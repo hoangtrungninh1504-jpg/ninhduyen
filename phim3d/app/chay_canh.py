@@ -165,7 +165,7 @@ class PhimChay:
         if not s.don: p._tk = dict(i=i, vao=s.vao[i], ra=s.vao[i + 1] if sau else None, K_truoc=s.K[i - 1] if i else 0, mau_sau=s.ds[i + 1].loai if sau else None, duoi=s.duoi[i], nen=s._nen(i))
         try: p.hoan_tat()
         except phim.LoiKe as e: raise LoiCanh(s.lo(i) + str(e))
-        s.gio[i] = p.gio(p.giay); loi = p.ghi_ke + nhac(p, 595)
+        s.gio[i] = p.gio(p.giay); loi = p.ghi_ke + nhac(p, 595); loi += [x for x in phim.DA_NHAC if x not in loi]; phim.DA_NHAC.clear()
         loi += [f'tiếng ở giây {t:g} nằm ngoài đoạn dài {p.giay:g} giây nên bị bỏ: giờ trong đoạn tính từ 0' for t, _ in p.tieng if t >= p.giay]; p.tieng = [x for x in p.tieng if x[0] < p.giay]
         try: loi += [x for x in cat_may.soi(p, s.vao[i] if i else None, s.vao[i + 1] if sau else None) if x not in loi]
         except Exception as e: print('Không soi được cách cắt máy:', repr(e), flush=True)      # chỉ là lời khuyên, không được làm hỏng phim

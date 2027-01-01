@@ -100,9 +100,11 @@ Video không nằm trong kho mã. Nguồn đều ghi phạm vi công cộng ho�
 
 **Dùng được** (trượt chân trung bình 0 tới 0,75 cm mỗi khung, không lật tay chân): một người thấy trọn thân, đứng, đi, nhảy, nâng gối, vung tay; hai người ngồi nói, kể cả chân khuất sau bàn; cận nửa người vung tay nói; quỳ, hít đất; hai người không che nhau nhiều; máy yên hoặc lia êm.
 
-**Dùng được nhưng phải xem lại**: chạy (dáng đúng; chạy thẳng về phía máy thì quãng đường ngắn hơn bản gốc, app ưu tiên không trượt chân); gập bụng, nằm (thân đúng, chân có lúc duỗi sai hoặc giật); hai người lướt qua nhau; nhân vật ngồi vẫn cần đặt ghế trong cảnh.
+**Dùng được nhưng phải xem lại**: chạy (dáng đúng; chạy thẳng về phía máy thì quãng đường ngắn hơn bản gốc, app ưu tiên không trượt chân); gập bụng nhìn ngang (đúng dáng, có một lần chân giật); hai người lướt qua nhau; nhân vật ngồi vẫn cần đặt ghế trong cảnh.
 
-**Chưa dùng được**: người bị người khác hay cây che phần lớn thời gian (người đi phía trong ở đoạn 1953, người sau hàng cây: nhầm trước với sau lưng, app có câu báo); cảnh cắt liên tục, người ra vào hình như đoạn quần vợt; cận chỉ thấy chân hoặc tay.
+**Chưa dùng được**: nằm ngửa (chân duỗi sai, lật vài lần); người bị người khác hay cây che phần lớn thời gian (người đi phía trong ở đoạn 1953, người sau hàng cây: nhầm trước với sau lưng, app có câu báo); cảnh cắt liên tục, người ra vào hình như đoạn quần vợt; cận chỉ thấy chân hoặc tay.
+
+Đo với phần đọc ở nhánh claude/ntv-nhan-vat-dong-tac, commit 675c381: 19 đoạn, 32 tệp người, 23 tệp không có lần lật tay chân nào (xoay trên 45 độ trong một khung), 9 tệp còn lại cộng 29 lần, nhiều nhất là đoạn nằm ngửa và người sau hàng cây.
 
 **Chưa thử**: điệu nhảy thật (nguồn CC0 ở Wikimedia không tải được lúc làm), video dọc quay điện thoại, đám đông trên 2 người, trẻ nhỏ.
 
@@ -117,10 +119,11 @@ Tốc độ trên video thật, 4 nhân không card: 1 giây video mất khoản
 - **Chưa chạy trên Windows.** Bộ chạy có bản cài cho Windows, mã không dùng gì riêng của Linux.
 - Hai người mặc giống nhau: dựa vào chỗ đứng và đà đi, `chac_dung_nguoi` thấp thì phải nhờ người dùng xem lại.
 - Người hơi xoay (dưới 30 độ) thường bị đo thành xoay ít hơn.
-- Máy tiến hay lùi về phía người dễ bị hiểu là phóng. Cảnh chuyển mờ dần nên lấy chỗ cắt từ `hinh.json`.
+- Máy chạy lùi trước người đang chạy, đi: nhận ra nhờ nền thu nhỏ mà người giữ nguyên cỡ, ghi `may: di_theo` và giữ hướng người so với máy. Không biết máy đi bao xa nên `goc` gần như đứng tại chỗ.
+- Máy tiến lại gần một người đứng yên thì vẫn bị hiểu là phóng. Cảnh chuyển mờ dần nên lấy chỗ cắt từ `hinh.json`.
 - Nét mặt trên người thử chỉ kiểm là khớp gói gốc, chưa có đáp án để đo.
 - Tối đa 5 phút đầu video. Không bắt được thú bốn chân.
 
 ## Bài kiểm
-`node --test app/test/cover_dong_tac.test.mjs`: 15 bài không cần mô hình (ghép dáng, máy xoay, máy theo, phóng, che khuất, giật, mặt đất, che người bên cạnh, nhầm trước sau, nối người, cắt nhảy, báo lỗi), thêm 1 bài chạy trọn trên `di_ngang.mp4` khi máy có mô hình.
+`node --test app/test/cover_dong_tac.test.mjs`: 17 bài không cần mô hình (ghép dáng, máy xoay, máy theo, phóng, che khuất, giật, mặt đất, che người bên cạnh, nhầm trước sau, nối người, cắt nhảy, báo lỗi), thêm 1 bài chạy trọn trên `di_ngang.mp4` khi máy có mô hình.
 Đo lại cả bảng: `dung_video.py <vid>` (cần bpy, scikit-image), chạy `cover_dong_tac.py` ra `<kq>/<tên đoạn>`, rồi `do_sai_so.py <vid> <kq>`.

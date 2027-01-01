@@ -83,4 +83,44 @@ Số đo (máy 4 nhân, Linux, đọc chữ bằng rapidocr):
 | Cấy giật, đứng hình, nhấp nháy, máy giật, khung đen vào phim app vẽ | tìm ra hết, đúng giây |
 | Video 30 phút 720p, 1200 cú (phim app lặp lại 150 lần) | đủ 1200 cú, đỉnh bộ nhớ 473 MB, 16 phút lúc máy đang bận việc khác |
 
-Chỗ hay sót: quét, vòng tròn, hòa mờ khi máy cũng đang lia nhanh. Chưa thử: Windows thật, phim người thật quay ngoài đời (video thử theo quy ước là tự dựng), Dolby Vision.
+Chỗ hay sót: quét, vòng tròn, hòa mờ khi máy cũng đang lia nhanh. Chưa thử: Windows thật, Dolby Vision, video quay bằng điện thoại.
+
+**Người thật.** Hai phim phạm vi công cộng, 44 phút, nguồn ở `COVER_DONG_TAC.md`: Không quân Mỹ (640x480) và Bộ Nông nghiệp Mỹ 1983 (bản 320x240, băng cũ). Không có đáp án sẵn nên soi bằng mắt:
+
+- 104 chỗ hòa mờ, trượt màn được xem lại: đúng cả 104. Chỗ cắt thẳng chưa soi hết, và chưa rà hết hai phim để đếm chỗ sót.
+- Hai đoạn 32 giây có đáp án ghi tay trước: 8 chỗ chuyển cảnh, lượt đầu tìm ra 7, sau khi sửa đủ 8. Chỗ sót là cắt bị trộn vào đúng một khung, hay gặp ở phim đổi kiểu quét, đổi tốc độ khung. Cả hai phim sau khi sửa: thêm 5 chỗ cắt thật, không thừa; ở bản đã đổi sang 24 hình mỗi giây thì thừa 1 (lúc hiệu ứng lật hình bắt đầu).
+- Ba chỗ báo nhầm là quét vì người quay đầu sát máy hoặc máy lia nhanh: đã sửa.
+- Còn lại: thẻ ảnh bay vào, lật ra trên cùng một nền vẫn được báo là quét (phim Không quân có 11 chỗ). Chữ nhỏ máy đọc còn sai.
+- Làm trọn cover bằng Claude từ hai đoạn đó, mỗi đoạn một lượt: 85 và 94 điểm (chấm trước khi sửa chỗ cắt trộn khung và cách máy vừa lia vừa phóng, chưa chạy lại trọn vòng). Riêng chương có cú vừa lia vừa phóng, vẽ lại bằng máy mới: máy quay từ 81 lên 87, nhân vật hết trôi khỏi hình. Cận bàn chân chạy bị làm thành cận mặt vì cỡ cảnh chỉ tính theo mặt. Tông màu lệch nhiều (23 và 58 điểm) vì Claude chọn bối cảnh khác màu.
+
+## Đặt máy theo số đo của mẫu
+
+`p.quay(kiểu, nv, tu, den, co=, mat=, than=, may=(ngang, doc, phong, xoay))` trong `nguon/may_quay.py`. Ghi `mat`, `than` hoặc `may` thì kiểu quay chỉ còn quyết định góc nhìn; không ghi thì mọi kiểu quay y như trước.
+
+- `mat`: cả đầu, từ đỉnh đầu tới cằm, không kể tai, sừng, cao bao nhiêu so với bề cao hình. `than`: cả người, hoặc cả thú lẫn xe; dùng cho toàn cảnh vì lúc đó đầu quá nhỏ để đo.
+- `may`: cho **cả cú**, không phải mỗi giây. Lia phải, ngẩng lên là dương; `phong` là cuối cú to gấp mấy lần đầu cú. Nhân vật luôn được giữ trong hình (trọn đầu, cận quá thì giữ mắt): lia quá xa thì bị bớt lại; vừa lia vừa phóng lớn thì hai đầu cú được tính riêng. Phóng tối đa 4 lần.
+- Claude ước lượng `mat`, `than` lúc xem ảnh mẫu (`phan_tich.json`); chuyển động lấy từ `hinh.json`. `loiKe` viết sẵn cả lệnh để Claude chép vào cảnh. Người dùng đổi cỡ cảnh trên trang thì bỏ `mat`, `than` của cú đó.
+- Xe phải đứng ở các cú này: máy bám xe đang chạy thì nền tự trôi, không khớp mẫu được.
+- Diễn viên tay chân thì nhảy, đi, xoay thoải mái: máy neo giữa khoảng người đi qua, tính cả quãng dời trong tệp động tác, rồi mới lia và phóng theo mẫu. Người đi quá xa khỏi khung thì máy theo một phần.
+
+- **Cận mặt cả nhóm**: `hai_nguoi` với `co='can'` hay `'dac_ta'` và có `mat` hoặc `may` thì khung theo hai khuôn mặt, chịu cắt thân và mép mặt; `mat` là bề cao trung bình của hai đầu. Hai con đứng xa nhau hay cao thấp khác nhau thì mặt nhỏ hơn mức ghi, vì mắt, miệng cả hai phải còn trong hình. Mẫu cận từ ba con trở lên: app chọn hai con giữa khung (`ganCapGiua`).
+- **Góc máy theo hướng người** (`ganGocMay` trong `app/cover_dien.mjs`): có bắt động tác thì app đo hông và vai của người ở từng cú rồi ghi sẵn `goc=..., ben='trai'` vào lệnh; 0 là thấy chính diện, -90 là người nhìn sang phải hình. Người diễn theo tệp thì tính theo hông ở khung đầu, vì tệp luôn được xoay cho hông nhìn thẳng ở khung đó. Thân ở 1,5 giây đầu cú lệch dưới 15 độ coi là chính diện. Cú hai người thì ghi thêm ai bên trái, ai bên phải hình. Không ghi khi: khớp mờ, hông và vai lệch nhau hơn 40 độ, người vào cú muộn hơn nửa giây, hai người đối mặt hẳn, động tác chưa chắc của vai nào, cú quay ngang mà nhân vật đang nói lời mới, kiểu `tren_cao`, `bam_sau`. Lúc đó Claude tự chọn góc như trước.
+
+Kiểm: `app/test/cover_may.test.mjs`; góc máy: `app/test/cover.test.mjs`.
+
+Đo trên năm mẫu tự dựng có đáp án (30 cú: người, thú trên xe, khung dọc), chạy trọn quy trình bằng Claude thật, mỗi mẫu một lượt trước và một lượt sau, thước chấm giữ nguyên:
+
+| Mẫu | Máy quay, trước | Máy quay, sau |
+|---|---|---|
+| 1, hai người trò chuyện | 68 | 98 |
+| 2, thú trên xe | 79 | 95 |
+| 3, người lẫn thú trong rừng | 81 | 89 |
+| 4, cắt nhanh, nhiều cận mặt | 75 | 85 |
+| 5, khung dọc | 57 | 88 |
+| Trung bình | 72 | 91 |
+
+Cỡ nhân vật lệch so với mẫu, trung bình mỗi cú: mẫu 1 từ 12% xuống 8%, mẫu 2 từ 13% xuống 4%, mẫu 3 từ 17% xuống 9%, mẫu 5 từ 33% xuống 9%. Mẫu 4 trước lệch 57%; sau thì chưa đo được vì phim chia nhiều đoạn, lệnh máy trong cảnh ghi lệch khoảng 10%.
+
+Mỗi lượt Claude viết một khác nên điểm xê dịch vài điểm: mẫu 2 chạy lại lần nữa được 91. Thước chấm còn nhảy bậc ở cú máy đi rất nhẹ (dưới khoảng 3% bề ngang hình): lệch một chút cũng mất nửa điểm của cú đó; cố ý chưa sửa.
+
+**Thứ tự cỡ cảnh.** Đại cảnh, toàn, trung, cận, đặc tả luôn gần dần, loại nhân vật nào cũng vậy: `Cu._bac` trong `may_quay.py` lùi máy ở cỡ rộng hơn nếu đầu nhân vật to hơn mức cho phép. Trước đó thú đầu to, cá, xe hay bị ngược, ví dụ Tê cỡ trung to hơn cỡ cận. Khung dọc thì cận và trung rộng hơn trước thấy rõ, vì đặc tả đã sát hai mép hình. Phim đã vẽ không tự đổi; phim cũ vẽ lại thì vài cú đổi cỡ. Kiểm: `app/test/co_canh.test.mjs`, 27 nhân vật, khung ngang và dọc, mỗi bậc đầu to hơn ít nhất 1,12 lần.

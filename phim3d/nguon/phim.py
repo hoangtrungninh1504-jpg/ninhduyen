@@ -37,7 +37,8 @@ def render(tep, *a, **k):
     with bu_sang.bat(len(a) > 3 or k.get('tu') is not None): chung.render(str(tep).replace('{', '{{').replace('}', '}}'), *a, **k)
 
 
-def canh_bao(loi): print('CẢNH BÁO:', loi, file=sys.stderr, flush=True)
+DA_NHAC = []      # mọi câu đã nhắc; chay_canh gom vào lời nhắc của cảnh để người viết cảnh đọc được
+def canh_bao(loi): DA_NHAC.append(str(loi)); print('CẢNH BÁO:', loi, file=sys.stderr, flush=True)
 def muot01(k): k = min(1., max(0., k)); return k*k*(3-2*k)
 
 
@@ -393,7 +394,7 @@ class NhanVat(hieu_ung.CuaNhanVat, lai_xe.CuaXe):
             s._k(x, 'quang_duong', t, q+lan)
             s._k(x, 'lai', t, max(-.5, min(.5, dh/(max(q2-q, .3) if q2 >= q or not s.viec_lai else min(q2-q, -.3))*3.2+lech*.6+hd['lai']))+T('lai', t))
             r = min((abs(v) if s.viec_lai else v)/14, 1.3)*(1-khong)
-            s._k(x, 'nhun', t, r*(.022*math.sin(q*1.9+hat)+.014*math.sin(q*4.3+hat*2))+.006*math.sin(t*50+hat)+T('nhun', t)+hd['nhun'])
+            s._k(x, 'nhun', t, r*(.022*math.sin(q*1.9+hat)+.014*math.sin(q*4.3+hat*2))+.003*math.sin(t*24+hat)+T('nhun', t)+hd['nhun'])
             s._k(x, 'nghieng', t, r*(.018*math.sin(q*1.3+hat))+max(-.12, min(.12, dh/.15*v*.012))+T('nghieng', t)+hd['nghieng'])
             v3 = (s._q(t+.3)-q2)/.15
             s._k(x, 'chui', t, r*.012*math.sin(q*1.7+hat*3)+max(-.09, min(.09, -(v3-v)*.05))+T('chui', t)+hd['chui'])
@@ -881,6 +882,8 @@ class Phim(_AmThanh, mq.MayQuay, hieu_ung.CuaPhim, thoi_tiet.CuaPhim):
         if s.ct or s._tk: s.ghi_ke = s._lap_ke()
         for n in s.nv: n._chay(s.giay+s._dau_duoi/KHUNG_GIAY)
         s.kho_tn.don_cho(); s._sau_khi_chay()
+        for n in s.nv:
+            if getattr(n, 'ke', None): n._soi_chung()
         for x in getattr(s, '_do_roi', ()): import do_roi; do_roi.tung(s, *x)
         if s._khung_vua: s._ngam_khung()
         sc = bpy.context.scene; sc.frame_start, sc.frame_end = 1, s.so_khung

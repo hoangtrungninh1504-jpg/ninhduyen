@@ -26,7 +26,7 @@ from pathlib import Path
 
 TEN = "NTVRenderVideoGame"
 BAT = TEN + ".bat"
-THU_MUC = ["app", "nguon", "anh"]
+THU_MUC = ["app", "nguon", "anh", "do_san"]
 BAT_BUOC = [
     BAT, "DOC_TRUOC.txt",
     "app/server.mjs", "app/viec.mjs", "app/phim_dai.mjs", "app/ma_viec.mjs", "nguon/tieng_dai.py", "app/claude.mjs", "app/kho.mjs", "app/moi_truong.mjs",
@@ -39,12 +39,12 @@ BAT_BUOC = [
     "app/web/logo.ico", "app/chu_mo/khoi_dong.txt", "app/chu_mo/thieu_node.txt", "app/chu_mo/dang_cai_node.txt",
     "app/chu_mo/node_cu.txt", "app/chu_mo/co_loi.txt", "app/chu_mo/giai_nen.txt", "app/chu_mo/nhan_phim.txt", "app/chu_mo/duong_dan_dai.txt",
     "app/web3d/ve.html", "app/web3d/ve.js", "app/web3d/hieu_ung.js", "nguon/hieu_ung.py", "nguon/lai_xe.py", "nguon/cho_re.py", "nguon/do_roi.py", "nguon/thoi_tiet.py", "nguon/xuat_nhanh.py",
-    "nguon/dien_vien.py", "nguon/len_xe.py", "nguon/mau_xe.py", "nguon/xe_hai_banh.py", "nguon/xe_uu_tien.py", "nguon/xe_di_xa.py", "nguon/khoang_xe.py", "nguon/bu_sang.py", "nguon/xuong.py", "nguon/nv_ghep.py", "nguon/kho_nv.py", "nguon/nguoi.py", "nguon/con_vat.py", "nguon/con_can.py", "nguon/con_nho.py", "nguon/con_bien.py", "nguon/chan_phu.py", "nguon/may_moc.py", "nguon/dong_tac.py", "nguon/dong_tac_chay.py", "nguon/dong_tac_ngoai.py", "nguon/nhay_mua.py", "nguon/hat.py", "nguon/tuong_tac.py", "nguon/doi_thuong.py", "nguon/cam_xuc_than.py", "nguon/net_mat.py", "nguon/thu_vien_dt.py",
+    "nguon/dien_vien.py", "nguon/len_xe.py", "nguon/mau_xe.py", "nguon/chinh_xe.py", "nguon/xe_hai_banh.py", "nguon/xe_uu_tien.py", "nguon/xe_di_xa.py", "nguon/khoang_xe.py", "nguon/bu_sang.py", "nguon/xuong.py", "nguon/nv_ghep.py", "nguon/kho_nv.py", "nguon/nguoi.py", "nguon/con_vat.py", "nguon/con_can.py", "nguon/con_nho.py", "nguon/vay_thu.py", "nguon/con_bien.py", "nguon/chan_phu.py", "nguon/may_moc.py", "nguon/dong_tac.py", "nguon/dong_tac_chay.py", "nguon/dong_tac_ngoai.py", "nguon/nhay_mua.py", "nguon/hat.py", "nguon/tuong_tac.py", "nguon/doi_thuong.py", "nguon/cam_xuc_than.py", "nguon/net_mat.py", "nguon/thu_vien_dt.py",
     "nguon/chung.py", "nguon/thu.py", "nguon/phim.py", "nguon/duong_rung.py",
     "nguon/thanh_pho.py", "nguon/xe_song.py", "nguon/kho_dem.py", "nguon/kho_tinh.py", "nguon/phong.py",
     "nguon/tu_tao_nv.py", "nguon/tu_tao_bc.py", "nguon/do_vat.py", "nguon/phan_canh.py", "nguon/may_quay.py", "nguon/chuyen_canh.py", "nguon/cat_may.py", "nguon/bc_chung.py", "nguon/bien.py", "nguon/cover_hinh.py", "nguon/cover_tieng.py", "nguon/cover_cham.py", "nguon/cover_dong_tac.py", "app/web/phong/be-vietnam-pro-bold.ttf", "nguon/tuy_chon_nv.json", "nguon/tuy_chon_dv.json", "nguon/tuy_chon_nguoi.json", "nguon/tuy_chon_con_vat.json", "nguon/tuy_chon_may_moc.json", "nguon/tuy_chon_bc.json",
-    "nguon/am_thanh.py", "nguon/giong_noi.py", "nguon/giong_can.json", "nguon/tuy_chon_am.json",
-    "anh/ho.png", "anh/te.png",
+    "nguon/am_thanh.py", "nguon/nhac_phim.py", "nguon/mau_nhac.bin", "nguon/mau_nhac_giay_phep.txt", "nguon/giong_noi.py", "nguon/giong_can.json", "nguon/tuy_chon_am.json",
+    "anh/ho.png", "anh/te.png", "app/do_san.mjs", "nguon/do_san.py", "do_san/do_san.json",
     "app/ben_vung.mjs", "app/anh_nho.mjs", "app/khoi_phuc.mjs", "app/nhat_ky.mjs", "app/ho_tro.mjs", "app/o_dia.mjs", "app/con_sot.mjs", "app/mot_app.mjs", "app/nap_dan.mjs",
     "app/khong_dung.mjs", "app/giu_thuc.mjs", "app/giu_thuc.py", "app/canh_cha.py", "app/card.mjs", "app/khoa_nang.mjs", "app/do_card.py", "app/mau/1_ruot_duoi.py",
     "app/cover.mjs", "app/cover_viet.mjs", "app/cover_diem.mjs", "app/cover_tai.mjs", "app/tach_giong.mjs", "app/cover_do.py", "app/cover_ai.py", "app/cover_bung.py",
@@ -306,7 +306,7 @@ def kiem_goi(dich, bo_chay):
                 for m in MA_BI_MAT.finditer(d):
                     bao("Có mã bí mật", m.start())
                 # Giấy phép phải giữ nguyên văn, kể cả thư của tác giả.
-                if tep.name != "OFL.txt" and not tep.name.upper().startswith("LICENSE"):
+                if tep.name not in ("OFL.txt", "mau_nhac_giay_phep.txt") and not tep.name.upper().startswith("LICENSE"):
                     for m in THU_DIEN_TU.finditer(d):
                         if m.group(1).lower() not in DUOI_KHONG_PHAI_THU:
                             bao("Có địa chỉ thư điện tử", m.start())
