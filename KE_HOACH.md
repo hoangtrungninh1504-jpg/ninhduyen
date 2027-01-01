@@ -158,3 +158,10 @@ Bản kế chỉ lấy việc đạt và được người khác soi; việc ch�
 | Giọng nói con vật đúng loài, kể cả mẫu có sẵn và mẫu đổi tên | claude/ntv-ghep | kiem_giong_con_vat.py đạt, đo cả trên tiếng thật |
 | Gộp 7b5d420 (pháo hoa, trang Làm phim, Kho, Cover cho máy yếu, giữ ô) và chạy nốt bài thiếu | claude/ntv-ghep | Mọi bài đạt trên Linux, rồi lượt ntv-windows.yml đạt |
 | Gửi đủ ba gói, cập nhật BAN_GIAO.md rồi dừng hỏi | claude/ntv-ghep | Người dùng nhận ba gói |
+
+### Việc 2 và Việc 3 chạy song song (người dùng đồng ý, hai agent, không chung tệp)
+| Việc | Nhánh tại máy | Được sửa | Thế nào là xong |
+|---|---|---|---|
+| Việc 2, tốc độ: bản xem trước, nút Giữ bản này, dựng cảnh nhanh, phim dài viết 3 chương cùng lúc, app chết thì Claude dừng | viec-2 | phim3d/app (trừ DIEN_VIEN.md), bài kiểm của phần đó | Gộp đủ ba nhánh, vá lỗi sót trình duyệt, bài liên quan đạt |
+| Việc 3, xe: người lớn không teo khi lên xe có mui, rô bốt không chìm đầu, cửa xe không quét qua người | viec-3 | phim3d/nguon, app/DIEN_VIEN.md, bài kiểm xe và thú | Dựng lại đúng ba lỗi, sửa, xem ảnh, bài liên quan đạt |
+| Ghép, kiểm Windows, gửi gói | claude/ntv-ghep | phiên chính | Một lượt kiểm chung đạt |
