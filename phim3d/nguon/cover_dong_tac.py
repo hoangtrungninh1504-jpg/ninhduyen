@@ -187,6 +187,11 @@ class BoDo:
         k = b[0, i, 4:8].reshape(2, 2) / 224 + s.neo_d[i]; k = ra_anh(k, o)
         return o_tu_truc(k[0], k[1], 1.25)
 
+    @staticmethod
+    def o_tu_hop(h):
+        """Ô dáng đoán thẳng từ khung chữ nhật quanh người (giữa hông ở quãng nửa người)."""
+        return ((h[0] + h[2]) / 2, h[1] + .53 * (h[3] - h[1]), max(h[3] - h[1], h[2] - h[0]) * 1.25, 0.)
+
     def do_dang(s, anh, o):
         """(tin người, 33 điểm ảnh, 33 điểm mét kiểu 'anh', độ tin 33, ô cho khung sau, độ nét)."""
         x = anh.cat(o, 256); ra = s._dang(x)
@@ -307,7 +312,7 @@ class NhinNen:
     """So khung liền nhau: chỗ cắt cú máy, và nền trôi bao nhiêu (dx, dy điểm ảnh, phóng, xoay)."""
     O = 48
 
-    def __init__(s): s.xam = s.bieu = None; s.gan, s.gan_e = [], []; s.cs = np.hanning(s.O)[:, None] * np.hanning(s.O)[None]
+    def __init__(s): s.xam = s.bieu = None; s.gan, s.gan_e, s.tu_cat = [], [], 99; s.cs = np.hanning(s.O)[:, None] * np.hanning(s.O)[None]
 
     def moi(s, anh, hop_nguoi):
         a = anh.bac[0]; k = max(1, round(max(a.shape[:2]) / 320)); h, w = a.shape[0] // k, a.shape[1] // k
@@ -320,7 +325,10 @@ class NhinNen:
             if not cat:
                 dich = s.troi(s.xam, g, k, hop_nguoi); m, n = h // 8, w // 8; e = float(np.abs((g - s.xam)[:m * 8, :n * 8].reshape(m, 8, n, 8).mean((1, 3))).mean())
                 cat = e > 5 and dich[4] < .35 and e > 4 * (float(np.median(s.gan_e[-12:])) if s.gan_e else 1.) + 2; s.gan_e.append(e)       # đổi góc máy trong cùng một phòng: màu gần như cũ mà hình không trôi về đâu cả
-            if cat: s.gan, s.gan_e, dich = [], [], (0., 0., 1., 0., 1.)
+            s.tu_cat += 1
+            if cat and s.tu_cat < 7: cat = False            # hình đang mờ dần hay trượt chuyển cảnh: một chỗ cắt thôi
+            if cat: s.gan, s.gan_e, s.tu_cat, dich = [], [], 0, (0., 0., 1., 0., 1.)
+            elif dich[4] < .2: dich = (0., 0., 1., 0., 0.)
         s.xam, s.bieu = g, b
         return cat, dich
 
@@ -404,7 +412,8 @@ def theo_nguoi(khung, bo, tuy, tien=lambda i: None, cu_san=None):
             for y in np.argsort(-diem):
                 if y in dung or diem[y] < .45 or len(song) >= tuy['nguoi'] + 2 or any(giao(v.hop, hop[y]) > .45 for v in song): continue
                 v = Vet(len(cu) - 1, i, hop[y]); v.thay = hop[y]; song.append(v)
-        for v in song: buoc_vet(v, i, anh, bo, rong, cao)
+        gan = {id(v): (v.thay if getattr(v, 'thay', None) is not None else v.hop) for v in song if not v.mat or getattr(v, 'thay', None) is not None}
+        for v in song: buoc_vet(v, i, anh, bo, rong, cao, [h for k, h in gan.items() if k != id(v)])
         tach_trung(song, i)
         for v in [v for v in song if v.mat > FPS * 2 or (v.mat and not v.k)]:
             song.remove(v); xong.append(v)
@@ -415,20 +424,43 @@ def theo_nguoi(khung, bo, tuy, tien=lambda i: None, cu_san=None):
     return [v for v in xong + song if v.k], cu, np.array(troi), (rong, cao), i + 1
 
 
-def buoc_vet(v, i, anh, bo, rong, cao):
-    thay = getattr(v, 'thay', None); v.thay = None; thu = []
-    if v.o is not None and not v.mat: thu.append(v.o)
-    if v.o is None or v.mat:
-        if thay is not None: thu.append('tim')
+def che_ben(anh, h, khac):
+    """Bôi phẳng nửa bên kia của người đứng sát, để mạng dáng không bắt nhầm sang họ. Không ai ở sát thì trả lại ảnh cũ."""
+    a = None; w = h[2] - h[0]; cx = (h[0] + h[2]) / 2
+    for k in khac:
+        kx = (k[0] + k[2]) / 2
+        if not (k[0] < h[2] + .3 * w and k[2] > h[0] - .3 * w and k[1] < h[3] and k[3] > h[1]) or abs(kx - cx) < .15 * w: continue
+        if a is None: a = anh.bac[0].copy(); nen = a[::16, ::16].reshape(-1, 3).mean(0).astype(np.uint8)
+        m = int(max(0, (cx + kx) / 2)); y0, y1 = int(max(0, k[1] - 5)), int(k[3] + 5)
+        if kx > cx: a[y0:y1, m:int(k[2] + 8)] = nen
+        else: a[y0:y1, int(max(0, k[0] - 8)):m] = nen
+    return anh if a is None else Anh(a)
+
+
+def buoc_vet(v, i, anh, bo, rong, cao, khac=()):
+    """Dò dáng của một người ở khung i. Thử lần lượt: ô nối từ khung trước, ô từ khung người, mạng tìm dáng; lấy cái khớp khung người nhất."""
+    thay = getattr(v, 'thay', None); v.thay = None; chuan = thay if thay is not None else v.hop; rieng = che_ben(anh, chuan, khac); thu = []
+    if v.o is not None and not v.mat:
+        thu.append((anh, v.o, 1))
+        if rieng is not anh: thu.append((rieng, v.o, 1))
+    if thay is not None:
+        thu.append((rieng, bo.o_tu_hop(thay), 2))
+        if rieng is not anh: thu.append((anh, bo.o_tu_hop(thay), 2))
+        thu.append((rieng, 'tim', 1))
     kq = None
-    for o in thu + (['tim'] if thay is not None and thu and thu[0] != 'tim' else []):
-        if o == 'tim': o = bo.tim_o(anh, thay)
-        if o is None or not 8 < o[2] < 6 * max(rong, cao): continue
-        q, p, w, t, sau, net = bo.do_dang(anh, o); t = np.where((p[:, 0] < 0) | (p[:, 0] > rong) | (p[:, 1] < 0) | (p[:, 1] > cao), t * .3, t); h = hop_cua(p, t, rong, cao)
-        if q < .5 or (thay is not None and giao(h, thay) < .3): continue
-        kq = (q, p, w, t, sau, net, h); break
+    for a, o, lan in thu:
+        if o == 'tim': o = bo.tim_o(a, thay)
+        for _ in range(lan):
+            if o is None or not 8 < o[2] < 6 * max(rong, cao): o = None; break
+            k = bo.do_dang(a, o); o = k[4]
+        if o is None or k[0] < .5: continue
+        q, p, w, t, sau, net = k; t = np.where((p[:, 0] < 0) | (p[:, 0] > rong) | (p[:, 1] < 0) | (p[:, 1] > cao), t * .3, t); h = hop_cua(p, t, rong, cao); g = giao(h, chuan)
+        if khac and max(giao(h, x) for x in khac) > g + .15: continue          # bắt sang người bên cạnh
+        if g < (.3 if thay is not None else .15): continue
+        if kq is None or g * q > kq[0] + .05: kq = (g * q, (q, p, w, t, sau, net, h))
+        if g > .55: break
     if kq is None: v.mat += 1; return
-    q, p, w, t, sau, net, h = kq
+    q, p, w, t, sau, net, h = kq[1]
     if i - 1 in v.k: v.van = .6 * v.van + .4 * ((h[:2] + h[2:]) - (v.k[i - 1]['hop'][:2] + v.k[i - 1]['hop'][2:])) / 2
     else: v.van = np.zeros(2)
     v.hop, v.o, v.mat, v.sau = h, sau, 0, i; m = mau_ao(anh, p, t)
@@ -445,7 +477,8 @@ def tach_trung(song, i):
             if np.hypot(*(ku['p'][g] - kv['p'][g]).T).mean() > .10 * max(ku['hop'][3] - ku['hop'][1], 1): continue
             du, dv = khac_mau(u.mau_giua(6), ku['mau']), khac_mau(v.mau_giua(6), kv['mau'])
             thua = u if (du > dv if abs(du - dv) > 3 else len(u.k) < len(v.k)) else v
-            for j in range(i, i - 3, -1): thua.k.pop(j, None)
+            for j in range(i, i - 4, -1):                   # chỉ bỏ những khung hai vết trùng nhau
+                if j in u.k and j in v.k and np.hypot(*(u.k[j]['p'][g] - v.k[j]['p'][g]).T).mean() < .15 * max(u.k[j]['hop'][3] - u.k[j]['hop'][1], 1): thua.k.pop(j)
             thua.mat, thua.o = 1, None
 
 
@@ -502,6 +535,24 @@ def noi_nguoi(vet, so, cu_khung):
         if j >= 0 and d[j] < 16:
             nhi = sorted(d)[1] if len(d) > 1 else 40.; nhom[j][0].append(v); nhom[j][1] = min(nhom[j][1], float(np.clip(.5 + (nhi - d[j]) / 24, .3, 1)) * (1 if d[j] < 9 else .75))
         else: nhom.append([[v], 1.])
+    # đổi sáng tối làm màu áo lệch: hai nhóm nối liền nhau về chỗ đứng trong cùng cú máy thì là một người, trừ khi màu hợp người khác hơn hẳn
+    chung = lambda a, b: any(u.cu == v.cu and min(max(u.k), max(v.k)) - max(min(u.k), min(v.k)) > 6 for u in a for v in b);      # gối nhau vài khung là lúc vết cũ sắp mất, vết mới vừa nhận
+    mau = lambda a, b: min(khac_mau(u.mau_giua(), v.mau_giua()) for u in a for v in b)
+    while True:
+        tot = None
+        for x in range(len(nhom)):
+            for y in range(x + 1, len(nhom)):
+                a, b = nhom[x][0], nhom[y][0]
+                if chung(a, b): continue
+                l = min((_noi_tiep(u, v) + .02 * max(0, max(min(u.k), min(v.k)) - min(max(u.k), max(v.k))) for u in a for v in b if u.cu == v.cu), default=9); m = mau(a, b)
+                if l > .45 or m > 30 or any(mau(n[0], k) < m - 8 and not chung(n[0], k) for z, n in enumerate(nhom) if z not in (x, y) for k in (a, b)): continue
+                if tot is None or l < tot[0]: tot = l, x, y, m
+        if tot is None: break
+        _, x, y, m = tot
+        for u in nhom[x][0]:
+            for v in nhom[y][0]:
+                for i in set(u.k) & set(v.k): (u if len(u.k) < len(v.k) else v).k.pop(i)
+        nhom[x] = [nhom[x][0] + nhom[y][0], min(nhom[x][1], nhom[y][1], 1. if m < 16 else .75)]; del nhom[y]
     nhom = [n for n in nhom if sum(len(v.k) for v in n[0]) >= 12]
     nhom.sort(key=lambda n: -sum(len(v.k) * (np.median([k['hop'][3] - k['hop'][1] for k in v.k.values()])) ** .5 for v in n[0]))
     return [(sorted(n[0], key=lambda v: v.dau), round(n[1], 2)) for n in nhom[:so]]
@@ -546,7 +597,7 @@ def dung_mot_vet(v, troi, co, tieu):
     if co_mat.any(): t[xau] = np.median(t[co_mat], 0)
     # trục ngang, dọc lấy từ mốc trên ảnh (chắc hơn), chiều sâu lấy từ dáng mét
     sau = Q[..., 2] + t[:, 2:3]; tia = np.stack([X[..., 0] * sau - t[:, :1], X[..., 1] * sau - t[:, 1:2]], -1); k = (np.clip(T, 0, 1) * .8)[..., None]; k[:, 17:23] = 0; Q[..., :2] = Q[..., :2] * (1 - k) + tia * k
-    return dict(i0=i0, Q=Q, t=t, T=T * co_mat[:, None], H=H, net=net, co=co_mat, ngang=ngang, doc=doc, lan=lan, f=f, zoom=z, tin_nen=dich[:, 4], X=X)
+    return dict(i0=i0, Q=Q, t=t, T=T * co_mat[:, None], H=H, net=net, co=co_mat, ngang=ngang, doc=doc, lan=lan, f=f, zoom=z, tin_nen=dich[:, 4], trong=(P[..., 0] > 0) & (P[..., 0] < rong) & (P[..., 1] > 0) & (P[..., 1] < cao))
 
 
 def _chan_dung(Q, T):
@@ -556,7 +607,7 @@ def _chan_dung(Q, T):
 
 def ghep_nguoi(vet, troi, co, tieu, cu, N):
     """Các vết của một người -> khop (khung, 33, 3) hệ app, tin, goc, thông tin từng cú máy."""
-    i0, i1 = min(min(v.k) for v in vet), max(max(v.k) for v in vet); n = i1 - i0 + 1; K, T, G = np.full((n, 33, 3), np.nan), np.zeros((n, 33)), np.full((n, 3), np.nan); H, net = np.zeros(n), np.zeros(n); tt = []; theo_cu = {}
+    i0, i1 = min(min(v.k) for v in vet), max(max(v.k) for v in vet); n = i1 - i0 + 1; K, T, G = np.full((n, 33, 3), np.nan), np.zeros((n, 33)), np.full((n, 3), np.nan); H, net, trong = np.zeros(n), np.zeros(n), np.zeros((n, 33), bool); tt = []; theo_cu = {}
     truoc, nhom = None, 0
     for v in sorted(vet, key=lambda v: min(v.k)):           # cắt nhảy trong cùng khung cảnh: người bỗng ở chỗ khác thì coi như cú máy mới, không cho bay qua
         nhom += truoc is not None and v.cu == truoc.cu and _noi_tiep(truoc, v) > .8; theo_cu.setdefault((v.cu, nhom), []).append(dung_mot_vet(v, troi, co, tieu)); truoc = v
@@ -569,13 +620,29 @@ def ghep_nguoi(vet, troi, co, tieu, cu, N):
             Q, g, kieu = bu_may_quay(Q, g, d); d['Q'], d['g'], d['kieu'] = Q, g, kieu
         ngua, chac = goc_ngang(np.concatenate([d['Q'] for d in ds]), np.concatenate([d['T'] for d in ds])); a, b = math.cos(ngua), math.sin(ngua); R = np.array([[1, 0, 0], [0, a, -b], [0, b, a]])
         for d in ds:
-            Q, g = d['Q'] @ R.T, d['g'] @ R.T; Q, g = (np.stack([x[..., 0], x[..., 2], -x[..., 1]], -1) for x in (Q, g)); j = d['i0'] - i0; m = len(Q); K[j:j + m], T[j:j + m], G[j:j + m], H[j:j + m], net[j:j + m] = Q, d['T'], g, d['H'], d['net']
+            Q, g = d['Q'] @ R.T, d['g'] @ R.T; Q, g = (np.stack([x[..., 0], x[..., 2], -x[..., 1]], -1) for x in (Q, g)); j = d['i0'] - i0; m = len(Q); K[j:j + m], T[j:j + m], G[j:j + m], H[j:j + m], net[j:j + m], trong[j:j + m] = Q, d['T'], g, d['H'], d['net'], d['trong']
         s = min(d['i0'] for d in ds) - i0; e = max(d['i0'] + len(d['Q']) for d in ds) - i0; g = G[s:e]; ok = ~np.isnan(g[:, 0]); chan = K[s:e, 27:33, 2].min(1) + g[:, 2]
-        san = np.percentile(chan[ok], 5); dau = np.flatnonzero(ok)[0]; doi = np.array([g[dau, 0], g[dau, 1], san])      # mỗi cú máy bắt đầu ở (0, 0), chân thấp nhất chạm z = 0
-        G[s:e] = g - doi; tt.append(dict(tu=s, den=e, may=ds[0]['kieu'], ngua=round(math.degrees(ngua), 1), chac_dung=chac))
+        # mỗi cú máy bắt đầu ở (0, 0). Mặt đất bám theo chỗ thấp nhất của cơ thể trong khoảng hơn một giây quanh đó: máy lia, đường dốc hay đoán sai góc máy không làm người trôi lên chìm xuống, còn cú nhảy vẫn nguyên
+        dau = np.flatnonzero(ok)[0]; san = mat_dat(np.minimum(chan, (K[s:e, [15, 16, 23, 24, 25, 26], 2] - (.03, .03, .10, .10, .05, .05)).min(1) + g[:, 2]), ok); 
+        G[s:e] = np.c_[g[:, :2] - g[dau, :2], g[:, 2] - san]; tt.append(dict(tu=s, den=e, may=ds[0]['kieu'], ngua=round(math.degrees(ngua), 1), chac_dung=chac))
     cs = np.arange(n); ok = ~np.isnan(G[:, 0])
     for c in range(3): G[:, c] = np.interp(cs, cs[ok], G[ok, c])
-    return i0, K, T, G, H, net, tt
+    return i0, K, T, G, H, net, tt, trong
+
+
+def _thang_gan(z, w, s):
+    """Đường thẳng khớp nhất quanh mỗi khung (trọng số Gauss s khung nhân w), lấy giá trị ngay tại khung đó."""
+    n = len(z); i = np.arange(n, dtype=float); q = np.stack([w, w * i, w * i * i, w * z, w * i * z], 1); r = int(3 * s); g = np.exp(-.5 * (np.arange(-r, r + 1) / s) ** 2); a, b, c, d, e = np.stack([np.convolve(q[:, k], g)[r:r + n] for k in range(5)])
+    t = a * c - b * b; t = np.where(t > 1e-9, t, 1); k = (a * e - b * d) / t; m = d / np.maximum(a, 1e-9); tb = b / np.maximum(a, 1e-9); return m + k * (i - tb)
+
+
+def mat_dat(z, ok):
+    """Độ cao mặt đất theo khung, từ độ cao điểm thấp nhất của người: viền dưới, bám được dốc đều nên chạy lại gần máy không bị trễ."""
+    n = len(z); i = np.arange(n); z = np.interp(i, i[ok], z[ok])
+    if n < 12: return np.full(n, np.percentile(z, 15))
+    f = _thang_gan(z, np.ones(n), 9.)
+    for _ in range(25): f = _thang_gan(z, np.where(z < f, 1., .04), 9.)
+    return f
 
 
 def loc_giat(Q, T):
@@ -619,16 +686,25 @@ def goc_ngang(Q, T):
 
 
 # ---------------------------------------------------------------- độ tin, đoạn không dùng được, ghi tệp
-def do_tin(K, T, H, net, cao):
+def do_tin(K, T, H, net, cao, trong=None):
     """Hạ độ tin đúng sự thật: xương dài ngắn thất thường, người bé, hình mờ. Trả tin mới, và các dấu hiệu theo khung."""
     T = T.copy(); co = T[:, [11, 12, 23, 24]].mean(1) > .2; lech = np.zeros(len(T)); s = 0
     if co.any():
         for a, b in XUONG:
             l = np.linalg.norm(K[:, a] - K[:, b], axis=-1); m = np.nanmedian(l[co]); e = np.nan_to_num(np.abs(l - m) / max(m, .05)); lech += e; s += 1; T[:, b] *= np.exp(-(e / .45) ** 2) * .9 + .1
     lech /= max(s, 1); nho = H < 90; T[nho] *= np.clip(H[nho] / 90, .2, 1)[:, None]
-    m = np.median(net[co]) if co.any() else 1.; mo = co & ((net < .5 * m) | (net < 2.5)); T[mo] *= .6
+    m = np.median(net[co]) if co.any() else 1.; mo = co & (net < .5 * m); T[mo] *= .6
+    # cảnh cận nửa người: vai rõ mà hông ngoài hình thì hông là chỗ suy ra từ thân; để mức vừa đủ dùng kẻo bên nhận tưởng mất người (đoạn này có ghi ở nua_tren)
+    ro = T[:, [11, 12]].min(1) > .4; T[:, [23, 24]] = np.where(ro[:, None], np.maximum(T[:, [23, 24]], .35), T[:, [23, 24]])
+    # khuất lâu sau bàn, sau người khác nhưng vẫn nằm trong hình: chỗ mạng đoán (ngồi thì vẫn ra chân gập) hơn hẳn bỏ trống, nên nâng vừa đủ để được dùng; các đoạn này vẫn ghi ở nua_tren
+    if trong is not None:
+        for c in range(11, 33):
+            for a, b in doan((T[:, c] < .31) & ro & trong[:, c], 12): T[a:b, c] = .31
     T = np.where((T.max(1) > 0)[:, None], np.maximum(T, .01), T)      # khớp khuất vẫn ghi chỗ đoán, tin gần 0
-    return np.clip(np.nan_to_num(T), 0, 1), dict(lech=lech, nho=nho & co, mo=mo)
+    # quay phắt từ trước ra sau trong bốn khung là mạng nhầm mặt với lưng chứ không ai quay nhanh thế
+    h = np.nan_to_num(K[:, 11, :2] - K[:, 12, :2] + K[:, 23, :2] - K[:, 24, :2]); h = h[:, 0] + 1j * h[:, 1]; lat = np.zeros(len(T), bool)
+    if len(h) > 8: g = h[4:] * np.conj(h[:-4]); lat[2:-2] = (np.abs(np.degrees(np.angle(g))) > 125) & (np.abs(g) > .02) & co[4:] & co[:-4]
+    return np.clip(np.nan_to_num(T), 0, 1), dict(lech=lech, nho=nho & co, mo=mo, lat=lat)
 
 
 def doan(m, it):
@@ -643,7 +719,10 @@ def nhan_xet(T, dau, i0, tu):
     for a, b in doan(xau, 6):
         s = slice(a, b); ly = 'không thấy người' if co[s].mean() < .3 else 'người quá nhỏ trong hình' if dau['nho'][s].mean() > .5 else 'hình quay mờ' if dau['mo'][s].mean() > .4 else 'bị che hoặc ra khỏi hình'
         ra.append(dict(tu=g(a), den=g(b), ly_do=ly))
-    nua = [dict(tu=g(a), den=g(b)) for a, b in doan(~xau & (chan < .35), 6)]
+    it = ~xau & (chan < .35)
+    for a, b in doan(~it, 1):                                # đứt quãng ngắn thì nối lại cho liền
+        if b - a < 12 and a > 0 and b < len(it): it[a:b] = ~xau[a:b]
+    nua = [dict(tu=g(a), den=g(b)) for a, b in doan(it, 6)]
     return ra, nua, xau
 
 
@@ -694,7 +773,7 @@ def bat(video, thu_muc, **tuy):
         if n.endswith('.dongtac.json') and n.split('.')[0].isdigit(): os.remove(os.path.join(ra, n))       # kết quả lần chạy trước của chính bước này
     nguoi = []
     for so, (vs, chac) in enumerate(noi_nguoi(vet, tuy['nguoi'], cu), 1):
-        i0, K, T, G, H, net, tt = ghep_nguoi(vs, troi, co, tieu, cu, N); T, dau = do_tin(K, T, H, net, co[1]); xau, nua, _ = nhan_xet(T, dau, i0, tuy['tu']); n = len(K); g = lambda k: round((k + i0) / FPS + tuy['tu'], 3)
+        i0, K, T, G, H, net, tt, trong = ghep_nguoi(vs, troi, co, tieu, cu, N); T, dau = do_tin(K, T, H, net, co[1], trong); xau, nua, _ = nhan_xet(T, dau, i0, tuy['tu']); n = len(K); g = lambda k: round((k + i0) / FPS + tuy['tu'], 3)
         kh = [[None if t < .005 or np.isnan(p[0]) else [*np.round(p, 3).tolist(), round(float(t), 2)] for p, t in zip(a, b)] for a, b in zip(K, T)]
         thong = [dict(tu=g(d['tu']), den=g(d['den']), may=d['may'], ngua=d['ngua'], chac_dung=d['chac_dung']) for d in sorted(tt, key=lambda d: d['tu'])]; ty = lambda ds: round(sum(d['den'] - d['tu'] for d in ds) * FPS / n, 3)
         d = dict(loai='ntv_dong_tac', phien_ban=1, ten=f'Người {so}', fps=FPS, he_truc='app', khop=kh, goc=np.round(G, 3).tolist(), lap=False, guong=False, nguon='bắt từ video', bat_dau=g(0), cu=thong, khong_dung=xau, nua_tren=nua)
@@ -703,10 +782,11 @@ def bat(video, thu_muc, **tuy):
         tep = os.path.join(ra, f'{so}.dongtac.json')
         with open(tep + '.tam', 'w', encoding='utf-8') as f: json.dump(d, f, ensure_ascii=False, separators=(',', ':'), allow_nan=False)
         os.replace(tep + '.tam', tep); lech = float(np.median(dau['lech'][T.max(1) > 0])) if (T.max(1) > 0).any() else 1.
-        nguoi.append(dict(so=so, tep=f'dong_tac/{so}.dongtac.json', bat_dau=g(0), dai=round(n / FPS, 3), tin=round(float(T[:, 11:].mean()), 2), chac_dung_nguoi=chac, dung_duoc=round(max(0., 1 - ty(xau)), 3), xuong_lech=round(lech, 3), nho=round(float(dau['nho'].mean()), 2), khong_dung=xau, nua_tren=nua, cu=thong, ngon_tay='ngon' in d, net_mat='net_mat' in d))
+        nua_ca = ty(nua) > .6; nguoi.append(dict(so=so, tep=f'dong_tac/{so}.dongtac.json', bat_dau=g(0), dai=round(n / FPS, 3), tin=round(float(T[:, 11:17].mean() if nua_ca else T[:, 11:].mean()), 2), chac_dung_nguoi=chac, dung_duoc=round(max(0., 1 - ty(xau)), 3), xuong_lech=round(lech, 3), nho=round(float(dau['nho'].mean()), 2), nham_truoc_sau=len(doan(dau['lat'], 1)), khong_dung=xau, nua_tren=nua, cu=thong, ngon_tay='ngon' in d, net_mat='net_mat' in d))
     ghi = []
     if not nguoi: ghi.append('Không tìm thấy người nào đủ rõ trong video. Với hình vẽ hoạt hình, bộ nhận dáng thường không nhận ra.')
     for p in nguoi:
+        if p['nham_truoc_sau']: ghi.append(f"Người {p['so']}: có lúc không phân biệt được mặt trước hay sau lưng (bị che hoặc ở xa), nên xem lại trước khi dùng.")
         if p['tin'] < .45 or p['xuong_lech'] > .22: ghi.append(f"Người {p['so']}: dáng bắt được không chắc (có thể là hình vẽ, thú, hoặc bị che nhiều), nên chọn động tác có sẵn.")
         elif p['nho'] > .5: ghi.append(f"Người {p['so']}: đứng quá xa máy nên dáng và quãng đi chỉ gần đúng.")
         if p['chac_dung_nguoi'] < .7: ghi.append(f"Người {p['so']}: có đoạn quần áo giống người khác nên có thể lẫn, hãy xem lại.")
