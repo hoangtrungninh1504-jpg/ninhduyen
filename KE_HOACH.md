@@ -158,3 +158,12 @@ Số đo từ máy người dùng (Radeon 780M, 31 GB RAM, bản 68d4e7d): phim 
 | Ba lỗi chặn của phần xe: bay xuyên xe, người lớn teo lại, rô bốt chìm đầu | Robot; Soi lỗi 1 soi | claude/ntv-may-moc | Người khác soi đạt, rồi mới gộp cửa xe |
 | Nằm ngửa bắt sai dáng, trượt lúc vào chống đẩy | Bắt chuyển động | claude/ntv-cover-dong-tac | Thân lệch dưới 10 độ, trượt dưới 5 cm/giây |
 | Đồ vật tự lăn, nảy, bay, trôi, rơi | Con vật | claude/ntv-con-vat | Xem phim chạy, không xuyên đất |
+
+### TẠM DỪNG 17h45 ngày 01/01 theo yêu cầu người dùng (hết hạn mức ngày). Chỉ chạy lại khi người dùng báo.
+- Đã giao người dùng: 68ddf6f (lượt 53123735213). claude/ntv-ghep không đổi; bản ghép dở nhờ phiên GHÉP đẩy lên claude/ntv-ghep-do.
+- Lượt sau, đang kiểm dở 26/43 tệp: 7d39927 + ecf1ac9 (mí mắt). Gồm 13a6ec4, 18d29ce, 9cd1dfd, 6ec8bf6, 0349a76, 680fd34, 7f25494.
+- Lượt kế, ghép sẵn 7b5d420: hát 2d46f33 (soi đạt; có bản mới 0358d69 chưa soi), pháo hoa 110f7f6 (chưa soi xong), f9121c7, de8628e, c097a40, 7f9cae0.
+- Chờ soi: dc32739, d0cf21f, 30a51a7 (tốc độ: Thử app); 97b18ed, db50f0a (Thử 24); đồ vật claude/ntv-con-vat (Ghép nhân vật); 4bad4b7 (Soi lỗi 1).
+- Chưa đạt: 12623f4 (teo người khi lên xe, rô bốt chìm đầu), fc6232a (cửa xe quét qua người).
+- Đang làm: phim dài song song; app chết thì Claude dừng theo (claude/ntv-windows, chưa thử Windows); cover trọn phim 3 phút; 24 chuyện (xong khoảng 12).
+- Thứ tự khi chạy lại: GHÉP trước, rồi người soi, rồi tốc độ và phim dài, cuối cùng là lỗi hình nhỏ. Mở lại ít phiên một lúc để đỡ tốn hạn mức.
