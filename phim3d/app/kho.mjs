@@ -16,6 +16,14 @@ export const XE = {
   cuu_hoa: { ten: 'Lửa Nhỏ', tinh: 'Xe cứu hỏa hăng hái' },
   ben_ut: { ten: 'Bến Út', tinh: 'Xe ben cau có' },
   gio: { ten: 'Gió', tinh: 'Xe mui trần điệu đà' },
+  xe_may: { ten: 'Bé Ga', tinh: 'Xe máy tay ga nhí nhảnh' },
+  xe_dap: { ten: 'Cút Kít', tinh: 'Xe đạp có giỏ hoa, hiền lành' },
+  canh_sat: { ten: 'Chú Tuần Tra', tinh: 'Xe cảnh sát nghiêm mà tốt bụng' },
+  cuu_thuong: { ten: 'Cô Cứu Thương', tinh: 'Xe cứu thương ân cần, luôn vội' },
+  may_xuc: { ten: 'Bác Máy Xúc', tinh: 'Máy xúc khỏe, thật thà' },
+  tau_hoa: { ten: 'Xình Xịch', tinh: 'Tàu hỏa vui tính, đúng giờ' },
+  may_bay: { ten: 'Bồng Bềnh', tinh: 'Máy bay cánh quạt mơ mộng' },
+  thuyen: { ten: 'Lướt Sóng', tinh: 'Thuyền gỗ cưỡi con sóng riêng' },
 };
 /** Món người dùng tự tạo, mã -> công thức. Xưởng (tu_tao.mjs) giữ bảng này luôn mới. */
 export const RIENG = new Map();

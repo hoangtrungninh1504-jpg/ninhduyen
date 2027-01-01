@@ -123,6 +123,9 @@ class CuaNhanVat:
         s.bieu.append((_so(t, 'thời điểm'), ten, _so(to, 'to', .3, 3), None if dai is None else _so(dai, 'dai', .3, 10)))
 
     # ── phần máy tính
+    def _bay(s, t):
+        """Máy bay đang ở cao bao nhiêu mét so với mặt đường (nút bay)."""
+        q = s.nut.get((s.xe.name, 'bay')) if 'bay' in s.xe else None; return 6.*(s._gia_tri(*q, t) if q else float(s.xe.get('bay', 0.)))
     def _bat_dau_hd(s): s.viec_hd, s.bieu, s.mat_doi, s._bang, s.doc, s.vet, s.lan_cham = [], [], [], None, [], [], []
 
     def _moc_toc(s):
@@ -253,6 +256,7 @@ class CuaNhanVat:
             elif L == 'bi_no' and x > 0:      # nổ sát bên: bánh phía nổ nhấc bổng, xe nghiêng ra ngoài, bẹt rồi giãn, rơi xuống còn chao
                 m, g = w['manh'], w['phia']; k = min(1, x/.62); lat += g*m*(.27*math.sin(math.pi*k**.6)-.05*float(lo_xo(x-.62, 2., 5))); lat_x = g; cao += .5*m*4*k*(1-k); khong = max(khong, float(k < 1)); quay -= g*.10*m*math.sin(math.pi*min(1, x/.9))
                 co *= 1-.26*m*math.exp(-9*x)*math.cos(2*math.pi*2.2*x)-(.18*m*math.exp(-8*(x-.62))*math.cos(2*math.pi*2.5*(x-.62)) if x > .62 else 0)
+        if 'bay' in s.xe: khong = max(khong, min(1., s._bay(t)))      # đã rời đất: hết bụi bánh, hết xóc đường
         cao0 = cao; zd = doc_a = zt_ = zs_ = 0.
         for d in s.doc if s._chieu(t) == 1 else ():      # dốc: trục trước, trục sau đi theo cùng một đường cong nên không cạ dốc
             con = float(muot(v*.15/(s.p.gio(t+.15)-u)/d.v*1.4)); zt, tt, _ = d.tai(q0-K['truoc'], con); zs, ts, x = d.tai(q0-K['sau'], con)
@@ -536,6 +540,9 @@ class CuaPhim:
 
     def _sau_khi_chay(s):
         """Chỗ đứng từng khung đã có: rung máy, góc rộng khi bứt tốc, dò va chạm, danh sách sự kiện."""
+        for n in s.nv:      # máy bay đang bay: nhòe, biểu tượng, hạt tính từ chỗ thật trên cao
+            if 'bay' in n.xe:
+                for i, v in enumerate(n.vet): c = Vector((0, 0, n._bay((i-1)/24))); v['P'] = v['P']+c; v['M'] = v['M'].copy(); v['M'][2, 3] += c.z
         su = s.su_kien; dap = lambda t: t
         for n in s.nv:
             for w in n.viec_hd:
