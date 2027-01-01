@@ -67,11 +67,13 @@ Cập nhật 01/01/2027. Trạng thái: **Xong** (đã ở nhánh chính, đạt
 | Gói nhẹ cho Linux chưa có Python 3.13 | claude/ntv-nhay-hat | Xong ở claude/ntv-ghep đợt 3, chờ Windows và nhánh chính | |
 | Nhép miệng đúng chỗ có giọng với bài hát của người dùng | claude/ntv-nhay-hat | Xong ở claude/ntv-ghep đợt 4, chờ Windows và nhánh chính; chưa chạy bộ nghe Spleeter thật ở phiên ghép | Có số đo |
 | Thú mặc váy (ba mẫu có sẵn và thú người dùng tự chọn váy) tạm đổi sang yếm vì váy thú chưa có quần trong; ảnh trong Kho còn hiện váy | claude/ntv-nguoi | Chưa làm, làm ngay bản sau | Mặc lại váy kín, ảnh Kho khớp phim |
-| Chim vỗ cánh, bốn con vẫy đuôi, bốn con thu mình | claude/ntv-may-moc | Chờ ghép bản sau (43ec5a8) | |
-| Tông màu nối giữa các chương | claude/ntv-thu-app-that | Chờ ghép bản sau (bef334b) | |
-| Xe thú chở hai khách | claude/ntv-nhan-vat-dong-tac | Chờ ghép bản sau (4b4bb9a) | |
-| Nhạc phim thiếu nhi | claude/ntv-nhay-hat | Chờ ghép bản sau (d6c5aac, df832b9) | Thêm nhac_phim.test.mjs vào lượt kiểm |
-| Tuyết ban ngày ra màu nâu xám | claude/ntv-phim-3-phut | Chờ ghép bản sau (071939d) | Xem hình trước, sau |
+| Soi lúc lên, xuống xe; phim chạy liền (giật, nhấp nháy) | claude/ntv-may-moc | Đang làm | Đo bằng số mọi khung và xem hình |
+| Bé lái xe đạp hụt tay lái; Khủng Long Ba Sừng thiếu một sừng; nhào lộn xong trượt lùi | claude/ntv-may-moc | Đang làm | Xem hình trước, sau; bài kiểm |
+| Chim vỗ cánh, bốn con vẫy đuôi, bốn con thu mình | claude/ntv-may-moc | Đã gộp ở máy ghép cho bản sau, chờ kiểm | |
+| Tông màu nối giữa các chương | claude/ntv-thu-app-that | Đã gộp ở máy ghép cho bản sau, chờ kiểm | |
+| Xe thú chở hai khách | claude/ntv-nhan-vat-dong-tac | Đã gộp ở máy ghép cho bản sau, chờ kiểm | |
+| Nhạc phim thiếu nhi | claude/ntv-nhay-hat | Đã gộp ở máy ghép cho bản sau, chờ kiểm | Thêm nhac_phim.test.mjs vào lượt kiểm |
+| Tuyết ban ngày ra màu nâu xám | claude/ntv-phim-3-phut | Đã gộp ở máy ghép cho bản sau, chờ kiểm | Xem hình trước, sau |
 
 ## C. Chờ người dùng quyết
 | Việc | Ghi chú |
