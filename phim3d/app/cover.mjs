@@ -449,7 +449,7 @@ export class Cover {
       for (const x of [...this.ds.values()]) for (const p of (x.phim ?? []).slice(-3)) {
         const v = this.phimNay(p); if (!v || !['duyet', 'xong'].includes(v.trang_thai)) continue; const dau = this.dauPhim(v); if (p.da_cham === dau) continue;
         if (v.trang_thai === 'xong' && (this.viec || this.cho.length || this.hang.dang)) continue; // đo phim nặng máy: chờ rảnh
-        const pc = this.hang.docPhanCanh(v.id); if (!pc) { p.da_cham = dau; p.diem = undefined; p.khong_cham = true; continue; } p.khong_cham = undefined; const canh = docChu(this.hang.d(v.id, 'canh.py')), bd = { ...p.bd, dai: v.dai }; let do_ = null;
+        const pc = this.hang.docPhanCanh(v.id); if (!pc) { p.da_cham = dau; p.diem = undefined; p.khong_cham = true; continue; } p.khong_cham = undefined; const canh = v.chuong ? (docDy(this.hang, v.id)?.chuong ?? []).map((c) => docChu(this.hang.d(maChuong(v.id, c.ma), 'canh.py'))).join('\n') : docChu(this.hang.d(v.id, 'canh.py')), bd = { ...p.bd, dai: v.dai }; let do_ = null;
         if (v.trang_thai === 'xong') try { do_ = await this.xep(x.ma, 'do', (th) => this.doPhim(v, th, x, p)); } catch (e) { if (e.message === 'Đã dừng.') continue; console.error('Đo phim cover lỗi:', e.message); } // bị nhường chỗ thì lát nữa đo lại
         if (!this.ds.has(x.ma)) continue; p.diem = { ...chamDiem({ bd, pc, do_, sl: p.sl, canh, edit: !!p.sl, them: do_?.them ?? null }), luc: Date.now(), id: v.id }; if (v.trang_thai === 'xong' && !do_) p.diem.chua_do = true; p.da_cham = dau;
         // Còn ở bảng phân cảnh thì sửa rẻ, chưa tốn công vẽ: nhờ Claude sửa ngay, tối đa hai lần, không khá hơn thì thôi. Người dùng đã tự nhờ sửa thì tôn trọng, không kéo về bản cũ.
