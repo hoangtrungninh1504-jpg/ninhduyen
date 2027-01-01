@@ -160,7 +160,7 @@ def gac_sau(nv, xe, ten, c):
     if math.dist((d.hx, y, H), (cx, cy, cz+d.mc)) <= .90*l: return c
     V = []; I = np.linalg.inv(np.array(xe.xe.matrix_world))
     for o in xe.xe.children_recursive:
-        if o.type == 'MESH' and not o.hide_render: v = np.empty(len(o.data.vertices)*3, 'f'); o.data.vertices.foreach_get('co', v); M = I@np.array(o.matrix_world); V.append(v.reshape(-1, 3)@M[:3, :3].T+M[:3, 3])
+        if o.type == 'MESH' and not o.hide_render: v = np.empty(len(o.data.vertices)*3, 'f'); o.data.vertices.foreach_get('co', v); M = I @ np.array(o.matrix_world); V.append(v.reshape(-1, 3)@M[:3, :3].T+M[:3, 3])
     V = np.concatenate(V); yf = y-.42*l; x = d.hx
     for _ in range(4):      # bàn chân, ống chân nằm ngoài thân xe; chân choãi ra bao nhiêu thì gác cao lên bấy nhiêu
         z = H-math.sqrt(max((.77*l)**2-(y-yf)**2-(x-d.hx)**2, (.3*l)**2)); g = (np.abs(V[:, 1]-yf+.03) < .07) & (V[:, 2] > z-.02) & (V[:, 2] < z+.45*l); rong = float(np.abs(V[g, 0]).max()) if g.any() else 0.

@@ -383,11 +383,11 @@ class DienVien(NhanVat):
             v_ = np.einsum('tvkj,vk,vj->tv', M[:, J[a:a+128]], W[a:a+128], D[a:a+128]); z = np.minimum(z, v_.min(1))
             if not nguoi_: z2 = np.minimum(z2, (v_+cong[:, a:a+128]).min(1))
         if not nguoi_: z = z*(1-w_)+z2*w_
-        toi = .3*X.L if nguoi_ else max(.3*X.L, .45*s._cao/s.co)      # thú chân ngắn mình to: phải dời xa hơn mới tới sàn
+        toi = .3*X.L if nguoi_ else .3*X.L*(1-w_)+max(.3*X.L, .45*s._cao/s.co)*w_      # thú chân ngắn mình to nằm, ngồi bệt: phải dời xa hơn mới tới sàn; ngồi ghế thì không
         if not nguoi_ and (d_ := X.chuoi.get('duoi')):      # gốc đuôi to (khủng long) là khối thịt, cũng đỡ thân: lún quá vài phần trăm chiều cao thì nâng lên
             r_ = [r for x, r in s._day_xuong(tuple(d_))[0][2] if x < .6*s._day_xuong(tuple(d_))[0][1]]
             if r_: z = np.minimum(z, (R.P[:, d_[0], 2]-max(r_)+.045*s._cao/s.co)*w_+z*(1-w_))
-        c = np.zeros(len(thap)); c[i] = np.where(abs(z) > (.01 if nguoi_ else .002), -z, 0)*(bay[i] < .01); c = em(np.clip(c, -toi, toi), 2)*np.clip(em(thap*1., 5)*1.6, 0, 1); K['hong'] = K['hong']+np.stack([0*c, 0*c, c/X.L], 1)
+        c = np.zeros(len(thap)); c[i] = np.clip(np.where(abs(z) > (.01 if nguoi_ else .002), -z, 0)*(bay[i] < .01), -toi, toi); c = em(c, 2)*np.clip(em(thap*1., 5)*1.6, 0, 1); K['hong'] = K['hong']+np.stack([0*c, 0*c, c/X.L], 1)
         for k, v in dat.items(): v[0][:, 2] = np.maximum(v[0][:, 2]+c, 0)
 
     # ── giải cả phim

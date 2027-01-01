@@ -189,7 +189,7 @@ jobs:
           - { ten: om_mu, bai: 'app/test/om_mu.test.mjs' }
           - { ten: dang_nguoi, bai: 'app/test/dang_nguoi.test.mjs' }
           - { ten: vay_thu, bai: 'app/test/vay_thu.test.mjs' }
-          - { ten: thu, bai: 'app/test/con_vat.test.mjs app/test/doi_thuong.test.mjs app/test/cam_xuc.test.mjs app/test/xe_tre_em.test.mjs' }
+          - { ten: thu, bai: 'app/test/con_vat.test.mjs app/test/doi_thuong.test.mjs app/test/cam_xuc.test.mjs app/test/xe_tre_em.test.mjs app/test/vong_xe.test.mjs' }
           - { ten: xe, bai: 'app/test/len_xe.test.mjs app/test/xe_re.test.mjs app/test/mau_xe.test.mjs app/test/dat_co.test.mjs' }
           - { ten: may_quay, bai: 'app/test/co_canh.test.mjs app/test/cover_may.test.mjs app/test/dong_tac.test.mjs app/test/dong_tac_thu_vien.test.mjs app/test/nhay_hat.test.mjs' }
     defaults:
@@ -315,7 +315,7 @@ jobs:
           - { ten: om_mu, bai: 'app/test/om_mu.test.mjs' }
           - { ten: dang_nguoi, bai: 'app/test/dang_nguoi.test.mjs' }
           - { ten: vay_thu, bai: 'app/test/vay_thu.test.mjs' }
-          - { ten: thu, bai: 'app/test/con_vat.test.mjs app/test/doi_thuong.test.mjs app/test/cam_xuc.test.mjs app/test/xe_tre_em.test.mjs' }
+          - { ten: thu, bai: 'app/test/con_vat.test.mjs app/test/doi_thuong.test.mjs app/test/cam_xuc.test.mjs app/test/xe_tre_em.test.mjs app/test/vong_xe.test.mjs' }
           - { ten: xe, bai: 'app/test/len_xe.test.mjs app/test/xe_re.test.mjs app/test/mau_xe.test.mjs app/test/dat_co.test.mjs' }
           - { ten: may_quay, bai: 'app/test/co_canh.test.mjs app/test/cover_may.test.mjs app/test/dong_tac.test.mjs app/test/dong_tac_thu_vien.test.mjs app/test/nhay_hat.test.mjs' }
     defaults:

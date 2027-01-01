@@ -52,7 +52,7 @@ def _vet_xe(xe, cao):
         bpy.context.view_layer.update(); I = np.linalg.inv(np.array(xe.xe.matrix_world)); ra = []
         for o in xe.xe.children_recursive:
             if o.type != 'MESH' or o.hide_render or not len(o.data.vertices): continue
-            v = np.empty(len(o.data.vertices)*3, 'f'); o.data.vertices.foreach_get('co', v); M = I@np.array(o.matrix_world); v = v.reshape(-1, 3)@M[:3, :3].T+M[:3, 3]; e = np.empty(len(o.data.edges)*2, 'i'); o.data.edges.foreach_get('vertices', e); e = e.reshape(-1, 2)
+            v = np.empty(len(o.data.vertices)*3, 'f'); o.data.vertices.foreach_get('co', v); M = I @ np.array(o.matrix_world); v = v.reshape(-1, 3)@M[:3, :3].T+M[:3, 3]; e = np.empty(len(o.data.edges)*2, 'i'); o.data.edges.foreach_get('vertices', e); e = e.reshape(-1, 2)
             d = np.linalg.norm(v[e[:, 0]]-v[e[:, 1]], axis=1); dai = e[d > .06]; ra.append(v)
             if len(dai): n = min(60, int(d.max()/.06)+1); ra += [v[dai[:, 0]]*(1-u)+v[dai[:, 1]]*u for u in np.linspace(0, 1, n+1)[1:-1]]
         v = np.concatenate(ra); v = v[(v[:, 2] > .08) & (v[:, 2] < k+.05), :2]; nho[k] = np.unique(np.round(v/.04), axis=0)*.04
