@@ -13,6 +13,8 @@ import { chac } from './ben_vung.mjs';
 import { pngNho } from './anh_nho.mjs';
 
 const WIN = process.platform === 'win32', FPS = 24;
+/** Chờ trình duyệt mở trang vẽ. Ổ cứng chậm cộng trình diệt virus quét có thể mất cả phút; bỏ cuộc sớm là phim rơi xuống Blender, lâu gấp nhiều lần. */
+const CHO_MO = 120000;
 export const WEB3D = process.env.NTV_WEB3D || path.join(path.dirname(fileURLToPath(import.meta.url)), 'web3d');
 const KIEU = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.mjs': 'text/javascript; charset=utf-8', '.json': 'application/json', '.png': 'image/png', '.jpg': 'image/jpeg', '.webp': 'image/webp', '.wasm': 'application/wasm', '.css': 'text/css' };
 const CSP = "default-src 'none'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self' data: blob:; worker-src 'self' blob:; base-uri 'none'; form-action 'none'; frame-ancestors 'none'";
@@ -124,7 +126,7 @@ export async function donHoSoCu(goc = tmpdir()) {
 }
 
 /** Mở máy chủ riêng cùng một trình duyệt ẩn. xuLy(req, res, url) trả false khi không nhận đường dẫn đó. */
-async function moPhien({ trinhDuyet, cach = null, themUrl = '', trang, xuLy, tep = () => null, hanMoMs = 45000, tinHieu }) {
+async function moPhien({ trinhDuyet, cach = null, themUrl = '', trang, xuLy, tep = () => null, hanMoMs = CHO_MO, tinHieu }) {
   donHoSoCu(); // chạy song song, không bắt lượt vẽ chờ
   const ma = randomBytes(24).toString('hex'), hoSo = mkdtempSync(path.join(tmpdir(), 'ntv_ve_')); writeFileSync(path.join(hoSo, TEP_CHU), String(process.pid));
   const p = { may: null, trangDaMo: false, dong: false };
@@ -198,7 +200,7 @@ async function moPhien({ trinhDuyet, cach = null, themUrl = '', trang, xuLy, tep
 }
 
 /** Mở thử trình duyệt một lần để biết nó vẽ bằng card nào. */
-export async function thuTrinhDuyet({ trinhDuyet = timTrinhDuyet(), cach = null, tinHieu, hanMoMs = 45000 } = {}) {
+export async function thuTrinhDuyet({ trinhDuyet = timTrinhDuyet(), cach = null, tinHieu, hanMoMs = CHO_MO } = {}) {
   if (!trinhDuyet) throw new LoiVeNhanh('Không thấy Microsoft Edge, Chrome hay trình duyệt cùng loại trên máy.');
   const p = await moPhien({ trinhDuyet, cach, tinHieu, hanMoMs, trang: () => '<!DOCTYPE html><html><head><meta charset="utf-8"></head><body></body></html>', xuLy: () => false });
   try { const may = await Promise.race([p.coMay, p.hong]); return { trinhDuyet, chuoi: may, mayVe: tenCard(may), phanMem: laPhanMem(may) }; } finally { await p.dongLai(); }
@@ -350,7 +352,7 @@ export const laHetNho = (s) => /hết bộ nhớ|không tạo được bộ đ�
 /** Vẽ cảnh đã xuất trong thuMucCanh thành tepRa. tieng = [[giây bắt đầu, tệp], ...].
  *  baoAnh(png): cứ 1,5 giây một ảnh nhỏ của khung đang vẽ. raTrong: tệp ghi thêm ảnh khung anhTai chỉ có nhân vật, nền trong suốt, cắt sát.
  *  anhTai: chỉ vẽ một khung (số thứ tự từ 0) ra ảnh PNG; hoặc danh sách khung tăng dần, khi đó tepRa có mẫu số như cu_%02d.png. */
-export async function veNhanh({ thuMucCanh, tepRa, rong, cao, tong, tieng = [], ffmpeg = 'ffmpeg', baoKhung, baoMay, tinHieu, anhTai, baoAnh, raTrong, trinhDuyet, hanMoMs = 45000, hanKhungMs = 180000 }) {
+export async function veNhanh({ thuMucCanh, tepRa, rong, cao, tong, tieng = [], ffmpeg = 'ffmpeg', baoKhung, baoMay, tinHieu, anhTai, baoAnh, raTrong, trinhDuyet, hanMoMs = CHO_MO, hanKhungMs = 180000 }) {
   const C = await import('./card.mjs'), cach = await C.cachVe(), ds = trinhDuyet ? [trinhDuyet] : C.xepTrinhDuyet(dsTrinhDuyet(), cach).slice(0, 2);
   if (!ds.length) throw new LoiVeNhanh('Không thấy Microsoft Edge, Chrome hay trình duyệt cùng loại trên máy.');
   if (rong % 2 || cao % 2) throw new LoiVeNhanh('Cỡ hình phải là số chẵn.');
