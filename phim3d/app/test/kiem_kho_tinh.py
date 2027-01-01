@@ -108,7 +108,13 @@ def canh():
         ra = os.path.join(d, 'ra_'+ten); t = time.time(); r = subprocess.run([sys.executable, os.path.join(T, '..', 'chay_canh.py'), 'nhanh', os.path.join(d, 'canh.py'), '640', '360', '5', ra], capture_output=True, env={**os.environ, 'PYTHONHASHSEED': '0', 'PYTHONUTF8': '1', **mt}, timeout=250); loi = r.stderr.decode('utf-8', 'replace')
         assert r.returncode == 0, r.stdout.decode('utf-8', 'replace')[-600:]+loi[-1500:]; assert 'kho đệm' not in loi, loi[-1500:]; print(f'   {ten} {time.time()-t:.1f} giây', flush=True); return {f: doc(os.path.join(ra, f)) for f in ('canh.json', 'canh.bin', 'ke_hoach.json')}
     K0 = dict(NTV_KHO_TINH_MB='0'); dung('dau', **K0); assert not tep(); khong = dung('khong_kho', **K0); trong = dung('kho_trong'); assert tep(); day = dung('kho_day')      # lần đầu dựng bối cảnh, người bằng mã nên trọng số da chưa làm tròn: không so
-    for f in khong: assert khong[f] == trong[f] == day[f], f'{f} khác khi dùng kho'
+    for f in khong:
+        if not khong[f] == trong[f] == day[f]:      # nói rõ cặp nào lệch, lệch bao nhiêu, và hai lần đều không dùng kho có giống nhau không: biết do kho hay do chính phép dựng
+            def lech(a, b):
+                if len(a) != len(b): return f'dài {len(a)} và {len(b)}'
+                w = np.nonzero(np.frombuffer(a, np.uint8) != np.frombuffer(b, np.uint8))[0]; return f'{len(w)} byte, từ {w[0]} tới {w[-1]} trên {len(a)}' if len(w) else 'giống'
+            lai = dung('khong_kho_lai', **K0)
+            raise AssertionError(f'{f} khác khi dùng kho. Không kho với kho trống: {lech(khong[f], trong[f])}. Kho trống với kho đầy: {lech(trong[f], day[f])}. Không kho hai lần: {lech(khong[f], lai[f])}.')
     moi, chuan = dung('doi_may', 208), dung('doi_may_khong_kho', 208, **K0)
     for f in moi: assert moi[f] == chuan[f], f'{f} khác sau khi đổi máy quay'
     assert moi['canh.bin'] != day['canh.bin']
