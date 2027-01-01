@@ -18,9 +18,12 @@ test('bảng tuỳ chọn con vật: đủ loại, đủ mẫu, giá trị nằm
 });
 
 const py = process.env.NTV_PYTHON_BPY || process.env.NTV_PYTHON || pythonMoiTruong(), coBpy = spawnSync(py, ['-c', 'import bpy']).status === 0;
-const chay = (...ts) => new Promise((x) => { const p = spawn(py, [path.join(APP, 'test', 'kiem_con_vat.py'), ...ts]); let s = ''; for (const o of [p.stdout, p.stderr]) o.on('data', (d) => { s += d; }); p.on('close', (ma) => x([ma, s])); });
+const chayTep = (tep, ...ts) => new Promise((x) => { const p = spawn(py, [path.join(APP, 'test', tep), ...ts]); let s = ''; for (const o of [p.stdout, p.stderr]) o.on('data', (d) => { s += d; }); p.on('close', (ma) => x([ma, s])); }), chay = (...ts) => chayTep('kiem_con_vat.py', ...ts);
 test('dựng mỗi loại một con: khớp đủ, trọng số đúng, miệng mở, gập khớp không rách, công thức hỏng vẫn dựng được', { skip: !coBpy && 'máy này chưa có bộ dựng hình (đặt NTV_PYTHON_BPY)', timeout: 300e3 }, async () => {
   const [ma, s] = await chay('nhanh'); assert.equal(ma, 0, s.slice(-900));
+});
+test('vẹt, dơi vỗ cánh thì cánh đập thật, lượn thì giang cánh', { skip: !coBpy && 'máy này chưa có bộ dựng hình (đặt NTV_PYTHON_BPY)', timeout: 300e3 }, async () => {
+  const [ma, s] = await chayTep('kiem_dap_canh.py'); assert.equal(ma, 0, s.slice(-900));
 });
 // NTV_KIEM_HET=1: thêm mọi mẫu và mọi lựa chọn, mất chừng mười phút.
 test('mọi mẫu, mọi lựa chọn trong bảng', { skip: !(coBpy && process.env.NTV_KIEM_HET) && 'chỉ chạy khi đặt NTV_KIEM_HET=1' }, async () => {
