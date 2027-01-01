@@ -26,6 +26,7 @@ Cập nhật 01/01/2027. Trạng thái: **Xong** (đã ở nhánh chính, đạt
 | Cover: mẫu quay cận tay, cận chân thì phim không thành cận mặt; không nhấc nhân vật để bù cho máy | claude/ntv-cover-video | Chờ ghép, bản sau | Bài kiểm đạt; phim thật có cú cận chân đã xem hình, đúng mẫu; cận tay chưa thử phim thật |
 | Cover: tự sửa lỗi hoạt ảnh một lần sau khi vẽ xong | claude/ntv-cover-video | Xong ở claude/ntv-ghep | Chạy thật một lần trên phim 9 giây: sửa được, thêm khoảng 3 phút; phim nhiều chương chưa thử thật |
 | Cover: máy quăng đầu cú khi diễn viên đổi sang động tác bắt được | claude/ntv-cover-hinh, đã gộp ở claude/ntv-cover-video | Chờ ghép, bản sau | Máy dời 0 m; vẽ lại phim thật 28 lên 100 điểm máy quay |
+| Cover ca thật của người dùng (ếch, heo, sói): khung khẩu hiệu không in ở mọi cú; mẫu ít câu thì phim ít câu; một cú đủ 5, 6 con; ô dặn riêng luôn hiện | claude/ntv-cover-video | Đang làm | Kịch bản bằng Claude thật đã đúng; còn vẽ trọn mẫu tự tạo 2 chương và xem hình |
 | Cover: nút cất động tác bắt được vào Kho | claude/ntv-cover-video | Chưa làm | Bấm ở trang Cover, thấy món trong ngăn Động tác |
 | Cover: nghe đủ câu khi nhạc nền to | claude/ntv-cover-tieng | Xong ở claude/ntv-ghep đợt 4, chờ Windows và nhánh chính; chưa thử phim thật | Số trước, sau ở COVER.md; chưa thử phim thật, chưa chạy Windows |
 | Claude viết cảnh nhanh hơn: xem thử ít lần hơn | claude/ntv-thu-app-that | Xong ở claude/ntv-ghep đợt 4, chờ Windows và nhánh chính; chưa đo lại bằng Claude thật sau khi gộp | So 2 phim mỗi bên, chất lượng không giảm |

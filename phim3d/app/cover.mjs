@@ -354,7 +354,7 @@ export class Cover {
     const dai = tron + ch.them, them = ch.them ? so3(dai - daiMau) : 0, nv = [...new Set(Object.values(ch.vai))], loiAi = loi.map((l) => ({ ...l, ai: l.nguoi })), tenNv = Object.fromEntries(nv.map((m) => { const n = kho.nhan_vat.find((y) => y.ma === m); return [m, `${m} (${n.ten}, ${n.tinh})`]; })), bc = [...new Set(Object.values(ch.noi))], khac = x.cua_toi !== true, giuLoi = !khac && cd.has('kich_ban') && ch.tieng === (x.tieng ?? ch.tieng);
     const truoc = this.coTep(ma, 'ban_dung.json') ? x.chon : undefined; x.chon = ch; x.kb = { trang_thai: 'dang', truoc }; this.luu(x); // viết dở mà dừng thì kịch bản cũ còn nguyên, phải đi với lựa chọn cũ; phần viết dở nằm ở ban_dung_do.json, chọn lại như vậy thì viết tiếp
     this.xep(ma, 'viet', async (th) => {
-      const dungCau = cd.has('kich_ban') && co && !cd.has('viet_them') && !ch.yeu_cau && !x.bo?.includes('loi'); // người dùng dặn riêng, chọn viết thêm, hay app chưa nghe được lời thì không ép số câu
+      const dungCau = cd.has('kich_ban') && co && !cd.has('viet_them') && !x.bo?.includes('loi'), ep = dungCau && !ch.yeu_cau; // chọn viết thêm hay app chưa nghe được lời thì không giữ số câu; người dùng dặn riêng thì chỉ nhắc Claude, không cắt
       const goc = this.chuGoc(x), dai_ = dai > DAI_NHAT, bo = [], tenGoi = (pt.ten_goi ?? []).filter((t) => ch.vai[t.vai]).map((t) => ({ goi: t.goi, ten: tenCua(ch.vai[t.vai]) }));
       /** Một phần: Claude viết, chép quá thì viết lại một lần, vẫn chép thì bỏ. */
       const viet = async (o) => {
@@ -363,7 +363,7 @@ export class Cover {
           if (!khac) break; chep = chepBanDung(structuredClone(bd), goc).chep; if (!chep.length) break;
         }
         if (khac) { const k = chepBanDung(bd, goc, true); if (k.soCau) bo.push(k.soCau); }
-        bd.cu = boChuLap(bd.cu); if (dungCau && !giuLoi) bd.loi = [...giuSoCau(bd.loi.filter((l) => !o.them || l.tu < o.dai - o.them), o.loi), ...(o.them ? bd.loi.filter((l) => l.tu >= o.dai - o.them) : [])];
+        bd.cu = boChuLap(bd.cu); if (ep && !giuLoi) bd.loi = [...giuSoCau(bd.loi.filter((l) => !o.them || l.tu < o.dai - o.them), o.loi), ...(o.them ? bd.loi.filter((l) => l.tu >= o.dai - o.them) : [])];
         if (giuLoi) bd.loi = [...o.loi.map((l) => ({ tu: l.tu, den: l.den, ai: ch.vai[l.ai] ?? nv[0], chu: l.chu, goc: true })), ...(o.them ? bd.loi.filter((l) => l.tu >= o.dai - o.them) : [])];
         if (!ch.tieng_goc && tenGoi.length) { const d = (y) => doiTenGoi(y, tenGoi); for (const l of bd.loi) l.chu = d(l.chu); for (const c of bd.cu) { c.ke = d(c.ke); c.chu = d(c.chu); } bd.ten = d(bd.ten); bd.tom_tat = d(bd.tom_tat); } // vai đã đổi thì lời không gọi tên người trong mẫu nữa; dùng giọng gốc thì chữ phải khớp tiếng
         return bd;
