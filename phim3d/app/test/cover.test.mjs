@@ -318,6 +318,14 @@ test('hướng người đo từ mẫu thành góc đặt máy: chắc mới ghi
   assert.match(ke({ goc_may: -85 }), /may=\(0, 0, 1\), goc=-85, ben='trai'\)/); assert.match(ke({}), /may=\(0, 0, 1\)\)/); assert.ok(!/goc=-85/.test(ke({ goc_may: -85, kieu: 'tren_cao' }))); assert.match(ke({ goc_may: 0, kieu: 'hai_nguoi', nv: ['be_na', 'anh_tuan'], trai_phai: ['anh_tuan', 'be_na'] }), /ben='trai'\) \(trên hình anh_tuan bên trái, be_na bên phải/);
 });
 
+test('cận mặt cả nhóm: lệnh ghi cỡ mặt của mẫu, ba con trở lên thì quay hai con giữa khung', async () => {
+  const D = await import('../cover_dien.mjs'), V = await import('../cover_viet.mjs'), cu = (them) => ({ so: 1, tu: 0, den: 2, co: 'can', kieu: 'hai_nguoi', nv: ['ho', 'soi', 'te', 'gio'], huong: 'khong', ke: 'Cười', goc: 1, ...them }), cap = (c, thu = []) => { D.ganCapGiua([c], () => thu); return c.cap; };
+  assert.deepEqual(cap(cu(), ['te', 'gio', 'ho', 'soi']), ['gio', 'ho'], 'theo thứ tự trái phải của mẫu'); assert.deepEqual(cap(cu({ nv: ['ho', 'soi', 'te'] })), ['ho', 'soi']); assert.deepEqual(cap(cu({ nv: ['ho', 'soi', 'te'] }), ['te', 'be_na', 'ho']), ['te', 'ho'], 'vai không có trong cú thì bỏ');
+  assert.equal(cap(cu({ nv: ['ho', 'soi'] })), undefined); assert.equal(cap(cu({ co: 'toan' })), undefined); assert.equal(cap(cu({ kieu: 'ngang_mat' })), undefined);
+  const ke = (c, mat = .62) => V.loiKe({ bd: { tom_tat: '', am: '', loi: [], cu: [c] }, doan: [{ tu: 0, den: 2, noi: 'pho' }], tenNv: {}, sl: { cu: [{ so: 1, goc: 1, co: 'can', mat, tu: 0, den: 2, may: { ngang: 0, doc: 0, phong: 0, rung: 0 } }] }, tenBc: (m) => m });
+  assert.match(ke(cu({ cap: ['gio', 'ho'] })), /\[hai nhân vật\], tu=0, den=2, co='can', mat=0\.62, may=\(0, 0, 1\)\) \(hai nhân vật là gio và ho,.*đứng sát vai/); assert.match(ke(cu({ nv: ['ho', 'soi'] }), 0), /co='can', may=\(0, 0, 1\)\) \(cận cả hai/); assert.ok(!/mat=|sát vai/.test(ke(cu({ co: 'toan' })).split('\n').find((l) => l.startsWith('Cú 1'))));
+});
+
 test('hai người bị nối nhầm qua chỗ cắt: theo thứ tự trái phải mà trả đúng động tác cho đúng vai; sửa riêng từng cảnh được', async () => {
   const D = await import('../cover_dien.mjs'), { Cover } = await import('../cover.mjs'), khop = (n) => Array.from({ length: n }, () => Array.from({ length: 33 }, () => [0, 0, 1, .9])), goc = path.join(GOC, 'doi cho'), ma = 'cv_doicho12';
   // Tệp 1 là n1 ở cảnh đầu nhưng thành n2 ở cảnh sau. Cảnh ba hai người đứng sát nhau nên không đoán.

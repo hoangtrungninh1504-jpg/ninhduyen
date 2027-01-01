@@ -72,11 +72,18 @@ export function huongNguoi(k, dau = false) {
   if (hong.length < Math.max(4, (dau ? Math.min(10, k.length) : k.length) * .5)) return null;
   const h = gopGoc(hong), v = gopGoc(vai); return h.tu > .9 && v.tu > .9 && Math.abs(tron360(h.g - v.g)) < 40 ? (dau ? h.g : gopGoc([h.g, v.g]).g) : null; // phim căn người theo hông ở khung đầu nên góc lúc vào cú phải tính theo hông
 }
+/** Máy quay cận được nhiều nhất hai khuôn mặt. Cú cận cả nhóm từ ba con trở lên: gắn cap là hai con đứng giữa khung của mẫu. thuTu(c): nhân vật của cú từ trái sang phải trong mẫu. */
+export function ganCapGiua(cu, thuTu) {
+  for (const c of cu) {
+    delete c.cap; if (c.kieu !== 'hai_nguoi' || !['can', 'dac_ta'].includes(c.co) || c.nv.length < 3) continue;
+    const ds = [...new Set([...thuTu(c).filter((m) => c.nv.includes(m))])], x = ds.length > 1 ? ds : c.nv, k = Math.floor((x.length - 2) / 2); c.cap = [x[k], x[k + 1]];
+  }
+}
 /** Gắn goc_may vào từng cú mà mẫu đo được chắc hướng người: góc đặt máy để phim thấy người ở đúng phía như mẫu. Không chắc thì không gắn, Claude tự chọn như trước.
  *  nguoi như dongTacPhan, kể cả nhân vật không theo được động tác. Người diễn theo tệp thì đầu tệp luôn nhìn thẳng trước mặt nên lấy hướng lúc vào cú; không thì lấy hướng thân ở đầu cú. Cú hai người thì ghi thêm trai_phai: ai đứng bên trái, bên phải hình. */
 export function ganGocMay({ cu, nguon, nguoi, loi = [] }) {
   for (const c of cu) {
-    delete c.goc_may; delete c.trai_phai; const cho = new Map(), t = nguon(c), ds = c.kieu === 'hai_nguoi' ? c.nv.slice(0, 2) : c.nv; if (t === null || !ds.length || ds.length > (c.kieu === 'hai_nguoi' ? 2 : 1)) continue;
+    delete c.goc_may; delete c.trai_phai; const cho = new Map(), t = nguon(c), ds = c.cap ?? (c.kieu === 'hai_nguoi' ? c.nv.slice(0, 2) : c.nv); if (t === null || !ds.length || ds.length > (c.kieu === 'hai_nguoi' ? 2 : 1)) continue;
     const g = ds.map((m) => { for (const n of nguoi) { if (n.nv !== m || n.trong && !n.trong(t, t + c.den - c.tu)) continue; const d = n.doc(), x = d?.he_truc === 'app' && !d.guong && catTep(d, t, t + c.den - c.tu); if (!x || x.tre > 12) continue; const q = d.cu?.find?.((y) => y.tu < t + 1 && y.den > t); if (Number.isFinite(q?.ngang_hinh)) cho.set(m, q.ngang_hinh); const than = huongNguoi(x.khop.slice(0, 36)) /* chỉ đầu cú: máy chạy theo người thì hướng đo trôi dần */, thang = than !== null && Math.abs(than) < 15; if (!dienDuoc(m)) return thang ? 0 : than; const dau = huongNguoi(x.khop, true); return dau === null ? null : thang ? dau - than : dau; } return null; }); // thân lệch dưới 15 độ là sai số đo: coi như chính diện và bù lại
     if (g.some((x) => x === null) || g.length === 2 && Math.abs(tron360(g[0] - g[1])) > 150) continue;
     let goc = -gopGoc(g).g; goc = Math.abs(goc) < 8 ? 0 : Math.round(goc / 5) * 5; if (Math.abs(goc) > 60 && loi.some((l) => ds.includes(l.ai) && l.tu < c.den && l.den > c.tu)) continue; // đang nói lời mới thì phải thấy mặt
