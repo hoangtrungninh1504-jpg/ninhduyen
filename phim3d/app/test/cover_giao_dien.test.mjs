@@ -37,7 +37,7 @@ test('cover', can, async (t) => {
     }),
     t.test('lời thoại: sửa chữ và mốc giây tự lưu, mốc sai bị trả lại', async () => {
       const p = await mo('#cover/mauxong1@goc'), o = '.cv-loi li:nth-child(1)'; await p.fill(`${o} textarea`, 'Cà rốt đâu?'); await p.fill(`${o} [aria-label="Câu 1 hết lúc"]`, '0:02,4'); await p.keyboard.press('Tab'); await cho(() => nhan('mauxong1/loi').at(-1)?.[1].loi[0].den === 2.4, 'lưu mốc giây'); await p.waitForSelector('#cv-luu:has-text("Đã lưu")');
-      const d = nhan('mauxong1/loi').at(-1)[1].loi; assert.deepEqual(d[0], { tu: .5, den: 2.4, chu: 'Cà rốt đâu?', nguoi: 'n1' }); assert.equal(d.length, 6); await p.click('.h-hinh button:nth-child(5)'); await p.click('text=Thêm câu ở chỗ đang xem'); await p.keyboard.type('Suỵt!'); await cho(() => nhan('mauxong1/loi').at(-1)[1].loi.length === 7, 'lưu câu mới'); assert.equal(nhan('mauxong1/loi').at(-1)[1].loi[4].chu, 'Suỵt!');
+      const d = nhan('mauxong1/loi').at(-1)[1].loi; assert.deepEqual(d[0], { tu: .5, den: 2.4, chu: 'Cà rốt đâu?', nguoi: 'n1' }); assert.equal(d.length, 6); await p.click('.h-hinh button:nth-child(5)'); await p.click('text=Thêm câu ở chỗ đang xem'); await p.keyboard.type('Suỵt!'); await cho(() => { const l = nhan('mauxong1/loi').at(-1)[1].loi; return l.length === 7 && l[4].chu === 'Suỵt!'; }, 'lưu câu mới, đủ chữ'); assert.equal(nhan('mauxong1/loi').at(-1)[1].loi[4].chu, 'Suỵt!');
       await p.fill(`${o} [aria-label="Câu 1 hết lúc"]`, '0:00,1'); await p.keyboard.press('Tab'); await p.waitForSelector('#bao.xau'); assert.equal(await p.inputValue(`${o} [aria-label="Câu 1 hết lúc"]`), '0:02,4'); await p.context().close();
     }),
     t.test('người nói: đổi tên, thêm, gộp; danh sách chọn ở từng câu theo kịp', async () => {
@@ -65,11 +65,11 @@ test('cover', can, async (t) => {
       const p = await mo('#kho'); await p.route('**/api/thu-vien', async (r) => { const x = await (await r.fetch()).json(); for (const v of x.viec) if (v.id.endsWith('cover1')) v.trang_thai = 'duyet'; r.fulfill({ json: x }); }); await p.route('**/api/cover/mauxong1', async (r) => { const x = await (await r.fetch()).json(); x.cham.chua_do = true; r.fulfill({ json: x }); });
       await p.reload(); await p.goto(`${g.goc}/#cover/mauxong1@so`); await p.waitForSelector('a[href^="#phan-canh/"]:has-text("Xem phân cảnh")'); await p.waitForSelector('text=Mới chấm trên bảng phân cảnh'); assert.equal(await p.locator('.cv-lech button').count(), 0); await p.context().close();
     }),
-    t.test('Claude đang viết kịch bản thì dừng được, về lại gán vai', async () => {
-      const p = await mo('#cover/maumo1@vai'); await p.route('**/maumo1/viet', (r) => r.continue({ postData: JSON.stringify({ ...r.request().postDataJSON(), yeu_cau: 'GIU' }) })); /* viết mãi tới khi bấm Dừng */ await p.click('text=Nhờ Claude viết kịch bản'); await p.waitForSelector('h2:has-text("Claude đang viết kịch bản")'); await p.click('.trong .nut:has-text("Dừng")'); await p.waitForSelector('text=Ai đóng vai ai?'); assert.equal(nhan('maumo1/huy').length, 1); await p.context().close();
-    }),
     t.test('màn 390: không trang nào tràn ngang', async () => { await Promise.all(['', '/mauxong1@goc', '/maumo1@chon', '/mauxong1@vai', '/mauxong1@kich-ban', '/mauxong1@so'].map(async (u) => { const p = await mo(`#cover${u}`, 390, 844); await p.waitForSelector('.cv-tren,#cv-nap'); assert.ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), u); await p.context().close(); })); }),
   ]);
+  await t.test('Claude đang viết kịch bản thì dừng được, về lại gán vai', async () => {
+      const p = await mo('#cover/maumo1@vai'); await p.route('**/maumo1/viet', (r) => r.continue({ postData: JSON.stringify({ ...r.request().postDataJSON(), yeu_cau: 'GIU' }) })); /* viết mãi tới khi bấm Dừng */ await p.click('text=Nhờ Claude viết kịch bản'); await p.waitForSelector('h2:has-text("Claude đang viết kịch bản")'); await p.click('.trong .nut:has-text("Dừng")'); await p.waitForSelector('text=Ai đóng vai ai?'); assert.equal(nhan('maumo1/huy').length, 1); await p.context().close();
+  }); // chạy riêng: bài đổi đoạn cũng dùng maumo1, chạy cùng lúc thì trang rời màn đang viết
   // chạy riêng sau cùng: bài này cũng sửa lời của đúng video các bài trên đang dùng
   await t.test('sửa lời, sửa kịch bản rồi bấm sang trang khác hay video khác ngay: lưu đúng video đang sửa, không mất', async () => {
     const p = await mo('#cover/mauxong1@goc'), sang = (o, chu, den) => p.evaluate(([o, chu, den]) => { const x = document.querySelector(o); x.value = chu; x.dispatchEvent(new Event('input', { bubbles: true })); location.hash = den; }, [o, chu, den]), co = (duoi, chu) => nhan(duoi).some((x) => JSON.stringify(x[1]).includes(chu));
