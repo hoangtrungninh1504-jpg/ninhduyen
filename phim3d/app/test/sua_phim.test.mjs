@@ -5,6 +5,7 @@ import { createRequire } from 'node:module';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
+import { khiConMo } from './ci/tuyen.mjs';
 
 const GOC = mkdtempSync(path.join(tmpdir(), 'ntv sửa '));
 Object.assign(process.env, { NTV_DU_AN: path.join(GOC, 'du_an'), NTV_TU_TAO: path.join(GOC, 'tu_tao'), NTV_KHO_AM: path.join(GOC, 'kho_am'), NTV_KHO_TN: path.join(GOC, 'kho_tn'), NTV_MOI_TRUONG: path.join(GOC, 'mt') });
@@ -26,7 +27,7 @@ test('sửa phim: bỏ trống ô độ dài là giữ nguyên độ dài; số 
     const q = await b.newPage(); q.setDefaultTimeout(15000); await q.goto(`${u}/#thu-vien`); await q.locator('.phim button[aria-label^="Xóa phim"]').evaluate((n) => { n.click(); n.click(); });
     await q.waitForSelector('text=Hoàn tác'); await q.waitForTimeout(600); assert.match(await q.textContent('body'), /Đã bỏ “Hổ dạo” vào Thùng rác/); assert.doesNotMatch(await q.textContent('body'), /2 lần liền/); await q.click('text=Hoàn tác'); await q.waitForSelector('.phim .bia');
     // như trên, nhưng câu trả lời của lệnh thừa về trước câu của lệnh thật
-    let lanBo = 0; await q.route('**/api/thu-vien/bo', async (r) => { const t = ++lanBo, x = await r.fetch(); if (t === 1) await new Promise((k) => setTimeout(k, 700)); await r.fulfill({ response: x }); });
+    let lanBo = 0; await q.route('**/api/thu-vien/bo', khiConMo(async (r) => { const t = ++lanBo, x = await r.fetch(); if (t === 1) await new Promise((k) => setTimeout(k, 700)); await r.fulfill({ response: x }); }));
     await q.waitForSelector('text=Hoàn tác', { state: 'detached' }); await q.locator('.phim button[aria-label^="Xóa phim"]').evaluate((n) => { n.click(); n.click(); });
     await q.waitForSelector('text=Hoàn tác'); await q.waitForTimeout(1300); assert.equal(lanBo, 2); assert.match(await q.textContent('body'), /Đã bỏ “Hổ dạo” vào Thùng rác/); assert.doesNotMatch(await q.textContent('body'), /2 lần liền/);
   } finally { await b.close(); await srv.hang.tat(); srv.close(); srv.closeAllConnections(); rmSync(GOC, { recursive: true, force: true, maxRetries: 20, retryDelay: 250 }); }
