@@ -190,7 +190,7 @@ const VIEC = {
       const b = readFileSync(tho), dem = { hong: 0, lo: 0, tim: 0 }; for (let i = 0; i < b.length; i += 3) { const [R, G, B] = [b[i], b[i + 1], b[i + 2]]; if (R > 140 && B > 120 && G < R - 70) dem.hong++; if (G > 130 && B > 130 && R < G - 90) dem.lo++; if (B > 130 && R > 50 && R < B * .75 && G < R * .7) dem.tim++; }
       console.log(ten, JSON.stringify(dem)); if (Object.values(dem).some((n) => n < 100)) hong(`${ten}: không thấy đủ màu của biển và thùng: ${JSON.stringify(dem)}`);
     };
-    await soi(v, 'phim'); const goi = k.xuat({ ma: [dv, ha] }).tep.split('/').pop().slice(0, 24), ntv = readFileSync(k.goi(goi).tep);
+    await soi(v, 'phim'); const goi = (await k.xuat({ ma: [dv, ha] })).tep.split('/').pop().slice(0, 24), ntv = readFileSync(k.goi(goi).tep);
     await k.xoa({ ma: [dv, ha, 'ho'] }); if (!AN.has('ho') || !existsSync(path.join(PHIM3D, 'anh', 'ho.png')) || !/đã ẩn.*'ho'/.test(loiNhac({ ...v, nhan_vat: [] }))) hong('ẩn nhân vật có sẵn không đúng');
     await k.khoiPhuc({ ma: ['ho', dv] }); if (AN.has('ho') || mon(dv)?.chinh.co !== 1.5) hong('khôi phục không đúng'); await k.xoa({ ma: [dv] }); await k.xoaHan({ ma: [dv, ha] }); if (existsSync(k.d(dv)) || k.tomTat().rac.length) hong('xóa hẳn mà còn tệp');
     v.trang_thai = 'xong'; h.luu(v); const v2 = h.sua(v.id, { yeu_cau: 'thử lại' }); v2.dai = 1; writeFileSync(h.d(v2.id, 'canh.py'), `${readFileSync(h.d(v2.id, 'canh.py'), 'utf8')}# dựng lại từ đầu\n`); await soi(v2, 'phim_sau_khi_xoa');

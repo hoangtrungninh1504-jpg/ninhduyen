@@ -170,7 +170,7 @@ t = np.arange(16000*6)/16000; x = (.2*np.sin(2*np.pi*200*t)*((t % 2) < 1)).astyp
 for d in ([.9, .9, .9], [.004, .9, .02], [.2, .41, .1], None):
     c._nghe_ra_nguoi = lambda goc, d=d: d and (lambda x, q=iter(d): (next(q), 0.)); c.nghe(sys.argv[1], sys.argv[1]+'/k.wav', sys.argv[1]+'/k.json'); print('@', len(json.load(open(sys.argv[1]+'/k.json'))['cau']))
 print(json.dumps([c._la_loi([(.9, 0, 3), (.15, .3, 7.5), (.04, 0, .6), (.1, .6, 4)]), c._thua_chu('Oh, oh, oh, oh,', 8.7), c._thua_chu('She passed.', 4.1), c._thua_chu('Đi thôi nào các bạn ơi!', 2.2), c._thua_chu('谢谢', 2.1)]))`;
-  const r = spawnSync(PY, ['-c', ma, GOC], { encoding: 'utf8', env: { ...process.env, PYTHONUTF8: '1' } }), d = (r.stdout ?? '').split('\n');
+  const r = spawnSync(PY, ['-c', ma, GOC], { encoding: 'utf8', env: { ...process.env, PYTHONUTF8: '1' } }), d = (r.stdout ?? '').split(/\r?\n/);
   assert.deepEqual(JSON.parse(d[0] || 'null'), ['', '', 'Ha ha ha ha ha!', 'vui quá', 'Nooooo!', 'Đi nào thôi'], r.stderr); assert.deepEqual(d.filter((s) => s.startsWith('@ ')), ['@ 3', '@ 1', '@ 0', '@ 3'], r.stderr); assert.deepEqual(JSON.parse(d.filter(Boolean).at(-1)), [[true, false, true, true], true, true, false, true]);
 });
 

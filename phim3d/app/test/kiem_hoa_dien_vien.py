@@ -13,3 +13,4 @@ def tao(): return [Doan('phong', 3, a), Doan('phong', 3, b, vao='hoa')]
 with tempfile.TemporaryDirectory() as d:
     t = os.path.join(d, 'canh.py'); open(t, 'w', encoding='utf-8').write(CANH); pc = chay_canh.nap(t, 6); p = pc.mo(0)
     n = len(p.nv[0]._noi_cho()[0]); print('KQ', p._dau_duoi, n, round((p.giay+p._dau_duoi/24)*24)+3)
+    os.chdir(G)      # Windows không xóa được thư mục đang đứng trong đó
