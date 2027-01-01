@@ -57,6 +57,16 @@ export function ghepHinh(sl, h) {
     return { so: i + 1, tu: so3(tu / 24), den: so3(den / 24), vao: !i ? 'dau' : Object.hasOwn(VAO, c.chuyen) ? c.chuyen : 'hoa', chuyen: gan.chuyen, may: coSo ? { ngang: +(-m.dx / g).toFixed(4), doc: +(m.dy / g).toFixed(4), phong: +(Math.log(m.zoom) / g).toFixed(4), rung: m.rung ?? 0, tin: m.tin } : gan.may, ten_may: TEN[m.kieu] ?? (m.kieu === 'lia' ? LIA[m.huong] : null) ?? gan.ten_may, mau: gan.mau }; }) };
 }
 
+/** Cú dưới 5 khung là chớp sáng hay máy tìm nhầm chỗ cắt: dựng theo thì phim chớp một hình. Nhập vào cú dài hơn ở bên cạnh, số đo lấy của cú đó. */
+export function gopCuNgan(cu, it = 5) {
+  const ra = cu.map((c) => ({ ...c })), khung = (c) => Math.round((c.den - c.tu) * 24);
+  for (;;) {
+    const i = ra.findIndex((c) => khung(c) < it); if (i < 0 || ra.length < 2) break; const sau = i === 0 || i < ra.length - 1 && khung(ra[i + 1]) > khung(ra[i - 1]);
+    if (sau) { ra[i + 1].tu = ra[i].tu; ra[i + 1].vao = ra[i].vao; } else ra[i - 1].den = ra[i].den; ra.splice(i, 1);
+  }
+  return ra.length === cu.length ? cu : ra.map((c, i) => ({ ...c, so: i + 1 }));
+}
+
 export class Cover {
   constructor({ hang, am, thuMuc = KHO_COVER, claude = timClaude, congCu = new BoCongCu(), coGiong = () => true, nhip = 2000 } = {}) {
     Object.assign(this, { hang, am, goc: thuMuc, timClaude: claude, cc: congCu, coGiong, help: null, viec: null, viecNhe: null, cho: [], dangCho: new Set(), batSom: new Set(), ds: new Map(), dangTat: false });
@@ -180,7 +190,7 @@ export class Cover {
       if (existsSync(d('goc'))) { try { rmSync(d('goc'), { force: true }); } catch { /* trang còn đang chiếu tệp này: lần mổ sau xóa */ } } this.luu(x);
       const coTieng = x.co_tieng === true; x.bo = [];
       buoc('tieng'); if (coTieng && !existsSync(d('giong.wav'))) { await this.choCongCu('tach', v, th); if (this.cc.coPhan('tach')) await this.py('cover_ai.py', [this.cc.goc, 'tach', d('tieng.wav'), d('giong.wav'), d('nhac.wav')], th, phan); else x.bo.push('tieng'); }
-      buoc('cat'); let sl = this.doc(x, 'so_lieu.json'); if (!sl?.cu?.length) { await this.py('cover_do.py', [ff, d('xem.mp4'), coTieng ? (existsSync(d('nhac.wav')) ? d('nhac.wav') : d('tieng.wav')) : '-', d('so_lieu.json')], th, (e) => { if (e.khung && x.dai) v.phan = Math.min(.9, e.khung / 24 / x.dai); }); sl = this.doc(x, 'so_lieu.json'); const h = await this.moHinh(x, th); if (h) { const moi = ghepHinh(sl, h); if (moi) { sl = moi; this.ghi(x, 'so_lieu.json', sl); } } }
+      buoc('cat'); let sl = this.doc(x, 'so_lieu.json'); if (!sl?.cu?.length) { await this.py('cover_do.py', [ff, d('xem.mp4'), coTieng ? (existsSync(d('nhac.wav')) ? d('nhac.wav') : d('tieng.wav')) : '-', d('so_lieu.json')], th, (e) => { if (e.khung && x.dai) v.phan = Math.min(.9, e.khung / 24 / x.dai); }); sl = this.doc(x, 'so_lieu.json'); const h = await this.moHinh(x, th); if (h) { const moi = ghepHinh(sl, h); if (moi) { sl = moi; this.ghi(x, 'so_lieu.json', sl); } } const gon = gopCuNgan(sl.cu); if (gon !== sl.cu) { sl = { ...sl, cu: gon }; this.ghi(x, 'so_lieu.json', sl); } }
       if (sl.dai < 2) throw new SaiYeuCau('Video này ngắn hơn 2 giây, không đủ để cover.'); x.dai = sl.dai; if (!existsSync(d('anh', 'xong'))) await this.chup(x, sl, th);
       buoc('loi'); if (coTieng && (x.nghe_lai || !this.doc(x, 'loi.json'))) { await this.choCongCu('nghe', v, th); await this.choCongCu('nghe_ro', v, th); if (this.cc.coPhan('nghe')) { await this.nghe(x, th, phan); const l = this.doc(x, 'loi_nghe.json'); l.hat = l.cau.filter((c) => laHat(c.chu)).map((c) => ({ tu: c.tu, den: c.den })); l.bo = [...(l.bo ?? []), ...l.cau.filter((c) => laHat(c.chu)).map((c) => c.chu)]; l.cau = l.cau.filter((c) => !laHat(c.chu)); this.ghi(x, 'loi_nghe.json', l); x.tieng = l.tieng; this.ghi(x, 'loi.json', l); x.nghe_lai = undefined; } else x.bo.push('loi'); }
       if (sl.cu.some((c) => c.den - c.tu > 28.01)) { // cú quá dài: bẻ ngay từ đây, để Claude xem hình và viết riêng từng khúc

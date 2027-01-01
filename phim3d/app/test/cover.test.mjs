@@ -10,7 +10,7 @@ import { fileURLToPath } from 'node:url';
 
 const T = path.dirname(fileURLToPath(import.meta.url)), GOC = mkdtempSync(path.join(tmpdir(), 'ntv cover '));
 Object.assign(process.env, { NTV_COVER: path.join(GOC, 'cover'), NTV_COVER_CONG_CU: path.join(GOC, 'cc'), NTV_DU_AN: path.join(GOC, 'du_an'), NTV_TU_TAO: path.join(GOC, 'tu_tao'), NTV_KHO_AM: path.join(GOC, 'kho_am'), NTV_KHO_TN: path.join(GOC, 'kho_tn'), NTV_MOI_TRUONG: path.join(GOC, 'mt'), NTV_CLAUDE: path.join(T, 'claude_cover_gia.mjs'), NTV_GOI: path.join(GOC, 'goi.jsonl') });
-const D = await import('../cover_dang.mjs'), K = await import('../kho.mjs'), V = await import('../cover_viet.mjs'), { chamDiem, choTrang, docCham, loiSua } = await import('../cover_diem.mjs'), { BoCongCu, TEP, PHAN } = await import('../cover_tai.mjs'), { Cover, chiaGiong, ghepHinh, thamSoSach } = await import('../cover.mjs'), { thamSoXemAnh } = await import('../claude.mjs'), { taoServer, moCong } = await import('../server.mjs');
+const D = await import('../cover_dang.mjs'), K = await import('../kho.mjs'), V = await import('../cover_viet.mjs'), { chamDiem, choTrang, docCham, loiSua } = await import('../cover_diem.mjs'), { BoCongCu, TEP, PHAN } = await import('../cover_tai.mjs'), { Cover, chiaGiong, ghepHinh, gopCuNgan, thamSoSach } = await import('../cover.mjs'), { thamSoXemAnh } = await import('../claude.mjs'), { taoServer, moCong } = await import('../server.mjs');
 const PY = (await import('../moi_truong.mjs')).pythonMoiTruong(), coNumpy = !!PY && spawnSync(PY, ['-c', 'import numpy, scipy, PIL']).status === 0, coFf = spawnSync('ffmpeg', ['-version']).status === 0, can = { skip: coNumpy && coFf ? false : 'cần NTV_PYTHON có numpy, scipy, pillow và ffmpeg' };
 const mau = path.join(GOC, 'mau'); let srv, u;
 before(async () => { if (coNumpy && coFf) { const r = spawnSync(PY, [path.join(T, 'ci', 'tao_mau_cover.py'), 'ffmpeg', mau]); assert.equal(r.status, 0, String(r.stderr)); } srv = taoServer({ xemMoiTruong: async () => ({ muc: [], san: true }), xemGiong: async () => ({ co: true, ly_do: '' }) }); srv.hang.keTiep = () => {}; u = `http://127.0.0.1:${(await moCong(srv, 24000 + (process.pid % 20000))).cong}`; });
@@ -446,6 +446,11 @@ test('tiếng hát la la, đồ rê không thành lời thoại; câu nói lặp
 
 test('video nhiều phần giữ bảng tên gọi: bỏ trùng, hai phần gán khác nhau thì theo vai nhiều hơn', () => {
   assert.deepEqual(V.gopTenGoi([{ vai: 'n1', goi: 'Raja' }, { vai: 'n2', goi: 'raja' }, { vai: 'n2', goi: 'Mia' }, { vai: 'n1', goi: 'Raja' }]), [{ vai: 'n1', goi: 'Raja' }, { vai: 'n2', goi: 'Mia' }]); assert.deepEqual(V.gopTenGoi([]), []);
+});
+
+test('cú hai, ba khung do máy tìm nhầm chỗ cắt thì nhập vào cú bên cạnh, tổng giờ không đổi', () => {
+  const c = (...m) => m.slice(1).map((den, i) => ({ so: i + 1, tu: m[i], den, vao: i ? 'hoa' : 'dau', may: i })), g = (x) => gopCuNgan(x).map((k) => [k.so, k.tu, k.den, k.vao, k.may]);
+  assert.deepEqual(g(c(0, .083, 2.5, 4)), [[1, 0, 2.5, 'dau', 1], [2, 2.5, 4, 'hoa', 2]]); assert.deepEqual(g(c(0, 2, 2.1, 5)), [[1, 0, 2, 'dau', 0], [2, 2, 5, 'hoa', 2]]); assert.deepEqual(g(c(0, 2, 2.1)), [[1, 0, 2.1, 'dau', 0]]); const nhanh = c(0, .25, .5, .75); assert.equal(gopCuNgan(nhanh), nhanh, 'cắt nhanh thật thì giữ'); assert.equal(g(c(0, .1, .2, .3)).length, 1);
 });
 
 test('hàng đợi: viết kịch bản không chặn việc khác; bấm Hủy lần app tự sửa thì app thôi hẳn', async () => {
