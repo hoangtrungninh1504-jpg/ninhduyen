@@ -95,6 +95,12 @@ Mặc định cover cả video, người dùng thu lại một đoạn được.
 
 **Đo thật** (máy 4 nhân, không card đồ họa): video 30 phút, 1.080 cú: đổi video 3 phút, tìm chỗ cắt 2 đến 8 phút, nghe lời khoảng 15 phút; bộ nhớ cao nhất khoảng 3 GB (lúc nghe lời). Lượt này dùng Claude giả để thử luồng viết 65 phần, chưa vẽ thành phim 30 phút.
 
+**Tiếng máy chưa đọc được** (Thái, Mã Lai, Philippines, Khmer, Lào...): vẫn nghe, chép, viết lời và in phụ đề đúng tiếng. Trang nói rõ máy chưa có giọng; video của mình thì mặc định dùng giọng gốc, video người khác thì nhân vật chỉ mấp máy miệng. Chữ lớn trên hình của các tiếng phải ghép nét thì bỏ. Bộ nghe chép tiếng Khmer, Lào, Miến còn kém, cần xem lại lời.
+
+**Tên người trong mẫu**: Claude ghi tên riêng nghe thấy trong lời là của vai nào (`ten_goi`), app đổi thành tên nhân vật đóng vai đó. Dùng giọng gốc thì giữ nguyên cho khớp tiếng.
+
+**Tự sửa hoạt ảnh**: phim vẽ xong mà bảng điểm thấy lỗi hoạt ảnh rõ (mức từ 0,45) thì app nhờ Claude sửa rồi vẽ lại đúng một lần, phim dài chỉ làm lại chương có lỗi, xong báo trên trang So hai phim. Sửa hỏng thì vẫn giữ bản đã vẽ.
+
 **Lấy từ bản cũ**: `ban_cu.mjs` chép cả `cover/` (video mẫu đã mổ, kịch bản, công thức), bỏ thư mục nháp; phim phải đổi mã khi lấy về thì video mẫu trỏ theo mã mới. Bộ công cụ trong `.moi_truong/cover` không chép, tải lại.
 
 **Chữ lớn trên hình** viết bằng tiếng của phim. Chữ Nhật, Trung, Hàn, Nga, Hy Lạp mượn phông đậm có sẵn trên máy; chữ Thái, Ả Rập, Hindi chưa vẽ được trên hình (phụ đề không dính hạn chế này).
@@ -103,6 +109,8 @@ Mặc định cover cả video, người dùng thu lại một đoạn được.
 Vai trong mẫu là người thì Claude gợi ý diễn viên có tay chân. Khi giữ cách edit, app bắt dáng người trong mẫu sau lúc viết kịch bản, đoán người nào là vai nào theo cú có mặt (`doanVai`), cắt động tác theo từng cú thành tệp `dt_*.dongtac.json` đặt cạnh `canh.py`, rồi dặn Claude gọi đúng tệp. Đoán sai thì người dùng chọn lại ở mục Động tác. Chỉ loại có hai tay hai chân mới theo được.
 
 118 diễn viên đều gán được cho vai. 87 người có dáng người (hai tay, hai chân) thì nhận được động tác bắt từ mẫu; con bốn chân, cá, rắn, côn trùng thì Claude tự cho diễn.
+
+**Ai là ai qua chỗ cắt.** Máy nối người giữa các cú bằng màu áo nên có thể nhầm khi hai người mặc giống nhau. Vì vậy Claude kể vai của mỗi cú từ trái sang phải, máy ghi chỗ đứng (`cu[].ngang_hinh`), app ghép từng cú riêng (`vaiTungCu`). Hai người đứng sát nhau, hay số người khác số vai, thì theo vai chung của tệp. Người dùng sửa được từng cảnh ở mục Động tác.
 
 ## 5. Bảng điểm đo gì
 Chấm hai lần: trên bảng phân cảnh (trước khi vẽ, lệch thì tự nhờ Claude sửa, tối đa hai lần, và chỉ khi người dùng chưa tự nhờ sửa) và trên phim đã vẽ.

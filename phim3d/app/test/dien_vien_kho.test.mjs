@@ -33,7 +33,7 @@ test('chọn diễn viên: tới 8 người, đi xe vẫn tối đa 4, lời nh�
 
 test('diễn viên tự tạo: công thức đúng bảng, cảnh xem thử và lời nhắc dùng dien_vien, có trong Cover', () => {
   const ct = docCongThuc({ nhom: 'nhan_vat', loai: 'nguoi', ten: 'Bạn Tí', gia_tri: { tuoi: 999, mau_ao: 'đỏ', la: 1 } }); assert.equal(ct.gia_tri.tuoi, 85); assert.match(ct.gia_tri.mau_ao, /^#/); assert.ok(!('la' in ct.gia_tri));
-  assert.match(canhThu(ct), /p\.dien_vien\('nv_xem000'/); assert.match(canhThu(docCongThuc({ nhom: 'nhan_vat', loai: 'thu', ten: 'x' })), /p\.them\('nv_xem000'/);
+  assert.match(canhThu(ct), /p\.dien_vien\('nv_xem000'/); assert.match(canhThu(ct), /c\[1\]\*2\.8/, 'máy đứng đủ gần để nhân vật đầy khung mà không cụt râu, chân'); assert.match(canhThu(docCongThuc({ nhom: 'nhan_vat', loai: 'thu', ten: 'x' })), /p\.them\('nv_xem000'/);
   RIENG.set('nv_aaaaaa', { ...ct, ma: 'nv_aaaaaa' });
   try {
     const v = yc(['nv_aaaaaa']); assert.equal(v.rieng.nv_aaaaaa.loai, 'nguoi'); assert.match(loiNhac({ id: 'abc123', ...v }), /mã 'nv_aaaaaa', diễn viên có tay chân/);

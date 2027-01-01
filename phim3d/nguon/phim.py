@@ -15,7 +15,7 @@ import sys, os
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from chung import *
 import inspect, json, random, unicodedata, subprocess, shutil, zlib, hashlib, re, chung, kho_dem, do_vat as dv      # kho đồ vật, hình ảnh của người dùng
-import chuyen_canh, hieu_ung, may_quay as mq      # hàm may_quay của chung vẫn giữ tên cũ
+import chuyen_canh, hieu_ung, thoi_tiet, may_quay as mq      # hàm may_quay của chung vẫn giữ tên cũ
 
 THU_TEN = ('ho', 'soi', 'te', 'sau')
 CAM_XUC = {   # may, cuoi, nham_mat
@@ -39,6 +39,20 @@ def render(tep, *a, **k):
 
 def canh_bao(loi): print('CẢNH BÁO:', loi, file=sys.stderr, flush=True)
 def muot01(k): k = min(1., max(0., k)); return k*k*(3-2*k)
+
+
+_DAU = ',.!?…:;、。！？'
+def _tieng_cua(loi):
+    """Lời -> từng tiếng để khớp miệng. Chữ Latinh thì mỗi từ một tiếng như cũ. Nhật, Trung, Hàn mỗi chữ một tiếng; Thái, Lào, Khmer, Nga, Ả Rập, Hindi... chừng ba chữ cái một tiếng, vì nhiều thứ viết liền không dấu cách. Sửa thì sửa cả giayNoi trong app/kho.mjs."""
+    la = lambda c: unicodedata.category(c)[0] == 'L' and ord(c) >= 0x370 and not 0x1E00 <= ord(c) < 0x1F00; ra = []
+    for tu in loi.split():
+        if not any(map(la, tu)): ra.append(tu); continue
+        for m in re.findall(f'[^{_DAU}]+[{_DAU}]*|[{_DAU}]+', tu):
+            chu = [c for c in m if la(c)]
+            if not chu: ra.append(m); continue
+            ra += [('ma', 'mo', 'me')[i % 3] for i in range(len(chu) if 0x3040 <= ord(chu[0]) < 0xE000 else -(-len(chu)//3))]
+            if m[-1] in _DAU: ra[-1] += '.'
+    return ra
 
 
 def _so(x, ten):
@@ -206,7 +220,7 @@ class NhanVat(hieu_ung.CuaNhanVat):
     def noi(s, t, loi, toc=4.6, luc=1., _xe=False):
         """Khớp miệng theo từng tiếng của lời thoại tiếng Việt; giọng đọc bật thì nói ra tiếng. Trả về thời điểm nói xong."""
         o = s._mat(_xe); t = t0 = _so(t, 'thời điểm'); H, T = [(t, 0.)], [(t, 0.)]
-        for tu in str(loi).split():
+        for tu in _tieng_cua(str(loi)):
             goc = ''.join(c for c in unicodedata.normalize('NFD', tu.lower()) if not unicodedata.combining(c))
             if any(c.isalnum() for c in goc):
                 na = [c for c in goc if c in NGUYEN_AM] or ['i']; d = 1/toc
@@ -615,7 +629,7 @@ class _AmThanh:
         return s.tieng
 
 
-class Phim(_AmThanh, mq.MayQuay, hieu_ung.CuaPhim):
+class Phim(_AmThanh, mq.MayQuay, hieu_ung.CuaPhim, thoi_tiet.CuaPhim):
     def __init__(s, boi_canh, giay=4):
         s.giay = _so(giay, 'giay')
         if not .1 <= s.giay <= 300: raise ValueError('giay phải từ 0.1 đến 300')
@@ -822,6 +836,9 @@ class Phim(_AmThanh, mq.MayQuay, hieu_ung.CuaPhim):
     def hoan_tat(s):
         """Ghi mọi chuyển động thành keyframe. Gọi sau khi đã đặt xong diễn xuất."""
         if s._xong: return
+        if s._tt_troi:
+            thoi_tiet.troi_u_am(s)
+            if not __import__("thu").BO_LONG: thoi_tiet.dung_blender(s)      # máy vẽ nhanh tự vẽ hạt
         s._xong = True; s.khop_loi(); s._truoc_khi_chay()      # chốt tốc độ, dốc nhảy trước, để máy quay theo đúng xe
         if not s.may: s.dao_dien() if s.nv else s.may_dung(s.ven_duong(10, 2, 2), s.ven_duong(40, 0, 1))
         if s.ct or s._tk: s._chuan_ke()

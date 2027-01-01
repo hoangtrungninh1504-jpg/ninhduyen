@@ -23,7 +23,7 @@ import chung
 
 PHONG = os.path.join(chung.GOC, 'app', 'web', 'phong', 'be-vietnam-pro-{}-800-normal.woff2')
 MUC = {'tat': 0., 'nhe': .5, 'vua': 1., 'ruc_ro': 1.6}
-KHOI, HINH, SANG, VET, BIEU, LUA, VONG, BAY = range(8)      # cách vẽ một hạt
+KHOI, HINH, SANG, VET, BIEU, LUA, VONG, BAY, MUA, VANH = range(10)      # cách vẽ một hạt; MUA: vệt nước rơi quanh máy, VANH: vòng nước nảy trên mặt đường
 O_SDF, O_KHOI = 160, 128
 HINH_TEN = ('tim', 'sao', 'than', 'hoi', 'mo_hoi', 'den', 'not_nhac', 'gian', 'ngu', 'la', 'canh_hoa', 'tuyet', 'giay', 'bong', 'giot', 'lap_lanh')
 # biểu tượng trên đầu: (hình, màu trên, màu dưới, giây)
@@ -646,7 +646,9 @@ class Dung:
         if d.k > 0:
             for i, n in enumerate(p.nv): d.xe(n, i)
             d.nen_san()
-        d.goi(); H = []; nhom = np.zeros((d.N, 6), 'f4'); dau = 0
+        d.goi()
+        if p._tt_troi: d.troi(p._tt_troi)
+        H = []; nhom = np.zeros((d.N, 6), 'f4'); dau = 0
         for g, k in enumerate((VET, KHOI, BAY)):
             A = np.concatenate(d.hat[k]) if d.hat[k] else np.zeros((0, 28)); A = A[np.lexsort((A[:, 3], (k == BAY) & (A[:, 21] == BIEU)))]      # biểu tượng vẽ sau cùng, lá không đè lên
             if len(A) and k != BAY:
@@ -734,6 +736,7 @@ class Dung:
     def nen_san(d):
         """Vài chiếc lá, đốm nắng trôi trong không khí cho cảnh khỏi trống."""
         g = d.p.mon_bc; cay = g.get('kieu_cay'); ten, m = ('tuyet', 70) if g.get('tuyet', 0) > 0 else ('dom_sang', 34) if g.get('gio') == 'dem' else ('cat', 30) if cay == 'xuong_rong' else ('cat', 18) if cay in ('pha_le', 'keo', 'kho') else ('la', 34) if d.p.loai_bc == 'rung' else ('canh_hoa', 22)
+        if d.p._tt_troi and d.p._tt_troi['kieu'] != 'u_am': return      # đang mưa, tuyết thì không có lá, cánh hoa bay
         if not any(v['ten'] in QUANH_MAY and v['tai'] is None for v in d.p._viec_hu): d.bay(ten, round(m*d.k), -1, None, 1, 'san')      # có từ trước giây 0 để khung đầu đã đủ
 
     # ── món ghép sẵn
@@ -777,6 +780,17 @@ class Dung:
         """Hạt trôi trong một hộp luôn bao quanh máy quay: ra khỏi mép này thì vào lại mép kia."""
         hinh, mau, co, roi, troi, quay, kieu = d.BAY_KIEU[ten]; rg = _hat('bay', ten, khoa); p = d.p; kh = rg.random((m, 6)); c = co*to*(.45+1.3*kh[:, 5]**2 if ten == 'dom_sang' else .75+.6*kh[:, 5]); u = p.gio(t); het = p.gio(p.giay+1) if dai is None else p.gio(t+dai); mau = np.array(mau)[rg.integers(0, len(mau), m)]
         d.them(m, kh[:, :3], u, np.c_[(kh[:, 3]-.3)*2*troi, (kh[:, 4]-.5)*2*troi, np.full(m, roi)*(.7+.6*kh[:, 5])], max(.3, het-u), 0, 0, c, c, mau, .95 if ten != 'cat' else .4, mau*.8, None, quay*(kh[:, 3]-.5)*2, BAY, d.ohinh(hinh), vien=-1. if ten in ('dom_sang', 'cat') else 0., rg=rg, nhom=BAY)      # vien=-1: đốm sáng mềm, nhấp nháy
+
+    def troi(d, w):
+        """Mưa: vệt nước quanh máy, vòng nước trên đường. Tuyết: bông tuyết bay quanh máy."""
+        p = d.p; t0 = -6. if w['t'] <= 0 else p.gio(w['t']); het = p.gio(p.giay+1) if w['den'] is None else p.gio(w['den'])+.6; rg = _hat('troi', w['kieu'])
+        if w['kieu'] == 'tuyet': d.bay('tuyet', round(620*w['manh']), w['t'] if w['t'] > 0 else -6, None if w['den'] is None else w['den']-(w['t'] if w['t'] > 0 else -6), .8, 'troi'); return
+        if w['kieu'] != 'mua': return
+        m = round(2200*w['manh']); kh = rg.random((m, 6)); mau = np.array((.84, .91, 1.))*(.55+.45*np.minimum(1, d.anh_sang))
+        d.them(m, kh[:, :3], t0, np.c_[.7+.5*kh[:, 3], .25+.3*kh[:, 4], -(9.5+3.5*kh[:, 5])], het-t0, 0, 0, .006+.004*kh[:, 3], .34+.26*kh[:, 4], mau, .50+.22*kh[:, 5], kieu=MUA, goc=0., rg=rg, nhom=BAY)
+        import thoi_tiet; a, b = thoi_tiet._vung(p); m = min(1600, round((b-a)*13*w['manh'])); q = rg.uniform(a, b, m); x = rg.uniform(-5.2, 5.2, m); C = np.empty((m, 3))
+        for i in range(m): P, h = p.duong(float(q[i])); C[i] = P.x+math.cos(h)*x[i], P.y+math.sin(h)*x[i], P.z+.02-(.0025*x[i]**2 if p.loai_bc == 'rung' else 0)
+        d.them(m, C, t0, 0, het-t0, 0, 0, .02, .09+.07*rg.random(m), mau, .55, kieu=VANH, goc=0., rg=rg, nhom=BAY)
 
     def goi(d):
         """Hiệu ứng cảnh gọi thẳng, và biểu tượng trên đầu."""
@@ -995,7 +1009,7 @@ def ve_cum_khoi():
 # ───────────────────────── ghi cho máy vẽ nhanh ─────────────────────────
 def xuat(p, g):
     """g: bộ ghi của canh.bin (xuat_nhanh.Tep). Trả về khoá hieu_ung của canh.json, None khi tắt hẳn."""
-    if p._k <= 0 and not (p._viec_hu or p._chu or p._mau or p._mo): return None
+    if p._k <= 0 and not (p._viec_hu or p._chu or p._mau or p._mo or p._tt_troi): return None
     h = p.lam_hu(); by = lambda a: g.ghi(np.ascontiguousarray(a).reshape(-1), 'u1'); ghi_mt = lambda M: g.ghi(np.swapaxes(M, -1, -2))
     return dict(muc=h['muc'], hat=dict(off=g.ghi(h['hat']), n=len(h['hat'])), nhom=g.ghi(h['nhom']), man=g.ghi(h['man']), so_man=SO_MAN, neo=g.ghi(h['neo']), xe=[dict(ma_tran=ghi_mt(x['M']), quay=g.ghi(x['quay']), hop=x['hop'], banh=x['banh']) for x in h['xe']],
         chu=dict(off=g.ghi(h['chu']), n=len(h['chu']), dau=g.ghi(h['chu_dau'])), kieu=h['kieu'], sdf=dict(off=by(h['sdf']), co=O_SDF, n=len(h['sdf']), tam=SDF_TAM, em=EM), khoi=dict(off=by(h['khoi']), co=O_KHOI, n=len(h['khoi'])))
