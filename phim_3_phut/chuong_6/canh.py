@@ -42,7 +42,7 @@ def bong_no(p, t, q, ngang, cao, i=0, to=3):
 
 def ruot(p):
     bo = p.them('nv_boti01', s=42, lan=-1.7, toc_do=16)
-    p.do_vat('dv_musn01', .42, .2, cao=.92, co=.36, xoay=0, theo=bo)
+    p.do_vat('dv_musn01', .44, -.3, cao=.93, co=.34, xoay=0, theo=bo)
     gio = p.them('gio', s=54, lan=-1.7, toc_do=16)
     banh = p.dien_vien(BANH, s=54, ngang=-4); banh.len_xe(0, gio, 'sau')
     p.mau_sac(0, 'ruc_ro'); bo.dat(0, sang=1); gio.dat(0, sang=1); gio.cam_xuc(0, 'cuoi'); bo.cam_xuc(0, 'cuoi'); banh.cam_xuc(0, 'vui')
@@ -54,7 +54,7 @@ def ruot(p):
     banh.cam_xuc(10.3, 'cuoi'); banh.lam(10.4, 'reo mừng', den=11.6); p.am('cuoi', 10.6, to=.6)
     gio.doi_lan(10.4, 1.7, trong=1); bo.toc(10.5, 16); bo.toc(11.5, 22); bo.toc(12.5, 16); bo.cam_xuc(10.5, 'cuoi')
     bo.dat(12.6, trong=.2, nhin_x=.9); gio.dat(12.8, trong=.2, nhin_x=-.9); banh.lam(12.6, 'vẫy', den=14.4); banh.dat(12.6, trong=.2, nhin_x=-.8)
-    bo.dat(14.4, trong=.2, nhin_x=0); gio.dat(14.4, trong=.2, nhin_x=0); bo.tang_toc(13.9, dai=1.5, them=8)
+    bo.dat(14.4, trong=.2, nhin_x=0); gio.dat(13.8, trong=.2, nhin_x=0); gio.tang_toc(13.7, dai=1.8, them=13); gio.toc(13.6, 16); gio.toc(14.6, 20); gio.cam_xuc(13.7, 'cuoi'); bo.tang_toc(14.2, dai=1.4, them=6)      # Gió vọt lên trước: Bánh phải tới tiệc trước
     p.may_dung(p.ven_duong(74, .5, .5), p.ven_duong(58, -1.5, 1.4), 22, tu=0, den=2)
     p.may_theo(gio, lech=(1.6, -3.2, 1.9), nhin=(0, .5, 1.5), tieu_cu=28, tu=2, den=4)
     p.may_theo(bo, lech=(1.3, -3.4, 1), lech2=(1, -2.7, 1.1), nhin=(0, 0, .85), tieu_cu=34, tu=4, den=6)
@@ -65,13 +65,13 @@ def ruot(p):
     p.may_theo(bo, lech=(4, -4, 8), nhin=(1, -.8, .5), tieu_cu=25, tu=11.5, den=12.5)
     p.may_theo(bo, lech=(2.6, -5.4, 1.4), lech2=(2.1, -4.6, 1.3), nhin=(2, 0, 1), tieu_cu=25, tu=12.5, den=14)
     p.may_theo(bo, lech=(1.5, -4.4, .6), lech2=(1.2, -3.2, .7), nhin=(.2, 0, .9), tieu_cu=24, tu=14, den=15)
-    p.may_theo(bo, lech=(.7, 4.2, .6), lech2=(.7, 5.4, .6), nhin=(0, -6, 3.2), tieu_cu=20, tu=15, den=16)
+    p.may_theo(bo, lech=(.7, 4.2, .6), lech2=(.7, 5.4, .6), nhin=(.6, -6, 2.5), tieu_cu=21, tu=15, den=16)
     for t, x, z, m in ((14.9, -5, 11, 0), (15.1, 3, 12, 1), (15.4, -1, 13, 2)): bong_no(p, t, 336, x, z, m)
 
 
 def bay(p):
     bo = p.them('nv_boti01', s=S0, lan=-1.7, toc_do=14)
-    p.do_vat('dv_musn01', .42, .2, cao=.92, co=.36, xoay=0, theo=bo)
+    p.do_vat('dv_musn01', .44, -.3, cao=.93, co=.34, xoay=0, theo=bo)
     p.mau_sac(0, 'ruc_ro'); bo.dat(0, sang=1); bo.cam_xuc(0, 'thuong'); bo.dat(.2, trong=.5, nhin_z=.9); bo.chop(.9); p.am('hit_ha', .9, to=.5, nv=bo)
     bo.dat(1, trong=.4, nhun=-.1); bo.dat(1.7, trong=.15, nhun=.1); bo.dat(1.9, trong=.2, nhun=0, nhin_z=.3)
     p.cham_lai(2.25, 4.4, .25)

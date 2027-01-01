@@ -14,7 +14,7 @@
 ## Vai và đạo cụ: dán `cong_cu/vai.py` lên đầu canh.py, rồi
 ```python
 bo = p.them('nv_boti01', s=..., lan=-1.7, toc_do=...)                     # Bọ Tí, cỡ dom_dom: dài 2,4 m, cao 1,2 m, mắt cao khoảng 0,95 m
-p.do_vat('dv_musn01', .42, .2, cao=.92, co=.36, xoay=0, theo=bo)          # mũ sinh nhật, đội cả phim (cảnh báo "cắm vào thân" thì bỏ qua)
+p.do_vat('dv_musn01', .44, -.3, cao=.93, co=.34, xoay=0, theo=bo)          # mũ sinh nhật, đội cả phim (cảnh báo "cắm vào thân" thì bỏ qua)
 gio = p.them('gio', s=..., lan=-1.7, toc_do=...)                          # xe tím chở Bánh
 banh = p.dien_vien(BANH, s=<s của gio>, ngang=-4); banh.len_xe(0, gio, 'sau')    # ngồi sẵn từ đầu (cảnh báo đâm nhau ở giây 0 thì bỏ qua)
 ech = p.dien_vien(ECH, ...); ech.len_xe(0, bo, 'lai'); rb = p.dien_vien(ROBOT, ...); rb.len_xe(0, bo, 'sau')

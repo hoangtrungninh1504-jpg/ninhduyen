@@ -33,7 +33,7 @@ def tao():
 
 def sap_thoi_nen(p):
     bo = p.them('nv_boti01', s=162.6, lan=-1.7, toc_do=.9)
-    p.do_vat('dv_musn01', .42, .2, cao=.92, co=.36, xoay=0, theo=bo)
+    p.do_vat('dv_musn01', .44, -.3, cao=.93, co=.34, xoay=0, theo=bo)
     gio = p.them('gio', s=174, lan=-1.7, toc_do=0); gio.cam_xuc(0, 'cuoi')
     banh = p.dien_vien(BANH, s=165.7, ngang=-1.9, quay=118)
     p.mau_sac(0, 'ruc_ro')
@@ -63,7 +63,7 @@ def duoi_theo(p):
     g = lambda t: round(t-4.5, 3)          # viết theo giây của chương cho dễ đối chiếu
     p.tao_am('tinh_tang', TINH_TANG); p.mau_sac(0, 'ruc_ro')
     bo = p.them('nv_boti01', s=163.9, lan=-1.7, toc_do=0)
-    p.do_vat('dv_musn01', .42, .2, cao=.92, co=.36, xoay=0, theo=bo)
+    p.do_vat('dv_musn01', .44, -.3, cao=.93, co=.34, xoay=0, theo=bo)
     gio = p.them('gio', s=174, lan=-1.7, toc_do=0)
     banh = p.dien_vien(BANH, s=174, ngang=-4); banh.len_xe(0, gio, 'sau')
 

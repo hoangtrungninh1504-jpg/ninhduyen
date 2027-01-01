@@ -27,7 +27,7 @@ BANH_TAT = {**BANH, 'khoi': NEN}      # sau khi thổi nến
 BONG = {'mau': 'dv_bong_bay', 'ten': 'Bóng Bay', 'ma': 'bong', 'gia_tri': {'mau_chinh': '#ffc81e', 'mau_tay_chan': '#ff8a1f'}}
 QUA, ECH, ROBOT, CUT = 'dv_qua', 'Ếch Thể Thao', 'rb_ti_tach', 'Chim Cánh Cụt'
 
-MU = dict(cao=.92, co=.36, xoay=0)
+MU = dict(cao=.93, co=.34, xoay=0)
 
 
 def tao():
@@ -40,7 +40,7 @@ def bip(p, bo, t):
 
 def gap_ech(p):
     p.mau_sac(0, 'ruc_ro')
-    bo = p.them('nv_boti01', s=168.5, lan=-1.7, toc_do=14); p.do_vat('dv_musn01', .42, .2, theo=bo, **MU)
+    bo = p.them('nv_boti01', s=168.5, lan=-1.7, toc_do=14); p.do_vat('dv_musn01', .44, -.3, theo=bo, **MU)
     ech = p.dien_vien(ECH, s=200, ngang=-4, quay=-25); qua = p.dien_vien(QUA, s=201.1, ngang=-5, quay=35)
     bo.cam_xuc(0, 'cuoi'); bo.toc(1, 14); bo.toc(3, 0)
 
@@ -66,7 +66,7 @@ def gap_ech(p):
 def gap_robot(p):
     g = lambda t: round(t-5.5, 3)
     p.mau_sac(0, 'ruc_ro')
-    bo = p.them('nv_boti01', s=268.5, lan=-1.7, toc_do=11); p.do_vat('dv_musn01', .42, .2, theo=bo, **MU)
+    bo = p.them('nv_boti01', s=268.5, lan=-1.7, toc_do=11); p.do_vat('dv_musn01', .44, -.3, theo=bo, **MU)
     ech = p.dien_vien(ECH, s=272, ngang=-4); ech.len_xe(0, bo, 'lai')
     rb = p.dien_vien(ROBOT, s=300, ngang=-4, quay=75); bong = p.dien_vien(BONG, s=301.1, ngang=-4.3, quay=110)
 
@@ -83,7 +83,7 @@ def gap_robot(p):
     # 9 - 10.5: che không nổi
     rb.quay(g(8.5), goc=140, trong=.3); bong.quay(g(8.5), goc=140, trong=.3); bong.di(g(8.4), s=300.7, ngang=-4.7, den=g(8.8), quay_mat=False); bong.di(g(9), s=301.2, ngang=-4, den=g(9.3), quay_mat=False); bong.di(g(9.6), s=300.7, ngang=-4.7, den=g(9.85), quay_mat=False); bong.di(g(9.9), s=300, ngang=-5.2, den=g(10.2), quay_mat=False)
     rb.cam_xuc(g(8.7), {'cuoi': .8, 'so': .35}); rb.bieu_tuong(g(9.1), 'mo_hoi', dai=1.5); bong.cam_xuc(g(9), 'cuoi')
-    rb.lam(g(8.6), [(0, dict(tay='hông'))], den=g(9.5)); rb.lam(g(9.5), [(0, dict(tay_P='dang ngang', tay_T='hông'))], den=g(10.15)); rb.lam(g(10.15), [(0, dict(tay_T='dang ngang', tay_P='hông'))], den=g(10.5))
+    rb.lam(g(8.6), [(0, dict(tay='hông'))], den=g(9.5)); rb.lam(g(9.5), [(0, dict(tay_P='dang ngang, xuống 0.35', tay_T='hông'))], den=g(10.15)); rb.lam(g(10.15), [(0, dict(tay_T='dang ngang, xuống 0.35', tay_P='hông'))], den=g(10.5))
     rb.dat(g(9.2), nhin_x=0); rb.dat(g(9.35), nhin_x=-.9); rb.dat(g(9.8), nhin_x=-.9); rb.dat(g(10), nhin_x=.9)
     p.am('pop', g(9.25), nv=bong); p.am('vut', g(9.6), to=.6); p.am('pop', g(10.15), nv=bong)
     p.may_dung(p.ven_duong(298.1, -1.9, .8), p.ven_duong(300.2, -4.15, 1.02), 31, tu=g(9), den=g(10.5))
@@ -92,7 +92,7 @@ def gap_robot(p):
 def duoi_bat(p):
     g = lambda t: round(t-10.5, 3)
     p.mau_sac(0, 'ruc_ro')
-    bo = p.them('nv_boti01', s=292, lan=-.3, toc_do=14); p.do_vat('dv_musn01', .42, .2, theo=bo, **MU)
+    bo = p.them('nv_boti01', s=292, lan=-.3, toc_do=14); p.do_vat('dv_musn01', .44, -.3, theo=bo, **MU)
     gio = p.them('gio', s=304, lan=-1.7, toc_do=14)
     ech = p.dien_vien(ECH, s=292, ngang=-5); ech.len_xe(0, bo, 'lai')
     rb = p.dien_vien(ROBOT, s=292, ngang=5); rb.len_xe(0, bo, 'sau')

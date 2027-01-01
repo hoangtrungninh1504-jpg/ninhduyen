@@ -39,7 +39,7 @@ def tao():
 
 
 def bo_ti(p, s, lan, toc_do=0):
-    bo = p.them('nv_boti01', s=s, lan=lan, toc_do=toc_do); p.do_vat('dv_musn01', .42, .2, cao=.92, co=.36, xoay=0, theo=bo); return bo
+    bo = p.them('nv_boti01', s=s, lan=lan, toc_do=toc_do); p.do_vat('dv_musn01', .44, -.3, cao=.93, co=.34, xoay=0, theo=bo); return bo
 
 
 def phao_giay(p, t, cho, to=1.8):
@@ -65,7 +65,7 @@ def bat_ngo(p):
     ban = (ech, qua, rb, bong, cut, banh)
 
     # 0 - 1.5: bóng tối, chỉ thấy mắt và đèn
-    for k in range(36): p.hieu_ung(max(0, k/24-.001), 'loe_sang', to=.74, dai=.1, mau=(.004, .006, .03))
+    for k in range(36): p.hieu_ung(max(0, k/24-.001), 'loe_sang', to=.6, dai=.1, mau=(.004, .006, .03))
     p.mau_sac(0, 'cang_thang', .01); bo.dat(0, sang=1); bo.cam_xuc(0, 'so', trong=.01); bo.dat(0, nhin_x=0, cuoi=-.2)
     bo.dat(.3, trong=.15, nhin_x=-.9); bo.dat(.75, trong=.15, nhin_x=.9); bo.dat(1.2, trong=.12, nhin_x=0); bo.chop(1.15)
     p.may_theo(bo, lech=(1.1, -3.2, 1.1), lech2=(.95, -2.8, 1.1), nhin=(0, 0, .85), tieu_cu=33, tu=0, den=1.5)

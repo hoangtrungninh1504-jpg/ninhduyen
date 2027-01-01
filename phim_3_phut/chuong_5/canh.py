@@ -36,7 +36,7 @@ def tao():
 
 def co_ban(p):
     bo = p.them('nv_boti01', s=190, lan=-1.7, toc_do=5)
-    p.do_vat('dv_musn01', .42, .2, cao=.92, co=.36, xoay=0, theo=bo)
+    p.do_vat('dv_musn01', .44, -.3, cao=.93, co=.34, xoay=0, theo=bo)
     ech = p.dien_vien(ECH, s=188, ngang=-4); ech.len_xe(0, bo, 'lai')
     rb = p.dien_vien(ROBOT, s=187, ngang=-4); rb.len_xe(0, bo, 'sau')
     p.mau_sac(0, 'mat'); p.nen('gio', to=.25); bo.dat(0, sang=1)
@@ -65,7 +65,7 @@ def co_ban(p):
 
 def mot_minh(p):
     bo = p.them('nv_boti01', s=222, lan=-1.7, toc_do=2.5)
-    p.do_vat('dv_musn01', .42, .2, cao=.92, co=.36, xoay=0, theo=bo)
+    p.do_vat('dv_musn01', .44, -.3, cao=.93, co=.34, xoay=0, theo=bo)
     gio = p.them('gio', s=251, lan=-1.7, toc_do=0)
     banh = p.dien_vien(BANH, s=247, ngang=-.1, quay=180)
     p.tao_am('tinh_tang', TINH_TANG)
