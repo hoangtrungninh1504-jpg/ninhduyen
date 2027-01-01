@@ -45,17 +45,21 @@ Cập nhật 01/01/2027. Trạng thái: **Xong** (đã ở nhánh chính, đạt
 | Soi lỗi độc lập | claude/ntv-soi-loi | Đang làm | |
 | Phim 3 phút bằng Claude thật | claude/ntv-thu-app-that | Đang làm | Xem hết chỗ nối, tiếng |
 
-## C. Chưa giao, còn nợ
+| Ngăn Động tác trong Kho tài nguyên | claude/ntv-cam-xuc | Đang làm | Xem thử, thêm, xóa, gọi được trong phim |
+| Xuất 2K, 4K phim nhiều chương | claude/ntv-con-vat | Đang làm | |
+| Nâng mức 100 câu thoại cho phim rất dài | claude/ntv-con-vat | Đang làm | |
+| Ô chờ ở màn Đang vẽ hiện đúng bối cảnh của phim | claude/ntv-con-vat | Đang làm | |
+| Ánh sáng bù khi vẽ bằng Blender | claude/ntv-nguoi | Đang làm | |
+| Thêm kiểu người: bộ đội, cảnh sát, bán hàng rong, cô dâu chú rể, em bé bò... | claude/ntv-nguoi | Đang làm | Xem hình từng người |
+| Soi lại 14 điệu nhảy, cầm đồ, ôm sau khi sửa hướng bàn tay phải | claude/ntv-nguoi, claude/ntv-nhay-hat | Đang làm | Người soi khác người làm |
+| Gói nhẹ cho Linux chưa có Python 3.13 | claude/ntv-nhay-hat | Đang làm | |
+| Nhép miệng đúng chỗ có giọng với bài hát của người dùng | claude/ntv-nhay-hat | Đang làm | Có số đo |
+
+## C. Chờ người dùng quyết
 | Việc | Ghi chú |
 |---|---|
-| Ngăn Động tác trong Kho tài nguyên | Làm sau khi cover nối xong tệp động tác |
-| Nâng mức 100 câu thoại nhập tay cho phim rất dài | |
-| Ô chờ ở màn Đang vẽ hiện đúng bối cảnh của phim | Hiện luôn là hình rừng |
-| Ánh sáng bù khi lùi về vẽ bằng Blender | |
-| Nhân vật tạo từ hình trong video mẫu | Hỏi người dùng có cần không |
+| Tạo nhân vật từ hình trong video mẫu | Có cần không? Chỉ làm được nhân vật nguyên bản gợi theo, không làm y hệt |
 | Chia đôi màn hình, khung đen điện ảnh | Gợi ý của người rà soát |
-| Xuất 2K, 4K phim dài và phim nhiều chương | Mới thử phim 4 giây |
-| Gói nhẹ cho máy Linux chưa có Python 3.13 | |
 
 ## D. Chỉ người dùng kiểm được
 Tốc độ trên card thật và mốc 15 giây trong 3 phút; cảnh báo của Windows, phần mềm diệt virus; nghe bằng tai giọng đọc, giọng hát; video mẫu thật anh hay dùng.
