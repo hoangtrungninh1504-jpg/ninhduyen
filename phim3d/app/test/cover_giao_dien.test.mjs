@@ -40,12 +40,6 @@ test('cover', can, async (t) => {
       const d = nhan('mauxong1/loi').at(-1)[1].loi; assert.deepEqual(d[0], { tu: .5, den: 2.4, chu: 'Cà rốt đâu?', nguoi: 'n1' }); assert.equal(d.length, 6); await p.click('.h-hinh button:nth-child(5)'); await p.click('text=Thêm câu ở chỗ đang xem'); await p.keyboard.type('Suỵt!'); await cho(() => nhan('mauxong1/loi').at(-1)[1].loi.length === 7, 'lưu câu mới'); assert.equal(nhan('mauxong1/loi').at(-1)[1].loi[4].chu, 'Suỵt!');
       await p.fill(`${o} [aria-label="Câu 1 hết lúc"]`, '0:00,1'); await p.keyboard.press('Tab'); await p.waitForSelector('#bao.xau'); assert.equal(await p.inputValue(`${o} [aria-label="Câu 1 hết lúc"]`), '0:02,4'); await p.context().close();
     }),
-    t.test('sửa lời, sửa kịch bản rồi bấm sang trang khác hay video khác ngay: lưu đúng video đang sửa, không mất', async () => {
-      const p = await mo('#cover/mauxong1@goc'), sang = (o, chu, den) => p.evaluate(([o, chu, den]) => { const x = document.querySelector(o); x.value = chu; x.dispatchEvent(new Event('input', { bubbles: true })); location.hash = den; }, [o, chu, den]), co = (duoi, chu) => nhan(duoi).some((x) => JSON.stringify(x[1]).includes(chu));
-      await p.waitForSelector('.cv-loi textarea'); await sang('.cv-loi textarea', 'Sửa rồi về danh sách', '#cover'); await cho(() => co('mauxong1/loi', 'Sửa rồi về danh sách'), 'lưu lời khi về danh sách');
-      await p.goto(`${g.goc}/#cover/mauxong1@goc`); await p.waitForSelector('.cv-loi textarea'); await sang('.cv-loi textarea', 'Sửa rồi mở video khác', '#cover/maumo1@goc'); await cho(() => co('mauxong1/loi', 'Sửa rồi mở video khác'), 'lưu lời khi mở video khác'); assert.ok(!co('maumo1/loi', 'Sửa rồi'), 'không ghi đè lời của video khác');
-      await p.goto(`${g.goc}/#cover/mauxong1@kich-ban`); await p.waitForSelector('.cv-kb textarea'); await sang('.cv-kb textarea', 'Chuyện sửa vội', '#cover/maumo1@goc'); await cho(() => co('mauxong1/kich-ban', 'Chuyện sửa vội'), 'lưu kịch bản khi mở video khác'); assert.ok(!co('maumo1/kich-ban', 'Chuyện')); await p.context().close();
-    }),
     t.test('người nói: đổi tên, thêm, gộp; danh sách chọn ở từng câu theo kịp', async () => {
       const p = await mo('#cover/mauxong1@goc'), o = '.cv-nguoi li'; await p.click('.cv-nguoi summary'); const n = await p.locator(o).count(); await p.fill(`${o}:nth-child(2) input`, 'Gấu Mập'); await p.keyboard.press('Tab'); await p.waitForSelector('.cv-loi li:nth-child(1) option:has-text("Gấu Mập")', { state: 'attached' });
       await p.waitForSelector('.cv-nguoi[open]'); if (n < 4) { await p.click('text=Thêm người nói'); await cho(async () => await p.locator(o).count() === n + 1, 'thêm người'); }
@@ -73,6 +67,13 @@ test('cover', can, async (t) => {
     }),
     t.test('màn 390: không trang nào tràn ngang', async () => { await Promise.all(['', '/mauxong1@goc', '/maumo1@chon', '/mauxong1@vai', '/mauxong1@kich-ban', '/mauxong1@so'].map(async (u) => { const p = await mo(`#cover${u}`, 390, 844); await p.waitForSelector('.cv-tren,#cv-nap'); assert.ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), u); await p.context().close(); })); }),
   ]);
+  // chạy riêng sau cùng: bài này cũng sửa lời của đúng video các bài trên đang dùng
+  await t.test('sửa lời, sửa kịch bản rồi bấm sang trang khác hay video khác ngay: lưu đúng video đang sửa, không mất', async () => {
+    const p = await mo('#cover/mauxong1@goc'), sang = (o, chu, den) => p.evaluate(([o, chu, den]) => { const x = document.querySelector(o); x.value = chu; x.dispatchEvent(new Event('input', { bubbles: true })); location.hash = den; }, [o, chu, den]), co = (duoi, chu) => nhan(duoi).some((x) => JSON.stringify(x[1]).includes(chu));
+    await p.waitForSelector('.cv-loi textarea'); await sang('.cv-loi textarea', 'Sửa rồi về danh sách', '#cover'); await cho(() => co('mauxong1/loi', 'Sửa rồi về danh sách'), 'lưu lời khi về danh sách');
+    await p.goto(`${g.goc}/#cover/mauxong1@goc`); await p.waitForSelector('.cv-loi textarea'); await sang('.cv-loi textarea', 'Sửa rồi mở video khác', '#cover/maumo1@goc'); await cho(() => co('mauxong1/loi', 'Sửa rồi mở video khác'), 'lưu lời khi mở video khác'); assert.ok(!co('maumo1/loi', 'Sửa rồi'), 'không ghi đè lời của video khác');
+    await p.goto(`${g.goc}/#cover/mauxong1@kich-ban`); await p.waitForSelector('.cv-kb textarea'); await sang('.cv-kb textarea', 'Chuyện sửa vội', '#cover/maumo1@goc'); await cho(() => co('mauxong1/kich-ban', 'Chuyện sửa vội'), 'lưu kịch bản khi mở video khác'); assert.ok(!co('maumo1/kich-ban', 'Chuyện')); await p.context().close();
+  });
   assert.deepEqual(loi, []);
   await t.test('bộ công cụ chưa tải: tải, tạm dừng, tải tiếp; máy chủ chưa có Cover thì nói rõ', async () => {
     const p = await mo('#cai-dat'); let cc = { trang_thai: 'chua', byte: 2e9, da_tai: 0, toc_do: 0, phan: [{ ten: 'Nghe lời', ta: 'x', byte: 2e9, da_tai: 0, xong: false }] };
