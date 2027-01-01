@@ -11,7 +11,7 @@ import { laHetDia, veNhanh } from './ve_nhanh.mjs';
 import { KHOA, cauCho } from './khoa_nang.mjs';
 import { chepAm, chepAmDan } from './am_thanh.mjs';
 import { mauTrongCanh } from './mau_san.mjs';
-import { AM, BOI_CANH, CHAT_LUONG, HIEU_UNG, SaiYeuCau, TI_LE, TN, chonModel, coHinh, docAm, docModel, docSua, docTen, docTn, docYeuCau, gioiHan, laDai, loiNhac, monNhacTen, tenCua, tieuDe } from './kho.mjs';
+import { AM, BOI_CANH, CHAT_LUONG, HIEU_UNG, SaiYeuCau, TI_LE, TN, XE_MOT_CANH, chonModel, coHinh, coTrongKho, docAm, docModel, docSua, docTen, docTn, docYeuCau, gioiHan, laDai, loiNhac, monNhacTen, tenCua, tieuDe } from './kho.mjs';
 import { banMoi, caNhom, docDoan, ghepPhim, nhomCua, suyBan, traBia } from './thu_vien.mjs';
 import { chac, ghiBen, loiDia } from './ben_vung.mjs';
 import { chacDan, chepTep, xoaDan } from './khong_dung.mjs';
@@ -484,11 +484,11 @@ export class HangDoi {
     const canh = this.d(v.id, 'canh.py'), dauCu = loi ? v.loi_canh?.dau ?? this.dauVanTay(canh) : v.dau_goc;
     const chon = chonModel(v, { loi });
     v.model_dung = chon.model; v.model_vi = chon.vi;
-    const goi = async (phien, model = v.model_dung) => {
+    let thieu; const goi = async (phien, model = v.model_dung) => {
       let kq = null, moi = null, ts;
       try { ts = thamSoClaude(v.id, { phien, help: this.help, model }); } catch (e) { this.help = null; throw Object.assign(e, { maLoi: 'chua_cai' }); } // cập nhật Claude xong thì lần sau hỏi lại
       const r = await this.chayCho(lan, c.lenh, [...c.truoc, ...ts], {
-        cwd: PHIM3D, env: envClaude(), vao: loiNhac(v, { loi }), hanGiay: 3600, tamDung: () => dangXemThu(this.d(v.id)), // giờ app vẽ ảnh xem thử không tính vào hạn của Claude
+        cwd: PHIM3D, env: envClaude(), vao: loiNhac(v, { loi, thieu }), hanGiay: 3600, tamDung: () => dangXemThu(this.d(v.id)), // giờ app vẽ ảnh xem thử không tính vào hạn của Claude
         dong: (d, tu) => {
           const e = tu === 'ra' && docSuKien(d);
           if (!e) return;
@@ -511,7 +511,14 @@ export class HangDoi {
     if (moi) v.phien = moi;
     if (r.hetGio) throw new Error('Claude làm quá một giờ chưa xong (không tính lúc app dựng ảnh xem thử) nên app đã dừng. Thử rút gọn yêu cầu rồi bấm Làm lại.');
     if (!kq || kq.loi || r.ma !== 0) { const chu = kq?.chu || r.loi || r.duoi.filter((d) => !d.startsWith('{')).slice(-3).join(' '); throw loiMa(maLoi(chu), giaiThichLoi(chu), chu || 'không rõ lý do'); }
-    const tl = docThay(kq.chu); v.ghi_chu = tl.chu.slice(0, 3000); v.da_thay = tl.thay.length ? tl.thay : undefined;
+    const nhan = (chu) => { const tl = docThay(chu); v.ghi_chu = tl.chu.slice(0, 3000); v.da_thay = tl.thay.length ? tl.thay.map((t) => (!t.bot && coTrongKho(t.goc).co ? { ...t, bot: true } : t)) : undefined; }; // kho có mà Claude ghi là thay, là bỏ: đó là bớt, không phải app chưa có
+    nhan(kq.chu);
+    // Kể đích danh mà kho có thì phải có đủ: nhờ Claude thêm đúng một lần. Nhờ không được thì giữ bản vừa viết và nói rõ.
+    thieu = !loi && !v.yeu_cau && existsSync(canh) ? (v.da_thay ?? []).filter((t) => { const k = coTrongKho(t.goc); return t.bot && k.co && !(k.so > XE_MOT_CANH); }) : [];
+    if (thieu.length) {
+      const truoc = readFileSync(canh), ghi = v.ghi_chu, thay = v.da_thay; v.buoc = `Claude đang thêm cho đủ: ${thieu.map((t) => t.goc).join(', ')}`.slice(0, 160); this.luu(v);
+      const l = await goi(v.phien); if (l.kq && !l.kq.loi && l.r.ma === 0 && existsSync(canh)) nhan(l.kq.chu); else { if (lan.huy || this.tatHan) throw new Error('Đã hủy'); console.error('Claude chưa thêm được cho đủ người:', l.kq?.chu ?? l.r.loi ?? ''); writeFileSync(canh, truoc); v.ghi_chu = ghi; v.da_thay = thay; }
+    }
     if (!existsSync(canh)) throw new Error(`Claude chưa viết được cảnh. Claude trả lời: ${v.ghi_chu.slice(0, 500)}`);
     if (dauCu && (loi || !v.canh_nguyen) && this.dauVanTay(canh) === dauCu) throw new Error(`Claude chưa sửa gì trong cảnh. Claude trả lời: ${v.ghi_chu.slice(0, 500)}`);
     this.ghiMau(v); chac(canh); v.canh_xong = true; v.loi_canh = undefined; v.giay_viet = (loi ? v.giay_viet ?? 0 : 0) + Math.round((Date.now() - t0) / 1000);
