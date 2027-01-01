@@ -305,8 +305,8 @@ export function docTn(d, ke, cu) {
 }
 
 /** cover: phim cover dài, lời lấy từ video mẫu nên không giới hạn số câu; app tự gọi, trang không gọi được. */
-export function docYeuCau(d, { cover = false } = {}) {
-  const dai = docDai(d?.dai), gh = cover ? { ...gioiHan(dai), thoai: Infinity, dien_vien: 24, nhan_vat: 24, boi_canh: 24 } : gioiHan(dai), ke = chu(d.prompt, Infinity), prompt = catChu(ke, gh.ke), ngan = `Phim từ ${CANH_DAI} giây trở xuống`, them_ = 'Rút bớt, hoặc đặt phim dài hơn.', hetMuc = dai > MUC_DAI.at(-2)[0];
+export function docYeuCau(d, { cover = false, keToi = 0 } = {}) {
+  const dai = docDai(d?.dai), gh = cover ? { ...gioiHan(dai), thoai: Infinity, dien_vien: 24, nhan_vat: 24, boi_canh: 24 } : keToi ? { ...gioiHan(dai), ke: keToi } : gioiHan(dai), ke = chu(d.prompt, Infinity), prompt = catChu(ke, gh.ke), ngan = `Phim từ ${CANH_DAI} giây trở xuống`, them_ = 'Rút bớt, hoặc đặt phim dài hơn.', hetMuc = dai > MUC_DAI.at(-2)[0];
   if (!prompt) throw new SaiYeuCau('Hãy viết vài dòng kể cảnh phim bạn muốn.');
   if (ke.length > gh.ke) throw new SaiYeuCau(`${hetMuc ? 'Mỗi phim' : laDai(dai) ? 'Phim dài chừng này' : ngan} chỉ nhận lời kể tới ${gh.ke} chữ cái, đang có ${ke.length}. ${hetMuc ? 'Rút bớt lời kể.' : them_}`);
   if (d.loi_thoai?.length > gh.thoai) throw new SaiYeuCau(`${hetMuc ? 'Mỗi phim' : laDai(dai) ? 'Phim dài chừng này' : ngan} chỉ nhận ${gh.thoai} câu thoại, đang có ${d.loi_thoai.length}. ${hetMuc ? 'Bỏ bớt câu.' : them_}`);

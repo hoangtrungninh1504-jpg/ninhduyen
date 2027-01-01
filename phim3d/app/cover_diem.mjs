@@ -40,10 +40,16 @@ export function chamDiem({ bd, pc, do_ = null, sl = null, canh = '', edit = true
       const k = con.reduce((a, x, j) => { const d = Math.abs(x.tu - l.tu) + (x.chu && gon(x.chu) !== gon(l.chu) ? 3 : 0); return d < a.d ? { d, j } : a; }, { d: 9, j: -1 }), x = con[k.j]; if (!x) return [{ giay: l.tu, chu: `Thiếu câu ${i + 1} ở giây ${s(l.tu)}.` }]; con.splice(k.j, 1);
       if (Math.abs(x.tu - l.tu) > .25) return [{ giay: l.tu, chu: `Câu ${i + 1} phải bắt đầu ở giây ${s(l.tu)}, đang ở giây ${s(x.tu)}.` }]; return x.chu && gon(x.chu) !== gon(l.chu) ? [{ giay: l.tu, chu: `Câu ${i + 1} ở giây ${s(l.tu)} sai chữ.` }] : [];
     }));
+    // Người đang nói phải thấy mặt: chỉ xét những lúc bản dựng có người đó trong cú, cú cận tay, cận chân thì thôi.
+    const xet = pc.loi.flatMap((x) => {
+      if (!Array.isArray(x.thay)) return []; const l = bd.loi.reduce((a, y) => (Math.abs(y.tu - x.tu) < Math.abs((a?.tu ?? Infinity) - x.tu) ? y : a), null); if (!l || Math.abs(l.tu - x.tu) > 1) return [];
+      const luc = x.thay.filter(([t]) => { const c = bd.cu.find((y) => x.tu + t >= y.tu && x.tu + t < y.den); return c?.nv.includes(l.ai) && !canPhan(c, sl?.cu?.find((g) => (g.goc ?? g.so) === c.goc)); }); return luc.length ? [{ x, khuat: luc.filter(([, p]) => p < .5), n: luc.length }] : [];
+    });
+    if (xet.length) them('mat_noi', 'Thấy mặt người đang nói', xet.length, xet.filter((o) => o.khuat.length >= Math.max(1, o.n * .3)).map(({ x, khuat }) => ({ giay: x.tu + khuat[0][0], chu: `Giây ${s(x.tu + khuat[0][0])} tới ${s(x.tu + khuat.at(-1)[0])}: ${x.ai} đang nói mà không thấy mặt, bị che, quay lưng hoặc ra ngoài hình.`, cho_claude: `Giây ${s(x.tu + khuat[0][0])} tới ${s(x.tu + khuat.at(-1)[0])}: ${x.ai} đang nói mà không thấy mặt. Dời chỗ đứng trên mặt đất cho không ai che mặt nhau, hoặc đổi goc, ben của cú đó; không đổi giây cắt, không đổi co.` })));
     if (do_) { const to = do_.to ?? []; them('tieng', 'Nghe được tiếng ở mỗi câu', bd.loi.length, to.length ? bd.loi.filter((l) => !(Math.max(-99, ...to.slice(Math.floor(l.tu * 10), Math.ceil(l.den * 10) + 1)) > -40)).map((l) => ({ giay: l.tu, chu: `Không nghe thấy tiếng ở câu bắt đầu giây ${s(l.tu)}.` })) : [{ giay: 0, chu: 'Phim không có tiếng.' }]); }
   }
   else if (pc.loi?.length) them('loi', 'Lời thoại đúng câu, đúng giây', 1, [{ giay: pc.loi[0].tu, chu: `Phim có ${pc.loi.length} câu nói mà bản dựng không có. Bỏ các câu đó.` }]);
-  const NANG = { so_cu: 2, cat: 3, co: 2, huong: 1, chu: 1, loi: 2, tieng: 1 }, tong = muc.reduce((a, x) => a + NANG[x.ma], 0) + (phu?.muc ?? []).reduce((a, x) => a + x.he_so, 0);
+  const NANG = { so_cu: 2, cat: 3, co: 2, huong: 1, chu: 1, loi: 2, mat_noi: 2, tieng: 1 }, tong = muc.reduce((a, x) => a + NANG[x.ma], 0) + (phu?.muc ?? []).reduce((a, x) => a + x.he_so, 0);
   return { diem: Math.round((muc.reduce((a, x) => a + NANG[x.ma] * x.dat / x.tong, 0) + (phu?.muc ?? []).reduce((a, x) => a + x.he_so * x.diem / 100, 0)) / tong * 100), ...(phu ? { them: phu } : {}), muc, giai_doan: do_ ? 'phim' : 'phan_canh' };
 }
 
@@ -69,6 +75,6 @@ export const loiSuaHinh = (loi) => `App xem lại phim đã vẽ xong và thấy
 
 /** Khuôn trang So hai phim cần: mỗi mục trên 100, chỗ lệch có giây và mức nặng 1..3. */
 export function choTrang(d, bd) {
-  const NANG = { so_cu: 3, cat: 3, loi: 3, tieng: 3, chu: 2, co: 2, huong: 1 }, cuCua = (t) => bd.cu.find((c) => t >= c.tu - .01 && t < c.den - .01) ?? bd.cu.at(-1);
+  const NANG = { so_cu: 3, cat: 3, loi: 3, mat_noi: 3, tieng: 3, chu: 2, co: 2, huong: 1 }, cuCua = (t) => bd.cu.find((c) => t >= c.tu - .01 && t < c.den - .01) ?? bd.cu.at(-1);
   return { trang_thai: 'xong', chua_do: d.giai_doan !== 'phim' || d.chua_do === true, tong: d.diem, muc: [...d.muc.map((m) => ({ ma: m.ma, ten: m.ten, diem: Math.round(m.dat / m.tong * 100), ta: [`${m.dat} trên ${m.tong} đạt`, m.ghi].filter(Boolean).join('. ') })), ...(d.them?.muc ?? []).map((m) => ({ ma: m.ma, ten: m.ten, diem: Math.round(m.diem), ta: '' }))], lech: [...d.muc.flatMap((m) => m.lech.map((l) => ({ tu: l.giay, den: cuCua(l.giay).den, ten: m.ten, ta: l.chu, nang: NANG[m.ma] ?? 2 }))), ...(d.them?.lech ?? []).map((l) => ({ tu: l.giay, den: cuCua(l.giay).den, ten: l.ten, ta: l.chu, nang: l.nang }))].sort((a, b) => a.tu - b.tu) };
 }

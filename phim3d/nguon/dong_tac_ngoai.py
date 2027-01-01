@@ -296,11 +296,22 @@ def _ham_xoay(v, do=18.):
     return v
 
 
+def ho_vay(d):
+    """Động tác này có làm váy mở ra trước máy không: nằm, ngả người sát đất, hay co gối sát ngực từ nửa giây trở lên. Trả về câu nói rõ vì sao, hoặc None."""
+    P = d['P']; u = P[:, VAI].mean(1)-P[:, HONG].mean(1); _, g, L = cham_dat(d); nga = np.degrees(np.arccos(np.clip(chuan(u)[:, 2], -1, 1)))
+    goc = np.max([np.degrees(np.arccos(np.clip((chuan(P[:, GOI[j]]-P[:, HONG[j]])*-chuan(u)).sum(1), -1, 1))) for j in (0, 1)], 0)
+    lau = lambda m: max([b-a for a, b in _khoang(m)], default=0) >= 12
+    return 'nằm hoặc ngả người sát đất' if lau((nga > 45) & (g[:, 2]/L < .6)) else 'co gối sát ngực' if lau(goc > 125) else None
+
+
 def kenh(d, X, giu_cho=True):
     """Đổi sang kênh tư thế của bộ xương X. giu_cho: hông dời theo video; False thì nhảy tại chỗ."""
     from nv_ghep import goc_cnx
     P = d['P']; n = len(P); cham, g, L = cham_dat(d); cham = _cham_lien(cham); T, F = (lambda i: P[:, i]), {}; hg, va = P[:, HONG].mean(1), P[:, VAI].mean(1)
-    Gh = _khung3(P[:, 23]-P[:, 24], (va-hg)*.35+A((0, 0, 1.))*np.linalg.norm(va-hg, axis=1, keepdims=True)*.65); Gn = _khung3(P[:, 11]-P[:, 12], va-hg); tai = P[:, 7]-P[:, 8]; ng = P[:, 0]-(P[:, 7]+P[:, 8])/2; ng = chuan(ng); y = -ng; x = chuan(tai-y*(tai*y).sum(1, keepdims=True)); Gd = np.stack([x, y, np.cross(x, y)], -1)@quanh(TRAI, math.radians(-8))
+    u = va-hg; dui = P[:, GOI].mean(1)-hg; l = np.linalg.norm(u, axis=1); mo = np.degrees(np.arccos(np.clip((u*dui).sum(1)/(l*np.linalg.norm(dui, axis=1)+1e-6), -1, 1)))
+    # nằm, chống đẩy (thân ngả ngang, hông thấp, thân với đùi mở ra): chậu ngả theo thân, không thì cả độ ngả dồn vào cột sống, lưng cong, vai nhô khỏi sàn
+    nam = em(muot((np.degrees(np.arccos(np.clip(u[:, 2]/(l+1e-6), -1, 1)))-45)/35)*(1-muot((g[:, 2]/L-.5)/.2))*muot((mo-90)/30), 3)[:, None]; k = .35+.6*nam
+    Gh = _khung3(P[:, 23]-P[:, 24], u*k+A((0, 0, 1.))*l[:, None]*(1-k)); Gn = _khung3(P[:, 11]-P[:, 12], va-hg); tai = P[:, 7]-P[:, 8]; ng = P[:, 0]-(P[:, 7]+P[:, 8])/2; ng = chuan(ng); y = -ng; x = chuan(tai-y*(tai*y).sum(1, keepdims=True)); Gd = np.stack([x, y, np.cross(x, y)], -1)@quanh(TRAI, math.radians(-8))
     yaw = np.unwrap(np.arctan2(Gh[:, 1, 0], Gh[:, 0, 0])); yaw0 = yaw[0]; Z0 = quanh(LEN, -yaw0); g = nhan(np.broadcast_to(Z0, (n, 3, 3)), g-g[0]*(1, 1, 0)); xo = lambda M: Z0@M; Gh, Gn, Gd = xo(Gh), xo(Gn), xo(Gd); V = nhan(np.broadcast_to(Z0, (n, 33, 3, 3)), P-hg[:, None])
     co_ban = float(np.median([np.linalg.norm(P[:, c]-(P[:, a]+P[:, b])/2, axis=1)*.5 for a, b, c in ((29, 31, 27), (30, 32, 28))]))
     # tầm đứng: cả đoạn chỉ ngồi, quỳ hay nằm thì hông chưa bao giờ lên tới đó, phải tính từ bề dài chân chứ không lấy chỗ cao nhất trong đoạn

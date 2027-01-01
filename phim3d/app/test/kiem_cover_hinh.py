@@ -292,6 +292,35 @@ def loi_hoat_anh(d):
     with open(f'{d}/g/bang_diem.json', encoding='utf-8') as t: assert json.load(t)['loi_hoat_anh']
 
 
+@bai
+def cung_nguoi_khac_co(d):
+    """Cắt giữa hai cú cùng cảnh chỉ khác cỡ thì phải thấy; phóng thật nhanh trong một cú thì không được báo là cắt."""
+    def sinh():
+        for f in range(150):
+            nv = [(.5, .6, .5, (200, 60, 70))]
+            if f < 40: z = 1.05+.001*f
+            elif f < 90: z = 1.32+.0008*(f-40)      # khung 40: cắt sang cỡ gần hơn, tâm gần như cũ
+            else: u = min(1, max(0, (f-110)/6)); z = (1.36*1.0)*(2.3**(u*u*(3-2*u)))
+            yield np.asarray(khung(5, x=.02*(f >= 40), z=z, nv=[(.5, .6, .5*z, (200, 60, 70))]))
+    ghi(f'{d}/khacco.mp4', sinh()); h = mo(f'{d}/khacco.mp4', d, chu=False, anh=False); a = [(c['khung_tu'], c['chuyen']) for c in h['cu']][1:]; print('  ', a); assert a == [(40, 'cat')], a
+
+
+@bai
+def chu_roi(d):
+    """Chữ lớn rơi vào từng chữ cái không phải nhấp nháy; một chỗ chớp tắt liên tục thì vẫn phải bắt được."""
+    f0 = ImageFont.truetype(PHONG, 30)
+    def sinh(nhay):
+        for f in range(72):
+            im = khung(4).copy(); v = ImageDraw.Draw(im)
+            for i, c in enumerate('TINY WHEELS HUGE CRUSH'):
+                u = f-10-i*.9
+                if u >= 0: v.text((60+i*23, 300-130*max(0, 1-u/3)), c, font=f0, fill=(255, 170, 40), stroke_width=3, stroke_fill='black')
+            if nhay and 50 <= f < 60 and f % 2: v.ellipse((280, 60, 360, 140), fill=(255, 255, 255))
+            yield np.asarray(im)
+    for nhay in (False, True):
+        t = f'{d}/churoi{int(nhay)}.mp4'; ghi(t, sinh(nhay)); k = C.cham(t, f'{d}/cham_churoi{int(nhay)}', chu=False, bao_=lambda **k: None); x = [(l['loai'], l['tu'], l['nang']) for l in k['loi_hoat_anh'] if l['loai'] == 'nhap_nhay' and l['nang'] >= .45]; print('  ', x); assert bool(x) == nhay and all(l[1] > 1.9 for l in x), x
+
+
 if __name__ == '__main__':
     import time, traceback
     for s in (sys.stdout, sys.stderr): s.reconfigure(encoding='utf-8', errors='replace')

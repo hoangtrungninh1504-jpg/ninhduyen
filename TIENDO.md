@@ -15,13 +15,17 @@ Máy người dùng: Windows, Ryzen 7 H 255, Radeon 780M, 31 GB RAM. Bản cũ: 
 - Việc 3, lỗi xe: đã gộp. Người lên xe giữ nguyên cỡ và cúi vào, rô bốt nhào lộn không chìm đầu, cửa xe không quét qua người. Đã xem ảnh trước và sau.
 
 ## Đang dở
-- Gói kế: bỏ chữ Việt trong phim (chữ hiệu ứng, biển hiệu, tên xe, nhãn). Đạt ở máy, đang chạy lượt `ntv-windows.yml` trên `claude/ntv-ghep`.
+- Gói bỏ chữ Việt trong phim: 388bdd7 trên `claude/ntv-ghep`, lượt Windows 53188676571.
+- Gói Cover (nhánh tại máy `viec-cover`): nút "Cover luôn ra phim" ở đầu trang (`app/web/js/cover.js` coverLuon, `app/cover.mjs` ve_luon, tuDuyet); câu báo không che thanh nút nữa; đã gộp `ntv-cover-video`, `ntv-cover-hinh`, `ntv-cover-dong-tac`. Đang chạy trọn bộ kiểm.
+- Phim tiếng Anh (nhánh tại máy `viec-anh`, một agent làm): chọn ngôn ngữ ở trang Làm phim, lời thoại, giọng, phụ đề tiếng Anh. Không đụng tệp Cover, dien_vien.py.
 
 ## Bước tiếp theo
-1. Lượt Windows đạt thì tải ba gói, soi, gửi người dùng, cập nhật tệp này.
-2. Hỏi người dùng việc kế tiếp; nên mở phiên mới vì phiên này đã dài.
+1. Gói bỏ chữ Việt đạt thì gửi. Cover đạt ở máy thì gộp vào `claude/ntv-ghep`, kiểm Windows, gửi.
+2. Phim tiếng Anh xong: tự kiểm lại, nghe số đo, xem hình, rồi gộp và ra gói riêng.
+3. Nhờ người dùng thử Cover thật bằng video 10 đến 15 giây: chưa ai chạy Cover từ đầu tới cuối bằng Claude thật.
 
 ## Quyết định đã chốt
+- Người dùng cho tự sắp xếp việc song song khi không đè tệp, tối đa 2 agent.
 - Phim làm cho người xem nhiều nước: chữ hiệu ứng trên hình theo kiểu quốc tế (BOOM!, SCREECH!), không Việt hóa. Mã tự đổi ở `tieng_quoc_te` trong `nguon/hieu_ung.py`. Chỉ ghi chữ Việt khi lời kể yêu cầu. Biển hiệu, mặt đường, tên xe, nhãn đồ vật, cổng chào cũng viết tiếng Anh; thêm món mới có chữ thì viết tiếng Anh. Giao diện app và tên nhân vật vẫn tiếng Việt.
 - Sửa `nguon/do_san.py` thì phải dựng lại `do_san/` (`python do_san.py dung`, `chup`).
 - Phim dài viết cùng lúc: mặc định 3 chương, chọn 1 tới 5, ít RAM tự giảm, hết lượt Claude thì giữ chương đã xong.

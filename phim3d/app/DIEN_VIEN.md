@@ -70,6 +70,17 @@ p.tuong_tac('om', 4, bo, be)                               # người đầu đ�
 - Đồ cầm sẵn trong tay (gậy, đèn lồng) tự cất đi lúc diễn bằng tay, nhảy, bắt tay, ôm. Riêng mic giữ cả khi nhảy, lúc `hat` tự đưa lên trước miệng; chỉ cất khi bắt tay, ôm. Xong khiêu vũ, ôm thì hai người tự lùi nửa bước.
 - Đặt người sau cách người đầu khoảng 1,5 đến 3 m và chừa 2 giây để đi tới.
 
+**Nằm tựa nhau ngủ, đi trên bụng nhau** (người, thú hai chân, bốn chân đều được):
+```python
+p.tua_nhau(0, [heo, ech1, ech2, ech3], kieu='goi_dau')     # 2 đến 5 con, con to nhất ghi đầu; thân chạm thật, bụng phập phồng, tự nhắm mắt ngủ
+p.tua_nhau(3, [gau, be, meo], kieu='dua_vai', den=7)        # t > 0: tự đi lại gần, ngồi xuống; tới den thì đứng dậy. Trả về giây xong
+gau.nam(2, 'nghiêng', den=8)                                # nằm một mình: ngửa nghiêng sấp ngồi
+meo.di_tren(2, heo, den=8, tu='chân', toi='ngực')           # con nhỏ nhảy lên đi trên mình con đang nằm, den thì nhảy xuống; cho='bụng': đứng yên một chỗ
+```
+- `kieu`: `'dua_vai'` ngồi sát cạnh, ngả đầu vào nhau; `'goi_dau'` gối đầu lên bụng con đầu; `'gac_len'` nằm sấp gác nửa mình lên. `mat=None` để tự đặt nét mặt, hoặc gọi `cam_xuc`, `noi` như thường sau khi đã nằm.
+- `tua_nhau` để `t` ít nhất 3 giây nếu muốn thấy đi lại rồi nằm; con nằm phải nằm suốt lúc con khác đứng trên. Con đi trên nên nhỏ bằng nửa con nằm trở xuống: `p.dien_vien('Mèo Vàng', co=.45)`. Chỗ: chân hông bụng lưng ngực vai đầu.
+- Máy nên đặt cao 1,5 đến 2 m nhìn xuống: `p.may_dung(p.ven_duong(97, -1.2, 1.9), p.ven_duong(94, 0, .25), 38)`.
+
 ## 6. Lên xe, lái xe, xuống xe
 ```python
 xe = p.them('gio', s=100, toc_do=0); na = p.dien_vien('be_na', s=97, ngang=-3); bo = p.dien_vien('anh_tuan', s=98, ngang=3)

@@ -107,3 +107,6 @@
 /* mổ xong thì đi đâu tiếp */
 .cv-duong{display:flex;align-items:center;gap:10px 24px;flex-wrap:wrap;background:var(--chim);border-left:6px solid var(--xanh);padding:10px 16px;margin:14px 0}.cv-duong p{margin:0;font-size:17px}.cv-thu{display:flex;align-items:center;gap:10px 16px;flex:1 1 420px}.cv-thu p{font-size:15px;color:var(--mo);flex:1 1 240px}.cv-thu .nut{background:var(--nen);flex:none}[data-buoc=goc] .cv-thanh .nut{min-height:50px}[data-buoc=goc] .cv-thanh .nut:not(.chinh){padding:0 18px}
 @media(max-width:760px){.cv-duong p{font-size:16px}.cv-thu{flex-wrap:wrap;flex-basis:100%}.cv-thu .nut{width:100%}[data-buoc=goc] .cv-thanh>p{display:none}}
+/* Nút chính nằm ngay đầu trang: đáy cửa sổ có bị che thì vẫn bấm được */
+.cv-duong:has(.cv-di)>p{flex:1 1 320px}.cv-di{display:flex;gap:10px;flex-wrap:wrap}.cv-di .nut{min-height:50px}.cv-di .nut.chinh{padding:0 26px;font-size:17px}.cv-di .nut:not(.chinh){background:var(--nen)}
+@media(max-width:760px){.cv-di,.cv-di .nut{width:100%}}

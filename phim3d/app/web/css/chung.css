@@ -90,7 +90,7 @@ input[type=range]::-moz-range-track{height:8px;background:var(--chim2)}input[typ
 #hop{width:min(480px,100vw - 32px);padding:26px 28px}#hop[open]{animation:mo .2s}#hop h2{margin-bottom:8px;font-size:22px;font-weight:800}#hop .nut-hang{justify-content:flex-end;margin-top:20px}#hop .truong{display:block;margin-top:14px}
 #bao{position:fixed;left:50%;bottom:26px;transform:translateX(-50%);z-index:60;background:#0b1a42;color:#fff;padding:6px 8px 6px 20px;display:flex;align-items:center;gap:14px;min-height:52px;font-weight:500;width:max-content;max-width:calc(100vw - 32px);animation:len .3s var(--em)}:root[data-nen=toi] #bao{background:#fff;color:#0b1a42}@keyframes len{from{opacity:0;transform:translate(-50%,14px)}}
 /* Trang Làm phim có nút Làm phim ở đáy màn: báo ở trên để không đè lên nút. */
-body:has(#ke)>#bao{bottom:auto;top:72px}
+body:has(#ke,.cv-thanh)>#bao{bottom:auto;top:72px}
 #bao button{border:0;background:none;color:#a6c0ff;font-weight:700;min-height:40px;padding:0 12px}:root[data-nen=toi] #bao button{color:#123ea7}
 /* phần thêm khi ghép vào app thật */
 #bao.xau{background:#7c1710;color:#fff}:root[data-nen=toi] #bao.xau{background:#ffd9d5;color:#5e0f0a}#bao .ic{flex:none}#bao span{padding:8px 0;overflow-wrap:anywhere}#bao .dong-bao{padding:0 8px;color:inherit}
