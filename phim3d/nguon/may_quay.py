@@ -387,9 +387,11 @@ class Cu:
     def _bac(s, co, tc, h):
         """Lùi ra hay lại gần thêm mấy lần để thứ tự cỡ cảnh luôn đúng. Con đầu to thì 'nửa người' cũng chỉ là cái đầu, con cá thì cả thân cũng là cái đầu:
         tính mỗi cỡ một mình sẽ ra trung to hơn cận. Mốc là cận; đặc tả to hơn cận nhưng hai mắt vẫn vừa bề ngang hình."""
-        h = h[len(h)//2:len(h)//2+1]; tc = np.broadcast_to(tc, (1,)).astype(float); T = s._than(s.nv); th, tv = tan_khung(tc); R, U = truc(-h)
+        i = len(h)//2; h = h[i:i+1]; L = s.L
+        if L is not None: h = xoay(-L[i:i+1] if i else -L[len(L)//2:len(L)//2+1], h)      # xe đang rẽ: nhìn trong hệ của chính chiếc xe
+        tc = np.broadcast_to(tc, (1,)).astype(float); T = s._than(s.nv); th, tv = tan_khung(tc); R, U = truc(-h)
         def do(X, A, x, truc_, t): r = X[None]-(A+h*x); z = np.maximum(-np.einsum('nmk,nk->nm', r, h), .05); y = np.einsum('nmk,nk->nm', r, truc_)/z; return float((y.max()-y.min())/2/t[0])
-        tho = {c: s._nguon(c, tc, h, tho=True)[:2] for c in BAC}; to = {c: do(T.mat, A, x[0], U, tv) for c, (A, x) in tho.items()}
+        s.L = None; tho = {c: s._nguon(c, tc, h, tho=True)[:2] for c in BAC}; s.L = L; to = {c: do(T.mat, A, x[0], U, tv) for c, (A, x) in tho.items()}
         A, x = tho['dac_ta']; tran = to['dac_ta']*max(1., .93/max(do(T.nhin, A, x[0], R, th), do(T.nhin, A, x[0], U, tv), 1e-3)); moi = dict(to)      # to nhất mà hai mắt, miệng còn trong hình
         moi['dac_ta'] = min(max(to['dac_ta'], to['can']*1.25), tran); truoc = 'dac_ta'
         for c in ('can', 'trung', 'toan', 'dai_canh'): moi[c] = min(to[c], moi[truoc]/CACH[c]); truoc = c
@@ -456,7 +458,7 @@ class Cu:
         """Máy ở A+h*d, ngắm thẳng vào A: phải lùi xa gấp mấy lần để đầu (mat) hoặc cả thân (than) cao đúng phần hình đã đo ở mẫu."""
         ten = 'mat' if s.khop['mat'] else 'than' if s.khop['than'] else None
         if not ten: return 1.
-        C = A+h*d[:, None]; X = getattr(s._than(s.nv), ten)[None]-C[:, None]; U = truc(-h)[1]; z = np.maximum(-np.einsum('nmk,nk->nm', X, h), .05); y = np.einsum('nmk,nk->nm', X, U)/z; return (y.max(1)-y.min(1))/2/tan_khung(lens)[1]/s.khop[ten]
+        C = A+h*d[:, None]; X = s._theo_xe(getattr(s._than(s.nv), ten))-C[:, None]; U = truc(-h)[1]; z = np.maximum(-np.einsum('nmk,nk->nm', X, h), .05); y = np.einsum('nmk,nk->nm', X, U)/z; return (y.max(1)-y.min(1))/2/tan_khung(lens)[1]/s.khop[ten]
 
     def _di_theo_mau(s, r):
         """Cho cả khung hình lia, ngẩng, phóng, xoay đúng như máy của video mẫu, tính từ giữa cú; mắt nhân vật vẫn phải ở trong hình."""
