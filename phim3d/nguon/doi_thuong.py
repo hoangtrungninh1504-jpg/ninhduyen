@@ -337,7 +337,7 @@ def _ngu(c):
     V = np.stack([np.broadcast_to(X_, (ny, nx)), np.broadcast_to(Y_[:, None], (ny, nx)), Zm], -1).reshape(-1, 3); k = Khoi(); F = [(a*nx+b, a*nx+b+1, (a+1)*nx+b+1, (a+1)*nx+b) for a in range(ny-1) for b in range(nx-1)]; o_ = A((x, (y0+y1)/2, 0)); V2 = V.copy(); V2[:, 2] = np.maximum(V2[:, 2]-.022*c.H, d*.9); k._them(V-o_, F, 'tim'); k._them(V2-o_, [f[::-1] for f in F], 'hong'); vien = [*range(nx), *(a*nx+nx-1 for a in range(1, ny)), *range((ny-1)*nx+nx-2, (ny-1)*nx-1, -1), *(a*nx for a in range(ny-2, 0, -1))]; m = nx*ny; n_ = len(vien); E = np.concatenate([V[vien], V2[vien]])-o_; k._them(E, [(j, j+n_, (j+1) % n_+n_, (j+1) % n_) for j in range(n_)], 'hong'); k.V = [v for v in k.V]
     bien = V[(ny-1)*nx:(ny-1)*nx+nx]-o_; k.ong(bien+A((0, 0, -.004*c.H)), .022*c.H, 'trang'); rng = np.random.default_rng(2)
     for a, b in rng.integers((3, 4), (ny-4, nx-4), (16, 2)): p = V[a*nx+b]-o_; k.cau(p, (.022*c.H, .022*c.H, .010*c.H), 'vang', 10)
-    o = c.dat('chan', k, o_, None, np.stack([0*c.T+1, 0*c.T+1, 1+.035*np.sin(c.nhip*math.pi/2-math.pi/2)], 1)); o.data.attributes.new('sang_min', 'FLOAT', 'POINT').data.foreach_set('value', np.full(len(o.data.vertices), .8, 'f'))      # nếp chăn lõm không bị sạm
+    o = c.dat('chan', k, o_, None, np.stack([0*c.T+1, 0*c.T+1, 1+.035*np.sin(c.nhip*math.pi/2-math.pi/2)], 1)); o.data.attributes.new('sang_min', 'FLOAT', 'POINT').data.foreach_set('value', np.ones(len(o.data.vertices), 'f'))      # nếp chăn lõm không bị sạm
 
 
 def _doc(c):
