@@ -33,6 +33,10 @@ const duGiong = (d) => !!GIONG_CAN && GIONG_CAN.every((t) => { try { return stat
 /** Thư mục giọng đọc dùng được; thiếu tệp nào cũng coi như chưa có, để nút Cài đặt tải lại. */
 export const thuMucGiong = () => [process.env.NTV_GIONG, path.join(BO_CHAY, 'giong'), GIONG_TAI].find((d) => d && duGiong(d)) ?? null;
 
+/** Phần tách giọng hát khỏi nhạc, để nhân vật nhép miệng đúng chỗ có người hát trong bài của người dùng. Cùng tệp, cùng chỗ với bộ công cụ Cover nên không tải hai lần. */
+const TACH = { tach: { ten: 'Nghe giọng trong bài hát', ta: '', tep: ['sherpa', 'sherpa_loi', 'uvr'] } };
+const boTach = async () => { const { BoCongCu } = await import('./cover_tai.mjs'); return new BoCongCu({ phan: TACH }); };
+
 export const pythonMoiTruong = () => process.env.NTV_PYTHON || (existsSync(PY_KEM) ? PY_KEM : WIN ? path.join(MOI_TRUONG, 'Scripts', 'python.exe') : path.join(MOI_TRUONG, 'bin', 'python'));
 
 export function mayVe() {
@@ -182,7 +186,7 @@ async function coFfmpeg() {
 
 /** Danh sách mục cho màn hình Cài đặt. */
 export async function kiemTra() {
-  const py = pythonMoiTruong();
+  const py = pythonMoiTruong(), tach = await boTach(), coTach = tach.coPhan('tach');
   const [claude, goi, ff] = await Promise.all([kiemClaude(), existsSync(py) ? hoi(py, ['-c', KIEM_GOI], { env: envDung(), hanGiay: CHO_MAY }) : null, coFfmpeg()]);
   const co = Object.fromEntries([...(goi?.ra ?? '').matchAll(/^GOI (\S+) (\S+)$/gm)].map((m) => [m[1], m[2]]));
   const thieu = goi?.hetGio ? [] : GOI.filter((g) => { const [t, b] = g.split('=='); return !co[t] || co[t] === '-' || (b && co[t] !== b); });
@@ -202,15 +206,16 @@ export async function kiemTra() {
     { ma: 'may_ve', ten: 'Kiểu vẽ', tot: true, chu: chuVe },
     thuMucGiong() ? { ma: 'giong', ten: 'Giọng đọc tiếng Việt', tot: true, chu: 'Đã sẵn sàng, đọc ngay trên máy này.' }
       : { ma: 'giong', ten: 'Giọng đọc tiếng Việt', tot: false, tuCai: !!HE_GIONG, chu: HE_GIONG ? 'Chưa có, nhân vật chỉ mấp máy miệng. Bấm Cài phần còn thiếu để tải, khoảng 85 MB. Không có vẫn làm phim được.' : 'Máy này chưa dùng được giọng đọc. Vẫn làm phim được, nhân vật chỉ mấp máy miệng.' },
+    { ma: 'tach', ten: 'Nghe giọng trong bài hát', tot: coTach, tuCai: !!tach.he, chu: coTach ? 'Đã sẵn sàng. Nhân vật nhép miệng đúng chỗ có người hát, kể cả khi nhạc nền to.' : tach.he ? 'Chưa có, nên nhân vật hát theo bài của bạn có thể mở miệng nhầm chỗ chỉ có nhạc. Bấm Cài phần còn thiếu để tải, khoảng 80 MB. Không có vẫn làm phim được.' : 'Máy này chưa dùng được phần này. Nhân vật vẫn hát theo bài của bạn nhưng có thể mở miệng nhầm chỗ chỉ có nhạc.' },
   ];
-  return { muc, san: muc.every((m) => m.tot || m.ma === 'giong'), may, kieu_ve: kieu, ve_nhanh: duocNhanh, card: duocNhanh ? nhanh.may : null, phan_mem: !!nhanh?.phan_mem, win: WIN };
+  return { muc, san: muc.every((m) => m.tot || m.ma === 'giong' || m.ma === 'tach'), may, kieu_ve: kieu, ve_nhanh: duocNhanh, card: duocNhanh ? nhanh.may : null, phan_mem: !!nhanh?.phan_mem, win: WIN };
 }
 
 /** Cài mọi mục tự cài được. bao({buoc, phan, chu}) để hiện tiến độ; phan 0..1 hoặc null khi không đo được. */
 /** Bước cài không đo được phần trăm: nói trước thường mất bao lâu, để người dùng không tưởng app treo. */
 export const THUONG_MAT = {
   'Đang cài Python 3.13 bằng winget': 'Thường mất một đến ba phút.', 'Tạo thư mục riêng cho bộ dựng hình': 'Thường mất khoảng một phút.', 'Cài bộ dựng hình Blender': 'Thường mất vài phút, tùy mạng và ổ đĩa.',
-  'Tải Python 3.13': 'Thường mất dưới một phút, tùy mạng.', 'Mở thử bộ dựng hình': 'Thường mất dưới một phút.', 'Cài phần ghép video': 'Thường mất dưới một phút.', 'Thử máy vẽ nhanh bằng card đồ họa': 'Thường mất dưới một phút.', 'Thử Blender bằng card đồ họa': 'Có máy mất vài phút.', 'Tải giọng đọc tiếng Việt': 'Thường mất một đến ba phút, tùy mạng.',
+  'Tải Python 3.13': 'Thường mất dưới một phút, tùy mạng.', 'Mở thử bộ dựng hình': 'Thường mất dưới một phút.', 'Cài phần ghép video': 'Thường mất dưới một phút.', 'Thử máy vẽ nhanh bằng card đồ họa': 'Thường mất dưới một phút.', 'Thử Blender bằng card đồ họa': 'Có máy mất vài phút.', 'Tải giọng đọc tiếng Việt': 'Thường mất một đến ba phút, tùy mạng.', 'Tải phần nghe giọng hát': 'Thường mất một đến ba phút, tùy mạng.',
 };
 /** Gắn giờ bắt đầu cho từng chặng cài; cùng chặng thì giữ giờ cũ. */
 export function gioBuoc(t, cu, nay = Date.now()) { const chang = (x) => `${x?.buoc}|${x?.phan == null ? x?.chu ?? '' : 'phan'}`; return { ...t, tu: cu?.tu && chang(cu) === chang(t) ? cu.tu : nay, ...(THUONG_MAT[t.buoc] ? { thuong: THUONG_MAT[t.buoc] } : {}) }; }
@@ -278,6 +283,14 @@ export async function caiDat(bao, giuViec) {
     bao({ buoc: 'Tải giọng đọc tiếng Việt', chu: 'Khoảng 85 MB.', phan: null });
     const r = await goi(py, [path.join(APP, 'tai_giong.py'), HE_GIONG, GIONG_TAI], { env: envDung(), hanGiay: 1800 });
     if (r.ma !== 0 || !thuMucGiong()) throw loi('Chưa tải được giọng đọc tiếng Việt. App vẫn làm phim được, nhân vật chỉ mấp máy miệng. Kiểm tra mạng rồi bấm Cài phần còn thiếu lần nữa.', r);
+  }
+  const tach = await boTach();
+  if (tach.he && !tach.coPhan('tach')) {
+    const nhan = 'Tải phần nghe giọng hát'; bao({ buoc: nhan, chu: 'Khoảng 80 MB.', phan: 0 }); let dung = false; giuViec({ huy: () => { dung = true; tach.dung(); } });
+    const hen = setInterval(() => { const d = tach.dang; if (d?.tong) bao({ buoc: nhan, chu: d.buoc, phan: Math.min(1, d.da / d.tong) }); }, 500);
+    try { await tach.tai(); } finally { clearInterval(hen); }
+    if (dung) throw new Error('Đã dừng cài đặt.');
+    if (!tach.coPhan('tach')) throw new Error(`Chưa tải được phần nghe giọng hát. App vẫn làm phim được, nhân vật hát theo bài của bạn có thể mở miệng nhầm chỗ. Kiểm tra mạng rồi bấm Cài phần còn thiếu lần nữa.${tach.loi ? `\nChi tiết: ${tach.loi}` : ''}`);
   }
   bao({ buoc: 'Xong', phan: 1 });
 }
