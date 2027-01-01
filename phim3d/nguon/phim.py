@@ -15,7 +15,7 @@ import sys, os
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from chung import *
 import inspect, json, random, unicodedata, subprocess, shutil, zlib, hashlib, re, chung, kho_dem, do_vat as dv      # kho đồ vật, hình ảnh của người dùng
-import chuyen_canh, hieu_ung, thoi_tiet, may_quay as mq      # hàm may_quay của chung vẫn giữ tên cũ
+import bu_sang, chuyen_canh, hieu_ung, thoi_tiet, may_quay as mq      # hàm may_quay của chung vẫn giữ tên cũ
 
 THU_TEN = ('ho', 'soi', 'te', 'sau')
 CAM_XUC = {   # may, cuoi, nham_mat
@@ -34,7 +34,7 @@ CHAY = ('quang_duong', 'lai', 'nhun', 'nghieng', 'chui')   # nút do máy tự t
 
 def render(tep, *a, **k):
     """Blender coi { } trong đường dẫn là biến, nên nhân đôi để thư mục nào cũng ghi được."""
-    chung.render(str(tep).replace('{', '{{').replace('}', '}}'), *a, **k)
+    with bu_sang.bat(len(a) > 3 or k.get('tu') is not None): chung.render(str(tep).replace('{', '{{').replace('}', '}}'), *a, **k)
 
 
 def canh_bao(loi): print('CẢNH BÁO:', loi, file=sys.stderr, flush=True)
