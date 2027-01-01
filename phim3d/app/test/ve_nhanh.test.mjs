@@ -164,6 +164,15 @@ test('ổ đĩa đầy thì báo rõ, không dựng lại bằng Blender', hangC
   try { const h = new HangDoi(), v = await ketThuc(h, viec(h, 'diaday01', '# đầy\n')); assert.equal(v.trang_thai, 'loi'); assert.match(v.loi, /Ổ đĩa đã đầy/); assert.ok(!existsSync(h.d(v.id, 've.log'))); } finally { if (cu === undefined) delete process.env.PHIM_FFMPEG; else process.env.PHIM_FFMPEG = cu; }
 });
 
+test('xuất nét: thiếu chỗ thì báo trước khi vẽ, đủ chỗ rồi bấm Làm lại là xong; giờ còn lại không tính mấy khung đầu gửi dồn', hangCan, async () => {
+  const { nhipVe, choPhim } = await import('../viec.mjs'); assert.ok(choPhim(3840, 2160, 60) >= .5 && choPhim(3840, 2160, 60) < 2 && choPhim(640, 360, 4) === .2);
+  const moc = [0, 5, 10, 15, 2000, 4000].map((t, i) => [t, i + 1]); assert.equal(nhipVe(moc), null, 'chưa đủ khung thì chưa nói'); moc.push([6000, 7], [8000, 8]); assert.equal(nhipVe(moc), 2);
+  const h = new HangDoi(), v = viec(h, 'xuatnet1', '# nét\n', { chat_luong: '4k' }), dem = () => (existsSync(LOG) ? nhatKy().length : 0), x = dem(), pg = process.env.NTV_DO_PHAN_GIAI; process.env.NTV_THU_TRONG_GB = '0.1'; delete process.env.NTV_DO_PHAN_GIAI;
+  try { await ketThuc(h, v); } finally { process.env.NTV_DO_PHAN_GIAI = pg; delete process.env.NTV_THU_TRONG_GB; }
+  assert.equal(v.trang_thai, 'loi'); assert.equal(v.ma_loi, 'het_dia'); assert.match(v.loi, /còn 0,1 GB.*0,\d GB để vẽ phim 3840x2160.*Làm lại/s); assert.equal(dem(), x, 'chưa mở trình duyệt'); assert.equal(lanDung(h, v.id), 0, 'chưa dựng cảnh');
+  h.lamLai(v.id); await cho(() => v.trang_thai === 'xong', 'làm lại');
+});
+
 test('kho cảnh: tệp cụt sau khi mất điện thì dựng lại, hai lượt cùng lúc không phá nhau', hangCan, async () => {
   const h = new HangDoi(), v = viec(h, 'khocanh1', '# kho\n'), g = { canh: h.d(v.id, 'canh.py'), dai: 2, rong: 640, cao: 360 };
   const [a, b] = await Promise.all([chuanBiCanh(g), chuanBiCanh(g)]); assert.equal(a.thuMuc, b.thuMuc); assert.ok(existsSync(path.join(a.thuMuc, 'canh.bin')));

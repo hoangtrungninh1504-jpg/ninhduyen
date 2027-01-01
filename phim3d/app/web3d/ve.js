@@ -154,7 +154,11 @@ float gamXe(vec3 W, vec3 N){ float o=0.; if(N.z<.5) return 1.;
   return 1.-o; }
 // Ánh sáng bù cho nhân vật: đứng trong bóng nhà thì mặt vẫn đọc rõ. Chỉ bù phần thiếu so với mức sáng chung của cảnh (nắng + trời), nên chỗ đang nắng giữ nguyên,
 // bóng vẫn còn nhưng nông hơn, cảnh đêm tự có mức thấp. Bù mạnh ở mặt quay về máy, tắt dần trong hốc (miệng, gầm xe). co: ánh sáng đã có trên mặt này.
-vec3 bu(Vl m, vec3 N, vec3 V, vec3 co){ if(vTinh>.5) return vec3(0.); const vec3 Y=vec3(.3,.6,.1); float nang=dot(uNangMau,Y);
+vec3 bu(Vl m, vec3 N, vec3 V, vec3 co){
+#ifdef KHONG_BU
+  return vec3(0.);
+#endif
+  if(vTinh>.5) return vec3(0.); const vec3 Y=vec3(.3,.6,.1); float nang=dot(uNangMau,Y);
   float muc=BU_MUC*(nang*.6/PI+dot(troi(0.,8.),Y)),thieu=max(muc-dot(co,Y)/max(dot(m.mau,Y),.02),0.);
   return m.mau*(1.-m.kim)*mix(vec3(1.),uNangMau/max(nang,1e-3),.5)*thieu*BU_MANH*(.45+.55*max(dot(N,V),0.))*smoothstep(.1,.7,m.che); }
 uniform sampler3D uKV; uniform vec4 uKVg; uniform vec3 uKVz, uTroiE, uDoi;     // (góc x, góc y, 1/cạnh, bật), (z đáy, 1/cao, cạnh), trời trung bình, ánh dội từ vật che
@@ -320,7 +324,7 @@ function donCanh() {
 }
 function dungCT(vs, fs, defs = []) { const k = [vs, fs, ...defs].join('\u0001'); let c = khoCT.get(k); if (!c) khoCT.set(k, c = dichCT(vs, fs, defs)); return c; }
 function dichCT(vs, fs, defs = []) {        // biên dịch song song: chỉ kiểm lỗi ở kiemCT()
-  const d = [`BONG_ ${BONG}.`, ...(NHE ? ['NHE'] : []), ...defs].map(x => `#define ${x}\n`).join(''), p = gl.createProgram(), sh = [];
+  const d = [`BONG_ ${BONG}.`, ...(NHE ? ['NHE'] : []), ...(q_('bu') === '0' ? ['KHONG_BU'] : []), ...defs].map(x => `#define ${x}\n`).join(''), p = gl.createProgram(), sh = [];
   for (const [t, m] of [[gl.VERTEX_SHADER, vs], [gl.FRAGMENT_SHADER, fs]]) { const s = gl.createShader(t); gl.shaderSource(s, m.replace('//DEFS\n', d)); gl.compileShader(s); gl.attachShader(p, s); sh.push(s); }
   gl.linkProgram(p); return { p, sh, u: null, dem: -1 };
 }
