@@ -125,7 +125,7 @@ function veCongCu(o) {
 }
 function capCongCu() {
   const c = D.cong_cu, o = $('#cv-cc'), p = c.byte ? c.da_tai / c.byte : 0;
-  if (o) { o.style.setProperty('--p', p * 100); o.setAttribute('aria-valuenow', Math.round(p * 100)); $('#cv-cc-so').textContent = `${nang(c.da_tai)} trên ${nang(c.byte)}${c.trang_thai === 'dang' && c.toc_do > 0 ? `, còn khoảng ${lau((c.byte - c.da_tai) / c.toc_do)}, chưa tính lúc giải nén` : ''}`; }
+  if (o) { o.style.setProperty('--p', p * 100); o.setAttribute('aria-valuenow', Math.round(p * 100)); $('#cv-cc-so').textContent = `${c.trang_thai === 'dang' && c.buoc && c.buoc !== 'Đang tải' ? `${c.buoc}, ` : ''}${nang(c.da_tai)} trên ${nang(c.byte)}${c.trang_thai === 'dang' && c.toc_do > 0 && (!c.buoc || c.buoc === 'Đang tải') ? `, còn khoảng ${lau((c.byte - c.da_tai) / c.toc_do)}, chưa tính lúc giải nén` : ''}`; }
   const o2 = $('#cv-phan'); if (!o2 || o2.contains(document.activeElement) && c.trang_thai !== 'dang') return;
   o2.replaceChildren(...c.phan.map((x) => el('li', { class: x.xong ? 'xong' : '' }, x.xong ? ic('v') : el('i'), el('div', {}, el('b', {}, x.ten), el('small', {}, x.ta, !x.xong && x.chon_them && `. ${x.chon_them}`)), el('span', {}, !x.xong && x.da_tai > 0 ? `${Math.floor(x.da_tai / x.byte * 100)}%` : nang(x.byte)), !x.xong && x.ma && c.trang_thai !== 'dang' && nutHinh('xuat', `Chỉ tải phần ${x.ten}`, (e) => lamXong(() => may.congCu('tai', { phan: [x.ma] }), e.currentTarget), { class: 'tron can-mang' }))));
 }
