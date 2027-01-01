@@ -368,7 +368,7 @@ class DienVien(NhanVat):
                 if he_d < 1:      # bụng nhện nặng, chỉ nhún nhẹ
                     rieng_ = [(i, T_(R.G[:, X.cha[i]])@R.G[:, i]) for i in X.chuoi[ten]]
                     for i, q in rieng_: R.dat(i, R.G[:, X.cha[i]]@tron_xoay(np.broadcast_to(np.eye(3), q.shape), q, np.full(n, he_d)))
-        s._chan_them(R, buoc_, pos, h, Z, bay, cao_chan); s._theo(R); s._mat_xuong(R, T); s._do_kiem(R, dat, pos, Z, bao); return dict(R=R, pos=pos, h=h, K=K, T=T, dat=dat)
+        s._chan_them(R, buoc_, pos, h, Z, bay, cao_chan); s._theo(R); s._vay_thu(R); s._mat_xuong(R, T); s._do_kiem(R, dat, pos, Z, bao); return dict(R=R, pos=pos, h=h, K=K, T=T, dat=dat)
 
     def _co_do(s, T, loai=None):
         """1 khi đồ cầm sẵn đang ở trong tay, 0 khi đã cất. Micro thì nhảy, diễn vẫn cầm, chỉ cất khi bắt tay, ôm (mục có thêm True)."""
@@ -415,6 +415,12 @@ class DienVien(NhanVat):
 
     def _dang_duoi(s, K, T):
         m = len(s.X.chuoi['duoi']); d = K['duoi']; vui = s._vui(T); g = d[:, 0]*28+(6+22*vui)*np.sin(T*(2.2+9*vui)*1.0); return np.stack([cnx(np.stack([-d[:, 1]*22, 0*g, g*(.6+.4*np.sin(j*.7))], 1)) for j in range(m)], 1)
+    def _vay_thu(s, R):
+        """Váy của thú: tám nan nằm theo đùi nên ngồi, đá, nhảy, lộn đều không lật."""
+        X = s.X
+        if not (s.ghep and 'phu_vay_0' in X.ten): return
+        import vay_thu
+        for k, M in vay_thu.xoay(s.t.r['khop'], R.G[:, X.so('hong')], {k: R.P[:, X.so(k)] for k in ('hang_T', 'hang_P', 'goi_T', 'goi_P')}).items(): R.dat(X.so(k), M)
     def _dang_tai(s, ten, K, T): m = len(s.X.chuoi[ten]); d = K['tai']; k = 0 if ten[-1] == 'T' else 1; return np.stack([cnx(np.stack([-d[:, k]*30, 0*T, 0*T], 1)) for j in range(m)], 1)
     def _vui(s, T):
         q = np.zeros(len(T))
