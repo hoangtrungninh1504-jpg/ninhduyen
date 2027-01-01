@@ -656,6 +656,13 @@ def nut(m, f, zs, mau, r=.0058, x=0.):
 
 GON = dict(ao='ao_thun', quan='jean', giay='the_thao', mau_ao='#e4572e', mau_ao2='#ffffff', mau_quan='#34507a', mau_quan2='#ffffff', mau_giay='#f2f2f2', mau_giay2='#e4572e', mau_tat='#f4f4f4', hoa_tiet='tron', hinh_ao='khong', mau_hinh='#ffd23f', khoac='khong', mau_khoac='#2d3a55')
 
+def can_vay(m, w, z1):
+    """Trọng số của váy: trùm lên đùi, không theo cẳng chân mà lọt xuống dưới đùi. Váy dài thì phần dưới gối mới theo cẳng chân."""
+    u = m.u; W = trong_so(m, w, xoe=.085, vay=1.); k = buoc(m.zg+.02*u, m.zg-.16*u, w[:, 2])*(z1 < m.zg-.1*u)
+    for b in 'TP':
+        i = CS['hang_'+b]; t = W[:, i:i+4].sum(1); W[:, i:i+4] = 0; W[:, i], W[:, i+1] = t*(1-k), t*k
+    return W
+
 def dung_do(b, ct, da):
     """Mặc quần áo theo công thức. Trả hàm vùng phủ của các lớp để bỏ da nằm dưới."""
     m = b.m; u, U = m.u, m.U; ao, quan = ct['ao'], ct['quan']; hop_ao = (A((-m.xt-.06*u, -.36*u, m.zh*.45)), A((m.xt+.06*u, .30*u, m.zs+.14*u))); hop_q = (A((-.34*u, -.34*u, 0)), A((.34*u, .30*u, m.zw+.09*u))); h = .0220
@@ -688,11 +695,12 @@ def dung_do(b, ct, da):
             v = vay_loe(m, lambda q: fq(q), z_eo+.002*u, z_eo-.026*u, 0, n=40, hang=3, ho=.0025)[0]; them(v, [vl(C.get('mau_day_lung') or (.05, .028, .018), .5)]); q = da_giac(lambda q: fq(q)-.0035*u, [(-.014*u, z_eo-.024*u), (.014*u, z_eo-.024*u), (.014*u, z_eo), (-.014*u, z_eo)], .0035*u, .012*u); them(q, [vl((.75, .62, .30), .3, .8)])
     co_vay = quan in ('vay_ngan', 'vay_dai', 'vay_xep') or ao in ('vay_lien', 'dam_cong_chua', 'ca_si_nu')
     if co_vay or quan == 'lot':
-        fq = truong_quan(m, .0045, 0, 0, 0); zd = m.zh-.115*u; M = may_lop(m, fq, [lambda q: q[:, 2]-z_eo, lambda q: zd-q[:, 2]], 1, h, (), .003*u, .02*u, hop_q); them(M, [vl(dam(C['mau_quan'] if quan.startswith('vay') else C['mau_ao'], .75), .8)], lambda q, zd=zd: np.maximum(q[:, 2]-z_eo, zd-q[:, 2])); quan_ = quan_ or fq
+        fq = truong_quan(m, .0045, 0, 0, 0); zd = m.zh-.115*u if not co_vay else m.zg+.095*u      # mặc váy: quần trong dài gần gối, cùng màu váy, váy bay kiểu nào cũng kín
+        M = may_lop(m, fq, [lambda q: q[:, 2]-z_eo, lambda q: zd-q[:, 2]], 1, h, (), .003*u, .02*u, hop_q); them(M, [vl(dam(C['mau_quan'] if quan.startswith('vay') else C['mau_ao'], .92 if co_vay else .75), .8)], lambda q, zd=zd: np.maximum(q[:, 2]-z_eo, zd-q[:, 2])); quan_ = quan_ or fq
     def vay(f_, z0, z1, loe, mau, mau2, xep=0, bien=0., them_vien=True, hang=12):
         M, (Z, a, V) = vay_loe(m, f_, z0, z1, loe, xep, bien, 60 if xep < 9 else 72, hang); dai_ = max(0., min(1., (m.zg-z1)/(.25*u)+.3)); vls = [vl(mau, .75), vl(mau2, .75)]
         if them_vien: n = len(a); zz = M.w[M.t][:, :, 2].min(1); M.m[zz < Z[-1]+(Z[-3]-Z[-1])*.55] = 1
-        them(M, vls, lambda q: np.maximum(z1+.16*u-q[:, 2], q[:, 2]-z0), .085+.10*(z1 < .3*m.zg), .35+.4*(1-dai_)); return M
+        them(M, vls, lambda q: np.maximum(z1+.16*u-q[:, 2], q[:, 2]-z0), .085, 1., None, can_vay(m, M.w, z1)); return M
     # ---- áo
     c1, c2 = C['mau_ao'], C['mau_ao2']; hinh_f = None; z_nga = m.zh-.015*u; vd1 = [vl(c1, .8), vl(c2, .8)]; ht = cat_hoa(ct['hoa_tiet'], 1); co_cao = False
     def ao_thuong(tay, zg, day=.009, rong_=.010, loe=.010, cat_co=None, mau=None, to=(), vien=True, cong=0., nhan=1., h_=h, them_cat=(), xoe=.05, vung_them=None, vls=None):
