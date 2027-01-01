@@ -27,7 +27,7 @@ function ve() {
   scrollTo(0, 0); if (!dau) (k.querySelector('h1[tabindex]') ?? k).focus({ preventScroll: true }); dau = false; veDau();
 }
 /** Chưa nối được với app thì vẫn có chữ, không để trang trắng. */
-function veCho() { $('#noi-dung').replaceChildren(el('div', { class: 'trang' }, el('div', { class: 'trong' }, el('img', { src: 'hinh/nv-dom_dom.webp', alt: '' }), el('h1', {}, TT.mat ? 'App chưa chạy' : 'Đang mở xưởng phim'), el('p', { class: 'mo' }, TT.mat ? 'Mở tệp NTVRenderVideoGame trên máy. Trang này tự nối lại khi app chạy.' : 'Chờ một chút.')))); }
+function veCho() { $('#noi-dung').replaceChildren(el('div', { class: 'trang' }, el('div', { class: 'trong' }, el('img', { src: 'hinh/nv-dom_dom.webp', alt: '' }), el('h1', {}, TT.mat ? 'App chưa chạy' : 'Đang mở xưởng phim'), el('p', { class: 'mo' }, TT.mat ? 'Mở tệp NTVRenderVideoGame trên máy. Trang này tự nối lại khi app chạy.' : 'App đang đọc phim và kho trên máy. Máy chậm hoặc nhiều phim thì lâu hơn.'), !TT.mat && el('div', { class: 'go pc-go' })))); }
 
 function veDau() {
   const v = dangLam(), x = !v && chuaXem ? layViec(chuaXem) : null, c = $('#chip-ve'), gd = v && giaiDoan(v), p = v ? phanTram(v) : 100;
