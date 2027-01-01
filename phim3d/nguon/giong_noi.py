@@ -95,7 +95,8 @@ def giong_hop(ct, ma=''):
     """Giọng của diễn viên có tay chân: người thì theo tuổi và giới, mỗi người lệch nhau một chút; con khác thì suy từ công thức, mã."""
     ct = ct if isinstance(ct, dict) else {}; v = {**ct, **(ct.get('gia_tri') or {})}; h = hashlib.sha256(str(ma or ct.get('ma') or ct.get('ten')).encode()).digest()
     if isinstance(v.get('giong'), str) and v['giong'] in GIONG: return GIONG[v['giong']]
-    if ct.get('loai') not in (None, 'nguoi') or not ({'tuoi', 'gioi', 'toc', 'ao'} & set(v)): return _giong_con(ct, v, h) if ct.get('loai') else chon_giong(ma or ct)
+    if ct.get('loai') not in (None, 'nguoi') or not v:      # không ghi loại thì là người, giống kho_nv.dung
+        return _giong_con(ct, v, h) if ct.get('loai') else chon_giong(ma or ct)
     try: tuoi = float(v.get('tuoi', 25))
     except (TypeError, ValueError): tuoi = 25.
     ten = unicodedata.normalize('NFC', str(ct.get('ten') or '')).lower(); gioi = re.sub(r'[^a-z]', '', unicodedata.normalize('NFD', str(v.get('gioi') or '')).lower())
