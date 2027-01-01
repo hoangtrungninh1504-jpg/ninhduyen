@@ -288,7 +288,8 @@ test('hai người bị nối nhầm qua chỗ cắt: theo thứ tự trái ph�
   const c = new Cover({ hang: { ds: new Map() }, am: null, thuMuc: goc }), x = c.lay(ma), ch = { dong_tac: true, vai: { n1: 'anh_tuan', n2: 'chi_linh' } }, ai = () => { const n = c.nguoiDien(x, ch); return [0, 2, 4].map((t) => ['anh_tuan', 'chi_linh'].map((v) => n.filter((y) => y.nv === v && y.trong(t, t + 2)).map((y) => y.doc().ten.slice(-1)).join())); };
   c.ganNguoi(x); assert.deepEqual(ai().slice(0, 2), [['1', '2'], ['2', '1']]); assert.equal(x.dong_tac[0].chac, false);
   c.ganTay(ma, { tep: '1.dongtac.json', vai: 'n2', canh: 0 }); c.ganTay(ma, { tep: '2.dongtac.json', vai: 'n1', canh: 0 }); c.ganNguoi(x); assert.deepEqual(ai()[0], ['2', '1'], 'bắt lại vai thì chỗ người dùng đã chỉ vẫn giữ'); assert.throws(() => c.ganTay(ma, { tep: '1.dongtac.json', vai: 'n2', canh: 9 }), /cảnh này/);
-  c.ganTay(ma, { tep: '1.dongtac.json', vai: 'n1' }); c.ganTay(ma, { tep: '2.dongtac.json', vai: 'n2' }); assert.deepEqual(ai(), [['1', '2'], ['1', '2'], ['1', '2']], 'chỉ cả tệp thì mọi cảnh theo'); await c.tat();
+  c.ganTay(ma, { tep: '1.dongtac.json', vai: 'n1' }); c.ganTay(ma, { tep: '2.dongtac.json', vai: 'n2' }); assert.deepEqual(ai(), [['1', '2'], ['1', '2'], ['1', '2']], 'chỉ cả tệp thì mọi cảnh theo');
+  Object.assign(x.dong_tac[1], { tay: undefined, xem_lai: 'dáng bắt được không chắc' }); c.ganNguoi(x); assert.equal(x.dong_tac[1].vai, null, 'dáng không chắc thì không tự dùng'); c.ganTay(ma, { tep: '2.dongtac.json', vai: 'n2' }); c.ganNguoi(x); assert.equal(x.dong_tac[1].vai, 'n2', 'người dùng đã chọn thì dùng'); await c.tat();
 });
 
 test('cú dài bẻ ở lúc không ai nói và nhớ chỗ của mình; chỗ trống lẻ không làm treo; so chép đủ nhanh', async () => {

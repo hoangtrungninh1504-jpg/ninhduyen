@@ -530,11 +530,12 @@ export class Cover {
         rmSync(tam, { recursive: true, force: true }); mkdirSync(tam); writeFileSync(path.join(tam, 'hinh.json'), JSON.stringify({ cu: this.doc(x, 'so_lieu.json').cu.map((c) => ({ tu: c.tu, den: c.den })) })); // bộ bắt dáng đọc chỗ cắt ở đây để không nối người của hai cú
         let loi = null; const r = await this.chayTt(pythonMoiTruong(), [path.join(PHIM3D, 'nguon', 'cover_dong_tac.py'), this.d(ma, 'xem.mp4'), tam, '--mo_hinh', path.join(this.cc.goc, 'mo_hinh'), '--tu', String(moc[k]), '--den', String(moc[k + 1])], th, { env, dong: (s) => { if (s.startsWith('@@NTV ')) try { const e = JSON.parse(s.slice(6)); if (e.phan >= 0) bao((k + e.phan) / (moc.length - 1)); if (e.loi) loi = e.loi; } catch { /* dòng lạ */ } } });
         if (r.ma !== 0) { if (moc.length > 2 && loi) { console.error('Khúc này không bắt được dáng:', loi); continue; } console.error('cover_dong_tac.py:', r.duoi.slice(-3).join(' | ')); throw loi ? new SaiYeuCau(String(loi).slice(0, 300)) : new Error('bắt chuyển động hỏng'); }
-        const co = path.join(tam, 'dong_tac'); for (const f of (existsSync(co) ? readdirSync(co) : []).filter((y) => /^\d{1,2}\.dongtac\.json$/.test(y)).sort((a, b) => parseInt(a, 10) - parseInt(b, 10))) {
+        const co = path.join(tam, 'dong_tac'), bc = new Map((docJson(path.join(co, 'bao_cao.json'))?.nguoi ?? []).map((n) => [String(n?.tep).split('/').at(-1), n])); for (const f of (existsSync(co) ? readdirSync(co) : []).filter((y) => /^\d{1,2}\.dongtac\.json$/.test(y)).sort((a, b) => parseInt(a, 10) - parseInt(b, 10))) {
           const d = docJson(path.join(co, f)); if (!Array.isArray(d?.khop) || !d.khop.length || ds.length >= 200) continue; const bat = Number(d.bat_dau) || 0; // giây tính theo video gốc
           if (nhip) { const T = 60 / nhip.nhip; Object.assign(d, { bpm: nhip.nhip, nhip_dau: +((((nhip.phach?.[0] ?? 0) - bat) % T + T) % T).toFixed(3) }); }
           const tin = d.khop.flatMap((q) => q.map((p) => p?.[3] ?? 0)), ten = `${ds.length + 1}.dongtac.json`; writeFileSync(path.join(moi, ten), JSON.stringify(d));
-          ds.push({ tep: ten, tu: +bat.toFixed(2), den: +(bat + d.khop.length / 24).toFixed(2), tin: +(tin.reduce((a, c) => a + c, 0) / (tin.length || 1)).toFixed(2), cu: (Array.isArray(d.cu) && d.cu.length ? d.cu : [{ tu: bat, den: bat + d.khop.length / 24 }]).map((c) => ({ tu: Number(c.tu) || 0, den: Number(c.den) || 0, ...(Number.isFinite(c.ngang_hinh) ? { x: c.ngang_hinh } : {}) })) });
+          const n = bc.get(f), xem_lai = n?.nham_truoc_sau > 0 ? 'có lúc không rõ mặt trước hay sau lưng' : n?.tin < .45 ? 'dáng bắt được không chắc' : null;
+          ds.push({ tep: ten, ...(xem_lai ? { xem_lai } : {}), tu: +bat.toFixed(2), den: +(bat + d.khop.length / 24).toFixed(2), tin: +(tin.reduce((a, c) => a + c, 0) / (tin.length || 1)).toFixed(2), cu: (Array.isArray(d.cu) && d.cu.length ? d.cu : [{ tu: bat, den: bat + d.khop.length / 24 }]).map((c) => ({ tu: Number(c.tu) || 0, den: Number(c.den) || 0, ...(Number.isFinite(c.ngang_hinh) ? { x: c.ngang_hinh } : {}) })) });
         }
       }
       rmSync(this.d(ma, 'dong_tac'), { recursive: true, force: true, maxRetries: 10, retryDelay: 200 }); await doiTen(moi, this.d(ma, 'dong_tac'));
@@ -544,7 +545,8 @@ export class Cover {
   ganNguoi(x) {
     const pt = this.doc(x, 'phan_tich.json'); if (!pt || !x.dong_tac?.length) return; const { tu, sl } = this.layDoan(x), cu = sl.cu.map((c, i) => ({ tu: c.tu + tu, den: c.den + tu, vai: pt.cu[i]?.vai ?? [] })), g = doanVai(x.dong_tac, cu), rieng = vaiTungCu(x.dong_tac, cu);
     for (const d of x.dong_tac) {
-      if (d.tay) continue; Object.assign(d, g.get(d.tep)); const r = rieng.get(d.tep), dem = new Map(); d.cu.forEach((q, k) => { if (r[k]) dem.set(r[k], (dem.get(r[k]) ?? 0) + q.den - q.tu); });
+      if (d.tay) continue; if (d.xem_lai) { d.vai = null; d.chac = false; for (const q of d.cu) if (!q.tay) delete q.ai; continue; } // dáng không chắc thì không tự dùng, người dùng xem rồi chọn
+      Object.assign(d, g.get(d.tep)); const r = rieng.get(d.tep), dem = new Map(); d.cu.forEach((q, k) => { if (r[k]) dem.set(r[k], (dem.get(r[k]) ?? 0) + q.den - q.tu); });
       if (dem.size) { const xep = [...dem].sort((a, b) => b[1] - a[1]); d.vai = xep[0][0]; d.chac = dem.size === 1; }
       d.cu.forEach((q, k) => { if (!q.tay) { if (r[k]) q.ai = r[k]; else delete q.ai; } });
     }
