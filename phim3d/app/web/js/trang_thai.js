@@ -145,8 +145,9 @@ const NANG_PHUT = { nhap: 25, dep: 130, '2k': 220, '4k': 400 };
 /** Ước cả phim trước khi bấm: { giay (null khi máy chưa vẽ phim nào), viet, byte, chuong }. Phim dài giữ thêm một bản của từng chương để sau này sửa chương nào vẽ lại chương đó. */
 export function uocPhim(x) {
   const n = soChuong(x.dai), ve = uocVe(x), viet = uocViet() ?? 240, do_ = TT.viec.filter((v) => v.trang_thai === 'xong' && !v.ghep && v.chat_luong === x.chat_luong && v.dai >= 5 && TV.dung_luong[v.id] > 1e5).slice(0, 6).map((v) => TV.dung_luong[v.id] / v.dai / (v.chuong ? 2 : 1));
+  const cung = n > 1 ? Math.max(1, Math.min(TT.so_luong?.chon ?? 1, TT.so_luong?.may ?? 1, n / 3)) : 1; // chừng ba chương mới đổi nơi một lần, mà chương cùng nơi phải viết lần lượt
   const moi = do_.length ? do_.reduce((a, b) => a + b, 0) / do_.length : (NANG_PHUT[x.chat_luong] ?? 130) * 1e6 / 60;
-  return { chuong: n, viet: Math.round(viet * (n > 1 ? n + .5 : 1) / 60) * 60, giay: ve === null ? null : ve + viet * n + (n > 1 ? viet / 2 + x.dai * .15 : 0), byte: moi * x.dai * (n > 1 ? 2.1 : 1) };
+  return { chuong: n, viet: Math.round(viet * (n > 1 ? n / cung + .5 : 1) / 60) * 60, giay: ve === null ? null : ve + viet * n / cung + (n > 1 ? viet / 2 + x.dai * .15 : 0), byte: moi * x.dai * (n > 1 ? 2.1 : 1) };
 }
 
 /** Ước thời gian vẽ theo phim cùng kiểu máy vẽ đã làm trên máy này. */

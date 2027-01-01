@@ -145,3 +145,20 @@ Bản kế chỉ lấy việc đạt và được người khác soi; việc ch�
 | Nhân vật cầm, ném, đá đồ vật (bóng, hoa, quà, bóng bay) | Con vật, hỏi Cảm xúc trước khi đụng dien_vien.py | claude/ntv-con-vat | Xem phim chạy, người khác soi đạt |
 | Cửa xe mở, đóng khi người lên xuống; mí mắt xe loang đen lúc chớp | Thêm xe | claude/ntv-them-xe | Ảnh trước, sau; người khác soi đạt |
 | Chép, xóa trong kho tài nguyên, hủy và duyệt phim dài không làm đứng trang; việc Cover xếp hàng chung trên máy ít RAM | Giao diện, phần cover.mjs hỏi Cover | claude/ntv-cover-giao-dien | Đo trang vẫn bấm được lúc chép 2 GB |
+
+## E. Phim dài viết nhiều chương cùng lúc (người dùng chốt 01/01: mặc định 3 chương, chọn 1 tới 5 trong Cài đặt, máy ít RAM tự giảm, hết lượt Claude thì giữ chương đã xong và làm tiếp sau)
+Phiên Phim dài song song, nhánh claude/ntv-phim-dai-song-song. Mốc của người dùng: phim 300 giây, 14 chương mất 2 giờ 32 phút.
+| Việc | Trạng thái | Thế nào là xong |
+|---|---|---|
+| Chia khối ở chỗ đổi nơi hoặc nối bằng hiệu ứng; trong khối viết lần lượt, giữa các khối viết cùng lúc | Đang làm | Bài kiểm Claude giả: thứ tự trong khối đúng, số chương cùng lúc không quá mức chọn |
+| Bảng chung trước khi chia: mã, màu, giọng, xưng hô từng nhân vật; dàn ý ghi rõ kết từng chương | Đang làm | Lời nhắc mọi chương có cùng một bảng; phim thật: nhân vật cùng màu, cùng giọng |
+| Soi cả phim khi viết xong: lặp ý, lệch màu, lệch giọng | Đang làm | Chương lệch được sửa một lần; soi không được thì phim vẫn ra và nói rõ |
+| Số luồng theo RAM: dưới 13 GB là 1, 16 GB tối đa 2, từ 24 GB mới tới 3; tôn trọng khoa_nang.mjs | Đang làm | Đo đỉnh RAM thật rồi chỉnh |
+| Hết lượt hoặc lỗi một luồng: thôi mở chương mới, chương đang chạy làm nốt, làm tiếp đúng chỗ | Đang làm | Bài kiểm hết lượt, một luồng lỗi |
+| Hủy, tắt app, làm tiếp, duyệt từng chương, dòng tiến độ đúng với nhiều chương | Đang làm | Bài kiểm từng mục, xem hình trang |
+| Mục chọn 1 tới 5 ở trang Cài đặt | Đang làm | Bài kiểm bấm trên trang, xem hình |
+| Chọn 1 thì y như cũ; phim dở từ bản cũ mở lại vẫn chạy | Đang làm | Bộ bài phim dài cũ đạt với mức 1 |
+| Phim 14 chương, 300 giây bằng Claude thật: thời gian so với mức 1 trên cùng dàn ý, đỉnh RAM, hình chỗ nối, màu, giọng | Chưa làm | Có bảng số đo, chỉ rõ trường hợp không nhanh hơn |
+| Người khác soi | Điều phối giao sau | Kết luận của người soi |
+
+TẠM DỪNG 01/01 (hết hạn mức ngày). Mã viết nhiều chương cùng lúc đã có nhưng DỞ, CHƯA KIỂM: mới chạy lại phim_dai.test.mjs ở mức 1 (đạt, trừ bài tiếng tự bỏ qua). Còn phải làm: viết phim_song.test.mjs cùng Claude giả (chưa có tệp nào), kiểm trang Cài đặt và dòng tiến độ, chạy phim Claude thật, đo RAM. Lúc ghép: thêm app/phim_song.mjs vào danh sách tệp bắt buộc của dong_goi.py và bài mới vào workflow.

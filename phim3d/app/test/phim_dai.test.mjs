@@ -8,7 +8,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const T = path.dirname(fileURLToPath(import.meta.url)), GOC = mkdtempSync(path.join(tmpdir(), 'ntv phim dài % ')), PY = path.join(GOC, 'py.mjs'), TD = path.join(T, 'trinh_duyet_gia.mjs');
-Object.assign(process.env, { NTV_DU_AN: path.join(GOC, 'du_an'), NTV_TU_TAO: path.join(GOC, 'tu_tao'), NTV_KHO_AM: path.join(GOC, 'kho_am'), NTV_KHO_TN: path.join(GOC, 'kho_tn'), NTV_MOI_TRUONG: path.join(GOC, 'mt'), NTV_CLAUDE: path.join(T, 'claude_gia.mjs'), NTV_PYTHON: PY, PHIM_MAY_VE: 'CYCLES', NTV_KIEU_VE: 'nhanh', NTV_TRINH_DUYET: TD, NTV_DO_PHAN_GIAI: '32x18', NTV_KHONG_MO: '1' });
+Object.assign(process.env, { NTV_DU_AN: path.join(GOC, 'du_an'), NTV_TU_TAO: path.join(GOC, 'tu_tao'), NTV_KHO_AM: path.join(GOC, 'kho_am'), NTV_KHO_TN: path.join(GOC, 'kho_tn'), NTV_MOI_TRUONG: path.join(GOC, 'mt'), NTV_CLAUDE: path.join(T, 'claude_gia.mjs'), NTV_PYTHON: PY, PHIM_MAY_VE: 'CYCLES', NTV_KIEU_VE: 'nhanh', NTV_TRINH_DUYET: TD, NTV_DO_PHAN_GIAI: '32x18', NTV_KHONG_MO: '1', NTV_SO_LUONG: '1' }); // bài này giữ nguyên lối viết từng chương một; viết cùng lúc ở phim_song.test.mjs
 // Bộ dựng hình giả: mỗi chương hai cú, một câu nói, ghi ke_hoach.json; trộn tiếng thì ra m4a im lặng đúng độ dài.
 writeFileSync(PY, `#!/usr/bin/env node
 import { spawnSync } from 'node:child_process'; import { appendFileSync, copyFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'; import path from 'node:path'; import { createHash } from 'node:crypto';
