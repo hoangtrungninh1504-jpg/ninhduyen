@@ -209,6 +209,9 @@ export function docSuaDanY(chu, v, dy) {
   const d = { ...dy, chuong: kq, den: v.dai, ma_cuoi: moi }; lapThieu(kq, v); return { dy: d, sua };
 }
 
+/** Xe hết chương trước đang chạy khác thường thì chương sau viết s, lan, nguoc thế nào cho khớp. */
+const noiChieu = (cuoi) => `${cuoi.some((x) => x.chieu === 'ngược chiều') ? ' Xe ngược chiều: p.them(..., nguoc=True) với đúng số làn đã ghi (lan dương là bên phải của xe chạy ngược), s đủ lớn vì s giảm dần.' : ''}${cuoi.some((x) => x.chieu === 'đang ở đường nhánh') ? ' Xe đang ở đường nhánh: chương này coi đường đó là đường chính, chạy xuôi bình thường (không nguoc), giữ đúng số làn đã ghi.' : ''}${cuoi.some((x) => x.toc < -.3) ? ' Xe đang lùi: bắt đầu với toc_do=0 rồi cho chạy tiếp.' : ''}`;
+
 /** Phần "phim dài" trong lời nhắc viết một chương. */
 function phanDai(hang, v, dy, i) {
   const ds = dy.chuong, c = ds[i], t = batDau(ds), n = ds.length, tr = ds[i - 1], sau = ds[i + 1], nhac = nhacCo(v), th = (k) => `du_an/${hang.duong(maChuong(v.id, k.ma))}`, doc = (k, f) => { try { return JSON.parse(readFileSync(hang.d(maChuong(v.id, k.ma), f), 'utf8')); } catch { return null; } };
@@ -222,7 +225,7 @@ ${v.prompt.length <= 8000 ? `Câu chuyện đầy đủ người dùng kể, đ�
 <ca_phim>
 ${v.prompt}
 </ca_phim>
-` : ''}${tr ? `Chương trước kết ở: ${tr.ket || tr.viec}${cuCuoi ? ` Cú máy cuối: ${[cuCuoi.co, cuCuoi.ke].filter(Boolean).join(', ')}.` : ''}${noiCuoi ? ` Câu nói cuối: ${noiCuoi.ai}: "${noiCuoi.chu}".` : ''}${cuoi?.length ? ` Lúc hết chương: ${cuoi.map((x) => `${x.ten} ở làn ${x.lan}, tốc độ ${x.toc}`).join('; ')}.` : ''}
+` : ''}${tr ? `Chương trước kết ở: ${tr.ket || tr.viec}${cuCuoi ? ` Cú máy cuối: ${[cuCuoi.co, cuCuoi.ke].filter(Boolean).join(', ')}.` : ''}${noiCuoi ? ` Câu nói cuối: ${noiCuoi.ai}: "${noiCuoi.chu}".` : ''}${cuoi?.length ? ` Lúc hết chương: ${cuoi.map((x) => `${x.ten} ở làn ${x.lan}, ${x.chieu ? `${x.chieu}, ` : ''}${x.toc < -.3 ? `đang lùi, tốc độ ${-x.toc}` : `tốc độ ${x.toc}`}`).join('; ')}.${noiChieu(cuoi)}` : ''}
 ${anh ? `Khung hình cuối của chương trước: ${th(tr)}/cuoi.jpg, mở bằng Read để nối cho khớp. ` : ''}Mã của chương trước: ${th(tr)}/canh.py, chỉ đọc phần cuối khi cần giữ đúng làn, tốc độ, nét mặt.
 Nối vào chương này: ${NOI[c.vao]}${c.vao === 'cat' ? `. Cú đầu phải khác hẳn cỡ hoặc góc so với cú cuối của chương trước${tr.noi === c.noi ? ', mà nhân vật vẫn giữ làn, chiều chạy, tốc độ, cảm xúc như lúc hết chương trước' : ''}` : ', app tự làm'}.` : 'Đây là chương mở phim.'}
 ${sau ? `Chương này phải kết đúng ở: ${c.ket || 'chỗ để chương sau nối vào'}. Chương sau (${NOI[sau.vao]}): ${gon(sau.viec, 400)}
