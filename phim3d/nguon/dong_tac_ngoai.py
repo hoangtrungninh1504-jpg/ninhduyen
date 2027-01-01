@@ -42,9 +42,12 @@ def _bu(X, tin):
 
 
 def _muot(X, tin):
-    """Khử rung: lọc trung vị bỏ khung nhảy vọt rồi làm êm, khớp tin thấp được làm êm nhiều hơn."""
+    """Khử rung: lọc trung vị bỏ khung nhảy vọt rồi làm êm. Khớp đang gần như đứng yên hoặc tin thấp thì êm nhiều, khớp vung nhanh thì giữ đúng nhịp."""
     from scipy.ndimage import gaussian_filter1d, median_filter
-    Y = median_filter(X, (5, 1), mode='nearest'); d = np.linalg.norm(X-Y, axis=1, keepdims=True); X = np.where(d > .08, Y, X); a, b = gaussian_filter1d(X, .9, axis=0, mode='nearest'), gaussian_filter1d(X, 2.6, axis=0, mode='nearest'); w = gaussian_filter1d(np.clip((np.nan_to_num(tin)-.3)/.5, 0, 1), 1.5, mode='nearest')[:, None]; return a*w+b*(1-w)
+    Y = median_filter(X, (5, 1), mode='nearest'); d = np.linalg.norm(X-Y, axis=1, keepdims=True); X = np.where(d > .08, Y, X); a, b = gaussian_filter1d(X, 1.1, axis=0, mode='nearest'), gaussian_filter1d(X, 3.2, axis=0, mode='nearest')
+    if len(X) < 3: return a
+    v = np.linalg.norm(np.gradient(b, axis=0), axis=1)*24; w = np.clip((np.nan_to_num(tin)-.3)/.5, 0, 1)*np.clip((v-.12)/.5, 0, 1)
+    w = gaussian_filter1d(w, 2., mode='nearest')[:, None]; return a*w+b*(1-w)
 
 
 def _cat_may(tep, n):
@@ -57,6 +60,70 @@ def _cat_may(tep, n):
 def _tung_cu(X, tin, cat):
     """Làm mượt riêng từng cú máy, không kéo dáng trước chỗ cắt lẫn vào dáng sau."""
     m = [0, *cat, len(X)]; return np.concatenate([_muot(X[a:b], tin[a:b]) for a, b in zip(m, m[1:])])
+
+
+def _khoang(m):
+    """Các quãng liền True: [(đầu, cuối)]."""
+    d = np.flatnonzero(np.diff(np.r_[False, np.asarray(m, bool), False].astype(int))); return [(int(a), int(b)) for a, b in zip(d[::2], d[1::2])]
+
+
+def _quang(ds, tep, n):
+    """Danh sách {tu, den} (giây của video) -> mảng bật tắt từng khung."""
+    ra = np.zeros(n, bool)
+    try:
+        dau = float(tep.get('bat_dau') or 0)
+        for c in ds or []: ra[max(0, round((float(c['tu'])-dau)*24)):max(0, round((float(c['den'])-dau)*24))] = True
+    except (TypeError, ValueError, KeyError, AttributeError, OverflowError): return np.zeros(n, bool)
+    return ra
+
+
+def _noi_huong(P, goc, cat):
+    """Sau chỗ cắt, hướng người được đo theo máy quay mới. Người thì không tự xoay: quay cả đoạn sau về hướng đang đứng. -> (P, goc, [(khung, độ lệch)])."""
+    if not cat: return P, goc, []
+    P = P.copy(); goc = None if goc is None else goc.copy(); doi = []
+    def huong(a, b): v = (P[a:b, HONG[0]]-P[a:b, HONG[1]]+P[a:b, VAI[0]]-P[a:b, VAI[1]]).mean(0); return math.atan2(v[1], v[0])
+    for i in cat:
+        g = (huong(i, min(i+4, len(P)))-huong(max(0, i-4), i)+math.pi) % (2*math.pi)-math.pi
+        if abs(g) < math.radians(12): continue
+        Z = quanh(LEN, -g); P[i:] = nhan(np.broadcast_to(Z, (*P[i:].shape[:2], 3, 3)), P[i:]); doi.append((i, math.degrees(g)))
+        if goc is not None: goc[i:] = nhan(np.broadcast_to(Z, (len(goc)-i, 3, 3)), goc[i:]-goc[i])+goc[i]
+    return P, goc, doi
+
+
+def _day(v, n, k):
+    """Mảng (n, k) từ danh sách mỗi khung k số hoặc null; khung thiếu là NaN. Sai khuôn thì None."""
+    if not isinstance(v, list): return None
+    ra = np.full((n, k), np.nan)
+    for i, q in enumerate(v[:n]):
+        if isinstance(q, list) and len(q) == k and all(isinstance(x, (int, float)) and not isinstance(x, bool) and math.isfinite(x) for x in q): ra[i] = q
+    return ra if np.isfinite(ra[:, 0]).sum() >= 3 else None
+
+
+NGHI = A((.2, .15, .2, .25, .3))      # bàn tay thả lỏng
+
+
+def _ngon(tep, n):
+    """Ngón tay bắt từ video -> {'T': (n, 6) kênh ngon_*}. Khung không thấy tay: giữ dáng cũ một lát rồi thả lỏng."""
+    from scipy.ndimage import gaussian_filter1d, median_filter
+    ra = {}; g = tep.get('ngon')
+    for t in 'TP' if isinstance(g, dict) else '':
+        q = _day(g.get(('P' if t == 'T' else 'T') if tep.get('guong') else t), n, 6)
+        if q is None: continue
+        ok = np.isfinite(q[:, 0]) & (np.nan_to_num(q[:, 5]) >= .3); i = np.flatnonzero(ok)
+        if len(i) < 3: continue
+        v = np.stack([np.interp(np.arange(n), i, q[i, c]) for c in range(5)], 1); v = median_filter(v, (7, 1), mode='nearest')
+        v = muot((v-.12)/.66)      # rõ dáng: gần duỗi thì duỗi hẳn, gần nắm thì nắm hẳn
+        xa = np.abs(np.arange(n)[:, None]-i[None]).min(1) if n*len(i) < 4e7 else np.zeros(n); w = np.clip((xa-10)/12., 0, 1)[:, None]; v = gaussian_filter1d(v*(1-w)+NGHI*w, 1.2, axis=0, mode='nearest')
+        ra[t] = np.c_[np.clip(v[:, 0]*1.2, 0, 1.1), v[:, 1:], np.clip(1-v[:, 1:].max(1)*3, 0, 1)*.35]
+    return ra
+
+
+def _net_mat(tep, n):
+    """Nét mặt bắt từ video -> {nút: (n,)}; khung không thấy mặt thì về 0."""
+    g = tep.get('net_mat'); ten = g.get('nut') if isinstance(g, dict) else None
+    if not isinstance(ten, list) or not all(isinstance(x, str) for x in ten): return {}
+    q = _day(g.get('gia_tri'), n, len(ten)); duoc = ('may', 'cuoi', 'ham', 'tron', 'nham_mat', 'nhin_x', 'nhin_z', 'buon')
+    return {} if q is None else {k: np.clip(np.nan_to_num(q[:, i]), -1, 1)*(-1 if k == 'nhin_x' and tep.get('guong') else 1) for i, k in enumerate(ten) if k in duoc}
 
 
 def doc(tep):
@@ -76,13 +143,15 @@ def doc(tep):
         P = P[:, doi]*(-1, 1, 1); tin = tin[:, doi]; goc = None if goc is None else goc*(-1, 1, 1)
     mat = ((tin[:, VAI] < .3).all(1) | (tin[:, HONG] < .3).all(1))      # mất hẳn người
     if mat.all(): raise LoiTep(f'{ten} không thấy rõ người ở khung nào')
-    dai = 0; cat = len(P)
-    for i, m in enumerate(mat):
-        dai = dai+1 if m else 0
-        if dai > 48 and cat == len(P): cat = i-48
-    if cat < len(P):
-        if cat < 12: raise LoiTep(f'{ten}: người khuất quá lâu ngay từ đầu')
-        nhac.append(f'từ giây {cat/24:.1f} người khuất quá lâu nên chỉ lấy tới đó'); P, tin, mat = P[:cat], tin[:cat], mat[:cat]; goc = None if goc is None else goc[:cat]
+    kq = _khoang(mat); nua = _quang(tep.get('nua_tren'), tep, len(P))
+    if kq and kq[0][0] == 0 and kq[0][1] > 48: raise LoiTep(f'{ten}: người khuất quá lâu ngay từ đầu')
+    if kq and kq[-1][1] == len(P) and kq[-1][1]-kq[-1][0] > 48:
+        cat = kq[-1][0]; nhac.append(f'từ giây {cat/24:.1f} người khuất quá lâu nên chỉ lấy tới đó'); P, tin, mat, nua = P[:cat], tin[:cat], mat[:cat], nua[:cat]; goc = None if goc is None else goc[:cat]
+    P, tin = P.copy(), tin.copy()
+    for a, b in _khoang(mat):
+        if b-a <= 48: continue
+        nhac.append(f'từ giây {a/24:.1f} tới {b/24:.1f} người khuất nên nhân vật đứng giữ dáng'); P[a:b-10] = P[a-1]; tin[a:b-10] = np.minimum(tin[a-1], .5); mat[a:b-10] = False
+        if goc is not None: goc = goc.copy(); goc[a:b-10] = goc[a-1]
     tin = np.where(mat[:, None], 0, tin); R = np.zeros_like(P); thieu = []; cat_may = _cat_may(tep, len(P))
     for c in range(33):
         x = _bu(P[:, c], tin[:, c])
@@ -101,9 +170,12 @@ def doc(tep):
     if goc is not None:
         ok = np.isfinite(goc).all(1); goc = np.stack([np.interp(np.arange(len(goc)), np.flatnonzero(ok), goc[ok, c]) for c in range(3)], 1) if ok.any() else None
         if goc is not None:
+            goc = goc.copy()
             for i in cat_may: goc[i:] += goc[i-1]-goc[i]      # qua chỗ cắt máy, đường đi bắt đầu lại từ gốc: nối tiếp chỗ đang đứng
             goc = _muot(goc, np.ones(len(goc)))
-    return dict(P=R, goc=goc, tin=tin, ten=str(tep.get('ten') or ten)[:80], bpm=tep.get('bpm'), nhip_dau=float(tep.get('nhip_dau') or 0), lap=bool(tep.get('lap')), ghi_chu=nhac)
+    R, goc, doi = _noi_huong(R, goc, cat_may)
+    if doi: nhac.append('video đổi góc máy: '+', '.join(f'giây {i/24:.1f} lệch {g:.0f} độ' for i, g in doi)+'. Nhân vật vẫn đứng nguyên hướng, muốn giống video thì đổi chỗ đặt máy ở đúng giây đó')
+    return dict(P=R, goc=goc, tin=tin, cat=cat_may, nua=nua, ngon=_ngon(tep, len(R)), net_mat=_net_mat(tep, len(R)), ten=str(tep.get('ten') or ten)[:80], bpm=tep.get('bpm'), nhip_dau=float(tep.get('nhip_dau') or 0), lap=bool(tep.get('lap')), ghi_chu=nhac)
 
 
 def _khung3(x, z):
@@ -124,6 +196,38 @@ def cham_dat(d):
     return (cao < .08) & (np.linalg.norm(np.gradient(g[:, None]+ban, axis=0)[..., :2], axis=2)*24/chan < 1.1), g, chan
 
 
+def _cham_lien(cham):
+    """Bỏ nhấp nháy: nhấc dưới 4 khung coi như vẫn chạm, chạm dưới 3 khung coi như lướt qua."""
+    cham = cham.copy()
+    for j in range(cham.shape[1]):
+        for a, b in _khoang(~cham[:, j]):
+            if b-a < 4 and a > 0 and b < len(cham): cham[a:b, j] = True
+        for a, b in _khoang(cham[:, j]):
+            if b-a < 3: cham[a:b, j] = False
+    return cham
+
+
+def _ghim(c, cham, ban=.15):
+    """Bàn chân đang trụ đứng yên một chỗ. Trôi quá xa thì là bước nhỏ: nhấc chân đặt sang chỗ mới, không lết."""
+    c = c.copy(); n = len(c)
+    for a, b in _khoang(cham):
+        moc = []; i = a
+        while i < b:
+            k = i
+            while k+1 < b and np.linalg.norm(c[k+1, :2]-np.median(c[i:k+1, :2], 0)) < ban: k += 1
+            moc.append((i, k+1, np.median(c[i:k+1, :2], 0))); i = k+1
+        if len(moc) > 1: moc = [q for q in moc if q[1]-q[0] >= 5] or [(a, b, np.median(c[a:b, :2], 0))]
+        d0, d1 = moc[0][2]-c[a, :2], moc[-1][2]-c[b-1, :2]; c[a:b, 2] = 0
+        for x, (i, k, q) in enumerate(moc): c[(a if x == 0 else i):(b if x == len(moc)-1 else moc[x+1][0]), :2] = q
+        for (_, _, q0), (i, _, q1) in zip(moc, moc[1:]):      # bước nhỏ 7 khung
+            u, v = max(a, i-3), min(b, i+4); w = muot(np.linspace(0, 1, v-u))[:, None]; c[u:v, :2] = q0+(q1-q0)*w; c[u:v, 2] = .07*np.sin(np.linspace(0, math.pi, v-u))
+        for i in range(1, 6):      # vào, ra chỗ ghim êm
+            w = 1-muot(i/6)
+            if a-i >= 0 and not cham[a-i]: c[a-i, :2] += d0*w
+            if b-1+i < n and not cham[b-1+i]: c[b-1+i, :2] += d1*w
+    return c
+
+
 class KenhNgoai:
     kieu, truot, can, mem, nhom = 'muot', False, False, 0., ''
     def __init__(s, d, b, K, bpm): s.ten = s.ta = d['ten']; s.b, s.duong, s.mocs, s.kieu_moc, s.mat, s.di = b, K, {}, [], (), (0, 0, 0); s.bpm, s.lap, s.nhip = bpm, d['lap'], float(b[-1])
@@ -133,7 +237,7 @@ class KenhNgoai:
 def kenh(d, X, giu_cho=True):
     """Đổi sang kênh tư thế của bộ xương X. giu_cho: hông dời theo video; False thì nhảy tại chỗ."""
     from nv_ghep import goc_cnx, _lech_goc
-    P = d['P']; n = len(P); cham, g, L = cham_dat(d); T, F = (lambda i: P[:, i]), {}; hg, va = P[:, HONG].mean(1), P[:, VAI].mean(1)
+    P = d['P']; n = len(P); cham, g, L = cham_dat(d); cham = _cham_lien(cham); T, F = (lambda i: P[:, i]), {}; hg, va = P[:, HONG].mean(1), P[:, VAI].mean(1)
     Gh = _khung3(P[:, 23]-P[:, 24], (va-hg)*.35+A((0, 0, 1.))*np.linalg.norm(va-hg, axis=1, keepdims=True)*.65); Gn = _khung3(P[:, 11]-P[:, 12], va-hg); tai = P[:, 7]-P[:, 8]; ng = P[:, 0]-(P[:, 7]+P[:, 8])/2; ng = chuan(ng); y = -ng; x = chuan(tai-y*(tai*y).sum(1, keepdims=True)); Gd = np.stack([x, y, np.cross(x, y)], -1)@quanh(TRAI, math.radians(-8))
     yaw = np.unwrap(np.arctan2(Gh[:, 1, 0], Gh[:, 0, 0])); yaw0 = yaw[0]; Z0 = quanh(LEN, -yaw0); g = nhan(np.broadcast_to(Z0, (n, 3, 3)), g-g[0]*(1, 1, 0)); xo = lambda M: Z0@M; Gh, Gn, Gd = xo(Gh), xo(Gn), xo(Gd); V = nhan(np.broadcast_to(Z0, (n, 33, 3, 3)), P-hg[:, None])
     dung = np.percentile(g[:, 2], 85); he = np.stack([g[:, 0], -g[:, 1], g[:, 2]-dung], 1)/L; san = dung-L*1.0
@@ -143,24 +247,27 @@ def kenh(d, X, giu_cho=True):
     for j, t in enumerate('TP'):
         sg = BEN[t]; a, m, e = V[:, VAI[j]], V[:, KHUYU[j]], V[:, CO_TAY[j]]; l = float(np.median(np.linalg.norm(m-a, axis=1)+np.linalg.norm(e-m, axis=1))); w = nhan(T_(N), chuan(e-a))*np.clip(np.linalg.norm(e-a, axis=1)/l, 0, 1)[:, None]; K['tay_'+t] = w*(sg, 1, 1)
         be = nhan(N, np.broadcast_to(A((sg*.42, -.62, -.62)), (n, 3))); K['khuyu_'+t] = em(np.clip(_lech_goc(e-a, m-a, be, -sg, K, ''), -150, 150), 2)
-        f = V[:, TRO[j]]*.5+V[:, UT[j]]*.5-e; n_ = np.cross(V[:, TRO[j]]-e, V[:, UT[j]]-e)*(-sg); K['long_'+t] = nhan(T_(N), chuan(em(n_, 2)))*(sg, 1, 1); f = chuan(f); c = np.clip((f*chuan(e-m)).sum(1), -1, 1); K['huong_'+t] = nhan(T_(N), chuan(em(f, 1)))*(sg, 1, 1); K['ngon_'+t] = np.tile(A((.2, .15, .2, .25, .3, .1)), (n, 1))
+        f = V[:, TRO[j]]*.5+V[:, UT[j]]*.5-e; n_ = np.cross(V[:, TRO[j]]-e, V[:, UT[j]]-e)*(-sg); K['long_'+t] = nhan(T_(N), chuan(em(n_, 2)))*(sg, 1, 1); f = chuan(f); c = np.clip((f*chuan(e-m)).sum(1), -1, 1); K['huong_'+t] = nhan(T_(N), chuan(em(f, 1)))*(sg, 1, 1); K['ngon_'+t] = d['ngon'][t] if t in d.get('ngon', {}) else np.tile(A((*NGHI, .1)), (n, 1))
         # chân: chỗ bàn chân trên sàn, tính theo bề dài chân
         W = g+V[:, CO_CHAN[j]]; got, mui = g+V[:, GOT[j]], g+V[:, NGON_CHAN[j]]; day = np.minimum(got[:, 2], mui[:, 2])-san; f = mui-got; pit = np.degrees(np.arctan2(-f[:, 2], np.maximum(np.linalg.norm(f[:, :2], axis=1), 1e-3))); nen = np.percentile(pit, 40) if cham[:, j].any() else 0.; pit = pit-np.median(pit[cham[:, j]]) if cham[:, j].sum() > 5 else pit-nen; yc = np.unwrap(np.arctan2(f[:, 0], -f[:, 1])); z = np.maximum(day-np.percentile(day[cham[:, j]], 50) if cham[:, j].sum() > 3 else day-day.min(), 0); z = np.where(cham[:, j], 0, z); z = em(z, 1)
         K['chan_'+t] = np.stack([sg*(W[:, 0]-sg*hx)/L, -W[:, 1]/L, z/L], 1); pit = np.where(cham[:, j] & (abs(pit) < 16), 0, pit); K['ban_'+t] = np.stack([em(np.clip(pit, -35, 60), 1), sg*np.degrees(em(yc, 2))], 1); hip, goi, co = V[:, HONG[j]], V[:, GOI[j]], V[:, CO_CHAN[j]]
         Zf = np.stack([np.sin(yc), -np.cos(yc), 0*yc], 1); hh = chuan(nhan(Gh, np.broadcast_to(TRUOC, (n, 3)))*A((1, 1, .3))); K['goi_'+t] = em(np.clip(_lech_goc(co-hip, goi-hip, chuan(Zf*.55+hh*.45), -sg, K, ''), -70, 70), 2)
     if not giu_cho:
         for t in 'TP': c = K['chan_'+t]; c0 = g[:, :2]/L; c[:, 0] -= BEN[t]*em(c0[:, :1], 36)[:, 0]; c[:, 1] += em(c0[:, 1:], 36)[:, 0]
-    # chân đang trụ thì ghim một chỗ
-    for j, t in enumerate('TP'):
-        c = K['chan_'+t]; i = 0
-        while i < n:
-            if not cham[i, j]: i += 1; continue
-            k = i
-            while k+1 < n and cham[k+1, j] and np.linalg.norm(c[k+1, :2]-c[i, :2]) < .16: k += 1
-            if k-i > 2: c[i:k+1, :2] = np.median(c[i:k+1, :2], 0)
-            i = k+1
-        c[:, :2] = em(c[:, :2], 1)
-    bpm = float(d['bpm'] or 120); return KenhNgoai(d, np.arange(n)/24*bpm/60, K, bpm)
+    nua = d.get('nua'); nua = nua if nua is not None and nua.any() else None
+    if nua is not None:      # chỉ thấy nửa người trên: chân là đoán, cho đứng vững dưới hông
+        w = np.zeros((n, 1)); w[nua] = 1; w = em(w, 4); h0 = K['hong'].copy()
+        for a, b in _khoang(nua): h0[a:b] = (*np.median(h0[a:b, :2], 0), -.01)
+        h0 = np.where(nua[:, None], h0, K['hong']); K['hong'] = K['hong']*(1-w)+h0*w
+        for t in 'TP':
+            for q, v in (('chan_', np.stack([BEN[t]*h0[:, 0]+.05, h0[:, 1], 0*h0[:, 0]], 1)), ('ban_', A((0., 8.))), ('goi_', 0.)): K[q+t] = K[q+t]*((1-w) if K[q+t].ndim == 2 else (1-w[:, 0]))+v*(w if K[q+t].ndim == 2 else w[:, 0])
+        cham = cham | nua[:, None]
+    for t, j in (('T', 0), ('P', 1)): K['chan_'+t] = _ghim(K['chan_'+t], cham[:, j])
+    for i in d.get('cat') or []:      # chỗ cắt máy: dáng hai bên khác nhau, trộn nhanh trong một phần tư giây thay vì giật
+        m = min(6, n-i); w = (1-muot((np.arange(m)+1)/(m+1)))
+        for q, v in K.items():
+            if q != 'hong' and v.ndim == 2 and not q.startswith(('ngon', 'chan')): v[i:i+m] += (v[i-1]-v[i])*w[:, None]
+    bpm = float(d['bpm'] or 120); ra = KenhNgoai(d, np.arange(n)/24*bpm/60, K, bpm); ra.nut = d.get('net_mat') or {}; return ra
 
 
 def ghi(P, tep=None, ten='', goc=None, tin=None, **k):

@@ -99,7 +99,8 @@ export function envDung() {
 export function envClaude() {
   const e = themPath(process.env, path.dirname(process.execPath));
   for (const k of Object.keys(e)) if (/^(CLAUDECODE|CLAUDE_CODE_ENTRYPOINT)$/.test(k)) delete e[k];
-  return { ...e, BASH_DEFAULT_TIMEOUT_MS: '900000', BASH_MAX_TIMEOUT_MS: '1200000' };
+  // Claude lỡ gõ cd vào thư mục phim thì các quyền './...' tính theo chỗ mới, và chính canh.py bị từ chối ghi: về lại thư mục app sau mỗi lệnh.
+  return { ...e, BASH_DEFAULT_TIMEOUT_MS: '900000', BASH_MAX_TIMEOUT_MS: '1200000', CLAUDE_BASH_MAINTAIN_PROJECT_WORKING_DIR: '1' };
 }
 
 async function timPython() {
@@ -115,6 +116,8 @@ async function timPython() {
   return null;
 }
 
+/** Ổ cứng chậm, trình diệt virus quét lần đầu: lệnh đầu tiên có thể mất cả phút. Quá giờ nghĩa là máy chậm, không phải thiếu. */
+const CHO_MAY = Number(process.env.NTV_CHO_MAY) || 120, MAY_CHAM = 'Máy đang chậm nên chưa kiểm tra xong, cứ dùng bình thường hoặc lát nữa bấm Kiểm tra lại.';
 const KIEM_GOI = 'import importlib.metadata as m\nfor g in ("bpy","numpy","scipy","scikit-image","pillow"):\n  try: print("GOI",g,m.version(g))\n  except Exception: print("GOI",g,"-")';
 
 async function kiemClaude() {
@@ -123,10 +126,11 @@ async function kiemClaude() {
   if (!c) return { ...caiDat, tot: false, nut: { viec: 'cai', chu: 'Cài Claude Code' }, chu: 'Chưa thấy Claude Code trên máy này.', cachLam: WIN
     ? { buoc: 'Mở PowerShell (bấm phím Windows, gõ PowerShell, Enter), dán lệnh dưới rồi Enter. Cài xong gõ claude để đăng nhập, sau đó bấm Kiểm tra lại.', lenh: 'irm https://claude.ai/install.ps1 | iex' }
     : { buoc: 'Mở Terminal, dán lệnh dưới rồi Enter. Cài xong gõ claude để đăng nhập, sau đó bấm Kiểm tra lại.', lenh: 'curl -fsSL https://claude.ai/install.sh | bash' } };
-  const v = await hoi(c.lenh, [...c.truoc, '--version'], { env: envClaude() });
+  const v = await hoi(c.lenh, [...c.truoc, '--version'], { env: envClaude(), hanGiay: CHO_MAY });
+  if (v.hetGio) return { ...caiDat, tot: true, chu: `Đã có trên máy. ${MAY_CHAM}` };
   const ban = v.ra.match(/\d+\.\d+\.\d+/)?.[0];
   if (v.ma !== 0 || !ban) return { ...caiDat, tot: false, chu: 'Có Claude Code nhưng không chạy được.', cachLam: { buoc: 'Mở cửa sổ lệnh, chạy lệnh dưới xem báo lỗi gì, hoặc cài lại Claude Code.', lenh: 'claude --version' } };
-  const s = await hoi(c.lenh, [...c.truoc, 'auth', 'status'], { env: envClaude() });
+  const s = await hoi(c.lenh, [...c.truoc, 'auth', 'status'], { env: envClaude(), hanGiay: CHO_MAY });
   let vao = null;
   try { vao = JSON.parse(s.ra.slice(s.ra.indexOf('{'), s.ra.lastIndexOf('}') + 1)).loggedIn; } catch { /* bản cũ không có lệnh này */ }
   if (vao === false) return { ...caiDat, tot: false, nut: { viec: 'dang-nhap', chu: 'Đăng nhập Claude' }, chu: `Đã cài bản ${ban} nhưng chưa đăng nhập.`, cachLam: { buoc: 'Mở cửa sổ lệnh, chạy lệnh dưới, đăng nhập trên trang web vừa mở, rồi quay lại bấm Kiểm tra lại.', lenh: 'claude auth login' } };
@@ -134,16 +138,16 @@ async function kiemClaude() {
 }
 
 async function coFfmpeg() {
-  const r = await hoi('ffmpeg', ['-version'], { env: envDung() });
+  const r = await hoi('ffmpeg', ['-version'], { env: envDung(), hanGiay: CHO_MAY }); if (r.hetGio) return 'có'; // mở được mà chậm thì vẫn là có
   return r.ma === 0 ? (r.ra.match(/ffmpeg version (\S+)/)?.[1] ?? 'có') : null;
 }
 
 /** Danh sách mục cho màn hình Cài đặt. */
 export async function kiemTra() {
   const py = pythonMoiTruong();
-  const [claude, goi, ff] = await Promise.all([kiemClaude(), existsSync(py) ? hoi(py, ['-c', KIEM_GOI], { env: envDung(), hanGiay: 60 }) : null, coFfmpeg()]);
+  const [claude, goi, ff] = await Promise.all([kiemClaude(), existsSync(py) ? hoi(py, ['-c', KIEM_GOI], { env: envDung(), hanGiay: CHO_MAY }) : null, coFfmpeg()]);
   const co = Object.fromEntries([...(goi?.ra ?? '').matchAll(/^GOI (\S+) (\S+)$/gm)].map((m) => [m[1], m[2]]));
-  const thieu = GOI.filter((g) => { const [t, b] = g.split('=='); return !co[t] || co[t] === '-' || (b && co[t] !== b); });
+  const thieu = goi?.hetGio ? [] : GOI.filter((g) => { const [t, b] = g.split('=='); return !co[t] || co[t] === '-' || (b && co[t] !== b); });
   const python = thieu.length === 0 ? { ban: '3.13' } : await timPython();
   const node = process.versions.node, may = mayVe(), kieu = kieuVe(), thieuGi = thieuNhanh(), nhanh = thieuGi ? null : await mayNhanh();
   const duocNhanh = !!nhanh && !nhanh.loi, cu = may === 'EEVEE' ? 'Blender EEVEE trên card đồ họa' : may === 'CYCLES' ? 'Blender Cycles trên bộ xử lý (CPU)' : 'Blender';
@@ -155,7 +159,7 @@ export async function kiemTra() {
     claude,
     python ? { ma: 'python', ten: 'Python 3.13', tot: true, chu: python.ban === '3.13' ? 'Đã có trong bộ dựng hình.' : `Bản ${python.ban}.` }
       : { ma: 'python', ten: 'Python 3.13', tot: false, tuCai: WIN, chu: 'Chưa có đúng bản 3.13. Bộ dựng hình chỉ chạy với bản này.', cachLam: { buoc: WIN ? 'Bấm Cài phần còn thiếu để app tự cài bằng winget. Không được thì tải bản 3.13 tại python.org.' : 'Cài Python 3.13 từ python.org hoặc bằng lệnh dưới, rồi bấm Kiểm tra lại.', lenh: WIN ? 'winget install -e --id Python.Python.3.13' : 'sudo apt install python3.13 python3.13-venv', link: 'https://www.python.org/downloads/' } },
-    { ma: 'goi', ten: 'Bộ dựng hình Blender', tot: thieu.length === 0, tuCai: true, chu: thieu.length === 0 ? `Blender ${co.bpy} và các thư viện đã sẵn sàng.` : existsSync(py) ? `Còn thiếu: ${thieu.map((g) => g.split('==')[0]).join(', ')}. Bấm Cài phần còn thiếu để tải thêm.` : 'Chưa cài. Bấm Cài phần còn thiếu để tải, khoảng 250 đến 450 MB, chỉ một lần.' },
+    { ma: 'goi', ten: 'Bộ dựng hình Blender', tot: thieu.length === 0, tuCai: true, chu: goi?.hetGio ? MAY_CHAM : thieu.length === 0 ? `Blender ${co.bpy} và các thư viện đã sẵn sàng.` : existsSync(py) ? `Còn thiếu: ${thieu.map((g) => g.split('==')[0]).join(', ')}. Bấm Cài phần còn thiếu để tải thêm.` : 'Chưa cài. Bấm Cài phần còn thiếu để tải, khoảng 250 đến 450 MB, chỉ một lần.' },
     { ma: 'ffmpeg', ten: 'Ghép video (ffmpeg)', tot: !!ff, tuCai: true, chu: ff ? 'Đã sẵn sàng.' : 'Chưa có. Bấm Cài phần còn thiếu để app tải bản dùng riêng.' },
     { ma: 'may_ve', ten: 'Kiểu vẽ', tot: true, chu: chuVe },
     thuMucGiong() ? { ma: 'giong', ten: 'Giọng đọc tiếng Việt', tot: true, chu: 'Đã sẵn sàng, đọc ngay trên máy này.' }
@@ -214,7 +218,8 @@ export async function caiDat(bao, giuViec) {
   if (thieu) bao({ buoc: 'Cài bộ dựng hình Blender', chu: 'Bước này lâu nhất, khoảng 250 đến 450 MB.', phan: null });
   if (thieu) await pip('Cài bộ dựng hình Blender', GOI);
   bao({ buoc: 'Mở thử bộ dựng hình', phan: null });
-  const thu = await goi(py, ['-c', 'import bpy;print("BPY_DUOC")'], { env: envDung(), hanGiay: 180 });
+  const thu = await goi(py, ['-c', 'import bpy;print("BPY_DUOC")'], { env: envDung(), hanGiay: 480 });
+  if (thu.hetGio) throw new Error('Đã tải Blender nhưng máy mở quá lâu, thường do ổ đĩa chậm hoặc trình diệt virus đang quét. Chờ vài phút rồi bấm Cài phần còn thiếu lần nữa, app không tải lại từ đầu.');
   if (thu.ma !== 0) throw loi(WIN ? 'Đã tải Blender nhưng không mở được. Thường do thiếu Microsoft Visual C++ Redistributable: tải tại https://aka.ms/vs/17/release/vc_redist.x64.exe, cài xong bấm Cài phần còn thiếu lần nữa.' : 'Đã tải Blender nhưng không mở được.', thu);
   if (!(await coFfmpeg())) {
     bao({ buoc: 'Cài phần ghép video', phan: null });
@@ -245,7 +250,7 @@ export async function thuMayVe(goi = (l, t, c) => chay(l, t, c).xong) {
   const r = await goi(pythonMoiTruong(), [path.join(APP, 'thu_eevee.py'), anh], { env: { ...envDung(), PHIM_MAY_VE: 'EEVEE' }, hanGiay: 240, dong: (d) => { if (d.trim() === 'EEVEE_DUOC') duoc = true; } });
   rmSync(anh, { force: true });
   mkdirSync(MOI_TRUONG, { recursive: true });
-  const may = duoc && r.ma === 0 ? 'EEVEE' : 'CYCLES';
+  const may = duoc && r.ma === 0 ? 'EEVEE' : 'CYCLES'; if (r.hetGio) return may; // quá giờ vì máy chậm thì không ghi nhớ, lần sau thử lại
   writeFileSync(TEP_MAY_VE, JSON.stringify({ may, luc: new Date().toISOString() }));
   return may;
 }

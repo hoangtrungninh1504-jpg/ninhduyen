@@ -15,7 +15,7 @@ import sys, os
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from chung import *
 import inspect, json, random, unicodedata, subprocess, shutil, zlib, hashlib, re, chung, kho_dem, do_vat as dv      # kho đồ vật, hình ảnh của người dùng
-import chuyen_canh, hieu_ung, may_quay as mq      # hàm may_quay của chung vẫn giữ tên cũ
+import chuyen_canh, hieu_ung, thoi_tiet, may_quay as mq      # hàm may_quay của chung vẫn giữ tên cũ
 
 THU_TEN = ('ho', 'soi', 'te', 'sau')
 CAM_XUC = {   # may, cuoi, nham_mat
@@ -615,7 +615,7 @@ class _AmThanh:
         return s.tieng
 
 
-class Phim(_AmThanh, mq.MayQuay, hieu_ung.CuaPhim):
+class Phim(_AmThanh, mq.MayQuay, hieu_ung.CuaPhim, thoi_tiet.CuaPhim):
     def __init__(s, boi_canh, giay=4):
         s.giay = _so(giay, 'giay')
         if not .1 <= s.giay <= 300: raise ValueError('giay phải từ 0.1 đến 300')
@@ -822,6 +822,9 @@ class Phim(_AmThanh, mq.MayQuay, hieu_ung.CuaPhim):
     def hoan_tat(s):
         """Ghi mọi chuyển động thành keyframe. Gọi sau khi đã đặt xong diễn xuất."""
         if s._xong: return
+        if s._tt_troi:
+            thoi_tiet.troi_u_am(s)
+            if not __import__("thu").BO_LONG: thoi_tiet.dung_blender(s)      # máy vẽ nhanh tự vẽ hạt
         s._xong = True; s.khop_loi(); s._truoc_khi_chay()      # chốt tốc độ, dốc nhảy trước, để máy quay theo đúng xe
         if not s.may: s.dao_dien() if s.nv else s.may_dung(s.ven_duong(10, 2, 2), s.ven_duong(40, 0, 1))
         if s.ct or s._tk: s._chuan_ke()
