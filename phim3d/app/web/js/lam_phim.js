@@ -306,7 +306,7 @@ function oAmPhim() {
 const THAN = {
   dv: () => {
     const song = dsNhanVat().filter((x) => x.ngan === 'Đồ vật sống'), cua = oTaiNguyen(S.tn, () => { doi(); }), dung = trongPhim();
-    return [el('fieldset', {}, el('legend', {}, 'Đồ vật, ảnh của bạn'), cua ?? el('p', { class: 'mo' }, 'Kho chưa có đồ vật nào của bạn. Thêm tệp 3D (GLB, FBX, OBJ, STL) hoặc ảnh từ máy, rồi quay lại đây chọn.'), el('a', { class: 'nut', href: '#kho/do_vat' }, ic('them'), 'Thêm đồ vật từ máy')),
+    return [el('fieldset', {}, el('legend', {}, 'Đồ vật, ảnh đặt vào cảnh'), cua ?? el('p', { class: 'mo' }, 'Kho chưa có đồ vật nào của bạn. Thêm tệp 3D (GLB, FBX, OBJ, STL) hoặc ảnh từ máy, rồi quay lại đây chọn.'), el('a', { class: 'nut', href: '#kho/do_vat' }, ic('them'), 'Thêm đồ vật từ máy')),
       ...oTim('Tìm đồ vật', [el('fieldset', {}, el('legend', {}, 'Đồ vật biết nói có sẵn'), el('p', { class: 'mo nho' }, 'Có mắt, miệng, tay chân, đóng phim như một nhân vật.'), el('div', { class: 'luoi nv' }, song.map((x) => oThe({ kieu: 'checkbox', ten: 'dv', ma: x.ma, chon: dung.includes(x.ma), hinh: x.hinh, chu: x.ten, tim: x.tinh, dau: '✓', doi: (o) => { if (!o.checked) boNV(x.ma); else if (hetCho(x)) { o.checked = false; return bao(hetCho(x), { xau: true }); } else S.nv.push({ ten: x.ma, cuoi: null }); doi(); } }))))]),
       el('p', { class: 'mo nho' }, 'Đồ cầm tay như ô, hoa, điện thoại thì viết vào lời kể, ví dụ “Bé Na cầm ô đi dưới mưa”.')];
   },
@@ -330,7 +330,7 @@ const THAN = {
     const luoi = (ten, l) => l.length > 0 && el('fieldset', {}, el('legend', {}, ten), el('div', { class: 'luoi' }, l.map((x) => oThe({ kieu: 'checkbox', ten: 'bc', ma: x.ma, chon: S.bc.includes(x.ma), hinh: x.hinh, trong: ic('nui'), chu: x.ten, dau: nhieu > 1 ? String(S.bc.indexOf(x.ma) + 1 || '') : '✓', doi: (o) => { if (!o.checked) S.bc = S.bc.filter((m) => m !== x.ma); else if (nhieu === 1) S.bc = [x.ma]; else if (S.bc.length >= nhieu) { o.checked = false; return bao(`Mỗi phim tối đa ${nhieu} nơi.`, { xau: true }); } else S.bc.push(x.ma); doi(); veTo(); } }))));
     const tn = oTaiNguyen(S.tn, doi);
     return [el('p', { class: 'mo' }, nhieu > 1 ? `Chọn tới ${nhieu} nơi, phim đi qua theo số thứ tự. Bỏ trống thì Claude chọn.` : 'Bỏ trống thì Claude chọn.'), ...oTim('Tìm bối cảnh', [luoi('Của bạn', ds.filter((x) => x.nguon === 'rieng')), luoi('Thiên nhiên', ds.filter((x) => !x.pho && x.nguon !== 'rieng')), luoi('Phố xá', ds.filter((x) => x.pho && x.nguon !== 'rieng'))]), nut('Tạo bối cảnh của bạn', () => taoRoiDung('boi_canh', 'bc'), { hinh: 'them' }),
-      tn && el('fieldset', {}, el('legend', {}, 'Đặt thêm đồ vật, ảnh của bạn vào phim'), tn)];
+      tn && el('fieldset', {}, el('legend', {}, 'Đặt thêm đồ vật, ảnh vào phim'), tn)];
   },
   am: () => {
     const co = trongPhim(), g = TT.giong, oGiay = el('div', { class: 'can-noi', 'aria-live': 'polite' });

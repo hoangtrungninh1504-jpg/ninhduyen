@@ -28,6 +28,7 @@ import { TachGiong } from './tach_giong.mjs';
 import { Card } from './card.mjs';
 import { KHOA } from './khoa_nang.mjs';
 import { KHO_TN, KhoTaiNguyen, nganAmThanh, NANG_NHAT as NANG_NHAT_TN } from './kho_tai_nguyen.mjs';
+import { tepDoSan } from './do_san.mjs';
 
 const CONG = 4173, SO_CONG = 20;
 const DAU = createHash('sha256').update(PHIM3D).digest('hex').slice(0, 16); // nhận ra chính app này đang mở sẵn
@@ -94,6 +95,7 @@ export function taoServer({ hang = new HangDoi(), xuong = new Xuong(), am = new 
         if ((m = /^\/anh\/([a-z_]+|(?:rung|pho)_1)\.png$/.exec(url)) && (Object.hasOwn(THU, m[1]) || Object.hasOwn(XE, m[1]) || m[1].endsWith('_1'))) return tep(path.join(PHIM3D, 'anh', `${m[1]}.png`), 'image/png');
         if ((m = /^\/anh-rieng\/((?:nv|bc)_[a-z0-9]{6})\.png$/.exec(url))) return tep(xuong.d(m[1], 'anh.png'), 'image/png');
         if ((m = /^\/anh-rieng\/(nv_[a-z0-9]{6})\.trong\.png$/.exec(url))) return tep(xuong.d(m[1], 'anh_trong.png'), 'image/png');
+        if ((m = /^\/do-san\/(dv_[a-z0-9]{6})\.webp$/.exec(url))) return tep(tepDoSan(m[1], 'webp'), 'image/webp');
         if ((m = /^\/anh-thu\/([a-f0-9]{24})\.png$/.exec(url))) return tep(xuong.tepThu(m[1]), 'image/png');
         if ((m = /^\/am\/(am_[a-z0-9]{6})\.wav$/.exec(url))) return tep(am.d(am.lay(m[1]).ma, 'am.wav'), 'audio/wav');
         if ((m = /^\/am-thu\/([a-f0-9]{24})\.wav$/.exec(url))) return tep(am.tepThu(m[1]), 'audio/wav');
