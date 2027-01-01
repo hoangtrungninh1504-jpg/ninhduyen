@@ -13,7 +13,7 @@ import numpy as np
 from mathutils import Matrix, Vector
 import khoang_xe as KX, tuong_tac as TT, nv_ghep
 from xuong import A, em, muot, quanh, nhan, LEN
-from dong_tac_chay import DongTac, Lop
+from dong_tac_chay import DongTac, DuongDi, Lop
 
 F_ = 24; LAI_MAX = .56      # góc lái lớn nhất của xe (rad), xem THUOC_TINH của xe_song
 VO_CUC = 1e6
@@ -22,6 +22,103 @@ CO_CHAN = .30      # co chân lúc nhảy qua thành xe, phần của cỡ ngư�
 NHUONG = .8      # hai người cùng cửa: người sau nhảy khi người trước đã đi được chừng này quãng nhảy
 HAI_BANH = ('xe_dap', 'xe_may')      # xe chỉnh được yên, ghi đông theo người lái (chinh_xe.py)
 TEN_CHO = {'lai': 'ghế lái', 'ben': 'ghế cạnh người lái', 'sau': 'ghế sau'}
+
+
+# ───────────────────────── đi bộ tới cửa xe ─────────────────────────
+class DuongDiXe(DuongDi):
+    """Bước chân của người sắp lên xe: bước cuối đang dở thì đặt chân xuống kịp lúc nhảy. Bỏ hẳn bước đó thì bàn chân kẹt lại phía sau, kéo cả người khuỵu xuống đất."""
+    def _chen(s, quang):
+        ngan = int(.19/s.dt); ra = []
+        for a, b in quang:
+            het = min([c-2 for c, _ in s.rieng if a < c <= b+1], default=b)
+            if het < b: b = het; a = min(a, b-ngan) if b-ngan > (ra[-1][1]+1 if ra else 0) else a      # cất chân sát lúc nhảy quá thì cất sớm hơn một chút
+            if b-a >= 3: ra.append((a, b))
+        return super()._chen(ra)
+
+
+class DuongVong:
+    """Đường gấp khúc mịn từ a qua các điểm tới b, theo phần quãng đường 0..1. Điểm là (mét dọc, mét ngang)."""
+    def __init__(s, a, qua, b): s.P = A([a, *qua, b], float); s.c = np.r_[0, np.cumsum(np.maximum(np.linalg.norm(np.diff(s.P, axis=0), axis=1), 1e-9))]; s.dai = float(s.c[-1])
+    def toi(s, u): return np.stack([np.interp(np.asarray(u)*s.dai, s.c, s.P[:, j]) for j in (0, 1)], -1)
+    def huong(s, u): x = np.asarray(u)*s.dai; h = .12; d = s.toi(np.minimum(x+h, s.dai)/s.dai)-s.toi(np.maximum(x-h, 0)/s.dai); return np.arctan2(d[..., 1], d[..., 0])
+
+
+def _vet_xe(xe, cao):
+    """Các điểm vỏ xe thấp hơn đầu người, nhìn từ trên xuống, trong hệ gốc xe: người đi bộ phải tránh."""
+    nho = xe.__dict__.setdefault('_vet_bo', {}); k = round(cao, 1)
+    if k not in nho:
+        bpy.context.view_layer.update(); I = np.linalg.inv(np.array(xe.xe.matrix_world)); ra = []
+        for o in xe.xe.children_recursive:
+            if o.type != 'MESH' or o.hide_render or not len(o.data.vertices): continue
+            v = np.empty(len(o.data.vertices)*3, 'f'); o.data.vertices.foreach_get('co', v); M = I@np.array(o.matrix_world); v = v.reshape(-1, 3)@M[:3, :3].T+M[:3, 3]; e = np.empty(len(o.data.edges)*2, 'i'); o.data.edges.foreach_get('vertices', e); e = e.reshape(-1, 2)
+            d = np.linalg.norm(v[e[:, 0]]-v[e[:, 1]], axis=1); dai = e[d > .06]; ra.append(v)
+            if len(dai): n = min(60, int(d.max()/.06)+1); ra += [v[dai[:, 0]]*(1-u)+v[dai[:, 1]]*u for u in np.linspace(0, 1, n+1)[1:-1]]
+        v = np.concatenate(ra); v = v[(v[:, 2] > .08) & (v[:, 2] < k+.05), :2]; nho[k] = np.unique(np.round(v/.04), axis=0)*.04
+    return nho[k]
+
+
+def _yen_cho(x, t): return abs(x._s(t+.1)-x._s(t)) < .03
+
+
+def _duong_vong(s, r, o, t, xa_them=0.):
+    """Đi thẳng từ o tới cửa mà vướng xe đang đỗ thì tìm đường vòng ngắn nhất qua đầu hay đuôi xe -> [(mét dọc, mét ngang)]; không vướng thì None, không có lối nào thì False."""
+    from scipy.spatial import cKDTree
+    from scipy.sparse import coo_matrix
+    from scipy.sparse.csgraph import dijkstra
+    P = s.p; X, h, _, _ = r.xe._vi_tri(max(0., t)); R = A([[math.cos(h), -math.sin(h)], [math.sin(h), math.cos(h)]]); goc = A(X[:2]); cao = s._than_tt.cao*s.co
+    def toa(q): Q, g = P.duong(min(max(q[0], 0.), P.dai)); return A((Q[0]+math.cos(g)*q[1], Q[1]+math.sin(g)*q[1]))
+    a = (toa(o)-goc)@R; b = A(r.c['cua'])+r.lech_len; V = [_vet_xe(r.xe, cao)]; M = []; nua = float(np.clip(TT.nua_vai(s._than_tt)*s.co+.06, .16, .42))
+    for n in P.nv:
+        if n is s or n is r.xe: continue
+        if getattr(n, 'la_nguoi', False):      # người còn đứng đó thì đi tránh ra
+            q = _cho_dang(n, t)
+            if q is not None and not any(d['den'] > t for d in n._xep_di()): M.append(((toa(q)-goc)@R, .5*n._cao*.3))
+        elif _yen_cho(n, max(0., t)):
+            Y, g, _, _ = n._vi_tri(max(0., t))
+            if (Y-X).length < 9: V.append((_vet_xe(n, cao)@A([[math.cos(g), math.sin(g)], [-math.sin(g), math.cos(g)]])+A(Y[:2])-goc)@R)
+    V = np.concatenate(V); cay = cKDTree(V); cach = lambda p: cay.query(p)[0]; L = float(np.linalg.norm(b-a)); thang = a+(b-a)*np.linspace(0, 1, max(3, int(L/.04)))[:, None]; can = max(.06, min(nua, *cach(A([a, b])))-.04)
+    if cach(thang).min() >= can: return None
+    muon = nua+.14+xa_them; lo, hi = np.minimum(np.minimum(V.min(0), a), b)-1.6-xa_them, np.maximum(np.maximum(V.max(0), a), b)+1.6+xa_them; o_ = .08; n = np.ceil((hi-lo)/o_).astype(int)+1; G = np.stack(np.meshgrid(*(lo[j]+o_*np.arange(n[j]) for j in (0, 1)), indexing='ij'), -1).reshape(-1, 2); d = cach(G); gia = 1+5*np.clip(1-d/muon, 0, 1)+1e3*(d < can*.85)
+    for m, rg in M: gia += 12*(np.linalg.norm(G-m, axis=1) < rg+nua)
+    so = np.arange(len(G)).reshape(n); I, J, W = [], [], []
+    for dx, dy in ((1, 0), (0, 1), (1, 1), (1, -1)):
+        p = so[:n[0]-dx, max(-dy, 0):n[1]-max(dy, 0)].ravel(); q = so[dx:, max(dy, 0):n[1]+min(dy, 0)].ravel(); I.append(p); J.append(q); W.append((gia[p]+gia[q])/2*math.hypot(dx, dy)*o_)
+    ia, ib = (int(np.linalg.norm(G-v, axis=1).argmin()) for v in (a, b)); _, truoc = dijkstra(coo_matrix((np.concatenate(W), (np.concatenate(I), np.concatenate(J))), shape=(len(G),)*2).tocsr(), directed=False, indices=ia, return_predecessors=True); i = ib; ds = [ib]
+    while i != ia: i = int(truoc[i]); ds.append(i)
+    if d[ds].min() < .03: return False      # đường nào cũng phải chui qua xe
+    K = np.r_[[a], G[ds[::-1]][1:-1], [b]]; ho = lambda p: np.minimum(cach(p), np.min([np.linalg.norm(p-m, axis=1)-rg for m, rg in M], 0) if M else 9.); dk = ho(K); goc_ = [0]
+    while goc_[-1] < len(K)-1:      # kéo căng dây: bỏ các điểm gãy thừa của lưới ô
+        i = goc_[-1]; j = len(K)-1
+        while j > i+1 and ho(K[i]+(K[j]-K[i])*np.linspace(0, 1, max(3, int(np.linalg.norm(K[j]-K[i])/.05)))[:, None]).min() < min(muon, dk[i:j+1].min())-.03: j -= 1
+        goc_.append(j)
+    D = DuongVong(K[goc_[0]], K[goc_[1:-1]], K[goc_[-1]]); m = max(8, int(D.dai/.05)); p = D.toi(np.linspace(0, 1, m+1))
+    for sig in (.26, .18, .10, .05):      # bo tròn chỗ rẽ, hai đầu đứng yên
+        w = int(3*sig/.05); g = np.exp(-.5*(np.arange(-w, w+1)*.05/sig)**2); g /= g.sum(); dem = np.concatenate([2*p[0]-p[1:w+1][::-1], p, 2*p[-1]-p[-w-1:-1][::-1]]) if len(p) > w+1 else None
+        if dem is None: continue
+        q = np.stack([np.convolve(dem[:, j], g, 'valid') for j in (0, 1)], 1); q[0], q[-1] = a, b
+        if cach(q).min() >= can*.9: break
+    else: q = p
+    q = q[np.unique(np.r_[np.arange(0, len(q), 3), len(q)-1])][1:-1]@R.T+goc; s0 = r.xe.s0+r.xe._s(max(0., t)); return [tuple(round(float(v), 4) for v in nguoc_duong(P, Vector((*v_, X[2])), s0)) for v_ in q]
+
+
+def _cho_dang(n, t):
+    """(mét dọc, mét ngang) của một người dưới đất ở giây t; đang trên xe thì None."""
+    if any((q.san or t > q.t0+.3) and t < q.t3-.2 for q in n.chuyen_xe): return None
+    x = [d for d in n._xep_di() if d['t'] <= t]
+    if not x: return n.s0, n.lan
+    x = x[-1]; u = min(1., (t-x['t'])/max(x['den']-x['t'], .01)); return tuple(x['vong'].toi(u)) if x.get('vong') else tuple(i+(j-i)*u for i, j in zip(x['a'], x['b']))
+
+
+def _sat_nhau(s, t0, t1):
+    """Từ giây t0 tới t1 đi sát người khác nhất là mấy mét, tính hơn kém khoảng cần có (âm là chạm nhau)."""
+    P = s.p; toa = lambda q: (lambda Q, g: A((Q[0]+math.cos(g)*q[1], Q[1]+math.sin(g)*q[1])))(*P.duong(min(max(q[0], 0.), P.dai))); ra = 9.
+    for n in P.nv:
+        if n is s or not getattr(n, 'la_nguoi', False): continue
+        rong = .5*(s._than_tt.cao*s.co+n._cao)*.44
+        for t in np.arange(t0, t1+.05, .1):
+            q = _cho_dang(n, t)
+            if q is not None: ra = min(ra, float(np.linalg.norm(toa(_cho_dang(s, t))-toa(q)))-rong)
+    return ra
 
 
 # ───────────────────────── xe: chỗ ngồi, khoét cabin ─────────────────────────
@@ -242,7 +339,7 @@ def _cho_trong(s, r, t, len_, tu=None):
     for n in P.nv:
         if n is s or not getattr(n, 'la_nguoi', False): continue
         rong = .5*(s._than_tt.cao*s.co+getattr(n, '_cao', 1.5))*.46; ngoi = [q for q in n.chuyen_xe if (q.san or t >= q.t0) and t <= q.t3]
-        if not ngoi: a = [d for d in n._xep_di() if d['t'] <= t]; u = (s.s0, 0.); q = (n.s0, n.lan); x = a[-1] if a else None; co.append((toa(q if x is None else tuple(i+(j-i)*min(1., (t-x['t'])/max(x['den']-x['t'], .01)) for i, j in zip(x['a'], x['b']))), rong))
+        if not ngoi: q = (n.s0, n.lan); co.append((toa(_cho_dang(n, t) or q), rong))
         for q in n.chuyen_xe:      # người kia xuống, lên sau mình một chút cũng ở quanh cửa đó
             if not len_ and q.t3 < VO_CUC and q.t3 > t: co.append((toa(q.cua(q.t3, q.lech)), rong))
             if len_ and not q.san and abs(q.t0-t) < 1.1: co.append((toa(q.cua(q.t0, q.lech_len)), rong))
@@ -304,8 +401,26 @@ def len_xe(s, t, xe, cho=None):
     if nv.index(xe) > nv.index(s): nv.remove(s); nv.insert(nv.index(xe)+1, s)      # xe phải chạy trước để người bám theo
     r = ChuyenXe(s, xe, cho, c, t, t); s._kq = None
     if t <= 0: s.chuyen_xe.append(r); s.cat.append(r); return 0.
-    a = s._xep_di(); den = max([t, *(d['den'] for d in a)]) if a and a[-1]['den'] > t else t; q = r.cua(den); o = s._cuoi_duong(); xa = math.dist(q, o); r.lech_len = _cho_trong(s, r, den+max(xa/1.2, 0)*(xa > .2), True, o); q = r.cua(den, r.lech_len); xa = math.dist(q, o); _sai_ben(s, r, o, den)
-    if xa > .2: den = s.di(den, s=q[0], ngang=q[1], toc=None if xa < 8 else 2.6, kieu='di' if xa < 8 else 'chay')
+    a = s._xep_di(); den = bat = max([t, *(d['den'] for d in a)]) if a and a[-1]['den'] > t else t; q = r.cua(den); o = s._cuoi_duong(); xa = math.dist(q, o); vong = None; dung = _yen_cho(xe, den)
+    for _ in range(2):      # biết đường vòng dài bao nhiêu mới biết lúc tới nơi ai đang đứng ở cửa
+        cu = r.lech_len; r.lech_len = _cho_trong(s, r, den+max(xa/1.2, 0)*(xa > .2), True, o); q = r.cua(den, r.lech_len); xa = math.dist(q, o)
+        if vong is not None and cu == r.lech_len: xa = DuongVong(o, vong, q).dai; break
+        vong = _duong_vong(s, r, o, den) if dung and xa > .2 else None
+        if not vong: break
+        xa = DuongVong(o, vong, q).dai
+    if not dung or vong is False: _sai_ben(s, r, o, den)      # xe đang chạy, hoặc bị vây kín không có lối vòng
+    if xa > .2:
+        di = lambda cho, vong: s.di(bat+cho, s=q[0], ngang=q[1], toc=None if xa < 8 else 2.6, kieu='di' if xa < 8 else 'chay', _qua=vong)
+        if vong or any(d.get('vong') and d['den'] > bat for n in s.p.nv if n is not s and getattr(n, 'la_nguoi', False) for d in n._xep_di()):      # cùng vòng quanh xe: người sau chờ một chút hoặc đi vòng rộng hơn, khỏi dẫm lên nhau
+            tot = None; rong = _duong_vong(s, r, o, den, .45) if vong else None
+            for cho in np.arange(0, 3.3, .3):
+                for v in ([vong, rong] if rong else [vong]):
+                    d = di(float(cho), v); ho = min(0., _sat_nhau(s, bat, d+.3)); s.di_.pop(); s._kq = None
+                    if tot is None or ho > tot[0]+.03: tot = ho, float(cho), v
+                if tot[0] >= 0: break
+            den = di(*tot[1:])
+        else: den = di(0., vong)
+        r.di_tu = bat
     den = _cho_luot(s, r, den, .95+.12*max(0., c['ngoi'][2]-.6))
     r.t0 = den; r.t1 = round(den+.95+.12*max(0., c['ngoi'][2]-.6), 3); s.chuyen_xe.append(r); s.cat.append(r); s._kq = None; return r.t1
 
@@ -416,7 +531,7 @@ def dam_bao(s, loi):
 
 def canh_cua(a, b, t, them=1.6):
     """Người đang tới cửa, nhảy lên, hay vừa nhảy xuống chính chiếc xe kia: đứng sát xe là đúng, không phải đâm nhau."""
-    return any((r.san or t >= r.t0-them) and t <= r.t3+them for n, x in ((a, b), (b, a)) for r in getattr(n, 'chuyen_xe', ()) if r.xe is x)
+    return any((r.san or t >= min(r.t0-them, getattr(r, 'di_tu', 1e9))) and t <= r.t3+them for n, x in ((a, b), (b, a)) for r in getattr(n, 'chuyen_xe', ()) if r.xe is x)
 
 
 def cung_xe(a, b, t=None):
