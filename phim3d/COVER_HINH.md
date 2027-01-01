@@ -103,6 +103,7 @@ Chỗ hay sót: quét, vòng tròn, hòa mờ khi máy cũng đang lia nhanh. Ch
 - Xe phải đứng ở các cú này: máy bám xe đang chạy thì nền tự trôi, không khớp mẫu được.
 - Diễn viên tay chân thì nhảy, đi, xoay thoải mái: máy neo giữa khoảng người đi qua, tính cả quãng dời trong tệp động tác, rồi mới lia và phóng theo mẫu. Người đi quá xa khỏi khung thì máy theo một phần.
 
+- **Cận mặt cả nhóm**: `hai_nguoi` với `co='can'` hay `'dac_ta'` và có `mat` hoặc `may` thì khung theo hai khuôn mặt, chịu cắt thân và mép mặt; `mat` là bề cao trung bình của hai đầu. Hai con đứng xa nhau hay cao thấp khác nhau thì mặt nhỏ hơn mức ghi, vì mắt, miệng cả hai phải còn trong hình. Mẫu cận từ ba con trở lên: app chọn hai con giữa khung (`ganCapGiua`).
 - **Góc máy theo hướng người** (`ganGocMay` trong `app/cover_dien.mjs`): có bắt động tác thì app đo hông và vai của người ở từng cú rồi ghi sẵn `goc=..., ben='trai'` vào lệnh; 0 là thấy chính diện, -90 là người nhìn sang phải hình. Người diễn theo tệp thì tính theo hông ở khung đầu, vì tệp luôn được xoay cho hông nhìn thẳng ở khung đó. Thân ở 1,5 giây đầu cú lệch dưới 15 độ coi là chính diện. Cú hai người thì ghi thêm ai bên trái, ai bên phải hình. Không ghi khi: khớp mờ, hông và vai lệch nhau hơn 40 độ, người vào cú muộn hơn nửa giây, hai người đối mặt hẳn, động tác chưa chắc của vai nào, cú quay ngang mà nhân vật đang nói lời mới, kiểu `tren_cao`, `bam_sau`. Lúc đó Claude tự chọn góc như trước.
 
 Kiểm: `app/test/cover_may.test.mjs`; góc máy: `app/test/cover.test.mjs`.
