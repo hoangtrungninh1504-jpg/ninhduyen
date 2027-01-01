@@ -37,6 +37,35 @@ def _cam(t, ct):
     v = {**ct, **(ct.get('gia_tri') or {})} if isinstance(ct, dict) else {}; t.cam = {b: v.get(k) for b, k in (('T', 'cam_trai'), ('P', 'cam_phai'))}; return t      # đang cầm gì
 
 
+def _dinh_so(r):
+    """Chỏm đầu, kể cả tai, cao bao nhiêu; không kể ăng ten mảnh ở giữa, đuôi phía sau."""
+    import bpy, numpy as np, nv_ghep
+    bpy.context.view_layer.update(); ds = [o for o, _ in r['da']]; ds += [q for o, k in r['cung'] if k == 'dau' for q in (o, *o.children_recursive) if q.type == 'MESH']; V = np.concatenate([nv_ghep._dinh(o) for o in ds]); c = V[:, 2].max(); g = (abs(V[:, 0]) > .025*c) & (abs(V[:, 1]) < .14*c); return float(V[g if g.any() else slice(None), 2].max())
+def _dai_can(o, h, dau, y0):
+    """Thú đầu to thì cán ô dài thêm cho tán ở trên đầu. dau: chỏm đầu cao hơn vai bao nhiêu; cán ô lúc dựng nằm dọc trục y, tán ở phía -y."""
+    import numpy as np
+    them = min(1.2*h, max(0., dau+.07*h-.52*h)); o['o_h'] = float(h)
+    if them < .01: return
+    V = np.empty(len(o.data.vertices)*3, 'f'); o.data.vertices.foreach_get('co', V); V = V.reshape(-1, 3); z = (y0-V[:, 1]-o.location.y)/h; V[:, 1] -= them*np.clip((z-.10)/.35, 0, 1); o.data.vertices.foreach_set('co', V.ravel()); o.data.update()
+
+
+def _gan_do(r, m, ct, ma, col):
+    """Thú, robot hai chân khai cam_phai, cam_trai: gắn món đó vào tay như người. Dáng dựng của chúng cũng dang hai tay ngang nên dùng chung cách đặt."""
+    import nguoi, chung, phim
+    from types import SimpleNamespace
+    if m is nguoi or not isinstance(ct, dict): return r
+    v = {**ct, **(ct.get('gia_tri') or {})}; kh = r['khop']; ten = ct.get('ten') or ma
+    for tay, k in (('P', v.get('cam_phai')), ('T', v.get('cam_trai'))):
+        if not k or k == 'khong': continue
+        if k not in nguoi.CAM: phim.canh_bao(f"{ten}: không có món cầm '{k}'; có: {', '.join(nguoi.CAM)}"); continue
+        a, b = kh.get('co_tay_'+tay), kh.get('ban_tay_'+tay)
+        if k == 'dan_ghita' or a is None or b is None or kh.get('goi_'+tay) is None or abs(b[2]-a[2]) > .5*abs(b[0]-a[0]) or r.get('loai') == 'bon_chan': phim.canh_bao(f"{ten} không cầm được '{k}'"+(': đàn ghi ta chỉ người đeo được' if k == 'dan_ghita' else ' vì không có bàn tay cầm nắm')); continue
+        h = min(1.1, max(.5, _dinh_so(r)/1.6)); x = nguoi.vat_cam(SimpleNamespace(hk=h, xt=abs(b[0])-.074*h+.25*abs(b[0]-a[0]), ys=b[1], zs=b[2], ct={q: w for q, w in v.items() if q in ('mau_vat', 'mau_vat2')}), k, tay, col, lambda q: f'{ma}_{q}')
+        if x and k == 'o': _dai_can(x[0], h, _dinh_so(r)-kh['vai_'+tay][2], b[1])
+        if x: r = {**r, 'cung': [*r['cung'], x]}
+    return r
+
+
 def dung(ma, col):
     """-> (thân đã nặn, tên, mã gốc)."""
     if isinstance(ma, str) and (g := tim(ma)) and g[1] is None: ma = g[2]
@@ -50,7 +79,7 @@ def dung(ma, col):
         if goc: m = goc[1]; g0 = m.MAU[goc[0]]; ct = {**g0, **co} if m is nguoi else {**g0, **{k: v for k, v in co.items() if k != 'gia_tri'}, 'gia_tri': {**(g0.get('gia_tri') or {}), **(co.get('gia_tri') or {})}}
         else: m = nguoi if loai in (None, 'nguoi') else con_vat if loai in _loai('tuy_chon_con_vat.json') else may_moc if loai in _loai('tuy_chon_may_moc.json') else None; ct = co
         if m is None: raise ValueError(f"không có loại nhân vật '{loai}'; có: nguoi, {', '.join(_loai('tuy_chon_con_vat.json') + _loai('tuy_chon_may_moc.json'))}")
-        ten = str(ct.get('ten') or 'Nhân vật mới')[:40]; k = _khoa(ct.get('ma') or ten) or 'nv_moi'; ct = {**ct, 'ma': k}; return _cam(nv_ghep.Ghep(kho_dem.nhan_vat(m.__name__, ct, col), k), ct), ten, k
+        ten = str(ct.get('ten') or 'Nhân vật mới')[:40]; k = _khoa(ct.get('ma') or ten) or 'nv_moi'; ct = {**ct, 'ma': k}; return _cam(nv_ghep.Ghep(_gan_do(kho_dem.nhan_vat(m.__name__, ct, col), m, ct, k, col), k), ct), ten, k
     g = tim(ma)
     if not g:
         import difflib; co = {_khoa(x): x for a, (_, _, t) in _ghep().items() for x in (a, t)}; co.update({k: k for k in d}); q = difflib.get_close_matches(_khoa(ma), co, 4, .45)

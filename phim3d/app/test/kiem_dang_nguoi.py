@@ -1,6 +1,7 @@
 """Bốn lỗi dáng người từng gặp, đo trên nhân vật thật:
   hat   hát khi tay cầm đồ khác micro: đồ không được che mặt nhìn từ trước, chếch hai bên
   o     cầm ô: ô đứng che đầu từ đầu tới cuối, tán không quét qua mặt
+  o_thu thú, robot hai chân cầm ô, cầm hoa...: có đồ trong tay, tán ô ở trên đầu
   toc   mọi kiểu tóc dài khi ngồi, cúi, nhảy: không văng ra trước mặt, quấn cằm
   dua   dựa tường: lòng bàn tay đặt đúng trên hông, không lơ lửng
   hai_mu  hai người đều đội mũ ôm nhau: tay vẫn vòng ra sau lưng
@@ -10,7 +11,7 @@
   om_be người lớn đội mũ ôm trẻ em: ôm thật chứ không nắm tay
   tranh tới ôm, bắt tay, cõng: tự vòng qua người thứ ba, con vật, đồ vật; đang ngồi, ngã thì đứng thẳng dậy rồi mới bước, mới ôm
   cong  cõng: người trên lưng áp sát lưng kể cả khi cả hai đội nón, chân không đạp như đi bộ, thả xuống thì đứng riêng ra
-    python kiem_dang_nguoi.py hat|o|toc|dua|mu|hai_mu|om_be|cong|toi|nhac|tranh        in số đo từng trường hợp, thoát 1 nếu có lỗi"""
+    python kiem_dang_nguoi.py hat|o|o_thu|toc|dua|mu|hai_mu|om_be|cong|toi|nhac|tranh        in số đo từng trường hợp, thoát 1 nếu có lỗi"""
 import math, os, sys
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'nguon'))
 import numpy as np
@@ -105,6 +106,15 @@ if muc == 'o':      # ô: mọi khung từ lúc chưa hát, bắt đầu hát, t
                 k = x._dung_san(); R = k['R']; X = x.X; o = x.cam_do[0]; x._chay(7); H = np.array([[fc.evaluate(f) for f in range(len(T))] for fc in sorted((q for l in o[0].animation_data.action.layers for s_ in l.strips for cb in s_.channelbags for q in cb.fcurves if q.data_path == 'rotation_quaternion'), key=lambda q: q.array_index)]).T
                 V = nv_ghep._dinh(o[0], np.eye(4)); v = V[V[:, 1].argmin()]-V[V[:, 1].argmax()]; w, u = H[:, :1], H[:, 1:]; v = np.broadcast_to(v, u.shape); v = v+2*np.cross(u, np.cross(u, v)+w*v); d = nhan(R.G[:, X.chi['tay_'+o[1]].ban], v)[g]; bao(f'cầm ô tay {tay}, {viec}: ô nghiêng nhất', float(np.degrees(np.arccos(np.clip(d[:, 2]/np.linalg.norm(d, axis=1), -1, 1))).max()), 20., ' độ')
                 if viec in ('vẫy', 'chỉ', 'ok'): kia = X.chi['tay_'+('T' if o[1] == 'P' else 'P')].ban; cao_ = float(R.P[:, kia, 2][g].max()-R.P[1, kia, 2])/x._cao; bao(f'cầm ô tay {tay}, {viec}: tay kia không đưa lên', .2-cao_, 0)
+if muc == 'o_thu':      # thú, robot hai chân khai cam_phai, cam_trai: có đồ trong tay, ô ở trên đầu; không cầm được thì nói rõ
+    import phim as PH, bpy
+    for ma, tay in (('Gấu Nâu Bự', 'phai'), ('Sóc Nâu Đuôi Xù', 'trai'), ('Thỏ Bông', 'phai'), ('Rồng Nhí', 'trai'), ('Cáo Lém', 'phai'), ('rb_ti_tach', 'phai')):
+        p = phim(5); x = p.dien_vien({'mau': ma, 'gia_tri': {f'cam_{tay}': 'o'}}, s=95); [(_, t, loai)] = x.cam_do; loai == 'o' and t == tay[0].upper() or loi.append(f'{ma}: sai tay, sai món'); x.lam(1, 'vẫy', den=3); x._chay(5); k = x._dung_san(); bao(f'{ma} cầm ô tay {tay}, vẫy: ô bị cụp', 1-float(x._ga_o(k['T'])[0].min()), .01)
+        o = x.cam_do[0][0]; e = x.X.vai_tro['dau']
+        for f in (10, 50, 100):
+            bpy.context.scene.frame_set(f); V = nv_ghep._dinh(o); D = np.concatenate([nv_ghep._dinh(q) for g, c in x.t.cung if c == 'dau' for q in (g, *g.children_recursive) if q.type == 'MESH'] or [V[:1]*0]); tan = V[V[:, 2] > V[:, 2].max()-.22*o['o_h']]; trong = D[(np.linalg.norm(D[:, :2]-tan[:, :2].mean(0), axis=1) < .45*o['o_h'])]
+            bao(f'{ma} cầm ô tay {tay}, khung {f}: đầu cao hơn mép tán', max(0., float(trong[:, 2].max()-tan[:, 2].min())) if len(trong) else 0., .04)
+    for ma, mon, cau in (('Ngựa Nâu', 'o', 'không có bàn tay'), ('Gấu Nâu Bự', 'mon_la', 'không có món'), ('Gấu Nâu Bự', 'dan_ghita', 'chỉ người')): PH.DA_NHAC.clear(); x = phim(3).dien_vien({'mau': ma, 'gia_tri': {'cam_phai': mon}}, s=95); any(cau in q for q in PH.DA_NHAC) and not x.cam_do or loi.append(f'{ma} cầm {mon}: không nói rõ')
 if muc == 'toc':
     KIEU = ('dai_thang', 'dai_xoan', 'dai_re_giua', 'duoi_ngua', 'duoi_ngua_thap', 'mot_bim', 'hai_chum', 'hai_bim')
     VIEC = {'ngồi ghế': lambda p, x: p.tuong_tac('ngoi_ghe', .5, x), 'cúi': lambda p, x: x.lam(.5, 'cúi'), 'ngồi': lambda p, x: x.lam(.5, 'ngồi'), 'nhảy lên': lambda p, x: x.lam(.5, 'nhảy lên'), 'lắc': lambda p, x: x.lam(.5, 'lắc'), 'hip hop': lambda p, x: p.nhay('hip_hop', [x], t=.5, den=5), 'nhào lộn': lambda p, x: x.lam(.5, 'nhào lộn')}

@@ -868,7 +868,7 @@ def _o_cup(o):
     """Thêm khoá hình "cup" cho cây ô: các nan gập xuôi theo cán. Lúc dựng, cán ô nằm dọc trục y, tán ở phía -y."""
     if o.data.shape_keys: return o
     if o.data.users > 1: o.data = o.data.copy()
-    V = nv_ghep._dinh(o, np.eye(4)); y = -V[:, 1]; h = np.ptp(y)/.92; z0 = y.max()-.775*h; z = (y-z0)/h; th = z > .5; tren = V[y > z0+.765*h].mean(0); ro = (V-tren)*(1, 0, 1)/h; l = np.linalg.norm(ro, axis=1); k = th & (l > .012)
+    V = nv_ghep._dinh(o, np.eye(4)); y = -V[:, 1]; h = float(o.get('o_h') or np.ptp(y)/.92); z0 = y.max()-.775*h; z = (y-z0)/h; th = z > .5; tren = V[y > z0+.765*h].mean(0); ro = (V-tren)*(1, 0, 1)/h; l = np.linalg.norm(ro, axis=1); k = th & (l > .012)
     day = z-(.74-.20*np.clip(l/.5, 0, 1)**2.1); l2 = .010+.05*l+.25*np.clip(day, -.02, .02); W = V.copy(); W[k] = tren*(1, 0, 1)+(ro/np.maximum(l, 1e-6)[:, None]*l2[:, None]*h)[k]; W[k, 1] = -(z0+h*(.74-.93*l[k]))
     o.shape_key_add(name='Goc'); q = o.shape_key_add(name='cup'); q.data.foreach_set('co', W.astype('f').ravel()); return o
 def _tay_cam(b, loai, t0, t1):
