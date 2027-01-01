@@ -616,14 +616,16 @@ class CuaPhim:
         """Hai xe chồng hộp lên nhau trong lúc làm trò thì nhắc."""
         import len_xe
         def goc(n, v):
-            K = n._do(); lo, hi = K['lo'], K['hi']; c, d = math.cos(v['h']), math.sin(v['h']); return np.array([[v['P'].x+x*c-y*d, v['P'].y+x*d+y*c] for x, y in ((lo[0], lo[1]), (hi[0], lo[1]), (hi[0], hi[1]), (lo[0], hi[1]))])
+            K = n._do(); lo, hi = K['lo'], K['hi']
+            if getattr(n, 'la_nguoi', False): lo, hi = [.5*(lo[i]+hi[i])-.3*(hi[i]-lo[i]) for i in (0, 1)], [.5*(lo[i]+hi[i])+.3*(hi[i]-lo[i]) for i in (0, 1)]      # người: chỉ tính thân, tay vung sát xe không phải đâm nhau
+            c, d = math.cos(v['h']), math.sin(v['h']); return np.array([[v['P'].x+x*c-y*d, v['P'].y+x*d+y*c] for x, y in ((lo[0], lo[1]), (hi[0], lo[1]), (hi[0], hi[1]), (lo[0], hi[1]))])
         for i, a in enumerate(s.nv):
             for b in s.nv[i+1:]:
                 va = [w['t'] for w in a.viec_lai if w['loai'] == 'va' and w['khac'] is b and not w.get('hong')]
                 if getattr(a, 'la_nguoi', False) and getattr(b, 'la_nguoi', False): continue      # hai người được bắt tay, ôm nhau
                 for f in range(0, s.so_khung, 2):
                     if va and any(-.15 < f/24-x < 1. for x in va): continue      # húc vui có chủ ý
-                    if len_xe.cung_xe(a, b, f/24): continue      # người đang ngồi trong xe thì dĩ nhiên nằm trong hộp xe
+                    if len_xe.cung_xe(a, b, f/24) or len_xe.canh_cua(a, b, f/24): continue      # người đang ngồi trong xe thì dĩ nhiên nằm trong hộp xe
                     A, B = goc(a, a.vet[f+1]), goc(b, b.vet[f+1]); lon = 9.
                     if abs(a.vet[f+1]['P'].z-b.vet[f+1]['P'].z) > 3: continue
                     for Q in (A, B):

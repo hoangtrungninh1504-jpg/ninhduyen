@@ -31,8 +31,16 @@ for (const nhom of [...NHOM, []]) {
       assert.ok(d[`chan_coc_${k}`] < .12, `${k}: lúc sắp nhảy lên, bàn chân nhảy cóc ${d[`chan_coc_${k}`]} m trong một khung`);
       assert.ok(d[`may_rung_${k}`] < .006, `${k}: đỗ nổ máy mà thân xe giật từng khung ${d[`may_rung_${k}`]} m`);
       assert.ok(d[`nhun_${k}`] > .08, `${k}: chạm đất khựng cứng, không nhún gối (${d[`nhun_${k}`]} phần cỡ người)`);
-      if (['may_bay', 'thuyen'].includes(k)) assert.ok(d[`xuyen_vo_${k}`] < .08, `${k}: lên xuống xe người chui xuyên vỏ ${d[`xuyen_vo_${k}`]}`);
+      if (['may_bay', 'thuyen', 'tau_hoa'].includes(k)) assert.ok(d[`xuyen_vo_${k}`] < (k === 'tau_hoa' ? .06 : .08), `${k}: lên xuống xe người chui xuyên vỏ ${d[`xuyen_vo_${k}`]}`);
     }
     if (!nhom.length) { assert.match(d.loi.het_cho, /đang có người/); assert.match(d.loi.cho_la, /các chỗ/); assert.match(d.loi.bon_chan, /hai tay hai chân/); assert.match(d.loi.xe_thu, /xe biết nói/); assert.match(d.loi.dang_ngoi, /xuong_xe/); assert.match(d.loi.chua_ngoi, /không ngồi/); }
   });
 }
+test('lên, xuống toa sau tàu hỏa không xuyên vách toa', { ...bo, timeout: 300e3 }, () => {
+  const r = spawnSync(py, [path.join(APP, 'test', 'kiem_xuyen_toa.py')], { encoding: 'utf8', env: { ...process.env, PYTHONUTF8: '1' } }); assert.equal(r.status, 0, (r.stdout + r.stderr).slice(-1500));
+});
+test('nhắc "đâm vào nhau": không nhắc nhầm lúc lên, xuống, đứng cạnh xe; đâm thật thì vẫn nhắc', { ...bo, timeout: 300e3 }, () => {
+  const r = spawnSync(py, [path.join(APP, 'test', 'kiem_dam_xe.py')], { encoding: 'utf8', env: { ...process.env, PYTHONUTF8: '1' } }); assert.equal(r.status, 0, (r.stdout + r.stderr).slice(-1500));
+  const { can_nguoi, dung_trong, len_xe_khac, ...nham } = JSON.parse(r.stdout.trim().split('\n').at(-1));
+  assert.ok(can_nguoi && dung_trong && len_xe_khac, 'đâm thật mà không nhắc'); assert.ok(Object.keys(nham).length >= 15); assert.deepEqual(Object.entries(nham).filter(([, n]) => n), [], 'nhắc nhầm');
+});
