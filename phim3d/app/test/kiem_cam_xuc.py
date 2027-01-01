@@ -88,7 +88,7 @@ def chay(a):
 
 if __name__ == '__main__':
     chon = sys.argv[1:] or ['tuong_tac', 'cam_xuc', 'chong']; V = []
-    if 'tuong_tac' in chon: V += [('tt', (t, c)) for t in ('om', 'khoac_vai', 'cong', *T.TUONG_TAC) for c in (DOI if T.TUONG_TAC[t][1] == 2 else [(n,) for n in X.THAN])][:]; V = list(dict.fromkeys(V))
+    if 'tuong_tac' in chon: V += [('tt', (t, c)) for t in ('om', 'khoac_vai', 'cong', *T.TUONG_TAC) for c in (DOI if T.TUONG_TAC[t][1] == 2 else [(n,) for n in X.THAN])][:]; V = list(dict.fromkeys(V))+[('tt', (t, c)) for t in ('om', 'khoac_vai', 'khieu_vu', 'dau_vo') for c in (('bung', 'lon'), ('bung', 'bung'), ('tron', 'bung'), ('be', 'bung'))]
     if 'chong' in chon: V += [('ch', n) for n in X.THAN]
     if 'cam_xuc' in chon: V += [('cx', (n, c)) for c in C.CAM_XUC for n in X.THAN]
     loi = []
