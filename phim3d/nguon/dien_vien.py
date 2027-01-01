@@ -486,6 +486,14 @@ def hat(phim, x, t, tep=None, loi=None, bai=None, giong='be', to=1.):
 
 
 # ───────────────────────── làm chung: bắt tay, ôm, khiêu vũ, cầm cốc, ngồi ghế... ─────────────────────────
+def _giai_chung(ten, than, ts):
+    """Giải một tương tác rồi nhớ lại: thử hàng trăm chỗ đặt tay mất vài giây, mà kết quả chỉ tùy thân hai người và ts, không tùy giờ hay chỗ đứng trong phim."""
+    import types, tuong_tac as TT, kho_tinh
+    def giai(): k = TT.tao(ten, *than, **ts); return dict(dai=k.dai, bpm=k.bpm, vat=k.vat, dts=k.nuong(), duong_vat=k.nuong_vat(), vat_dau={v: k.vat_tai(v, 0) for v in k.vat})
+    r = kho_tinh.nho(f'chung_{ten}', 'tuong_tac', (ten, [{a: b for a, b in vars(x).items() if a != 'ten'} for x in than], ts), giai)
+    return types.SimpleNamespace(**r, nv=than, vat_tai=lambda v, t: r['vat_dau'][v])      # đủ cho TT.dung_vat
+
+
 def tuong_tac(phim, ten, t, a, b=None, **ts):
     """Hai (hoặc một) diễn viên làm chung một động tác, tay chạm đúng chỗ. a đứng yên tại chỗ của mình, b tự đi tới. Trả về giây xong."""
     import tuong_tac as TT
@@ -497,7 +505,7 @@ def tuong_tac(phim, ten, t, a, b=None, **ts):
     if len({round(x.co, 3) for x in ds}) > 1 or ds[0].co != 1: raise ValueError('làm chung thì mọi nhân vật phải để co=1')
     for x in ds:
         if not hasattr(x, '_than_tt'): x._than_tt = _than(x)
-    k = TT.tao(ten, *[x._than_tt for x in ds], **ts); dts = k.nuong(); giay = k.dai*60/k.bpm; P, h, _, _ = a._vi_tri(t); c0 = dts[0]['cho'][0]; P0 = A(P); f = h-math.radians(c0[3]); Z = quanh(LEN, f); goc = P0-Z@A((c0[1], c0[2], 0.))
+    k = _giai_chung(ten, [x._than_tt for x in ds], ts); dts = k.dts; giay = k.dai*60/k.bpm; P, h, _, _ = a._vi_tri(t); c0 = dts[0]['cho'][0]; P0 = A(P); f = h-math.radians(c0[3]); Z = quanh(LEN, f); goc = P0-Z@A((c0[1], c0[2], 0.))
     for x, dt in zip(ds, dts):
         kc = nv_ghep.kenh_tu_dt(x.X, dt); nv_ghep.them_dich(x.X, dt, kc); C = A(dt['cho']); W = goc+(C[:, 1:3]@Z[:2, :2].T @ np.eye(2, 3)); x.ke.append((t, t+giay, W[:, :2], np.radians(C[:, 3])+f, t+C[:, 0]*60/k.bpm)); x.cat.append((t, t+giay)); x.lenh.append(Lop(kc, t, t+giay, k.bpm, .3, .35)); x._kq = None
         for nut, m in (dt.get('nut') or {}).items(): x._them_nut(nut, [(t+q[0]*60/k.bpm, q[1]) for q in m])
@@ -507,7 +515,7 @@ def tuong_tac(phim, ten, t, a, b=None, **ts):
             for x, sg in zip(ds, (-1, 1)): x.lui.append((t+giay, D/l*sg*(can_l-l)/2))
     gio = np.arange(round(phim.giay*F_)+3)/F_-1/F_
     vat = TT.dung_vat(k, phim.cot, dat=False)
-    for tv, duong in k.nuong_vat().items():
+    for tv, duong in k.duong_vat.items():
         o = vat[tv]; o.rotation_mode = 'QUATERNION'
         m = t+A([q[0] for q in duong])*60/k.bpm; X_ = goc+A([q[1] for q in duong])@Z.T; Q = quat(Z@tu_quat(A([q[2] for q in duong]))); ghi_khoa(o, 'location', np.stack([np.interp(gio, m, X_[:, j]) for j in range(3)], 1)); ghi_khoa(o, 'rotation_quaternion', chuan(np.stack([np.interp(gio, m, Q[:, j]) for j in range(4)], 1)))
         if tv in ('coc', 'qua') and duong[-1][1][2]-duong[0][1][2] > .05: ghi_khoa(o, 'scale', np.repeat(np.maximum(1-muot((gio-t-giay+.15)/.25), 1e-3)[:, None], 3, 1))      # làm xong thì cất, không để cốc lơ lửng khi tay đã buông

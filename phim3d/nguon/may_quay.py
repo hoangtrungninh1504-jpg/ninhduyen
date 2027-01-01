@@ -10,7 +10,7 @@ người hỏi c['dat']). Mỗi cú: công thức kiểu quay -> khoảng cách,
 tính (lò xo tắt dần tới hạn) -> xếp bố cục -> thử vài phương án (cao hơn, xoay đi, gần lại, đổi phía) lấy bản không bị che.
 Góc máy (goc): 0 là ngay trước mặt, 90 là ngang hông trái, 180 là sau lưng. Hệ của xe: -Y phía trước, +X bên trái.
 """
-import bpy, math, re, sys, zlib
+import bpy, chung, math, re, sys, zlib
 import numpy as np
 from mathutils import Matrix, Vector
 from mathutils.bvhtree import BVHTree
@@ -135,7 +135,7 @@ def _bao_loi(V):
 class Than:
     """Khối bao trong hệ của xe: than (cả con), tren (nửa trước, đầu), mat (mặt), nhin (vùng mắt); hop: hộp cả con."""
     def __init__(s, nv, xe):
-        bpy.context.view_layer.update(); goc = nv.xe.matrix_world.inverted(); g = nv.mat if not xe else nv.xe
+        chung.cap_nhat(nv.p.cot); goc = nv.xe.matrix_world.inverted(); g = nv.mat if not xe else nv.xe
         cua_mat = {g, *g.children_recursive} if g is not nv.xe else {o for o in nv.xe.children_recursive if not (nv.thu and (o == nv.thu or o in nv.thu.children_recursive))}
         tat, mat, nhin, dau = [], [], [], []
         for o in nv.xe.children_recursive:

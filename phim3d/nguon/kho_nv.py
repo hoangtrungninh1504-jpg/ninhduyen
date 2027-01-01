@@ -60,11 +60,13 @@ def dung(ma, col):
 
 
 def them(phim, ma, s, ngang, quay, co, ten):
-    import dien_vien
+    import chung, dien_vien
     if not 0 <= s <= phim.dai: raise ValueError(f's={s:g} nằm ngoài đường, chọn từ 0 đến {phim.dai:.0f}')
-    t, ten0, goc = dung(ma, phim.cot); co_ten = {n.xe.name for n in phim.nv}; m = goc; i = 2
-    while m in co_ten: m = f'{goc}{i}'; i += 1
-    n = dien_vien.DienVien(phim, t, ten or ten0, m, s, ngang, quay, co); phim.nv.append(n); return n
+    with chung.canh_rieng(phim.cot):
+        t, ten0, goc = dung(ma, phim.cot); co_ten = {n.xe.name for n in phim.nv}; m = goc; i = 2
+        while m in co_ten: m = f'{goc}{i}'; i += 1
+        n = dien_vien.DienVien(phim, t, ten or ten0, m, s, ngang, quay, co)
+    phim.nv.append(n); return n
 
 
 # ───────── bảng cho app: ô chọn, xưởng tạo nhân vật ─────────

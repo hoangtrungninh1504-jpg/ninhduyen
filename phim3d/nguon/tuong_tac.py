@@ -177,6 +177,8 @@ class Than:
         s.theo_khop = {}
         for i, q in enumerate(s.khoi): s.theo_khop.setdefault(q[0], []).append(i)
         s._mau = [_mau_khoi(q) for q in s.khoi]
+        # cầu bao (trong trục khớp) của từng khối: điểm nào ở ngoài thì chắc chắn không lún, khỏi tính
+        s._cau = [((q[1]+q[2])/2, float(np.linalg.norm(q[2]-q[1])/2+max(q[3].max(), q[4].max())*1.001+1e-6)) for q in s.khoi]
 
     def _tay_(s):
         """Trục bàn tay ở tư thế gốc: f hướng ngón, n hướng lòng bàn tay (xuống), và các điểm bám."""
@@ -213,11 +215,14 @@ class Than:
         """Cẳng, bàn tay đang lún vào thân mình thì xoay cả cánh tay ở khớp vai ra ngoài vừa đủ. k 0..1: phần được phép sửa. nhe: chỉ dạt nhẹ, lún quá sâu thì thôi, để khung này sang khung kia luôn liền."""
         v = f'vai_{ben}'; bo = [q for q in s.theo_khop if q not in (f'khuyu_{ben}', f'co_tay_{ben}')]
         for _ in range(3):
-            D = np.concatenate([q for _, q in mat_ngoai(s, the, bo)]); tot = None
-            for q in s.khoi:
+            D = np.concatenate([q for _, q in mat_ngoai(s, the, bo)]); tot = None; c = D.mean(0); x = D-c; r = math.sqrt(float((x*x).sum(1).max()))
+            for q, (o, ro) in zip(s.khoi, s._cau):
                 if q[0] in ('hong', 'lung', 'nguc', 'dau'):
-                    p, R = the[q[0]]; x = sdf_khoi(q, (D-p) @ R); j = int(x.argmin())
+                    p, R = the[q[0]]; x, y, z = (c-p-R @ o).tolist()
+                    if x*x+y*y+z*z >= (r+ro)**2: continue      # xa hẳn, không lún
+                    x = sdf_khoi(q, (D-p) @ R); j = int(x.argmin())
                     if tot is None or x[j] < tot[0]: tot = (float(x[j]), j, q, p, R)
+            if tot is None: return
             sau = -tot[0]-.004*s.cao
             if sau <= 0: return
             P = D[tot[1]]; q, p, R = tot[2:]; e = s.cao*1e-3; g = don(R @ A_(*[sdf_khoi(q, ((P-p) @ R+e*np.eye(3)[i])[None])[0]-sdf_khoi(q, ((P-p) @ R-e*np.eye(3)[i])[None])[0] for i in range(3)])); o, Rv = the[v]; t = P-o; tr = np.cross(t, g); n = np.linalg.norm(tr)
@@ -293,9 +298,11 @@ def mat_ngoai(than, the, bo=()):
 
 def do_sau(than, the, diem, khop=None):
     """Độ lún sâu nhất của các điểm vào thân (mét, 0 là không lún)."""
-    s = 0.
-    for q in than.khoi:
-        if khop is None or q[0] in khop: p, R = the[q[0]]; s = max(s, -float(sdf_khoi(q, (diem-p) @ R).min()))
+    s = 0.; c = diem.mean(0); v = diem-c; r = math.sqrt(float((v*v).sum(1).max()))
+    for q, (o, ro) in zip(than.khoi, than._cau):
+        if khop is None or q[0] in khop:
+            p, R = the[q[0]]; x, y, z = (c-p-R @ o).tolist()
+            if x*x+y*y+z*z < (r+ro)**2: s = max(s, -float(sdf_khoi(q, (diem-p) @ R).min()))      # ngoài cầu bao thì khoảng cách dương, không lún
     return s
 
 
