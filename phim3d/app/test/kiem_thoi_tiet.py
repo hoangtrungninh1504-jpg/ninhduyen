@@ -57,7 +57,8 @@ def micro(viec):
     p = Phim('phong', giay=5); a = p.dien_vien('ca_si_vy', s=100, ngang=.6); b = p.dien_vien('be_na', s=100, ngang=-.6); viec(p, a, b); k = a._dung_san(); T = k['T']; ban = next(t for _, t, l in a.cam_do if l == 'mic')
     return a._co_do(T, 'mic'), np.linalg.norm(k['R'].P[:, a.X.chi['tay_'+ban].ban]-k['R'].P[:, a.X.so('dau')], axis=1)/a.X.L
 w, d0 = micro(lambda p, a, b: p.nhay('nhay_vui', [a], t=.2)); can(w.min() > .99, 'nhảy mà mất micro')
-w, d = micro(lambda p, a, b: p.hat(a, .3, bai='Nắng lên rồi, ta cùng hát nhé')); can(w.min() > .99, 'hát mà mất micro'); gan = float(np.median(d[100:118])); can(gan < .4 < np.median(d0), f'hát mà micro xa miệng {gan:.2f}')
+cau = []; w, d = micro(lambda p, a, b: cau.extend(p.hat(a, .3, bai='Nắng lên rồi, ta cùng hát nhé').cau)); can(w.min() > .99, 'hát mà mất micro'); gan = float(d[int((cau[0][0]+.4)*24):int(cau[-1][1]*24)].max());      # suốt lúc đang hát, không chỉ một đoạn
+can(gan < .4 < np.median(d0), f'hát mà micro xa miệng {gan:.2f}')
 w, _ = micro(lambda p, a, b: p.tuong_tac('bat_tay', 1, a, b)); can(w.min() < .05, 'bắt tay mà vẫn cầm micro')
 # 6. tuyết ngày lẫn đêm: bông tuyết và tuyết bánh xe hất lên trắng, ngả xanh chứ không nâu, không sẫm; cảnh không tuyết thì bụi giữ nguyên màu cũ
 def mau_hat(bc, troi=None):
