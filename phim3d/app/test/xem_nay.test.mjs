@@ -2,10 +2,11 @@
 import test, { after, before } from 'node:test';
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, utimesSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, utimesSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { deflateSync, crc32 } from 'node:zlib';
+import { loiTat } from './ci/tam_ngung.mjs';
 
 const GOC = mkdtempSync(path.join(tmpdir(), 'ntv xem ')); Object.assign(process.env, { NTV_DU_AN: path.join(GOC, 'du_an'), NTV_TU_TAO: path.join(GOC, 'tu_tao'), NTV_KHO_AM: path.join(GOC, 'kho_am'), NTV_KHO_TN: path.join(GOC, 'kho_tn'), NTV_MOI_TRUONG: path.join(GOC, 'mt') });
 const { taoServer, moCong } = await import('../server.mjs'); let pw; try { pw = createRequire(import.meta.url)('playwright'); } catch { /* không có */ }
@@ -24,7 +25,7 @@ test('đường lấy ảnh: chỉ xem_dai.png của đúng phim đang viết; �
   const x = (await (await fetch(`${u}/api/trang-thai?nhe=1`)).json()).viec.find((y) => y.id === id).xem_nay; assert.equal(x.lan, 2); assert.ok(x.luc > 0 && !x.than);
   ghi(id, DO.subarray(0, DO.length - 40)); assert.equal((await lay(id))[0], 404, 'ảnh ghi dở'); assert.equal(srv.hang.xemNay(v), null); ghi(id, Buffer.from('mật khẩu'.repeat(20))); assert.equal((await lay(id))[0], 404, 'không phải ảnh');
   ghi(id, DO, 1, -3600); assert.equal((await lay(id))[0], 404, 'ảnh của lượt trước'); ghi(id, DO, 1); v.trang_thai = 'xong'; assert.equal((await lay(id))[0], 404, 'hết viết thì thôi'); v.trang_thai = 'claude';
-  if (process.platform !== 'win32') { const f = srv.hang.d(id, 'xem_dai.png'), bi = path.join(GOC, 'bi_mat.png'); writeFileSync(bi, LUC); rmSync(f); symlinkSync(bi, f); assert.equal((await lay(id))[0], 404, 'lối tắt'); }
+  { const f = srv.hang.d(id, 'xem_dai.png'), bi = path.join(GOC, 'bi_mat.png'); writeFileSync(bi, LUC); rmSync(f); if (loiTat(bi, f)) assert.equal((await lay(id))[0], 404, 'lối tắt'); }
   for (const d of [`${id}/xem-nay/..%2fcanh.py`, `..%2f${id}/xem-nay`, `${id}/xem_dai.png`, 'khongco12345/xem-nay', `${id}c0001/xem-nay`]) assert.equal((await fetch(`${u}/api/viec/${d}`)).status, 404, d);
 });
 

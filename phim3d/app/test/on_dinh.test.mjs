@@ -222,8 +222,11 @@ test('giữ máy thức: mở khi vẽ, thôi khi xong, tự thôi khi app chế
   assert.equal(await giuThuc(async () => 1, { nen: 'win32', python: path.join(GOC, 'khong_co') }), 1, 'không mở được thì vẫn vẽ'); await giuThuc(async () => assert.equal(giuThuc.pid, null), { nen: 'linux', python: py });
   const con = spawn(process.execPath, ['--input-type=module', '-e', `import { giuThuc } from ${JSON.stringify(new URL('../giu_thuc.mjs', import.meta.url).href)}; giuThuc(() => new Promise((r) => { console.log(giuThuc.pid); setTimeout(r, 60000); }), { nen: 'win32', python: ${JSON.stringify(py)} });`], { stdio: ['ignore', 'pipe', 'inherit'] });
   pid = Number(await new Promise((r) => con.stdout.once('data', (b) => r(b.toString())))); assert.ok(song(pid)); await new Promise((r) => setTimeout(r, 400)); assert.ok(song(pid), 'còn giữ khi app sống'); con.kill('SIGKILL'); await cho(() => !song(pid), 'tự thôi khi app chết');
-  if (!WIN) return;
-  // Hỏi thẳng Windows: danh sách chương trình đang giữ máy thức phải có python khi đang vẽ (lệnh này cần quyền quản trị, máy CI có).
+});
+
+// Hỏi thẳng Windows: danh sách chương trình đang giữ máy thức phải có python khi đang vẽ (lệnh này cần quyền quản trị, máy CI có).
+test('Windows ghi nhận app giữ máy thức lúc vẽ, vẽ xong thì thôi', { skip: !WIN && 'lệnh powercfg chỉ có trên Windows' }, async (t) => {
+  const { giuThuc } = await import('../giu_thuc.mjs'), py = await timPy(); if (!py) return t.skip('máy không có Python');
   const xem = async () => { const r = await hoi(path.join(process.env.SystemRoot, 'System32', 'powercfg.exe'), ['/requests']); return r.ma === 0 ? r.ra : null; }, truoc = await xem(); if (truoc === null) return t.diagnostic('POWERCFG: thiếu quyền quản trị, chưa hỏi được Windows');
   await giuThuc(() => cho(async () => /python/i.test(await xem()), 'Windows ghi nhận'), { python: py }); await cho(async () => !/python/i.test(await xem()), 'Windows thôi ghi nhận'); t.diagnostic('POWERCFG: Windows ghi nhận python giữ máy thức rồi thôi');
 });
@@ -236,7 +239,18 @@ test('cài đặt: mọi bước không có phần trăm đều nói thường m
   const t = gioBuoc({ buoc: 'x', phan: .1 }, null, 1), g = gioBuoc({ buoc: 'x', chu: 'đang giải nén', phan: null }, gioBuoc({ buoc: 'x', phan: .9 }, t, 50), 70); assert.equal(g.tu, 70);
 });
 
-test('tắt app giữa lúc tạo thư mục riêng: lần cài sau làm lại bước đó, không kẹt vì thiếu pip', { skip: WIN }, async () => {
+// Trên Windows lấy Python 3.13 đầy đủ của máy (bản đi kèm app không có venv); trên máy kiểm là bản do setup-python cài.
+const PY313 = (WIN ? [process.env.pythonLocation && path.join(process.env.pythonLocation, 'python.exe')] : [process.env.NTV_PYTHON_BPY, '/usr/bin/python3.13', '/usr/local/bin/python3.13']).find((f) => f && existsSync(f));
+const RIENG = WIN ? { py: ['Scripts', 'python.exe'], site: ['Lib', 'site-packages'] } : { py: ['bin', 'python'], site: ['lib', 'python3.13', 'site-packages'] }; // thư mục riêng app tạo khi cài bản nhẹ
+test('Windows: tắt app giữa lúc tạo thư mục riêng, lần cài sau dựng lại pip rồi mới tải', { skip: !WIN ? 'bài của Windows, Linux có bài riêng ngay dưới' : !PY313 && 'chưa có Python 3.13 đầy đủ' }, async () => {
+  const d = path.join(GOC, 'cài dở win'), mt = path.join(d, 'mt'), pip = path.join(mt, ...RIENG.site, 'pip'); let r = await hoi(PY313, ['-m', 'venv', '--without-pip', mt], { hanGiay: 90 }); assert.equal(r.ma, 0, r.duoi.join('\n'));
+  mkdirSync(pip, { recursive: true }); writeFileSync(path.join(pip, '__init__.py'), ''); // pip mới chép được một tệp
+  const env = { ...process.env, NTV_MOI_TRUONG: mt, NTV_BO_CHAY: path.join(d, 'khong_co'), NTV_TRINH_DUYET: path.join(d, 'khong_co.exe'), PIP_NO_INDEX: '1', PATH: `${path.dirname(PY313)};${process.env.PATH}` }; delete env.NTV_PYTHON;
+  r = await hoi(process.execPath, ['--input-type=module', '-e', `const { caiDat } = await import(${JSON.stringify(new URL('../moi_truong.mjs', import.meta.url).href)}); await caiDat(() => {}, () => {}).catch((e) => console.log(e.message));`], { env, hanGiay: 180 });
+  assert.match(r.ra, /Tải thư viện không thành công/); r = await hoi(path.join(mt, ...RIENG.py), ['-m', 'pip', '--version'], { hanGiay: 60 }); assert.equal(r.ma, 0, r.duoi.join('\n'));
+});
+
+test('tắt app giữa lúc tạo thư mục riêng: lần cài sau làm lại bước đó, không kẹt vì thiếu pip', { skip: WIN && 'Python giả là tệp sh' }, async () => {
   const d = path.join(GOC, 'cài dở'), mt = path.join(d, 'mt'), sh = (f, x) => { mkdirSync(path.dirname(f), { recursive: true }); writeFileSync(f, `#!/bin/sh\n${x}\n`); chmodSync(f, 0o755); };
   sh(path.join(mt, 'bin', 'python'), 'case "$*" in *pip*) echo "No module named pip" >&2; exit 1;; esac; exit 0'); // đúng bản 3.13 nhưng chưa có pip
   sh(path.join(d, 'bin', 'python3.13'), `case "$*" in *"-m venv"*) echo "$*" > "${d}/da_tao"; exit 1;; esac; echo PY 3 13 1`);
@@ -246,9 +260,8 @@ test('tắt app giữa lúc tạo thư mục riêng: lần cài sau làm lại b
   assert.match(r.ra, /Không tạo được môi trường Python/); assert.ok(existsSync(path.join(d, 'da_tao'))); assert.ok(!existsSync(path.join(mt, 'lib', 'python3.13', 'site-packages', 'pip')), 'phần pip chép dở phải bỏ');
 });
 
-const PY313 = [process.env.NTV_PYTHON_BPY, '/usr/bin/python3.13', '/usr/local/bin/python3.13'].find((f) => f && existsSync(f));
-test('máy tắt ngang lúc cài bộ dựng hình: tệp cụt, thiếu hay hỏng ruột thì không báo sẵn sàng, bấm cài là tự chép lại', { skip: WIN || !PY313 }, async () => {
-  const mt = path.join(GOC, 'gói cụt'), site = path.join(mt, 'lib', 'python3.13', 'site-packages'); let r = await hoi(PY313, ['-m', 'venv', '--without-pip', mt], { hanGiay: 60 }); assert.equal(r.ma, 0);
+test('máy tắt ngang lúc cài bộ dựng hình: tệp cụt, thiếu hay hỏng ruột thì không báo sẵn sàng, bấm cài là tự chép lại', { skip: !PY313 && 'chưa có Python 3.13 đầy đủ' }, async () => {
+  const mt = path.join(GOC, 'gói cụt'), site = path.join(mt, ...RIENG.site); let r = await hoi(PY313, ['-m', 'venv', '--without-pip', mt], { hanGiay: 60 }); assert.equal(r.ma, 0);
   // pip giả: chép lại gói nào chưa có dist-info, giống pip thật bỏ qua gói đã có tên.
   mkdirSync(path.join(site, 'pip', '_internal', 'cli'), { recursive: true }); for (const t of ['__init__.py', '_internal/__init__.py', '_internal/cli/__init__.py', '_internal/cli/main.py']) writeFileSync(path.join(site, 'pip', t), '');
   writeFileSync(path.join(site, 'pip', '__main__.py'), `import os,hashlib,base64
@@ -259,8 +272,8 @@ for g,b in (("bpy","5.3.1"),("numpy","2.0"),("scipy","1.0"),("scikit_image","1.0
   t=b"x = 1 # du\\n"; open(f"{S}/{g}.py","wb").write(t); os.mkdir(d); open(d+"/METADATA","w").write(f"Name: {g}\\nVersion: {b}\\n")
   open(d+"/RECORD","w").write(f"{g}.py,sha256={base64.urlsafe_b64encode(hashlib.sha256(t).digest()).decode().rstrip('=')},{len(t)}\\n{g}-{b}.dist-info/RECORD,,\\n")
 `);
-  r = await hoi(path.join(mt, 'bin', 'python'), ['-m', 'pip'], {}); assert.equal(r.ma, 0, r.duoi.join('\n'));
-  const env = { ...process.env, NTV_MOI_TRUONG: mt, HTTPS_PROXY: 'http://127.0.0.1:9', https_proxy: 'http://127.0.0.1:9' }; delete env.NTV_PYTHON;
+  r = await hoi(path.join(mt, ...RIENG.py), ['-m', 'pip'], {}); assert.equal(r.ma, 0, r.duoi.join('\n'));
+  const env = { ...process.env, NTV_MOI_TRUONG: mt, ...(WIN ? { NTV_BO_CHAY: path.join(GOC, 'khong_co'), NTV_GIONG: path.join(T, '..', '..', 'bo_chay', 'giong'), NTV_TRINH_DUYET: path.join(GOC, 'khong_co.exe') } : {}), HTTPS_PROXY: 'http://127.0.0.1:9', https_proxy: 'http://127.0.0.1:9' }; delete env.NTV_PYTHON;
   const chay = async (lam) => { const ra = []; await chayLenh(process.execPath, ['--input-type=module', '-e', `const m = await import(${JSON.stringify(new URL('../moi_truong.mjs', import.meta.url).href)}); ${lam}`], { env, hanGiay: 120, dong: (d, luong) => { if (luong === 'ra') ra.push(d); } }).xong; return ra.join('\n'); }; // chỉ lời app trả, không lẫn cảnh báo của node
   const xem = () => chay('const g = (await m.kiemTra()).muc.find((x) => x.ma === "goi"); console.log(g.tot, g.chu);'), cai = () => chay('await m.caiDat(() => {}, () => {}).catch((e) => console.log(e.message));');
   const bpy = path.join(site, 'bpy.py'), du = readFileSync(bpy, 'utf8'); assert.match(await xem(), /^true/);

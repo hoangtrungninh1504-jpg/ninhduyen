@@ -5,7 +5,7 @@ import { pipeline } from 'node:stream';
 import { createHash } from 'node:crypto';
 import { createReadStream, existsSync, readFileSync, statSync } from 'node:fs';
 import path from 'node:path';
-import { APP, PHIM3D, LUONG, caiDat, datKieuVe, datSoLuong, gioBuoc, kiemTra, mayNhanh, moCuaSoClaude, soLuong } from './moi_truong.mjs';
+import { APP, LUONG, MOI_TRUONG, PHIM3D, caiDat, datKieuVe, datSoLuong, gioBuoc, kiemTra, mayNhanh, moCuaSoClaude, pythonMoiTruong, soLuong } from './moi_truong.mjs';
 import { luongTheoRam } from './phim_song.mjs';
 import { MAU } from './mau_san.mjs';
 import { AN, BOI_CANH, CHAT_LUONG, CHUYEN_CANH, DAI, HIEU_UNG, KIEU_QUAY, MODEL, NHIEU_BOI_CANH, NHIEU_NHAT, SaiYeuCau, THU, TI_LE, XE, amGoiTen, gioiHan } from './kho.mjs';
@@ -20,6 +20,7 @@ import { TroApp, congDaDung, deHieu } from './tro_app.mjs';
 import { DemCuaSo, canhVang, dongCuaSo, moCuaSo } from './cua_so.mjs';
 import { chayThang } from './mo_app.mjs';
 import { dungConSot } from './con_sot.mjs';
+import { batCanh } from './canh_con.mjs';
 import { docPhienBan, tepHoTro } from './ho_tro.mjs';
 import { docDangMo, ghiDaNap, ghiDangMo, giuCho } from './mot_app.mjs';
 import { lamNong, taoNhuong } from './nap_dan.mjs';
@@ -303,6 +304,8 @@ if (chayThang(import.meta.url)) {
   const u = `http://127.0.0.1:${cong}`;
   if (ghiDangMo(cong)) console.error('Lần trước app bị tắt ngang.');
   const cuaSo = moCuaSo(u, async () => dem.so); // mở ngay: trang Đang mở app hiện trong lúc đọc kho, đọc xong thì tự vào app
+  // App chết kiểu nào thì claude, python, ffmpeg do app mở cũng dừng theo; lần trước còn sót thì dọn trước khi làm việc mới.
+  const sot = await batCanh({ thuMuc: MOI_TRUONG, python: () => { const p = pythonMoiTruong(); return /^python[\d.]*(\.exe)?$/i.test(path.basename(p)) && existsSync(p) ? p : null; } }); if (sot) console.error(`Đã dừng ${sot} tiến trình còn sót của lần mở trước.`);
   await dungConSot();
   // Đọc từng phần, giữa chừng vẫn trả lời được: kho rất lớn hay ổ rất chậm thì lần mở thứ hai vẫn biết app này còn sống.
   const nhuong = taoNhuong(); await lamNong([TU_TAO, KHO_AM, KHO_TN, path.join(KHO_TN, 'thung_rac'), KHO_COVER]);

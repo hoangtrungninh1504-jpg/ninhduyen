@@ -1,15 +1,14 @@
 [
+  { "he": "linux", "tep": "canh_con.test.mjs", "bai": "claude xong thì thôi canh", "ly_do": "Kiểm phần gom theo số tiến trình của Windows; Linux dừng theo dấu" },
+  { "he": "windows", "tep": "canh_con.test.mjs", "bai": "người canh cũng bị dừng ngang", "ly_do": "Windows tự dừng cả nhóm khi người canh thoát nên không có gì sót để dọn" },
   { "tep": "con_vat.test.mjs", "bai": "mọi mẫu, mọi lựa chọn trong bảng", "ly_do": "Quét hết mất hàng giờ, chỉ chạy khi bật NTV_KIEM_HET" },
   { "tep": "cover_tieng.test.mjs", "bai": "chạy thật: hai người nói tiếng Việt trên nền nhạc", "ly_do": "Cần bộ nghe và giọng đọc tải riêng, hàng trăm MB" },
   { "tep": "cover_tieng.test.mjs", "bai": "tách giọng: không có tiếng nổ ở mép cuối", "ly_do": "Cần bộ nghe tải riêng" },
-  { "tep": "cover_tieng.test.mjs", "bai": "đọc câu khớp thời lượng", "ly_do": "Cần giọng đọc tải riêng" },
-  { "he": "windows", "tep": "hau_ky.test.mjs", "bai": "trình duyệt ngắt giữa chừng thì tệp phim được đóng", "ly_do": "Đọc danh sách tệp đang mở trong /proc, chỉ Linux có" },
-  { "he": "windows", "tep": "on_dinh.test.mjs", "bai": "tắt app giữa lúc tạo thư mục riêng", "ly_do": "Python giả trong bài là tệp sh và thư mục kiểu Linux" },
-  { "he": "windows", "tep": "on_dinh.test.mjs", "bai": "máy tắt ngang lúc cài bộ dựng hình", "ly_do": "Python giả trong bài là tệp sh và thư mục kiểu Linux" },
-  { "he": "windows", "tep": "mo_tat.test.mjs", "bai": "app đang mở mà bị đứng", "ly_do": "Windows không có SIGSTOP" },
-  { "he": "windows", "tep": "dang_mo.test.mjs", "bai": "app đầu đứng hẳn giữa lúc đọc kho", "ly_do": "Windows không có SIGSTOP" },
+  { "tep": "cover_tieng.test.mjs", "bai": "đọc câu khớp thời lượng", "he": "linux", "ly_do": "Máy Linux chưa tải giọng đọc ở bước này; Windows có sẵn giọng nên chạy thật" },
+  { "he": "windows", "tep": "on_dinh.test.mjs", "bai": "tắt app giữa lúc tạo thư mục riêng", "ly_do": "Python giả trong bài là tệp sh; Windows có bài riêng cho cùng việc này" },
+  { "he": "linux", "tep": "on_dinh.test.mjs", "bai": "Windows: tắt app giữa lúc tạo thư mục riêng", "ly_do": "Bài của Windows, Linux có bài riêng cho cùng việc này" },
+  { "he": "linux", "tep": "on_dinh.test.mjs", "bai": "Windows ghi nhận app giữ máy thức", "ly_do": "Lệnh powercfg chỉ có trên Windows" },
   { "he": "windows", "tep": "python_linux.test.mjs", "bai": "tải Python: đúng thì dùng được", "ly_do": "Phần tải Python chỉ dành cho Linux" },
   { "he": "windows", "tep": "python_linux.test.mjs", "bai": "chay.sh: có Node đủ mới", "ly_do": "Tệp mở app của Linux" },
-  { "he": "windows", "tep": "cover.test.mjs", "bai": "bộ dựng hình cài dở, Python chưa có numpy", "ly_do": "Python giả trong bài là tệp sh, Windows không chạy được" },
   { "he": "windows", "tep": "chuyen_canh.test.mjs", "bai": "dọn khung đã gửi: phim giống từng byte", "ly_do": "Đo bộ nhớ trang vẽ bằng /proc, chỉ Linux có" }
 ]
