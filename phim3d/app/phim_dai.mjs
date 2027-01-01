@@ -9,7 +9,7 @@ import { doiTen } from './tien_trinh.mjs';
 import { docSuKien, giaiThichLoi, khongCoModel, maLoi, thamSoGoiY } from './claude.mjs';
 import { APP, PHIM3D, coNhanh, envClaude, envDung, pythonMoiTruong, timFfmpeg } from './moi_truong.mjs';
 import { MAU, nhacMau } from './mau_san.mjs';
-import { AM_SAN, AN, BOI_CANH, CANH_DAI, KIEU_QUAY, NHIEU_NHAT, SaiYeuCau, THU, XE, coHinh, laDV, laNhanVat, tenCua } from './kho.mjs';
+import { AM_SAN, AN, BOI_CANH, CANH_DAI, DU_NGUOI, KIEU_QUAY, XE_MOT_CANH, SaiYeuCau, THU, XE, coHinh, laDV, laNhanVat, tenCua } from './kho.mjs';
 import { caNhom } from './thu_vien.mjs';
 import { docBen, ghiBen } from './ben_vung.mjs';
 import { chacDan, chepTep, nhipNghi, noiTep } from './khong_dung.mjs';
@@ -66,7 +66,7 @@ function docChuong(x, v, i) {
   if (!viec) throw new SaiDanY(`${o} thiếu "viec".`);
   if (!noiCo(v).has(noi)) throw new SaiDanY(`${o}: "noi" phải là một trong ${[...noiCo(v).keys()].join(', ')}.`);
   const dien_vien = [...new Set([...tatNv.filter((m) => laDV(m.trim(), v)), ...(Array.isArray(x.dien_vien) ? x.dien_vien : [])].map((m) => gon(m, 40)).filter(Boolean))].slice(0, 8);
-  if ((!nv.length && !dien_vien.length) || nv.length > NHIEU_NHAT) throw new SaiDanY(`${o}: phải có người diễn: "nhan_vat" tối đa ${NHIEU_NHAT} mục, hoặc "dien_vien" tối đa 8 mục.`);
+  if ((!nv.length && !dien_vien.length) || nv.length > XE_MOT_CANH) throw new SaiDanY(`${o}: phải có người diễn: "nhan_vat" tối đa ${XE_MOT_CANH} mục, hoặc "dien_vien" tối đa 8 mục.`);
   const nhan_vat = nv.map((m) => {
     const [cuoi, ten] = m.includes('+') ? m.split('+').map((y) => y.trim()) : [null, m.trim()];
     if (!(laNhanVat(ten, v, 'xe') || (!cuoi && laNhanVat(ten, v, 'thu'))) || (cuoi && !laNhanVat(cuoi, v, 'thu'))) throw new SaiDanY(`${o}: không có nhân vật "${m}". Dùng đúng mã trong danh sách; thú cưỡi xe viết "mã thú+mã xe".`);
@@ -157,10 +157,11 @@ const CACH = (v) => `MÁY LÀM PHIM NÀY LÀM ĐƯỢC GÌ
 Phim hoạt hình 3D trên đường: có hai loại nhân vật. "nhan_vat" là thú lái xe và xe biết nói: chạy, dừng, phanh, vượt, rượt đuổi, nhảy dốc, đổi làn, quay sang nhìn nhau, nói chuyện, đủ nét mặt; không xuống xe đi bộ. "dien_vien" là người, thú, robot, đồ vật có tay chân: đi, chạy, nhảy múa, hát, ôm, bắt tay, cầm đồ, nói chuyện. Không vào trong nhà. Mỗi chương là một cảnh tại một nơi, một nhân vật có thể vắng mặt ở vài chương.
 
 MỖI CHƯƠNG LÀ MỘT KHỐI
-{"ten": tên ngắn, "dai": số giây chẵn từ ${NGAN} đến ${CANH_DAI}, nên 15 đến 28, "noi": mã nơi, "nhan_vat": [mã, tối đa ${NHIEU_NHAT}, để trống được nếu chỉ có diễn viên], "dien_vien": [mã, tối đa 8, để trống nếu không cần], "viec": 2 đến 5 câu kể đủ việc xảy ra theo thứ tự, ai làm gì, cảm xúc, lời thoại chính viết đúng từng chữ trong ngoặc kép, "ket": hình ảnh và tư thế cuối cùng của chương, "vao": cách nối từ chương trước sang chương này, "nhac": mã nhạc hoặc "", "thoai": [số câu thoại], "mon": [mã món]}
+{"ten": tên ngắn, "dai": số giây chẵn từ ${NGAN} đến ${CANH_DAI}, nên 15 đến 28, "noi": mã nơi, "nhan_vat": [mã, tối đa ${XE_MOT_CANH}, để trống được nếu chỉ có diễn viên], "dien_vien": [mã, tối đa 8, để trống nếu không cần], "viec": 2 đến 5 câu kể đủ việc xảy ra theo thứ tự, ai làm gì, cảm xúc, lời thoại chính viết đúng từng chữ trong ngoặc kép, "ket": hình ảnh và tư thế cuối cùng của chương, "vao": cách nối từ chương trước sang chương này, "nhac": mã nhạc hoặc "", "thoai": [số câu thoại], "mon": [mã món]}
 "vao" chọn một trong: ${vaoDuoc(v).map((k) => `"${k}" (${NOI[k]})`).join(', ')}. Việc chạy liền thì "cat"; đổi nơi, qua thời gian thì kiểu khác. Người dùng tả cách chuyển cảnh thì theo họ.
 
 NGUYÊN TẮC
+${DU_NGUOI} Với phim nhiều chương, "có mặt" là có trong "nhan_vat" hoặc "dien_vien" của ít nhất một chương, và những ai được kể là làm chung một việc thì ở chung chương đó.
 Phim có mở, diễn biến tăng dần, cao trào, kết. Mỗi chương có một việc mới, không lặp lại trò của chương trước, và kết ở một chỗ khiến người xem muốn xem tiếp. Chương sau bắt đầu đúng từ "ket" của chương trước. Lời thoại vừa giờ: mỗi giây nói được khoảng 3 đến 4 tiếng, chừa chỗ cho hành động. Câu chuyện người dùng kể tới đâu thì giữ đúng tới đó; phần còn thiếu thì bạn sáng tác cho hợp, không kéo dài lê thê.`;
 
 /** Dàn ý cho khúc [tu, den) của phim. dy: phần đã có. */
@@ -243,10 +244,16 @@ export function docSuaDanY(chu, v, dy) {
 /** Xe hết chương trước đang chạy khác thường thì chương sau viết s, lan, nguoc thế nào cho khớp. */
 const noiChieu = (cuoi) => `${cuoi.some((x) => x.chieu === 'ngược chiều') ? ' Xe ngược chiều: p.them(..., nguoc=True) với đúng số làn đã ghi (lan dương là bên phải của xe chạy ngược), s đủ lớn vì s giảm dần.' : ''}${cuoi.some((x) => x.chieu === 'đang ở đường nhánh') ? ' Xe đang ở đường nhánh: chương này coi đường đó là đường chính, chạy xuôi bình thường (không nguoc), giữ đúng số làn đã ghi.' : ''}${cuoi.some((x) => x.toc < -.3) ? ' Xe đang lùi: bắt đầu với toc_do=0 rồi cho chạy tiếp.' : ''}`;
 
+/** Tông màu còn lại ở cuối một chương, lấy lệnh p.mau_sac muộn nhất; không đọc chắc được thì null. */
+export function mauCuoi(canh) {
+  let m; try { m = [...readFileSync(canh, 'utf8').matchAll(/^[^#\n]*\.mau_sac\(\s*([^,]+),\s*['"](\w+)['"]/gm)]; } catch { return null; }
+  if (!m.length) return null; const t = m.map((x) => Number(x[1])); if (t.some(Number.isNaN)) return m.length === 1 ? m[0][2] : null; return m[t.lastIndexOf(Math.max(...t))][2];
+}
+
 /** Phần "phim dài" trong lời nhắc viết một chương. */
 function phanDai(hang, v, dy, i) {
   const ds = dy.chuong, c = ds[i], t = batDau(ds), n = ds.length, tr = ds[i - 1], sau = ds[i + 1], nhac = nhacCo(v), th = (k) => `du_an/${hang.duong(maChuong(v.id, k.ma))}`, doc = (k, f) => { try { return JSON.parse(readFileSync(hang.d(maChuong(v.id, k.ma), f), 'utf8')); } catch { return null; } };
-  const pc = tr && doc(tr, 'phan_canh.json'), cuoi = tr && doc(tr, 'ke_hoach.json')?.cuoi, noiCuoi = pc?.loi?.filter((l) => l.chu).at(-1), cuCuoi = pc?.cu?.at(-1), anh = tr && existsSync(hang.d(maChuong(v.id, tr.ma), 'cuoi.jpg'));
+  const pc = tr && doc(tr, 'phan_canh.json'), cuoi = tr && doc(tr, 'ke_hoach.json')?.cuoi, noiCuoi = pc?.loi?.filter((l) => l.chu).at(-1), cuCuoi = pc?.cu?.at(-1), anh = tr && existsSync(hang.d(maChuong(v.id, tr.ma), 'cuoi.jpg')), mau = tr && mauCuoi(hang.d(maChuong(v.id, tr.ma), 'canh.py'));
   return `
 PHIM DÀI
 Cảnh này là chương ${i + 1} trên ${n} của một phim dài ${lauChu(v.dai)}, chiếm từ ${gio(t[i])} đến ${gio(t[i] + c.dai)}. Chỉ viết chương này; mọi giây trong cảnh tính từ 0 của chương. Các chương khác được viết riêng rồi app nối lại, nên người xem phải thấy một phim liền mạch.
@@ -258,7 +265,7 @@ ${v.prompt}
 </ca_phim>
 ` : ''}${tr ? `Chương trước kết ở: ${tr.ket || tr.viec}${cuCuoi ? ` Cú máy cuối: ${[cuCuoi.co, cuCuoi.ke].filter(Boolean).join(', ')}.` : ''}${noiCuoi ? ` Câu nói cuối: ${noiCuoi.ai}: "${noiCuoi.chu}".` : ''}${cuoi?.length ? ` Lúc hết chương: ${cuoi.map((x) => `${x.ten} ở làn ${x.lan}, ${x.chieu ? `${x.chieu}, ` : ''}${x.toc < -.3 ? `đang lùi, tốc độ ${-x.toc}` : `tốc độ ${x.toc}`}`).join('; ')}.${noiChieu(cuoi)}` : ''}
 ${anh ? `Khung hình cuối của chương trước: ${th(tr)}/cuoi.jpg, mở bằng Read để nối cho khớp. ` : ''}Mã của chương trước: ${th(tr)}/canh.py, chỉ đọc phần cuối khi cần giữ đúng làn, tốc độ, nét mặt.
-Nối vào chương này: ${NOI[c.vao]}${c.vao === 'cat' ? `. Cú đầu phải khác hẳn cỡ hoặc góc so với cú cuối của chương trước${tr.noi === c.noi ? ', mà nhân vật vẫn giữ làn, chiều chạy, tốc độ, cảm xúc như lúc hết chương trước' : ''}` : ', app tự làm'}.` : 'Đây là chương mở phim.'}
+Nối vào chương này: ${NOI[c.vao]}${c.vao === 'cat' ? `. Cú đầu phải khác hẳn cỡ hoặc góc so với cú cuối của chương trước${tr.noi === c.noi ? ', mà nhân vật vẫn giữ làn, chiều chạy, tốc độ, cảm xúc như lúc hết chương trước' : ''}${mau && tr.noi === c.noi ? `. Tông màu lúc hết chương trước là '${mau}': mở chương bằng đúng p.mau_sac(0, '${mau}') để ánh sáng không nhảy ở chỗ cắt; muốn đổi tông thì đổi ở một chỗ cắt sau đó` : ''}` : ', app tự làm'}.` : 'Đây là chương mở phim.'}
 ${sau ? `Chương này phải kết đúng ở: ${c.ket || 'chỗ để chương sau nối vào'}. Chương sau (${NOI[sau.vao]}): ${gon(sau.viec, 400)}
 Đừng kết phim ở đây: không chào tạm biệt, không cho câu chuyện khép lại.` : 'Đây là chương cuối: cho câu chuyện kết trọn vẹn.'}
 Không gọi p.chuyen ở giây 0${tr ? '' : ' trừ khi muốn mở phim bằng hiệu ứng'}${sau ? ` và ở giây ${c.dai}` : ''}: chỗ nối các chương do app lo.

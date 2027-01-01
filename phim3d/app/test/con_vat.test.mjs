@@ -18,9 +18,21 @@ test('bảng tuỳ chọn con vật: đủ loại, đủ mẫu, giá trị nằm
 });
 
 const py = process.env.NTV_PYTHON_BPY || process.env.NTV_PYTHON || pythonMoiTruong(), coBpy = spawnSync(py, ['-c', 'import bpy']).status === 0;
-const chay = (...ts) => new Promise((x) => { const p = spawn(py, [path.join(APP, 'test', 'kiem_con_vat.py'), ...ts]); let s = ''; for (const o of [p.stdout, p.stderr]) o.on('data', (d) => { s += d; }); p.on('close', (ma) => x([ma, s])); });
+const chayTep = (tep, ...ts) => new Promise((x) => { const p = spawn(py, [path.join(APP, 'test', tep), ...ts]); let s = ''; for (const o of [p.stdout, p.stderr]) o.on('data', (d) => { s += d; }); p.on('close', (ma) => x([ma, s])); }), chay = (...ts) => chayTep('kiem_con_vat.py', ...ts);
 test('dựng mỗi loại một con: khớp đủ, trọng số đúng, miệng mở, gập khớp không rách, công thức hỏng vẫn dựng được', { skip: !coBpy && 'máy này chưa có bộ dựng hình (đặt NTV_PYTHON_BPY)', timeout: 300e3 }, async () => {
   const [ma, s] = await chay('nhanh'); assert.equal(ma, 0, s.slice(-900));
+});
+test('vẹt, dơi vỗ cánh thì cánh đập thật, lượn thì giang cánh', { skip: !coBpy && 'máy này chưa có bộ dựng hình (đặt NTV_PYTHON_BPY)', timeout: 300e3 }, async () => {
+  const [ma, s] = await chayTep('kiem_dap_canh.py'); assert.equal(ma, 0, s.slice(-900));
+});
+test('lộn người xong không giật, không xoay thừa: cua, ốc, thú, chim, đồ vật', { skip: !coBpy && 'máy này chưa có bộ dựng hình (đặt NTV_PYTHON_BPY)', timeout: 300e3 }, async () => {
+  const [ma, s] = await chayTep('kiem_lon_giat.py'); assert.equal(ma, 0, s.slice(-900));
+});
+test('nhào lộn, nhảy xa, vồ xong thì đứng lại chỗ vừa tới: người, thú, chim, bốn chân, nhện, rắn, đồ vật; qua mép vỉa hè không lún', { skip: !coBpy && 'máy này chưa có bộ dựng hình (đặt NTV_PYTHON_BPY)', timeout: 600e3 }, async () => {
+  const [ma, s] = await chayTep('kiem_dung_cho_moi.py'); assert.equal(ma, 0, s.slice(-1500));
+});
+test('thu mình: mọi con bốn chân đều đứng đất bằng cả bốn chân, mõm không lún', { skip: !coBpy && 'máy này chưa có bộ dựng hình (đặt NTV_PYTHON_BPY)', timeout: 600e3 }, async () => {
+  for (const [ma, s] of await Promise.all([1, 2, 3].map((i) => chayTep('kiem_ho_chan.py', `${i}/3`)))) assert.equal(ma, 0, s.slice(-900));
 });
 // NTV_KIEM_HET=1: thêm mọi mẫu và mọi lựa chọn, mất chừng mười phút.
 test('mọi mẫu, mọi lựa chọn trong bảng', { skip: !(coBpy && process.env.NTV_KIEM_HET) && 'chỉ chạy khi đặt NTV_KIEM_HET=1' }, async () => {

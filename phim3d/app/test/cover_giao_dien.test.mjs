@@ -14,13 +14,16 @@ const mo = async (u = '#cover', rong = 1366, cao = 768) => { const c = await b.n
 const nhan = (duoi, tu = 0) => g.nhan.slice(tu).filter(([x]) => x.endsWith(duoi)), cho = async (f, noi) => { for (let i = 0; i < 200; i++) { if (await f()) return; await new Promise((r) => setTimeout(r, 50)); } assert.fail(noi); };
 
 test('cover', can, async (t) => {
+  /** Giả như video dài 187 giây cho tới khi trang đổi đoạn. */
+  const videoDai = (p) => p.route(/\/api\/cover\/mau\w+$/, async (r) => { const x = await (await r.fetch()).json(); if (x.trang_thai === 'xong' && x.doan?.den > 18.5) Object.assign(x, { doan: { tu: 0, den: 187 } }); r.fulfill({ json: x }); });
+  g.them('maumoi1');
   await Promise.all([
     t.test('trọn luồng: nạp, trả lời, mổ, chọn, gán vai, viết, sửa, vẽ, so hai phim', async () => {
       const p = await mo(); await p.setInputFiles('#cv-tep', g.video); await p.waitForSelector('text=Video này của ai?'); const ma = p.url().split('/').at(-1); assert.match(ma, /^[a-z0-9]+$/); assert.equal(nhan(`${ma}/cua-toi`).length, 0, 'chưa trả lời thì chưa mổ');
       await p.click('text=Của tôi, hoặc tôi được phép dùng'); await p.waitForSelector('.cv-mo li.dang .thanh[aria-valuenow]'); assert.deepEqual(nhan(`${ma}/cua-toi`)[0][1], { cua_toi: true });
       await p.waitForSelector('.cv-tg'); assert.equal(await p.locator('.h-hinh button').count(), 8); assert.equal(await p.locator('.cv-loi textarea').count(), 6);
       await p.click('.h-hinh button:nth-child(4)'); await p.waitForSelector('.cv-cu h2:has-text("Cú 4")');
-      await p.click('text=Chọn cover gì'); await p.click('.cv-muc:has-text("Cách edit")'); assert.equal(await p.isChecked('.cv-muc:has-text("Toàn bộ") input'), false, 'bỏ một mục thì hết là toàn bộ');
+      await p.click('text=Bắt đầu cover'); await p.click('.cv-muc:has-text("Cách edit")'); assert.equal(await p.isChecked('.cv-muc:has-text("Toàn bộ") input'), false, 'bỏ một mục thì hết là toàn bộ');
       await p.click('.cv-muc:has-text("Viết thêm kịch bản")'); await p.click('.cv-thanh .chinh'); await p.waitForSelector('#bao.xau'); await p.fill('#cv-yeu-cau', 'Thêm đoạn chuột xin lỗi'); await p.click('.cv-thanh .chinh');
       await p.click('.cv-vai >> nth=0 >> button'); await p.waitForSelector('#to[open]'); await p.fill('#to input[type=search]', 'soi'); await p.click('#to .chon >> nth=0'); await p.waitForSelector('.cv-vai:has-text("Sói Khói"):has-text("Bạn chọn")');
       await p.click('text=Tùy chọn thêm'); await p.check('.ct:has-text("Dùng giọng nói") input'); await p.uncheck('.ct:has-text("Phụ đề") input'); await p.click('text=Nhờ Claude viết kịch bản'); await p.waitForSelector('text=Claude đang viết kịch bản'); assert.deepEqual(nhan(`${ma}/viet`)[0][1], { chon: ['noi_dung', 'kich_ban', 'viet_them'], yeu_cau: 'Thêm đoạn chuột xin lỗi', vai: { n1: 'soi', n2: 'te' }, noi: { b1: 'pho', b2: 'rung' }, them: 5, phu_de: false, ti_le: 'ngang', chat_luong: 'nhap', hieu_ung: 'vua', model: 'tu_dong', tieng_goc: true, nhac_goc: false });
@@ -34,11 +37,6 @@ test('cover', can, async (t) => {
       await p.click('.cv-lech li:nth-child(3) button'); await cho(async () => (await gio()).every((x) => Math.abs(x - 11.4) < .1), 'nhảy tới giây lệch'); await p.waitForSelector('.cv-lech li:nth-child(3).nay');
       await p.click('.cv-dk .nghe'); await cho(async () => (await gio())[0] > 12.4, 'đang chạy'); const [x, y] = await gio(); assert.ok(Math.abs(x - y) < .25, `lệch ${x - y}`); await p.click('.cv-dk .nghe'); assert.ok(await p.$$eval('.cv-hai video', (v) => v.every((o) => o.paused)));
       await p.check('[name=cv-tieng][value=goc]'); assert.deepEqual(await p.$$eval('.cv-hai video', (v) => v.map((o) => o.muted)), [false, true]); await p.context().close();
-    }),
-    t.test('lời thoại: sửa chữ và mốc giây tự lưu, mốc sai bị trả lại', async () => {
-      const p = await mo('#cover/mauxong1@goc'), o = '.cv-loi li:nth-child(1)'; await p.fill(`${o} textarea`, 'Cà rốt đâu?'); await p.fill(`${o} [aria-label="Câu 1 hết lúc"]`, '0:02,4'); await p.keyboard.press('Tab'); await cho(() => nhan('mauxong1/loi').at(-1)?.[1].loi[0].den === 2.4, 'lưu mốc giây'); await p.waitForSelector('#cv-luu:has-text("Đã lưu")');
-      const d = nhan('mauxong1/loi').at(-1)[1].loi; assert.deepEqual(d[0], { tu: .5, den: 2.4, chu: 'Cà rốt đâu?', nguoi: 'n1' }); assert.equal(d.length, 6); await p.click('.h-hinh button:nth-child(5)'); await p.click('text=Thêm câu ở chỗ đang xem'); await p.keyboard.type('Suỵt!'); await cho(() => nhan('mauxong1/loi').at(-1)[1].loi.length === 7, 'lưu câu mới'); assert.equal(nhan('mauxong1/loi').at(-1)[1].loi[4].chu, 'Suỵt!');
-      await p.fill(`${o} [aria-label="Câu 1 hết lúc"]`, '0:00,1'); await p.keyboard.press('Tab'); await p.waitForSelector('#bao.xau'); assert.equal(await p.inputValue(`${o} [aria-label="Câu 1 hết lúc"]`), '0:02,4'); await p.context().close();
     }),
     t.test('người nói: đổi tên, thêm, gộp; danh sách chọn ở từng câu theo kịp', async () => {
       const p = await mo('#cover/mauxong1@goc'), o = '.cv-nguoi li'; await p.click('.cv-nguoi summary'); const n = await p.locator(o).count(); await p.fill(`${o}:nth-child(2) input`, 'Gấu Mập'); await p.keyboard.press('Tab'); await p.waitForSelector('.cv-loi li:nth-child(1) option:has-text("Gấu Mập")', { state: 'attached' });
@@ -65,11 +63,39 @@ test('cover', can, async (t) => {
       const p = await mo('#kho'); await p.route('**/api/thu-vien', async (r) => { const x = await (await r.fetch()).json(); for (const v of x.viec) if (v.id.endsWith('cover1')) v.trang_thai = 'duyet'; r.fulfill({ json: x }); }); await p.route('**/api/cover/mauxong1', async (r) => { const x = await (await r.fetch()).json(); x.cham.chua_do = true; r.fulfill({ json: x }); });
       await p.reload(); await p.goto(`${g.goc}/#cover/mauxong1@so`); await p.waitForSelector('a[href^="#phan-canh/"]:has-text("Xem phân cảnh")'); await p.waitForSelector('text=Mới chấm trên bảng phân cảnh'); assert.equal(await p.locator('.cv-lech button').count(), 0); await p.context().close();
     }),
-    t.test('Claude đang viết kịch bản thì dừng được, về lại gán vai', async () => {
-      const p = await mo('#cover/maumo1@vai'); await p.route('**/maumo1/viet', (r) => r.continue({ postData: JSON.stringify({ ...r.request().postDataJSON(), yeu_cau: 'GIU' }) })); /* viết mãi tới khi bấm Dừng */ await p.click('text=Nhờ Claude viết kịch bản'); await p.waitForSelector('h2:has-text("Claude đang viết kịch bản")'); await p.click('.trong .nut:has-text("Dừng")'); await p.waitForSelector('text=Ai đóng vai ai?'); assert.equal(nhan('maumo1/huy').length, 1); await p.context().close();
+    t.test('mổ xong: có câu chỉ đường, nút Bắt đầu cover luôn nằm trong màn ở mọi cỡ', async () => {
+      for (const [w, h] of [[1366, 650], [936, 1068], [1920, 950], [390, 800]]) for (const dai of [false, true]) {
+        const p = await mo('#kho', w, h); if (dai) await videoDai(p); await p.goto(`${g.goc}/#cover/maumoi1@goc`); await p.waitForSelector('#cv-bat-dau'); assert.match(await p.textContent('.cv-duong'), /^Mổ xong\. Còn 3 bước: chọn cover gì, gán vai, duyệt kịch bản rồi vẽ\./); await p.waitForTimeout(200);
+        const thay = () => p.evaluate(() => ['.cv-duong>p', '#cv-bat-dau', '#cv-luon'].map((s) => { const r = document.querySelector(s).getBoundingClientRect(), e = document.querySelector(s); return [s, r.top >= 0 && r.bottom <= innerHeight && r.width > 0 && e.contains(document.elementFromPoint((r.left + r.right) / 2, (r.top + r.bottom) / 2))]; }));
+        for (const [s, c] of await thay()) assert.ok(c, `${w}x${h}${dai ? ', video dài' : ''}: không thấy ${s}`); assert.equal(await p.locator('#cv-thu').count(), dai ? 1 : 0);
+        await p.evaluate(() => scrollTo(0, 900)); for (const [s, c] of (await thay()).slice(1)) assert.ok(c, `${w}x${h}: cuộn xuống thì mất ${s}`); assert.ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth)); await p.context().close();
+      }
+    }),
+    t.test('làm luôn theo gợi ý: cover toàn bộ, đúng vai gợi ý, dừng ở kịch bản chờ duyệt', async () => {
+      const ma = g.them('maunhanh1'), p = await mo(`#cover/${ma}@goc`); await p.click('#cv-luon'); await p.waitForSelector('.cv-kb>li'); const d = nhan(`${ma}/viet`); assert.equal(d.length, 1); assert.deepEqual([d[0][1].chon, d[0][1].vai, d[0][1].noi], [['noi_dung', 'kich_ban', 'cach_edit', 'toan_bo'], { n1: 'ho', n2: 'te' }, { b1: 'pho', b2: 'rung' }]); assert.equal(nhan(`${ma}/ve`).length, 0, 'chưa vẽ khi người dùng chưa duyệt');
+      const k = g.them('mauthieu1', (v) => { v.phan_tich.nguoi[1].goi_y = null; }); await p.goto(`${g.goc}/#cover/${k}@goc`); await p.click('#cv-luon'); await p.waitForSelector('.cv-vai'); await p.waitForSelector('#bao:has-text("Còn 1 chỗ")'); assert.equal(nhan(`${k}/viet`).length, 0); await p.context().close();
+    }),
+    t.test('video trên 30 giây: mời làm thử 15 giây đầu, mổ lại đoạn đó xong thì viết luôn', async () => {
+      const ma = g.them('maudai1'), p = await mo('#kho'); await videoDai(p); await p.goto(`${g.goc}/#cover/${ma}@goc`); await p.click('#cv-thu'); await cho(() => nhan(`${ma}/doan`).length, 'gửi đoạn thử'); const { tu, den } = nhan(`${ma}/doan`)[0][1]; assert.equal(tu, 0); assert.ok(den >= 10 && den <= 18, `dài ${den}`);
+      await p.waitForSelector('.cv-kb>li', { timeout: 60000 }); assert.equal(nhan(`${ma}/viet`).length, 1); await p.goto(`${g.goc}/#cover/${ma}@goc`); await p.click('.cv-doan .nut:has-text("Lấy cả video")'); assert.equal(await p.inputValue('[aria-label="Đoạn cover hết lúc"]'), '0:18,6'); await p.context().close();
+    }),
+    t.test('khẩu hiệu hiện suốt video: một dòng, một ô trong kịch bản, sửa một lần đổi hết; chữ khác thì giữ riêng', async () => {
+      const ma = g.them('mauchu1', (v) => { v.kb = structuredClone(g.video_mau('mauxong1').kb); v.kb.cu.forEach((c, i) => { c.chu = i === 7 ? 'Hết' : 'Kẹo ngon mỗi ngày'; }); }), p = await mo('#kho');
+      await p.route(`**/api/cover/${ma}`, async (r) => { const x = await (await r.fetch()).json(); x.hinh.cu.forEach((c, i) => { c.chu = i === 3 ? [] : [{ tu: c.tu, den: c.den, noi_dung: i === 2 ? 'KẸO NGON, MỖI NGÀY!' : 'Kẹo ngon mỗi ngày' }]; }); r.fulfill({ json: x }); });
+      await p.goto(`${g.goc}/#cover/${ma}@goc`); await p.waitForSelector('.h-chu span'); assert.equal(await p.locator('.h-chu span').count(), 1); assert.equal(await p.locator('.cv-ke li:has-text("Hiện suốt video")').count(), 1); assert.equal(await p.locator('.cv-ke li:has-text("ngon mỗi ngày")').count(), 1);
+      await p.goto(`${g.goc}/#cover/${ma}@kich-ban`); await p.waitForSelector('.cv-kb-chu'); assert.deepEqual(await p.$$eval('.cv-kb-chu span', (o) => o.map((x) => x.textContent)), ['Chữ trên hình, từ cú 1 tới cú 7', 'Chữ trên hình']); await p.fill('.cv-kb-chu input >> nth=0', 'Kẹo mới'); await cho(() => nhan(`${ma}/kich-ban`).length, 'lưu chữ'); assert.deepEqual(nhan(`${ma}/kich-ban`).at(-1)[1].cu.map((c) => c.chu), [...Array(7).fill('Kẹo mới'), 'Hết']);
+      const { gopChu } = await p.evaluate(async () => { const m = await import('/js/cover.js'); return { gopChu: [m.gopChu([{ tu: 0, den: 2, noi_dung: 'A một' }, { tu: 2, den: 4, noi_dung: 'B hai' }, { tu: 20, den: 22, noi_dung: 'A một' }]).length, m.gopChu([]).length] }; }); assert.deepEqual(gopChu, [3, 0]); await p.context().close();
     }),
     t.test('màn 390: không trang nào tràn ngang', async () => { await Promise.all(['', '/mauxong1@goc', '/maumo1@chon', '/mauxong1@vai', '/mauxong1@kich-ban', '/mauxong1@so'].map(async (u) => { const p = await mo(`#cover${u}`, 390, 844); await p.waitForSelector('.cv-tren,#cv-nap'); assert.ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), u); await p.context().close(); })); }),
   ]);
+  await t.test('lời thoại: sửa chữ và mốc giây tự lưu, mốc sai bị trả lại', async () => {
+      const p = await mo('#cover/mauxong1@goc'), o = '.cv-loi li:nth-child(1)'; await p.fill(`${o} textarea`, 'Cà rốt đâu?'); await p.fill(`${o} [aria-label="Câu 1 hết lúc"]`, '0:02,4'); await p.keyboard.press('Tab'); await cho(() => nhan('mauxong1/loi').at(-1)?.[1].loi[0].den === 2.4, 'lưu mốc giây'); await p.waitForSelector('#cv-luu:has-text("Đã lưu")');
+      const d = nhan('mauxong1/loi').at(-1)[1].loi; assert.deepEqual(d[0], { tu: .5, den: 2.4, chu: 'Cà rốt đâu?', nguoi: 'n1' }); assert.equal(d.length, 6); await p.click('.h-hinh button:nth-child(5)'); await p.click('text=Thêm câu ở chỗ đang xem'); await p.keyboard.type('Suỵt!'); await cho(() => { const l = nhan('mauxong1/loi').at(-1)[1].loi; return l.length === 7 && l[4].chu === 'Suỵt!'; }, 'lưu câu mới, đủ chữ'); assert.equal(nhan('mauxong1/loi').at(-1)[1].loi[4].chu, 'Suỵt!');
+      await p.fill(`${o} [aria-label="Câu 1 hết lúc"]`, '0:00,1'); await p.keyboard.press('Tab'); await p.waitForSelector('#bao.xau'); assert.equal(await p.inputValue(`${o} [aria-label="Câu 1 hết lúc"]`), '0:02,4'); await p.context().close();
+  }); // chạy riêng: bài người nói sửa cùng video ở cửa sổ khác thì trang này vẽ lại giữa lúc gõ
+  await t.test('Claude đang viết kịch bản thì dừng được, về lại gán vai', async () => {
+      const p = await mo('#cover/maumo1@vai'); await p.route('**/maumo1/viet', (r) => r.continue({ postData: JSON.stringify({ ...r.request().postDataJSON(), yeu_cau: 'GIU' }) })); /* viết mãi tới khi bấm Dừng */ await p.click('text=Nhờ Claude viết kịch bản'); await p.waitForSelector('h2:has-text("Claude đang viết kịch bản")'); await p.click('.trong .nut:has-text("Dừng")'); await p.waitForSelector('text=Ai đóng vai ai?'); assert.equal(nhan('maumo1/huy').length, 1); await p.context().close();
+  }); // chạy riêng: bài đổi đoạn cũng dùng maumo1, chạy cùng lúc thì trang rời màn đang viết
   // chạy riêng sau cùng: bài này cũng sửa lời của đúng video các bài trên đang dùng
   await t.test('sửa lời, sửa kịch bản rồi bấm sang trang khác hay video khác ngay: lưu đúng video đang sửa, không mất', async () => {
     const p = await mo('#cover/mauxong1@goc'), sang = (o, chu, den) => p.evaluate(([o, chu, den]) => { const x = document.querySelector(o); x.value = chu; x.dispatchEvent(new Event('input', { bubbles: true })); location.hash = den; }, [o, chu, den]), co = (duoi, chu) => nhan(duoi).some((x) => JSON.stringify(x[1]).includes(chu));

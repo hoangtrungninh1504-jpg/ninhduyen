@@ -54,7 +54,7 @@ jobs:
   windows:
     if: ${{ !inputs.chi_cover }}
     runs-on: windows-latest
-    timeout-minutes: 70
+    timeout-minutes: 110
     defaults:
       run:
         shell: pwsh
@@ -75,7 +75,7 @@ jobs:
           $env:PATH = "$env:SystemRoot\System32;$env:SystemRoot"
           if (Get-Command node, python, ffmpeg -ErrorAction SilentlyContinue) { throw 'PATH vẫn còn node, python hoặc ffmpeg của máy' }
           $env:PATH = "$PWD\bo_chay\python;$PWD\bo_chay\ffmpeg;$env:PATH"   # bài thử gọi python và ffmpeg theo tên
-          .\bo_chay\node\node.exe --import ./app/test/ci/vo_mjs.mjs --test --test-reporter=spec app/test/app.test.mjs app/test/ve_nhanh.test.mjs app/test/tu_tao.test.mjs app/test/am_thanh.test.mjs app/test/tach_giong.test.mjs app/test/kho_tai_nguyen.test.mjs app/test/kho_dong_tac.test.mjs app/test/hau_ky.test.mjs app/test/may_quay.test.mjs app/test/hieu_ung.test.mjs app/test/chuyen_canh.test.mjs app/test/giao_dien.test.mjs app/test/sua_phim.test.mjs app/test/phim_do.test.mjs app/test/ke_cau_tha.test.mjs app/test/thu_vien.test.mjs app/test/phim_dai.test.mjs app/test/kho_tinh.test.mjs app/test/phim_rat_dai.test.mjs app/test/mo_app.test.mjs app/test/on_dinh.test.mjs app/test/mo_tat.test.mjs app/test/dang_mo.test.mjs app/test/tu_song.test.mjs app/test/bien.test.mjs app/test/doi_thuong.test.mjs app/test/cho_noi.test.mjs app/test/dien_vien_kho.test.mjs app/test/vay.test.mjs app/test/dat_co.test.mjs app/test/dong_tac.test.mjs app/test/dong_tac_thu_vien.test.mjs app/test/nhay_hat.test.mjs app/test/cam_xuc.test.mjs app/test/micro.test.mjs app/test/con_vat.test.mjs app/test/may_moc.test.mjs app/test/card.test.mjs app/test/may_yeu.test.mjs app/test/khong_dung.test.mjs app/test/khoa_nang.test.mjs app/test/len_xe.test.mjs app/test/mau_xe.test.mjs app/test/bu_sang.test.mjs app/test/xe_re.test.mjs app/test/python_linux.test.mjs
+          .\bo_chay\node\node.exe --import ./app/test/ci/vo_mjs.mjs --test --test-reporter=spec app/test/app.test.mjs app/test/ve_nhanh.test.mjs app/test/tu_tao.test.mjs app/test/am_thanh.test.mjs app/test/nhac_phim.test.mjs app/test/tach_giong.test.mjs app/test/kho_tai_nguyen.test.mjs app/test/kho_dong_tac.test.mjs app/test/hau_ky.test.mjs app/test/may_quay.test.mjs app/test/cover_may.test.mjs app/test/co_canh.test.mjs app/test/hieu_ung.test.mjs app/test/chuyen_canh.test.mjs app/test/bo_nho.test.mjs app/test/giao_dien.test.mjs app/test/xem_nay.test.mjs app/test/chon_kho.test.mjs app/test/sua_phim.test.mjs app/test/phim_do.test.mjs app/test/du_nguoi.test.mjs app/test/ke_cau_tha.test.mjs app/test/thu_vien.test.mjs app/test/phim_dai.test.mjs app/test/kho_tinh.test.mjs app/test/phim_rat_dai.test.mjs app/test/mo_app.test.mjs app/test/on_dinh.test.mjs app/test/mo_tat.test.mjs app/test/dang_mo.test.mjs app/test/tu_song.test.mjs app/test/bien.test.mjs app/test/doi_thuong.test.mjs app/test/cho_noi.test.mjs app/test/dien_vien_kho.test.mjs app/test/vay.test.mjs app/test/vay_thu.test.mjs app/test/xe_tre_em.test.mjs app/test/dat_co.test.mjs app/test/dong_tac.test.mjs app/test/dong_tac_thu_vien.test.mjs app/test/nhay_hat.test.mjs app/test/cam_xuc.test.mjs app/test/micro.test.mjs app/test/con_vat.test.mjs app/test/may_moc.test.mjs app/test/card.test.mjs app/test/may_yeu.test.mjs app/test/khong_dung.test.mjs app/test/khoa_nang.test.mjs app/test/len_xe.test.mjs app/test/mau_xe.test.mjs app/test/bu_sang.test.mjs app/test/xe_re.test.mjs app/test/python_linux.test.mjs app/test/dang_nguoi.test.mjs
           exit $LASTEXITCODE
       - name: Bài thử của mục Cover video
         if: ${{ !cancelled() }}
@@ -215,7 +215,7 @@ jobs:
   ubuntu:
     if: ${{ !inputs.chi_cover }}
     runs-on: ubuntu-latest
-    timeout-minutes: 70
+    timeout-minutes: 110
     defaults:
       run:
         working-directory: phim3d
@@ -237,9 +237,9 @@ jobs:
           "$RUNNER_TEMP/v/bin/pip" install -q bpy==5.3.1 numpy scipy scikit-image pillow
           echo "NTV_PYTHON=$RUNNER_TEMP/v/bin/python" >> "$GITHUB_ENV"
       - name: Bài thử của máy vẽ nhanh
-        run: node --test --test-reporter=spec app/test/ve_nhanh.test.mjs app/test/tu_tao.test.mjs app/test/am_thanh.test.mjs app/test/tach_giong.test.mjs app/test/kho_tai_nguyen.test.mjs app/test/kho_dong_tac.test.mjs app/test/hau_ky.test.mjs app/test/may_quay.test.mjs app/test/hieu_ung.test.mjs app/test/chuyen_canh.test.mjs app/test/giao_dien.test.mjs app/test/sua_phim.test.mjs app/test/phim_do.test.mjs app/test/ke_cau_tha.test.mjs app/test/thu_vien.test.mjs app/test/phim_dai.test.mjs app/test/kho_tinh.test.mjs app/test/phim_rat_dai.test.mjs app/test/cho_noi.test.mjs app/test/tu_song.test.mjs
+        run: node --test --test-reporter=spec app/test/ve_nhanh.test.mjs app/test/tu_tao.test.mjs app/test/am_thanh.test.mjs app/test/nhac_phim.test.mjs app/test/tach_giong.test.mjs app/test/kho_tai_nguyen.test.mjs app/test/kho_dong_tac.test.mjs app/test/hau_ky.test.mjs app/test/may_quay.test.mjs app/test/cover_may.test.mjs app/test/co_canh.test.mjs app/test/hieu_ung.test.mjs app/test/chuyen_canh.test.mjs app/test/bo_nho.test.mjs app/test/giao_dien.test.mjs app/test/xem_nay.test.mjs app/test/chon_kho.test.mjs app/test/sua_phim.test.mjs app/test/phim_do.test.mjs app/test/du_nguoi.test.mjs app/test/ke_cau_tha.test.mjs app/test/thu_vien.test.mjs app/test/phim_dai.test.mjs app/test/kho_tinh.test.mjs app/test/phim_rat_dai.test.mjs app/test/cho_noi.test.mjs app/test/tu_song.test.mjs
       - name: Bài thử của nhân vật, động tác
-        run: node --test --test-reporter=spec app/test/dien_vien_kho.test.mjs app/test/vay.test.mjs app/test/dat_co.test.mjs app/test/dong_tac.test.mjs app/test/dong_tac_thu_vien.test.mjs app/test/nhay_hat.test.mjs app/test/cam_xuc.test.mjs app/test/micro.test.mjs app/test/con_vat.test.mjs app/test/may_moc.test.mjs app/test/bien.test.mjs app/test/doi_thuong.test.mjs app/test/card.test.mjs app/test/may_yeu.test.mjs app/test/khong_dung.test.mjs app/test/khoa_nang.test.mjs app/test/len_xe.test.mjs app/test/mau_xe.test.mjs app/test/bu_sang.test.mjs app/test/xe_re.test.mjs app/test/python_linux.test.mjs
+        run: node --test --test-reporter=spec app/test/dien_vien_kho.test.mjs app/test/vay.test.mjs app/test/dat_co.test.mjs app/test/dong_tac.test.mjs app/test/dong_tac_thu_vien.test.mjs app/test/nhay_hat.test.mjs app/test/cam_xuc.test.mjs app/test/micro.test.mjs app/test/con_vat.test.mjs app/test/may_moc.test.mjs app/test/bien.test.mjs app/test/doi_thuong.test.mjs app/test/card.test.mjs app/test/may_yeu.test.mjs app/test/khong_dung.test.mjs app/test/khoa_nang.test.mjs app/test/len_xe.test.mjs app/test/bu_sang.test.mjs app/test/xe_re.test.mjs app/test/python_linux.test.mjs app/test/dang_nguoi.test.mjs app/test/vay_thu.test.mjs app/test/xe_tre_em.test.mjs app/test/mau_xe.test.mjs
       - name: Bài thử của mục Cover video
         run: node --test --test-reporter=spec app/test/cover.test.mjs app/test/cover_hinh.test.mjs app/test/cover_tieng.test.mjs app/test/cover_dong_tac.test.mjs app/test/cover_giao_dien.test.mjs
       - name: Nạp bpy
@@ -311,9 +311,20 @@ jobs:
           if-no-files-found: error
           retention-days: 90
       # Blender, ffmpeg, espeak-ng theo giấy phép GPLv3: để mã nguồn đúng bản đang dùng cạnh gói cài.
+      # Nhớ các tệp đã tải (tên có số phiên bản), vì trang Blender có lúc từ chối suốt nhiều phút.
+      - uses: actions/cache/restore@v4
+        with:
+          path: ${{ runner.temp }}/ma_nguon
+          key: ma-nguon-gpl-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: ma-nguon-gpl-
       - name: Mã nguồn các phần theo GPL
         working-directory: phim3d
         run: python gop_bo_chay.py --ma_nguon "$RUNNER_TEMP/bo_chay" "$RUNNER_TEMP/ma_nguon"
+      - uses: actions/cache/save@v4
+        if: always()
+        with:
+          path: ${{ runner.temp }}/ma_nguon
+          key: ma-nguon-gpl-${{ github.run_id }}-${{ github.run_attempt }}
       - uses: actions/upload-artifact@v4
         with:
           name: ma-nguon-gpl

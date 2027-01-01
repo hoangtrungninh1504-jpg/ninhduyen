@@ -23,6 +23,7 @@ const CAU = {
   'Không hỗ trợ': `Bản app đang chạy không có chức năng này. ${MO_LAI}`,
   'Không tìm thấy': `App không thấy thứ bạn vừa mở, có thể nó đã bị xóa. ${MO_LAI}`,
   'Kiểu vẽ không hợp lệ': `Chưa đổi được kiểu vẽ. ${MO_LAI}`,
+  'Chưa có ảnh xem thử': 'Claude chưa vẽ bản nháp nào để xem. Chờ thêm một lát, có ảnh thì app tự hiện.',
   'Phim chưa xong': 'Phim này chưa làm xong. Chờ thanh tiến độ chạy hết rồi mở lại.',
   'Đang cài rồi': 'App đang cài rồi. Chờ thanh tiến độ trong Cài đặt chạy hết.',
   'Tệp giọng nói quá lớn': 'Các tệp giọng nói cộng lại quá lớn. Bớt câu thoại có giọng, hoặc dùng tệp ngắn hơn.',

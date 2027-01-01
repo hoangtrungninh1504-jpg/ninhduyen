@@ -89,6 +89,6 @@ export async function moGia({ cong = 24000 + (process.pid % 15000), nhanh = Numb
     }
   });
   const { cong: c } = await moCong(srv, cong);
-  return { srv, goc: `http://127.0.0.1:${c}`, video: k('goc.mp4'), nhan, async dong() { clearInterval(nhip); for (const h of hen) clearTimeout(h); await srv.hang.tat(); srv.close(); srv.closeAllConnections(); rmSync(KHO, { recursive: true, force: true }); } };
+  return { srv, goc: `http://127.0.0.1:${c}`, video: k('goc.mp4'), nhan, video_mau: (ma) => V.get(ma), /* thêm một video đã mổ xong, chưa có kịch bản */ them(ma, sua) { const v = them(ma, { ...xong }); sua?.(v); return ma; }, async dong() { clearInterval(nhip); for (const h of hen) clearTimeout(h); await srv.hang.tat(); srv.close(); srv.closeAllConnections(); rmSync(KHO, { recursive: true, force: true }); } };
 }
 if (process.argv[1] === fileURLToPath(import.meta.url)) { const g = await moGia({ cong: Number(process.argv[2]) || 4190 }); console.log(`Cover giả đang chạy tại ${g.goc}/#cover`); process.on('SIGINT', async () => { await g.dong(); process.exit(0); }); }
