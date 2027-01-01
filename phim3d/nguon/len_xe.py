@@ -19,6 +19,7 @@ F_ = 24; LAI_MAX = .56      # góc lái lớn nhất của xe (rad), xem THUOC_T
 VO_CUC = 1e6
 SOM = {'may_bay': 1.9, 'thuyen': 1.45, 'tau_hoa': 1.5}      # thành cao, có cánh: vọt lên trước rồi mới vào ghế, khỏi chui qua cánh, mạn thuyền, vách buồng lái
 CO_CHAN = .30      # co chân lúc nhảy qua thành xe, phần của cỡ người
+HAI_BANH = ('xe_dap', 'xe_may')      # xe chỉnh được yên, ghi đông theo người lái (chinh_xe.py)
 TEN_CHO = {'lai': 'ghế lái', 'ben': 'ghế cạnh người lái', 'sau': 'ghế sau'}
 
 
@@ -241,6 +242,12 @@ def len_xe(s, t, xe, cho=None):
     if cho == 'lai':
         for o in xe.xe.children_recursive:
             if o.name.split('.')[0].endswith('_RAU'): o.hide_render = True      # râu che mặt người lái
+        if c['tay'][0] == 'can' and _kieu(xe) in HAI_BANH:
+            import chinh_xe
+            goc = c; c = chinh_xe.vua(s, xe, c, lambda c: giai_ngoi(s, xe, cho, c))
+            for n in s.p.nv:      # người lái trước trên cùng xe ngồi theo cỡ mới
+                for r in getattr(n, 'chuyen_xe', ()):
+                    if r.xe is xe and r.cho == 'lai' and getattr(xe, '_chinh', None): r.c = chinh_xe.ghe(goc, xe._chinh['q'], chinh_xe.SoDo(n._than_tt, n.co)); r._ng = None; n._kq = None
     nv = s.p.nv
     if nv.index(xe) > nv.index(s): nv.remove(s); nv.insert(nv.index(xe)+1, s)      # xe phải chạy trước để người bám theo
     r = ChuyenXe(s, xe, cho, c, t, t); s._kq = None
@@ -326,7 +333,7 @@ def tron(s, T, K, M, tron_lop, nen, truot, can):
             for b in 'TP': z = K['tay_'+b][:, 2]; K['tay_'+b] = np.stack([K['tay_'+b][:, 0], K['tay_'+b][:, 1], z-np.maximum(z-max(cao/th.dai_tay, -.2), 0)*wt], 1)
         if r.cho == 'lai' and _kieu(r.xe) == 'xe_dap':      # chân đạp theo đùi đĩa
             import xe_hai_banh as HB
-            a = HB.goc_dap(D.q); R_ = HB.BAN_DAP['dai']
+            a = HB.goc_dap(D.q); R_ = r.c.get('dai_dap', HB.BAN_DAP['dai'])
             for b, sg in (('T', 1), ('P', -1)): K['chan_'+b] = K['chan_'+b]+np.stack([0*a, sg*np.cos(a), -sg*np.sin(a)], 1)*R_/(N['f']*s.co*s.X.L)*wt[:, None]
         for k, ds in M.items():
             for a, _ in ds.values(): a *= 1-wt*(1-gi[k[-1]])
@@ -347,6 +354,8 @@ def dam_bao(s, loi):
         x = r.xe; v = lambda t: abs(x._s(t+.1)-x._s(t))*10
         if not r.san and max(v(r.t0), v(r.t1)) > .6: loi.append(f'{s.ten} lên {x.ten} lúc xe đang chạy (giây {r.t0:g} đến {r.t1:g}): cho xe đứng yên, sau giây {r.t1:g} hãy nv.toc')
         if r.t3 < VO_CUC and max(v(r.t2), v(r.t3)) > .6: loi.append(f'{s.ten} xuống {x.ten} lúc xe đang chạy (giây {r.t2:g}): phanh cho xe dừng hẳn trước đó')
+        q = getattr(x, '_chinh', None)
+        if q and r.cho == 'lai' and q['q']['nguoi'] is not s: loi.append(f"{x.ten} đã hạ yên, kéo ghi đông cho {q['q']['nguoi'].ten} cả phim, nên {s.ten} lái trông chật: cho {s.ten} ngồi sau, lái xe khác, hoặc tách sang cảnh khác")
         if r._ng and r._ng['hut'] > .03: loi.append(f'{s.ten} tay ngắn, với chưa tới tay lái của {x.ten} ({r._ng["hut"]*100:.0f} cm): cho ngồi ghế khác hoặc đổi xe')
     return loi
 

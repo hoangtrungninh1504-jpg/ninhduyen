@@ -74,6 +74,7 @@ bo.xuong_xe(10.2)                                            # nhảy xuống c�
 ```
 - Lên được mọi xe biết nói, kể cả xe mẫu và xe tự tạo; không lên được xe bánh lớn của thú. Người, thú hai chân, robot, đồ vật có hai tay hai chân đều ngồi được. Đặt người cách cửa 1 đến 3 m để khỏi đi lâu.
 - Bỏ trống chỗ thì lấy ghế lái trước. Chỗ: `lai` `ben` `sau` `sau_2`...: dom_dom lai, sau · lam_lam lai, sau đến sau_4 (ngồi quay ngang) · bac_buyt, cuu_hoa, ben_ut lai, ben, sau... · gio lai, ben, sau · xe_may, xe_dap, may_bay lai, sau (xe đạp: người lái tự đạp) · canh_sat lai, ben, sau, sau_2 · cuu_thuong lai, ben, sau · may_xuc lai · tau_hoa lai, ben, sau, sau_2 · thuyen lai, sau, sau_2.
+- Trẻ em, thú chân ngắn lái `xe_dap`, `xe_may`: app tự hạ yên, kéo ghi đông lại gần, nâng bàn đạp cho vừa (em bé, thú chân ngắn có trục bàn đạp trẻ em riêng). Xe giữ cỡ đó cả phim, nên đừng cho trẻ em và người lớn thay nhau lái một chiếc; người lớn ngồi `sau` thì được. Trên `xe_may`, bé dưới 9 tuổi buông chân trước yên, chưa chạm sàn. Mẫu quá nhỏ (Gà Con Chiếp Chiếp) chỉnh hết cỡ vẫn không với tới, app `CẢNH BÁO` tay ngắn: cho ngồi `sau`.
 - Trên xe vẫn `noi` `cam_xuc` `nhin_x` `lam` bằng tay và đầu (`'vẫy'`, `'chỉ'`); người lái chỉ rời tay phải. Xe nhảy, lách, phanh, nói cười thì người bám theo; cửa kính xe tự mở trống cho thấy mặt. Người quá cao so với cabin tự thu nhỏ một chút.
 - Quay mặt người trên xe: `p.quay('ngang_mat', na, ...)` `'day_vao'` như thường, app tự ngắm qua cửa. Hai người: `p.quay('hai_nguoi', [bo, na], ...)`. Thấy cả xe thì quay xe.
 
