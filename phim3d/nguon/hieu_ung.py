@@ -171,7 +171,7 @@ class CuaNhanVat:
     def _do(s):
         """Kích thước xe: hộp bao và các bánh, trong hệ của gốc xe."""
         if s._kt: return s._kt
-        r = s.xe; bpy.context.view_layer.update(); I = r.matrix_world.inverted(); lo, hi, banh = [], [], []
+        r = s.xe; chung.cap_nhat(s.p.cot); I = r.matrix_world.inverted(); lo, hi, banh = [], [], []
         for o in r.children_recursive:
             if o.type != 'MESH' or not len(o.data.vertices): continue
             c = np.array([I @ o.matrix_world @ Vector(v) for v in o.bound_box]); a, b = c.min(0), c.max(0); lo.append(a); hi.append(b)

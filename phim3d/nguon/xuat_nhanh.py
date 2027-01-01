@@ -41,13 +41,13 @@ Mọi màu trong json và bin là tuyến tính; ảnh PNG là sRGB.
 hieu_ung: hạt, chữ, số liệu màn hình; định dạng ở đầu nguon/hieu_ung.py. Vắng mặt khi tắt hiệu ứng.
 Mọi ma trận có định thức dương. Lưới có cả mặt hở (cỏ, chén mắt): nên vẽ hai mặt.
 """
-import json, math, os, struct, sys, time, zlib
+import json, math, os, struct, sys, threading, time, zlib
 from concurrent.futures import ThreadPoolExecutor
 import numpy as np
 import bpy
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-import da_xuong, hieu_ung
+import da_xuong, hieu_ung, kho_tinh
 F32 = '<f4'
 
 
@@ -100,9 +100,9 @@ def nhieu(p, ti_le, meo=0.):
     def mot(q):
         if meo: q = q + np.stack([_perlin(q + _lech(float(j))) for j in range(3)], 1) * meo
         return _perlin(q) * .5 + .5
-    q = np.array_split(p[i], max(1, len(i) // 16000))      # từng khúc nhỏ vừa bộ nhớ đệm, numpy nhả khoá nên chạy được nhiều luồng
+    q = np.array_split(p[i], max(1, len(i) // 64000))      # numpy nhả khoá nên chạy được nhiều luồng; khúc nhỏ hơn thì các luồng giành khoá nhau, chậm hơn cả một luồng
     if len(q) == 1: return mot(q[0])[k]
-    with ThreadPoolExecutor(min(8, os.cpu_count() or 1)) as t: return np.concatenate(list(t.map(mot, q)))[k]
+    with ThreadPoolExecutor(min(4, os.cpu_count() or 1)) as t: return np.concatenate(list(t.map(mot, q)))[k]
 
 
 # ───────────────────────── đọc cây node bằng numpy ─────────────────────────
@@ -345,6 +345,15 @@ class Luoi:
         return Luoi(s.ten, s.P @ A.T + M[:3, 3], N, s.C, s.U, T, s.M, s.goc, {k: (p @ A.T, n @ I.T) for k, (p, n) in s.K.items()})
 
 
+def _hang_rieng(R):
+    """Như np.unique(R, axis=0, return_inverse=True), nhanh hơn nhiều khi phần lớn cột chỉ có một giá trị."""
+    k = np.zeros(len(R), np.int64)
+    if not len(R): return R, k
+    for c in R.T:
+        if c.min() != c.max(): u, v = np.unique(c, return_inverse=True); k = k * len(u) + v.ravel()
+    _, i, k = (None, np.zeros(1, int), k) if not k.any() else np.unique(k, return_index=True, return_inverse=True); return R[i], k.ravel()
+
+
 class Xuat:
     def __init__(s, thu_muc, tep): s.may = None; s.tm, s.tep, s.vl, s.vl_so, s.kho_vl, s.luoi, s.kho, s.khoa_dung = thu_muc, tep, [], {}, {}, [], {}, {}
 
@@ -352,6 +361,9 @@ class Xuat:
         q = lambda x, b: round(round(float(x) / b) * b, 3)
         d = dict(mau=[round(float(x), 4) for x in mau], nham=q(nham, .05) if nham > .03 else .03, kim_loai=q(kim, .1), phat_sang=[round(float(x), 4) for x in sang], phu_bong=q(bong_phu, .1),
                  dung_mau_dinh=dinh, anh=anh, loai=loai, tham_so={k: v for k, v in ts.items() if v is not None})
+        return s._so_vl(ten, d)
+
+    def _so_vl(s, ten, d):
         k = json.dumps(d, sort_keys=True)
         if k not in s.vl_so: s.vl_so[k] = len(s.vl); s.vl.append(dict(ten=ten, **d))
         return s.vl_so[k]
@@ -410,7 +422,7 @@ class Xuat:
             e = np.broadcast_to(_mau(d.vao(I['Emission Color'])), (3 * T, 3)).reshape(T, 3, 3); C[..., 3] = np.where(C[..., :3].sum(-1) > 1e-3, np.clip((e * c).sum(-1) / np.maximum((c * c).sum(-1), 1e-6), 0, 1), 0)
         R = np.stack([np.round(so('Roughness'), 2), np.round(so('Metallic'), 1), np.round(so('Coat Weight'), 1), np.round(so('Emission Strength'), 3)], 1)
         E = np.broadcast_to(_mau(d.vao(I['Emission Color'])), (3 * T, 3)).reshape(T, 3, 3).mean(1) if R[:, 3].any() else None
-        ma, k = np.unique(R, axis=0, return_inverse=True); k = k.ravel(); D['M'] = np.empty(T, 'i'); D['C'] = C
+        ma, k = _hang_rieng(R); D['M'] = np.empty(T, 'i'); D['C'] = C
         mat = ten.startswith('Mat_') or ten.endswith('_MAT'); loai = 'mat' if mat else 'nuoc' if 'nuoc' in ten.lower() else 'thuong'; sang_dk = bool(d.dk)
         for i, (nh, ki, co, em) in enumerate(ma):
             g = k == i; ts = dict(bong=round(I['Specular IOR Level'].default_value, 2)); ph = (0, 0, 0)
@@ -427,9 +439,11 @@ class Xuat:
 
     def mesh(s, me, M, giu=None):
         """bpy Mesh -> Luoi (nhớ lại theo mesh). giu: chỉ lấy các tam giác này."""
-        k = me.as_pointer()
-        if k in s.kho: return s.kho[k]
-        me.calc_loop_triangles(); tg = _lay(me.loop_triangles, 'loops', 3, 'i'); mi = _lay(me.loop_triangles, 'material_index', 1, 'i'); dv = _lay(me.loops, 'vertex_index', 1, 'i')
+        if me.as_pointer() not in s.kho: s.kho[me.as_pointer()] = s._mesh(me, M, giu)
+        return s.kho[me.as_pointer()]
+
+    def _mesh(s, me, M, giu):
+        k = me.as_pointer(); me.calc_loop_triangles(); tg = _lay(me.loop_triangles, 'loops', 3, 'i'); mi = _lay(me.loop_triangles, 'material_index', 1, 'i'); dv = _lay(me.loops, 'vertex_index', 1, 'i')
         if giu is not None: tg, mi = tg[giu], mi[giu]
         V = _lay(me.vertices, 'co', 3); N = _lay(me.corner_normals, 'vector', 3); A = {}; tt = set()
         vl = [q for q in me.materials]; dung = sorted(set(np.clip(mi, 0, max(len(vl) - 1, 0)).tolist())); mi = np.clip(mi, 0, max(len(vl) - 1, 0)); uv = None
@@ -442,8 +456,22 @@ class Xuat:
             a = me.attributes.get(t)
             if a is None: continue
             x = _lay(a.data, 'color', 4) if 'COLOR' in a.data_type else _lay(a.data, 'value', 1); A['a_' + t] = x[dv] if a.domain == 'POINT' else x
+        khoa = me.shape_keys.key_blocks if me.shape_keys else (); Kh = {kb.name: _lay(kb.data, 'co', 3) for kb in khoa[1:] if kb.name in s.khoa_dung.get(k, (kb.name,))}; giu_dinh = bool(khoa) or me.attributes.get('dai_long') is not None
+        tinh = lambda: s._luoi_tho(me, M, V, N, dv, tg, mi, vl, dung, uv, A, tt, Kh, bool(khoa), giu_dinh); ta = [ta_vat_lieu(vl[i]) if vl else '' for i in dung]
+        if None in ta: L, ds = tinh(), None      # vật liệu ghi kèm tệp ảnh, hoặc có nút lạ: lần nào cũng tính
+        else:
+            dat = s.may if s.may is not None and any(vl and vl[i] and vl[i].name.split('.')[0] in ('RungCo', 'RungDuong') for i in dung) else None      # mặt đất chia nhỏ theo đường máy đi
+            def rieng():      # bảng vật liệu riêng của lưới này, để kết quả nhớ lại dùng được ở cảnh có bảng khác
+                cu = s.vl, s.vl_so; s.vl, s.vl_so = [], {}
+                try: q = tinh(); return dict(L={n: getattr(q, n) for n in ('P', 'N', 'C', 'U', 'T', 'M', 'goc', 'K')}, vl=s.vl)
+                finally: s.vl, s.vl_so = cu
+            r = kho_tinh.nho('luoi', 'xuat_nhanh', (V, N, dv, tg, mi, uv, {n: A[n] for n in sorted(A)}, Kh, bool(khoa), giu_dinh, np.asarray(M, float), dung, ta, dat), rieng); q = r['L']
+            so = np.array([s._so_vl(d['ten'], {n: v for n, v in d.items() if n != 'ten'}) for d in r['vl']] or [0], q['M'].dtype); L = Luoi(None, q['P'], q['N'], q['C'], q['U'], q['T'], so[q['M']], q['goc'], q['K'])
+        L.ten = me.name; return L
+
+    def _luoi_tho(s, me, M, V, N, dv, tg, mi, vl, dung, uv, A, tt, Kh, khoa, giu_dinh):
         if 'a_Mau' in A and any(vl[i] and vl[i].name.startswith('Soc') for i in dung): A['a_kc'] = _soc(me, A['a_Mau'], dv, tg)
-        khoa = me.shape_keys.key_blocks if me.shape_keys else (); R = []; W = M[:3, :3]; In = np.linalg.inv(W)      # pháp tuyến thế giới = N @ inv(W)
+        R = []; W = M[:3, :3]; In = np.linalg.inv(W)      # pháp tuyến thế giới = N @ inv(W)
         for i in dung:
             t = tg[mi == i]; m = vl[i] if vl else None; g = t.ravel(); D = dict(O=V[dv[g]].reshape(-1, 3, 3).astype(float), N=N[t].astype(float), v=dv[t].astype(float))
             D['P'] = D['O'] @ W.T + M[:3, 3]; loc = D['N']; w = loc @ In; D['L'] = loc; D['N'] = w / np.maximum(np.linalg.norm(w, axis=-1, keepdims=True), 1e-9)
@@ -457,16 +485,13 @@ class Xuat:
         P, N, C, Mv = np.concatenate([d['O'] for d in R]).reshape(-1, 3), np.concatenate(n).reshape(-1, 3), np.concatenate([d['C'] for d in R]).reshape(-1, 4), np.concatenate([d['M'] for d in R])
         U = np.concatenate([d['uv'] if 'uv' in d and s.vl[int(d['M'][0])]['anh'] else np.zeros((len(d['O']), 3, 2)) for d in R if len(d['O'])]).reshape(-1, 2) if co_uv else None
         v0 = np.concatenate([d['v'] for d in R]).ravel()
-        cot = [np.round(P * 2e4), np.round(N * 200), np.round(C * 500)] + ([np.round(U * 4096)] if co_uv else []) + ([v0] if khoa or me.attributes.get('dai_long') else [])
+        cot = [np.round(P * 2e4), np.round(N * 200), np.round(C * 500)] + ([np.round(U * 4096)] if co_uv else []) + ([v0] if giu_dinh else [])
         i, k_ = _gop(_khoa(*cot)); T = k_.reshape(-1, 3); g = (T[:, 0] != T[:, 1]) & (T[:, 1] != T[:, 2]) & (T[:, 0] != T[:, 2])
         L = Luoi(me.name, P[i], N[i], C[i], U[i] if co_uv else None, T[g], Mv[g], np.round(v0[i]).astype('i'))
-        if khoa:
+        if Kh:
             t3 = dv[tg]; vn = lambda X: s._phap(X, t3); n0 = vn(V)
-            for kb in khoa[1:]:
-                if kb.name not in s.khoa_dung.get(k, (kb.name,)): continue
-                X = _lay(kb.data, 'co', 3); dp = X - V; dn = vn(X) - n0
-                L.K[kb.name] = (dp[L.goc], dn[L.goc])
-        s.kho[me.as_pointer()] = L; return L
+            for ten, X in Kh.items(): dp = X - V; dn = vn(X) - n0; L.K[ten] = (dp[L.goc], dn[L.goc])
+        return L
 
     @staticmethod
     def _phap(X, t):
@@ -483,12 +508,42 @@ class Xuat:
         if L.X: d['xuong'] = dict(chi_so=g.ghi(L.X[0], 'u1'), trong=g.ghi(L.X[1], 'u1')); d['ban_kinh'] = round(L.X[2], 4)
         j = len(s.luoi); s.luoi.append(d)
         if xa and len(T) > (150 if khoi else 1500) and L.U is None:       # các bậc thưa dần: mỗi bậc phải bớt hẳn tam giác so với bậc trước mới đáng giữ
-            tr, n0 = d, len(T)
-            for X, o in thua_khoi(L, bk) if khoi else (thua(L, bk, ti) for ti in (.015, .025, .04, .1)):
-                if not 12 < len(X.T) < .55 * n0: continue
-                if L.X: X.X = da_xuong.gan_nhat(L, X)
-                tr['luoi_xa'] = s.ghi(X, False); tr['xa_tu'] = round(533 * o, 1); tr, n0 = s.luoi[tr['luoi_xa']], len(X.T)
+            tr = d
+            for X, o in bac_xa(L, bk, khoi): tr['luoi_xa'] = s.ghi(X, False); tr['xa_tu'] = round(533 * o, 1); tr = s.luoi[tr['luoi_xa']]
         return j
+
+
+def bac_xa(L, bk, khoi):
+    """Các bậc lưới thưa dùng được của L: [(lưới, độ lệch m)] từ gần tới xa."""
+    so, M = np.unique(L.M, return_inverse=True); M = M.ravel(); o_luoi = ('P', 'N', 'C', 'T', 'M', 'K', 'X')
+    def tinh():
+        ra, n0, Q = [], len(L.T), Luoi(L.ten, L.P, L.N, L.C, None, L.T, M, L.goc, L.K); Q.cau, Q.X = L.cau, L.X
+        for X, o in thua_khoi(Q, bk) if khoi else (thua(Q, bk, ti) for ti in (.015, .025, .04, .1)):
+            if not 12 < len(X.T) < .55 * n0: continue
+            if L.X: X.X = da_xuong.gan_nhat(L, X)
+            ra.append(({k: getattr(X, k) for k in o_luoi}, float(o))); n0 = len(X.T)
+        return ra
+    ra = []
+    for q, o in kho_tinh.nho('xa', 'xuat_nhanh', (L.P, L.N, L.C, L.T, M, L.K, L.X, L.cau, bk, khoi), tinh): X = Luoi(L.ten + ('_khoi' if khoi else '_xa'), q['P'], q['N'], q['C'], None, q['T'], so[q['M']], None, q['K']); X.X = q['X']; ra.append((X, o))
+    return ra
+
+
+_truong = {}
+def ta_vat_lieu(m):
+    """Mọi thứ của vật liệu có thể đổi kết quả của Xuat._nhom; None: không tả hết được nên không nhớ."""
+    if m is None: return ''
+    cay = m.node_tree; ra = [m.name.split('.')[0], tuple(m.diffuse_color)]
+    if m.get('NTV_ANH'): return None
+    if cay is None: return ra
+    for n in cay.nodes:
+        if n.bl_idname in ('ShaderNodeTexChecker', 'ShaderNodeTexImage', 'ShaderNodeGroup'): return None
+        if n.bl_idname not in _truong: _truong[n.bl_idname] = [p.identifier for p in n.bl_rna.properties if p.type in ('BOOLEAN', 'INT', 'FLOAT', 'ENUM', 'STRING') and not p.identifier.startswith(('location', 'width', 'height', 'show_', 'select', 'bl_', 'warning', 'color_tag', 'dimensions'))]
+        gt = lambda v: tuple(v) if hasattr(v, '__len__') and not isinstance(v, (str, set)) else v
+        ra.append((n.name, n.bl_idname, [gt(getattr(n, k)) for k in _truong[n.bl_idname]], [(q.identifier, gt(q.default_value) if hasattr(q, 'default_value') else None) for h in (n.inputs, n.outputs) for q in h]))
+        if hasattr(n, 'color_ramp'): ra.append([(e.position, tuple(e.color)) for e in n.color_ramp.elements])
+    ra.append([(l.from_node.name, l.from_socket.identifier, l.to_node.name, l.to_socket.identifier) for l in cay.links])
+    if cay.animation_data: ra.append([(f.data_path, f.array_index, f.driver.expression, [v.name for v in f.driver.variables]) for f in cay.animation_data.drivers])
+    return ra
 
 
 def _lang(X, T, lan):
@@ -529,13 +584,29 @@ class CheTroi:
         return a
     def _tinh(s, P, N):
         o = s.O; _, k = _gop(_khoa(np.floor(P / (.09*s.ti)), np.round(N * 1.5))); n = int(k.max()) + 1; w = np.bincount(k, minlength=n); tb = lambda X: np.stack([np.bincount(k, X[:, i], n) for i in range(3)], 1) / w[:, None]
-        p, m = tb(P), tb(N); m /= np.maximum(np.linalg.norm(m, axis=1), 1e-9)[:, None]; W = np.maximum(m @ s.H.T, 0); W[W < .22] = 0; chua = W > 0; g = p + m * o * 2.3 - s.lo; tran = s.n - 1
-        i, j = np.nonzero(chua); q = ((g[i] + s.H[j] * 0) / o).astype('f4'); v = (s.H[j] * 1.5).astype('f4'); B = np.array([s.n[1] * s.n[2], s.n[2], 1], 'i4'); G = s.G.ravel(); tran = np.asarray(tran, 'f4'); che = np.zeros(len(i), 'f4'); con = np.arange(len(i))
+        p, m = tb(P), tb(N); m /= np.maximum(np.linalg.norm(m, axis=1), 1e-9)[:, None]; W = np.maximum(m @ s.H.T, 0); W[W < .22] = 0; G = s.G.ravel(); nx, ny, nz = (int(x) for x in s.n)
+        i, j = np.nonzero(W); q = ((p + m * o * 2.3 - s.lo) / o).astype('f4').T[:, i]; v = (s.H * 1.5).astype('f4').T[:, j]; che = np.zeros(len(i), 'f4'); con = np.arange(len(i))
         for b in range(int(s.XA / o / 1.5)):
-            trong = ((q >= 0) & (q <= tran)).all(1); q, v, con = q[trong], v[trong], con[trong]
-            if not len(con): break
-            h = G[q.astype('i4') @ B]; che[con[h]] = 1 - b * 1.5 * o / s.XA; k_ = ~h; q, v, con = q[k_] + v[k_], v[k_], con[k_]
-        return (1 - np.bincount(i, che * W[i, j], n) / np.maximum(W.sum(1), 1e-9))[k] if n < 8 else _noi_suy(np.c_[p, m * .12*s.ti], 1 - np.bincount(i, che * W[i, j], n) / np.maximum(W.sum(1), 1e-9), np.c_[P, N * .12*s.ti])
+            # mỗi trục một mảng riêng; tia ra khỏi hộp là ra hẳn. Chỉ lọc bớt khi đã xong quá phần ba, vì lọc tốn hơn tính thừa
+            (x, y, z), (vx, vy, vz) = q, v; trong = x >= 0
+            for a, tran in ((x, nx - 1), (y, ny - 1), (z, nz - 1)): trong &= a >= 0; trong &= a <= tran
+            c = x.astype('i4'); c *= ny; c += y.astype('i4'); c *= nz; c += z.astype('i4'); c *= trong; h = G[c]; h &= trong; che[con[h]] = 1 - b * 1.5 * o / s.XA; x[h] = -1e6; trong &= ~h      # đã đụng khối: đẩy ra ngoài hộp, số âm lớn để không bao giờ quay lại
+            k_ = np.flatnonzero(trong)
+            if not len(k_): break
+            if len(k_) < .67 * len(con): q, v, con = q[:, k_], v[:, k_], con[k_]
+            q += v
+        tong = np.bincount(i, che * W[i, j], n)
+        a = 1 - tong / np.maximum(W.sum(1), 1e-9); return a[k] if n < 8 else _noi_suy(np.c_[p, m * .12*s.ti], a, np.c_[P, N * .12*s.ti])
+
+
+class CheTroiNho:
+    """CheTroi chỉ dựng khi trong kho chưa có kết quả."""
+    def __init__(s, *vao): s.vao, s.khoa, s.c, s.k = vao, kho_tinh.tat() or kho_tinh.bam(*vao), None, threading.Lock()
+    def tinh(s, P, N):
+        def lam():
+            with s.k: s.c = s.c or CheTroi(*s.vao)
+            return s.c.tinh(P, N)
+        return kho_tinh.nho('che', 'xuat_nhanh', (s.khoa, P, N), lam)
 
 
 def thua(L, bk, ti=.04):
@@ -857,7 +928,7 @@ def xuat_canh(phim, thu_muc, rong, cao, bao=None):
                 for i, o in enumerate(dong):
                     if xe_cua.get(o.name) != q or any(m and m.name.startswith('MMKinh') for m in o.data.materials): continue      # mũ kính, nắp ly trong suốt không che sáng
                     me = o.data; me.calc_loop_triangles(); Md = dat_o(f, i); v = _lay(me.vertices, 'co', 3) @ Md[:3, :3].T + Md[:3, 3]; V.append(v); T.append(_lay(me.loop_triangles, 'vertices', 3, 'i') + n); n += len(v)
-                troi_cua[q] = f, CheTroi(np.concatenate(V), np.concatenate(T), nv_goc[q][f], min(.05, max(.014, .014*phim.nv[q]._cao)) if getattr(phim.nv[q], 'la_nguoi', False) else None)
+                troi_cua[q] = f, CheTroiNho(np.concatenate(V), np.concatenate(T), nv_goc[q][f], min(.05, max(.014, .014*phim.nv[q]._cao)) if getattr(phim.nv[q], 'la_nguoi', False) else None)
             return troi_cua[q]
         nv_goc = [np.array([n._vi_tri((a - 1) / 24)[0].z for a, _ in HINH]) for n in phim.nv]
         def nuong(L, i, G):
@@ -865,7 +936,7 @@ def xuat_canh(phim, thu_muc, rong, cao, bao=None):
             if q is None or not len(L.T) or any(s_['tham_so'].get('sang_dinh') for s_ in (X.vl[int(m)] for m in np.unique(L.M))): return
             L.C = L.C.copy(); L.cau = True; it_nhat = _lay(o.data.attributes['sang_min'].data, 'value', 1) if o.data.attributes.get('sang_min') else None; san = .62 if getattr(phim.nv[q], 'viec_dt', None) else 0.; quay = o.data.users >= 4 or 'banh' in o.name.lower()      # bánh lăn: chỉ tính phần nó tự che
             def xong(a): L.C[:, 3] = np.maximum(np.clip(.08 + 1.12 * _lang(a, L.T, 2), .08, 1), it_nhat[L.goc] if it_nhat is not None and L.goc is not None else san)      # bề mặt gần nhau còn hắt sáng cho nhau; san: cúi viết, ăn, đọc cả cảnh thì cằm không sạm như râu
-            if quay: viec.append(luong.submit(lambda: xong(CheTroi(L.P, L.T).tinh(L.P, L.N))))
+            if quay: viec.append(luong.submit(lambda: xong(CheTroiNho(L.P, L.T).tinh(L.P, L.N))))
             else: f, c = che_cua(q); M = dat_o(f, i) @ G; n = L.N @ np.linalg.inv(M[:3, :3]); viec.append(luong.submit(lambda: xong(c.tinh(L.P @ M[:3, :3].T + M[:3, 3], n / np.maximum(np.linalg.norm(n, axis=1), 1e-9)[:, None]))))
         da_ghi, viec, cho_ghi = {}, [], []; luong = ThreadPoolExecutor(min(8, os.cpu_count() or 4))      # numpy nhả khoá khi tính nên nhiều luồng chạy song song thật; bpy chỉ đọc ở luồng chính
         def luoi_cua(o):
