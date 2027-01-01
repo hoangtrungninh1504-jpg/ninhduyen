@@ -148,7 +148,7 @@ def canh_sat(col):
     V = lambda x, y: dict(san=.46, tran=1.82, mat=1.34)
     s.cho_ngoi('lai', (gx, gy, gz), cua=(1.42, -.10), qua=(.90, .08, 1.36), tay=('vanh', gx, gy - .42, gz + .34, .17, 30, 1.8), chan=(.10, gy - .50, .46), truot=(-.08, .0), truoc=-.70, **V(0, 0))
     s.cho_ngoi('ben', (-gx, gy, gz), cua=(-1.42, -.10), qua=(-.90, .08, 1.36), truoc=-.70, **V(0, 0))
-    for t, sg in (('sau', 1), ('sau_2', -1)): s.cho_ngoi(t, (sg * .34, .84, gz), cua=(sg * 1.42, .98), qua=(sg * .90, 1.04, 1.36), truoc=.46, **V(0, 0))
+    for t, sg in (('sau', 1), ('sau_2', -1)): s.cho_ngoi(t, (sg * .34, .84, gz), cua=(sg * 1.42, 1.04), qua=(sg * .90, 1.04, 1.36), truoc=.46, **V(0, 0))
     s.vo(TR, .0195, 48000); return s
 
 

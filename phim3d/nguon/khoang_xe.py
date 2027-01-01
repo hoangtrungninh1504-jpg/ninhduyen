@@ -101,7 +101,7 @@ CHO = {
     'ben_ut': {'lai': dict(ngoi=(.44, -.34, 1.50), san=1.42, cua=(1.50, -.66), qua=(.95, -.66, 1.95), tay=_v(.44, -.80, 1.83), dich=.14, truot=(-.03, .04), tran=2.46, mat=2.08, ke=.25, truoc=-1.18),
                'ben': dict(ngoi=(-.44, -.34, 1.50), san=1.42, cua=(-1.50, -.66), qua=(-.95, -.66, 1.95), tran=2.46, mat=2.08, ke=.25, truoc=-1.18),
                'sau': dict(ngoi=(.30, 1.35, 2.80), san=2.80, cua=(-1.65, 1.35), qua=(-1.0, 1.35, 3.25)), 'sau_2': dict(ngoi=(-.34, 1.50, 2.80), san=2.80, cua=(-1.65, 1.35), qua=(-1.0, 1.35, 3.25))},
-    'gio': {'lai': dict(ngoi=(.32, .38, .71), san=.66, cua=(1.45, .10), tay=_v(.32, -.18, 1.02, .15, 24), dich=.14, truot=(-.10, .04), truoc=-.42), 'ben': dict(ngoi=(-.32, .38, .71), san=.66, cua=(-1.45, .10), truoc=-.42),
+    'gio': {'lai': dict(ngoi=(.32, .38, .71), san=.66, cua=(1.45, .10), tay=_v(.32, -.18, 1.02, .15, 24), dich=.14, truot=(-.10, .04), truoc=-.42, co_goi=.62), 'ben': dict(ngoi=(-.32, .38, .71), san=.66, cua=(-1.45, .10), truoc=-.42, co_goi=.62),
             'sau': dict(ngoi=(0, .88, 1.10), san=.76, cua=(-1.45, .75), truoc=.35)}}
 # Xe bánh lớn của thú (Hổ, Sói, Tê, Sấu, thú tự tạo): ngồi trên chắn bùn sau, quay mặt ra ngoài, chân buông xuống cạnh bánh. Lưng cách mình thú và ống xả ít nhất 5 cm.
 CHO_THU = {k: dict(ngoi=(1.60*g, 1.36, 2.04), san=1.52, cua=(2.55*g, 1.36), qua=(2.0*g, 1.36, 2.75), quay=90*g, truoc=-.56) for k, g in (('sau', 1), ('sau_2', -1))}

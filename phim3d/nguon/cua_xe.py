@@ -27,7 +27,7 @@ def _hinh():
 def _c(hinh, ben, y0, y1, z0, z1, goc=102, sau=False, nut=None, day=DAY): return dict(hinh=hinh, ben=ben, y=(y0, y1), z=(z0, z1), goc=goc, sau=sau, nut=nut, day=day)
 # ben: 1 trái xe (+X), -1 phải. y, z: khung bao của cánh. goc: mở mấy độ. sau: bản lề ở mép sau. nut: nhiều cánh chung một nút
 CUA = {
-    'canh_sat': {'lai': _c('canh_sat', 1, -.80, .47, .40, 1.78), 'ben': _c('canh_sat', -1, -.80, .47, .40, 1.78), 'sau': _c('canh_sat_sau', 1, .47, 1.34, .40, 1.78), 'sau_2': _c('canh_sat_sau', -1, .47, 1.34, .40, 1.78)},
+    'canh_sat': {'lai': _c('canh_sat', 1, -.80, .47, .40, 1.78), 'ben': _c('canh_sat', -1, -.80, .47, .40, 1.78), 'sau': _c('canh_sat_sau', 1, .47, 1.34, .40, 1.78, goc=110), 'sau_2': _c('canh_sat_sau', -1, .47, 1.34, .40, 1.78, goc=110)},
     'cuu_thuong': {'lai': _c('cuu_thuong', 1, -1.74, -.30, .62, 2.36), 'ben': _c('cuu_thuong', -1, -1.74, -.30, .62, 2.36)},
     'may_xuc': {'lai': _c('may_xuc', 1, -.90, .77, 1.06, 2.58)},
     'lam_lam': {'lai': _c('lam_lam', 1, -1.25, -.39, .40, 1.76, goc=112, day=.10), 'ben': _c('lam_lam', -1, -1.25, -.39, .40, 1.76, goc=112, day=.10)},
@@ -63,7 +63,7 @@ def them_nut(goc, kieu):
 def canh_mo(kieu, cho, hong):
     """Các điểm (x, y) nhìn từ trên xuống của cánh cửa vào chỗ này lúc mở hết: người đi bộ tới phải tránh. hong: nửa bề rộng xe."""
     ra = []
-    for y, l, chieu, b, goc in ban_le(kieu, cho): u = np.arange(.04, l+.16, .04)[:, None]; d = A(b*hong*.94, y)+u*A(b*math.sin(goc), chieu*math.cos(goc)); ra += [d, d+.12*A(-b*math.cos(goc), chieu*math.sin(goc))]      # cả bề dày cánh
+    for y, l, chieu, b, goc in ban_le(kieu, cho): u = np.arange(.04, l+.24, .04)[:, None]; d = A(b*hong*.94, y)+u*A(b*math.sin(goc), chieu*math.cos(goc)); ra += [d, d+.22*A(-b*math.cos(goc), chieu*math.sin(goc))]      # cả bề dày cánh
     return np.concatenate(ra) if ra else np.zeros((0, 2))
 
 

@@ -529,6 +529,9 @@ def tron(s, T, K, M, tron_lop, nen, truot, can):
         if r.cho and not {'xe_may', 'xe_dap'} & {_kieu(r.xe)}:      # qua thành xe, ngưỡng cửa: co hai chân lên
             co_ = np.sin(math.pi*np.clip((u-.12)/.80, 0, 1))**2*khung(s, r, T)*CO_CHAN*(.25 if _kieu(r.xe) == 'dom_dom' else 1)      # Đom Đóm thấp, không có thành: bước lên là tới, co nhiều thì giày ngang bàn tay
             for b in 'TP': K['chan_'+b] = K['chan_'+b]+np.stack([0*co_, 0*co_, co_], 1)
+        if r.c.get('co_goi'):      # xe mui trần: ôm gối hạ xuống ghế, ngồi yên rồi mới duỗi chân vào gầm, khỏi quét qua vô lăng, kính gió; lúc xuống thì rút chân ra trước
+            cg = muot((u-.2)/.25)*(muot((r.t1+.22-T)/.30) if not r.san else 0*T)+(muot((T-r.t2+.28)/.28)*muot((u-.2)/.25) if r.t2 < VO_CUC else 0); cg = np.clip(cg, 0, 1)*khung(s, r, T)*r.c['co_goi']; tha = .62*cg/r.c['co_goi']*muot((u-.26)/.18)*muot((1-u)/.28)      # đã qua thành xe thì buông bàn chân xuống dưới gối, tới ghế mới đặt lên sàn
+            for b in 'TP': q = K['chan_'+b]; K['chan_'+b] = np.stack([q[:, 0], q[:, 1]*(1-cg), q[:, 2]-tha], 1)
         # lấy đà; chạm đất thì gối nhún xuống ngay khi bàn chân tới đất, không khựng cứng
         for t_, a in ((r.t0, not r.san), (r.t3-.16*(r.t3-r.t2), r.t3 < VO_CUC)):
             if a: qt = np.sin(math.pi*np.clip((T-t_+.12)/.34, 0, 1))**2*(1-wt); x_ = np.clip(T-t_, 0, 9)/.085; q = qt if t_ == r.t0 else 1.1*x_*np.exp(1-x_)*(1-wt); K['hong'] = K['hong']-np.stack([0*q, 0*q, .17*q], 1); K['lung'] = K['lung']+np.stack([14*qt, 0*q, 0*q], 1); K['tay_T'] = K['tay_T']+np.stack([0*q, -.35*qt, .15*qt], 1); K['tay_P'] = K['tay_P']+np.stack([0*q, -.35*qt, .15*qt], 1)
