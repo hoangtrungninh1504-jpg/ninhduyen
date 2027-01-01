@@ -32,6 +32,9 @@ Một người trong một tệp. UTF-8, chỉ dữ liệu.
 | `ten`, `nguon` | không | tên cho người xem; động tác lấy ở đâu |
 | `bpm`, `nhip_dau` | không | nhạc của đoạn: số nhịp mỗi phút và giây rơi vào nhịp đầu tiên, để app co giãn cho khớp nhạc khác |
 | `lap` | không | `true`: khung cuối nối êm về khung đầu, app lặp được |
+| `ngon` | không | ngón tay: `{"T": [...], "P": [...]}`, mỗi khung `[cái, trỏ, giữa, áp út, út, tin]` hoặc `null`; 0 duỗi, 1 nắm |
+| `net_mat` | không | `{nut: [tên...], gia_tri: [mỗi khung một dãy số hoặc null]}`; nhân vật diễn theo luôn khi gọi `lam` |
+| `bat_dau`, `cu`, `nua_tren` | không | giây của video: đầu tệp, các cú máy, quãng chỉ thấy nửa người trên (app cho chân đứng yên) |
 | `guong` | không | `true`: video đã bị lật gương (camera trước), app đổi trái phải lại |
 
 ### Đơn vị và hệ trục
@@ -59,14 +62,15 @@ Trái, phải là của **người trong video**.
 | 10 | khóe miệng phải | 21 | ngón cái trái | 32 | mũi chân phải |
 
 ### Độ tin
-`tin` từ 0 đến 1. App coi trọng khớp theo độ tin; dưới 0,3 là không thấy và được nội suy từ khung trước, sau. Khung nào mất cả hai vai hoặc cả hai hông thì cả dáng được nội suy; mất liền hơn 2 giây thì app báo và cắt bỏ ở đó.
+`tin` từ 0 đến 1. App coi trọng khớp theo độ tin; dưới 0,3 là không thấy và được nội suy từ khung trước, sau. Khung nào mất cả hai vai hoặc cả hai hông thì cả dáng được nội suy; mất liền hơn 2 giây thì app báo và cho đứng giữ dáng, mất tới hết tệp thì cắt ở đó.
 Bên bắt động tác **không cần** làm mượt mạnh tay, chống trượt chân hay sửa tay chân dài ngắn thất thường: app làm việc đó. Chỉ cần không bỏ khung, không đổi thứ tự khớp.
 
 ### App sẽ làm gì với tệp này
 1. Kiểm khuôn tệp, báo lỗi bằng tiếng Việt, không chạy gì trong tệp.
 2. Bù khớp khuất, làm mượt, giữ độ dài xương không đổi.
 3. Đổi thành **góc xương và đích tay chân tính theo tỉ lệ**, nên đưa sang được nhân vật cao, lùn, đầu to, tay ngắn, robot, và thú đứng hai chân.
-4. Tìm lúc bàn chân chạm đất rồi giữ yên bàn chân, sửa xuyên thân, khớp quá tầm, chìm đất.
+4. Tìm lúc bàn chân chạm đất rồi giữ yên bàn chân (trôi xa thì thành một bước nhỏ), sửa xuyên thân, khớp quá tầm, chìm đất.
+5. Qua chỗ cắt máy: giữ nguyên chỗ đứng và hướng người, báo giây và góc lệch để đổi chỗ đặt máy. Người khuất giữa chừng thì đứng giữ dáng, phần sau vẫn dùng.
 
 ### Quy tắc nội dung
 Chỉ nhận dáng chuyển động, không nhận mặt hay danh tính. Tệp không kèm hình, tên người hay đường dẫn trên máy người dùng.
