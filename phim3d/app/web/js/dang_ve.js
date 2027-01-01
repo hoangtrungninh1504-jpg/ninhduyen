@@ -1,7 +1,7 @@
 // Trang Đang vẽ phim: một phim từ lúc chờ tới lượt cho tới khi xong, lỗi hoặc dừng. Cập nhật tại chỗ, chỉ dựng lại khi đổi giai đoạn.
 import { api } from './api.js';
 import { $, $$, bao, daiPhim, docTo, el, giay, hoi, icPhat, itDong, keGon, khoiTrong, lam, lau, nut, nutHinh, svg } from './chung.js';
-import { TT, dangLam, daXem, docLoi, giaiDoan, layBC, layNV, layViec, lenh, capNhat as hoiMay, tenNet, tenPhim, tiLe, uocViet } from './trang_thai.js';
+import { TT, dangLam, daXem, docLoi, giaiDoan, dsBoiCanh, dsNhanVat, layBC, layNV, layViec, lenh, capNhat as hoiMay, tenNet, tenPhim, tiLe, uocViet } from './trang_thai.js';
 import { S, dienForm, tuPhim } from './lam_phim.js';
 import { moChieu, xemKichBan } from './phong_chieu.js';
 import { boVaoRac } from './thu_vien.js';
@@ -45,24 +45,41 @@ const CHU = { cho: 'Đang chờ tới lượt', viet: 'Claude đang viết cản
 const CHANG = [['Claude viết cảnh', 'viet'], ['Dựng cảnh', 'dung'], ['Vẽ từng hình', 've'], ['Ghép tiếng', 'ghep']];
 const xeCua = (v) => { const n = v.nhan_vat?.[0], x = n && layNV(n.ten, v), m = x?.dung && x.hinh; return m || 'hinh/nv-ho.webp'; };
 
-/** Cảnh phác khi chưa có ảnh thật: bối cảnh và nhân vật người dùng đã chọn. Phim nhiều nơi thì cú thứ cu trong so cú lấy nơi ứng với chỗ của nó. */
-function lopPhac(v, cu = 0, so = 1) {
-  const noi = [v.boi_canh, ...(v.boi_canh_them ?? [])], bc = layBC(noi[Math.min(noi.length - 1, Math.floor(cu * noi.length / so))])?.hinh ?? `hinh/bc-${/phố|ngã tư|đường phố|quán/i.test(v.prompt ?? '') ? 'pho' : 'rung'}.jpg`, ds = (v.nhan_vat ?? []).flatMap((n) => [n.ten]).map((m) => layNV(m, v)).filter((x) => x.dung).slice(0, 3), n = ds.length;
-  return el('div', { class: 'lop-hinh' }, el('img', { class: 'day', src: bc, alt: '' }), ds.map((x, i) => el('img', { class: `nv${!x.xe && i < n - 1 || !x.xe && n === 1 ? ' lat' : ''}`, src: x.hinh, alt: '', style: { left: `${n === 1 ? 50 : n === 2 ? [30, 70][i] : [22, 50, 78][i]}%`, width: n > 2 ? '34%' : null } })));
+/** Nơi của phim khi Claude chưa viết cảnh và người dùng để Claude chọn: chỉ nhận khi lời kể nói rõ đúng một nơi, còn lại để trống chứ không vẽ bừa. */
+const noiNho = new Map();
+export function noiTrongKe(ke) {
+  const s = String(ke ?? '').slice(0, 4000).normalize('NFC').toLowerCase(), k = `${s.length}|${s}`; if (noiNho.has(k)) return noiNho.get(k);
+  const ten = dsBoiCanh().filter((x) => s.includes(x.ten.normalize('NFC').toLowerCase())).sort((a, b) => b.ten.length - a.ten.length), rieng = ten.filter((x) => !['rung', 'pho'].includes(x.ma)), co = [/(?<!\p{L})rừng(?!\p{L})/u.test(s) && 'rung', /(?<!\p{L})(phố|ngã tư)(?!\p{L})/u.test(s) && 'pho'].filter(Boolean);
+  const khac = /(?<!\p{L})(đêm|tối|tuyết|biển|đảo|sa mạc|hoàng hôn|trăng|noel|giáng sinh|tết|halloween)(?!\p{L})/u.test(s), r = rieng.length ? (rieng.length === 1 ? rieng[0].ma : null) : co.length === 1 && !khac ? co[0] : null;
+  if (noiNho.size > 200) noiNho.clear(); noiNho.set(k, r); return r;
 }
-const lopAnh = (src, v) => { const l = el('div', { class: 'lop-hinh' }), i = el('img', { class: 'day', src, alt: '', onerror: () => l.replaceWith(lopPhac(v)) }); l.append(i); return l; };
+/** Nơi của cú thứ cu trong so cú. Cảnh Claude đã viết nói đúng nhất, rồi tới nơi người dùng chọn, rồi lời kể. */
+function noiCua(v, cu, so) {
+  const noi = v.noi_canh?.length ? v.noi_canh : v.boi_canh && v.boi_canh !== 'tu_chon' ? [v.boi_canh, ...(v.boi_canh_them ?? [])] : null;
+  return noi ? noi[Math.min(noi.length - 1, Math.floor(cu * noi.length / so))] : noiTrongKe(v.prompt);
+}
+const nenTrong = () => el('div', { class: 'day nen-trong', style: { position: 'absolute', inset: 0, background: 'linear-gradient(#cfe3f7 0 58%, #e9e2cf 58%)' } });
+/** Mã hoặc tên nhân vật -> hình đứng được trong cảnh phác. Phân cảnh ghi tên, dàn ý ghi mã. */
+const vaiPhac = (ds, v) => { const kho = dsNhanVat({ caAn: true }), co = new Set(); return ds.flatMap((m) => String(m).split(' trên ')).map((m) => kho.find((x) => x.ma === m || x.ten === m) ?? layNV(m, v)).filter((x) => x.dung && !co.has(x.ma) && co.add(x.ma)).slice(0, 3); };
+/** Cảnh phác khi chưa có ảnh thật. o.noi, o.vai: nơi và nhân vật của đúng chương hay cú đó; không có thì lấy của phim, phim nhiều nơi thì cú thứ cu trong so cú lấy nơi ứng với chỗ của nó. */
+function lopPhac(v, { noi, vai, cu = 0, so = 1 } = {}) {
+  const bc = layBC(noi ?? noiCua(v, cu, so))?.hinh, ds = vaiPhac(vai ?? (v.nhan_vat ?? []).map((n) => n.ten), v), n = ds.length;
+  return el('div', { class: 'lop-hinh' }, bc ? el('img', { class: 'day', src: bc, alt: '' }) : nenTrong(), ds.map((x, i) => el('img', { class: `nv${!x.xe && i < n - 1 || !x.xe && n === 1 ? ' lat' : ''}`, src: x.hinh, alt: '', style: { left: `${n === 1 ? 50 : n === 2 ? [30, 70][i] : [22, 50, 78][i]}%`, ...(x.dv ? { width: 'auto', height: '88%' } : { width: n > 2 ? '34%' : null }) } })));
+}
+const phacChuong = (c) => ({ noi: c.noi, vai: c.vai });
+const lopAnh = (src, v, o) => { const l = el('div', { class: 'lop-hinh' }), i = el('img', { class: 'day', src, alt: '', loading: 'lazy', onerror: () => l.replaceWith(lopPhac(v, o)) }); l.append(i); return l; };
 function lopCanvas(c) { const m = el('canvas', { width: c.width, height: c.height }); m.getContext('2d').drawImage(c, 0, 0); return el('div', { class: 'lop-hinh' }, m); }
 /** Hình của cú i: ảnh từ máy chủ, không có thì khung đã chụp lúc vẽ qua, không nữa thì cảnh phác. */
 function lopCu(v, i) {
-  if (bang?.coHinh) return lopAnh(api.uCu(v, i, bang.luc), v);
-  const c = HINH_CU.get(v.id)?.get(i); return c ? lopCanvas(c) : lopPhac(v, i, bang?.cu.length ?? 1);
+  const q = bang?.cu[i], o = { noi: q?.boi_canh, vai: q?.ai?.length ? q.ai : undefined, cu: i, so: bang?.cu.length ?? 1 }; if (bang?.coHinh) return lopAnh(api.uCu(v, i, bang.luc), v, o);
+  const c = HINH_CU.get(v.id)?.get(i); return c ? lopCanvas(c) : lopPhac(v, o);
 }
 
 /** Hình riêng cho từng chặng khi chưa biết các cú máy: trang lời kể, bối cảnh trống, nhân vật trong bối cảnh, sóng âm. */
 function lopChang(v, i) {
   if (i === 0) return el('div', { class: 'lop-hinh trang-ke' }, el('p', {}, keGon(v.prompt)));
   if (i === 3) return el('div', { class: 'lop-hinh song-am' }, Array.from({ length: 34 }, (_, k) => el('i', { style: { '--c': Math.round(18 + Math.abs(Math.sin(k * .9) * Math.cos(k * .37 + 1)) * 72) } })));
-  const l = lopPhac(v); if (i === 1) $$('.nv', l).forEach((n) => n.remove()); return l;
+  return lopPhac(v, { vai: i === 1 ? [] : undefined });
 }
 
 /** Phim đã tới chặng nào trong bốn chặng, kể cả khi lỗi hay dừng giữa chừng. */
@@ -89,11 +106,11 @@ function dungKhung(v, gd, doiPhim) {
     l?.chiTiet ? el('details', {}, el('summary', {}, 'Chi tiết để gửi người hỗ trợ'), el('p', { tabindex: 0 }, l.chiTiet)) : '',
     el('ul', { class: 'cho-ds', id: 've-cho', 'aria-label': 'Phim đang chờ' }));
 
-  const phac = !['xong', 'duyet'].includes(gd), lop = () => (gd === 'xong' ? (v.co_bia ? lopAnh(api.uBia(v), v) : lopPhac(v)) : bang ? lopCu(v, 0) : v.co_bia && (gd === 'duyet' || v.goc) ? lopAnh(api.uBia(v), v) : lopPhac(v));
+  const phac = !['xong', 'duyet'].includes(gd), chNay = chuongCua(v)?.[Math.max(0, (v.chuong.nay ?? 1) - 1)], lop = () => (gd === 'xong' ? (v.co_bia ? lopAnh(api.uBia(v), v) : lopPhac(v)) : bang ? lopCu(v, 0) : v.co_bia && (gd === 'duyet' || v.goc) ? lopAnh(api.uBia(v), v) : lopPhac(v, chNay && phacChuong(chNay)));
   const kh = el(gd === 'xong' ? 'button' : 'div', { class: 'kh lon', id: 've-hinh', style: { '--q': '0%' }, ...(gd === 'xong' ? { type: 'button', 'aria-label': 'Xem phim', onclick: () => moChieu(v.id) } : { role: 'img', 'aria-label': 'Khung hình của phim' }) }, lop(), phac && el('div', { class: 'phac' }, lop()), phac && el('div', { class: 'net-ve', hidden: true }), gd === 'xong' && el('span', { class: 'phat vat' }, icPhat()));
   const dai = el('ol', { class: 'dai-cu', id: 've-dai' });
   if (v.ghep) dai.append(...v.ghep.map((g, i) => el('li', { class: 'ocu', style: { '--g': g.dai } }, el('div', { class: 'kh' }, layViec(g.id)?.co_bia ? lopAnh(api.uBia(layViec(g.id)), v) : lopPhac(v)), el('div', { class: 'nhan' }, el('span', {}, `${i + 1}. ${g.ten}`)))));
-  else if (chuongCua(v)) dai.append(...chuongCua(v).map((c, i) => el('li', { class: `ocu${c.xong ? '' : ' cho'}`, style: { '--g': c.dai / 6 }, title: c.viec }, el('div', { class: 'kh' }, c.co_cu ? lopAnh(api.uCu({ id: c.id }, 0, v.chuong.luc), v) : lopPhac(v, i, dsChuong.ds.length)), el('div', { class: 'nhan' }, el('span', {}, `${i + 1}. ${c.ten}`), el('span', {}, giay(c.dai))))));
+  else if (chuongCua(v)) dai.append(...chuongCua(v).map((c, i) => el('li', { class: `ocu${c.xong ? '' : ' cho'}`, style: { '--g': c.dai / 6 }, title: c.viec }, el('div', { class: 'kh' }, c.co_cu ? lopAnh(api.uCu({ id: c.id }, 0, v.chuong.luc), v, phacChuong(c)) : lopPhac(v, phacChuong(c))), el('div', { class: 'nhan' }, el('span', {}, `${i + 1}. ${c.ten}`), el('span', {}, giay(c.dai))))));
   else if (bang) dai.append(...bang.cu.map((c, i) => el('li', { class: 'ocu cho', style: { '--g': Math.max(.5, c.den - c.tu) } }, el('div', { class: 'kh' }, lopCu(v, i)), el('div', { class: 'nhan' }, el('span', {}, i + 1), el('span', {}, giay(c.den - c.tu))))));
   else dai.append(...CHANG.map(([t], i) => el('li', { class: 'ocu cho', style: { '--g': 1 } }, el('div', { class: 'kh' }, lopChang(v, i)), el('div', { class: 'nhan' }, el('span', {}, `${i + 1}. ${t}`)))));
   goc.replaceChildren(el('div', { class: `ve${tiLe(v) < 1 ? ' dung-doc' : ''}`, style: { '--r': tiLe(v) } }, svg('svg', { class: 'bang', viewBox: '0 0 800 640', preserveAspectRatio: 'xMidYMid slice', 'aria-hidden': 'true' }, svg('path', { d: 'M-20 120H200L520 440L1100 -140' })), el('div', { class: 'giua' }, chu, kh),
