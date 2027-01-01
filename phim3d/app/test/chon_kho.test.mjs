@@ -180,3 +180,18 @@ test('câu báo không đè lên nút ở đáy màn; sang trang khác thì câu
   await sang('#thu-vien'); await cho(300); await p.evaluate(() => { const n = document.createElement('button'); n.textContent = 'Xem kịch bản'; n.style.cssText = 'position:fixed;left:50%;bottom:72px;height:44px;transform:translateX(-50%)'; document.querySelector('#noi-dung').append(n); });
   await bao('Đã chép lời kể'); await cho(500); assert.ok(await p.evaluate(() => { const a = document.querySelector('#bao').getBoundingClientRect(), n = [...document.querySelectorAll('#noi-dung button')].at(-1).getBoundingClientRect(); return !document.querySelector('#bao').hidden && a.top > 60 && a.bottom <= n.top; }), 'đáy có nút thì nhích lên trên nút'); await p.click('text=Xem kịch bản', { timeout: 2000 });
 });
+
+test('app tự bỏ món của cảnh mẫu thì nút Làm phim không dời chỗ; câu báo trong hộp kho không che nút Xong, bấm chuột thật được', bo, async () => {
+  const u = await moApp(CONG + 95), doi = [];
+  for (const [w, h] of [[1366, 650], [1920, 950], [1100, 800], [936, 1068], [390, 800]]) for (const ke of ['Gấu nâu lái xe đua ra bãi cát xem mặt trời lặn', 'Chiều nay trời mưa to lắm mọi người ơi']) {
+    const p = await trang(u, w, h), cho = () => p.evaluate(() => Math.round(document.querySelector('#lam').getBoundingClientRect().top + scrollY)); await layMau(p); await p.click('#loi-ke'); await p.keyboard.press('ControlOrMeta+A'); await p.keyboard.type(ke, { delay: 5 });
+    await p.waitForTimeout(600); const a = await cho(); await p.waitForFunction(() => /Bạn kể chuyện khác/.test(document.querySelector('#bao').textContent)); await p.waitForTimeout(150); const b = await cho(); if (a !== b) doi.push(`${w}x${h} “${ke}”: ${a} thành ${b}`); await p.context().close();
+  }
+  assert.deepEqual(doi, []);
+  for (const [w, h] of [[936, 1068], [1100, 800], [1366, 650], [390, 800]]) for (const ngan of ['nv', 'dv']) {
+    const p = await trang(u, w, h); await p.click(`#chon-kho [data-chon=${ngan}]`); await p.waitForSelector('#to[open]'); await p.waitForTimeout(500);
+    await p.evaluate(async () => { const m = await import('/js/chung.js'); m.bao('Bạn kể chuyện khác nên app đã bỏ Hổ Vằn Lửa, Bác Buýt, Phố xá đông vui của cảnh mẫu và đặt lại phim dài 15 giây.', { nut: 'Giữ lại', lam() {} }); }); await p.waitForFunction(() => !document.querySelector('#bao').hidden); await p.waitForTimeout(450);
+    const o = await p.locator('#to .to-chan .nut').boundingBox(), de = await p.evaluate(([x, y, r, b]) => { const c = document.querySelector('#bao').getBoundingClientRect(); return !document.querySelector('#bao').hidden && !(c.bottom <= y || c.top >= b || c.right <= x || c.left >= r); }, [o.x, o.y, o.x + o.width, o.y + o.height]); assert.equal(de, false, `${w}x${h} ${ngan}: câu báo che nút Xong`);
+    await p.mouse.click(o.x + o.width / 2, o.y + o.height / 2); await p.waitForFunction(() => !document.querySelector('#to').open, null, { timeout: 2000 }); await p.context().close();
+  }
+});

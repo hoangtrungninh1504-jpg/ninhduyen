@@ -76,11 +76,13 @@ let hBao, lanBao = 0, lucBao = 0; const BAO = $('#bao'); // giữ sẵn phần t
 export const docTo = (t) => { $('#doc').textContent = t; };
 /** Trả về số của thông báo; conBao(số) cho biết nó còn trên màn, để những lần xóa liền nhau dùng chung một Hoàn tác. */
 export const conBao = (n) => n === lanBao && BAO.isConnected && !BAO.hidden;
-/** Câu báo nằm ở đáy. Chỗ đó đang có nút hay ô nhập thì nhích lên tới chỗ trống gần nhất; kín cả màn thì ở đáy. */
+/** Câu báo nằm ở đáy. Chỗ đó đang có nút hay ô nhập thì nhích lên tới chỗ trống gần nhất; kín cả màn thì ở đáy. Trong tờ có hàng nút ở chân thì luôn nằm trên hàng đó. */
 function datBao() {
-  BAO.style.cssText = ''; if (BAO.hidden || $('#ke')) return;
+  BAO.style.cssText = ''; const chan = $('.to-chan', BAO.parentElement); if (BAO.hidden || BAO.parentElement === document.body && $('#ke')) return;
   const { left, right } = BAO.getBoundingClientRect(), bottom = innerHeight - parseFloat(getComputedStyle(BAO).bottom), o = { left, right, bottom, top: bottom - BAO.offsetHeight }, de = (len) => { for (let y = o.top - len; y <= o.bottom - len; y += 10) for (let x = o.left; x <= o.right; x += 14) if (document.elementsFromPoint(x, y).some((e) => !BAO.contains(e) && e.closest('button,a,input,textarea,select,label,[tabindex="0"]'))) return true; return false; };
-  for (let len = 0; len < o.top - 70; len += 12) if (!de(len)) { if (len) BAO.style.bottom = `${innerHeight - o.bottom + len}px`; return; }
+  const dau = chan && BAO.parentElement !== document.body ? Math.max(0, Math.ceil(o.bottom - chan.getBoundingClientRect().top + 8)) : 0, dat = (len) => { if (len) BAO.style.bottom = `${innerHeight - o.bottom + len}px`; };
+  if (dau) return dat(dau);
+  for (let len = 0; len < o.top - 70; len += 12) if (!de(len)) return dat(len);
 }
 /** Sang trang khác: câu báo đã đọc thì cất. Câu vừa hiện (việc vừa bấm tự chuyển trang) và câu có Hoàn tác thì giữ. */
 export function sangTrang() { if (!BAO.hidden && Date.now() - lucBao > 1000 && !BAO.querySelector('button:not(.dong-bao)')) { clearTimeout(hBao); BAO.hidden = true; } else requestAnimationFrame(datBao); }
