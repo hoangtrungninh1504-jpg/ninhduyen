@@ -280,6 +280,16 @@ def loi_hoat_anh(d):
     co = lambda loai, f: any(l['loai'] == loai and l['tu']-.1 <= f/24 <= l['den']+.1 for l in q['loi_hoat_anh']); assert not k['loi_hoat_anh']
     for x in (('nhay_cho', 60), ('dung_hinh', 108), ('nhap_nhay', 176), ('giat', 220), ('giat', 230)): assert co(*x), x
     assert len(q['loi_hoat_anh']) <= 8 and q['diem_hoat_anh'] < 70
+    # lỗi máy giật mang số float32 của numpy: trước đây cả bảng điểm không ghi được, phim mất mục máy quay, màu, hoạt ảnh
+    goc = C.soi_loi
+    def nhu_numpy(*a, **b):
+        r = goc(*a, **b)
+        for l in (r if isinstance(r, list) else r['loi'] if isinstance(r, dict) else r[0]): l['nang'] = np.float32(l['nang'])
+        return r
+    C.soi_loi = nhu_numpy
+    try: C.cham(f'{d}/loi.mp4', f'{d}/g', bao_=im)
+    finally: C.soi_loi = goc
+    with open(f'{d}/g/bang_diem.json', encoding='utf-8') as t: assert json.load(t)['loi_hoat_anh']
 
 
 if __name__ == '__main__':
