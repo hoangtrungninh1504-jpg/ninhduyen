@@ -68,7 +68,12 @@ Cập nhật 01/01/2027. Trạng thái: **Xong** (đã ở nhánh chính, đạt
 | Lên, xuống xe hết nhảy cóc, xe đỗ hết nháy; trẻ lái xe đạp vừa tầm; ba sừng; váy thú kín, mặc lại váy; lộn xong đứng lại | claude/ntv-may-moc | Chờ ghép bản sau | Đã chạy 46 bộ kiểm trên Linux. Thêm: hết nhắc nhầm đâm nhau lúc lên, xuống xe (14 xe); tàu hỏa có cửa, toa sau không xuyên vách |
 | Soi độc lập phần người khác: hát cầm đồ, tóc dài ngồi ghế, dựa tường, ôm đội mũ (e328faa); tuyết, bụi, pháo giấy (071939d, 057d537); váy Bé Na, Công chúa | claude/ntv-may-moc | Xong, đã báo | Chỉ báo đạt hay chưa từng mục, không sửa mã; hạn 07:20 UTC |
 | Nhiều người lên, xuống một cửa xe không đứng chồng; nhắc khi đứng sai bên cửa; váy thú chỉ giữ cho 7 con đã soi đạt, còn lại mặc yếm; 4 thu mình đứng đất | claude/ntv-may-moc | Chờ ghép, gấp cho bản 07:30 UTC | Bài kiểm len_xe, vay_thu, con_vat |
-| Người đứng khác bên cửa thì tự vòng qua đầu, đuôi xe; mèo thu mình cúi sâu hơn | claude/ntv-may-moc | Chưa làm, bản kế | |
+| Người đứng khác bên cửa tự vòng qua đầu, đuôi xe; đang đi tới xe không khuỵu sát đất | claude/ntv-may-moc, agent 1 | Đang làm, bản kế | Đo không xuyên thân ở 14 xe, xem phim liền |
+| Trẻ ngồi sau xe đạp như đứng; ông nội lòi giày, lòi đầu khi lái Lam Lam, lên buýt | claude/ntv-may-moc, agent 1 | Đang làm, bản kế | Hình trước, sau |
+| Tê Đá ngồi, ngã lơ lửng; đo thân chạm đất mọi thú hai chân | claude/ntv-may-moc, agent 2 | Đang làm, bản kế | Bài kiểm mọi con |
+| Thu mình ra dáng sợ: cúi cổ, nhắm mắt mà chân vẫn đứng đất | claude/ntv-may-moc, agent 2 | Đang làm, bản kế | kiem_ho_chan.py và hình |
+| Ba Sừng ngồi đuôi chui đất | claude/ntv-may-moc, agent 2 | Đang làm, bản kế | |
+| Bướm Xuân chạy chân chọc váy; vá váy cho các thú còn lại, đo lỗ trên mặt váy | claude/ntv-may-moc, agent 3 | Đang làm, bản kế | Con nào đạt mới thêm vào danh sách được mặc váy |
 | Tông màu nối giữa các chương | claude/ntv-thu-app-that | Chờ ghép bản sau (bef334b) | |
 | Xe thú chở hai khách | claude/ntv-nhan-vat-dong-tac | Chờ ghép bản sau (4b4bb9a) | |
 | Nhạc phim thiếu nhi | claude/ntv-nhay-hat | Chờ ghép bản sau (d6c5aac, df832b9) | Thêm nhac_phim.test.mjs vào lượt kiểm |
