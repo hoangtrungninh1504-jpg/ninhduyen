@@ -28,11 +28,12 @@ TEN_CHO = {'lai': 'ghế lái', 'ben': 'ghế cạnh người lái', 'sau': 'gh�
 # ───────────────────────── đi bộ tới cửa xe ─────────────────────────
 class DuongDiXe(DuongDi):
     """Bước chân của người sắp lên xe: bước cuối đang dở thì đặt chân xuống kịp lúc nhảy. Bỏ hẳn bước đó thì bàn chân kẹt lại phía sau, kéo cả người khuỵu xuống đất."""
+    DU = .30      # bước rút ngắn vẫn cần chừng này giây
     def _chen(s, quang):
-        ngan = int(.19/s.dt); ra = []
+        ra = []
         for a, b in quang:
             het = min([c-2 for c, _ in s.rieng if a < c <= b+1], default=b)
-            if het < b: b = het; a = min(a, b-ngan) if b-ngan > (ra[-1][1]+1 if ra else 0) else a      # cất chân sát lúc nhảy quá thì cất sớm hơn một chút
+            if het < b: a = max(min(a, het-min(b-a, int(s.DU/s.dt))), ra[-1][1]+2 if ra else 1); b = het      # cất chân sát lúc nhảy quá thì cất sớm hơn, kẻo bàn chân phải vung vội
             if b-a >= 3: ra.append((a, b))
         return super()._chen(ra)
 
