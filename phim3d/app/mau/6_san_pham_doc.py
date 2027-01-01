@@ -29,7 +29,7 @@ def tao():
     # Sản phẩm. Có món người dùng chọn thì thay hai dòng dưới bằng mã trong lời nhắc, đặt cạnh xe, cỡ đủ to để đọc được:
     #   p.do_vat('dv_...', s=1.2, ngang=2, cao=0, theo=kem)      hoặc      p.tam_anh('ha_...', s=70, ngang=6.8, rong=3)
     p.hieu_ung(6.3, 'lap_lanh', tai=kem)
-    p.chu(6.5, 'KEM DÂU', kieu='ten', cho='tren', mau='hong', to=1, dai=1.8)
+    p.chu(6.5, 'YUMMY!', kieu='ten', cho='tren', mau='hong', to=1, dai=1.8)
 
     heo.cam_xuc(8.5, 'ngac_nhien'); heo.dat(8.5, ham=0); heo.dat(8.8, ham=.8); heo.dat(9.0, ham=0)
     heo.cam_xuc(9.0, 'cuoi'); heo.noi(9.1, 'Mát rượi!', toc=4.4)   # xong 9,8

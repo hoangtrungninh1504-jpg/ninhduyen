@@ -1,7 +1,7 @@
 """Hiệu ứng và pha hành động: hạt khói bụi, chữ, màn hình, chuyển động kiểu hoạt hình.
 
     ho.tang_toc(2); ho.truot(4, 'trai'); ho.nhay(6); ho.phanh(9); ho.xoay(11)     # pha hành động của một xe
-    p.hieu_ung(6, 'no', tai=ho); p.chu(6, 'BÙM!'); p.cham_lai(6, .8)              # thêm vào phim
+    p.hieu_ung(6, 'no', tai=ho); p.chu(6, 'BOOM!'); p.cham_lai(6, .8)              # thêm vào phim
 
 Mọi thứ là hàm thuần của số khung: hạt chỉ ghi lúc sinh ra (chỗ, vận tốc, tuổi thọ), máy vẽ tính chỗ đứng theo tuổi,
 nên vẽ lại khung nào cũng ra y hệt. app/web3d/hieu_ung.js vẽ; đường Blender chỉ có chuyển động, chữ, lóe sáng, viền tối.
@@ -368,6 +368,7 @@ class CuaPhim:
         t = _so(t, 'thời điểm'); loi = ' '.join(unicodedata.normalize('NFC', str(loi)).split()).replace('₫', 'đ').replace('→', '-').replace('\ufe0f', ''); la = sorted({c for c in loi if _phong(c) is None})
         if la: raise ValueError(f"chữ trên hình không vẽ được ký tự {' '.join(la)}: bỏ đi, hoặc dùng p.hieu_ung/bieu_tuong cho hình trái tim, ngôi sao")
         if not loi: raise ValueError('chữ trống')
+        loi = tieng_quoc_te(loi)
         if len(loi) > 40: raise ValueError('chữ trên hình dài nhất 40 ký tự, tách thành hai lần')
         kieu = kieu or ('ten' if len(loi) > 9 else 'no'); mau = mau or {'no': 'cam', 'vut': 'xanh', 'ten': 'cam', 'phu': 'trang'}.get(kieu)
         if kieu not in ('no', 'vut', 'ten', 'phu'): raise ValueError("kieu chữ phải là 'no', 'vut', 'ten' hoặc 'phu'")
@@ -1099,6 +1100,25 @@ def _phong(c):
         _nho[ten] = ImageFont.truetype(PHONG.format(ten), round(O_SDF*4/EM))
     return _nho[ten]
 EM = 1.75      # một ô chứa 1,75 thân chữ, đủ chỗ cho dấu mũ chồng dấu sắc và phần đuôi chữ
+
+
+# Phim xem ở nhiều nước: tiếng động bằng chữ trên hình luôn theo kiểu truyện tranh quốc tế. Khóa bỏ dấu, gộp chữ lặp: KÉÉÉT, KÉTTT đều là "ket".
+TIENG_QT = {k: v for v, ds in {'BOOM': 'bum bung uynh doang am dung', 'BANG': 'doan pang', 'CRASH': 'ram choang xoang', 'THUD': 'bich uych huych', 'POW': 'bop binh', 'SMACK': 'chat bep', 'SCREECH': 'ket kit', 'VROOM': 'brum rum ru', 'WHOOSH': 'vut viu vu veo', 'SPLASH': 'tum um', 'HONK': 'bim bip tin', 'RING': 'reng', 'KNOCK': 'coc', 'POOF': 'phut phup', 'HAHA': 'hihi hehe hahaha hoho', 'WOW': 'oa', 'ROAR': 'gru gram', 'SNAP': 'tach rac', 'CLICK': 'cach', 'PHEW': 'phu'}.items() for k in ds.split()}
+KHONG_DOI = {'am', 'dung', 'bang', 'ring', 'um', 'tin', 'tach', 'phu', 'chat', 'ru', 'vu', 'oa', 'cach', 'rum', 'tum', 'kit', 'ram'}      # bỏ dấu thì trùng chữ thường gặp ("phù", "phú", "vũ"): chỉ đổi khi gõ đúng dấu của tiếng động
+DUNG_DAU = {'ầm', 'đùng', 'ùm', 'tin', 'tách', 'phù', 'chát', 'rú', 'vù', 'oà', 'òa', 'oa', 'cạch', 'rùm', 'tùm', 'kít', 'rầm'}
+def tieng_quoc_te(loi):
+    """Cả dòng chữ chỉ là tiếng động kiểu Việt (BÙM!, KÉÉT!, RẦM RẦM!) thì đổi sang kiểu quốc tế (BOOM!, SCREECH!, CRASH!). Có chữ nào khác thì giữ nguyên, vì đó là lời người dùng muốn ghi."""
+    import re
+    ra = []
+    for w in re.findall(r'\w+|\W+', unicodedata.normalize('NFC', loi)):
+        if not w[0].isalpha(): ra.append(w); continue
+        nho = w.lower(); kho = re.sub(r'(.)\1+', r'\1', ''.join(c for c in unicodedata.normalize('NFD', nho.replace('đ', 'd')) if not unicodedata.combining(c)))
+        co_dau = {unicodedata.normalize('NFC', re.sub(r'(.)\1+', r'\1', unicodedata.normalize('NFC', nho)))}
+        t = TIENG_QT.get(nho if nho in TIENG_QT else kho)
+        if nho.upper() in TIENG_QT.values(): ra.append(w); continue      # đã là kiểu quốc tế
+        if t is None or kho in KHONG_DOI and not co_dau & DUNG_DAU: return loi
+        ra.append(t)
+    return ''.join(ra)
 
 
 def xep_chu(loi, kho):

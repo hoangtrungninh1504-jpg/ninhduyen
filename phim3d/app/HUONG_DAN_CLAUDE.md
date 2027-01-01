@@ -135,11 +135,12 @@ Không dùng nhân vật, câu cửa miệng, thương hiệu của phim, game, 
 | `p.thoi_tiet('mua')` | `mua` (mưa rơi, đường ướt), `tuyet` (tuyết rơi, đường phủ trắng), `u_am` (trời xám, không mưa) | cả cảnh một thời tiết, mọi bối cảnh; `manh` từ .4 lất phất đến 1.6 to; kèm tiếng `p.nen('mua')` |
 | `p.cham_lai(t, dai=.8, toc=.35)` | quay chậm | một lần, đúng khoảnh khắc đáng nhớ, không có lời; ghi trước `nhay` |
 | `p.mau_sac(t, tên)` | `thuong ruc_ro am mat vui buon cang_thang mo_mong` | đổi theo cảm xúc |
-| `p.chu(t, 'BÙM!', kieu='no', cho='tren_phai', mau='cam', to=1)` | chữ nảy; `kieu`: `no vut ten phu`; `cho`: `giua tren duoi trai phai tren_trai tren_phai` | app tự dời khỏi mặt; `duoi` là chỗ phụ đề; không emoji |
+| `p.chu(t, 'BOOM!', kieu='no', cho='tren_phai', mau='cam', to=1)` | chữ nảy; `kieu`: `no vut ten phu`; `cho`: `giua tren duoi trai phai tren_trai tren_phai` | app tự dời khỏi mặt; `duoi` là chỗ phụ đề; không emoji |
 
 - Mỗi 15 giây nhiều nhất: 1 tên phim, 3 chữ hô, 1 `cham_lai`, 2 `no`. Mỗi lúc một chữ lớn, hai hiệu ứng lớn. Hai pha của cùng một xe cách nhau 0,5 giây sau khi pha trước xong (riêng `tang_toc` rồi `nhay` thì nối liền được).
 - Cao trào là nhiều thứ cùng một giây: `giat_minh`, `no`, chữ, `cham_lai`, tiếng nổ. Ngay trước đó để một cú lặng.
 - Phim tình cảm: chỉ màu, đèn, `dom_sang`, biểu tượng.
+- **Chữ trên hình dùng cho người xem nhiều nước:** tiếng động, chữ hô, tên phim viết kiểu quốc tế, ngắn, không dấu tiếng Việt: `BOOM! CRASH! SCREECH! WHOOSH! VROOM! POW! SPLASH! HONK! GO! WOW! WIN!`. Không viết BÙM, KÉT, RẦM, VÚT, VỀ NHẤT. Chỉ ghi chữ Việt khi người dùng yêu cầu hiện đúng chữ đó. Lời thoại vẫn theo thứ tiếng của lời kể.
 - Khung dọc: chữ tối đa 9 ký tự.
 
 ### 5b. Lái xe tự do

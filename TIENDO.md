@@ -23,6 +23,7 @@ Máy người dùng: Windows, Ryzen 7 H 255, Radeon 780M, 31 GB RAM. Bản cũ: 
 2. Hỏi người dùng việc kế tiếp; nên mở phiên mới vì phiên này đã dài.
 
 ## Quyết định đã chốt
+- Phim làm cho người xem nhiều nước: chữ hiệu ứng trên hình theo kiểu quốc tế (BOOM!, SCREECH!), không Việt hóa. Mã tự đổi ở `tieng_quoc_te` trong `nguon/hieu_ung.py`. Chỉ ghi chữ Việt khi lời kể yêu cầu.
 - Phim dài viết cùng lúc: mặc định 3 chương, chọn 1 tới 5, ít RAM tự giảm, hết lượt Claude thì giữ chương đã xong.
 - Việc 2 và 3 chạy song song bằng 2 agent, chia theo `app/` và `nguon/`.
 - App coi là hoàn chỉnh khi: Việc 2, 3 vào gói đạt Windows; người dùng làm 5 phim không hỏng; chờ ngắn hơn trước; lỗi khó chịu đã sửa. (Em đề nghị, chưa được xác nhận.)

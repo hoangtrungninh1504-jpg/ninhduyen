@@ -115,6 +115,8 @@ p, a, b, _ = chay(lambda p, a, b: (a.tang_toc(.3), a.nhay(2.6, cao=2.3))); sc = 
 for f in (3, 14, 30, 70, 78, 90, 100):
     sc.frame_set(f+1); sc.camera = p.may[0]; X = np.array(a.vet[f+1]['P'])+[0, 0, 3]; q = W(sc, p.may[0], phim.Vector(X)); m = p._chieu(f, X); assert abs(m[0]-(q.x-.5)*16/9) < .004 and abs(m[1]-(q.y-.5)) < .004, (f, m, tuple(q))
 
+# tiếng động bằng chữ theo kiểu quốc tế; chữ người dùng muốn ghi thì giữ nguyên
+for a_, b_ in {'BÙM!': 'BOOM!', 'KÉÉÉT!': 'SCREECH!', 'KÉTTT!': 'SCREECH!', 'RẦM RẦM!!': 'CRASH CRASH!!', 'Vúttt': 'WHOOSH', 'Ầm! Uỳnh!': 'BOOM! BOOM!', 'ĐÙNG!': 'BOOM!', 'DÙNG': 'DÙNG', 'BOOM!': 'BOOM!', 'KNOCK KNOCK': 'KNOCK KNOCK', 'PHÚ QUỐC': 'PHÚ QUỐC', 'VŨ': 'VŨ', 'RING!': 'RING!', 'BANG!': 'BANG!', 'CHÚC MỪNG NĂM MỚI!': 'CHÚC MỪNG NĂM MỚI!', 'VÙ!': 'WHOOSH!', '3, 2, 1': '3, 2, 1', 'TÙM!': 'SPLASH!'}.items(): assert H.tieng_quoc_te(a_) == b_, (a_, H.tieng_quoc_te(a_))
 # chữ không đè mặt; ký tự không vẽ được thì nói
 p, a, b, _ = chay(lambda p, a, b: [p.chu(t, 'KÉTTT!', cho=c, dai=.8) for t, c in ((.2, 'tren_trai'), (1.4, 'tren'), (2.6, 'giua'), (3.8, (0, .3)))])
 h = p.lam_hu(); sai = []

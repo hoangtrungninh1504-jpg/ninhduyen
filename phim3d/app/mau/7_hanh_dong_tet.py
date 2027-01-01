@@ -25,7 +25,7 @@ def tao():
 
     # 0 - 1,3: rồng bay qua đầu máy quay, hổ bay theo sát ngay bên cạnh, tên phim hiện trên trời
     rong.nhay(0, cao=2.3); ho.nhay(.45, cao=1.7)
-    p.chu(.45, 'ĐUA XE TẾT!', cho=(.55, .62), dai=1.5, to=.72)
+    p.chu(.45, 'RACE DAY!', cho=(.55, .62), dai=1.5, to=.72)
     p.may_dung(p.ven_duong(236.4, 1.7, .45), p.ven_duong(229, .5, 2.4), 22, tu=0, den=1.3)
 
     # 1,3 - 3,05: hổ quát thẳng vào máy
@@ -33,7 +33,7 @@ def tao():
     p.may_theo(ho, lech=(2, -10.6, 1.2), lech2=(1.9, -7.2, 2), nhin=(0, -.6, 2.3), tieu_cu=30, tu=1.3, den=3.05)
 
     # 3,05 - 4,3: phụt lửa, máy vòng từ hông ra đuôi
-    ho.tang_toc(3, dai=.9, them=5); p.chu(3.3, 'VÚT!', kieu='vut', cho='tren_trai', dai=.8, to=.8)
+    ho.tang_toc(3, dai=.9, them=5); p.chu(3.3, 'WHOOSH!', kieu='vut', cho='tren_trai', dai=.8, to=.8)
     p.may_theo(ho, lech=(7.6, -3.5, .8), lech2=(5.6, 8, 2.2), nhin=(0, .4, 1.7), tieu_cu=24, tu=3.05, den=4.3)
 
     # 4,3 - 5,6: rồng trượt đuôi vào vòng xoay
@@ -51,7 +51,7 @@ def tao():
 
     # 8,66 - 10,2: cụng vè, nổ, hất văng, quay chậm; máy bật ra xa, cả hai quay tít
     ho.cham_ve(rong, 8.6); p.hieu_ung(8.62, 'no', tai=ho, to=1.3, lech=(2.1, .4, 1.6)); p.hieu_ung(8.66, 'phao_giay', tai=ho, to=2, lech=(2.1, 0, 2.6))
-    p.cham_lai(8.68, .6, .3); p.chu(8.74, 'BÙM!', cho='tren_trai', mau='do', dai=.9)
+    p.cham_lai(8.68, .6, .3); p.chu(8.74, 'BOOM!', cho='tren_trai', mau='do', dai=.9)
     ho.toc(8.7, 14); rong.toc(8.7, 14); ho.toc(9.4, 5); ho.toc(10.3, 0); rong.toc(9.4, 14); rong.toc(10.3, 0)      # rồng trôi xa hơn 4 m để hai xe quay không quệt đuôi
     ho.doi_lan(9.35, -3, trong=.7); rong.doi_lan(9.35, 3, trong=.7); ho.xoay(9.55, -1); rong.xoay(9.55, 1)
     p.may_theo(ho, lech=(5, -13, 1.3), lech2=(5.4, -16.5, 1.8), nhin=(2.1, 0, 2.2), tieu_cu=24, tu=8.66, den=10.2)
@@ -66,13 +66,13 @@ def tao():
 
     # 11,5 - 12,8: nhảy qua vạch đích
     kem.nhay(12.05, cao=1.3, doc=False); kem.toc(12.2, 15); kem.toc(13.1, 0)
-    p.chu(12.05, 'VỀ NHẤT!', cho='tren_trai', mau='hong', dai=.75, to=.75)
+    p.chu(12.05, 'WINNER!', cho='tren_trai', mau='hong', dai=.75, to=.75)
     for x, l, v in ((ho, -2.6, 17), (rong, 2.6, 13)): x.toc(11.4, 0); x.toc(12, v); x.toc(12.4, v); x.toc(13.3, 0); x.cam_xuc(12, 'cuoi'); x.doi_lan(11.7, l, trong=1)
     p.may_dung(p.ven_duong(388, -4, .45), kem, 40, tu=11.5, den=12.8)
 
     # 12,8 - 15: cả ba nhún nhảy lệch nhịp, cùng nhảy lên chúc Tết
     for x, t in ((kem, 13.1), (ho, 13.2), (rong, 13.35)): x.lac_lu(t, 14.15); x.nhay(t+1.1, cao=.8, doc=False)
     p.hieu_ung(12.9, 'phao_giay', tai=kem, to=1.5, lech=(-4.6, -1, .3)); p.hieu_ung(13.05, 'phao_giay', tai=kem, to=1.5, lech=(4.6, -1, .3)); rong.bieu_tuong(14, 'tim')
-    p.chu(13.1, 'CHÚC MỪNG NĂM MỚI!', kieu='no', cho=(0, -.8), dai=2.3, to=.9)
+    p.chu(13.1, 'HAPPY NEW YEAR!', kieu='no', cho=(0, -.8), dai=2.3, to=.9)
     p.may_theo(kem, lech=(1.6, -6.2, .8), lech2=(0, -8, 1.7), nhin=(0, 0, 1.9), tieu_cu=23, tu=12.8, den=15)
     return p

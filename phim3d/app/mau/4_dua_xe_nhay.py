@@ -18,7 +18,7 @@ def tao():
     gio = p.them('gio', s=54, lan=1.8, toc_do=16)                # lệch làn hẳn: dốc của Gió không chạm xe kia
 
     dua.cam_xuc(0, 'nham_hiem', trong=.1); gio.cam_xuc(0, 'thuong', trong=.1)
-    p.chu(.5, 'ĐUA!', kieu='no', cho='tren_phai', dai=1.2)
+    p.chu(.5, 'GO!', kieu='no', cho='tren_phai', dai=1.2)
     dua.dat(2.2, nhin_x=0); dua.dat(2.5, nhin_x=.7)
     dua.noi(2.6, 'Đuổi kịp không?', toc=5)                       # xong 3,5
 
