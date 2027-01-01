@@ -146,6 +146,15 @@ v = json.loads(sys.stdin.read()); print(json.dumps([c._gon_chu(x) for x in v] + 
   assert.deepEqual(JSON.parse(r.stdout || 'null'), [vong, 'Cứu với, cứu với!', 'Đi nào!', 'Ha ha ha ha ha!', 'Kìa con bướm vàng, kìa con bướm vàng, xòe đôi cánh', '谢谢大家', 'Thì tôi trả bác Hổ ơi', true, true, false, false, true], r.stderr);
 });
 
+test('ghép hai bản nghe tiếng Việt: chữ theo bộ riêng tiếng Việt, dấu câu, chữ hoa, tên nước ngoài theo Whisper', can, () => {
+  const ma = `import sys, json; sys.path.insert(0, ${JSON.stringify(path.dirname(T))}); import cover_ai as c
+print(json.dumps([' '.join(w for w, _ in c._tron_viet(a, b.split())) for a, b in json.loads(sys.stdin.read())]))`;
+  const r = spawnSync(PY, ['-c', ma], { encoding: 'utf8', env: { ...process.env, PYTHONUTF8: '1' }, input: JSON.stringify([
+    ['Chào anh, hôm nay trời đẹp quá! Bình cùng ra bởi sống chơi.', 'CHÀO ANH HÔM NAY TRỜI ĐẸP QUÁ MÌNH CÙNG RA BỜ SÔNG CHƠI'], ['Quảng trường Thánh Peter năm 2024.', 'QUẢNG TRƯỜNG THÁNH BI TƠ NĂM HAI NGHÌN KHÔNG TRĂM HAI MƯƠI TƯ'],
+    ['', 'ĐI THÔI CÁC BẠN'], ['Đi thôi. Cảm ơn các bạn.', 'ĐI THÔI'], ['Đi thôi nào!', '']]) });
+  assert.deepEqual(JSON.parse(r.stdout || 'null'), ['Chào anh, hôm nay trời đẹp quá! Mình cùng ra bờ sông chơi.', 'Quảng trường Thánh Peter năm 2024.', 'Đi thôi các bạn', 'Đi thôi.', ''], r.stderr);
+});
+
 test('Claude sửa lời theo phụ đề: chỉ nhận câu có thật, bỏ câu viết dài thêm', () => {
   const loi = [{ tu: 0, den: 1, chu: 'Bác Quýt ơi' }, { tu: 1, den: 2, chu: 'Đi thôi' }], pt = V.docPhanTich({ tom_tat: 'Hổ đuổi theo sói qua phố.', cu: SL.cu.map((c) => ({ so: c.so, co: 'can', vai: [] })), sua_loi: [{ so: 1, chu: 'Bác Buýt ơi' }, { so: 2, chu: 'Một câu rất dài do Claude tự nghĩ ra thêm cho hay hơn' }, { so: 9, chu: 'x' }, null], vai: [{ ma: 'a', ten: 'Hổ' }, { ma: 'b', ten: 'Gió' }] }, { sl: SL, loi, kho: { nhan_vat: [{ ma: 'ho' }], boi_canh: [{ ma: 'rung' }] } });
   assert.deepEqual(pt.sua_loi, [{ i: 0, chu: 'Bác Buýt ơi' }]);
