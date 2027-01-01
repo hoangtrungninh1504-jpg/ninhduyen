@@ -21,7 +21,7 @@ SOM = {'may_bay': 1.9, 'thuyen': 1.45, 'tau_hoa': 1.5}      # thành cao, có c�
 CO_CHAN = .30      # co chân lúc nhảy qua thành xe, phần của cỡ người
 NHUONG = .8      # hai người cùng cửa: người sau nhảy khi người trước đã đi được chừng này quãng nhảy
 CHUI = dict(lung=50., dau=16., z=.20, y=.85, giua=.30, quay=.42, xoay=.32, som=1.5, mu=5., tu=.0, den=1.)      # chui qua cửa xe có mui, cỡ người giữ nguyên: quay mặt vào cửa (xoay: giây), gập lưng, cúi đầu, co gối, hạ người; lọt cửa rồi mới quay về ghế. som: vọt lên trước khi vào cửa; mu: ghế xa cửa thì qua cửa rồi mới đi dọc xe
-CUI = (54., 36., 24.)      # người cao ngồi dưới nóc thấp: gập lưng nhiều nhất, cúi thêm cổ nhiều nhất, và gập bao nhiêu chỉ để mặt lọt khung cửa (độ)
+CUI = (60., 42., 24.)      # người cao ngồi dưới nóc thấp: gập lưng nhiều nhất, cúi thêm cổ nhiều nhất, và gập bao nhiêu chỉ để mặt lọt khung cửa (độ)
 HAI_BANH = ('xe_dap', 'xe_may')      # xe chỉnh được yên, ghi đông theo người lái (chinh_xe.py)
 TEN_CHO = {'lai': 'ghế lái', 'ben': 'ghế cạnh người lái', 'sau': 'ghế sau'}
 
