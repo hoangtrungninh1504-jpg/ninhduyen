@@ -5,7 +5,7 @@ import { open } from 'node:fs/promises';
 import path from 'node:path';
 import { chay, doiTen } from './tien_trinh.mjs';
 import { docHelp, docSuKien, giaiThichLoi, khongCoModel, thamSoGoiY, timClaude } from './claude.mjs';
-import { MOI_TRUONG, PHIM3D, envClaude, envDung, pythonMoiTruong, thuMucGiong, timFfmpeg } from './moi_truong.mjs';
+import { MOI_TRUONG, PHIM3D, envClaude, envDung, pythonMoiTruong, taiDuocGiong, thuMucGiong, thuMucGiongAnh, timFfmpeg } from './moi_truong.mjs';
 import { AM, AM_SAN, LOAI_AM, SaiYeuCau, catChu, docModel } from './kho.mjs';
 import { chepTep } from './khong_dung.mjs';
 
@@ -136,14 +136,14 @@ let dau = null;
 const dauMay = () => (dau ??= [MAY_AM, path.join(NGUON, 'tuy_chon_am.json')].reduce((h, f) => h.update(existsSync(f) ? readFileSync(f) : ''), createHash('sha256')).digest('hex'));
 
 const LY_DO_GIONG = { thieu: 'Chưa có giọng đọc, nhân vật chỉ mấp máy miệng. Mở mục Cài đặt rồi bấm Cài phần còn thiếu để tải, hoặc thêm tệp giọng nói vào từng câu thoại.', python: 'Cần cài bộ dựng hình trước. Mở mục Cài đặt rồi bấm Cài phần còn thiếu.' };
-/** Máy này đọc được tiếng Việt không. Trả về { co, ly_do }. */
+/** Máy này đọc được tiếng Việt không, và anh: đọc được tiếng Anh không. Trả về { co, ly_do, anh: { co, tai_duoc } }. */
 export async function kiemGiong() {
-  if (!existsSync(path.join(NGUON, 'giong_noi.py'))) return { co: false, ly_do: LY_DO_GIONG.thieu };
-  if (!existsSync(pythonMoiTruong())) return { co: false, ly_do: LY_DO_GIONG.python };
-  let co = null;
-  await chay(pythonMoiTruong(), ['-c', 'import sys; sys.path.insert(0, sys.argv[1]); import giong_noi; print("@@GIONG", int(bool(giong_noi.co_giong())))', NGUON], { cwd: NGUON, env: envDung(), hanGiay: 120, dong: (d) => { const m = /^@@GIONG ([01])$/.exec(d); if (m) co = m[1] === '1'; } }).xong
-    .then((r) => { if (co === null && r.hetGio) co = !!thuMucGiong(); /* máy chậm chứ không phải thiếu: nhìn tệp giọng là biết */ if (co === null) console.error('Không hỏi được bộ giọng đọc:', r.loi ?? r.duoi.slice(-2).join(' ')); });
-  return co ? { co: true, ly_do: '' } : { co: false, ly_do: LY_DO_GIONG.thieu };
+  if (!existsSync(path.join(NGUON, 'giong_noi.py'))) return { co: false, ly_do: LY_DO_GIONG.thieu, anh: { co: false, tai_duoc: false } };
+  if (!existsSync(pythonMoiTruong())) return { co: false, ly_do: LY_DO_GIONG.python, anh: { co: false, tai_duoc: false } };
+  let co = null, anh = null;
+  await chay(pythonMoiTruong(), ['-c', 'import sys; sys.path.insert(0, sys.argv[1]); import giong_noi; print("@@GIONG", int(giong_noi.co_giong()), int(giong_noi.co_giong("en")))', NGUON], { cwd: NGUON, env: envDung(), hanGiay: 120, dong: (d) => { const m = /^@@GIONG ([01]) ([01])$/.exec(d); if (m) [co, anh] = [m[1] === '1', m[2] === '1']; } }).xong
+    .then((r) => { if (co === null && r.hetGio) [co, anh] = [!!thuMucGiong(), !!thuMucGiongAnh()]; /* máy chậm chứ không phải thiếu: nhìn tệp giọng là biết */ if (co === null) console.error('Không hỏi được bộ giọng đọc:', r.loi ?? r.duoi.slice(-2).join(' ')); });
+  return { ...(co ? { co: true, ly_do: '' } : { co: false, ly_do: LY_DO_GIONG.thieu }), anh: { co: !!anh, tai_duoc: !anh && taiDuocGiong() } };
 }
 
 export class KhoAm {

@@ -114,6 +114,7 @@ Không dùng nhân vật, câu cửa miệng, thương hiệu của phim, game, 
 - Thời lượng = số tiếng / `toc` + 0,28 giây mỗi dấu `, . ! ? …`. Câu 3 đến 8 tiếng; tổng lời không quá 60% phim.
 - Không ai nói chồng. Giọng đọc BẬT thì câu thật dài hơn vài phần mười giây và app trả về giây xong thật: chừa ít nhất 0,3 giây tới câu sau và chỗ cắt máy, xếp câu sau bằng `max(6.4, xong+.4)`. App đọc nhanh hơn để kịp thì có `CẢNH BÁO`: bớt chữ hoặc lùi câu sau.
 - Viết số thành chữ. Câu cuối xong trước khi hết phim 0,8 giây.
+- Lời nhắc ghi **PHIM NÓI TIẾNG ANH** thì mọi lời trong `noi` là tiếng Anh ngắn, tự nhiên; `toc` tính theo âm tiết ("little tiger" là 4); không dùng `p.hat` với `bai`.
 - Tệp giọng người dùng thu: `nv.noi_theo_tieng(t, 'giong_1.wav')`, thay cho `noi`.
 - **Hát** (người, thú, xe, hay cả nhóm): `xong = p.hat(nv, t, bai='câu một / câu hai', den=None, kieu=None)`, có giai điệu, nhạc đệm, miệng khớp. Nhóm thì đưa danh sách. `kieu`: `vui em ru soi_dong`. Mỗi câu 5 đến 7 chữ, khoảng 4 giây; thêm 3 giây dạo đầu và kết. `noi` không hát được.
 
@@ -140,7 +141,7 @@ Không dùng nhân vật, câu cửa miệng, thương hiệu của phim, game, 
 - Mỗi 15 giây nhiều nhất: 1 tên phim, 3 chữ hô, 1 `cham_lai`, 2 `no`. Mỗi lúc một chữ lớn, hai hiệu ứng lớn. Hai pha của cùng một xe cách nhau 0,5 giây sau khi pha trước xong (riêng `tang_toc` rồi `nhay` thì nối liền được).
 - Cao trào là nhiều thứ cùng một giây: `giat_minh`, `no`, chữ, `cham_lai`, tiếng nổ. Ngay trước đó để một cú lặng.
 - Phim tình cảm: chỉ màu, đèn, `dom_sang`, biểu tượng.
-- **Chữ trên hình dùng cho người xem nhiều nước:** tiếng động, chữ hô, tên phim viết kiểu quốc tế, ngắn, không dấu tiếng Việt: `BOOM! CRASH! SCREECH! WHOOSH! VROOM! POW! SPLASH! HONK! GO! WOW! WIN!`. Không viết BÙM, KÉT, RẦM, VÚT, VỀ NHẤT. Chỉ ghi chữ Việt khi người dùng yêu cầu hiện đúng chữ đó. Lời thoại vẫn theo thứ tiếng của lời kể.
+- **Chữ trên hình dùng cho người xem nhiều nước:** tiếng động, chữ hô, tên phim viết kiểu quốc tế, ngắn, không dấu tiếng Việt: `BOOM! CRASH! SCREECH! WHOOSH! VROOM! POW! SPLASH! HONK! GO! WOW! WIN!`. Không viết BÙM, KÉT, RẦM, VÚT, VỀ NHẤT. Chỉ ghi chữ Việt khi người dùng yêu cầu hiện đúng chữ đó. Lời thoại vẫn theo thứ tiếng của lời kể, trừ khi lời nhắc ghi phim nói tiếng Anh.
 - Khung dọc: chữ tối đa 9 ký tự.
 
 ### 5b. Lái xe tự do

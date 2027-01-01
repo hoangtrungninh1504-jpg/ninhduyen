@@ -245,6 +245,11 @@ export function amGoiTen(s) {
 export const amNhacTen = (s) => amGoiTen(s).dung;
 /** co: chon = tự tay chọn, goi = được gọi đúng tên, gan = chỉ có tên gần giống, để Claude tự xét. */
 const monAm = (c, co) => ({ ten: c.ten, loai: c.loai, dai: c.dai, tep: `${c.ma}.wav`, [co]: true });
+/** Nhân vật nói và phụ đề in bằng tiếng gì. */
+export const NGON_NGU = { vi: 'Tiếng Việt', en: 'Tiếng Anh' };
+export const noiAnh = (v) => v?.am_thanh?.ngon_ngu === 'en';
+/** Dặn Claude viết lời tiếng Anh; phim tiếng Việt thì rỗng. */
+export const nhacAnh = (v, them = '') => (noiAnh(v) ? `\nPHIM NÓI TIẾNG ANH: mọi lời nhân vật nói viết bằng tiếng Anh tự nhiên, ngắn, như phim hoạt hình Mỹ, dù câu chuyện kể tiếng Việt; dịch ý, không dịch từng chữ. Nhân vật gọi nhau bằng tên tiếng Anh (Hổ Vằn Lửa là Tiger, mèo con là Kitty), không để chữ Việt lọt vào lời. Câu thoại người dùng tự gõ thì giữ nguyên chữ, kể cả khi là tiếng Việt.${them}\n` : '');
 /** Phần tiếng của một phim: hai ô bật tắt và các âm lấy từ kho. cu = phần tiếng của phim đang sửa, giữ nguyên các âm đã có.
  *  Trả về undefined khi phim không dùng gì về tiếng, để phim chạy y như bản app chưa có âm thanh. */
 export function docAm(d, ke, cu) {
@@ -259,7 +264,8 @@ export function docAm(d, ke, cu) {
   for (const [ds, k] of [[g.dung, 'goi'], [g.gan, 'gan']]) for (const c of ds) if (!Object.hasOwn(mon, c.ma) && Object.keys(mon).length < AM_MOI_PHIM) mon[c.ma] = monAm(c, k);
   if (Object.keys(mon).length > AM_MOI_PHIM) throw new SaiYeuCau(`Mỗi phim dùng tối đa ${AM_MOI_PHIM} âm.`);
   const bat = { giong: co ? d.giong === true : cu?.giong === true, tu_dong: co ? d.tu_dong === true : cu?.tu_dong === true };
-  return cu || co || Object.keys(mon).length ? { ...bat, mon } : undefined;
+  const nn = co && d.ngon_ngu !== undefined ? d.ngon_ngu : cu?.ngon_ngu ?? 'vi'; if (typeof nn !== 'string' || !Object.hasOwn(NGON_NGU, nn)) throw new SaiYeuCau('Ngôn ngữ của phim không hợp lệ.');
+  return cu || co || Object.keys(mon).length ? { ...bat, mon, ...(nn === 'vi' ? {} : { ngon_ngu: nn }) } : undefined; // tiếng Việt thì không ghi, phim cũ giữ nguyên từng chữ
 }
 
 /** Bỏ dấu từng chữ, giữ nguyên độ dài để vị trí trong chuỗi không lệch. */
@@ -374,6 +380,9 @@ export const coHat = (s) => {
 export const canhCoHat = (ma) => /^[^#\n]*\.hat\s*\(/m.test(String(ma ?? ''));
 function nhacHat(v) {
   if (!coHat(v.yeu_cau || v.prompt) && !coHat(v.prompt)) return '';
+  if (noiAnh(v)) { const b = Object.entries(v.am_thanh.mon ?? {}).find(([, x]) => x.loai === 'nhac'); return `
+HÁT: app chưa hát được tiếng Anh nên không dùng p.hat với bai. Đoạn hát trong chuyện thì đổi thành nhảy theo nhạc, lắc lư, hoặc nói một hai câu có vần bằng nv.noi, rồi nói rõ trong câu trả lời là phim tiếng Anh chưa có tiếng hát.${b ? ` Người dùng có bài nhạc '${b[0]}' "${b[1].ten}": muốn hát đúng bài đó thì p.hat(ai, giây, tep='${b[0]}'), miệng khớp theo bài.` : ''}
+`; }
   const vua = (nhip) => Math.max(1, Math.min(8, Math.floor((v.dai - .4 - 6 * 60 / nhip) / (8 * 60 / nhip)))), n = vua(126), em = vua(104), ru = vua(88), c = (k) => (k === 1 ? 'một câu' : `${k} câu`), nhac = Object.entries(v.am_thanh?.mon ?? {}).filter(([, x]) => x.loai === 'nhac');
   return `
 HÁT: câu chuyện có hát, nên phải là một bài hát thật: có giai điệu, nhạc đệm, miệng khớp từng chữ. Dùng xong = p.hat(ai, giây, bai='câu một / câu hai'), app tự soạn nhạc và hát. Không dùng nv.noi cho lời hát: đó chỉ là giọng nói, không có giai điệu.
@@ -425,13 +434,26 @@ Bảng phân cảnh: lập trước khi viết mã và ghi ở đầu tệp, m�
 # CÚ 1 | 0-2.2 | toàn cảnh | bay vòng quanh | Hổ gầm, lao tới đuổi Đom Đóm`;
 }
 
-/** Số giây cần để nói hết một câu, theo đúng cách tính của noi() trong nguon/phim.py. */
+/** Câu viết bằng tiếng Việt có dấu, và các tiếng của một từ tiếng Anh: giống cau_viet, tieng_anh trong nguon/giong_noi.py. */
+const CHU_VIET = /[àáâãèéêìíòóôõùúýăđĩũơưạ-ỹ]/, LA_VIET = /[fjwz]|(?<![cn])h$|(?<!n)g$|[bdklqrsvx]$|[aeiouy][^aeiouy]+[aeiouy]/;
+export const laCauViet = (s) => { const tu = String(s).normalize('NFC').toLowerCase().match(/\p{L}+/gu) ?? [], v = tu.filter((t) => CHU_VIET.test(t)).length; return v > 0 && v * 5 >= tu.length * 2 && v > tu.filter((t) => !CHU_VIET.test(t) && LA_VIET.test(t)).length; };
+export function tiengAnh(tu) {
+  const k = tu.toLowerCase().replaceAll('đ', 'd').normalize('NFD'), ra = [];
+  for (let m of k.replace(/[^a-z\d\s-]/g, '').match(/[a-z]+|\d/g) ?? []) {
+    m = m.replace(/^(some|every)(?=.)/, (x) => ({ some: 'som', every: 'evry' })[x]).replace(/(?<![tscx])ia|(?<![tscxgl])io|^lio/g, (x) => `${x.slice(0, -1)}h${x.at(-1)}`);
+    if (m.match(/[aeiouy]+/g)?.length > 1) m = m.replace(/(?<=[^aeiouyl])e$|(?<=[aeiouy]l)e$|(?<=[^aeiouytd])e(?=d$)|(?<=[^aeiouysxzcgh])e(?=s$)/g, '');
+    ra.push(...(m.match(/[^aeiouy]*[aeiouy]+(?:[^aeiouy]+$|[^aeiouy]*(?=[^aeiouy][aeiouy]))?/g) ?? [m]));
+  }
+  if (ra.length) ra[ra.length - 1] += /[,.!?…:;]?$/.exec(k)[0];
+  return ra.length ? ra : [tu];
+}
+/** Số giây cần để nói hết một câu, theo đúng cách tính của noi() trong nguon/phim.py. anh: câu của phim nói tiếng Anh. */
 const DAU_CAU = ',.!?…:;、。！？', KHONG_LATINH = /(?![\u1e00-\u1eff])[\u0370-\uffff\u{10000}-\u{3ffff}]/u;
 const tiengCua = (tu) => { // giống _tieng_cua trong nguon/phim.py
   const la = (c) => /\p{L}/u.test(c) && KHONG_LATINH.test(c); if (![...tu].some(la)) return [tu];
   return tu.match(new RegExp(`[^${DAU_CAU}]+[${DAU_CAU}]*|[${DAU_CAU}]+`, 'gu')).flatMap((m) => { const ds = [...m].filter(la); if (!ds.length) return [m]; const ma = ds[0].codePointAt(0), ra = Array(ma >= 0x3040 && ma < 0xe000 ? ds.length : Math.ceil(ds.length / 3)).fill('ma'); if (DAU_CAU.includes(m.at(-1))) ra[ra.length - 1] += '.'; return ra; });
 };
-export const giayNoi = (s) => { const t = String(s ?? '').split(/\s+/).filter(Boolean).flatMap(tiengCua); return t.length ? t.filter((x) => /[\p{L}\p{N}]/u.test(x)).length / 4.6 + t.filter((x) => /[,.!?…:;]$/.test(x)).length * .28 + .1 : 0; };
+export const giayNoi = (s, anh = false) => { const t = String(s ?? '').split(/\s+/).filter(Boolean).flatMap(anh && !laCauViet(s) ? tiengAnh : tiengCua); return t.length ? t.filter((x) => /[\p{L}\p{N}]/u.test(x)).length / 4.6 + t.filter((x) => /[,.!?…:;]$/.test(x)).length * .28 + .1 : 0; };
 
 /** Ai được kể thì phải có mặt: dùng chung cho phim ngắn và dàn ý phim dài. */
 export const DU_NGUOI = `Đủ người được kể: trước khi viết, kê ra từng người, từng con vật, từng chiếc xe mà câu chuyện nhắc tới, kèm số lượng, rồi tìm mã cho từng thứ. Tất cả phải có trong phim, đúng loài, đúng số: "hổ và gấu đuổi 3 chiếc xe" là một hổ, một gấu và ba xe khác nhau. Không gộp, không bớt cho gọn, không coi là đủ khi mới nhắc bằng lời. Một cảnh bày được tới 6 xe (tính cả thú lái xe) và 8 diễn viên; kể nhiều hơn mới được bớt. Ai không cần ở mọi cú thì cho vào vài cú, nhưng mỗi người phải được nhìn rõ ít nhất một lần. Chuyện không nói có những ai, bao nhiêu thì 1 đến 3 nhân vật là đẹp.`;
@@ -459,7 +481,7 @@ export const XE_MOT_CANH = 6;
 export function loiNhac(v, { loi, thieu, thieuHat } = {}) {
   const nv = v.nhan_vat.map((n) => n.cuoi ? `- ${tenCua(n.cuoi, v)} ngồi trên ${tenCua(n.ten, v)}: p.them(('${n.cuoi}', '${n.ten}'), ...)` : `- ${tenCua(n.ten, v)}: ${laDV(n.ten, v) ? `p.dien_vien('${n.ten}', ...), diễn viên có tay chân, đọc app/DIEN_VIEN.md` : `p.them('${n.ten}', ...)`}`);
   const thoai = v.loi_thoai.map((t, i) => `${i + 1}. ${t.ai ? tenCua(t.ai, v) : 'Nhân vật phù hợp'}: ${t.loi ? `"${t.loi}"` : '(chỉ có tiếng)'}${t.tep ? ` [có giọng thu sẵn, dùng noi_theo_tieng(t, '${t.tep}')]` : ''}`);
-  const canNoi = v.loi_thoai.reduce((n, t) => n + (t.tep ? 0 : giayNoi(t.loi)), 0), doanSua = v.den || /^Chỉ sửa cú máy số/.test(v.yeu_cau ?? '');
+  const canNoi = v.loi_thoai.reduce((n, t) => n + (t.tep ? 0 : giayNoi(t.loi, noiAnh(v))), 0), doanSua = v.den || /^Chỉ sửa cú máy số/.test(v.yeu_cau ?? '');
   const tep = `du_an/${duongViec(v.id)}/canh.py`, ds = Object.values(v.rieng ?? {}), bcRieng = ds.filter((c) => c.nhom === 'boi_canh'), nvRieng = ds.filter((c) => c.nhom === 'nhan_vat');
   // Món đang ẩn thì Claude không tự chọn. Phim để người dùng chọn đích danh thì vẫn dùng như thường.
   const laBc = (m) => ['rung', 'pho'].includes(m) || MAU.get(m)?.nhom === 'boi_canh', an = [...AN].filter((m) => !laBc(m) && !v.nhan_vat.some((n) => n.ten === m || n.cuoi === m)), anBc = [...AN].filter((m) => laBc(m) && m !== v.boi_canh && !v.boi_canh_them?.includes(m)), sua = !!v.yeu_cau;
@@ -489,7 +511,7 @@ Nhân vật người dùng đã ẩn, không tự chọn, chỉ dùng khi câu c
 Hiệu ứng: người dùng chọn mức "${(HIEU_UNG[v.hieu_ung] ?? HIEU_UNG.vua).ten}" (${(HIEU_UNG[v.hieu_ung] ?? HIEU_UNG.vua).ta})
 Lời thoại: ${thoai.length ? `giữ nguyên từng chữ\n${thoai.join('\n')}${canNoi > v.dai - .5 ? `\nLời thoại này cần khoảng ${Math.ceil(canNoi)} giây mà cảnh chỉ dài ${v.dai} giây. Làm lần lượt tới khi vừa: câu đầu nói ngay trong nửa giây đầu, các câu nối sát nhau; tăng toc của noi() tới 5.5; vẫn thừa thì bỏ trọn câu ít cần nhất cho câu chuyện, không cắt giữa câu, rồi nói rõ trong câu trả lời đã bỏ câu nào và cần bao nhiêu giây để đủ` : ''}` : 'người dùng không nhập riêng, theo câu chuyện bên dưới'}${mon.length ? `
 Món người dùng tự tạo hoặc đã chọn, hợp lệ dù không có trong tài liệu. Món chưa được nêu ở mục Bối cảnh, Nhân vật thì chỉ dùng khi cảnh hiện tại đã có nó hoặc người dùng thật sự nói tới nó, không phải trùng một từ thường:\n${mon.join('\n')}` : ''}
-${nhacMau({ boi_canh: sua || v.boi_canh === 'tu_chon', nhan_vat: sua || !nv.length, an: AN })}${nhacAm(v)}${nhacHat(v)}
+${nhacMau({ boi_canh: sua || v.boi_canh === 'tu_chon', nhan_vat: sua || !nv.length, an: AN })}${nhacAnh(v, ' toc của noi() là số âm tiết tiếng Anh mỗi giây, để mặc định. Câu nói trong ngoặc kép của câu chuyện thì chuyển sang tiếng Anh, đã là tiếng Anh thì giữ nguyên. Câu trả lời cho người dùng và cột cuối của bảng CÚ vẫn viết tiếng Việt.')}${nhacAm(v)}${nhacHat(v)}
 ${nhacTn(v)}${nhacDoSan(AN, [v.prompt, v.yeu_cau].filter(Boolean).join('\n'))}${v.phan_dai ?? ''}
 CÂU CHUYỆN NGƯỜI DÙNG VIẾT
 <cau_chuyen>

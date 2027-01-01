@@ -10,7 +10,7 @@ import { docSuKien, giaiThichLoi, khongCoModel, maLoi, thamSoGoiY } from './clau
 import { APP, PHIM3D, coNhanh, envClaude, envDung, pythonMoiTruong, soLuong, timFfmpeg } from './moi_truong.mjs';
 import { MAU, nhacMau } from './mau_san.mjs';
 import { keDoSan } from './do_san.mjs';
-import { AM_SAN, AN, BOI_CANH, CANH_DAI, DU_NGUOI, KIEU_QUAY, XE_MOT_CANH, SaiYeuCau, THU, XE, coHinh, laDV, laNhanVat, tenCua } from './kho.mjs';
+import { AM_SAN, AN, BOI_CANH, CANH_DAI, DU_NGUOI, KIEU_QUAY, XE_MOT_CANH, SaiYeuCau, THU, XE, coHinh, laDV, laNhanVat, nhacAnh, noiAnh, tenCua } from './kho.mjs';
 import { caNhom } from './thu_vien.mjs';
 import { docBen, ghiBen } from './ben_vung.mjs';
 import { chacDan, chepTep, nhipNghi, noiTep } from './khong_dung.mjs';
@@ -162,7 +162,7 @@ MỖI CHƯƠNG LÀ MỘT KHỐI
 
 NGUYÊN TẮC
 ${DU_NGUOI} Với phim nhiều chương, "có mặt" là có trong "nhan_vat" hoặc "dien_vien" của ít nhất một chương, và những ai được kể là làm chung một việc thì ở chung chương đó.
-Phim có mở, diễn biến tăng dần, cao trào, kết. Mỗi chương có một việc mới, không lặp lại trò của chương trước, và kết ở một chỗ khiến người xem muốn xem tiếp. Chương sau bắt đầu đúng từ "ket" của chương trước. Lời thoại vừa giờ: mỗi giây nói được khoảng 3 đến 4 tiếng, chừa chỗ cho hành động. Câu chuyện người dùng kể tới đâu thì giữ đúng tới đó; phần còn thiếu thì bạn sáng tác cho hợp, không kéo dài lê thê.`;
+Phim có mở, diễn biến tăng dần, cao trào, kết. Mỗi chương có một việc mới, không lặp lại trò của chương trước, và kết ở một chỗ khiến người xem muốn xem tiếp. Chương sau bắt đầu đúng từ "ket" của chương trước. Lời thoại vừa giờ: mỗi giây nói được khoảng 3 đến 4 tiếng, chừa chỗ cho hành động. Câu chuyện người dùng kể tới đâu thì giữ đúng tới đó; phần còn thiếu thì bạn sáng tác cho hợp, không kéo dài lê thê.${nhacAnh(v, ' Lời trong "viec" cũng viết sẵn bằng tiếng Anh; phần kể còn lại và "ten" vẫn tiếng Việt. App chưa hát được tiếng Anh nên không chương nào có hát, đổi thành nhảy hoặc nói.')}`;
 
 /** Máy viết được nhiều chương cùng lúc thì dàn ý nên có những chỗ tách rời, và kết của mỗi chương phải đủ cho người không thấy chương đó. */
 const CACH_SONG = `
@@ -308,7 +308,7 @@ export class PhimDai {
    *  ngam: viết trước trong lúc chương khác đang vẽ, nên tiến độ giữ riêng, tới khi gọi c.hien() mới chuyển về phim. */
   lay(i, ngam = false) {
     const { h, v, dy } = this, x = dy.chuong[i], n = dy.chuong.length, sau = dy.chuong[i + 1], id = this.id(i), cu = docBen(h.d(id, 'viec.json')).du ?? {}, dau = Math.round(this.t[i] * FPS), that = this;
-    const mon = [...x.mon], am = v.am_thanh && { giong: v.am_thanh.giong, tu_dong: v.am_thanh.tu_dong, mon: nhat(v.am_thanh.mon, mon) ?? {} };
+    const mon = [...x.mon], am = v.am_thanh && { giong: v.am_thanh.giong, tu_dong: v.am_thanh.tu_dong, mon: nhat(v.am_thanh.mon, mon) ?? {}, ...(noiAnh(v) ? { ngon_ngu: 'en' } : {}) };
     const c = { ...Object.fromEntries(GIU.filter((k) => cu[k] !== undefined).map((k) => [k, cu[k]])), id, cha: v.id, ten: x.ten, dai: x.dai, prompt: x.bang ?? x.viec /* chương của phim cover: bảng dựng đầy đủ */, boi_canh: x.noi, ...(x.noi_them?.length ? { boi_canh_them: x.noi_them } : {}), chuyen_canh: v.chuyen_canh, chat_luong: v.chat_luong, nhap_net: v.nhap_net, ti_le: v.ti_le, kieu_quay: v.kieu_quay, hieu_ung: v.hieu_ung, phu_de: v.phu_de, model: v.model, nhan_vat: x.nhan_vat, loi_thoai: x.thoai.map((k) => v.loi_thoai[k - 1]).filter(Boolean), rieng: cu.rieng || v.rieng ? { ...cu.rieng, ...v.rieng } : undefined /* cu.rieng: công thức mẫu mau_... chương đã dùng, bỏ đi thì chương bị coi là khác và phải vẽ lại */, am_thanh: am, tai_nguyen: nhat(v.tai_nguyen, mon), ve_lai: v.ve_lai };
     const an = (k, d) => Object.defineProperty(c, k, { enumerable: false, configurable: true, ...d }); let kin = ngam ? {} : null;
     for (const k of CHUYEN_VE) an(k, { get: () => (kin ? kin[k] : v[k]), set: (y) => { (kin ?? v)[k] = y; } });

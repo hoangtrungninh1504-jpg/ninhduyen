@@ -2,6 +2,7 @@
 // Khối là các chương liền nhau ở một nơi và cắt thẳng: chương sau cần khung cuối, làn xe, tốc độ của chương trước nên viết lần lượt.
 // Sang nơi khác hoặc nối bằng hiệu ứng là khối mới, viết được khi chương trước chưa xong. Phần chạy nằm ở PhimDai.chaySong (phim_dai.mjs).
 import { freemem } from 'node:os';
+import { nhacAnh } from './kho.mjs';
 
 export const gon = (s, n) => { const c = String(['string', 'number'].includes(typeof s) ? s : '').toWellFormed().normalize('NFC').replace(/\s+/g, ' ').trim(); return c.length > n ? c.slice(0, n).replace(/[\ud800-\udbff]$/, '') : c; };
 /** Lỗi trong câu trả lời của Claude: gửi lại đúng câu này để Claude sửa. */
@@ -69,7 +70,7 @@ ${cu.slice(0, 20000)}
 </lan_truoc>
 ` : ''}
 Trả lời đúng mẫu: {"vai": [{"ma": mã, "mau": với xe và thú lái xe: mã màu "#rrggbb" chỉ khi câu chuyện tả màu xe khác mẫu, không thì "", "doi": với diễn viên có tay chân: các trường đổi so với mẫu khi câu chuyện tả người đó khác mẫu, ví dụ {"ten": "Bạn Tí", "mau_ao": "#3fa7ff"}, không thì {}, "xung": tự xưng là gì, gọi từng nhân vật khác là gì, "net": tính nết và cách nói, một câu}], "chung": [tối đa 6 điều mọi chương phải giống nhau: tên riêng, đồ vật mang theo và màu của nó, thời tiết], "ket": [${thieu.length ? `{"so": số chương, "ket": hình ảnh và tư thế cuối} cho các chương ${thieu.map(([, i]) => i + 1).join(', ')}` : ''}]}
-Trường dùng được trong "doi": ten, tuoi, beo, mau_da, mau_toc, mau_ao, mau_ao2, mau_quan, mau_giay. Mã màu dùng chung: đỏ #d8262c, cam #f08a24, vàng #f2c21a, xanh lá #2e9e4f, xanh dương #2f6fd6, xanh ngọc #1fb5b0, tím #7a3fb0. Câu chuyện không tả thì để trống, đừng tự đổi.`;
+Trường dùng được trong "doi": ten, tuoi, beo, mau_da, mau_toc, mau_ao, mau_ao2, mau_quan, mau_giay. Mã màu dùng chung: đỏ #d8262c, cam #f08a24, vàng #f2c21a, xanh lá #2e9e4f, xanh dương #2f6fd6, xanh ngọc #1fb5b0, tím #7a3fb0. Câu chuyện không tả thì để trống, đừng tự đổi.${nhacAnh(v, ' "xung" ghi tên tiếng Anh mà các nhân vật gọi nhau.')}`;
 }
 const DOI = { ten: 'chu', tuoi: 'so', beo: 'so', mau_da: 'mau', mau_toc: 'mau', mau_ao: 'mau', mau_ao2: 'mau', mau_quan: 'mau', mau_giay: 'mau' };
 /** Câu trả lời của Claude -> { vai, chung, ket: Map(số thứ tự chương -> câu) }. */

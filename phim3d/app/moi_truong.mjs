@@ -27,12 +27,15 @@ const TEP_CAI_DAT = path.join(MOI_TRUONG, 'cai_dat.json'), TEP_MAY_NHANH = path.
 export const GOI = ['bpy==5.3.1', 'numpy', 'scipy', 'scikit-image', 'pillow'];
 
 // Giọng đọc tiếng Việt: bản đầy đủ có sẵn trong bo_chay/, bản nhẹ tải về .moi_truong/ khi bấm Cài đặt.
-const GIONG_TAI = path.join(MOI_TRUONG, 'giong'), HE_GIONG = WIN ? 'windows' : process.platform === 'linux' && process.arch === 'x64' ? 'linux' : null;
+const GIONG_TAI = path.join(MOI_TRUONG, 'giong'), GIONG_ANH_TAI = path.join(MOI_TRUONG, 'giong_anh'), HE_GIONG = WIN ? 'windows' : process.platform === 'linux' && process.arch === 'x64' ? 'linux' : null;
 /** Tệp bộ giọng phải có, dùng chung với giong_noi.py. */
-const GIONG_CAN = (() => { try { const c = JSON.parse(readFileSync(path.join(PHIM3D, 'nguon', 'giong_can.json'), 'utf8')); return [...c[WIN ? 'windows' : 'linux'], ...c.chung]; } catch (e) { console.error('Không đọc được danh sách tệp giọng đọc:', e.message); return null; } })();
-const duGiong = (d) => !!GIONG_CAN && GIONG_CAN.every((t) => { try { return statSync(path.join(d, t)).size > 0; } catch { return false; } });
+const GIONG_CAN = (() => { try { const c = JSON.parse(readFileSync(path.join(PHIM3D, 'nguon', 'giong_can.json'), 'utf8')); const chung = [...c[WIN ? 'windows' : 'linux'], ...c.chung]; return { vi: chung, en: [...chung.filter((t) => !t.startsWith(c.chung[0])), ...c.anh] }; } catch (e) { console.error('Không đọc được danh sách tệp giọng đọc:', e.message); return null; } })();
+const duGiong = (d, nn = 'vi') => !!GIONG_CAN && GIONG_CAN[nn].every((t) => { try { return statSync(path.join(d, t)).size > 0; } catch { return false; } });
 /** Thư mục giọng đọc dùng được; thiếu tệp nào cũng coi như chưa có, để nút Cài đặt tải lại. */
 export const thuMucGiong = () => [process.env.NTV_GIONG, path.join(BO_CHAY, 'giong'), GIONG_TAI].find((d) => d && duGiong(d)) ?? null;
+/** Bộ giọng tiếng Anh: bản đầy đủ nằm chung bo_chay/giong, bản nhẹ tải riêng khi người dùng chọn làm phim tiếng Anh. */
+export const thuMucGiongAnh = () => [process.env.NTV_GIONG_ANH, process.env.NTV_GIONG, path.join(BO_CHAY, 'giong'), GIONG_ANH_TAI].find((d) => d && duGiong(d, 'en')) ?? null;
+export const taiDuocGiong = () => !!HE_GIONG;
 
 export const pythonMoiTruong = () => process.env.NTV_PYTHON || (existsSync(PY_KEM) ? PY_KEM : WIN ? path.join(MOI_TRUONG, 'Scripts', 'python.exe') : path.join(MOI_TRUONG, 'bin', 'python'));
 
@@ -100,7 +103,7 @@ export function themPath(env, ...thuMuc) {
 export function envDung() {
   const e = themPath(process.env, ...[FF_KEM, CONG_CU].filter((d) => existsSync(d)));
   for (const k of ['PYTHONPATH', 'PYTHONHOME', 'PYTHONSTARTUP']) delete e[k];
-  const g = thuMucGiong(); if (g) e.NTV_GIONG = g;
+  const g = thuMucGiong(); if (g) e.NTV_GIONG = g; const a = thuMucGiongAnh(); if (a) e.NTV_GIONG_ANH = a;
   return { ...e, PHIM_MAY_VE: mayVe() ?? 'CYCLES', PYTHONUTF8: '1', PYTHONIOENCODING: 'utf-8', PYTHONUNBUFFERED: '1', PYTHONHASHSEED: '0', PYTHONDONTWRITEBYTECODE: '1', NTV_CHA: String(process.pid) };
 }
 
@@ -243,7 +246,7 @@ export async function kiemTra() {
 /** Bước cài không đo được phần trăm: nói trước thường mất bao lâu, để người dùng không tưởng app treo. */
 export const THUONG_MAT = {
   'Đang cài Python 3.13 bằng winget': 'Thường mất một đến ba phút.', 'Tạo thư mục riêng cho bộ dựng hình': 'Thường mất khoảng một phút.', 'Cài bộ dựng hình Blender': 'Thường mất vài phút, tùy mạng và ổ đĩa.',
-  'Tải Python 3.13': 'Thường mất dưới một phút, tùy mạng.', 'Mở thử bộ dựng hình': 'Thường mất dưới một phút.', 'Cài phần ghép video': 'Thường mất dưới một phút.', 'Thử máy vẽ nhanh bằng card đồ họa': 'Thường mất dưới một phút.', 'Thử Blender bằng card đồ họa': 'Có máy mất vài phút.', 'Tải giọng đọc tiếng Việt': 'Thường mất một đến ba phút, tùy mạng.',
+  'Tải Python 3.13': 'Thường mất dưới một phút, tùy mạng.', 'Mở thử bộ dựng hình': 'Thường mất dưới một phút.', 'Cài phần ghép video': 'Thường mất dưới một phút.', 'Thử máy vẽ nhanh bằng card đồ họa': 'Thường mất dưới một phút.', 'Thử Blender bằng card đồ họa': 'Có máy mất vài phút.', 'Tải giọng đọc tiếng Việt': 'Thường mất một đến ba phút, tùy mạng.', 'Tải giọng đọc tiếng Anh': 'Thường mất một đến ba phút, tùy mạng.',
 };
 /** Gắn giờ bắt đầu cho từng chặng cài; cùng chặng thì giữ giờ cũ. */
 export function gioBuoc(t, cu, nay = Date.now()) { const chang = (x) => `${x?.buoc}|${x?.phan == null ? x?.chu ?? '' : 'phan'}`; return { ...t, tu: cu?.tu && chang(cu) === chang(t) ? cu.tu : nay, ...(THUONG_MAT[t.buoc] ? { thuong: THUONG_MAT[t.buoc] } : {}) }; }
@@ -321,6 +324,16 @@ export async function caiDat(bao, giuViec) {
     const r = await goi(py, [path.join(APP, 'tai_giong.py'), HE_GIONG, GIONG_TAI], { env: envDung(), hanGiay: 1800 });
     if (r.ma !== 0 || !thuMucGiong()) throw loi('Chưa tải được giọng đọc tiếng Việt. App vẫn làm phim được, nhân vật chỉ mấp máy miệng. Kiểm tra mạng rồi bấm Cài phần còn thiếu lần nữa.', r);
   }
+  bao({ buoc: 'Xong', phan: 1 });
+}
+
+/** Tải riêng giọng tiếng Anh, khi người dùng bấm nút ở trang Làm phim. */
+export async function taiGiongAnh(bao, giuViec) {
+  if (thuMucGiongAnh()) return bao({ buoc: 'Xong', phan: 1 });
+  const py = pythonMoiTruong(); if (!HE_GIONG) throw new Error('Máy này chưa dùng được giọng đọc. Phim tiếng Anh vẫn làm được, có phụ đề.'); if (!existsSync(py)) throw new Error('Cần cài bộ dựng hình trước. Mở mục Cài đặt rồi bấm Cài phần còn thiếu.');
+  const buoc = 'Tải giọng đọc tiếng Anh'; canTrong(.3, MOI_TRUONG, 'tải giọng đọc tiếng Anh', 'bấm tải lại'); bao({ buoc, chu: 'Khoảng 65 MB.', phan: null });
+  const t = chay(py, [path.join(APP, 'tai_giong.py'), 'anh', HE_GIONG, GIONG_ANH_TAI, ...[thuMucGiong()].filter(Boolean)], { env: envDung(), hanGiay: 1800 }); giuViec(t); const r = await t.xong;
+  if (r.ma !== 0 || !thuMucGiongAnh()) { const m = /https?:\/\/([^/\s]+)/.exec(r.duoi.join(' '))?.[1]; console.error('Tải giọng tiếng Anh lỗi:', r.loi ?? r.duoi.slice(-4).join(' | ')); throw new Error(`Chưa tải được giọng đọc tiếng Anh từ ${m ?? 'huggingface.co'}. Kiểm tra mạng rồi bấm tải lại. Phim tiếng Anh vẫn làm được: có phụ đề, nhân vật mấp máy miệng.`); }
   bao({ buoc: 'Xong', phan: 1 });
 }
 

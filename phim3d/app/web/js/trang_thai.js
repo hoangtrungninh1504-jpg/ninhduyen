@@ -139,8 +139,13 @@ export function tachGio(v) {
   return ds.length ? `Từng chặng: ${ds.join(', ')}.${c.dau ? ` Bản xem trước có sau ${lau(c.dau)}.` : ''}` : '';
 }
 
-/** Số giây cần để nói hết các câu thoại, cùng cách tính với giayNoi trong kho.mjs của máy chủ. */
-export const giayThoai = (ds) => ds.reduce((n, { loi, wav, cu }) => { const t = wav || cu ? [] : loi.split(/\s+/).filter(Boolean); return n + (t.length ? t.filter((x) => /[\p{L}\p{N}]/u.test(x)).length / 4.6 + t.filter((x) => /[,.!?…:;]$/.test(x)).length * .28 + .1 : 0); }, 0);
+/** Số giây cần để nói hết các câu thoại, cùng cách tính với giayNoi trong kho.mjs của máy chủ. anh: phim nói tiếng Anh, một từ có thể nhiều tiếng. */
+const CHU_VIET = /[àáâãèéêìíòóôõùúýăđĩũơưạ-ỹ]/, LA_VIET = /[fjwz]|(?<![cn])h$|(?<!n)g$|[bdklqrsvx]$|[aeiouy][^aeiouy]+[aeiouy]/;
+const laCauViet = (s) => { const tu = s.normalize('NFC').toLowerCase().match(/\p{L}+/gu) ?? [], v = tu.filter((t) => CHU_VIET.test(t)).length; return v > 0 && v * 5 >= tu.length * 2 && v > tu.filter((t) => !CHU_VIET.test(t) && LA_VIET.test(t)).length; };
+const soTiengAnh = (tu) => (tu.toLowerCase().replaceAll('đ', 'd').normalize('NFD').replace(/[^a-z\d\s-]/g, '').match(/[a-z]+|\d/g) ?? [tu]).reduce((n, m) => {
+  m = m.replace(/^(some|every)(?=.)/, (x) => ({ some: 'som', every: 'evry' })[x]).replace(/(?<![tscx])ia|(?<![tscxgl])io|^lio/g, (x) => `${x.slice(0, -1)}h${x.at(-1)}`); const k = (s) => s.match(/[aeiouy]+/g)?.length ?? 1;
+  return n + (k(m) > 1 ? k(m.replace(/(?<=[^aeiouyl])e$|(?<=[aeiouy]l)e$|(?<=[^aeiouytd])e(?=d$)|(?<=[^aeiouysxzcgh])e(?=s$)/g, '')) : 1); }, 0);
+export const giayThoai = (ds, anh = false) => ds.reduce((n, { loi, wav, cu }) => { const t = wav || cu ? [] : loi.split(/\s+/).filter(Boolean), dem = anh && !laCauViet(loi) ? soTiengAnh : () => 1; return n + (t.length ? t.filter((x) => /[\p{L}\p{N}]/u.test(x)).reduce((a, x) => a + dem(x), 0) / 4.6 + t.filter((x) => /[,.!?…:;]$/.test(x)).length * .28 + .1 : 0); }, 0);
 
 /** Phim dài hơn một cảnh thì chia chương. */
 export const laDai = (dai) => dai > (KHO?.dai.canh ?? 30);
