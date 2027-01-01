@@ -8,22 +8,22 @@ App Windows làm phim hoạt hình 3D từ lời kể: Claude viết cảnh, app
 Máy người dùng: Windows, Ryzen 7 H 255, Radeon 780M, 31 GB RAM. Bản cũ: phim 12 giây chờ 4 phút 29, Claude chiếm 4 phút 22; phim 300 giây, 14 chương mất 2 giờ 32.
 
 ## Đã xong
-- Gói mới nhất người dùng có: e402d9e (lượt 53159320972, đạt Windows và Linux).
+- Gói mới nhất người dùng có: 6e38105 (lượt 53181480894, đạt Windows và Linux): tốc độ, lỗi xe, giao diện Làm phim hai cột.
 - Việc 1: giọng con vật đúng loài (`nguon/kho_nv.py`, `giong_noi.py`, bài `kiem_giong_con_vat.py`), gộp pháo hoa, trang Làm phim, Kho, Cover.
 - Việc 2, tốc độ: đã gộp vào `claude/ntv-ghep` (8e3389f), đạt trên Linux. Claude giả: phim 15 giây xem được sau 159 đến 199 giây (trước 306 đến 392); phim 120 giây còn khoảng 95 giây (trước 197).
 
 - Việc 3, lỗi xe: đã gộp. Người lên xe giữ nguyên cỡ và cúi vào, rô bốt nhào lộn không chìm đầu, cửa xe không quét qua người. Đã xem ảnh trước và sau.
 
 ## Đang dở
-- Gói kế gồm Việc 2 và Việc 3: kiểm ở máy, rồi một lượt `ntv-windows.yml` đầy đủ trên `claude/ntv-ghep`.
-- Giao diện trang Làm phim hai cột, bảng "Phim này sẽ có" (`app/web/js/lam_phim.js`, `css/lam_phim_hai_cot.css`): người dùng đã duyệt, đã làm, đi cùng gói này.
+- Gói kế: bỏ chữ Việt trong phim (chữ hiệu ứng, biển hiệu, tên xe, nhãn). Đạt ở máy, đang chạy lượt `ntv-windows.yml` trên `claude/ntv-ghep`.
 
 ## Bước tiếp theo
 1. Lượt Windows đạt thì tải ba gói, soi, gửi người dùng, cập nhật tệp này.
 2. Hỏi người dùng việc kế tiếp; nên mở phiên mới vì phiên này đã dài.
 
 ## Quyết định đã chốt
-- Phim làm cho người xem nhiều nước: chữ hiệu ứng trên hình theo kiểu quốc tế (BOOM!, SCREECH!), không Việt hóa. Mã tự đổi ở `tieng_quoc_te` trong `nguon/hieu_ung.py`. Chỉ ghi chữ Việt khi lời kể yêu cầu.
+- Phim làm cho người xem nhiều nước: chữ hiệu ứng trên hình theo kiểu quốc tế (BOOM!, SCREECH!), không Việt hóa. Mã tự đổi ở `tieng_quoc_te` trong `nguon/hieu_ung.py`. Chỉ ghi chữ Việt khi lời kể yêu cầu. Biển hiệu, mặt đường, tên xe, nhãn đồ vật, cổng chào cũng viết tiếng Anh; thêm món mới có chữ thì viết tiếng Anh. Giao diện app và tên nhân vật vẫn tiếng Việt.
+- Sửa `nguon/do_san.py` thì phải dựng lại `do_san/` (`python do_san.py dung`, `chup`).
 - Phim dài viết cùng lúc: mặc định 3 chương, chọn 1 tới 5, ít RAM tự giảm, hết lượt Claude thì giữ chương đã xong.
 - Việc 2 và 3 chạy song song bằng 2 agent, chia theo `app/` và `nguon/`.
 - App coi là hoàn chỉnh khi: Việc 2, 3 vào gói đạt Windows; người dùng làm 5 phim không hỏng; chờ ngắn hơn trước; lỗi khó chịu đã sửa. (Em đề nghị, chưa được xác nhận.)

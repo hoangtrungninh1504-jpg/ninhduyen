@@ -1,0 +1,242 @@
+{
+ "rong": 640,
+ "cao": 360,
+ "fps": 30.0,
+ "dai": 6.0,
+ "so_khung": 180,
+ "co_tieng": false,
+ "cu": [
+  {
+   "so": 1,
+   "tu": 0.0,
+   "den": 1.5,
+   "khung_tu": 0,
+   "khung_den": 45,
+   "anh": [
+    "cu/01.jpg",
+    "cu/01_2.jpg",
+    "cu/01_3.jpg"
+   ],
+   "co_canh": null,
+   "may": {
+    "dx": 0.0004,
+    "dy": -0.0001,
+    "zoom": 0.9991,
+    "xoay": 0.02,
+    "rung": 0.0,
+    "tin": 0.99,
+    "kieu": "dung_yen"
+   },
+   "chuyen": "cat",
+   "mau": [
+    "#32526a",
+    "#252e28",
+    "#5c6542",
+    "#7086b8",
+    "#c48563"
+   ],
+   "tong_mau": {
+    "sang": 0.331,
+    "tuong_phan": 0.153,
+    "dam": 0.469,
+    "am": -0.132,
+    "tong": "lạnh, vừa, màu vừa"
+   },
+   "chu": [],
+   "so_nguoi": null,
+   "dong": 0.5,
+   "anh_giay": [
+    0.0,
+    0.667,
+    1.333
+   ]
+  },
+  {
+   "so": 2,
+   "tu": 1.5,
+   "den": 3.0,
+   "khung_tu": 45,
+   "khung_den": 90,
+   "anh": [
+    "cu/02.jpg",
+    "cu/02_2.jpg",
+    "cu/02_3.jpg"
+   ],
+   "co_canh": null,
+   "may": {
+    "dx": 0.5757,
+    "dy": 0.0015,
+    "zoom": 1.0029,
+    "xoay": -0.09,
+    "rung": 0.0026,
+    "tin": 0.99,
+    "kieu": "lia",
+    "huong": "phai"
+   },
+   "chuyen": "cat",
+   "mau": [
+    "#cee5ed",
+    "#b5bd86",
+    "#9c694f",
+    "#6d8290",
+    "#424435"
+   ],
+   "tong_mau": {
+    "sang": 0.629,
+    "tuong_phan": 0.222,
+    "dam": 0.328,
+    "am": 0.086,
+    "tong": "trung tính, sáng, màu vừa"
+   },
+   "chu": [],
+   "so_nguoi": null,
+   "dong": 2.41,
+   "anh_giay": [
+    1.5,
+    2.167,
+    2.833
+   ]
+  },
+  {
+   "so": 3,
+   "tu": 3.0,
+   "den": 4.0,
+   "khung_tu": 90,
+   "khung_den": 120,
+   "anh": [
+    "cu/03.jpg",
+    "cu/03_2.jpg",
+    "cu/03_3.jpg"
+   ],
+   "co_canh": null,
+   "may": {
+    "dx": 0.0001,
+    "dy": -0.0043,
+    "zoom": 1.2577,
+    "xoay": 0.05,
+    "rung": 0.0002,
+    "tin": 1.0,
+    "kieu": "tien"
+   },
+   "chuyen": "cat",
+   "mau": [
+    "#848e80",
+    "#9f9cac",
+    "#b3aec9",
+    "#c7c9e3",
+    "#74654c"
+   ],
+   "tong_mau": {
+    "sang": 0.632,
+    "tuong_phan": 0.118,
+    "dam": 0.2,
+    "am": -0.05,
+    "tong": "trung tính, sáng, nhạt"
+   },
+   "chu": [],
+   "so_nguoi": null,
+   "dong": 1.48,
+   "anh_giay": [
+    3.0,
+    3.5,
+    3.833
+   ]
+  },
+  {
+   "so": 4,
+   "tu": 4.0,
+   "den": 4.5,
+   "khung_tu": 120,
+   "khung_den": 135,
+   "anh": [
+    "cu/04.jpg",
+    "cu/04_2.jpg",
+    "cu/04_3.jpg"
+   ],
+   "co_canh": null,
+   "may": {
+    "dx": -0.0009,
+    "dy": -0.0,
+    "zoom": 1.1191,
+    "xoay": 0.04,
+    "rung": 0.0001,
+    "tin": 1.0,
+    "kieu": "tien"
+   },
+   "chuyen": "cat",
+   "mau": [
+    "#aca6b5",
+    "#849691",
+    "#c8c7dc",
+    "#a77d6d",
+    "#65606b"
+   ],
+   "tong_mau": {
+    "sang": 0.61,
+    "tuong_phan": 0.133,
+    "dam": 0.234,
+    "am": 0.003,
+    "tong": "trung tính, vừa, màu vừa"
+   },
+   "chu": [],
+   "so_nguoi": null,
+   "dong": 1.89,
+   "anh_giay": [
+    4.0,
+    4.167,
+    4.333
+   ]
+  },
+  {
+   "so": 5,
+   "tu": 4.5,
+   "den": 6.0,
+   "khung_tu": 135,
+   "khung_den": 180,
+   "anh": [
+    "cu/05.jpg",
+    "cu/05_2.jpg",
+    "cu/05_3.jpg"
+   ],
+   "co_canh": null,
+   "may": {
+    "dx": -0.0005,
+    "dy": -0.0001,
+    "zoom": 1.0013,
+    "xoay": -0.01,
+    "rung": 0.0,
+    "tin": 1.0,
+    "kieu": "dung_yen"
+   },
+   "chuyen": "cat",
+   "mau": [
+    "#e8a5b2",
+    "#726060",
+    "#493730",
+    "#ae7f69",
+    "#c3dfee"
+   ],
+   "tong_mau": {
+    "sang": 0.549,
+    "tuong_phan": 0.222,
+    "dam": 0.338,
+    "am": 0.176,
+    "tong": "ấm, vừa, màu vừa"
+   },
+   "chu": [],
+   "so_nguoi": null,
+   "dong": 1.01,
+   "anh_giay": [
+    4.5,
+    5.167,
+    5.833
+   ]
+  }
+ ],
+ "ghi_chu": [
+  "tệp có vài khung hỏng, chỗ đó có thể đo sai",
+  "chưa có bộ tìm mặt người nên cỡ cảnh, số người để trống cho Claude xem ảnh mà điền"
+ ],
+ "phien_ban": 1,
+ "giay_lam": 0.9
+}

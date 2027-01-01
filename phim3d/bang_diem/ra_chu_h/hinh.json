@@ -1,0 +1,245 @@
+{
+ "rong": 640,
+ "cao": 360,
+ "fps": 24.0,
+ "dai": 6.0,
+ "so_khung": 144,
+ "co_tieng": false,
+ "cu": [
+  {
+   "so": 1,
+   "tu": 0.0,
+   "den": 2.0,
+   "khung_tu": 0,
+   "khung_den": 48,
+   "anh": [
+    "cu/01.jpg",
+    "cu/01_2.jpg",
+    "cu/01_3.jpg"
+   ],
+   "co_canh": null,
+   "may": {
+    "dx": 0.5921,
+    "dy": 0.0004,
+    "zoom": 0.9976,
+    "xoay": -0.06,
+    "rung": 0.0,
+    "tin": 0.98,
+    "kieu": "lia",
+    "huong": "phai"
+   },
+   "chuyen": "cat",
+   "mau": [
+    "#9c7063",
+    "#ab9694",
+    "#53506e",
+    "#e0b8a5",
+    "#724e2d"
+   ],
+   "tong_mau": {
+    "sang": 0.518,
+    "tuong_phan": 0.163,
+    "dam": 0.329,
+    "am": 0.234,
+    "tong": "ấm, vừa, màu vừa"
+   },
+   "chu": [
+    {
+     "tu": 0.833,
+     "den": 2.5,
+     "noi_dung": "",
+     "vi_tri": {
+      "x": 0.112,
+      "y": 0.839,
+      "rong": 0.638,
+      "cao": 0.058,
+      "cho": "dưới giữa"
+     },
+     "kieu": "phu_de",
+     "tin": 0.4,
+     "anh": "cu/chu_1.jpg"
+    }
+   ],
+   "so_nguoi": null,
+   "dong": 2.03,
+   "anh_giay": [
+    0.0,
+    1.0,
+    1.833
+   ]
+  },
+  {
+   "so": 2,
+   "tu": 2.0,
+   "den": 4.0,
+   "khung_tu": 48,
+   "khung_den": 96,
+   "anh": [
+    "cu/02.jpg",
+    "cu/02_2.jpg",
+    "cu/02_3.jpg"
+   ],
+   "co_canh": null,
+   "may": {
+    "dx": 0.0002,
+    "dy": -0.0001,
+    "zoom": 1.0001,
+    "xoay": 0.01,
+    "rung": 0.0,
+    "tin": 0.99,
+    "kieu": "dung_yen"
+   },
+   "chuyen": "cat",
+   "mau": [
+    "#5d6b8b",
+    "#3d4c6f",
+    "#2a3b44",
+    "#90929d",
+    "#8c5f59"
+   ],
+   "tong_mau": {
+    "sang": 0.371,
+    "tuong_phan": 0.127,
+    "dam": 0.379,
+    "am": -0.276,
+    "tong": "lạnh, vừa, màu vừa"
+   },
+   "chu": [
+    {
+     "tu": 0.833,
+     "den": 2.5,
+     "noi_dung": "",
+     "vi_tri": {
+      "x": 0.112,
+      "y": 0.839,
+      "rong": 0.638,
+      "cao": 0.058,
+      "cho": "dưới giữa"
+     },
+     "kieu": "phu_de",
+     "tin": 0.4,
+     "anh": "cu/chu_1.jpg"
+    },
+    {
+     "tu": 2.0,
+     "den": 5.417,
+     "noi_dung": "",
+     "vi_tri": {
+      "x": 0.292,
+      "y": 0.122,
+      "rong": 0.372,
+      "cao": 0.128,
+      "cho": "trên giữa"
+     },
+     "kieu": "tieu_de",
+     "tin": 0.4,
+     "anh": "cu/chu_2.jpg"
+    },
+    {
+     "tu": 2.5,
+     "den": 4.167,
+     "noi_dung": "",
+     "vi_tri": {
+      "x": 0.133,
+      "y": 0.839,
+      "rong": 0.584,
+      "cao": 0.058,
+      "cho": "dưới giữa"
+     },
+     "kieu": "phu_de",
+     "tin": 0.4,
+     "anh": "cu/chu_3.jpg"
+    }
+   ],
+   "so_nguoi": null,
+   "dong": 0.94,
+   "anh_giay": [
+    2.0,
+    3.0,
+    3.833
+   ]
+  },
+  {
+   "so": 3,
+   "tu": 4.0,
+   "den": 6.0,
+   "khung_tu": 96,
+   "khung_den": 144,
+   "anh": [
+    "cu/03.jpg",
+    "cu/03_2.jpg",
+    "cu/03_3.jpg"
+   ],
+   "co_canh": null,
+   "may": {
+    "dx": -0.0005,
+    "dy": 0.0052,
+    "zoom": 1.4016,
+    "xoay": 0.06,
+    "rung": 0.0001,
+    "tin": 0.99,
+    "kieu": "tien"
+   },
+   "chuyen": "cat",
+   "mau": [
+    "#5f301f",
+    "#986a58",
+    "#bf4518",
+    "#ea9127",
+    "#edb59a"
+   ],
+   "tong_mau": {
+    "sang": 0.461,
+    "tuong_phan": 0.192,
+    "dam": 0.651,
+    "am": 0.845,
+    "tong": "ấm, vừa, rực"
+   },
+   "chu": [
+    {
+     "tu": 2.0,
+     "den": 5.417,
+     "noi_dung": "",
+     "vi_tri": {
+      "x": 0.292,
+      "y": 0.122,
+      "rong": 0.372,
+      "cao": 0.128,
+      "cho": "trên giữa"
+     },
+     "kieu": "tieu_de",
+     "tin": 0.4,
+     "anh": "cu/chu_2.jpg"
+    },
+    {
+     "tu": 2.5,
+     "den": 4.167,
+     "noi_dung": "",
+     "vi_tri": {
+      "x": 0.133,
+      "y": 0.839,
+      "rong": 0.584,
+      "cao": 0.058,
+      "cho": "dưới giữa"
+     },
+     "kieu": "phu_de",
+     "tin": 0.4,
+     "anh": "cu/chu_3.jpg"
+    }
+   ],
+   "so_nguoi": null,
+   "dong": 1.67,
+   "anh_giay": [
+    4.0,
+    5.0,
+    5.833
+   ]
+  }
+ ],
+ "ghi_chu": [
+  "chưa có bộ tìm mặt người nên cỡ cảnh, số người để trống cho Claude xem ảnh mà điền",
+  "chưa có bộ đọc chữ: mới biết chỗ và lúc có chữ, nội dung để Claude nhìn ảnh mà đọc"
+ ],
+ "phien_ban": 1,
+ "giay_lam": 1.0
+}

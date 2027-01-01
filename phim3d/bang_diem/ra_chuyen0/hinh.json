@@ -1,0 +1,614 @@
+{
+ "rong": 640,
+ "cao": 360,
+ "fps": 24.0,
+ "dai": 28.0,
+ "so_khung": 672,
+ "co_tieng": false,
+ "cu": [
+  {
+   "so": 1,
+   "tu": 0.0,
+   "den": 2.0,
+   "khung_tu": 0,
+   "khung_den": 48,
+   "anh": [],
+   "co_canh": null,
+   "may": {
+    "dx": 0.0006,
+    "dy": 0.0004,
+    "zoom": 0.9983,
+    "xoay": 0.02,
+    "rung": 0.0,
+    "tin": 1.0,
+    "kieu": "dung_yen"
+   },
+   "chuyen": "cat",
+   "mau": [
+    "#bfedfa",
+    "#a8dbed",
+    "#b8c7ac",
+    "#8b968c",
+    "#604842"
+   ],
+   "tong_mau": {
+    "sang": 0.701,
+    "tuong_phan": 0.206,
+    "dam": 0.281,
+    "am": -0.126,
+    "tong": "lạnh, sáng, màu vừa"
+   },
+   "chu": [],
+   "so_nguoi": null,
+   "dong": 0.58
+  },
+  {
+   "so": 2,
+   "tu": 2.0,
+   "den": 4.042,
+   "khung_tu": 48,
+   "khung_den": 97,
+   "anh": [],
+   "co_canh": null,
+   "may": {
+    "dx": 0.3907,
+    "dy": 0.0003,
+    "zoom": 0.9984,
+    "xoay": -0.04,
+    "rung": 0.0001,
+    "tin": 0.98,
+    "kieu": "lia",
+    "huong": "phai"
+   },
+   "chuyen": "hoa",
+   "mau": [
+    "#a89390",
+    "#9e6f5a",
+    "#53516f",
+    "#ddb7a4",
+    "#6e4e2a"
+   ],
+   "tong_mau": {
+    "sang": 0.516,
+    "tuong_phan": 0.164,
+    "dam": 0.332,
+    "am": 0.234,
+    "tong": "ấm, vừa, màu vừa"
+   },
+   "chu": [],
+   "so_nguoi": null,
+   "chuyen_ct": {
+    "tu": 1.708,
+    "den": 2.292,
+    "dai": 0.583,
+    "huong": "",
+    "tin": 0.7
+   },
+   "dong": 1.67
+  },
+  {
+   "so": 3,
+   "tu": 4.042,
+   "den": 6.0,
+   "khung_tu": 97,
+   "khung_den": 144,
+   "anh": [],
+   "co_canh": null,
+   "may": {
+    "dx": -0.0002,
+    "dy": 0.0,
+    "zoom": 1.0006,
+    "xoay": -0.0,
+    "rung": 0.0,
+    "tin": 0.99,
+    "kieu": "dung_yen"
+   },
+   "chuyen": "den",
+   "mau": [
+    "#93b5ca",
+    "#8596a2",
+    "#537189",
+    "#c0cdd2",
+    "#8c695b"
+   ],
+   "tong_mau": {
+    "sang": 0.598,
+    "tuong_phan": 0.138,
+    "dam": 0.269,
+    "am": -0.18,
+    "tong": "lạnh, vừa, màu vừa"
+   },
+   "chu": [],
+   "so_nguoi": null,
+   "chuyen_ct": {
+    "tu": 3.583,
+    "den": 4.417,
+    "dai": 0.833,
+    "huong": "",
+    "tin": 0.95,
+    "mau": "#000000"
+   },
+   "dong": 0.62
+  },
+  {
+   "so": 4,
+   "tu": 6.0,
+   "den": 8.0,
+   "khung_tu": 144,
+   "khung_den": 192,
+   "anh": [],
+   "co_canh": null,
+   "may": {
+    "dx": -0.0014,
+    "dy": -0.0013,
+    "zoom": 1.306,
+    "xoay": 0.2,
+    "rung": 0.0001,
+    "tin": 0.99,
+    "kieu": "tien"
+   },
+   "chuyen": "quet",
+   "mau": [
+    "#a7a5b0",
+    "#a38770",
+    "#c6c6da",
+    "#748499",
+    "#6e5b57"
+   ],
+   "tong_mau": {
+    "sang": 0.602,
+    "tuong_phan": 0.135,
+    "dam": 0.233,
+    "am": 0.007,
+    "tong": "trung tính, vừa, màu vừa"
+   },
+   "chu": [],
+   "so_nguoi": null,
+   "chuyen_ct": {
+    "tu": 5.75,
+    "den": 6.25,
+    "dai": 0.5,
+    "huong": "phai",
+    "tin": 0.45
+   },
+   "dong": 1.22
+  },
+  {
+   "so": 5,
+   "tu": 8.0,
+   "den": 10.0,
+   "khung_tu": 192,
+   "khung_den": 240,
+   "anh": [],
+   "co_canh": null,
+   "may": {
+    "dx": -0.0001,
+    "dy": -0.0,
+    "zoom": 1.0,
+    "xoay": 0.03,
+    "rung": 0.0,
+    "tin": 1.0,
+    "kieu": "dung_yen"
+   },
+   "chuyen": "quet",
+   "mau": [
+    "#e6a5b2",
+    "#726060",
+    "#49372f",
+    "#af836a",
+    "#c2dfed"
+   ],
+   "tong_mau": {
+    "sang": 0.546,
+    "tuong_phan": 0.222,
+    "dam": 0.336,
+    "am": 0.17,
+    "tong": "ấm, vừa, màu vừa"
+   },
+   "chu": [],
+   "so_nguoi": null,
+   "chuyen_ct": {
+    "tu": 7.75,
+    "den": 8.25,
+    "dai": 0.5,
+    "huong": "trai",
+    "tin": 0.65
+   },
+   "dong": 0.72
+  },
+  {
+   "so": 6,
+   "tu": 10.0,
+   "den": 12.0,
+   "khung_tu": 240,
+   "khung_den": 288,
+   "anh": [],
+   "co_canh": null,
+   "may": {
+    "dx": -0.2283,
+    "dy": 0.0013,
+    "zoom": 0.9976,
+    "xoay": 0.08,
+    "rung": 0.0001,
+    "tin": 0.99,
+    "kieu": "lia",
+    "huong": "trai"
+   },
+   "chuyen": "hoa",
+   "mau": [
+    "#a8aeab",
+    "#6d8786",
+    "#42574c",
+    "#dbdddc",
+    "#ad8453"
+   ],
+   "tong_mau": {
+    "sang": 0.576,
+    "tuong_phan": 0.196,
+    "dam": 0.226,
+    "am": -0.007,
+    "tong": "trung tính, vừa, màu vừa"
+   },
+   "chu": [],
+   "so_nguoi": null,
+   "chuyen_ct": {
+    "tu": 9.458,
+    "den": 10.542,
+    "dai": 1.083,
+    "huong": "",
+    "tin": 0.53
+   },
+   "dong": 1.99
+  },
+  {
+   "so": 7,
+   "tu": 12.0,
+   "den": 14.042,
+   "khung_tu": 288,
+   "khung_den": 337,
+   "anh": [],
+   "co_canh": null,
+   "may": {
+    "dx": 0.0004,
+    "dy": -0.0002,
+    "zoom": 0.999,
+    "xoay": 0.02,
+    "rung": 0.0,
+    "tin": 0.99,
+    "kieu": "dung_yen"
+   },
+   "chuyen": "quet",
+   "mau": [
+    "#68868a",
+    "#48645c",
+    "#8fa4b1",
+    "#aacdd7",
+    "#b1a76f"
+   ],
+   "tong_mau": {
+    "sang": 0.555,
+    "tuong_phan": 0.154,
+    "dam": 0.31,
+    "am": -0.167,
+    "tong": "lạnh, vừa, màu vừa"
+   },
+   "chu": [],
+   "so_nguoi": null,
+   "chuyen_ct": {
+    "tu": 11.708,
+    "den": 12.292,
+    "dai": 0.583,
+    "huong": "len",
+    "tin": 0.57
+   },
+   "dong": 0.62
+  },
+  {
+   "so": 8,
+   "tu": 14.042,
+   "den": 16.0,
+   "khung_tu": 337,
+   "khung_den": 384,
+   "anh": [],
+   "co_canh": null,
+   "may": {
+    "dx": -0.0019,
+    "dy": -0.0181,
+    "zoom": 1.0006,
+    "xoay": 0.09,
+    "rung": 0.0121,
+    "tin": 0.92,
+    "kieu": "rung",
+    "may_rung": true
+   },
+   "chuyen": "trang",
+   "mau": [
+    "#3c5545",
+    "#46617f",
+    "#1f2723",
+    "#a09250",
+    "#899cc6"
+   ],
+   "tong_mau": {
+    "sang": 0.335,
+    "tuong_phan": 0.165,
+    "dam": 0.463,
+    "am": -0.137,
+    "tong": "lạnh, vừa, màu vừa"
+   },
+   "chu": [],
+   "so_nguoi": null,
+   "chuyen_ct": {
+    "tu": 13.708,
+    "den": 14.292,
+    "dai": 0.583,
+    "huong": "",
+    "tin": 0.95,
+    "mau": "#fcfcfc"
+   },
+   "dong": 3.67
+  },
+  {
+   "so": 9,
+   "tu": 16.0,
+   "den": 18.0,
+   "khung_tu": 384,
+   "khung_den": 432,
+   "anh": [],
+   "co_canh": null,
+   "may": {
+    "dx": -0.0001,
+    "dy": -0.0001,
+    "zoom": 1.0004,
+    "xoay": -0.0,
+    "rung": 0.0,
+    "tin": 1.0,
+    "kieu": "dung_yen"
+   },
+   "chuyen": "tron",
+   "mau": [
+    "#cce7f0",
+    "#917854",
+    "#c1be92",
+    "#404737",
+    "#748594"
+   ],
+   "tong_mau": {
+    "sang": 0.609,
+    "tuong_phan": 0.23,
+    "dam": 0.307,
+    "am": 0.069,
+    "tong": "trung tính, vừa, màu vừa"
+   },
+   "chu": [],
+   "so_nguoi": null,
+   "chuyen_ct": {
+    "tu": 15.625,
+    "den": 16.375,
+    "dai": 0.75,
+    "huong": "mo",
+    "tin": 0.41
+   },
+   "dong": 0.61
+  },
+  {
+   "so": 10,
+   "tu": 18.0,
+   "den": 20.0,
+   "khung_tu": 432,
+   "khung_den": 480,
+   "anh": [],
+   "co_canh": null,
+   "may": {
+    "dx": -0.0066,
+    "dy": -0.0004,
+    "zoom": 0.9956,
+    "xoay": 0.09,
+    "rung": 0.0005,
+    "tin": 1.0,
+    "kieu": "dung_yen"
+   },
+   "chuyen": "lia",
+   "mau": [
+    "#9ca0a6",
+    "#627289",
+    "#4d4b5b",
+    "#bcc8ce",
+    "#937171"
+   ],
+   "tong_mau": {
+    "sang": 0.529,
+    "tuong_phan": 0.166,
+    "dam": 0.245,
+    "am": -0.065,
+    "tong": "trung tính, vừa, màu vừa"
+   },
+   "chu": [],
+   "so_nguoi": null,
+   "chuyen_ct": {
+    "tu": 17.75,
+    "den": 18.25,
+    "dai": 0.5,
+    "huong": "trai",
+    "tin": 0.8
+   },
+   "dong": 0.71
+  },
+  {
+   "so": 11,
+   "tu": 20.0,
+   "den": 22.0,
+   "khung_tu": 480,
+   "khung_den": 528,
+   "anh": [],
+   "co_canh": null,
+   "may": {
+    "dx": 0.454,
+    "dy": 0.0002,
+    "zoom": 0.9977,
+    "xoay": -0.06,
+    "rung": 0.0,
+    "tin": 0.96,
+    "kieu": "lia",
+    "huong": "phai"
+   },
+   "chuyen": "lia",
+   "mau": [
+    "#894736",
+    "#928b7f",
+    "#5f6f7d",
+    "#3a5656",
+    "#bbbab1"
+   ],
+   "tong_mau": {
+    "sang": 0.46,
+    "tuong_phan": 0.155,
+    "dam": 0.357,
+    "am": 0.12,
+    "tong": "trung tính, vừa, màu vừa"
+   },
+   "chu": [],
+   "so_nguoi": null,
+   "chuyen_ct": {
+    "tu": 19.833,
+    "den": 20.25,
+    "dai": 0.417,
+    "huong": "trai",
+    "tin": 0.9
+   },
+   "dong": 2.37
+  },
+  {
+   "so": 12,
+   "tu": 22.0,
+   "den": 24.0,
+   "khung_tu": 528,
+   "khung_den": 576,
+   "anh": [],
+   "co_canh": null,
+   "may": {
+    "dx": -0.0001,
+    "dy": -0.0,
+    "zoom": 0.9998,
+    "xoay": 0.0,
+    "rung": 0.0,
+    "tin": 0.99,
+    "kieu": "dung_yen"
+   },
+   "chuyen": "quet",
+   "mau": [
+    "#d6b5db",
+    "#7b7a97",
+    "#b45e49",
+    "#523b3f",
+    "#d69d82"
+   ],
+   "tong_mau": {
+    "sang": 0.557,
+    "tuong_phan": 0.19,
+    "dam": 0.341,
+    "am": 0.145,
+    "tong": "ấm, vừa, màu vừa"
+   },
+   "chu": [],
+   "so_nguoi": null,
+   "chuyen_ct": {
+    "tu": 21.75,
+    "den": 22.25,
+    "dai": 0.5,
+    "huong": "xuong",
+    "tin": 0.58
+   },
+   "dong": 0.82
+  },
+  {
+   "so": 13,
+   "tu": 24.0,
+   "den": 26.0,
+   "khung_tu": 576,
+   "khung_den": 624,
+   "anh": [],
+   "co_canh": null,
+   "may": {
+    "dx": 0.0007,
+    "dy": 0.0001,
+    "zoom": 0.9982,
+    "xoay": 0.01,
+    "rung": 0.0,
+    "tin": 1.0,
+    "kieu": "dung_yen"
+   },
+   "chuyen": "lia",
+   "mau": [
+    "#bfa477",
+    "#e7c796",
+    "#7d9f5a",
+    "#514639",
+    "#8cabcb"
+   ],
+   "tong_mau": {
+    "sang": 0.628,
+    "tuong_phan": 0.174,
+    "dam": 0.369,
+    "am": 0.298,
+    "tong": "ấm, sáng, màu vừa"
+   },
+   "chu": [],
+   "so_nguoi": null,
+   "chuyen_ct": {
+    "tu": 23.708,
+    "den": 24.292,
+    "dai": 0.583,
+    "huong": "phai",
+    "tin": 0.76
+   },
+   "dong": 0.66
+  },
+  {
+   "so": 14,
+   "tu": 26.0,
+   "den": 28.0,
+   "khung_tu": 624,
+   "khung_den": 672,
+   "anh": [],
+   "co_canh": null,
+   "may": {
+    "dx": 0.0001,
+    "dy": 0.0,
+    "zoom": 1.0,
+    "xoay": 0.01,
+    "rung": 0.0,
+    "tin": 1.0,
+    "kieu": "dung_yen"
+   },
+   "chuyen": "hoa",
+   "mau": [
+    "#245733",
+    "#56814d",
+    "#7e92a1",
+    "#bac76f",
+    "#93bad6"
+   ],
+   "tong_mau": {
+    "sang": 0.502,
+    "tuong_phan": 0.186,
+    "dam": 0.447,
+    "am": -0.04,
+    "tong": "trung tính, vừa, màu vừa"
+   },
+   "chu": [],
+   "so_nguoi": null,
+   "chuyen_ct": {
+    "tu": 25.792,
+    "den": 26.208,
+    "dai": 0.417,
+    "huong": "",
+    "tin": 0.86
+   },
+   "dong": 0.55
+  }
+ ],
+ "ghi_chu": [],
+ "phien_ban": 1,
+ "giay_lam": 3.2
+}

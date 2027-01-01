@@ -1,0 +1,154 @@
+{
+ "phien_ban": 1,
+ "phim": {
+  "dai": 10.0,
+  "fps": 24.0,
+  "so_cu": 6
+ },
+ "loi_hoat_anh": [],
+ "ghi_chu": [
+  "Cỡ cảnh: chưa biết cỡ cảnh của hai bên, không tính vào điểm"
+ ],
+ "diem_hoat_anh": 100.0,
+ "diem_giong": 63.1,
+ "muc": {
+  "so_cu": {
+   "diem": 100.0,
+   "mau": 6,
+   "cover": 6,
+   "ten": "Số cú máy",
+   "he_so": 1
+  },
+  "nhip_cat": {
+   "diem": 80.0,
+   "dung": 4,
+   "tong": 5,
+   "lech_tb_khung": 1.2,
+   "lech_max_khung": 6.0,
+   "ten": "Chỗ cắt",
+   "he_so": 3
+  },
+  "chuyen_canh": {
+   "diem": 80.0,
+   "so": 5,
+   "ten": "Kiểu chuyển cảnh",
+   "he_so": 1.5
+  },
+  "may_quay": {
+   "diem": 84.1,
+   "ten": "Máy quay",
+   "he_so": 2
+  },
+  "co_canh": {
+   "diem": null,
+   "so": 0,
+   "vi_sao": "chưa biết cỡ cảnh của hai bên",
+   "ten": "Cỡ cảnh",
+   "he_so": 1.5
+  },
+  "mau": {
+   "diem": 66.2,
+   "ten": "Tông màu",
+   "he_so": 1
+  },
+  "chu": {
+   "diem": 0.0,
+   "mau": 1,
+   "cover": 0,
+   "ten": "Chữ trên hình",
+   "he_so": 1
+  },
+  "nhip_tieng": {
+   "diem": 0.0,
+   "lech_giay": 0.2,
+   "khop": 1.0,
+   "so_nhip": 20,
+   "ten": "Nhịp tiếng",
+   "he_so": 1.5
+  }
+ },
+ "lech": [
+  {
+   "muc": "nhip_tieng",
+   "tu": 0,
+   "cau": "Tiếng của phim muộn hơn video mẫu 0,2 giây.",
+   "nang": 0.5
+  },
+  {
+   "muc": "may_quay",
+   "tu": 1.5,
+   "cau": "Giây 1,5 đến 3: máy mẫu lia sang phải, máy trong phim lia sang trái.",
+   "nang": 0.7,
+   "cu": 2
+  },
+  {
+   "muc": "chu",
+   "tu": 1.667,
+   "cau": "Giây 1,67: video mẫu có chữ ở phần dưới giữa, phim không có.",
+   "nang": 0.5
+  },
+  {
+   "muc": "chuyen_canh",
+   "tu": 3.0,
+   "cau": "Giây 3: video mẫu chuyển cảnh kiểu hòa mờ, phim dùng cắt thẳng.",
+   "nang": 0.5,
+   "cu": 3
+  },
+  {
+   "muc": "nhip_cat",
+   "tu": 5.0,
+   "cau": "Giây 5: phim cắt muộn 6 khung (0,25 giây).",
+   "nang": 0.55,
+   "lech_khung": 6.0,
+   "cu": 4
+  },
+  {
+   "muc": "mau",
+   "tu": 6.5,
+   "cau": "Giây 6,5 đến 8: tông màu khác video mẫu, phim sáng hơn.",
+   "nang": 0.25,
+   "cu": 5
+  }
+ ],
+ "ghep_cu": [
+  [
+   1,
+   1
+  ],
+  [
+   2,
+   2
+  ],
+  [
+   3,
+   3
+  ],
+  [
+   4,
+   4
+  ],
+  [
+   5,
+   5
+  ],
+  [
+   6,
+   6
+  ]
+ ],
+ "mau": {
+  "dai": 10.0,
+  "fps": 24.0,
+  "so_cu": 6
+ },
+ "tom_tat": [
+  "Giống video mẫu 63 trên 100.",
+  "Hoạt ảnh 100 trên 100, không thấy lỗi.",
+  "Giây 1,5 đến 3: máy mẫu lia sang phải, máy trong phim lia sang trái.",
+  "Giây 5: phim cắt muộn 6 khung (0,25 giây).",
+  "Tiếng của phim muộn hơn video mẫu 0,2 giây.",
+  "Giây 1,67: video mẫu có chữ ở phần dưới giữa, phim không có.",
+  "Giây 3: video mẫu chuyển cảnh kiểu hòa mờ, phim dùng cắt thẳng."
+ ],
+ "giay_lam": 3.7
+}

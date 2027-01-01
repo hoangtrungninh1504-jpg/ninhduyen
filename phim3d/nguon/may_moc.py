@@ -1339,7 +1339,7 @@ MAU = dict([
     _mau('do_vat', 'dv_ca_phe', 'Ông Cà Phê Sáng', mon='ly_ca_phe', net='tinh', chu='COFFEE', mau_chu='#ffffff', long_may=True),
     _mau('do_vat', 'dv_nuoc', 'Chai Nước Mát', mon='chai_nuoc', chu='WATER', mau_chu='#1f6fe0', mau_giay='#1f6fe0'),
     _mau('do_vat', 'dv_lon', 'Lon Sủi Bọt', mon='lon_nuoc', chu='FRESH SODA', mau_chu='#ffffff', net='vui'),
-    _mau('do_vat', 'dv_sua', 'Hộp Sữa Tươi', mon='hop_sua', chu='FRESH MILK', mau_chu='#ffffff', mat_kieu='hat_dau', ma_hong=True),
+    _mau('do_vat', 'dv_sua', 'Hộp Sữa Tươi', mon='hop_sua', chu='MILKSHAKE', mau_chu='#ffffff', mat_kieu='hat_dau', ma_hong=True),
     _mau('do_vat', 'dv_dien_thoai', 'Điện Thoại Lanh Lợi', mon='dien_thoai', net='vui', mau_giay='#ff5c8a'),
     _mau('do_vat', 'dv_sach', 'Thầy Sách Hay', mon='quyen_sach', chu='STORIES', mau_chu='#ffe9a8', long_may=True),
     _mau('do_vat', 'dv_qua', 'Hộp Quà Bất Ngờ', mon='hop_qua', net='ngo_ngac'),

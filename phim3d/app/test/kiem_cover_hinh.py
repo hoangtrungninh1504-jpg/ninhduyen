@@ -14,13 +14,13 @@ import cover_cham as C
 W, HH = 640, 360
 PHONG = os.path.join(GOC, 'app/web/phong/be-vietnam-pro-bold.ttf')
 _anh = {}
-# danh sách cố định: kho có thêm ảnh thì video thử vẫn như cũ
+# bộ ảnh cất riêng cho bài kiểm: ảnh giao diện có vẽ lại thì video thử vẫn như cũ, điểm đo so được với trước
 ANH = 'mau_dao_dua mau_dem_trang mau_halloween mau_hoang_hon mau_hoi_xuan mau_pha_le mau_pho_bien mau_pho_dao mau_pho_dem mau_pho_keo mau_pho_tet mau_pho_tuyet mau_rung_dao mau_rung_nam mau_rung_thu mau_rung_tuyet mau_sa_mac mau_xu_keo pho rung'.split()
 
 
 def nen(i, w=W, h=HH):
     """Ảnh nền thứ i, đủ to để máy lia và phóng mà không lộ mép."""
-    ds = [os.path.join(GOC, 'app/web/hinh', f'bc-{t}.jpg') for t in ANH]
+    ds = [os.path.join(GOC, 'app/test/nen_cover', f'bc-{t}.jpg') for t in ANH]
     if (i, w, h) not in _anh:
         im = Image.open(ds[i % len(ds)]).convert('RGB'); k = max(2.4*w/im.width, 2.4*h/im.height); im = im.resize((round(im.width*k), round(im.height*k)), Image.BICUBIC)
         a = np.asarray(im, np.float32); g = np.random.default_rng(i); n = Image.fromarray((g.random((im.height//24, im.width//24))*255).astype(np.uint8)).resize(im.size, Image.BICUBIC)

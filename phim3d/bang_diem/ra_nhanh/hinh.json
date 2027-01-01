@@ -1,0 +1,198 @@
+{
+ "rong": 640,
+ "cao": 360,
+ "fps": 60.0,
+ "dai": 5.95,
+ "so_khung": 357,
+ "co_tieng": false,
+ "cu": [
+  {
+   "so": 1,
+   "tu": 0.0,
+   "den": 1.5,
+   "khung_tu": 0,
+   "khung_den": 90,
+   "anh": [
+    "cu/01.jpg",
+    "cu/01_2.jpg",
+    "cu/01_3.jpg"
+   ],
+   "co_canh": null,
+   "may": {
+    "dx": 0.0004,
+    "dy": -0.0001,
+    "zoom": 0.9991,
+    "xoay": 0.02,
+    "rung": 0.0,
+    "tin": 1.0,
+    "kieu": "dung_yen"
+   },
+   "chuyen": "cat",
+   "mau": [
+    "#3c5a76",
+    "#46543d",
+    "#1e2924",
+    "#8a99be",
+    "#a27248"
+   ],
+   "tong_mau": {
+    "sang": 0.33,
+    "tuong_phan": 0.153,
+    "dam": 0.47,
+    "am": -0.132,
+    "tong": "lạnh, vừa, màu vừa"
+   },
+   "chu": [],
+   "so_nguoi": null,
+   "dong": 0.25,
+   "anh_giay": [
+    0.0,
+    0.667,
+    1.333
+   ]
+  },
+  {
+   "so": 2,
+   "tu": 1.5,
+   "den": 3.0,
+   "khung_tu": 90,
+   "khung_den": 180,
+   "anh": [
+    "cu/02.jpg",
+    "cu/02_2.jpg",
+    "cu/02_3.jpg"
+   ],
+   "co_canh": null,
+   "may": {
+    "dx": 0.5899,
+    "dy": 0.0002,
+    "zoom": 1.0013,
+    "xoay": -0.04,
+    "rung": 0.0033,
+    "tin": 1.0,
+    "kieu": "lia",
+    "huong": "phai"
+   },
+   "chuyen": "cat",
+   "mau": [
+    "#cee5ed",
+    "#b7c286",
+    "#947552",
+    "#768795",
+    "#444638"
+   ],
+   "tong_mau": {
+    "sang": 0.627,
+    "tuong_phan": 0.22,
+    "dam": 0.313,
+    "am": 0.074,
+    "tong": "trung tính, vừa, màu vừa"
+   },
+   "chu": [],
+   "so_nguoi": null,
+   "dong": 1.14,
+   "anh_giay": [
+    1.5,
+    2.333,
+    2.833
+   ]
+  },
+  {
+   "so": 3,
+   "tu": 3.0,
+   "den": 4.5,
+   "khung_tu": 180,
+   "khung_den": 270,
+   "anh": [
+    "cu/03.jpg",
+    "cu/03_2.jpg",
+    "cu/03_3.jpg"
+   ],
+   "co_canh": null,
+   "may": {
+    "dx": 0.0006,
+    "dy": -0.002,
+    "zoom": 1.4139,
+    "xoay": 0.31,
+    "rung": 0.0001,
+    "tin": 1.0,
+    "kieu": "tien"
+   },
+   "chuyen": "cat",
+   "mau": [
+    "#a8a6b3",
+    "#c8c6db",
+    "#a28d78",
+    "#738298",
+    "#7c5d55"
+   ],
+   "tong_mau": {
+    "sang": 0.602,
+    "tuong_phan": 0.137,
+    "dam": 0.232,
+    "am": 0.004,
+    "tong": "trung tính, vừa, màu vừa"
+   },
+   "chu": [],
+   "so_nguoi": null,
+   "dong": 0.8,
+   "anh_giay": [
+    3.0,
+    3.667,
+    4.333
+   ]
+  },
+  {
+   "so": 4,
+   "tu": 4.5,
+   "den": 5.95,
+   "khung_tu": 270,
+   "khung_den": 357,
+   "anh": [
+    "cu/04.jpg",
+    "cu/04_2.jpg",
+    "cu/04_3.jpg"
+   ],
+   "co_canh": null,
+   "may": {
+    "dx": -0.0004,
+    "dy": -0.0001,
+    "zoom": 1.0013,
+    "xoay": -0.01,
+    "rung": 0.0,
+    "tin": 1.0,
+    "kieu": "dung_yen"
+   },
+   "chuyen": "cat",
+   "mau": [
+    "#e8a6b2",
+    "#72605f",
+    "#4a3730",
+    "#ae7f69",
+    "#c2dfee"
+   ],
+   "tong_mau": {
+    "sang": 0.548,
+    "tuong_phan": 0.222,
+    "dam": 0.337,
+    "am": 0.175,
+    "tong": "ấm, vừa, màu vừa"
+   },
+   "chu": [],
+   "so_nguoi": null,
+   "dong": 0.48,
+   "anh_giay": [
+    4.5,
+    5.167,
+    5.833
+   ]
+  }
+ ],
+ "ghi_chu": [
+  "tốc độ khung của video thay đổi, đã trải đều về 60 hình mỗi giây",
+  "chưa có bộ tìm mặt người nên cỡ cảnh, số người để trống cho Claude xem ảnh mà điền"
+ ],
+ "phien_ban": 1,
+ "toc_do_thay_doi": true,
+ "giay_lam": 1.1
+}

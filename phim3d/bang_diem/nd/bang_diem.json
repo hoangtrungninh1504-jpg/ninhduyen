@@ -1,0 +1,24 @@
+{
+ "phien_ban": 1,
+ "phim": {
+  "dai": 3.867,
+  "fps": 30.0,
+  "so_cu": 1
+ },
+ "loi_hoat_anh": [
+  {
+   "loai": "hinh_trong",
+   "tu": 1.2,
+   "den": 3.867,
+   "nang": 1.0,
+   "cau": "Giây 1,2 đến 3,87: hình chỉ có một màu trơn."
+  }
+ ],
+ "ghi_chu": [],
+ "diem_hoat_anh": 0,
+ "tom_tat": [
+  "Hoạt ảnh 0 trên 100, 1 chỗ cần xem.",
+  "Giây 1,2 đến 3,87: hình chỉ có một màu trơn."
+ ],
+ "giay_lam": 0.5
+}
