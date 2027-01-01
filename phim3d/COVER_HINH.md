@@ -84,3 +84,14 @@ Số đo (máy 4 nhân, Linux, đọc chữ bằng rapidocr):
 | Video 30 phút 720p, 1200 cú (phim app lặp lại 150 lần) | đủ 1200 cú, đỉnh bộ nhớ 473 MB, 16 phút lúc máy đang bận việc khác |
 
 Chỗ hay sót: quét, vòng tròn, hòa mờ khi máy cũng đang lia nhanh. Chưa thử: Windows thật, phim người thật quay ngoài đời (video thử theo quy ước là tự dựng), Dolby Vision.
+
+## Đặt máy theo số đo của mẫu
+
+`p.quay(kiểu, nv, tu, den, co=, mat=, than=, may=(ngang, doc, phong, xoay))` trong `nguon/may_quay.py`. Ghi `mat`, `than` hoặc `may` thì kiểu quay chỉ còn quyết định góc nhìn; không ghi thì mọi kiểu quay y như trước.
+
+- `mat`: cả đầu, từ đỉnh đầu tới cằm, không kể tai, sừng, cao bao nhiêu so với bề cao hình. `than`: cả người, hoặc cả thú lẫn xe; dùng cho toàn cảnh vì lúc đó đầu quá nhỏ để đo.
+- `may`: cho **cả cú**, không phải mỗi giây. Lia phải, ngẩng lên là dương; `phong` là cuối cú to gấp mấy lần đầu cú. Mắt nhân vật luôn được giữ trong hình: lia quá xa thì bị bớt lại.
+- Claude ước lượng `mat`, `than` lúc xem ảnh mẫu (`phan_tich.json`); chuyển động lấy từ `hinh.json`. `loiKe` viết sẵn cả lệnh để Claude chép vào cảnh. Người dùng đổi cỡ cảnh trên trang thì bỏ `mat`, `than` của cú đó.
+- Xe phải đứng ở các cú này: máy bám xe đang chạy thì nền tự trôi, không khớp mẫu được.
+
+Kiểm: `app/test/cover_may.test.mjs`.
