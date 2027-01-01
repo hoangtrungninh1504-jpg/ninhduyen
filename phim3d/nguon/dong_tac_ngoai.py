@@ -251,7 +251,7 @@ def _ghim(c, cham, ban=.15):
 
 
 class KenhNgoai:
-    kieu, truot, can, mem, nhom = 'muot', False, False, 0., ''
+    kieu, truot, can, mem, nhom, giu_cuoi = 'muot', False, False, 0., '', True
     def __init__(s, d, b, K, bpm): s.ten = s.ta = d['ten']; s.b, s.duong, s.mocs, s.kieu_moc, s.mat, s.di = b, K, {}, [], (), (0, 0, 0); s.bpm, s.lap, s.nhip = bpm, d['lap'], float(b[-1])
     def lay(s, k, x, thay=None): x = np.asarray(x, float); x = np.mod(x, s.nhip) if s.lap else np.clip(x, 0, s.nhip); V = s.duong[k]; return np.stack([np.interp(x, s.b, V[:, i]) for i in range(V.shape[1])], 1)
 
@@ -261,6 +261,15 @@ def _goc_gap(u, m, be, dau, han, s=2.):
     nên kéo dần về hướng tự nhiên; làm êm trên véc tơ, không trên góc, để nhiễu không làm quay vòng."""
     dai = np.linalg.norm(u, axis=1); u = chuan(u); vg = lambda q: q-u*(q*u).sum(1, keepdims=True); a = chuan(vg(be)); b = vg(m)
     z = np.stack([(a*b).sum(1)+.05*dai, (np.cross(a, b)*u).sum(1)], 1); z = em(z, s); g = np.degrees(np.unwrap(np.arctan2(z[:, 1], z[:, 0])))*dau; g -= 360*np.round(np.median(g)/360); return em(np.clip(g, -han, han), 1)[:, None]
+
+
+def _ham_xoay(v, do=18.):
+    """Hướng đổi không quá do độ mỗi khung: lòng bàn tay bắt nhầm mặt trong một khung thì xoay qua êm chứ không bật."""
+    v = chuan(v).copy(); m = math.radians(do)
+    for i in range(1, len(v)):
+        c = float(np.clip(v[i-1]@v[i], -1, 1)); g = math.acos(c)
+        if g > m: t = v[i]-v[i-1]*c; l = np.linalg.norm(t); t = t/l if l > 1e-6 else chuan(np.cross(v[i-1], LEN+TRAI*.3)); v[i] = v[i-1]*math.cos(m)+t*math.sin(m)
+    return v
 
 
 def kenh(d, X, giu_cho=True):
@@ -279,7 +288,7 @@ def kenh(d, X, giu_cho=True):
     for j, t in enumerate('TP'):
         sg = BEN[t]; a, m, e = V[:, VAI[j]], V[:, KHUYU[j]], V[:, CO_TAY[j]]; l = float(np.median(np.linalg.norm(m-a, axis=1)+np.linalg.norm(e-m, axis=1))); w = nhan(T_(N), chuan(e-a))*np.clip(np.linalg.norm(e-a, axis=1)/l, 0, 1)[:, None]; K['tay_'+t] = w*(sg, 1, 1)
         be = nhan(N, np.broadcast_to(A((sg*.42, -.62, -.62)), (n, 3))); K['khuyu_'+t] = _goc_gap(e-a, m-a, be, -sg, 150)
-        f = V[:, TRO[j]]*.5+V[:, UT[j]]*.5-e; n_ = np.cross(V[:, TRO[j]]-e, V[:, UT[j]]-e)*(-sg); K['long_'+t] = nhan(T_(N), chuan(em(n_, 2)))*(sg, 1, 1); f = chuan(f); c = np.clip((f*chuan(e-m)).sum(1), -1, 1); K['huong_'+t] = nhan(T_(N), chuan(em(f, 1)))*(sg, 1, 1); K['ngon_'+t] = d['ngon'][t] if t in d.get('ngon', {}) else np.tile(A((*NGHI, .1)), (n, 1))
+        f = V[:, TRO[j]]*.5+V[:, UT[j]]*.5-e; n_ = np.cross(V[:, TRO[j]]-e, V[:, UT[j]]-e)*(-sg); K['long_'+t] = em(_ham_xoay(nhan(T_(N), chuan(em(n_, 3)+.6*em(n_, 15)))), 1)*(sg, 1, 1); f = chuan(f); c = np.clip((f*chuan(e-m)).sum(1), -1, 1); K['huong_'+t] = em(_ham_xoay(nhan(T_(N), chuan(em(f, 2)))), 1)*(sg, 1, 1); h_, l_ = (K[q+t]*(sg, 1, 1) for q in ('huong_', 'long_')); h_ = chuan(h_); l_ = l_-h_*(l_*h_).sum(1, keepdims=True); K['long_'+t] = _ham_xoay(em(l_, 1))*(sg, 1, 1); K['ngon_'+t] = d['ngon'][t] if t in d.get('ngon', {}) else np.tile(A((*NGHI, .1)), (n, 1))
         # chân: chỗ bàn chân trên sàn, tính theo bề dài chân
         W = g+V[:, CO_CHAN[j]]; got, mui = g+V[:, GOT[j]], g+V[:, NGON_CHAN[j]]; day = np.minimum(got[:, 2], mui[:, 2])-san; f = mui-got; pit = np.degrees(np.arctan2(-f[:, 2], np.maximum(np.linalg.norm(f[:, :2], axis=1), 1e-3))); nen = np.percentile(pit, 40) if cham[:, j].any() else 0.; pit = pit-np.median(pit[cham[:, j]]) if cham[:, j].sum() > 5 else pit-nen; hh = nhan(Gh, np.broadcast_to(TRUOC, (n, 3)))*A((1, 1, 0.)); l_ = np.linalg.norm(f, axis=1, keepdims=True); fh = em(f*A((1, 1, 0.))+hh*(l_-np.linalg.norm(f[:, :2], axis=1, keepdims=True)), 2); yc = np.unwrap(np.arctan2(fh[:, 0], -fh[:, 1])); z = np.maximum(day-np.percentile(day[cham[:, j]], 50) if cham[:, j].sum() > 3 else day-day.min(), 0); z = np.where(cham[:, j], 0, z); z = em(z, 1)
         for a_, b_ in _khoang(cham[:, j]):      # đang trụ thì mũi chân không lắc qua lắc lại
@@ -287,7 +296,7 @@ def kenh(d, X, giu_cho=True):
         dk = np.stack([np.sin(yc), -np.cos(yc)], 1); ng_ = lambda q: float(np.median(np.linalg.norm((q-W)[:, :2], axis=1))); pit = em(np.where(cham[:, j], np.sign(pit)*np.maximum(abs(pit)-10, 0), pit), 2); nhac = muot((pit+2)/8)[:, None]      # nhấc gót thì mũi chân là chỗ tựa, không thì gót
         W = np.c_[(mui[:, :2]-dk*ng_(mui))*nhac+(got[:, :2]+dk*ng_(got))*(1-nhac), W[:, 2]]
         K['chan_'+t] = np.stack([sg*(W[:, 0]-sg*hx)/L, -W[:, 1]/L, z/L], 1); K['ban_'+t] = np.stack([np.clip(pit, -35, 60), sg*np.degrees(em(yc, 1))], 1); hip, goi, co = V[:, HONG[j]], V[:, GOI[j]], V[:, CO_CHAN[j]]
-        Zf = np.stack([np.sin(yc), -np.cos(yc), 0*yc], 1); hh = chuan(nhan(Gh, np.broadcast_to(TRUOC, (n, 3)))*A((1, 1, .3))); K['goi_'+t] = _goc_gap(co-hip, goi-hip, chuan(Zf*.55+hh*.45), -sg, 70)
+        Zf = np.stack([np.sin(yc), -np.cos(yc), 0*yc], 1); K['goi_'+t] = _goc_gap(co-hip, goi-hip, huong_goi(Zf, Gh, TRUOC, chuan(co-hip)), -sg, 70)
     if not giu_cho:
         for t in 'TP': c = K['chan_'+t]; c0 = g[:, :2]/L; c[:, 0] -= BEN[t]*em(c0[:, :1], 36)[:, 0]; c[:, 1] += em(c0[:, 1:], 36)[:, 0]
     nua = d.get('nua'); nua = nua if nua is not None and nua.any() else None
