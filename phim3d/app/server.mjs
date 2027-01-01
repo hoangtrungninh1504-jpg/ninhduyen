@@ -10,6 +10,7 @@ import { MAU } from './mau_san.mjs';
 import { AN, BOI_CANH, CHAT_LUONG, CHUYEN_CANH, DAI, HIEU_UNG, KIEU_QUAY, MODEL, NHIEU_BOI_CANH, NHIEU_NHAT, SaiYeuCau, THU, TI_LE, XE, amGoiTen, gioiHan } from './kho.mjs';
 import { layLogo, luuLogo, tepLogo, xoaLogo } from './hau_ky.mjs';
 import { HangDoi } from './viec.mjs';
+import { tepBanDau } from './ban_dau.mjs';
 import { laHetDia, nhacNho } from './ve_nhanh.mjs';
 import { BANG, TU_TAO, Xuong } from './tu_tao.mjs';
 import { KHO_AM, KhoAm, NANG_NHAT, docCongThucAm, docWav, kiemGiong } from './am_thanh.mjs';
@@ -129,6 +130,7 @@ export function taoServer({ hang = new HangDoi(), xuong = new Xuong(), am = new 
           return tep(hang.d(v.id, 'phim.mp4'), 'video/mp4', m[2] === 'tai' ? kem('mp4') : {});
         }
         if ((m = /^\/api\/viec\/([a-z0-9]{6,40})\/xem-nay$/.exec(url))) { const x = hang.xemNay(hang.lay(m[1]), true); return x ? gui(200, 'image/png', x.than) : json({ loi: 'Chưa có ảnh xem thử' }, 404); } // chỉ đúng tệp xem_dai.png của phim đang viết
+        if ((m = /^\/api\/viec\/([a-z0-9]{6,40})\/ban-dau$/.exec(url))) { const v = hang.lay(m[1]), f = ['claude', 'render'].includes(v.trang_thai) ? tepBanDau(hang, v) : null; return f ? tep(f, 'video/mp4') : json({ loi: 'Bản xem trước chưa vẽ xong. Chờ thêm một chút.' }, 404); } // chỉ đúng bản xem trước của phim đang làm
         if ((m = /^\/api\/viec\/([a-z0-9]{6,40})\/khung-nay$/.exec(url))) { const a = hang.anhNay; return a?.id !== hang.lay(m[1]).id ? json({ loi: 'Không tìm thấy' }, 404) : a.tep ? tep(a.tep, 'image/png') : gui(200, 'image/png', a.than); }
         if ((m = /^\/api\/viec\/([a-z0-9]{6,40})\/cu\/(\d\d)$/.exec(url))) { const f = hang.tepCu(m[1], m[2]); return tep(f, f.endsWith('jpg') ? 'image/jpeg' : 'image/png'); }
         return json({ loi: 'Không tìm thấy' }, 404);
@@ -204,12 +206,13 @@ export function taoServer({ hang = new HangDoi(), xuong = new Xuong(), am = new 
         cai((t) => { caiVao.tien_do = gioBuoc(t, caiVao.tien_do); }, (t) => { srv.dangCai = t; }).catch((e) => { caiVao.loi = e.message; }).then(kiem).finally(() => { caiVao.chay = false; srv.dangCai = null; });
         return json(null, 202);
       }
-      if ((m = /^\/api\/viec\/([a-z0-9]{6,40})\/(huy|lam-lai|doi-ten|xoa|sua|ban-dep|ve|bia|hoan-thien)$/.exec(url))) {
+      if ((m = /^\/api\/viec\/([a-z0-9]{6,40})\/(huy|giu-ban-dau|lam-lai|doi-ten|xoa|sua|ban-dep|ve|bia|hoan-thien)$/.exec(url))) {
         const [, id, lam] = m;
         if (lam === 've') hang.ve(id);
         if (lam === 'bia') await hang.datBia(id, d.giay);
         if (lam === 'hoan-thien') await hang.hoanThienLai(id, d);
         if (lam === 'huy') hang.huy(id);
+        if (lam === 'giu-ban-dau') hang.giuBanDau(id);
         if (lam === 'lam-lai') hang.lamLai(id);
         if (lam === 'doi-ten') hang.doiTen(id, d.ten);
         if (lam === 'xoa') await hang.xoa(id);

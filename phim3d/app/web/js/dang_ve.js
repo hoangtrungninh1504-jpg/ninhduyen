@@ -14,7 +14,7 @@ const HINH_CU = new Map();   // mã phim -> Map(số cú -> canvas chụp từ k
 export function dung(k, id) { goc = k; idNay = id; khoa = ''; bang = null; khoaBang = ''; cuNay = -1; xeO = 0; capNhat(); if (id && !layViec(id)) hoiMay(); clearInterval(hGiay); hGiay = setInterval(() => { if (!TT.mat) capChu(viec()); }, 1000); }
 /** Ảnh xem thử Claude đang soi: { khoa: phim, lượt làm và chương; luc, lan, hinh }. Giữ ảnh cũ tới khi ảnh mới tải xong trọn vẹn. */
 let xemNay = null, xemTai = '';
-export function roi() { clearInterval(hGiay); clearTimeout(henKhung); henKhung = null; cancelAnimationFrame(xeChay); goc = null; khoa = ''; }
+export function roi() { boBanDau(); clearInterval(hGiay); clearTimeout(henKhung); henKhung = null; cancelAnimationFrame(xeChay); goc = null; khoa = ''; }
 const viec = () => layViec(idNay) ?? (idNay ? null : dangLam() ?? [...TT.viec].sort((a, b) => b.tao_luc - a.tao_luc)[0]);
 
 export function capNhat(loai) {
@@ -24,7 +24,7 @@ export function capNhat(loai) {
   const gd = giaiDoan(v), k = [v.id, gd, v.trang_thai, v.loi, v.nhac_ve, JSON.stringify(v.da_thay ?? '')].join('|');
   taiBang(v, gd);
   if (k !== khoa) { const doiPhim = !khoa.startsWith(v.id); khoa = k; dungKhung(v, gd, doiPhim); }
-  capChu(v); capTienDo(v, gd); capCho(v);
+  capChu(v); capTienDo(v, gd); capCho(v); capBanDau(v, gd);
   if (gd === 'xong') daXem(v.id);
 }
 
@@ -180,6 +180,28 @@ function capTienDo(v, gd) {
   if (gd === 'viet') layXem(v);
 }
 function thayODai(v, i) { if (bang?.coHinh) return; const o = $$('#ve-dai .ocu')[i]; if (o && HINH_CU.get(v.id)?.has(i)) $('.lop-hinh', o)?.replaceWith(lopCu(v, i)); }
+
+/* Bản xem trước: phim của bản cảnh đầu tiên, xem được trong lúc Claude chỉnh tiếp. Tải trọn về trang rồi mới hiện, nên máy chủ thay phim lúc nào cũng không làm đứt đoạn đang xem. */
+let banDau = null, banDauTai = '';   // { khoa: phim và lúc xong, o: khung trình phát, phim: thẻ video, url }
+function boBanDau() { if (!banDau) return; banDau.phim.pause(); banDau.o.remove(); URL.revokeObjectURL(banDau.url); banDau = null; const kh = $('#ve-hinh'); if (kh) kh.hidden = false; }
+async function capBanDau(v, gd) {
+  const kh = $('#ve-hinh'), k = `${v.id}|${v.ban_dau?.luc ?? 0}`, dang = ['viet', 'dung', 've', 'ghep'].includes(gd); if (!kh) return;
+  if (banDau && !banDau.khoa.startsWith(`${v.id}|`)) boBanDau();
+  if (banDau && !dang && (gd !== 'xong' || !banDau.dangChay)) return boBanDau();   // phim chính đã xong: đang xem dở thì để xem hết
+  if (banDau) { // trang vừa dựng lại: đưa đúng trình phát cũ về chỗ, không tạo mới để phim khỏi quay về đầu
+    if (banDau.o.parentElement !== kh.parentElement) { const chay = banDau.dangChay; kh.before(banDau.o); if (chay) banDau.phim.play().catch(() => {}); } kh.hidden = true;
+    $('p span', banDau.o).textContent = gd === 'xong' ? 'Bản chỉnh đã xong. Dừng bản này lại là thấy phim mới.' : 'Bản xem trước, Claude còn đang chỉnh'; const n = $('button', banDau.o); if (n) n.hidden = gd === 'xong'; return;
+  }
+  if (!v.ban_dau?.luc || !dang || banDauTai === k) return; banDauTai = k;
+  try {
+    const r = await fetch(api.uBanDau(v)); if (!r.ok) return; const url = URL.createObjectURL(new Blob([await r.arrayBuffer()], { type: 'video/mp4' })), m = layViec(v.id);
+    if (!goc || v.id !== idNay || banDau || `${m?.id}|${m?.ban_dau?.luc ?? 0}` !== k) return URL.revokeObjectURL(url);
+    const phim = el('video', { src: url, controls: true, playsinline: true, preload: 'auto', 'aria-label': 'Bản xem trước của phim' });
+    const o = el('div', { class: 'kh lon ban-dau' }, phim, el('p', {}, el('span', {}, 'Bản xem trước, Claude còn đang chỉnh'), nut('Giữ bản này', () => hoi({ ten: 'Giữ bản xem trước làm phim?', than: el('p', {}, 'Claude dừng chỉnh và phim là đúng bản bạn vừa xem. Sau này vẫn bấm Sửa phim được.'), nut: 'Giữ bản này', lam: () => lenh(() => api.giuBanDau(v.id)) }), { kieu: 'can-mang' })));
+    banDau = { khoa: k, o, phim, url, dangChay: false }; phim.onplay = () => { banDau && (banDau.dangChay = true); }; phim.onpause = () => { if (banDau?.phim === phim && phim.isConnected) { banDau.dangChay = false; capNhat(); } };
+    docTo('Đã có bản xem trước'); capNhat();
+  } catch { /* lần hỏi sau thử lại */ } finally { if (banDauTai === k && !banDau) banDauTai = ''; }
+}
 
 /* Lúc Claude viết: tấm ảnh các cú máy Claude vừa dựng để soi, kèm số bản nháp. */
 const khoaXem = (v) => [v.id, v.bat_dau ?? 0, v.chuong?.nay ?? 0].join('|');

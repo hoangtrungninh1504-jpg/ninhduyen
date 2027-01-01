@@ -18,6 +18,7 @@ import { chacDan, chepTep, xoaDan } from './khong_dung.mjs';
 import { CHUONG, duongViec } from './ma_viec.mjs';
 import { PhimDai, chepChuong, docDy, khoaSua, maChuong, ngansangDai } from './phim_dai.mjs';
 import { cauGianDoan, docPhim } from './khoi_phuc.mjs';
+import { BanDau, coBanDau, donBanDau, tepBanDau } from './ban_dau.mjs';
 import { nhoVe } from './con_sot.mjs';
 import { giuThuc } from './giu_thuc.mjs';
 import { ghiViec } from './nhat_ky.mjs';
@@ -443,9 +444,29 @@ export class HangDoi {
 
   /** Viết rồi vẽ một cảnh: cả phim ngắn, hoặc một chương của phim dài (v.cha). */
   async lamMot(v, lan) {
-    if (!v.canh_xong) await this.vietCanh(v, lan, v.loi_canh?.cau); // lần trước nhờ sửa cảnh lỗi mà Claude không chạy được: vẫn phải nói lại lỗi
+    if (v.cha || v.canh_xong || !coBanDau(v)) return this.lamCanh(v, lan);
+    const bd = new BanDau(this, v, lan).bat();
+    try { return await this.lamCanh(v, lan, bd); } catch (e) {
+      await bd.bo(); const giu = lan.giu; if (lan.huy && !giu && !this.tatHan) { v.ban_dau = undefined; donBanDau(this, v); } if (this.tatHan || lan.huy && !giu || e.hetDia) throw e;
+      const kq = await bd.nhan(); if (!kq) throw e;
+      // Người dùng bấm Giữ bản này, hoặc Claude chỉnh hỏng: phim là bản đầu, nói rõ vì sao.
+      Object.assign(lan, { huy: false, t: null, giu: false }); Object.assign(v, { canh_xong: true, loi_canh: undefined, da_thay: undefined, ghi_chu: giu ? 'Đây là bản xem trước bạn đã chọn giữ, Claude chưa chỉnh thêm. Muốn đổi gì thì bấm Sửa phim.' : `Claude chưa chỉnh xong nên phim này là bản xem trước. Bấm Sửa phim để chỉnh tiếp. Lý do: ${e.message.slice(0, 300)}` });
+      this.ghiMau(v); this.dungPhimBanDau(v, kq); await this.veNeuCan(v, lan); await this.hauKy(v, lan); v.ban_dau = undefined; donBanDau(this, v);
+    }
+  }
+  /** Người dùng ưng bản đầu: dừng Claude (hay bản chỉnh đang vẽ) và lấy bản đó làm phim. */
+  giuBanDau(id) {
+    const v = this.lay(id), lan = this.dang?.v === v ? this.dang : null; if (!lan || lan.giu || !tepBanDau(this, v)) throw new SaiYeuCau('Bản xem trước không còn, phim đã sang bước khác.');
+    lan.giu = true; v.buoc = 'Đang giữ bản xem trước'; ngat(lan); return v;
+  }
+
+  async lamCanh(v, lan, bd) {
+    if (!v.canh_xong) {
+      await this.vietCanh(v, lan, v.loi_canh?.cau); // lần trước nhờ sửa cảnh lỗi mà Claude không chạy được: vẫn phải nói lại lỗi
+      const kq = await bd?.ket(); if (lan.huy || this.tatHan) throw new Error('Đã hủy'); if (kq && !(kq.them.am_quen && !v.da_hoi_am)) this.dungPhimBanDau(v, kq); // Claude không đổi gì thêm thì bản đầu chính là phim
+    }
     // Cảnh vừa sửa thì phải duyệt lại; bản xuất lại từ phim cũ không cần.
-    const lam = async () => { if (v.duyet && v.da_duyet !== this.dauVanTay(this.d(v.id, 'canh.py'))) { await this.bangPhanCanh(v, lan); return 'duyet'; } const san = await this.veNeuCan(v, lan); await (v.cha ? v.phim.xongChuong(v, lan, san === 'san') : this.hauKy(v, lan)); };
+    const lam = async () => { if (v.duyet && v.da_duyet !== this.dauVanTay(this.d(v.id, 'canh.py'))) { await this.bangPhanCanh(v, lan); return 'duyet'; } const san = await this.veNeuCan(v, lan); await (v.cha ? v.phim.xongChuong(v, lan, san === 'san') : this.hauKy(v, lan)); if (!v.cha) { v.ban_dau = undefined; donBanDau(this, v); } };
     try { return await lam(); } catch (e) {
       if (!e.taiCanh || v.ve_lai || lan.huy || this.tatHan) throw e;
       const canh = this.d(v.id, 'canh.py'), cu = e.thieuAm ? readFileSync(canh) : null, ghiChu = v.ghi_chu, daThay = v.da_thay;
@@ -457,6 +478,13 @@ export class HangDoi {
         return lam();
       }
     }
+  }
+
+  /** Phim của bản đầu đã nằm ở phim.mp4: ghi số đo như vừa vẽ xong để các bước sau không vẽ lại. */
+  dungPhimBanDau(v, { r, them, giay, giayKhung }) {
+    if (!r) return; for (const f of ['phim_sach.mp4', 'phim.srt']) rmSync(this.d(v.id, f), { force: true });
+    writeFileSync(this.d(v.id, 'phan_canh_tho.json'), JSON.stringify(them.phan_canh ?? { cu: [], loi: [] })); v.nhac_ve = r.baoCard || undefined; this.ghiAmDung(v, them.nhac_am, them.am_kho); const tong = Math.round(v.dai * FPS);
+    Object.assign(v, { may: 'NHANH', card: r.phanMem ? 'bộ xử lý' : r.mayVe, phan_mem: r.phanMem, giay_khung: giayKhung, giay_lam: giay, khung: tong, tong, do_ve: { ban_dau: true, ve_s: +r.giayVe.toFixed(1), ms_moi_khung: r.soDo.msMoiKhung, nap_ms: r.soDo.nap_ms, so_trinh_duyet: r.soDo.so_trinh_duyet, ma_hoa: r.maHoa, trinh_duyet: r.trinhDuyet }, ve_xong: this.dauVe(v) }); this.luu(v);
   }
 
   /** Các âm lấy từ kho thật sự có trong phim, và lời báo cho những âm đáng lẽ phải có. */
@@ -619,10 +647,13 @@ export class HangDoi {
   /** Số liệu thô từ bộ dựng hình -> phan_canh.json: câu nói bằng tệp giọng thì lấy chữ từ ô lời thoại. */
   ghiPhanCanh(v) {
     let x; try { x = JSON.parse(readFileSync(this.d(v.id, 'phan_canh_tho.json'), 'utf8')); } catch { return null; }
+    const r = this.doiPhanCanh(v, x); writeFileSync(this.d(v.id, 'phan_canh.json'), JSON.stringify(r)); if (r.cu.length) Object.assign(v, { co_cu: true, cu_luc: Date.now() }); return r;
+  }
+  doiPhanCanh(v, x) {
     const ten = (m) => { try { return m.split(' trên ').map((k) => tenCua(k, v)).join(' trên '); } catch { return m; } };
     const loi = (x.loi ?? []).map(({ tep, ...l }) => ({ ...l, ai: ten(l.ai), chu: l.chu ?? v.loi_thoai.find((t) => t.tep && t.tep === path.basename(String(tep)))?.loi ?? '' }));
     const cu = (x.cu ?? []).map((c) => ({ ...c, ai: c.ai.map(ten), ...(c.boi_canh ? { ten_noi: v.rieng?.[c.boi_canh]?.ten ?? BOI_CANH[c.boi_canh] } : {}), loi: loi.filter((l) => l.chu && l.tu < c.den - .05 && l.den > c.tu + .05 && (l.tu >= c.tu - .05 || c.tu === 0 || l.den - c.tu > .6)).map((l) => ({ ai: l.ai, chu: l.chu, noi: l.tu < c.tu - .05 })) }));
-    const r = { cu, loi, bia: x.bia }; writeFileSync(this.d(v.id, 'phan_canh.json'), JSON.stringify(r)); if (cu.length) Object.assign(v, { co_cu: true, cu_luc: Date.now() }); return r;
+    return { cu, loi, bia: x.bia };
   }
 
   /** Phim chứa mã này: chính nó, hoặc phim dài có chương đó. */

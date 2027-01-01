@@ -10,7 +10,9 @@ import { DU_AN, APP, coNhanh, pythonMoiTruong, envDung, timFfmpeg } from './moi_
 import { chuanBiCanh } from './canh_nhanh.mjs';
 import { coHinh } from './kho.mjs';
 import { duongViec } from './ma_viec.mjs';
+import { mauTrongCanh } from './mau_san.mjs';
 import { veNhanh } from './ve_nhanh.mjs';
+import { TEP_CANH, TEP_MA } from './ban_dau.mjs';
 
 const [viec, ...ts] = process.argv.slice(2), NHIEU = 6;
 const thoat = (s) => { console.error(s); process.exit(2); };
@@ -20,7 +22,7 @@ if (giay.some((g) => !/^\d+(\.\d+)?$/.test(g))) thoat('Giây xem thử phải l�
 if (giay.length > NHIEU) thoat(`Mỗi lần soi kỹ tối đa ${NHIEU} giây`);
 const cho = duongViec(viec), d = path.join(DU_AN, cho), canh = path.join(d, 'canh.py'), anhCa = path.join(d, 'xem_dai.png'), anhSoi = path.join(d, 'xem_thu.png');
 if (!existsSync(canh)) thoat(`Chưa có du_an/${cho}/canh.py`);
-const { dai, ti_le } = JSON.parse(readFileSync(path.join(d, 'viec.json'), 'utf8')), [rong, cao] = coHinh({ ti_le, chat_luong: 'nhap' }), doc = ti_le === 'doc';
+const { dai, ti_le, rieng } = JSON.parse(readFileSync(path.join(d, 'viec.json'), 'utf8')), [rong, cao] = coHinh({ ti_le, chat_luong: 'nhap' }), doc = ti_le === 'doc';
 if (giay.some((g) => +g > dai)) thoat(`LỖI: Giây xem thử phải từ 0 đến ${dai}`);
 const dau = path.join(d, TEP_XEM); writeFileSync(dau, String(process.pid)); process.on('exit', () => rmSync(dau, { force: true })); // để app không tính lúc này vào hạn của Claude
 let t = null; const dung = new AbortController();
@@ -47,12 +49,14 @@ function demLan() {
 }
 /** Ảnh xem_dai.png vừa đổi là của bản cảnh thứ mấy, để màn Đang vẽ ghi cho người dùng. */
 const ghiDai = () => { const f = path.join(d, '.xem_thu.lan'); try { writeFileSync(f, JSON.stringify({ ...JSON.parse(readFileSync(f, 'utf8')), dai: lan })); } catch { /* không đếm được cũng không sao */ } };
-const NHAC_LAN = 6;
+const NHAC_LAN = 6; let maCanh = '';
 const xong = (cau, c) => {
   for (const s of c?.gioThat ?? []) console.log(`GIỜ THẬT: ${s}`);
   for (const s of c?.nhac ?? []) console.log(`CẢNH BÁO: ${s}`);
   console.log(`${cau.join('\n')}\nDùng công cụ Read mở ảnh để kiểm tra.`);
   if (lan >= NHAC_LAN) console.log(`Đây là bản cảnh thứ ${lan} được dựng để xem, người dùng đang chờ. Chỉ sửa tiếp khi còn LỖI, CẢNH BÁO chữa được, hoặc chỗ người xem nhìn ra ngay là sai; gom hết vào một lần sửa. Không còn thì dừng ở đây và trả lời.`);
+  // Ảnh của Claude xong rồi mới báo cho app vẽ bản đầu, để Claude không phải chờ hai việc vẽ giành máy.
+  if (c) try { writeFileSync(path.join(d, TEP_MA), maCanh); writeFileSync(path.join(d, TEP_CANH), JSON.stringify({ canh: path.basename(c.thuMuc), luc: Date.now() })); } catch { /* không có bản đầu thì vẫn làm phim được */ }
   process.exit(0);
 };
 
@@ -86,12 +90,14 @@ const anhGiay = (c) => trongTam(async (tam) => {
 });
 
 await xepHang();
+// Công thức các mẫu cảnh dùng phải nằm sẵn cạnh cảnh, y như app sẽ ghi lúc vẽ phim: thiếu nó thì app coi là cảnh khác và dựng lại từ đầu.
+try { const mau = mauTrongCanh(readFileSync(canh, 'utf8')); if (Object.keys(mau).length) writeFileSync(path.join(d, 'tu_tao.json'), JSON.stringify({ ...mau, ...rieng })); } catch { /* app ghi lại lúc vẽ */ }
 const lan = demLan(); if (ca) rmSync(anhCa, { force: true }); if (giay.length) rmSync(anhSoi, { force: true });
 // Máy ít bộ nhớ: chờ xưởng hay phim khác dùng xong. Chờ quá mười phút thì làm luôn, kẻo lệnh của Claude hết hạn. Khóa tự thả khi tiến trình này thoát.
 await new Promise((r) => { KHOA.giu('dựng ảnh xem thử của phim đang viết', () => { r(); return new Promise(() => {}); }, { tinHieu: dung.signal, toiDa: 600000 }).catch(() => process.exit(1)); });
 if (coNhanh()) {
   try {
-    const c = await chuanBiCanh({ canh, dai, rong, cao, chayPy }), cau = [];
+    maCanh = readFileSync(canh, 'utf8'); const c = await chuanBiCanh({ canh, dai, rong, cao, chayPy }), cau = [];
     if (ca) cau.push(await anhDai(c)); if (giay.length) cau.push(await anhGiay(c));
     xong(cau, c);
   } catch (e) {
