@@ -7,11 +7,11 @@ import { canhThu } from '../tu_tao.mjs';
 import { veNhanh } from '../ve_nhanh.mjs';
 
 const [tam, phan = '1/1', ...ma] = process.argv.slice(2), [k, n] = phan.split('/').map(Number), PY = process.env.NTV_PYTHON || 'python3', APP = path.resolve(import.meta.dirname, '..');
-const ds = Object.entries(BANG_DV.loai).flatMap(([loai, l]) => l.mau_san.map((m) => ({ ma: m.ma, loai }))).filter((x, i) => (ma.length ? ma.includes(x.ma) : i % n === k - 1));
+const ds = Object.entries(BANG_DV.loai).flatMap(([loai, l]) => l.mau_san.map((m) => ({ ma: m.ma, loai, gia_tri: m.gia_tri }))).filter((x, i) => (ma.length ? ma.includes(x.ma) : i % n === k - 1));
 for (const x of ds) {
   const d = path.resolve(tam, x.ma), ra = path.join(APP, 'web/hinh', `nv-${x.ma}.webp`), t = Date.now(); mkdirSync(d, { recursive: true });
   try {
-    writeFileSync(path.join(d, 'canh.py'), canhThu({ nhom: 'nhan_vat', loai: x.loai }).replace('nv_xem000', x.ma));
+    writeFileSync(path.join(d, 'canh.py'), canhThu({ nhom: 'nhan_vat', loai: x.loai, gia_tri: x.gia_tri }).replace('nv_xem000', x.ma));
     execFileSync(PY, [path.join(APP, 'chay_canh.py'), 'nhanh', 'canh.py', '1280', '720', '2', path.join(d, 'ra')], { cwd: d, stdio: ['ignore', 'pipe', 'pipe'], maxBuffer: 1 << 26 });
     await veNhanh({ thuMucCanh: path.join(d, 'ra'), tepRa: path.join(d, 'anh.png'), rong: 1280, cao: 720, anhTai: Number(process.env.ANH_TAI) || 24, raTrong: path.join(d, 'trong.png') });
     execFileSync(PY, ['-c', "import sys;from PIL import Image;a=Image.open(sys.argv[1]).convert('RGBA');a=a.crop(a.getbbox());a.thumbnail((460,400),Image.LANCZOS);a.save(sys.argv[2],'WEBP',quality=86,method=6)", path.join(d, 'trong.png'), ra]);

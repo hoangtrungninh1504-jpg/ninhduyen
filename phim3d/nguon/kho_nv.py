@@ -68,7 +68,7 @@ def them(phim, ma, s, ngang, quay, co, ten):
 
 
 # ───────── bảng cho app: ô chọn, xưởng tạo nhân vật ─────────
-NGAN_APP = {'nguoi': 'Người', 'hai_chan': 'Thú đi hai chân', 'bon_chan': 'Thú bốn chân', 'bo_sat': 'Thú bốn chân', 'ech': 'Thú bốn chân', 'chim': 'Chim, cá, côn trùng', 'ca': 'Chim, cá, côn trùng', 'ran': 'Chim, cá, côn trùng', 'con_trung': 'Chim, cá, côn trùng', 'con_trung_bo': 'Chim, cá, côn trùng',
+NGAN_APP = {'nguoi': 'Người', 'hai_chan': 'Thú đi hai chân', 'bon_chan': 'Thú bốn chân', 'bo_sat': 'Thú bốn chân', 'ech': 'Thú bốn chân', 'chim': 'Chim, cá, côn trùng', 'ca': 'Chim, cá, côn trùng', 'ran': 'Chim, cá, côn trùng', 'con_trung': 'Chim, cá, côn trùng', 'con_trung_bo': 'Chim, cá, côn trùng', 'cua': 'Con vật biển', 'rua_bien': 'Con vật biển', 'sao_bien': 'Con vật biển',
             'robot': 'Robot, quái vật, khách vũ trụ', 'quai_vat': 'Robot, quái vật, khách vũ trụ', 'ngoai_hanh_tinh': 'Robot, quái vật, khách vũ trụ', 'do_vat': 'Đồ vật sống'}
 def bang():
     """Gộp ba bảng tùy chọn thành một: {'loai': {loại: {ten, ta, ngan, truong, mau_san: [{ma, ten, tinh, gia_tri}]}}}. Trường ảnh và loại ghép tự do không có ô chỉnh nên bỏ."""

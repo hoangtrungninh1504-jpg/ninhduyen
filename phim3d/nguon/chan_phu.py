@@ -1,0 +1,26 @@
+"""Chân phụ và tay giơ sẵn cho con vật nhiều chân (cua, ốc mượn hồn...). Con vật khai trong kq:
+
+    chan_phu = [(khớp gốc, khớp gối, điểm chân chạm đất, chi mẫu)]      bước theo chi mẫu ('chan_T'...), chân chạm đất không trượt
+    tay_nang = dict(goc=(thấp, ngang, cao), ngang=(ra ngoài, ra trước), co=.8)      tay ngắn không buông xuống được: đổi góc giơ tay từ -90..90 độ sang khoảng này"""
+import numpy as np
+from xuong import A, LEN, chuan, khung, nhan, quanh, hai_doan, T_
+
+
+def nang_tay(K, r):
+    """Đổi kênh tay cho con thân thấp: tay buông thành càng giơ trước ngực, vẫn vẫy, nhảy theo cùng động tác."""
+    k = r.get('tay_nang')
+    if not k: return
+    for t in 'TP':
+        v = np.array(K['tay_'+t], float); l = np.linalg.norm(v, axis=1); u = v/np.maximum(l, 1e-6)[:, None]; e = np.degrees(np.arcsin(np.clip(u[:, 2], -1, 1))); g = np.radians(np.interp(e, (-90, 0, 90), k['goc'])); h = u[:, :2]+A(k['ngang'])*(1-np.linalg.norm(u[:, :2], axis=1))[:, None]; h[:, 0] = np.maximum(h[:, 0], .12); h = chuan(h)
+        d = np.clip(l, .55, 1)*np.interp(e, (-90, 0, 90), (k.get('co', .8), .95, 1.)); K['tay_'+t] = np.c_[h*np.cos(g)[:, None], np.sin(g)]*d[:, None]; K['long_'+t] = np.tile(A(k.get('long', (1., 0, -.45)), float), (len(v), 1)); K['huong_'+t] = np.zeros((len(v), 3)); K['gap_'+t] = np.asarray(K['gap_'+t])*.5
+        K['khuyu_'+t] = np.asarray(K['khuyu_'+t])*.4
+
+
+def buoc_theo(X, R, r, dat):
+    """Đặt các chân phụ: cùng quãng dời với chân mẫu nên đứng yên khi chân mẫu đứng yên, kể cả lúc bò ngang và quay người."""
+    for a, b, p, mau in r.get('chan_phu') or ():
+        if mau not in dat or a not in X.ten: continue
+        c = X.chi[mau]; q, phi = dat[mau][0], dat[mau][1]; ia, ib = X.so(a), X.so(b); g = X.cha[ia]; G = R.G[:, g]; Z = quanh(LEN, np.asarray(phi, float)); san = A((X.D[c.ban][0], X.D[c.ban][1], 0.)); P0 = A(p, float); dich = q+nhan(Z, P0-san)
+        D0, D1 = X.D[ia], X.D[ib]; d1, d2 = np.linalg.norm(D1-D0), np.linalg.norm(P0-D1); tren = nhan(G, np.broadcast_to(LEN, (R.T, 3))); goc = R.diem(g, D0); B, C, _, be = hai_doan(goc, dich, d1, d2, tren); be0 = chuan(D1-D0-(P0-D0)*((D1-D0)@(P0-D0))/((P0-D0)@(P0-D0)))
+        if be0[2] < .2: be0 = A((0, 0, 1.))
+        R.dat(ia, khung(B-goc, be)@khung(D1-D0, be0).T); R.dat(ib, khung(C-B, be)@khung(P0-D1, be0).T); R.P[:, ib] = B

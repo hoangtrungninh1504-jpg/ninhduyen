@@ -48,13 +48,17 @@ export function docCongThuc(d, nen = {}) {
 }
 
 /** Cảnh nhỏ để chụp ảnh xem thử, đi qua đúng đường dựng phim nên ảnh giống hệt trong phim. */
+/** Chỗ đặt máy chụp ảnh giới thiệu diễn viên: thường là thẳng trước mặt; con nào nhìn nghiêng, nhìn từ trên mới ra dáng thì chụp chéo. */
+const CHUP_CHEO = { cua: [0.7, 3.3, 1.9], rua: [1.7, 2.9, 2.1], hai_cau: [1.5, 3, 1.3], tom: [2.3, 2.3, 1.2], ca_ngua: [2.5, 2.1, 1.05] };
+const gocChup = (ct) => { const g = CHUP_CHEO[ct.gia_tri?.than] ?? CHUP_CHEO[ct.loai]; return g ? `${g[0]}*c[1], -${g[1]}*c[1], ${g[2]}*c[0]` : '0, -c[1]*3.4, c[0]*1.05'; };
+
 export function canhThu(ct) {
   if (ct.nhom === 'boi_canh') {
     return ct.loai === 'pho'
       ? `from phim import Phim\n\ndef tao():\n    p = Phim('bc_xem000', giay=2)\n    p.them('dom_dom', s=52, lan=-1.7, toc_do=0)\n    p.may_dung(p.ven_duong(28, 1.6, 3.2), p.ven_duong(70, 0, 3.4), 24)\n    return p\n`
       : `from phim import Phim\n\ndef tao():\n    p = Phim('bc_xem000', giay=2)\n    p.them('dom_dom', s=88, lan=-1.7, toc_do=0)\n    p.may_dung(p.ven_duong(62, 1.6, 3), p.ven_duong(100, 0, 3), 24)\n    return p\n`;
   }
-  if (laLoaiDV(ct.loai)) return `from phim import Phim\n\ndef tao():\n    p = Phim('phong', giay=2)\n    n = p.dien_vien('nv_xem000', s=100, quay=${ct.loai === 'ca' ? 30 : 16})\n    n.cam_xuc(0, 'cuoi', trong=.05)\n    c = n.khung_anh()\n    p.may_theo(n, lech=(0, -c[1]*3.4, c[0]*1.05), nhin=(0, 0, c[0]*.5), tieu_cu=42, rung=0)\n    return p\n`;
+  if (laLoaiDV(ct.loai)) return `from phim import Phim\n\ndef tao():\n    p = Phim('phong', giay=2)\n    n = p.dien_vien('nv_xem000', s=100, quay=${ct.loai === 'ca' ? 30 : 16})\n    n.cam_xuc(0, 'cuoi', trong=.05)\n    c = n.khung_anh()\n    p.may_theo(n, lech=(${gocChup(ct)}), nhin=(0, 0, c[0]*.5), tieu_cu=42, rung=0)\n    return p\n`;
   const may = ct.loai === 'thu' ? 'lech=(4.4, -8.6, 2.5), nhin=(0, -.4, 2), tieu_cu=34' : "lech=(3.4, -8.4, 2.2), nhin=(0, -.4, 1.1), tieu_cu=38";
   return `from phim import Phim\n\ndef tao():\n    p = Phim('phong', giay=2)\n    n = p.them('nv_xem000', s=100, toc_do=0)\n    n.cam_xuc(0, 'cuoi')\n    n.dat(0, nhin_x=.35)\n    n.dat(0, ham=.18)\n    p.may_theo(n, ${may}, rung=0)\n    return p\n`;
 }

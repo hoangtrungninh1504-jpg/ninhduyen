@@ -701,9 +701,10 @@ def dung(ct, col, mat_do=1.):
         if k_ == 'ham': lai_theo(b, 'value', None, 'a', root, a='ham')
         else: lai_theo(b, 'value', None, T_.NET_MIENG[k_][0], root, **T_.NET_MIENG[k_][1])
     if g.get('long', 0) or d.kc in ('ho', 'soi'): _ghi_long(me, v, t, g, B, d, S, M, d_than0)
-    kq = dict(ma=ma, ten=ten, loai=khung[1], goc_loai=loai, khop=B.khop, cha=B.cha, da=[(da, {n_: w[:, i] for i, n_ in enumerate(J) if w[:, i].max() > 1e-4})], cung=[(root, 'dau')], mat=root, cot=c, vay=B.vay is not None)
+    kq = dict(ma=ma, ten=ten, loai=khung[1], goc_loai=loai, khop=B.khop, cha=B.cha, da=[(da, {n_: w[:, i] for i, n_ in enumerate(J) if w[:, i].max() > 1e-4})], cung=[(root, 'dau')], mat=root, cot=c, vay=B.vay is not None, **getattr(B, 'them_kq', {}))
     phu_kien(B, g, c, T, V, lambda p: np.minimum(d_than(p), 9)); _phu_than(B, g, c, T, V, S, d_than, d)
     if g.get('canh', 'khong') != 'khong': them_canh(B, g, c, T, V, S)
+    con_bien.phu(B, g, c, T, V, d)
     kq['da'] += B.da_them; kq['cung'] += B.gan; z = B.khop; kq['do'] = dict(cao=float(v[:, 2].max()), chan=float(z['hang_T'][2]) if 'hang_T' in z else float(z['hong'][2]), tay=float(z['co_tay_T'][0]-z['vai_T'][0]) if 'co_tay_T' in z else 0., vai=float(z['vai_T'][0]) if 'vai_T' in z else 0., dau=float(S.so_r[0]*d.k), duoi='duoi_1' in z)
     s_ = getattr(B, 'S', 1.)
     if abs(s_-1) > 1e-6: _co(kq, s_)
@@ -873,6 +874,7 @@ def vay_det(goc, u, n, L, r0, r1, day):
 def ca(B, g, D):
     """Bơi lơ lửng, đầu về -Y. Thân sau quẫy bằng duoi_1..4."""
     if g['than'] == 'bach_tuoc': return bach_tuoc(B, g, D)
+    if g['than'] in con_bien.THAN_CA: return con_bien.THAN_CA[g['than']](B, g, D)
     bo, dai = g['than_beo'], g['than_dai']; k = .225*g['dau_to']; S = g['dai']/1.15; B.S = S; z = .36+.05*bo; F = {}; day = g['vay_to']; r = .190*bo; Y = A((-.04, .14, .30, .46, .60))*dai; R = A((1.02, 1.0, .72, .42, .24))*r; ep = .80 if g['duoi_ca'] == 'dung' else 1.
     B.noi('hong', None, (0, .06*dai, z)); B.noi('lung', 'hong', (0, -.01, z)); B.noi('nguc', 'lung', (0, -.08, z)); B.noi('co', 'nguc', (0, -.13, z)); B.noi('dau', 'co', (0, -.17, z+.005)); M = A((1/ep, 1, 1))
     yq = np.linspace(Y[0], Y[-1], 15); rq = np.interp(yq, Y, R)
@@ -945,6 +947,8 @@ def _sau_chan(B, g, D): g.update(chan_to=min(g['chan_to'], 1.35)); return bon_ch
 def _chim(B, g, D): g.update(ban_tay='canh', ban_chan='chim'); return hai_chan(B, g, D, chim=True)
 KHUNG = {'hai_chan': (hai_chan, 'hai_chan'), 'bon_chan': (bon_chan, 'bon_chan'), 'chim': (_chim, 'hai_chan'), 'ca': (ca, 'ca'), 'bo_sat': (_bo_sat, 'bon_chan'), 'ech': (_ech, 'bon_chan'), 'ran': (ran, 'ran'), 'con_trung': (hai_chan, 'hai_chan'), 'con_trung_bo': (_sau_chan, 'bon_chan')}
 
+import con_bien      # cua, rùa biển, hải cẩu, sao biển và các thân 'tom', 'muc', 'sua', 'ca_ngua' của loại ca
+CHUNG = {**con_bien.CHUNG, **CHUNG}; KHUNG.update(con_bien.KHUNG)
 
 def __getattr__(ten):
     if ten == 'MAU': return mau_san()

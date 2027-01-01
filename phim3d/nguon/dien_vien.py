@@ -12,7 +12,7 @@ from phim import NhanVat, KHUNG_GIAY, _so, _moc, canh_bao, muot01, _tim_tep
 from xuong import *
 from dong_tac_chay import *
 from dong_tac_chay import _loi
-import net_mat, tao_hinh, thu_vien_dt, nv_ghep
+import net_mat, tao_hinh, thu_vien_dt, nv_ghep, chan_phu
 F_ = KHUNG_GIAY
 
 
@@ -35,6 +35,7 @@ class DienVien(NhanVat):
         dt = None
         if kieu == 'di' and self.ghep and self.t.r.get('goc_loai') == 'con_trung' and 'canh_T_2' in self.t.r['khop']: kieu = 'côn trùng bay'      # ong, bướm thì bay
         if kieu == 'di' and self.ghep and self.t.r.get('goc_loai') == 'ech': kieu = '4 nhảy cóc'      # ếch, cóc nhảy chứ không bước
+        if kieu == 'di' and self.ghep and self.t.r.get('kieu_di'): kieu = self.t.r['kieu_di']      # cua bò ngang, rùa biển trườn
         if kieu not in DANG_DI:
             dt = self.tim_dt(kieu)
             if not (getattr(dt, 'lap', False) and math.hypot(*getattr(dt, 'di', (0, 0))[:2]) > .05): raise ValueError(f"'{kieu}' không phải kiểu đi. Có sẵn: {', '.join(DANG_DI)}, và các kiểu đi, chạy trong thư viện động tác như 'đi vui', 'đi buồn', 'chạy trốn'")
@@ -128,7 +129,10 @@ class DienVien(NhanVat):
         ds = s._xep_di(); n = len(T); SN = np.tile(A((s.s0, s.lan), float), (n, 1)); kieu = np.full(n, 'di', object); hd = np.full(n, np.nan)
         for d in ds:
             a, b = A(d['a'], float), A(d['b'], float); D = d['den']-d['t']; e = min(.28, D*.3); x = np.clip(T-d['t'], 0, D); v = 1/(D-e); u = np.where(x < e, v*x*x/(2*e), np.where(x > D-e, 1-v*(D-x)**2/(2*e), v*(x-e/2))); g = T >= d['t']; SN[g] = a+(b-a)*u[g][:, None]; g2 = (T >= d['t']-.15) & (T <= d['den']+.2); kieu[T >= d['t']-.3] = 'di' if d['dt'] else d['kieu']
-            if d['quay'] and np.linalg.norm(b-a) > .05: hd[(T >= d['t']-.30) & (T < d['den'])] = math.atan2((b-a)[1], (b-a)[0])
+            if d['quay'] and np.linalg.norm(b-a) > .05:
+                g = math.atan2((b-a)[1], (b-a)[0])
+                if d['kieu'] == 'bo_ngang': co = hd[~np.isnan(hd)]; cu_ = max([(q[0], q[1]) for q in s.quay_ if q[0] <= d['t'] and q[1] is not None], default=(0, s.huong0))[1] if not len(co) else co[-1]; g += math.copysign(math.pi/2, math.sin(cu_-g) or 1)      # cua đi ngang: giữ mặt gần hướng đang nhìn
+                hd[(T >= d['t']-.30) & (T < d['den'])] = g
         pos, hr = np.empty((n, 3)), np.empty(n); nho = {}
         for i, (q, g) in enumerate(SN):
             k = (round(q, 4), round(g, 4))
@@ -220,6 +224,7 @@ class DienVien(NhanVat):
             for j, i in enumerate(ds): k_ = '@'+X.ten[i]; K[k_] = K.get(k_, np.zeros((n, 3)))+np.stack([0*f, 0*f, bi*np.sin(f-.85*(j+1))*w_], 1)
         he = float(((s.t.r.get('he_so') or {}) if s.ghep else {}).get('dau', 1)); K['dau'] = K['dau']*he; K['giu_dau'] = K['giu_dau']*he      # mặt nằm trên thân (ly, sách...) thì đầu chỉ quay một phần
         for _, t, _ in s.cam_do: K['ngon_'+t] = K['ngon_'+t]*(1-s._co_do(T)[:, None])+A((.8, 1., 1., 1., 1., 0.))*s._co_do(T)[:, None]      # nắm lấy đồ đang cầm
+        if s.ghep: chan_phu.nang_tay(K, s.t.r)
         # bàn chân: bước đi và động tác cùng nằm trong một hệ, rồi giữ yên chỗ chạm đất
         buoc_ = {k: tuple(x[dm:] for x in v) for k, v in dd.giai().items()}; dat = {}; s.kiem = bao = {}; bay = K['bay'][:, 0]*L
         for c in X.chi.values():
@@ -253,6 +258,7 @@ class DienVien(NhanVat):
             if sau < .006 or lan == 3: break
             for k, v in d.items():
                 if abs(v).max() > .003: day[k] = day.get(k, 0)+em(v*1.15, 2)
+        if s.ghep: chan_phu.buoc_theo(X, R, s.t.r, dat)
         for ten in X.chuoi:
             if ten.startswith(('toc', 'phu')) and not any('@'+X.ten[i] in K for i in X.chuoi[ten]): lo_xo_chuoi(X, R, ten, pos, h, F_, 55, 7.5, 1.0)
             elif ten.startswith('tai'): lo_xo_chuoi(X, R, ten, pos, h, F_, 140, 13, 0., s._dang_tai(ten, K, T))
