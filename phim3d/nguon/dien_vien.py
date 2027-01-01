@@ -41,10 +41,10 @@ class DienVien(NhanVat):
         if kieu not in DANG_DI:
             dt = self.tim_dt(kieu)
             if not (getattr(dt, 'lap', False) and math.hypot(*getattr(dt, 'di', (0, 0))[:2]) > .05): raise ValueError(f"'{kieu}' không phải kiểu đi. Có sẵn: {', '.join(DANG_DI)}, và các kiểu đi, chạy trong thư viện động tác như 'đi vui', 'đi buồn', 'chạy trốn'")
-        cat_o = dt is not None and any(l == 'o' for _, _, l in self.cam_do) and __import__('dong_tac').chuan(kieu) in ('lan', 'bo', 'boi')
+        cat_o = dt is not None and any(l != 'mic' for _, _, l in self.cam_do) and __import__('dong_tac').chuan(kieu) in ('lan', 'bo', 'boi')
         d = dict(dt=dt, t=_so(t, 'thời điểm'), s=None if s is None else _so(s, 's'), ngang=None if ngang is None else _so(ngang, 'ngang'), kieu=kieu, toc=toc and _so(toc, 'toc'), den=den and _so(den, 'den'), quay=quay_mat)
         self.di_.append(d); self._kq = None; het = next(q['den'] for q in self._xep_di() if q['ma'] == id(d))
-        if cat_o: self.cat.append((d['t'], het))      # lăn, bò, bơi thì cất ô
+        if cat_o: self.cat.append((d['t'], het))      # lăn, bò, bơi thì cất đồ
         return het
 
     def quay(s, t, goc=None, nhin=None, trong=.6):
@@ -53,12 +53,13 @@ class DienVien(NhanVat):
         s.quay_.append((_so(t, 'thời điểm'), None if goc is None else math.radians(_so(goc, 'goc')), nhin, _so(trong, 'trong'))); s._kq = None
 
     def _cam_o(s, dt, goi=None):
-        """Động tác không cần tới tay cầm ô thì cứ cầm ô mà làm: tay kia vẫy, chỉ thay; nhảy lên, ngồi, cúi thì tay cầm ô đứng yên. Trả về (động tác, có giữ được ô không)."""
-        o = [b for _, b, l in s.cam_do if l == 'o']
+        """Động tác không cần tới tay cầm đồ thì cứ cầm đồ mà làm: tay kia vẫy, chỉ thay; nhảy lên, ngồi, cúi thì tay cầm đứng yên. Gậy chống thì lúc nào cũng cầm. Trả về (động tác, có giữ được đồ không)."""
+        o = [(b, l) for _, b, l in s.cam_do if l != 'mic']
         if len(o) != 1 or s.X.kieu != 'hai_chan': return dt, False
-        b = o[0]; kia = 'P' if b == 'T' else 'T'; from dong_tac import chuan as bo_dau; ten = bo_dau(goi) if isinstance(goi, str) else ''
+        b, loai = o[0]; kia = 'P' if b == 'T' else 'T'; from dong_tac import chuan as bo_dau; ten = bo_dau(goi) if isinstance(goi, str) else ''
+        if ten in TAY_CHONG: return dt, False
         if _tay_ban(dt, b) and (not _tay_ban(dt, kia) or b == 'P' and ten in TAY_PHAI): dt = _guong_dt(dt, s.X)
-        if _tay_ban(dt, b) and ten not in TAY_PHU and ten not in TAY_PHAI and goi != 'dien': return dt, False
+        if loai != 'gay' and _tay_ban(dt, b) and ten not in TAY_PHU and ten not in TAY_PHAI and goi != 'dien': return dt, False
         return _bo_tay(dt, b), True
     def lam(s, t, dt, den=None, bpm=None, lan=None, nhip=None, to=1., vao=.35, ra=.4, guong=False, nhip_dau=0., chi=None, **bo):
         """Diễn động tác từ giây t. dt: tên trong thư viện, hoặc {nhịp: tư thế} kèm nhip. den: giây hết; lan: số lần lặp; bpm: nhịp nhạc. Trả về giây xong."""
@@ -590,8 +591,9 @@ class DienVien(NhanVat):
     def _co_do(s, T, loai=None):
         """1 khi đồ cầm sẵn đang ở trong tay, 0 khi đã cất. Micro thì nhảy, diễn vẫn cầm, chỉ cất khi bắt tay, ôm (mục có thêm True)."""
         if loai == 'o': return s._ga_o(T)[1]
-        w = np.ones(len(T))
-        for a, b, *chung in s.cat:
+        w = np.ones(len(T)); can = [tuple(c) for c in s.cat]; can = [c for c in can if c not in s.giu_o]
+        if can and (loai != 'mic' or not s.hat_ and any(len(c) > 2 for c in can)): return 0*w      # có lúc cần cả hai tay thì cất đồ từ đầu cảnh tới cuối cảnh, không để nó hiện rồi mất trước mắt người xem
+        for a, b, *chung in can:
             if loai == 'mic' and not chung: continue
             w = np.minimum(w, 1-muot((T-a+.3)/.25)*(1-muot((T-b)/.25)))
         return w
@@ -797,6 +799,7 @@ def _loi_vong(p, q, tam=None, r=0., goc=None):
             V = min(ds, key=lambda x: x[0])[1]; c = np.r_[0, np.cumsum(np.linalg.norm(np.diff(V, axis=0), axis=1))]; m = max(8, int(c[-1]/.03)); k = np.linspace(0, c[-1], m); D = np.stack([np.interp(k, c, V[:, j]) for j in (0, 1)], 1); D = em(D, min(5, m//6)); D[0], D[-1] = p, q
     c = np.r_[0, np.cumsum(np.linalg.norm(np.diff(D, axis=0), axis=1))]; return D, float(c[-1]), c
 TAY_PHU = {'nhay len', 'nhay', 'nhay xa', 'ngoi', 'ngoi xuong', 'dung day', 'cui', 'cui chao', 'nhun vai', 'reo mung', 'an mung', 'da bong', 'da banh', 'nhay chan sao'}      # tay chỉ phụ theo: một tay cầm ô vẫn làm được
+TAY_CHONG = {'lan', 'bo', 'boi', 'nga', 'te', 'nhao lon', 'lon tren khong', 'trong chuoi', 'leo'}      # hai tay phải chống, bám
 TAY_PHAI = {'nem', 'suy nghi', 'chao khan gia'}      # tay phải làm chính
 def _tay_ban(dt, b):
     """Động tác có đưa tay b đi đâu không, hay chỉ buông yên bên hông."""
@@ -921,9 +924,10 @@ def nhay(phim, dieu, ds, t=0., den=None, nhac=None, lech=0., cach=None):
     ds = list(ds) if isinstance(ds, (list, tuple)) else [ds]; t = _so(t, 'thời điểm'); den = phim.giay+.5 if den is None else _so(den, 'den'); nh = nhac if isinstance(nhac, dict) else _nhac_cua(phim, nhac) if nhac else None
     if nh is not None and nh.get('tin', 1) < .25: phim._nhac_loi(f"không nghe rõ nhịp của '{nhac}' nên nhảy theo nhịp gần đúng")
     for i, x in enumerate(ds):
-        x.cat.append((t, den))
+        x.cat.append((t, den)); gay = [b for _, b, l in x.cam_do if l == 'gay']
+        if gay: x.giu_o.append((t, den))      # chống gậy thì nhảy bằng tay kia
         if not x.ghep: x.lam(t, N.kenh(N.nhay(dieu, N.so_do_xuong(x.X))), den=den); continue
-        sd = N.so_do_tu(x.t.r['khop'], vay=x.t.r.get('vay')); dt = N.nhay_theo_nhac(dieu, nh, so_do=sd) if nh and nh.get('bpm') else N.nhay(dieu, sd); kc = nv_ghep.kenh_tu_dt(x.X, dt); le = _so(lech, 'lech')*i
+        sd = N.so_do_tu(x.t.r['khop'], vay=x.t.r.get('vay')); dt = N.nhay_theo_nhac(dieu, nh, so_do=sd) if nh and nh.get('bpm') else N.nhay(dieu, sd); kc = nv_ghep.kenh_tu_dt(x.X, dt); kc = _bo_tay(kc, gay[0]) if gay else kc; le = _so(lech, 'lech')*i
         pha = (lambda T, dt=dt, le=le: np.maximum(N.nhip_tai(dt, np.asarray(T)-t)-le, 0)) if nh and nh.get('bpm') else None; x.lenh.append(Lop(kc, t, den, dt['bpm'], .4, .5, nhip0=-le, pha=pha)); x._kq = None
         for nut, m in (dt.get('nut') or {}).items():
             if nut not in ('ham', 'tron') and len(m) > 1: g = N.nhip_tai(dt, np.arange(0, den-t, .1)) if pha else np.arange(0, den-t, .1)*dt['bpm']/60; v = np.interp(np.mod(np.maximum(g-le, 0), dt['dai']), [q[0] for q in m], [q[1] for q in m]); x._them_nut(nut, [(t+.1*j, .6*float(u)) for j, u in enumerate(v)])
@@ -985,7 +989,7 @@ def tuong_tac(phim, ten, t, a, b=None, **ts):
         kc = nv_ghep.kenh_tu_dt(x.X, dt); nv_ghep.them_dich(x.X, dt, kc); C = A(dt['cho']); W = goc+(C[:, 1:3]@Z[:2, :2].T @ np.eye(2, 3)); 
         ban = max([0., *(d['den'] for d in x._xep_di() if d['t'] < t), *(v[1] for v in x.ke if v[0] < t)]); tranh = (cho_[0], sum(be), f+math.radians(dts[0]['cho'][0][3])+math.pi/2 if np.linalg.norm(W[0, :2]-cho_[0]) < .5*sum(be) else None) if i else (None, 0.); lau = x._giay_toi(_loi_vong(cho_[i], W[0, :2], *tranh)[1])
         if ban and t-ban < .45*lau: canh_bao(f"{x.ten} không kịp đi tới chỗ {ds[0].ten if i else 'mình'} để {TT.TUONG_TAC[ten][0].lower()} ở giây {t:g} vì tới giây {ban:g} mới rảnh, sẽ thấy lướt đi; đặt tương tác từ giây {ban+lau:.1f} trở đi, hoặc cho hai người đứng gần nhau hơn")
-        x.ke.append((t, t+giay, W[:, :2], np.radians(C[:, 3])+f, t+C[:, 0]*60/k.bpm, dict(tranh=tranh, ban=bool(ban), voi=ds[0] if i else None, hai=len(ds) == 2, ten=ten, lau=lau))); x.cat.append((t, t+giay, True)); x.lenh.append(Lop(kc, t-.18, t+giay+.12, k.bpm, .75, .7, pha=lambda q: (q-t)*k.bpm/60)); x._kq = None      # rời việc đang làm (múa, cầm micro) sớm và thong thả, xong trước lúc chạm như cũ; hết thì cũng về từ từ
+        x.ke.append((t, t+giay, W[:, :2], np.radians(C[:, 3])+f, t+C[:, 0]*60/k.bpm, dict(tranh=tranh, ban=bool(ban), voi=ds[0] if i else None, hai=len(ds) == 2, ten=ten, lau=lau))); x.cat.append((t, t+giay, True)); x.giu_o += [(t, t+giay, True)]*(ten in ('om', 'khoac_vai') and any(l == 'gay' for _, _, l in x.cam_do)); x.lenh.append(Lop(kc, t-.18, t+giay+.12, k.bpm, .75, .7, pha=lambda q: (q-t)*k.bpm/60)); x._kq = None      # rời việc đang làm (múa, cầm micro) sớm và thong thả, xong trước lúc chạm như cũ; hết thì cũng về từ từ
         for nut, m in (dt.get('nut') or {}).items(): x._them_nut(nut, [(t+q[0]*60/k.bpm, q[1]) for q in m])
     if len(ds) == 2 and ten in ('khieu_vu', 'om', 'dap_tay', 'cong', 'dau_vo'):      # xong thì mỗi người lùi nửa bước, không đứng dính nhau
         D = ds[1].ke[-1][2][-1]-ds[0].ke[-1][2][-1]; l = float(np.linalg.norm(D)); can_l = .55*(ds[0].X.do['vai_x']+ds[1].X.do['vai_x'])*2+.35
