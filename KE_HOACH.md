@@ -151,3 +151,10 @@ Bản kế chỉ lấy việc đạt và được người khác soi; việc ch�
 | Nhân vật cầm, ném, đá đồ vật (bóng, hoa, quà, bóng bay) | Con vật, hỏi Cảm xúc trước khi đụng dien_vien.py | claude/ntv-con-vat | Xem phim chạy, người khác soi đạt |
 | Cửa xe mở, đóng khi người lên xuống; mí mắt xe loang đen lúc chớp | Thêm xe | claude/ntv-them-xe | Ảnh trước, sau; người khác soi đạt |
 | Chép, xóa trong kho tài nguyên, hủy và duyệt phim dài không làm đứng trang; việc Cover xếp hàng chung trên máy ít RAM | Giao diện, phần cover.mjs hỏi Cover | claude/ntv-cover-giao-dien | Đo trang vẫn bấm được lúc chép 2 GB |
+
+### Việc 1, đóng gói bản kế (phiên mới, làm một mình)
+| Việc | Nhánh | Thế nào là xong |
+|---|---|---|
+| Giọng nói con vật đúng loài, kể cả mẫu có sẵn và mẫu đổi tên | claude/ntv-ghep | kiem_giong_con_vat.py đạt, đo cả trên tiếng thật |
+| Gộp 7b5d420 (pháo hoa, trang Làm phim, Kho, Cover cho máy yếu, giữ ô) và chạy nốt bài thiếu | claude/ntv-ghep | Mọi bài đạt trên Linux, rồi lượt ntv-windows.yml đạt |
+| Gửi đủ ba gói, cập nhật BAN_GIAO.md rồi dừng hỏi | claude/ntv-ghep | Người dùng nhận ba gói |
