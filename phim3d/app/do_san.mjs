@@ -13,7 +13,7 @@ export const tepDoSan = (ma, duoi) => { const f = DO_SAN.has(ma) ? path.join(THU
 /** Thẻ để chép vào phim khi người dùng tự tay chọn, cùng dạng với đồ vật người dùng nhập. */
 export const theDoSan = () => [...DO_SAN.values()].map((x) => ({ ma: x.ma, nhom: 'do_vat', san: true, ten: x.ten, goc: x.kich, chinh: { co: 1, xoay: 0, lat: [0, 0], mau: null }, duong: path.join(THU_MUC_SAN, `${x.ma}.npz`) }));
 /** Món cho trang web. */
-export const dsDoSan = (an) => [...DO_SAN.values()].map((x) => ({ ma: x.ma, muc: 'do_vat', loai: x.ngan, ngan: x.ngan, ten: x.ten, tinh: x.tinh, kich: x.kich, nguon: 'san', an: an.has(x.ma), anh: `/do-san/${x.ma}.webp`, luc: 0 }));
+export const dsDoSan = (an) => [...DO_SAN.values()].map((x) => ({ ma: x.ma, muc: 'do_vat', loai: x.ngan, ngan: x.ngan, ten: x.ten, tinh: x.tinh, goi: x.goi ?? [], kich: x.kich, nguon: 'san', an: an.has(x.ma), anh: `/do-san/${x.ma}.webp`, luc: 0 }));
 
 const nhom = (an) => { const ra = new Map(); for (const x of DO_SAN.values()) if (!an.has(x.ma)) ra.set(x.ngan, [...(ra.get(x.ngan) ?? []), x]); return [...ra]; };
 const boDau = (s) => s.normalize('NFD').replace(/\p{M}/gu, '').replace(/đ/g, 'd');
