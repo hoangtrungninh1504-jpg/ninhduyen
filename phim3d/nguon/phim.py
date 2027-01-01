@@ -41,6 +41,20 @@ def canh_bao(loi): print('CẢNH BÁO:', loi, file=sys.stderr, flush=True)
 def muot01(k): k = min(1., max(0., k)); return k*k*(3-2*k)
 
 
+_DAU = ',.!?…:;、。！？'
+def _tieng_cua(loi):
+    """Lời -> từng tiếng để khớp miệng. Chữ Latinh thì mỗi từ một tiếng như cũ. Nhật, Trung, Hàn mỗi chữ một tiếng; Thái, Lào, Khmer, Nga, Ả Rập, Hindi... chừng ba chữ cái một tiếng, vì nhiều thứ viết liền không dấu cách. Sửa thì sửa cả giayNoi trong app/kho.mjs."""
+    la = lambda c: unicodedata.category(c)[0] == 'L' and ord(c) >= 0x370 and not 0x1E00 <= ord(c) < 0x1F00; ra = []
+    for tu in loi.split():
+        if not any(map(la, tu)): ra.append(tu); continue
+        for m in re.findall(f'[^{_DAU}]+[{_DAU}]*|[{_DAU}]+', tu):
+            chu = [c for c in m if la(c)]
+            if not chu: ra.append(m); continue
+            ra += [('ma', 'mo', 'me')[i % 3] for i in range(len(chu) if 0x3040 <= ord(chu[0]) < 0xE000 else -(-len(chu)//3))]
+            if m[-1] in _DAU: ra[-1] += '.'
+    return ra
+
+
 def _so(x, ten):
     if isinstance(x, bool) or not isinstance(x, (int, float, np.number)) or not math.isfinite(x): raise ValueError(f'{ten} phải là một số, đang là {x!r}')
     return float(x)
@@ -206,7 +220,7 @@ class NhanVat(hieu_ung.CuaNhanVat, lai_xe.CuaXe):
     def noi(s, t, loi, toc=4.6, luc=1., _xe=False):
         """Khớp miệng theo từng tiếng của lời thoại tiếng Việt; giọng đọc bật thì nói ra tiếng. Trả về thời điểm nói xong."""
         o = s._mat(_xe); t = t0 = _so(t, 'thời điểm'); H, T = [(t, 0.)], [(t, 0.)]
-        for tu in str(loi).split():
+        for tu in _tieng_cua(str(loi)):
             goc = ''.join(c for c in unicodedata.normalize('NFD', tu.lower()) if not unicodedata.combining(c))
             if any(c.isalnum() for c in goc):
                 na = [c for c in goc if c in NGUYEN_AM] or ['i']; d = 1/toc
