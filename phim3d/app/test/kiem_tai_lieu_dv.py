@@ -20,7 +20,7 @@ thu('nhân vật tên', ten, kho_nv.tim)
 _k = {dong_tac.chuan(x) for v in dong_tac.TEN.values() for x in v} | set(dong_tac._KHAC); co = lambda x: dong_tac.chuan(x) in _k or any(dong_tac.chuan(x) in v for v in dong_tac._TT.values())
 thu('dáng đi', [x.strip("'") for x in ma(re.search(r'- `kieu`: (.*)', muc['2'])[1])], lambda x: x in dong_tac_chay.DANG_DI or co(x))
 c = re.search(r'- Có sẵn: (.*)', muc['3'])[1]; thu('động tác', [x.strip() for x in re.split(r'[,.]', re.sub(r'`[^`]+`|Bốn chân:|Chim:', ' ', c)) if x.strip()]+ma(c), co)
-v = muc['3'].split('**Việc đời thường')[1].split('- **Động tác bất kỳ')[0]; thu('việc đời thường', [x for x in ma(v) if '(' not in x and '=' not in x and '.' not in x], lambda x: doi_thuong.tim(x))
+v = muc['3'].split('**Việc đời thường')[1].split('\n- **')[0]; cc = muc['3'].split('**Cử chỉ bàn tay**')[1].split('Ví dụ')[0]; thu('cử chỉ', ma(cc), co); thu('việc đời thường', [x for x in ma(v) if '(' not in x and '=' not in x and '.' not in x], lambda x: doi_thuong.tim(x))
 loi += [f'DIEN_VIEN.md thiếu việc: {x}' for x in doi_thuong.TEN if f'`{x}`' not in v]
 m4 = muc['4'].split('\n'); thu('cảm xúc', re.search(r': `([a-z_ ]+)`', m4[0])[1].split(), lambda x: net_mat.mat_cua(x) is not None)
 thu('diễn', re.search(r': `([a-z_ ]+)`', m4[1])[1].split(), lambda x: x in cam_xuc_than.CAM_XUC)
