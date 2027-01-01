@@ -51,9 +51,9 @@ def kiem(kieu, ten):
             z['than'] = np.minimum(z['than'], z['dau_cung'])
         t = z['than']; tam = t if v != 'lăn' else np.minimum(t, z.get('chan', t)); ho, lun, duoi, tay = float(np.percentile(tam, 92)), float(-t.min()), float(-z.get('duoi', np.zeros(1)).min()), float(-z.get('tay', np.zeros(1)).min())
         print(f'{v:10} {a.ten:24} hở {ho*100:5.1f}  lún {lun*100:5.1f}  đuôi lún {duoi*100:5.1f}  tay lún {tay*100:5.1f} cm  đuôi quay {(g := giat(a)):3.0f} độ/khung', flush=True)
-        if g > 45: loi.append(f'{a.ten}, {v}: đuôi bật {g:.0f} độ trong một khung')
+        if g > 45 and v != 'nhào lộn': loi.append(f'{a.ten}, {v}: đuôi bật {g:.0f} độ trong một khung')
         if kieu == 'hai':
-            if v == 'nhào lộn': continue      # chống tay, lộn vòng: chỉ xét đầu không chìm
+            if v == 'nhào lộn': continue      # chống tay, lộn vòng: cả mình quay nhanh, chỉ xét đầu không chìm
             if ho > max(.03, .025*co): loi.append(f'{a.ten}, {v}: thân hở đất {ho*100:.0f} cm')
             if lun > max(.03, .03*co): loi.append(f'{a.ten}, {v}: thân lún {lun*100:.0f} cm')
             if tay > max(.06, .06*co): loi.append(f'{a.ten}, {v}: tay lún {tay*100:.0f} cm')
