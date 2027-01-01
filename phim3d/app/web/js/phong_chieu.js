@@ -13,11 +13,19 @@ const banXong = (v) => phimXong().filter((x) => nhomCua(x) === nhomCua(v)).sort(
 /** Phim làm từ bản app trước còn ghi tên nút cũ trong lời báo. */
 const tenNutMoi = (t) => t.replace('Bấm Sửa cảnh này', 'Bấm Sửa phim').replace('“Phụ đề, logo”', '“Phụ đề và logo”');
 
+/** Sửa hay xuất phim dài thì app chép các chương sang bản mới trước, máy chậm có thể lâu: nút nói rõ đang chép tới đâu. */
+export async function choChep(v, n, f) {
+  if (!n || !(v.chuong || v.dai > KHO.dai.canh)) return f(); const cu = [...n.childNodes], ghi = (p) => { n.textContent = p > 0 ? `Đang chép phim, ${p}%` : 'Đang chép phim'; }; n.setAttribute('aria-busy', 'true'); ghi(0);
+  const nhip = setInterval(async () => { const p = (await api.trangThai().catch(() => null))?.dang_chep?.[v.id]; if (p != null && n.hasAttribute('aria-busy')) ghi(p); }, 1000);
+  try { return await f(); } finally { clearInterval(nhip); n.removeAttribute('aria-busy'); if (n.textContent.startsWith('Đang chép phim')) n.replaceChildren(...cu); }
+}
+const nutHop = () => $('#hop .nut-hang .nut:last-child');
+
 /* ── Xuất nét hơn, sửa bằng lời, phụ đề và logo ── */
 export function hoiXuat(v, ly) {
   const muc = Object.entries(KHO.chat_luong).filter(([m]) => m !== 'nhap'), cao = KHO.chat_luong[v.chat_luong].cao; let cl = muc.find(([, c]) => c.cao > cao)?.[0] ?? muc.at(-1)[0], tl = v.ti_le ?? 'ngang';
   const ta = el('p', { class: 'mo nho cach' }), ve = () => { const u = uocVe({ dai: v.dai, chat_luong: cl, ti_le: tl }); ta.textContent = `${u ? `Mất khoảng ${lau(u)} trên máy này. ` : ''}Bản cũ vẫn được giữ.`; }; ve();
-  hoi({ ten: 'Xuất nét hơn', than: [el('p', { class: 'mo' }, ly ?? 'Dùng lại cảnh đã viết, không tốn thêm lượt Claude.'), el('fieldset', { class: 'truong' }, el('legend', {}, 'Độ nét'), oDoan('xk', muc.map(([m, c]) => [m, c.ten]), cl, (m) => { cl = m; ve(); })), truong('Khung hình', oChon(Object.entries(KHO.ti_le).map(([m, c]) => [m, `${c.ten} (${c.ta})`]), tl, (m) => { tl = m; ve(); })), ta], nut: 'Xuất phim', lam: async () => { const r = await lenh(() => api.xuat(v.id, cl, tl)); location.hash = `#dang-ve/${r.id}`; } });
+  hoi({ ten: 'Xuất nét hơn', than: [el('p', { class: 'mo' }, ly ?? 'Dùng lại cảnh đã viết, không tốn thêm lượt Claude.'), el('fieldset', { class: 'truong' }, el('legend', {}, 'Độ nét'), oDoan('xk', muc.map(([m, c]) => [m, c.ten]), cl, (m) => { cl = m; ve(); })), truong('Khung hình', oChon(Object.entries(KHO.ti_le).map(([m, c]) => [m, `${c.ten} (${c.ta})`]), tl, (m) => { tl = m; ve(); })), ta], nut: 'Xuất phim', lam: async () => { const r = await choChep(v, nutHop(), () => lenh(() => api.xuat(v.id, cl, tl))); location.hash = `#dang-ve/${r.id}`; } });
 }
 
 const GOI_Y = ['Máy quay gần nhân vật hơn', 'Nét mặt rõ hơn', 'Chuyển động chậm lại', 'Cười to hơn', 'Kết thúc bất ngờ hơn'];
@@ -38,7 +46,7 @@ function hoiSua(v, t) {
     const doiDai = +dai.value !== Math.round(v.dai), loi = o.value.trim() || (doiDai ? `Đổi cả phim thành dài ${daiPhim(+dai.value)}, co giãn các cú cho vừa, giữ nguyên nội dung.` : '');
     if (x.doan && !o.value.trim()) { o.focus(); throw new Error('Viết điều muốn sửa trong đoạn này trước đã.'); }
     if (!loi && !doiKhac) { o.focus(); throw new Error('Viết điều bạn muốn sửa trước đã.'); }
-    const r = await lenh(() => api.suaPhim(v.id, { yeu_cau: loi, model: x.model, chat_luong: x.chat_luong, am_thanh: am, ...(x.hieu_ung === (v.hieu_ung ?? 'tat') ? {} : { hieu_ung: x.hieu_ung }), ...(tn.length ? { tai_nguyen: tn } : {}), ...(doiDai ? { dai: dai.value } : {}), ...(x.doan ? { tu: tu.value.trim(), den: den.value.trim() } : {}) }));
+    const r = await choChep(v, nutHop(), () => lenh(() => api.suaPhim(v.id, { yeu_cau: loi, model: x.model, chat_luong: x.chat_luong, am_thanh: am, ...(x.hieu_ung === (v.hieu_ung ?? 'tat') ? {} : { hieu_ung: x.hieu_ung }), ...(tn.length ? { tai_nguyen: tn } : {}), ...(doiDai ? { dai: dai.value } : {}), ...(x.doan ? { tu: tu.value.trim(), den: den.value.trim() } : {}) })));
     nhoSua(nhom, ''); location.hash = `#dang-ve/${r.id}`;
   } }); o.focus();
 }

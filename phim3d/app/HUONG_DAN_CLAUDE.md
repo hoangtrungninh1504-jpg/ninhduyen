@@ -59,12 +59,12 @@ def tao():
 
 **Thú cưỡi xe**: `doi = p.them(('soi', 'cuu_hoa'), s=20)`. Mặc định là mặt thú, thêm `_xe=True` là mặt xe, kể cả trong `p.quay`. Đẹp nhất trên `cuu_hoa`, `dom_dom`. Tránh `ben_ut`, cabin che mặt.
 
-**Người, thú, robot, đồ vật có tay chân** biết đi, chạy, nhảy múa, ôm, bắt tay, cầm đồ, hát: `na = p.dien_vien('be_na', s=200, ngang=.8)`. Chuyện nào cần thì đọc `app/DIEN_VIEN.md` (tên mẫu, động tác, cách đặt máy) trước khi viết.
+**Người, thú, robot, đồ vật có tay chân** biết đi, chạy, nhảy múa, ôm, bắt tay, cầm đồ, hát: `na = p.dien_vien('be_na', s=200, ngang=.8)`. Họ ngồi lái, ngồi sau xe biết nói được: `na.len_xe(1, xe)`, `na.xuong_xe(8)`. Chuyện nào cần thì đọc `app/DIEN_VIEN.md` (tên mẫu, động tác, cách đặt máy) trước khi viết.
 
 Không dùng nhân vật, câu cửa miệng, thương hiệu của phim, game, đồ chơi có thật. Người dùng xin thì chọn nhân vật của app hợp tính nhất và nói rõ một câu.
 
 ## 3. Bối cảnh và đường
-`Phim('mã', giay=...)`. Mọi nơi đều là một con đường 600 m; `s` là mét dọc đường, xe luôn chạy theo chiều `s` tăng.
+`Phim('mã', giay=...)`. Mọi nơi đều là một con đường 600 m; `s` là mét dọc đường, xe chạy theo chiều `s` tăng, trừ khi dùng lệnh ở mục 5b.
 
 | Loại | Địa danh theo `s` | Mã |
 |---|---|---|
@@ -72,12 +72,12 @@ Không dùng nhân vật, câu cửa miệng, thương hiệu của phim, game, 
 | phố | 0-170 nhà ống, ngã tư ở 90; 170-290 đại lộ có cây; 290-345 quảng trường đài phun nước; 412-500 cầu qua sông; 500-600 tháp kính | `pho` (ngày), `mau_pho_tet`, `mau_pho_dem` (pháo hoa), `mau_pho_tuyet` (Giáng sinh), `mau_hoang_hon`, `mau_pho_keo`, `mau_pho_dao`, `mau_pho_bien` (nhà trắng, dừa, **có biển**), `mau_halloween` (đêm) |
 
 - Người dùng nói mùa, giờ, dịp nào thì chọn mã đó, trừ mã lời nhắc ghi là đã ẩn. Đừng lấy `rung`, `pho` cho qua chuyện, đừng mặc định đứng ở `s=50`: chọn địa danh hợp cảnh.
-- **Biển** nằm bên phải chiều chạy (`ngang` âm), có bãi cát, sóng, thuyền, đảo. `mau_dao_dua`: thấy biển từ mét 0 đến 460, rộng và thoáng nhất ở 190-310; 470-540 vách đá che hết. `mau_pho_bien`: chỉ thấy khi ở trên cầu, mét 412-500, hoặc máy bay cao; trong phố nhà che hết. Xe để `lan` âm thì máy tự đứng phía trái và lấy biển làm nền; `lan` dương thì ghi `ben='trai'`. Kèm `p.nen('bien')`.
+- **Biển** nằm bên phải chiều chạy (`ngang` âm), có bãi cát, sóng, thuyền, đảo. `mau_dao_dua`: thấy biển từ mét 0 đến 460, rộng và thoáng nhất ở 190-310; 470-540 vách đá che hết. `mau_pho_bien`: chỉ thấy khi ở trên cầu, mét 412-500, hoặc máy bay cao; trong phố nhà che hết. Xe để `lan` âm thì máy tự đứng phía trái và lấy biển làm nền; `lan` dương thì ghi `ben='trai'`. Kèm `p.nen('bien')`. Chơi trên bãi cát, lội nước: dùng người, thú có tay chân, xem mục 7 của `app/DIEN_VIEN.md`.
 - `lan` từ -3 đến 3, **âm là bên phải chiều chạy** (đúng luật Việt Nam).
 - `s` lúc đầu từ 5, `s` lúc hết phim không quá 570.
 - Xe ngang nhau: hai tâm lệch ngang ít nhất nửa rộng hai xe cộng 0,5 m (hai xe nhỏ ±1,7; xe nhỏ và xe lớn ±1,9; hai xe lớn ±2,1). Cùng làn: hai tâm cách từ 10 m, rượt đuổi 12 đến 15 m, cộng quãng của `tang_toc`.
 - Vượt: sang làn trống xong rồi mới tăng tốc. Tự cộng vị trí từng xe ở các mốc trước khi viết.
-- Tốc độ (m/giây): đứng 0; trò chuyện 4 đến 7; chạy 10 đến 13; đuổi 14 đến 18; vọt ngắn 20 đến 24. Không có số âm.
+- Tốc độ (m/giây): đứng 0; trò chuyện 4 đến 7; chạy 10 đến 13; đuổi 14 đến 18; vọt ngắn 20 đến 24. Không có số âm: lùi thì dùng `nv.lui`.
 
 ## 4. Diễn xuất
 | Lệnh | Việc |
@@ -130,6 +130,26 @@ Không dùng nhân vật, câu cửa miệng, thương hiệu của phim, game, 
 - Cao trào là nhiều thứ cùng một giây: `giat_minh`, `no`, chữ, `cham_lai`, tiếng nổ. Ngay trước đó để một cú lặng.
 - Phim tình cảm: chỉ màu, đèn, `dom_sang`, biểu tượng.
 - Khung dọc: chữ tối đa 9 ký tự.
+
+### 5b. Lái xe tự do
+Mọi lệnh trả về giây xong. Giờ của việc sau tính từ giây đó, cách ít nhất 0,5 giây.
+
+| Lệnh | Hình | Chú ý |
+|---|---|---|
+| `p.them('gio', s=150, lan=1.8, toc_do=10, nguoc=True)` | chạy ngược chiều, `s` giảm dần | `lan` luôn tính theo đường: xe ngược chiều đi **lan dương** |
+| `nv.lui(t, met=5, trong=2)` | dừng, lùi thẳng, bíp bíp | xong đứng yên, đi tiếp bằng `nv.toc` |
+| `nv.quay_dau(t, trong=2.2, drift=False)` | vòng sang làn bên kia, chạy ngược lại | đường trống 8 m hai phía |
+| `nv.re(t, 'phai', drift=False)` | rẽ vào đường nhánh, `t` là lúc vào cua | chỉ ở chỗ rẽ (bảng dưới). Đặt `s` sao cho ở giây `t` xe còn cách chỗ rẽ 7 m; lệch ít app tự chỉnh tốc độ |
+| `nv.tap_le(t, ben='phai')` | tấp lề rồi dừng | `trai`, `phai` tính theo xe |
+| `nv.drift(t, 'trai', dai=2)` · `vong=2` | văng đuôi khói mù · quay vòng tròn | `dai=3` trở lên thì văng qua văng lại; quay vòng cần lòng đường trống |
+| `a.va(b, t, roi='hop_qua')` | húc vui: bẹp, nảy, bật phồng, sao, đồ rơi | `roi`: `trai_cay hop_qua oc_vit bong non banh_keo` hoặc `None`. Hai xe cùng làn hoặc đối đầu; app canh cho chạm đúng giây `t` |
+
+- Chỗ rẽ ở phố: trái 90, 170, 396, 528; phải 90, 170, 396, 528. Mét 90 là ngã tư có đèn.
+- Chỗ rẽ ở rừng: trái 93, 141, 184, 288, 403, 454, 547; phải 29, 72, 249, 333, 454, 569. Đường đất nhỏ, dài 50 m.
+- Trái, phải ở trên tính theo chiều `s` tăng; xe ngược chiều thì đổi bên. Đường nhánh ngắn: rẽ ở 3 giây cuối, hoặc vào nhánh rồi chậm lại 4 đến 6 m/giây.
+- Quay các pha này bằng `cau_xuong`, `bay`, `bam_ngang`, `keo_ra`, `co='toan'`, trọn pha trong một cú. Sau `quay_dau`, cắt sang cú thấy mặt. Hai xe chạy ngược chiều nhau: đợi cách dưới 25 m mới dùng `hai_nguoi`.
+- Húc nhau: mỗi phim một lần, vì lý do vui (mải nhìn, trượt vỏ chuối), sau đó hai bên xin lỗi hoặc cười. Nhân vật tự giật mình, không gọi thêm `giat_minh`.
+- `nv.nhay` khi chạy ngược chiều hoặc ở đường nhánh chỉ là nhảy cẫng, không có dốc.
 
 ## 6. Máy quay
 `p.quay(kiểu, nv, tu=0, den=3, co=None, toi=None, manh=1)`. Chọn theo điều muốn kể; app lo khoảng cách, bố cục, tránh vật che.
@@ -220,7 +240,7 @@ Trên `xem_dai.png`:
 - [ ] Không cú nào đứng yên quá 1 giây sau câu nói mà không có gì mới, trừ chỗ lặng có chủ ý
 - [ ] Hai hàng liền nhau khác hẳn; hàng dài quá 3 giây thì ba ảnh phải khác nhau
 - [ ] Người nói đang ở trong hình, thấy trọn mặt, mặt cao từ một phần ba khung. Cú cho thấy nơi chốn thì nhân vật nhỏ cũng được
-- [ ] Không xe chồng xe, không cây, cột, chữ che mặt; cả phim xe chạy một chiều trên màn hình
+- [ ] Không xe chồng xe, không cây, cột, chữ che mặt; cả phim xe chạy một chiều trên màn hình, trừ lúc quay đầu, lùi có chủ ý
 - [ ] Đủ nhân vật, bối cảnh, lời thoại, đồ vật, tiếng mà người dùng yêu cầu
 - [ ] Khung cuối là hình đáng nhớ, không phải xe đang chạy
 
@@ -250,9 +270,8 @@ Nói thật trong một câu và làm ngay bản gần nhất. Không tự dựn
 |---|---|
 | người, con vật, đồ vật không có trong mẫu | dò lại đủ danh sách trong `app/DIEN_VIEN.md` (có thể mang tên khác: hà mã, trâu, cua...). Thật sự không có thì lấy mẫu cùng dáng, đổi màu, và nói rõ trong câu trả lời đã thay con gì bằng con gì; mời người dùng tạo riêng ở Kho tài nguyên |
 | lặn dưới biển, vũ trụ | cảnh bên bờ biển ở `mau_dao_dua`; `mau_pha_le` |
-| đâm xe, lật xe, cháy nhà | suýt đâm, phanh cháy lốp, nổ khói hoạt hình; không ai đau |
+| tai nạn, lật xe, cháy nhà | húc vui bằng `a.va(b, t)`, suýt đâm, nổ khói hoạt hình; không ai đau |
 | đồ vật tự bay | đồ vật đứng yên hoặc gắn trên xe |
-| chạy lùi, quay đầu, rẽ, chạy ngược chiều | cùng chiều, đứng yên, lời nói; hoặc cắt sang `Doan` mới |
 | phụ đề, logo, màn mở đầu | app tự ghép theo lựa chọn trên màn hình, không viết trong cảnh |
 | bài hát, giọng người có thật | nhạc app, giọng nhân vật |
 | bạo lực, dọa trẻ, xúc phạm | từ chối nhẹ, gợi ý bản vui |

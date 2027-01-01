@@ -15,7 +15,7 @@ import sys, os
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from chung import *
 import inspect, json, random, unicodedata, subprocess, shutil, zlib, hashlib, re, chung, kho_dem, do_vat as dv      # kho đồ vật, hình ảnh của người dùng
-import bu_sang, chuyen_canh, hieu_ung, thoi_tiet, may_quay as mq      # hàm may_quay của chung vẫn giữ tên cũ
+import bu_sang, chuyen_canh, hieu_ung, lai_xe, thoi_tiet, may_quay as mq      # hàm may_quay của chung vẫn giữ tên cũ
 
 THU_TEN = ('ho', 'soi', 'te', 'sau')
 CAM_XUC = {   # may, cuoi, nham_mat
@@ -148,7 +148,7 @@ class Duong_nut:
         return s._tai(t)
 
 
-class NhanVat(hieu_ung.CuaNhanVat):
+class NhanVat(hieu_ung.CuaNhanVat, lai_xe.CuaXe):
     """Thú trên xe, hoặc xe biết nói. _xe=True ở mọi hàm nét mặt: mặt của xe thay vì mặt thú ngồi trên."""
     def __init__(s, phim, xe, thu, s0, lan, toc_do):
         s.p, s.xe, s.thu, s.s0, s.lan, s.toc_do = phim, xe, thu, s0, lan, toc_do
@@ -254,15 +254,20 @@ class NhanVat(hieu_ung.CuaNhanVat):
             u = o.id_properties_ui(k).as_dict(); v = min(u.get('max', 1), max(u.get('min', -1), v))
         return v
 
-    def _s(s, t):
-        """Quãng đường tại giây t: tích phân đúng của tốc độ nội suy tuyến tính; gần hết đường thì hãm êm."""
+    def _tien(s, t):
+        """Mét bánh xe lăn tới giây t: tích phân đúng của tốc độ nội suy tuyến tính, chưa kể hãm lúc hết đường."""
         q = 0.; m = _moc(s.moc_toc)+[(1e9, None)]
         for (a, va), (b, vb) in zip(m, m[1:]):
             if b <= 0: continue
             vb = va if vb is None else vb; g = (vb-va)/(b-a); c, e = max(a, 0), min(b, t)
             if e <= c: break
             q += (e-c)*(va+g*((c+e)/2-a))
-        q = s._quang(t, q)
+        return s._quang(t, q)
+
+    def _s(s, t):
+        """Quãng đường dọc đường chính tại giây t; gần hết đường thì hãm êm."""
+        if s.viec_lai: return s._s_lai(t)
+        q = s._tien(t)
         for dau, het in ((1, s.p.dai-4-s.s0), (-1, s.s0)):
             E = min(25., max(het/2, .01)); du = q*dau-(het-E)      # E: quãng hãm
             if q*dau > 0 and du > 0:
@@ -271,6 +276,7 @@ class NhanVat(hieu_ung.CuaNhanVat):
         return q
 
     def _lan(s, t):
+        if s.viec_lai: return s._lan_lai(t)
         m = _moc(s.moc_lan); tr = m[0]; g = s.p.gio      # quay chậm thì sang làn cũng chậm theo
         for q in m:
             if q[0] > t: return tr[1]+(q[1]-tr[1])*muot01((g(t)-g(tr[0]))/(g(q[0])-g(tr[0]))) if q[0] > tr[0] else q[1]
@@ -278,6 +284,7 @@ class NhanVat(hieu_ung.CuaNhanVat):
         return tr[1]
 
     def _vi_tri(s, t):
+        if s.viec_lai: return s._cho_dung(t)
         q = s._s(t); d = s._lan(t)+s._ghe_ngang(t)
         P, h = s.p.duong(s.s0+q); P1, _ = s.p.duong(s.s0+q+1.5); P0, _ = s.p.duong(s.s0+q-1.5)
         ngang = Vector((math.cos(h), math.sin(h), 0))
@@ -347,7 +354,7 @@ class NhanVat(hieu_ung.CuaNhanVat):
         tu_nhin = not viet & {'nhin_x', 'nhin_z'}
         if not tu_nhin: x = da_dat('nhin_x')
         # đầu: hất nhẹ theo từng tiếng nói, chúi khi phanh, ngả khi vọt lên, xoay theo mắt chậm hơn mắt; ngủ thì gục xuống
-        S = np.array([s._s(max(0., t)) for t in T]); v = np.gradient(S)*KHUNG_GIAY; v[:3] = v[3]; gia = em(np.gradient(v)*KHUNG_GIAY, 3)
+        S = np.array([s._q(max(0., t)) for t in T]); v = np.gradient(S)*KHUNG_GIAY; v[:3] = v[3]; gia = em(np.gradient(v)*KHUNG_GIAY, 3)
         gat = np.clip(-.045*gia, -.45, .45)-.40*em(ham, 2)+.14*em(noi, 5)+.05*np.sin(T*1.7+pha)
         ra = dict(dau_gat=gat*(1-.7*ngu)+ngu*(.35+.12*np.sin(T*1.5)), dau_xoay=(.42*em(x, 5)+.10*em(noi, 5)*np.sin(T*2.3+pha)+.05*np.sin(T*.9+2*pha))*(1-ngu),
                   dau_nghieng=.07*np.sin(T*1.1+3*pha)+.12*em(noi, 6)*np.sin(T*1.6+pha), duoi_vay=.5*em((da_dat('cuoi') > .7).astype(float), 5)*np.sin(T*11))
@@ -364,16 +371,17 @@ class NhanVat(hieu_ung.CuaNhanVat):
             if truoc is not None: h += 2*math.pi*round((truoc-h)/(2*math.pi))
             truoc = h; dh = math.remainder(h2-h, 2*math.pi); v = (q2-q)/.15
             ng = s._ghe_ngang(t+.15)-s._ghe_ngang(t) if s.viec_hd else 0.; di = Vector((P2.x-P.x-math.cos(h)*ng, P2.y-P.y-math.sin(h)*ng)); lech = 0
-            if di.length > .05 and q2 > q: lech = max(-.35, min(.35, math.remainder(math.atan2(di.x, -di.y)-h, 2*math.pi)))
+            if s.viec_lai: lech = s._lech_mui(t, di, h, q2-q)
+            elif di.length > .05 and q2 > q: lech = max(-.35, min(.35, math.remainder(math.atan2(di.x, -di.y)-h, 2*math.pi)))
             z = P.z; P, x.rotation_euler, co, hd, khong, lan = s._tu_the(t, P, (doc, 0, h+lech), v); x.location, x.scale = P, co
             s.vet.append(dict(P=P, h=x.rotation_euler.z, h0=h+lech, v=v, khong=khong, lan=q+lan, nhac=P.z-z, z0=z, M=np.array(x.matrix_basis)))
             for k in ('location', 'rotation_euler', *(['scale'] if s.viec_hd or s.doc else [])): x.keyframe_insert(k, frame=f+1)
             s._k(x, 'quang_duong', t, q+lan)
-            s._k(x, 'lai', t, max(-.5, min(.5, dh/max(q2-q, .3)*3.2+lech*.6+hd['lai']))+T('lai', t))
-            r = min(v/14, 1.3)*(1-khong)
+            s._k(x, 'lai', t, max(-.5, min(.5, dh/(max(q2-q, .3) if q2 >= q or not s.viec_lai else min(q2-q, -.3))*3.2+lech*.6+hd['lai']))+T('lai', t))
+            r = min((abs(v) if s.viec_lai else v)/14, 1.3)*(1-khong)
             s._k(x, 'nhun', t, r*(.022*math.sin(q*1.9+hat)+.014*math.sin(q*4.3+hat*2))+.006*math.sin(t*50+hat)+T('nhun', t)+hd['nhun'])
             s._k(x, 'nghieng', t, r*(.018*math.sin(q*1.3+hat))+max(-.12, min(.12, dh/.15*v*.012))+T('nghieng', t)+hd['nghieng'])
-            v3 = (s._s(t+.3)-q2)/.15
+            v3 = (s._q(t+.3)-q2)/.15
             s._k(x, 'chui', t, r*.012*math.sin(q*1.7+hat*3)+max(-.09, min(.09, -(v3-v)*.05))+T('chui', t)+hd['chui'])
             for o, k, d in s.nut.values():
                 if k not in CHAY: s._k(o, k, t, s._gia_tri(o, k, d, t))
@@ -534,7 +542,7 @@ class _AmThanh:
         """Từng khung: khoảng cách tới máy, lệch trái phải -1..1, tốc độ xe, tốc độ lại gần máy (m/giây)."""
         P = [nv._vi_tri(f/KHUNG_GIAY)[0]+Vector((0, 0, 1.2)) for f in range(len(may))]
         d = np.array([(p-m[1]).length for p, m in zip(P, may)]); lech = np.array([(p-m[1]).dot(m[2])/max((p-m[1]).length, .1) for p, m in zip(P, may)])
-        q = np.array([nv._s(f/KHUNG_GIAY) for f in range(-1, len(may)+1)]); v = np.abs(q[2:]-q[:-2])*KHUNG_GIAY/2; v[0] = abs(q[2]-q[1])*KHUNG_GIAY      # trước giây 0 xe chưa chạy
+        q = np.array([nv._q(f/KHUNG_GIAY) for f in range(-1, len(may)+1)]); v = np.abs(q[2:]-q[:-2])*KHUNG_GIAY/2; v[0] = abs(q[2]-q[1])*KHUNG_GIAY      # trước giây 0 xe chưa chạy
         gan = np.zeros(len(d)); cung = np.array([a[0] == b[0] for a, b in zip(may, may[1:])]); gan[1:] = np.where(cung, d[1:]-d[:-1], 0)*KHUNG_GIAY
         return d, lech, v, gan
 
@@ -601,6 +609,7 @@ class _AmThanh:
                 for f in range(4, len(d)-4):       # gần máy nhất, trong cùng một cú máy, và đang lướt qua chứ không chạy cùng máy
                     if d[f] < 10 and d[f] == d[f-4:f+5].min() and d[f] < d[f-4] and d[f] < d[f+4] and may[f-4][0] == may[f+4][0] and max(-g[f-4:f+1].min(), g[f:f+5].max()) > 5 and not gan('vut', f/KHUNG_GIAY):
                         ra.append(dict(kieu='am', ten='vut_qua', t=f/KHUNG_GIAY, den=s.giay, to=float(min(1., .35+v[f]*.03)), toc=1., lap=False, dinh=True, mo=True, nv=nv)); break
+        if s._tu['phanh'] and any(getattr(nv, 'viec_lai', ()) for nv in s.nv): import do_roi; ra += do_roi.am_tu_dong(s, CO, gan)
         return ra
 
     def lam_tieng(s, thu_muc=None, kh=0):
@@ -642,8 +651,8 @@ class Phim(_AmThanh, mq.MayQuay, hieu_ung.CuaPhim, thoi_tiet.CuaPhim):
     @property
     def so_khung(s): return max(1, round(s.giay*KHUNG_GIAY))
 
-    def them(self, ten, s=40, lan=0., toc_do=12., mat_do=1.):
-        """ten: 'ho' (thú trên xe của nó) | 'bac_buyt' (xe sống) | ('soi', 'cuu_hoa') (thú ngồi trên xe sống)."""
+    def them(self, ten, s=40, lan=0., toc_do=12., mat_do=1., nguoc=False):
+        """ten: 'ho' (thú trên xe của nó) | 'bac_buyt' (xe sống) | ('soi', 'cuu_hoa') (thú ngồi trên xe sống). nguoc: chạy ngược chiều, s giảm dần."""
         import thu, xe_song
         s, lan, toc_do = _so(s, 's'), self._lan(lan), _so(toc_do, 'toc_do')
         if not 0 <= s <= self.dai-5: raise ValueError(f's={s:g} nằm ngoài đường, chọn từ 0 đến {self.dai-5:.0f}')
@@ -657,7 +666,7 @@ class Phim(_AmThanh, mq.MayQuay, hieu_ung.CuaPhim, thoi_tiet.CuaPhim):
         else:
             x = tu_tao_nv.xe(r_xe, self.cot) if r_xe else kho_dem.xe(xe, self.cot)
             if cuoi: t = tu_tao_nv.thu(r_cuoi, self.cot, mat_do) if r_cuoi else kho_dem.thu(cuoi, self.cot, mat_do); thu.gan_ngoi(t, x, next(o for o in x.children_recursive if '_GHE' in o.name))
-        n = NhanVat(self, x, t, s, lan, toc_do); n.ten = ' trên '.join(ten) if cuoi else ten; n.ma = (cuoi, xe); n.xe_cam = la_thu(xe); self.nv.append(n); return n
+        n = NhanVat(self, x, t, s, lan, toc_do); n.ten = ' trên '.join(ten) if cuoi else ten; n.ma = (cuoi, xe); n.xe_cam = la_thu(xe); n._dat_lai(nguoc); self.nv.append(n); return n
 
     def dien_vien(self, ma, s=40, ngang=0., quay=0., co=1., ten=None):
         """Nhân vật có tay chân: người, thú, robot... ma: tên trong kho (xem DONG_TAC.md) hoặc công thức dict. quay: độ, 0 nhìn theo chiều đường, 180 quay lại."""
@@ -713,6 +722,7 @@ class Phim(_AmThanh, mq.MayQuay, hieu_ung.CuaPhim, thoi_tiet.CuaPhim):
         def dat(t, het=None):
             k = muot01((t-tu)/max((het or den)-tu, .01))
             L = Vector(lech).lerp(Vector(lech2 or lech), k); P, h, _, _ = nv._vi_tri(t)
+            if getattr(nv, 'viec_lai', ()): h = mq.huong_gia(nv, t, tu, den)
             R = lambda v: Vector((v.x*math.cos(h)-v.y*math.sin(h), v.x*math.sin(h)+v.y*math.cos(h), v.z))
             o.location = P+R(L)+Vector((math.sin(t*23), math.sin(t*19+1), math.sin(t*27+2)))*rung
             nhin_vao(o, P+R(Vector(nhin)))
@@ -854,6 +864,7 @@ class Phim(_AmThanh, mq.MayQuay, hieu_ung.CuaPhim, thoi_tiet.CuaPhim):
         if s.ct or s._tk: s.ghi_ke = s._lap_ke()
         for n in s.nv: n._chay(s.giay+s._dau_duoi/KHUNG_GIAY)
         s.kho_tn.don_cho(); s._sau_khi_chay()
+        for x in getattr(s, '_do_roi', ()): import do_roi; do_roi.tung(s, *x)
         if s._khung_vua: s._ngam_khung()
         sc = bpy.context.scene; sc.frame_start, sc.frame_end = 1, s.so_khung
         sc.render.use_motion_blur = True; sc.render.motion_blur_shutter = .4

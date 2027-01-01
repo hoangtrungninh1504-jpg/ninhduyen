@@ -34,3 +34,11 @@
 @media(max-width:960px){.xg-trai,.xg-phai{display:contents}.xg-ta{order:-1}.xg{gap:16px}.xg-trai>.xg-khung{max-height:210px;width:100%}.xg-trai>.truong{order:3}}
 .am-loc{display:flex;flex-wrap:wrap;align-items:center;gap:8px 16px;margin-bottom:8px}.am-loc .doan span{padding:0 14px;white-space:nowrap}.am-loc p{margin-left:auto}
 .chinh-mau{display:flex;align-items:center;gap:12px}.chinh-mau .ct{flex:1;border:0}.chinh-mau>input{width:52px;height:40px;border:0;padding:0;background:none}
+/* động tác: ảnh 4 x 4 dáng, hai lớp cùng trượt (hàng ở lớp ngoài, cột ở ảnh) */
+.dt-hinh{display:block;position:relative;width:100%;aspect-ratio:1;overflow:hidden;background:var(--chim)}.dt-hinh>span{position:absolute;left:0;top:calc(var(--y)*-100%);width:100%;height:100%}.dt-hinh>span>img{position:absolute;top:0;left:calc(var(--x)*-100%);width:400%;height:400%;max-width:none;object-fit:fill}.dt-hinh>.ic{width:40px;height:40px;position:absolute;inset:0;margin:auto;color:var(--mo)}
+@keyframes dt-cot{from{left:0}to{left:-400%}}@keyframes dt-hang{from{top:0}to{top:-400%}}
+.dt-hinh.chay>span{animation:dt-hang var(--giay) steps(4) infinite}.dt-hinh.chay img{animation:dt-cot calc(var(--giay)/4) steps(4) infinite}
+@media(hover:hover) and (prefers-reduced-motion:no-preference){.mon-xem:hover .dt-hinh>span,.mon-xem:focus-visible .dt-hinh>span{animation:dt-hang var(--giay) steps(4) infinite}.mon-xem:hover .dt-hinh img,.mon-xem:focus-visible .dt-hinh img{animation:dt-cot calc(var(--giay)/4) steps(4) infinite}}
+.ke-ds.dt-ds{grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:14px 10px}.dt-ds .mon{content-visibility:auto;contain-intrinsic-size:170px 220px}
+.xem-hinh.dt{width:min(250px,100%);height:auto;margin:0 auto 10px;position:relative;background:none}.xem-hinh.dt>button{position:absolute;right:6px;bottom:6px;background:var(--nen);color:var(--chu)}
+.dt-thu{display:flex;align-items:flex-end;gap:10px;flex-wrap:wrap}.dt-thu .truong{flex:1;min-width:180px}.dan .dt-hinh{width:56px;flex:none}

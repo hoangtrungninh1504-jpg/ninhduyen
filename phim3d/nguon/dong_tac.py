@@ -391,7 +391,7 @@ DANG = {'dung': _THA,
         'ngoi xom': dict(_THA, hong=(0, -.12, -.66), xoay=(12, 0, 0), than=(18, 0, 0), dau=(-18, 0, 0), chan='rộng, gót 22, gối ra', tay='gối'),
         'quy': dict(_THA, hong=(0, 0, 0), chan='bò gối', tay='đùi', xoay=(0, 0, 0)),
         'quy mot chan': dict(_THA, hong=(0, -.05, 0), chan_P='bò gối, sau 0.05', chan_T='đứng, trước 0.42', tay_T='gối', tay_P='buông', than=(6, 0, 0)),
-        'bo': dict(_THA, hong=(0, -.30, 0), xoay=(72, 0, 0), than=(10, 0, 0), dau=(-55, 0, 0), chan='bò gối, sau 0.30', tay=dict(dat=(.04, .42, 0))),
+        'bo': dict(_THA, hong=(0, -.30, 0), xoay=(72, 0, 0), than=(10, 0, 0), dau=(-72, 0, 0), chan='bò gối, sau 0.30', tay=dict(dat=(.04, .42, 0), duoi_vai=True)),
         'nam ngua': dict(_THA, hong=(0, 0, -.85), xoay=(-90, 0, 0), ap=1, chan='duỗi, ra 0.06', tay='buông, ra 0.15', dau=(0, 0, 0)),
         'nam sap': dict(_THA, hong=(0, 0, -.85), xoay=(90, 0, 0), ap=1, chan='duỗi, ra 0.06', tay='trước thấp, lên 0.9, ra 0.3, sau 0.5', dau=(-25, 0, 35)),
         'co nguoi': dict(_THA, xoay=(20, 0, 0), than=(62, 0, 0), dau=(45, 0, 0), chan='co cao, lên 0.05', tay='bó gối')}
@@ -479,6 +479,8 @@ def _doc_tay(v):
                 r[k] = _tim(x, b, k) if isinstance(x, str) and k != 'ngon' else x if isinstance(x, str) else tuple(x)
         if 'giua' in v:
             r.update(khung='giua', v=np.array(v.pop('giua'), float))
+        if 'duoi_vai' in v:
+            r['duoi_vai'] = bool(v.pop('duoi_vai'))
         if 'diem' in v:
             r['diem'] = _tim(v.pop('diem'), {'tro': 'tro', 'cai': 'cai', 'long': 'long'}, 'điểm chạm của bàn tay')
         if 'lech' in v:
@@ -959,7 +961,10 @@ def _giai(nhip, bpm, lap, dai, di, sd, tho, chong):
         s = 1 if chi[-1] == 'T' else -1
         for tk, c, _ in ks:
             if c['khung'] == 'dat':
-                hg = tai(tk, huong); v = (c['v'] + c['lech']) * L; y0 = sd.khop['vai_' + chi[-1]]
+                hg = tai(tk, huong); v = (c['v'] + c['lech']) * L
+                if c.get('duoi_vai'):                                         # bò: lưng dài, lưng ngắn thì tay vẫn đặt dưới vai
+                    v[1] += .98 * np.linalg.norm(sd.khop['vai_T'][1:] - sd.khop['hong'][1:]) - .605 * L
+                y0 = sd.khop['vai_' + chi[-1]]
                 c['nen'] = _quay((0, 0, hg)) @ np.array([y0[0] + s * v[0], y0[1] - v[1], 0]) + np.array([*tai(tk, cho if c['chu'] else cho_dat), v[2] + .05 * A])
         TT = np.array([k[0] for k in ks]); la = np.array([k[1]['khung'] == 'dat' for k in ks]); i = np.clip(np.searchsorted(TT, t + 1e-9, 'right') - 1, 0, len(ks) - 1)
         if lap:
@@ -982,6 +987,8 @@ def _giai(nhip, bpm, lap, dai, di, sd, tho, chong):
             hong = hong + (_loc(vai_z * nguoc, 1, lap))[:, None] * np.array([0, 0, 1.])
             cui = cui + (1 - nguoc) * np.degrees(_loc(_noi_rong(thieu * (nguoc < 1), 3, lap), 2, lap)) / max(.2, np.linalg.norm(sd.khop['vai_T'] - sd.khop['hong'])) * .9
             cui = np.minimum(cui, 45); Rg, X = than_nguoi(cui)
+    if cui.any() and any(c.get('duoi_vai') for ks in tay_doc.values() for _, c, _ in ks):
+        dau = dau - np.minimum(cui, 40)[:, None] * np.array([1, 0, 0]) * 1.; Rg, X = than_nguoi(cui)      # thân phải cúi thêm cho tay tới đất thì đầu ngẩng bù, mặt khỏi úp xuống
     ha = np.zeros(F)
     for _ in range(2):                                                        # hông hạ vừa đủ để chân đang đứng không bị kéo dài
         can, nang = np.zeros(F), np.zeros(F)
@@ -2032,10 +2039,10 @@ THU_VIEN = {
         (2, dict(hong=(0, 0, .9), xoay=(82, -18, 0), dau=(-24, 0, 0), tay_P='giơ cao, thẳng', tay_T='ra sau, thẳng, xuống 0.2')), (3, dict(hong=(0, 0, .93), tay_P=dict(o=(.12, .72, -.25), ngon='thẳng'), tay_T=dict(o=(.42, -.45, .45), ngon='thả lỏng', khuyu='ngang'), dau=(-20, 0, 6)))] +
         [(i * .5, {'chan_T': dict(hang=(0, .16 if i % 2 else -.20, -.96), got=45), 'chan_P': dict(hang=(0, -.20 if i % 2 else .16, -.96), got=45)}) for i in range(8)]),
     'bò': dict(bpm=100, lap=True, dai=4, di=(0, .5), tho=False, nhip=[
-        (0, dict(dang='bò', tay_T=dict(dat=(.02, .50, 0)), tay_P=dict(dat=(.02, .25, 0)), chan_T='bò gối, sau 0.42', chan_P='bò gối, sau 0.17', hong=(.03, -.30, 0), than=(8, 0, 6), dau=(-50, 0, -6))),
-        (1.2, dict(tay_P=dict(dat=(.02, .25, 0)), chan_T='bò gối, sau 0.57')), (1.6, dict(tay_P=dict(dat=(.03, .58, .12)))),
-        (2, dict(tay_P=dict(dat=(.02, .75, 0)), chan_T='bò gối, sau 0.17', hong=(-.03, -.30, 0), than=(8, 0, -6), dau=(-50, 0, 6))),
-        (3.2, dict(tay_T=dict(dat=(.02, .50, 0)), chan_P='bò gối, sau 0.57')), (3.6, dict(tay_T=dict(dat=(.03, .83, .12))))]),
+        (0, dict(dang='bò', tay_T=dict(dat=(.02, .50, 0), duoi_vai=True), tay_P=dict(dat=(.02, .25, 0), duoi_vai=True), chan_T='bò gối, sau 0.42', chan_P='bò gối, sau 0.17', hong=(.03, -.30, 0), than=(8, 0, 6), dau=(-70, 0, -6))),
+        (1.2, dict(tay_P=dict(dat=(.02, .25, 0), duoi_vai=True), chan_T='bò gối, sau 0.57')), (1.6, dict(tay_P=dict(dat=(.03, .58, .12), duoi_vai=True))),
+        (2, dict(tay_P=dict(dat=(.02, .75, 0), duoi_vai=True), chan_T='bò gối, sau 0.17', hong=(-.03, -.30, 0), than=(8, 0, -6), dau=(-70, 0, 6))),
+        (3.2, dict(tay_T=dict(dat=(.02, .50, 0), duoi_vai=True), chan_P='bò gối, sau 0.57')), (3.6, dict(tay_T=dict(dat=(.03, .83, .12), duoi_vai=True)))]),
     'reo mừng': dict(bpm=132, lap=True, dai=2, tho=False, nhip=[
         (0, dict(dang=_D, hong=(0, 0, -.14), than=(6, 0, 0), dau=(-4, 0, 0), tay='giơ cao, 80%, nắm', chan=_D, mat=dict(cuoi=1, ham=.5))), (.35, dict(hong=(0, 0, .08), chan='nhón, gót 55', kieu='dồn')), (.8, dict(hong=(0, 0, .30), than=(-8, 0, 0), dau=(-12, 0, 0), tay='giơ cao, ra 0.15, nắm', chan=(0, -.05, .24), kieu={'hong': 'lên'})), (1.25, dict(hong=(0, 0, .03), chan='đứng, gót 22', kieu={'hong': 'rơi'})), (1.55, dict(hong=(0, 0, -.16), chan=_D))]),
     'nhún vai': dict(bpm=100, dai=3.5, nhip=[(0, dict(dang=_D)), (.7, dict(tay=dict(o=(.42, .42, -.42), ngon='xoè', long='lên'), dau=(0, 12, 0), than=(-3, 0, 0), hong=(0, 0, -.05), kieu='bật nảy')), (2.2, dict(tay=dict(o=(.42, .42, -.42), ngon='xoè', long='lên'), dau=(0, 13, 0))), (3.1, dict(dang=_D))]),

@@ -59,3 +59,41 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: ${{ !cancelled() }}
         with: { name: ket-qua-goi-nhe, path: ket_qua, if-no-files-found: warn, retention-days: 14 }
+
+  # Người dùng tắt app hoặc mất điện giữa lúc cài: mở lại, bấm cài phải xong.
+  cai-do:
+    needs: goi
+    runs-on: windows-latest
+    timeout-minutes: 45
+    defaults:
+      run:
+        shell: pwsh
+    env:
+      KET_QUA: ${{ github.workspace }}\ket_qua
+      PYTHONUTF8: '1'
+    steps:
+      - uses: actions/checkout@v4
+        with: { persist-credentials: false }
+      - uses: actions/download-artifact@v4
+        with: { name: goi-nhe, path: '${{ runner.temp }}' }
+      - name: Giải nén hai bản
+        run: |
+          Set-ItemProperty 'HKLM:\SYSTEM\CurrentControlSet\Control\FileSystem' LongPathsEnabled 0
+          foreach ($t in 'Phim của bé', 'Bỏ bản sửa') { Expand-Archive "$env:RUNNER_TEMP\goi-nhe.zip" "$env:RUNNER_TEMP\$t" }
+      - name: Cài dở rồi cài lại
+        timeout-minutes: 35
+        run: |
+          $node = Split-Path (Get-Command node).Source
+          $env:PATH = "$env:SystemRoot\System32;$env:SystemRoot\System32\WindowsPowerShell\v1.0;$node;$env:LOCALAPPDATA\Microsoft\WindowsApps"
+          node phim3d/app/test/ci/thu_goi_cai_do.mjs "$env:RUNNER_TEMP\Phim của bé\NTVRenderVideoGame" $env:KET_QUA
+          exit $LASTEXITCODE
+      - name: Gỡ bản sửa thì phải kẹt như cũ
+        timeout-minutes: 10
+        run: |
+          $node = Split-Path (Get-Command node).Source
+          $env:PATH = "$env:SystemRoot\System32;$env:SystemRoot\System32\WindowsPowerShell\v1.0;$node;$env:LOCALAPPDATA\Microsoft\WindowsApps"
+          node phim3d/app/test/ci/thu_goi_cai_do.mjs "$env:RUNNER_TEMP\Bỏ bản sửa\NTVRenderVideoGame" $env:KET_QUA --bo-ban-sua
+          exit $LASTEXITCODE
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() }}
+        with: { name: ket-qua-cai-do, path: ket_qua, if-no-files-found: warn, retention-days: 14 }

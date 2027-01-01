@@ -8,7 +8,7 @@ Ba điều phải đúng:
 import sys, os, warnings
 G = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))); sys.path.insert(0, os.path.join(G, 'nguon')); warnings.filterwarnings('ignore')
 from phim import *
-import nguoi, dong_tac as D, nhay_mua, tuong_tac, thu_vien_dt, net_mat
+import nguoi, dong_tac as D, nhay_mua, tuong_tac, thu_vien_dt, net_mat, khoang_xe, len_xe
 from mathutils.bvhtree import BVHTree
 A = np.array
 GAU_IT_NHAT, XUYEN = .30, .25      # váy lật ngược thì gấu là số âm
@@ -19,6 +19,8 @@ DAI = lambda d: (d.get('quan') or '').startswith('vay') or d.get('ao') in ('vay_
 MAU = [m for m, c in nguoi.MAU.items() if DAI(nguoi.day_du(c))]
 a = sys.argv[1] if len(sys.argv) > 1 else '1/1'
 VIEC = [('lam', k) for k in [*D.THU_VIEN, *thu_vien_dt.KHO, *D.CU_CHI] if k[:2] != '4 ' and k.split()[0] not in ('chim', 'cá', 'côn')]+[('dang', k) for k in D.DANG]+[('chan', k) for k in D.CHAN_HANG]+[('nhay', k) for k in nhay_mua.DIEU if k != 'bon_chan']+[('tuong_tac', k) for k in tuong_tac.TUONG_TAC]+[('cam_xuc', k) for k in net_mat.NET]+[('di', k) for k in ('di', 'chay', 'ron_ren', 'nhun_nhay', 'hung_dung', 'met')]
+THAT = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'cover_dong_tac', 'mau_that')
+VIEC += [('tep', f) for f in sorted(os.listdir(THAT)) if f.endswith('.dongtac.json')]+[('len_xe', f'{k} {cho}') for k in khoang_xe.CHO for cho in ('lai', 'cuoi')]      # động tác bắt từ người thật; ngồi xe
 if '/' in a: i, n_ = map(int, a.split('/')); CAP = [(m, v) for m in MAU for v in VIEC][i-1::n_]
 else: CAP = [(a, v) for v in VIEC]
 loi, bang, bo = [], [], []
@@ -78,20 +80,23 @@ if '/' in a:
 if os.environ.get('VAY_HONG'): nguoi.xoay_vay = lambda *a: {}      # thử chính bài kiểm: tắt khung váy thì phải trượt
 cu = None
 for m, (loai, k) in CAP:
-    if (m, loai == 'nhay') != cu:      # điệu nhảy cần phim dài cho đủ tám câu
-        cu = m, loai == 'nhay'; canh = Phim('phong', giay=33 if loai == 'nhay' else 4.); x = canh.dien_vien(m, s=94); y = canh.dien_vien('anh_tuan', s=94, ngang=1.2); c = chuan_bi(x); q = kiem_luoi(m, c, x)
+    if (m, loai in ('nhay', 'tep')) != cu or loai == 'len_xe':      # điệu nhảy cần phim dài cho đủ tám câu
+        cu = m, loai in ('nhay', 'tep'); canh = Phim('phong', giay=33 if loai == 'nhay' else 12 if loai == 'tep' else 4.); x = canh.dien_vien(m, s=94); y = canh.dien_vien('anh_tuan', s=94, ngang=1.2); c = chuan_bi(x); q = kiem_luoi(m, c, x)
     for n in (x, y): n.lenh, n.di_, n.ke, n.cat, n.lui, n.hat_, n.quay_, n._kq = [], [], [], [], [], [], [], None
     try:
         if loai == 'lam': x.lam(.1, k, den=3.9)
         elif loai == 'dang': x.lam(.1, [(0, dict(dang=k)), (1, dict(dang=k))], bpm=60, den=3.9)
         elif loai == 'chan': x.lam(.1, [(0, {}), (1, dict(chan_T=k)), (2, {}), (3, dict(chan_P=k))], bpm=100, den=3.9)
+        elif loai == 'tep': x.lam(.1, os.path.join(THAT, k), den=11.9)
+        elif loai == 'len_xe':
+            xe_, cho = k.split(); xe = canh.them(xe_, s=94, lan=0, toc_do=0); cu = None; x.len_xe(0, xe, 'lai' if cho == 'lai' else list(len_xe.cac_cho(xe))[-1])
         elif loai == 'nhay': canh.nhay(k, [x], .1)
         elif loai == 'tuong_tac': canh.tuong_tac(k, .1, *([y, x] if tuong_tac.TUONG_TAC[k][1] == 2 else [x]))
         elif loai == 'cam_xuc': x.cam_xuc(.1, k)
         else: x.di(.1, s=97, kieu=k)
     except (ValueError, KeyError) as e: bo.append(f'{m} {loai} {k}: {str(e)[:90]}'); continue
     xd = XUYEN_DAI if c['V'][np.unique(c['T'][c['mv']]), 2].min() < c['zg']-.2*c['u'] else XUYEN
-    for (g, v, f), gm, xm, chu in zip(do(x, c, q, so=70 if loai == 'nhay' else 14), (GAU_IT_NHAT, GAU_GAP), (max(xd, CHEO.get(k, 0)), XUYEN_GAP), ('', ' (gập sâu)')):
+    for (g, v, f), gm, xm, chu in zip(do(x, c, q, so=70 if loai == 'nhay' else 40 if loai == 'tep' else 14), (GAU_IT_NHAT, GAU_GAP), (max(xd, CHEO.get(k, 0)), XUYEN_GAP), ('', ' (gập sâu)')):
         if g > 8: continue
         bang.append((g, v, m, loai, k+chu, f))
         if g < gm: loi.append(f'{m}, {loai} {k}{chu}: gấu váy chỉ tới {g:.2f} chiều dài đùi')

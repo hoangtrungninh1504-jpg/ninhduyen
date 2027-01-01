@@ -19,7 +19,7 @@ async function mo() {
   try { mkdirSync(kho, { recursive: true }); try { if (statSync(nk).size > 2e6) renameSync(nk, `${nk}.cu`); } catch { /* chưa có, hoặc app đang ghi */ } f = openSync(nk, 'a'); writeSync(f, `\n--- Mở app ${new Date().toLocaleString('vi-VN')}\n`); } catch (e) {
     console.log(`\n  App không ghi được vào thư mục ${PHIM3D}\n\n  Cách sửa: chép cả thư mục app sang nơi khác, ví dụ D:\\NTV, rồi mở lại.\n  Chi tiết: ${e.message}\n`); return 2;
   }
-  console.log('\n  Đang mở NTV Render Video Game, chờ một chút.\n  Cửa sổ này sẽ tự đóng khi app hiện ra.\n');
+  console.log('\n  Đang mở NTV Render Video Game, chờ một chút.\n  Cửa sổ này sẽ tự đóng khi app mở xong.\n');
   const con = spawn(process.execPath, [path.join(APP, 'server.mjs')], { cwd: PHIM3D, env: { ...process.env, NTV_AN: '1' }, detached: true, windowsHide: true, stdio: ['ignore', f, f, 'ipc'] });
   closeSync(f);
   const kq = await new Promise((xong) => {

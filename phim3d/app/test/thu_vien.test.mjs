@@ -47,7 +47,7 @@ test('sửa và xuất: cùng một phim, tên không đổi, có số bản và
   const { id: e } = await lam(a, 'sua', { yeu_cau: 'x' }); assert.equal(viec(e).ban, 3, 'sửa từ bản cũ vẫn ra số mới'); await toi(e, 'xong');
 });
 
-test('phim cũ tự suy nhóm, số bản và tên; gốc đã xóa thì lấy bản cũ nhất còn lại', () => {
+test('phim cũ tự suy nhóm, số bản và tên; gốc đã xóa thì lấy bản cũ nhất còn lại', async () => {
   const d = path.join(GOC, 'cu'), P = '2026010100000', sua = (t, x) => `${t} (sửa: ${x})`;
   ghi(d, { id: `${P}1a`, tao_luc: 1, phien: 'p1' }); ghi(d, { id: `${P}2a`, tao_luc: 2, phien: 'p1', goc: `${P}1a`, yeu_cau: 'x', tieu_de: sua(YC.prompt, 'x') }); ghi(d, { id: `${P}3a`, tao_luc: 3, phien: 'p1', goc: `${P}2a`, chat_luong: 'dep', canh_xong: true, tieu_de: `${sua(YC.prompt, 'x')} (1080p)` });
   // gốc 1b đã xóa, còn hai bản cùng gốc; bản 4b nối từ 3b cũng đã xóa nhưng cùng phiên
@@ -58,7 +58,7 @@ test('phim cũ tự suy nhóm, số bản và tên; gốc đã xóa thì lấy b
   assert.deepEqual(['2b', '5b', '6b'].map(x), [1, 2, 3].map((n) => [`${P}1b`, n, false, 'Sói đi chợ']));
   assert.equal(x('1c')[3], 'Tê (sửa: xe)', 'tên người dùng tự đặt cho phim gốc giữ nguyên');
   const truoc = readFileSync(h.d(`${P}3a`, 'viec.json'), 'utf8'); new HangDoi({ thuMuc: d }); assert.equal(readFileSync(h.d(`${P}3a`, 'viec.json'), 'utf8'), truoc, 'mở lại không suy lần nữa');
-  new ThuVien(h).xoaTep(`${P}1a`); const h2 = new HangDoi({ thuMuc: d }); assert.deepEqual(h2.danhSach().filter((v) => v.nhom === `${P}1a`).map((v) => v.ban).sort(), [2, 2], 'xóa gốc thì các bản còn lại vẫn một nhóm');
+  await new ThuVien(h).xoaTep(`${P}1a`); const h2 = new HangDoi({ thuMuc: d }); assert.deepEqual(h2.danhSach().filter((v) => v.nhom === `${P}1a`).map((v) => v.ban).sort(), [2, 2], 'xóa gốc thì các bản còn lại vẫn một nhóm');
 });
 
 test('Thùng rác: ẩn, hoàn tác, xóa hẳn; phim chờ thành hủy; không sửa, không làm lại phim trong thùng', async () => {
@@ -76,11 +76,11 @@ test('Thùng rác: ẩn, hoàn tác, xóa hẳn; phim chờ thành hủy; không
   for (const ids of [undefined, [], ['..'], ['../../x'], 'abc', [null], [{}]]) assert.ok([400, 404].includes((await goi('/api/thu-vien/bo', { ids })).ma), JSON.stringify(ids));
 });
 
-test('Thùng rác quá 30 ngày thì dọn, nhưng đồng hồ máy nhảy không làm mất phim', () => {
+test('Thùng rác quá 30 ngày thì dọn, nhưng đồng hồ máy nhảy không làm mất phim', async () => {
   const d = path.join(GOC, 'don'), nay = Date.now(), N = 86400e3; ghi(d, { id: 'quahan', tao_luc: 1, xoa_luc: nay - 31 * N }); ghi(d, { id: 'conhan', tao_luc: 1, xoa_luc: nay - 20 * N }); ghi(d, { id: 'binhthuong', tao_luc: 1 }); ghi(d, { id: 'saikieu', tao_luc: 1, xoa_luc: '1' }); ghi(d, { id: 'giosai', tao_luc: nay - N, xoa_luc: nay - 4000 * N }); ghi(d, { id: 'tuonglai', tao_luc: 1, xoa_luc: nay + 90 * N }); mkdirSync(path.join(d, 'thu-muc-la'));
   const h = new HangDoi({ thuMuc: d }), t = new ThuVien(h); assert.equal(h.ds.size, 6, 'lần đầu chỉ đánh dấu'); assert.ok(doc(h, 'giosai').xoa_luc >= nay && doc(h, 'tuonglai').xoa_luc < nay + N, 'giờ vô lý thì tính lại từ hôm nay');
-  t.donRac(nay + 400 * N); assert.ok(!h.ds.has('quahan') && existsSync(h.d('conhan')) && existsSync(h.d('giosai')), 'đồng hồ nhảy xa: chỉ phim đã đánh dấu từ trước bị dọn');
-  t.donRac(nay + 2 * N); assert.ok(!doc(h, 'conhan').sap_don, 'đồng hồ đúng lại thì bỏ dấu'); assert.equal(h.ds.size, 5);
+  assert.equal(await t.donRac(nay + 400 * N), 1); assert.ok(!h.ds.has('quahan') && existsSync(h.d('conhan')) && existsSync(h.d('giosai')), 'đồng hồ nhảy xa: chỉ phim đã đánh dấu từ trước bị dọn');
+  await t.donRac(nay + 2 * N); assert.ok(!doc(h, 'conhan').sap_don, 'đồng hồ đúng lại thì bỏ dấu'); assert.equal(h.ds.size, 5);
 });
 
 test('ghi đĩa lỗi giữa chừng: bộ nhớ và đĩa vẫn khớp, không phim nào mất', () => {
