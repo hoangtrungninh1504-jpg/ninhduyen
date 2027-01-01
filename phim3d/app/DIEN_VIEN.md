@@ -31,7 +31,9 @@ meo = p.dien_vien('Mèo Vàng', s=203, ngang=-.6, quay=180)
 
 ## 3. Động tác
 - `nv.lam(t, 'vẫy', den=3)`. Bỏ `den` thì làm một lượt. Trả về giây xong.
-- Có sẵn: đứng thở, nhảy lên, nhảy xa, ngồi, đứng dậy, cúi, nhặt, ném, bắt, đẩy, kéo, leo, ngã, lăn, nhào lộn, lộn trên không, đánh võ vui, đá bóng, vẫy, chỉ, vỗ tay, gật, lắc, khoanh tay, nấu ăn, nếm thử, gõ máy, uống nước, bơi, bò, reo mừng, nhún vai, suy nghĩ, chào khán giả. Bốn chân: `4 ngồi` `4 nằm` `4 lắc mình` `4 vồ`. Chim: `chim đậu` `chim lượn`.
+- Có sẵn: đứng thở, nhảy lên, nhảy xa, ngồi, đứng dậy, cúi, nhặt, ném, bắt, đẩy, kéo, leo, ngã, lăn, nhào lộn, lộn trên không, đánh võ vui, đá bóng, vẫy, chỉ, vỗ tay, gật, lắc, khoanh tay, nấu ăn, nếm thử, gõ máy, uống nước, bơi, bò, reo mừng, nhún vai, suy nghĩ, chào khán giả. Bốn chân: `4 ngồi` `4 nằm` `4 vẫy đuôi` `4 thu mình` `4 lắc mình` `4 vồ`. Chim: `chim đậu` `chim lượn`.
+- `4 thu mình`: sợ thì hạ sát đất, cúi đầu, cúi sâu hay ít tùy con; chưa con nào cuộn tròn thành quả bóng được.
+- Lộn nhào, nhảy xa hay vồ xong thì nhân vật đứng lại ở chỗ vừa tới (xa chừng hai lần chiều dài chân), lệnh sau tính từ chỗ đó.
 - **Việc đời thường, đồ đi kèm tự hiện rồi tự cất** (đừng thêm đồ): `vẽ` (giá tranh, tranh hiện dần) `viết` (bàn, vở) `câu cá` (cần, phao, cuối cú giật được cá) `chụp ảnh` `đạp xe tại chỗ` `chèo thuyền` (ngồi trong thuyền, đứng một chỗ) `quét nhà` `rửa bát` (bồn, đĩa) `ăn` (ghế, bát cơm, đũa) `ngủ` (nệm, gối, chăn) `đọc sách` `chơi đàn` (ghi ta) `thả diều`. Gọi `na.lam(2, 'vẽ', den=6)`, từ 3 giây trở lên cho kịp thấy, người có hai tay hai chân; chừa quanh người 1,5 m trống. Không kèm tiếng, tự thêm `p.am`, `p.nen`.
   Máy: đặt phía trước bên trái người, `lech=(1.8, -3, 1.1)`; `câu cá` lấy ngang hông `lech=(3.4, -2.4, 1.1), nhin=(0, -.8, .8)`; `ngủ` nhìn từ trên xuống `lech=(2, -.4, 1.8), nhin=(0, .3, .2)`; `thả diều` lùi xa, diều bay cao phía trước bên trái `lech=(2.8, -4.8, .9), nhin=(.6, 0, 1.8), tieu_cu=24`.
   Thú bốn chân: `giơ chân trước` `cọ đầu` `dụi`, và `ngủ` `ăn` theo kiểu của nó. Muốn cọ vào ai thì cho con thú đứng sát người đó, quay mặt tới.
@@ -66,13 +68,14 @@ p.tuong_tac('om', 4, bo, be)                               # người đầu đ�
 
 ## 6. Lên xe, lái xe, xuống xe
 ```python
-xe = p.them('gio', s=100, toc_do=0); na = p.dien_vien('be_na', s=97, ngang=3); bo = p.dien_vien('anh_tuan', s=98, ngang=-3)
+xe = p.them('gio', s=100, toc_do=0); na = p.dien_vien('be_na', s=97, ngang=-3); bo = p.dien_vien('anh_tuan', s=98, ngang=3)
 xong = max(bo.len_xe(.5, xe), na.len_xe(.3, xe, 'ben'))     # tự đi tới cửa rồi nhảy lên, trả về giây ngồi yên; len_xe(0, xe) là ngồi sẵn từ đầu phim
 xe.toc(xong, 0); xe.toc(xong+1.5, 9); xe.toc(9, 9); xe.toc(10, 0)      # xe đứng yên lúc lên, lúc xuống
 bo.xuong_xe(10.2)                                            # nhảy xuống cạnh cửa, trả về giây chạm đất, rồi di, lam như thường
 ```
-- Lên được mọi xe biết nói, kể cả xe mẫu và xe tự tạo; không lên được xe bánh lớn của thú. Người, thú hai chân, robot, đồ vật có hai tay hai chân đều ngồi được. Đặt người cách cửa 1 đến 3 m để khỏi đi lâu.
+- Lên được mọi xe biết nói, kể cả xe mẫu và xe tự tạo. Xe bánh lớn của thú (Hổ, Sói, Tê, Sấu, thú tự tạo) chở được hai khách ngồi trên hai chắn bùn sau, mặt quay ra ngoài: `len_xe(1, ho, 'sau')` bên trái xe, `'sau_2'` bên phải; đặt máy cùng bên với khách mới thấy mặt. Người, thú hai chân, robot, đồ vật có hai tay hai chân đều ngồi được. Đặt người cách cửa 1 đến 3 m để khỏi đi lâu. **Đặt người đứng cùng bên với cửa**, khác bên là đi xuyên thân xe. Cửa `lai` mọi xe ở bên trái (`ngang` lớn hơn `lan` của xe); cửa `ben` ở bên phải (`ngang` nhỏ hơn). Cửa `sau`: bên trái với dom_dom, xe_may, xe_dap, canh_sat, cuu_thuong, tau_hoa, may_bay, thuyen; bên phải với gio, bac_buyt, cuu_hoa, ben_ut; sau đuôi xe với lam_lam. `sau_2`: bên trái với cuu_hoa, thuyen; bên phải với bac_buyt, ben_ut, canh_sat, tau_hoa. Xe chạy ngược chiều thì đổi bên.
 - Bỏ trống chỗ thì lấy ghế lái trước. Chỗ: `lai` `ben` `sau` `sau_2`...: dom_dom lai, sau · lam_lam lai, sau đến sau_4 (ngồi quay ngang) · bac_buyt, cuu_hoa, ben_ut lai, ben, sau... · gio lai, ben, sau · xe_may, xe_dap, may_bay lai, sau (xe đạp: người lái tự đạp) · canh_sat lai, ben, sau, sau_2 · cuu_thuong lai, ben, sau · may_xuc lai · tau_hoa lai, ben, sau, sau_2 · thuyen lai, sau, sau_2.
+- Trẻ em, thú chân ngắn lái `xe_dap`, `xe_may`: app tự hạ yên, kéo ghi đông lại gần, nâng bàn đạp cho vừa (em bé, thú chân ngắn có trục bàn đạp trẻ em riêng). Xe giữ cỡ đó cả phim, nên đừng cho trẻ em và người lớn thay nhau lái một chiếc; người lớn ngồi `sau` thì được. Trên `xe_may`, bé dưới 9 tuổi buông chân trước yên, chưa chạm sàn. Mẫu quá nhỏ (Gà Con Chiếp Chiếp) chỉnh hết cỡ vẫn không với tới, app `CẢNH BÁO` tay ngắn: cho ngồi `sau`.
 - Trên xe vẫn `noi` `cam_xuc` `nhin_x` `lam` bằng tay và đầu (`'vẫy'`, `'chỉ'`); người lái chỉ rời tay phải. Xe nhảy, lách, phanh, nói cười thì người bám theo; cửa kính xe tự mở trống cho thấy mặt. Người quá cao so với cabin tự thu nhỏ một chút.
 - Quay mặt người trên xe: `p.quay('ngang_mat', na, ...)` `'day_vao'` như thường, app tự ngắm qua cửa. Hai người: `p.quay('hai_nguoi', [bo, na], ...)`. Thấy cả xe thì quay xe.
 

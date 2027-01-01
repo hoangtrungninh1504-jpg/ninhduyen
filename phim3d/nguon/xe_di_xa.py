@@ -96,6 +96,7 @@ def tau_hoa(col):
     def f1(x, y, z):
         d = smax(f0(x, y, z), -np.minimum(buong(x, y, z), toa(x, y, z)), .03); ax = np.abs(x)
         d = smax(d, -np.maximum(hop2(y, z, .52, 2.06, .62, .52, .16), .7 - ax), .03)                                       # cửa hai bên
+        d = smax(d, -np.maximum(hop2(y, z, .52, 1.62, .40, .56, .10), .7 - ax), .03)                                       # lối bước lên: khoét xuống sát sàn buồng lái
         d = smax(d, -np.maximum(np.maximum(hop2(x, z, 0, 2.24, .76, .36, .14), y - .2), -.9 - y), .03)                     # cửa trước
         return smax(d, -np.maximum(np.maximum(hop2(x, z, 0, 1.85, .66, .76, .12), .6 - y), y - 1.5), .03)                  # lưng để ngỏ
     s.f0, s.f1 = f0, f1
@@ -183,7 +184,7 @@ def tau_hoa(col):
     G.them(quet([(-.80, 3.22, .78), (.80, 3.22, .78)], vuong_td(.05, .05, .03), bo=.04), dg); G.them(hop((.5, .1, .05), .02, (0, 3.12, .78)), s.M('gam'))
     s.cho_ngoi('lai', (.40, .84, 1.435), 1.045, (1.50, .52), (.98, .52, 1.56), ('vanh', *VL, .17, 30, 1.8), truot=(-.10, .05), tran=2.62, mat=2.12, ke=.18, truoc=-.16)
     s.cho_ngoi('ben', (-.40, .84, 1.435), 1.045, (-1.50, .52), (-.98, .52, 1.56), truot=(-.06, .05), tran=2.62, mat=2.12, ke=.18, truoc=-.16)
-    s.cho_ngoi('sau', (.42, 2.76, 1.27), .92, (1.50, 2.44), (.99, 2.44, 1.50), ke=.15, truoc=1.76); s.cho_ngoi('sau_2', (-.42, 2.76, 1.27), .92, (-1.50, 2.44), (-.99, 2.44, 1.50), ke=.15, truoc=1.76)
+    s.cho_ngoi('sau', (.42, 2.76, 1.27), .92, (1.50, 2.44), (1.10, 2.44, 2.25), ke=.15, truoc=1.76); s.cho_ngoi('sau_2', (-.42, 2.76, 1.27), .92, (-1.50, 2.44), (-1.10, 2.44, 2.25), ke=.15, truoc=1.76)
     s.cho_['lai']['dich'] = .19
     s.ghe((0, 2.62, 1.275), .55)
     s.vo(NG, .0265, 46000); return s

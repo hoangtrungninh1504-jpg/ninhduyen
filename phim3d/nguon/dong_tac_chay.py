@@ -128,6 +128,7 @@ def tron_lop(X, lop, t):
         w = l.nang(t); g = w > 1e-4
         if not g.any(): continue
         i0, i1 = np.flatnonzero(g)[[0, -1]]; q = slice(i0, i1+1); tq, wq = t[q], w[q][:, None]; dt = l.dt; truot[q] = truot[q]*(1-w[q])+dt.truot*w[q]; can[q] = can[q]*(1-w[q])+dt.can*w[q]
+        bu = getattr(l, 'bu', None); giu = np.where(np.arange(len(wq)) <= np.argmax(wq > wq.max()-1e-9), 1, wq[:, 0]/wq.max())[:, None] if bu else None
         thay = lambda k, v: uoc_moc(X, k, v[1], v[2])
         for k in dt.duong:
             if k[0] == '@' and k not in K: K[k] = np.zeros((T, 3))
@@ -138,6 +139,7 @@ def tron_lop(X, lop, t):
                 r0 = np.searchsorted(tq, l.t1-l.ra*.35)-1; v = v+360*np.round((K[k][i0]-v[0])/360)
                 if 0 < r0 < len(tq)-1 and wq[r0, 0] > .99: v[r0:] += 360*np.round((K[k][i0+r0]-v[r0])/360)
             K[k][q] = K[k][q]*(1-wq)+v*wq
+            if bu and k in bu: K[k][q] -= bu[k][q]*giu      # phần dời đã nằm trong gốc vị trí
             if k in M:
                 moi = dt.trong_moc(k, l.nhip(tq-tre)) if k in dt.mocs else {}
                 for m, (a, c) in M[k].items(): a[q] *= 1-w[q]
@@ -191,7 +193,7 @@ DANG_DI = {      # sải (theo chiều dài chân ở tốc độ chuẩn), ph�
 
 class DuongDi:
     """Đường đi của gốc nhân vật theo khung và chỗ đặt từng bàn chân. pos (T,3), h (T,), kieu (T,) tên dáng đi."""
-    def __init__(s, X, t, pos, h, kieu, to=1., rieng=()): s.rieng = list(rieng); s.X, s.t, s.pos, s.h, s.kieu, s.to = X, t, pos, h, kieu, to; s.dt = t[1]-t[0] if len(t) > 1 else 1/24; s._pha()
+    def __init__(s, X, t, pos, h, kieu, to=1., rieng=(), phang=()): s.rieng = list(rieng); s.phang = {(max(a-1, 0), b) for a, b in phang}; s.X, s.t, s.pos, s.h, s.kieu, s.to = X, t, pos, h, kieu, to; s.dt = t[1]-t[0] if len(t) > 1 else 1/24; s._pha()      # phang: quãng thân tự bay đi (nhào lộn, nhảy xa), không nhón gót lấy đà
 
     def _pha(s):
         X, L = s.X, s.X.L*s.to; v = np.gradient(s.pos[:, :2], s.dt, axis=0) if len(s.t) > 1 else np.zeros((1, 2)); v = np.linalg.norm(v, axis=1); w = abs(np.gradient(np.unwrap(s.h), s.dt)) if len(s.t) > 1 else v*0; s.v = v
@@ -240,10 +242,14 @@ class DuongDi:
             i0 = 0
             for k, (a, b) in enumerate(quang):
                 P[i0:a+1] = dat[k]; H[i0:a+1] = hd[k]; b_ = min(b, T-1); f = np.arange(a, b_+1); u = (f-a)/max(b-a, 1); e = muot(np.clip(u*1.06-.02, 0, 1)); P[f] = dat[k]+(dat[k+1]-dat[k])*e[:, None]; H[f] = hd[k]+(hd[k+1]-hd[k])*e; n = np.linalg.norm((dat[k+1]-dat[k])[:2]); z = s.cao_[a]*L*(.35+.65*min(1, n/(.5*L))); cao[f] = z*np.sin(np.pi*np.clip(u, 0, 1)**.85)**1.2; cham[f] = np.where((u > 0) & (u < 1), 0, 1)
-                nhanh = min(1, n/(.8*L)); toi = np.sign(((dat[k+1]-dat[k])[:2]@A((math.sin(hd[k]), -math.cos(hd[k])))) or 1); g = np.interp(u, [0, .25, .62, .9, 1], [26, 42, 6, -14, -9]); g = g if toi > 0 else np.interp(u, [0, .3, .8, 1], [-4, 8, 20, 12]); G[f] = g*nhanh; t0 = max(i0, a-max(2, int(.13/s.dt))); fr = np.arange(t0, a); G[fr] = 26*nhanh*(toi > 0)*muot((fr-t0+1)/max(a-t0+1, 1)); t1 = min(T-1, b_+max(2, int(.08/s.dt))); fs = np.arange(b_, t1+1); i0 = b_+1
+                nhanh = min(1, n/(.8*L)) if (a, b) not in s.phang else 0.; toi = np.sign(((dat[k+1]-dat[k])[:2]@A((math.sin(hd[k]), -math.cos(hd[k])))) or 1); g = np.interp(u, [0, .25, .62, .9, 1], [26, 42, 6, -14, -9]); g = g if toi > 0 else np.interp(u, [0, .3, .8, 1], [-4, 8, 20, 12]); G[f] = g*nhanh; t0 = max(i0, a-max(2, int(.13/s.dt))); fr = np.arange(t0, a); G[fr] = 26*nhanh*(toi > 0)*muot((fr-t0+1)/max(a-t0+1, 1)); t1 = min(T-1, b_+max(2, int(.08/s.dt))); fs = np.arange(b_, t1+1); i0 = b_+1
                 if len(fs) and b_ < T-1: G[fs] = G[b_]*(1-muot((fs-b_)/max(t1-b_, 1)))
             if i0 < T: P[i0:] = dat[-1] if len(dat) == len(quang)+1 else dat[len(quang)]; H[i0:] = hd[len(quang)]
-            for a, b in s.rieng: P[a:b+1] = s.pos[a:b+1]+nhan(quanh(LEN, s.h[a:b+1]), san); H[a:b+1] = s.h[a:b+1]; G[a:b+1] = 0; cham[a:b+1] = 1; cao[a:b+1] = 0
+            for a, b in s.rieng:
+                P0, H0, G0, z0 = P[a-1].copy(), H[a-1], G[a-1], cao[a-1]; P[a:b+1] = s.pos[a:b+1]+nhan(quanh(LEN, s.h[a:b+1]), san); H[a:b+1] = s.h[a:b+1]; G[a:b+1] = 0; cham[a:b+1] = 1; cao[a:b+1] = 0
+                l = P0-P[a]; l[2] = 0; d = np.linalg.norm(l); m = min(int(.25/s.dt), b-a)
+                if a < 1 or m < 3 or not .05*L < d < 1.2*L: continue      # bước đi dở dang: chân còn ở phía sau thì bước nốt cho gọn, không nhảy cóc về dưới thân
+                f = np.arange(a, a+m); u = (f-a+1)/(m+1); e = 1-muot(u); P[f] += l*e[:, None]; H[f] += (np.remainder(H0-s.h[a]+math.pi, 2*math.pi)-math.pi)*e; G[f] = G0*e; cao[f] = z0*e+.30*min(d, .5*L)*np.sin(math.pi*u); cham[f] = 0
             ra[c.ten] = (P, H, G, cham, cao)
         return ra
 

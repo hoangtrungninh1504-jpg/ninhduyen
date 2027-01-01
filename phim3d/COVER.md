@@ -31,7 +31,7 @@ Không cần tải thêm gì cho: chỗ cắt, cỡ và chuyển động máy, t
 
 Nửa số đoạn để riêng, không dùng khi chỉnh: tiếng Việt 35,0% còn 12,3%; sáu tiếng kia 16,7% còn 11,4% (lỗi lặp câu tiếng Nhật, Trung được vá sau khi xem nửa này). Có UVR: 24 bài, 13,5% còn 7,8% (đo trước lần chỉnh ghép chữ cuối).
 Với giọng máy rõ, nhạc vừa (8 bài, 16 câu) hai bản ngang nhau, 2,5%: bộ tiếng Việt thỉnh thoảng nhầm một dấu hay một vần gần giống (Hổ thành Hồ, trả thành chà) mà Whisper nghe đúng. Đã thử ưu tiên Whisper khi bộ kia kém chắc, và cho bỏ phiếu ba bản nghe: không hơn, hoặc làm giọng người thật sai nhiều hơn.
-Đổi lại: bài 36 giây tiếng Việt mất 18 giây thay vì 14; bộ nhớ không tăng. Chưa đo với nhạc có người hát, phim ảnh thật, giọng vùng miền.
+Đổi lại: bài 36 giây tiếng Việt mất 18 giây thay vì 14; bộ nhớ không tăng. Tiếng Việt 30 phút, nhạc to suốt, 16 kHz: 748 giây thay vì 491, bộ nhớ cao nhất 2,3 GB thay vì 3,0 GB; bản cũ nhanh hơn một phần vì bỏ sót nhiều câu (199 dòng so với 336). Lúc đo bản mới máy còn chạy bài kiểm khoảng hơn một phút. Chưa đo với nhạc có người hát, phim ảnh thật, giọng vùng miền.
 
 ### Lưu ý về giấy phép
 - **Supertonic 3** cho dùng để kiếm tiền, nhưng kèm điều cấm: không giả giọng người khác khi họ chưa đồng ý, không lừa dối, và khi đăng phải nói rõ tiếng là do máy tạo. App nhắc điều này cạnh chỗ chọn giọng.
