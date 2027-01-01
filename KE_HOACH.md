@@ -68,15 +68,15 @@ Lời người dùng: "Phim 3 phút đó em không cần thêm voice việt đâ
 | Việc | Ai làm | Trạng thái | Thế nào là xong |
 |---|---|---|---|
 | Không giọng Việt: không đọc, không thoại, không phụ đề lời | Phiên đạo diễn | Đang làm | Không canh.py nào gọi `noi`, `hat`; nghe phim không có giọng |
-| Kịch bản kịch tính: 3 ý tưởng, 3 người chấm, chọn 1 | Phiên đạo diễn và 3 agent chấm | Đang làm | Có bảng điểm, lý do chọn trong `phim_3_phut/KICH_BAN.md` |
-| Bảng thời gian gửi cho người soạn nhạc | Phiên đạo diễn | Chưa làm | Phiên Nhảy hát nhận đủ giây, cảm xúc, điểm nhấn |
-| Nhạc sôi động, nguyên bản, liền cả phim | Phiên Nhảy hát | Chưa làm | Một tệp wav 180 giây, điểm nhấn đúng cú cắt |
-| Viết canh.py từng chương, nhiều hiệu ứng | Các agent dựng chương | Chưa làm | Xem dải khung từng cú, hết cảnh báo nặng |
+| Kịch bản kịch tính: 3 ý tưởng, 3 người chấm, chọn 1 | Phiên đạo diễn và 3 agent chấm | Xong, chọn Chiếc bánh chạy trốn | Có bảng điểm, lý do chọn trong `phim_3_phut/KICH_BAN.md` |
+| Bảng thời gian gửi cho người soạn nhạc | Phiên đạo diễn | Xong | Phiên Nhảy hát nhận đủ giây, cảm xúc, điểm nhấn |
+| Nhạc sôi động, nguyên bản, liền cả phim | Phiên Nhảy hát | Có bản nháp đủ 180 giây (claude/ntv-nhay-hat df832b9, bản 2), chưa ai nghe bằng tai | Một tệp wav 180 giây, điểm nhấn đúng cú cắt |
+| Viết canh.py từng chương, nhiều hiệu ứng | 4 agent: chương 1-2, 3-4, 5-6, 7 | Xong bản nháp, chờ soi độc lập | Xem dải khung từng cú, hết cảnh báo nặng |
 | Giữ mạch chung: chỗ nối, chiều chạy, nét mặt, màu | Phiên đạo diễn | Chưa làm | Xem trọn phim nháp |
 | Soi độc lập: người không biết kịch bản kể lại được chuyện | Agent soi | Chưa làm | Kể đúng mong muốn, lúc thất bại, cú lật, kết |
 | Đo: 180 giây, khoảng -16 LUFS, không vỡ, không chớp, không xuyên | Agent soi | Chưa làm | Có số đo |
-| Bản nháp 480p gửi người dùng | Phiên đạo diễn | Chưa làm | Dưới 30 MB |
-| Bản 1080p gửi người dùng | Phiên đạo diễn | Chưa làm | Xem lại sau khi vẽ |
+| Bản nháp 480p gửi người dùng | Phiên đạo diễn | Đang làm | Dưới 30 MB |
+| Bản 1080p gửi người dùng | Phiên đạo diễn | Đang làm | Xem lại sau khi vẽ |
 
 ## C. Chờ người dùng quyết
 | Việc | Ghi chú |
