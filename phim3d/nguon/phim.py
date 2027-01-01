@@ -713,16 +713,21 @@ class Phim(_AmThanh, mq.MayQuay, hieu_ung.CuaPhim, thoi_tiet.CuaPhim):
         Bên đường: s mét dọc đường, ngang mét lệch tim đường (cùng chiều với lan), cao mét trên mặt đất, xoay độ (0: mặt trước quay theo chiều chạy).
         theo=nhân vật: gắn vào xe; s mét về phía trước, ngang, cao tính từ tâm xe trên mặt đường."""
         if theo is not None and theo not in self.nv: raise ValueError('theo phải là nhân vật đã thêm bằng p.them(...)')
+        if getattr(theo, 'la_nguoi', False):      # người thì cầm trên tay, đeo sau lưng, không treo lơ lửng cạnh thân
+            import do_cam
+            if ma in do_cam.DEO: self.mon_do(ma, deo=theo, co=co)
+            else: self.mon_do(ma, cam=theo, co=co)
+            return theo._vi_tri(0.)[0]+Vector((0, 0, theo._cao*.6))
         s, ngang = self._cho(s, ngang, theo); cao, co, xoay = _so(cao, 'cao'), _so(co, 'co'), _so(xoay, 'xoay')
         if not .01 <= co <= 100: raise ValueError('co phải từ 0.01 đến 100')
         return self.kho_tn.do_vat(ma, s, ngang, cao, co, math.radians(xoay), theo)
 
-    def mon_do(self, ma, s=None, ngang=None, cam=None, co=1., xoay=0.):
-        """Đồ vật diễn viên cầm, ném, đá được: nằm ở mét s, lệch ngang; hoặc cam=diễn viên đang ôm sẵn từ đầu phim.
+    def mon_do(self, ma, s=None, ngang=None, cam=None, co=1., xoay=0., deo=None):
+        """Đồ vật diễn viên cầm, ném, đá được: nằm ở mét s, lệch ngang; hoặc cam=diễn viên đang cầm sẵn từ đầu phim; ba lô thì deo=diễn viên.
         Trả về món: .nhat(nv, t) .nem(t, toi) .da(nv, t, toi) .dat(t) .tha(t); toi là diễn viên hoặc (s, ngang). Mỗi lệnh trả về giây xong."""
         import do_cam
-        if len(self._mon_do) >= 12: raise ValueError('một phim có tối đa 12 món cầm, ném, đá; món bày yên thì dùng p.do_vat')
-        m = do_cam.MonDo(self, ma, s, ngang, cam, _so(co, 'co'), _so(xoay, 'xoay')); self._mon_do.append(m); return m
+        if len(self._mon_do) >= 24: raise ValueError('một phim có tối đa 24 món cầm, ném, đá; món bày yên thì dùng p.do_vat')
+        m = do_cam.MonDo(self, ma, s, ngang, cam, _so(co, 'co'), _so(xoay, 'xoay'), deo); self._mon_do.append(m); return m
 
     def tam_anh(self, ma, s, ngang, rong=4., cao=None, xoay=0.):
         """Dựng ảnh trong kho người dùng, mã ha_..., rộng rong mét. Bên đường là biển có cột, hai mặt đều có ảnh;
