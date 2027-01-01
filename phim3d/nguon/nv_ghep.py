@@ -68,6 +68,7 @@ class Ghep:
                     for n, j in NGON_TEN:
                         k1, k2 = f'{n}_{t}_1', f'{n}_{t}_2'
                         if k1 in kh: q.ngon.append(co(k1, k2)); q.so_ngon.append(j); q.lech_ngon.append(sg*{0: .3, 1: .16, 2: 0., 4: -.18}[j])
+        from types import SimpleNamespace; X.chan_them = [SimpleNamespace(ten=n, loai='chan', tren=X.so(a), duoi=X.so(b), ban=X.so(c), goc=X.so(cha[a]), lech=float(l)) for n, (a, b, c, l) in (s.r.get('chan_them') or {}).items()]      # chân thứ 5 tới 8: dien_vien._chan_them giải sau cùng
         # bán kính phần thịt quanh từng xương, đo từ da thật
         X.xong()
         if not any(c.loai == 'chan' for c in X.chi.values()): X.L = max(.1, float(X.D[0][2]))

@@ -225,7 +225,7 @@ class DuongDi:
 
     def giai(s):
         """{tên chân: (chỗ ngoài đời, hướng rad, nhấc gót độ, chạm, cao)}. Chân chạm đất đứng yên tuyệt đối."""
-        X = s.X; T = len(s.t); L = X.L*s.to; ds = [c for c in X.chi.values() if c.loai == 'chan']; lech = lech_chan(X, s.kieu); ra = {}
+        X = s.X; T = len(s.t); L = X.L*s.to; ds = [*(c for c in X.chi.values() if c.loai == 'chan'), *getattr(X, 'chan_them', ())]; lech = {**lech_chan(X, s.kieu), **{c.ten: c.lech for c in getattr(X, 'chan_them', ())}}; ra = {}      # chân thừa của nhện, bọ cũng có chỗ đặt riêng
         for so, c in enumerate(ds):
             san = A((X.D[c.ban][0], X.D[c.ban][1], 0.))*s.to; quang = s._buoc_gon(s.chan(lech[c.ten]), san, so); quang = s._chen(quang); cho = lambda f: s.pos[min(max(int(f), 0), T-1)]+nhan(quanh(LEN, s.h[min(max(int(f), 0), T-1)]), san); P = np.empty((T, 3)); H = np.empty(T); G = np.zeros(T); cham = np.ones(T); cao = np.zeros(T)
             moc = [0, *[(b+a2)//2 if b < a2 else b for (_, b), (a2, _) in zip(quang, quang[1:])], *([T-1] if quang else [])]      # chỗ đặt chân: ngay dưới người ở giữa quãng chạm đất
@@ -257,7 +257,7 @@ class DuongDi:
 def lech_chan(X, kieu):
     k = kieu[len(kieu)//2] if len(kieu) else 'di'; chan = [c for c in X.chi.values() if c.loai == 'chan']
     if len(chan) == 2: return {'chan_T': .0, 'chan_P': .5}
-    if X.kieu == 'bon_chan': return dict(chan_T=0., truoc_T=.25, chan_P=.5, truoc_P=.75) if k != 'chay' else dict(chan_T=0., chan_P=.10, truoc_T=.48, truoc_P=.60)
+    if X.kieu == 'bon_chan': return dict(chan_T=0., truoc_T=.25, chan_P=.5, truoc_P=.75) if k != 'chay' or getattr(X, 'chan_them', ()) else dict(chan_T=0., chan_P=.10, truoc_T=.48, truoc_P=.60)
     return {c.ten: (.5*((i//2+i) % 2)) for i, c in enumerate(chan)}
 
 
