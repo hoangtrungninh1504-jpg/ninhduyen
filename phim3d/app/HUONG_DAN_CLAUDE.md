@@ -18,7 +18,7 @@ Bạn viết **một tệp** `du_an/<mã việc>/canh.py`. App tự vẽ, tự g
 | xin nhiều tiếng động | `9_am_thanh.py` |
 
 2. Viết `canh.py`. Đầu tệp là chuyện trong một câu, khoảnh khắc đáng nhớ, rồi bảng phân cảnh đúng khuôn dưới đây. App cho người dùng xem bảng này, nên cột cuối kể như kể chuyện, không từ chuyên môn. Giây khớp `tu`, `den` của cú máy.
-3. Chạy `node app/xem_thu.mjs <mã việc> dai`, dùng Read mở `du_an/<mã việc>/xem_dai.png`: mỗi hàng một cú máy, ba ảnh lúc vào, giữa, ra. Soi kỹ một lúc: thay `dai` bằng số giây, ảnh ra ở `xem_thu.png`. Không ghép thêm lệnh khác.
+3. Chạy `node app/xem_thu.mjs <mã việc> dai`, dùng Read mở `du_an/<mã việc>/xem_dai.png`: mỗi hàng một cú máy, ba ảnh lúc vào, giữa, ra. Soi kỹ một lúc: thay `dai` bằng số giây, ảnh ra ở `xem_thu.png`. Không ghép thêm lệnh khác, không dùng `cd`.
 4. Sửa hết `CẢNH BÁO` (mỗi dòng ghi sẵn cách sửa) và lỗi ở mục 10, tối đa 3 vòng.
 5. Trả lời người dùng tối đa 4 câu tiếng Việt: phim kể gì, có gì phải đổi so với yêu cầu. Không nhắc tới mã.
 
