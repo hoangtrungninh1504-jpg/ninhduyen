@@ -35,6 +35,7 @@ Khi người dùng tả góc mà `p.quay` không có, hoặc cho các pha trên.
 
 ## Hiệu ứng, chi tiết
 - `p.hieu_ung(..., dai=giây, lech=(x, y, z), mau=(đỏ, lục, lam) từ 0 đến 1)`. `tai` cũng nhận tọa độ.
+- `p.thoi_tiet('mua', t=2, den=6, manh=1)`: mưa từ giây 2, tạnh ở giây 6, đường còn ướt. Trời xám suốt cả cảnh, nên đang nắng rồi đổ mưa thì tách hai `Doan`. Mỗi cảnh gọi một lần, trước `return p`. Mưa to thêm `p.nen('mua_giong')`. Mưa đã rơi khắp cảnh thì thôi `hieu_ung` bay khắp cảnh khác.
 - `p.chu(..., tai=nv)`: chữ bám trên đầu. `cho=(x, y)` từ -1 đến 1. `mau`: `cam do xanh la hong tim trang`. Tối đa 40 ký tự.
 - `p.mo_nen(t, den, manh=1)`: mờ hậu cảnh; cận mặt thì app đã tự mờ.
 - `nv.xoay(t, vong=1, trong=.9)`, số âm là chiều ngược lại; `nv.truot(..., goc=.55)`; `nv.lac_lu(t, den, nhip=120)`.

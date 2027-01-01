@@ -44,9 +44,11 @@ function hoiSua(v, t) {
 }
 function hoiLop(v) {
   const x = { goc: v.logo?.goc ?? 'khong', mo_dau: v.logo?.mo_dau ?? false, ket: v.logo?.ket ?? false }; let pd = v.phu_de === true && v.co_srt;
-  hoi({ ten: 'Phụ đề và logo', than: [congTac('Phụ đề', v.co_srt ? 'In lời thoại lên phim' : 'Phim này không có lời thoại', pd, (c) => { pd = c; }, { disabled: !v.co_srt }), oLogo(x, () => {}), el('p', { class: 'mo nho cach' }, 'Chỉ ghép lại vài giây, không phải vẽ lại phim.')], nut: 'Ghép lại', lam: async () => {
+  const tien = el('p', { class: 'mo nho cach', role: 'status' }, 'Không phải vẽ lại phim, chỉ ghép lại. Phim dài hoặc 2K, 4K có thể mất vài phút.');
+  hoi({ ten: 'Phụ đề và logo', than: [congTac('Phụ đề', v.co_srt ? 'In lời thoại lên phim' : 'Phim này không có lời thoại', pd, (c) => { pd = c; }, { disabled: !v.co_srt }), oLogo(x, () => {}), tien], nut: 'Ghép lại', lam: async () => {
     thaVideo(); // Windows không cho thay tệp đang mở
-    try { await lenh(() => api.hoanThien(v.id, { phu_de: !!pd, logo: KHO.logo || v.logo ? x : null })); } finally { if (CH) moChieu(v.id, false); } bao('Đã ghép lại phim');
+    tien.textContent = 'Đang ghép, đừng tắt app.'; const nhip = setInterval(async () => { const p = (await api.trangThai().catch(() => null))?.dang_ghep?.[v.id]; if (p != null) tien.textContent = `Đang ghép, ${p}%. Đừng tắt app.`; }, 1000);
+    try { await lenh(() => api.hoanThien(v.id, { phu_de: !!pd, logo: KHO.logo || v.logo ? x : null })); } finally { clearInterval(nhip); if (CH) moChieu(v.id, false); } bao('Đã ghép lại phim');
   } });
 }
 export async function xemKichBan(v) {

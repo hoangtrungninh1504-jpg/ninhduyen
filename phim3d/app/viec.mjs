@@ -69,7 +69,7 @@ const KHOA_SUA = ['yeu_cau', 'rieng', 'model', 'dau_goc', 'ghi_chu', 'am_thanh',
 
 export class HangDoi {
   constructor({ thuMuc = DU_AN, claude = timClaude } = {}) {
-    this.goc = thuMuc; this.timClaude = claude; this.ds = new Map(); this.dang = null; this.help = null; this.tatHan = false; this.dangGhep = new Set(); this.ngan = new Set(); this.anhNay = null; this.banTv = 0; this.moLuc = randomBytes(4).toString('hex');
+    this.goc = thuMuc; this.timClaude = claude; this.ds = new Map(); this.dang = null; this.help = null; this.tatHan = false; this.dangGhep = new Set(); this.tienGhep = new Map(); this.ngan = new Set(); this.anhNay = null; this.banTv = 0; this.moLuc = randomBytes(4).toString('hex');
     mkdirSync(thuMuc, { recursive: true });
     for (const id of readdirSync(thuMuc)) {
       if (!MA.test(id)) continue;
@@ -587,12 +587,13 @@ export class HangDoi {
     const ghiXong = (cong) => { this.ghiSrt(v, cong, cau); v.mo_dau_s = cong || undefined; v.phim_luc = Date.now(); };
     v.nhac_hau = undefined;
     if (!logo && !(v.phu_de && cau.length)) { if (existsSync(sach)) await doiTen(sach, phim); return ghiXong(0); }
-    const goc = existsSync(sach) ? sach : phim;
+    const goc = existsSync(sach) ? sach : phim, tong = v.dai * FPS + lech * FPS, trongHang = v.trang_thai !== 'xong';
+    const coTien = (l, ts, o) => chayFf(l, ['-progress', 'pipe:1', ...ts], { ...o, dong: (d) => { const m = /^frame=\s*(\d+)/.exec(d); if (!m) return; const p = Math.min(99, Math.floor(+m[1] / tong * 100)); if (trongHang) v.buoc = `Đang ghép phụ đề và logo, ${p}%`; else this.tienGhep.set(v.id, p); } });
     try {
-      const r = await hoanThien({ goc, ra: tam, tam: this.d(v.id), rong, cao, dai: v.dai, phuDe: v.phu_de ? cau : [], logo, anhLogo: this.d(v.id, 'logo.png'), ffmpeg: timFfmpeg(), chayFf }); v.nhac_hau = r.nhac ?? undefined; v.thieu_logo = r.boLogo || undefined;
+      const r = await hoanThien({ goc, ra: tam, tam: this.d(v.id), rong, cao, dai: v.dai, phuDe: v.phu_de ? cau : [], logo, anhLogo: this.d(v.id, 'logo.png'), ffmpeg: timFfmpeg(), chayFf: coTien }); v.nhac_hau = r.nhac ?? undefined; v.thieu_logo = r.boLogo || undefined;
       if (goc === phim) await doiTen(phim, sach);
       await doiTen(tam, phim); ghiXong(r.boLogo ? 0 : lech);
-    } catch (e) { rmSync(tam, { force: true }); if (!existsSync(phim) && existsSync(sach)) renameSync(sach, phim); if (goc === phim) ghiXong(0); throw e; }
+    } catch (e) { rmSync(tam, { force: true }); if (!existsSync(phim) && existsSync(sach)) renameSync(sach, phim); if (goc === phim) ghiXong(0); throw e; } finally { this.tienGhep.delete(v.id); }
   }
 
   /** Việc ngắn trên phim đã xong, chạy ngoài hàng đợi; mỗi phim một việc một lúc. */
