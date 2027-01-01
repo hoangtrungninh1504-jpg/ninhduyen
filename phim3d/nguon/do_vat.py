@@ -880,6 +880,16 @@ def noi_xuat_nhanh():
 
 
 # ───────────────────────── đặt vào phim (phim.py gọi) ─────────────────────────
+KHO_SAN = os.path.join(os.path.dirname(GOC_NGUON), 'do_san'); _SAN = {}
+def do_san():
+    """Đồ vật có sẵn của app, {mã: thẻ}; do_san.py dựng ra."""
+    if not _SAN:
+        try:
+            with open(os.path.join(KHO_SAN, 'do_san.json'), encoding='utf-8') as t: _SAN.update({x['ma']: dict(nhom='do_vat', ten=x['ten']) for x in json.load(t)})
+        except (OSError, ValueError, KeyError): pass
+    return _SAN
+
+
 class Kho:
     """Tài nguyên người dùng của một phim, đọc từ tai_nguyen.json cạnh canh.py."""
     def __init__(s, phim, thu_muc):
@@ -893,10 +903,11 @@ class Kho:
 
     def lay(s, ma, nhom):
         ten = dict(do_vat='đồ vật', hinh_anh='hình ảnh')[nhom]; m = s.ds.get(ma) if isinstance(ma, str) and MA.fullmatch(ma) else None
+        if m is None and nhom == 'do_vat' and isinstance(ma, str) and ma in do_san(): m = dict(do_san()[ma], tep=None)      # món có sẵn của app: không cần khai trước trong tai_nguyen.json
         if not isinstance(m, dict) or m.get('nhom', nhom) != nhom or not ma.startswith('dv_' if nhom == 'do_vat' else 'ha_'):
             co = [f"{k} ({v.get('ten', '')})" for k, v in s.ds.items() if k.startswith('dv_' if nhom == 'do_vat' else 'ha_')]; raise ValueError(f"không có {ten} {ma!r} trong phim này" + (f"; đang có: {', '.join(co)}" if co else ''))
         if ma not in s.kho:
-            duoi, trong = ('.npz', 'luoi.npz') if nhom == 'do_vat' else ('.png', 'goc.png'); tep = [os.path.join(s.d, *q) for q in ((os.path.basename(str(m.get('tep') or ma + duoi)),), (ma + duoi,), ('tai_nguyen', ma, trong), (ma, trong))]; f = next((x for x in tep if os.path.isfile(x)), None)
+            duoi, trong = ('.npz', 'luoi.npz') if nhom == 'do_vat' else ('.png', 'goc.png'); tep = [os.path.join(s.d or '', *q) for q in ((os.path.basename(str(m.get('tep') or ma + duoi)),), (ma + duoi,), ('tai_nguyen', ma, trong), (ma, trong))]; f = next((x for x in tep if os.path.isfile(x)), None) or (os.path.join(KHO_SAN, ma + '.npz') if nhom == 'do_vat' and ma in do_san() else None)
             if not f: raise ValueError(f"thiếu tệp của {ten} {m.get('ten') or ma}")
             try: x = doc_luoi(f) if nhom == 'do_vat' else doc_hinh(f)
             except LoiNhap as e: raise ValueError(f"{m.get('ten') or ma}: {e}") from None
