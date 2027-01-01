@@ -42,6 +42,7 @@ if ds != ['--loi']:
                 if r.c.get('tran'):
                     W = np.array(th.inverted()); z = max((dinh(o, dg)@W[:3, :3].T+W[:3, 3])[:, 2].max() for o in n.luoi)+.5; lon('qua_tran_'+k, z-r.c['tran'])
                 if n is a: lon('hut_'+k, N['hut']); do['co_'+k+'_'+n.ma] = round(N['f'], 2)
+    for k, x, *_ in nhom: z = LX._nut_theo_khung(x.xe, 72)('nhun')[24:]; lon('may_rung_'+k, abs(np.diff(z, 2)).max())      # đỗ nổ máy: rung êm, không giật lên xuống từng khung làm cú cận bị nháy
     for k, x, a, b, t0, d in nhom:      # bước nốt rồi mới nhảy: bàn chân còn ở phía sau không được nhảy cóc về dưới thân
         q = a._dung_san(); r = a.chuyen_xe[0]; i = np.flatnonzero((q['T'] > r.t0-.15) & (q['T'] < r.t0+.15))
         for v in (v for ten, v in q['dat'].items() if ten.startswith('chan')):
