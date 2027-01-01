@@ -73,6 +73,19 @@ test('lấy cảnh mẫu rồi kể chuyện khác: món của cảnh mẫu đư
   assert.deepEqual([d.nhan_vat, d.boi_canh], [[{ ten: 'ho' }], 'tu_chon'], 'hổ có trong lời kể mới nên ở lại'); assert.deepEqual(p.loi, []);
 });
 
+test('màn 1366x650: đã chọn món và có gợi ý thì nút Làm phim vẫn nằm trong màn, không đè lên gì', bo, async () => {
+  for (const s of [true, false]) {
+    san = s; const p = await trang(await moApp(CONG + (s ? 40 : 45))); if (!s) await p.waitForSelector('.chao'); await layMau(p); await p.fill('#loi-ke', 'Hổ Vằn Lửa đuổi theo Bến Út qua ba con phố chỉ để xin một ổ bánh mì, gấu đi xe buýt tới chia đôi ổ bánh cho cả hai bạn cùng ăn.');
+    for (const chao of [false, true]) {
+      if (chao) await p.evaluate(() => { if (!document.querySelector('.chao')) { const o = document.createElement('div'); o.className = 'chao vat'; document.querySelector('#man-ds').append(o); } });
+      await p.waitForSelector('#da-chon .goi'); await p.evaluate(() => scrollTo(0, 0)); await p.waitForTimeout(700); const k = await p.evaluate(() => { const o = (e) => e.getBoundingClientRect(), l = o(document.querySelector('#lam')), n = [...document.querySelectorAll('#chon-kho .nut')].map((e) => o(e).bottom), c = document.querySelector('.chao')?.lastElementChild; return { lam: l.bottom, tren: l.top, nut: Math.max(...n), chao: c ? o(c).bottom : 0, ke: o(document.querySelector('#ke')).top }; });
+      assert.ok(k.lam <= 650, `nút Làm phim ở ${k.lam}`); assert.ok(k.nut <= k.tren); assert.ok(k.chao <= k.ke, `ô kể đè lên khung hướng dẫn: ${k.chao} và ${k.ke}`);
+    }
+    assert.deepEqual(p.loi, []); await p.context().close();
+  }
+  san = true;
+});
+
 test('gửi phim xong thì phim sau không giữ ngầm nhân vật, bối cảnh, âm, đồ vật; mở lại app cũng không', bo, async () => {
   const u = await moApp(CONG + 30), p = await trang(u); await layMau(p); await p.click('[data-chon=dt]'); await p.click('#to .chon:has(input[value=ds_nhay_len])'); await p.click('#to .to-chan .nut');
   await Promise.all([p.waitForResponse((r) => r.url().endsWith('/api/viec') && r.request().method() === 'POST'), p.click('#lam')]); await p.waitForFunction(() => location.hash.startsWith('#dang-ve')); await p.waitForTimeout(700);
