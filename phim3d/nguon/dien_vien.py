@@ -319,7 +319,7 @@ class DienVien(NhanVat):
             k = (round(pos[i, 0]*8), round(pos[i, 1]*8))
             if k not in nho: z = c.cao_dat(pos[i, 0], pos[i, 1], ra[i]+1.2); nho[k] = z if z > min(ra[i]-3, ra[i] if c.bien is None else c.bien-1.3) else ra[i]
             ra[i] = nho[k]
-        ra = em(ra, 2)
+        ra = em(ra, 2 if s._nhieu_chan() else 6)      # hai chân: bàn chân tự đạp đúng đất (_dat_ban_chan), thân lên xuống bậc từ từ
         if c.bien is not None:      # chèo thuyền trên biển: cả người cả thuyền nổi
             T = (np.arange(len(ra))-1)/F_
             for v in getattr(s, 'viec_dt', None) or ():
@@ -330,20 +330,69 @@ class DienVien(NhanVat):
     def _cao_chan(s, pos):
         """Con nhiều chân xoè rộng đứng bắc qua bó vỉa, sườn cỏ: mỗi chân đạp lên đất ngay dưới nó. Trả về hàm(chỗ bàn chân (T,3)) -> đất ở đó cao hơn đất dưới thân bao nhiêu (T,)."""
         from may_quay import can
-        X = s.X; n = len(pos); ra = s._ra_le[:n]; c = None; nhieu = s._nhieu_chan(); bay = s._dang_bay[:n]      # hai chân thì chỉ lúc nhào, nhảy qua mép vỉa hè mới cần
-        if not nhieu: ra = ra & (bay > 0)
+        X = s.X; n = len(pos); ra = s._ra_le[:n]; c = None; nhieu = s._nhieu_chan(); bay = s._dang_bay[:n]
+        if not nhieu: ra = ra | True      # hai chân: cả trong lòng đường, vạch qua đường cũng dày vài phân
         if s.p._bc != 'phong' and not s.chuyen_xe and ra.any(): c = can(s.p)
-        if c is None: return lambda P: np.zeros(n)
+        if c is None: return lambda P, *_: np.zeros(n)
         L = X.L*s.co; nho = {}; c.quanh(pos)
         def dat_o(x, y, z):
             k = (round(x*50), round(y*50))
             if k not in nho: nho[k] = max(c.cao_dat(x+a, y+b, z+1.2) for a, b in ((0, 0), (.015, 0), (-.015, 0), (0, .015), (0, -.015)))
             return nho[k]
-        def do(P):
+        def dat_1(x, y, z):      # vết đế đã có nhiều điểm, mỗi điểm dò một tia là đủ
+            k = (round(x*100), round(y*100))
+            if k not in nho: nho[k] = c.cao_dat(x, y, z+1.2)
+            return nho[k]
+        def do(P, H=None, ten=None):
             g = pos[:, 2].copy()
+            if not nhieu and ten: return s._dat_ban_chan(P, H, ten, g, ra, dat_1)-pos[:, 2]
             for i in np.flatnonzero(ra): z = dat_o(P[i, 0], P[i, 1], pos[i, 2]); g[i] = z if abs(z-pos[i, 2]) < 1 else pos[i, 2]
             d = np.clip(em_tran(g, 2)-pos[:, 2], -.2*L, .5*L); return d if not bay.any() else np.clip(em_tran(g, 2)-pos[:, 2], -.3, .3)*bay+d*(1-bay)*nhieu
         return do
+
+    def _de_chan(s, ten):
+        """Vết đế của một bàn chân trên đất, so với chỗ đặt chân: các điểm ngoài rìa, vài điểm giữa."""
+        if not hasattr(s, '_de'): s._de = {}
+        if ten not in s._de:
+            X, c = s.X, s.X.chi[ten]; xg = {c.ban, c.mui}; V = []; san = X.D[c.ban][:2]
+            for o in s.luoi:
+                v = nv_ghep._dinh(o, np.eye(4)); g = [X.so(q.name) for q in o.vertex_groups]
+                for i in np.flatnonzero((v[:, 2] < .2*X.L) & (np.linalg.norm(v[:, :2]-san, axis=1) < X.L)):
+                    if sum(q.weight for q in o.data.vertices[i].groups if g[q.group] in xg) > .5: V.append(v[i])
+            for o, k in (s.t.cung if s.ghep else ()):      # robot, đồ vật: bàn chân là khối cứng gắn vào xương
+                if k in X.ten and X.so(k) in xg and getattr(o, 'type', '') == 'MESH': V += [q for q in nv_ghep._dinh(o, np.eye(4)) if np.linalg.norm(q[:2]-san) < X.L]
+            V = A(V) if V else A([c.mui_diem, c.got_diem, (*san, 0.)]); V = V[V[:, 2] < V[:, 2].min()+.04*X.L]; q = V[:, :2]-san; m = (q.min(0)+q.max(0))/2; r = q[sorted({int(np.argmax((q-m)@(math.cos(a), math.sin(a)))) for a in np.arange(12)*math.pi/6})]
+            s._de[ten] = np.concatenate([[[0., 0.]], m+(r-m)*(1+.02/np.maximum(np.linalg.norm(r-m, axis=1), .02))[:, None], m+(r[::2]-m)*.5])*s.co
+        return s._de[ten]
+    def _dat_ban_chan(s, P, H, ten, g, ra, dat_o):
+        """Độ cao đất cho một bàn chân (T,): đang trụ thì bằng chỗ cao nhất dưới đế; đang bước thì nhấc sẵn từ lúc rời đất, qua khỏi mép bậc rồi mới hạ. Sửa thẳng P khi cần nhích chân khỏi mép."""
+        D = s._de_chan(ten); n = len(P); cs, sn = np.cos(H), np.sin(H); dx = np.linalg.norm(np.diff(P[:, :2], axis=0), axis=1) > .0015; di = np.r_[False, dx] | np.r_[dx, False]; g0 = g.copy()
+        rong = D+(D-D[1:13].mean(0))*.24      # lúc bước, gót nhấc thì mũi giày vươn thêm một chút
+        def do(i, u=0., v=0., D=D): z = [dat_o(P[i, 0]+u+x*cs[i]-y*sn[i], P[i, 1]+v+x*sn[i]+y*cs[i], g0[i]) for x, y in D]; return A([q if abs(q-g0[i]) < 1 else g0[i] for q in z])
+        bac = lambda z: np.diff(np.sort(z)).max()      # chênh một phát giữa hai điểm là bậc, là vạch sơn dày; chênh đều dần là dốc
+        doi, neo = np.zeros((n, 2)), []; yen = ~di; i = 0      # chân trụ chỉ ghếch lên bậc một chút thì nhích hẳn ra khỏi mép, không đứng chênh vênh
+        while i < n:
+            if not yen[i]: i += 1; continue
+            j = i
+            while j+1 < n and yen[j+1]: j += 1
+            m = (i+j)//2; c = (0., 0.)
+            if ra[m] and np.ptp(H[i:j+1]) < .05 and bac(z := do(m)) > .02 and z.max()-z[0] > .01: c = next(((r*math.cos(a), r*math.sin(a)) for r in (.02, .04, .06, .08, .1) for a in np.arange(12)*math.pi/6 if bac(do(m, r*math.cos(a), r*math.sin(a), rong)) < .02), c)
+            neo.append((i, j, c)); i = j+1
+        if any(c != (0., 0.) for _, _, c in neo): k = [x for i, j, _ in neo for x in (i, j+.01)]; doi = np.stack([np.interp(np.arange(n), k, [x for *_, c in neo for x in (c[q], c[q])]) for q in (0, 1)], 1); P[:, :2] += doi
+        for i in np.flatnonzero(ra):
+            if i and ra[i-1] and yen[i] and yen[i-1] and abs(H[i]-H[i-1]) < .002: g[i] = g[i-1]; continue      # chân đứng yên
+            z = do(i, D=D if yen[i] else rong); g[i] = z.max() if bac(z) > .04 else max(z.max()-.016, z[0])      # đất dốc, vạch sơn thì theo giữa bàn chân
+        ra_ = g.copy(); i = 0
+        while i < n-1:
+            if not dx[i]: i += 1; continue
+            j = i+1
+            while j < n-1 and dx[j]: j += 1
+            bao_ = [i]      # quãng bước i..j: dây căng phía trên mặt đất
+            for k in range(i+1, j+1):
+                while len(bao_) > 1 and (g[bao_[-1]]-g[bao_[-2]])*(k-bao_[-2]) <= (g[k]-g[bao_[-2]])*(bao_[-1]-bao_[-2]): bao_.pop()
+                bao_.append(k)
+            ra_[i:j+1] = np.interp(np.arange(i, j+1), bao_, g[bao_]); i = j
+        return np.maximum(em(ra_, 1), g)
 
     def _s(s, t):
         q = s._xep_di(); v = s.s0
@@ -455,7 +504,7 @@ class DienVien(NhanVat):
         for c in X.chi.values():
             if c.loai != 'chan': continue
             P, H, G, cham, cao = buoc_[c.ten]; t = c.ten[-1]; kc = 'chan_'+t if c.ten.startswith('chan') else 'truoc_'+t; kb = 'ban_'+t if c.ten.startswith('chan') else 'ban_truoc_'+t; o = K[kc]
-            lech = nhan(quanh(LEN, H), np.stack([c.ben*o[:, 0], -o[:, 1], 0*o[:, 0]], 1))*L; W = P+lech; z = np.maximum(o[:, 2]*L, 0)+cao; W, them = giu_chan(W, z, L, dt, np.maximum(truot, np.clip(w*4, 0, 1)*(cao > 0)), bao); z = z+them; cham2 = np.clip(1-z/(.03*L), 0, 1)*cham; W[:, 2] = pos[:, 2]+z+cao_chan(W)
+            lech = nhan(quanh(LEN, H), np.stack([c.ben*o[:, 0], -o[:, 1], 0*o[:, 0]], 1))*L; W = P+lech; z = np.maximum(o[:, 2]*L, 0)+cao; W, them = giu_chan(W, z, L, dt, np.maximum(truot, np.clip(w*4, 0, 1)*(cao > 0)), bao); z = z+them; cham2 = np.clip(1-z/(.03*L), 0, 1)*cham; W[:, 2] = pos[:, 2]+z+cao_chan(W, H, c.ten)
             K[kb] = K[kb]+np.stack([G, 0*G], 1); q = nhan(T_(Z), W-pos)/co; q[:, 2] += bay/co; dat[c.ten] = (q, H-h, cham2*np.clip(1-bay/(.03*L), 0, 1))
         s._thang_bang(K, dat, can*(1-np.clip(w, 0, 1)), bay); s._ap_san(K, dat, pos, bay)
         # giải, đặt tay vào mốc, đẩy tay khỏi thân
