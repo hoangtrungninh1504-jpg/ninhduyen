@@ -22,7 +22,7 @@
 {"ma": "dv_thungr", "ten": "Thùng gỗ tròn", "ngan": "Dã ngoại", "tinh": "thùng gỗ tròn đai sắt", "kich": [0.72, 0.72, 0.8], "tam_giac": 3880, "goi": ["thùng rượu"], "dau": "1035d3a0695b"},
 {"ma": "dv_xehang", "ten": "Xe đẩy bán quà vặt", "ngan": "Đường phố", "tinh": "xe đẩy có mái che, kem và trái cây", "kich": [2.01, 1.13, 2.2], "tam_giac": 8792, "goi": ["xe đẩy", "xe bán kem", "quầy hàng rong"], "dau": "a67b0ccb84af"},
 {"ma": "dv_xecutk", "ten": "Xe cút kít", "ngan": "Dã ngoại", "tinh": "xe đẩy một bánh chở đất và hoa", "kich": [0.68, 1.68, 0.95], "tam_giac": 6328, "goi": ["xe rùa"], "dau": "6c1f6fb3110c"},
-{"ma": "dv_biendg", "ten": "Biển dừng lại", "ngan": "Đường phố", "tinh": "biển báo đỏ ghi DỪNG LẠI", "kich": [0.85, 0.14, 2.48], "tam_giac": 436, "goi": ["biển dừng", "biển stop"], "dau": "f29aa03961c8"},
+{"ma": "dv_biendg", "ten": "Biển dừng lại", "ngan": "Đường phố", "tinh": "biển báo đỏ ghi STOP", "kich": [0.85, 0.14, 2.48], "tam_giac": 436, "goi": ["biển dừng", "biển stop"], "dau": "f29aa03961c8"},
 {"ma": "dv_bienmt", "ten": "Biển gỗ chỉ đường", "ngan": "Đường phố", "tinh": "ba tấm gỗ mũi tên: biển, rừng, nhà", "kich": [1.06, 0.17, 1.98], "tam_giac": 1186, "goi": ["biển chỉ đường", "bảng chỉ đường"], "dau": "305e22ebddf6"},
 {"ma": "dv_nongth", "ten": "Cọc tiêu giao thông", "ngan": "Đường phố", "tinh": "cọc nón cam trắng", "kich": [0.44, 0.44, 0.68], "tam_giac": 1132, "goi": ["cọc tiêu", "nón giao thông"], "dau": "e0063a10669c"},
 {"ma": "dv_raocan", "ten": "Rào chắn đường", "ngan": "Đường phố", "tinh": "rào sọc đỏ trắng có đèn", "kich": [1.42, 0.57, 1.18], "tam_giac": 6400, "goi": ["rào chắn"], "dau": "41797778ef68"},

@@ -4,3 +4,4 @@ bin/
 __pycache__/
 phim3d/phim/
 phim3d/nhac_hat_*.wav
+phim3d/bang_diem/

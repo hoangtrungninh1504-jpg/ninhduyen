@@ -490,7 +490,7 @@ DS = {
     'dv_thungr': (thung_ruou, 'Thùng gỗ tròn', 'Dã ngoại', 'thùng gỗ tròn đai sắt'),
     'dv_xehang': (xe_ban_hang, 'Xe đẩy bán quà vặt', 'Đường phố', 'xe đẩy có mái che, kem và trái cây'),
     'dv_xecutk': (xe_cut_kit, 'Xe cút kít', 'Dã ngoại', 'xe đẩy một bánh chở đất và hoa'),
-    'dv_biendg': (bien_dung, 'Biển dừng lại', 'Đường phố', 'biển báo đỏ ghi DỪNG LẠI'),
+    'dv_biendg': (bien_dung, 'Biển dừng lại', 'Đường phố', 'biển báo đỏ ghi STOP'),
     'dv_bienmt': (bien_mui_ten, 'Biển gỗ chỉ đường', 'Đường phố', 'ba tấm gỗ mũi tên: biển, rừng, nhà'),
     'dv_nongth': (non_giao_thong, 'Cọc tiêu giao thông', 'Đường phố', 'cọc nón cam trắng'),
     'dv_raocan': (rao_chan, 'Rào chắn đường', 'Đường phố', 'rào sọc đỏ trắng có đèn'),
