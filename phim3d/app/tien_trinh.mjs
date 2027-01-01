@@ -1,6 +1,6 @@
 // Chạy tiến trình con: không bao giờ qua shell, đọc từng dòng, dừng được cả cây tiến trình.
 import { spawn, execFile } from 'node:child_process';
-import { renameSync } from 'node:fs';
+import { readFileSync, renameSync } from 'node:fs';
 import path from 'node:path';
 import { StringDecoder } from 'node:string_decoder';
 
@@ -18,8 +18,12 @@ export async function doiTen(cu, moi, { lan = 12, doi = renameSync } = {}) {
   }
 }
 
+/** Ảnh xem thử (xem_thu.mjs) do Claude gọi đang chạy trong thư mục phim này không: nó ghi số tiến trình của mình vào tệp. */
+export const TEP_XEM = 'dang_xem_thu.txt';
+export function dangXemThu(d) { try { const pid = Number(readFileSync(path.join(d, TEP_XEM), 'utf8')); process.kill(pid, 0); return pid > 0; } catch (e) { return e.code === 'EPERM'; } }
+
 /** Trả về { xong: Promise<{ma, tinHieu, duoi}>, huy() }. duoi = những dòng cuối để giải thích lỗi. */
-export function chay(lenh, thamSo, { cwd, env, vao, dong, hanGiay, tinHieu } = {}) {
+export function chay(lenh, thamSo, { cwd, env, vao, dong, hanGiay, tamDung, tinHieu } = {}) {
   let con, hen, ep, hetGio = false;
   const duoi = [];
   const xong = new Promise((xongViec) => {
@@ -48,7 +52,8 @@ export function chay(lenh, thamSo, { cwd, env, vao, dong, hanGiay, tinHieu } = {
     con.on('close', (ma, tinHieu) => { clearTimeout(hen); clearTimeout(ep); xongViec({ ma, tinHieu, duoi, hetGio }); });
     con.stdin.on('error', () => {});
     con.stdin.end(vao ?? '');
-    if (hanGiay) hen = setTimeout(() => { hetGio = true; huy(); }, hanGiay * 1000);
+    // tamDung(): những lúc này không tính vào hạn. Vẫn có trần gấp ba hạn để không bao giờ chờ mãi.
+    if (hanGiay && tamDung) { let truoc = Date.now(), tinh = 0, tat = 0; hen = setInterval(() => { const n = Date.now(), d = n - truoc; truoc = n; tat += d; if (!tamDung()) tinh += d; if (tinh >= hanGiay * 1000 || tat >= hanGiay * 3000) { clearInterval(hen); hetGio = true; huy(); } }, Math.min(1000, hanGiay * 100)); } else if (hanGiay) hen = setTimeout(() => { hetGio = true; huy(); }, hanGiay * 1000);
   });
   function huy() {
     if (!con?.pid || con.exitCode !== null || con.signalCode !== null) return;

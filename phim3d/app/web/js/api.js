@@ -85,6 +85,11 @@ class Api {
   taoLoiTat(d) { return this.goi('/api/loi-tat', d); }
   goLoiTat() { return this.goi('/api/loi-tat/go', {}); }
   banCu(viec, d = {}) { return this.goi(`/api/ban-cu/${viec}`, d); }   // tim | chon | xem | lay | dung
+  /** Tệp hỗ trợ: { ten, blob }. Máy nhiều phim phải gom vài giây. */
+  async hoTro() {
+    let r; try { r = await fetch('/api/ho-tro'); if (r.ok) return { ten: /filename="([^"]+)"/.exec(r.headers.get('content-disposition') ?? '')?.[1] ?? 'ntv-ho-tro.txt', blob: await r.blob() }; } catch { throw new LoiMang('App đã dừng. Mở lại tệp NTVRenderVideoGame rồi thử lại.'); }
+    throw new Error((await r.json().catch(() => ({}))).loi ?? 'Chưa gom được tệp hỗ trợ. Bấm lại một lần nữa.');
+  }
   moThuMuc(id) { return this.goi('/api/mo-thu-muc', id ? { id } : {}); }
 
   /* Đường dẫn ảnh, phim, tiếng */

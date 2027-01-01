@@ -2,7 +2,7 @@
     python kiem_tai_lieu_dv.py      -> dòng cuối là JSON {"loi": [...], "so": {...}}"""
 import json, os, re, sys, unicodedata
 G = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..'); sys.path.insert(0, os.path.join(G, 'nguon'))
-import kho_nv, dong_tac, nhay_mua, tuong_tac, cam_xuc_than, net_mat, dong_tac_chay
+import kho_nv, dong_tac, nhay_mua, tuong_tac, cam_xuc_than, net_mat, dong_tac_chay, doi_thuong
 
 d = unicodedata.normalize('NFC', open(os.path.join(G, 'app', 'DIEN_VIEN.md'), encoding='utf-8').read()); loi, so = [], {}
 def thu(nhom, ds, f):
@@ -20,6 +20,8 @@ thu('nhân vật tên', ten, kho_nv.tim)
 _k = {dong_tac.chuan(x) for v in dong_tac.TEN.values() for x in v} | set(dong_tac._KHAC); co = lambda x: dong_tac.chuan(x) in _k or any(dong_tac.chuan(x) in v for v in dong_tac._TT.values())
 thu('dáng đi', [x.strip("'") for x in ma(re.search(r'- `kieu`: (.*)', muc['2'])[1])], lambda x: x in dong_tac_chay.DANG_DI or co(x))
 c = re.search(r'- Có sẵn: (.*)', muc['3'])[1]; thu('động tác', [x.strip() for x in re.split(r'[,.]', re.sub(r'`[^`]+`|Bốn chân:|Chim:', ' ', c)) if x.strip()]+ma(c), co)
+v = muc['3'].split('**Việc đời thường')[1].split('\n- **')[0]; cc = muc['3'].split('**Cử chỉ bàn tay**')[1].split('Ví dụ')[0]; thu('cử chỉ', ma(cc), co); thu('việc đời thường', [x for x in ma(v) if '(' not in x and '=' not in x and '.' not in x], lambda x: doi_thuong.tim(x))
+loi += [f'DIEN_VIEN.md thiếu việc: {x}' for x in doi_thuong.TEN if f'`{x}`' not in v]
 m4 = muc['4'].split('\n'); thu('cảm xúc', re.search(r': `([a-z_ ]+)`', m4[0])[1].split(), lambda x: net_mat.mat_cua(x) is not None)
 thu('diễn', re.search(r': `([a-z_ ]+)`', m4[1])[1].split(), lambda x: x in cam_xuc_than.CAM_XUC)
 dieu = re.search(r'- Điệu: `([a-z_ ]+)`.*?`(\w+)`', muc['5']); thu('điệu', dieu[1].split()+[dieu[2]], lambda x: x in nhay_mua.DIEU)

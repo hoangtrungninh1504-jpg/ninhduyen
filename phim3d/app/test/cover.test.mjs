@@ -209,7 +209,9 @@ test('phim lên bảng phân cảnh thì được chấm và tự nhờ sửa, t
   const len = (cu) => { writeFileSync(srv.hang.d(v.id, 'phan_canh.json'), JSON.stringify({ cu, loi: [], bia: 1 })); Object.assign(v, { trang_thai: 'duyet', cu_luc: (v.cu_luc ?? 0) + 1 }); }, dung = bd.cu.map((q) => ({ tu: q.tu, den: q.den, co: 'Cận cảnh', ai: [] }));
   len(dung.slice(0, 2)); await c.xemPhim(); assert.equal(v.trang_thai, 'cho', 'tự gửi sửa'); assert.match(v.yeu_cau, /Phim có 2 cú, bản dựng có 4 cú/); assert.equal(x.phim[0].sua_lan, 1); len(dung.slice(0, 2)); await c.xemPhim(); assert.equal(v.trang_thai, 'duyet', 'không khá hơn thì thôi'); await c.xemPhim(); assert.equal(x.phim[0].sua_lan, 1);
   len(dung); await c.xemPhim(); assert.equal(x.phim[0].diem.diem, 100); assert.equal(v.trang_thai, 'duyet');
-  v.yeu_cau = 'Bỏ cú 2'; len(dung.slice(0, 3)); x.phim[0].sua_lan = 0; await c.xemPhim(); assert.equal(v.trang_thai, 'duyet', 'người dùng tự sửa thì app không kéo về bản cũ'); await c.tat();
+  v.yeu_cau = 'Bỏ cú 2'; len(dung.slice(0, 3)); x.phim[0].sua_lan = 0; await c.xemPhim(); assert.equal(v.trang_thai, 'duyet', 'người dùng tự sửa thì app không kéo về bản cũ');
+  // Nút sửa chỗ lệch: phim dài thì hàng đợi trả lời hứa, trang vẫn phải nhận được mã phim.
+  const that = srv.hang.sua; srv.hang.sua = async () => ({ id: 'phimdai1' }); const r = await c.lenh(`/api/cover/${x.ma}/sua-lech`, {}).finally(() => { srv.hang.sua = that; }); assert.deepEqual([r.ma, r.than.id], [201, 'phimdai1']); await c.tat();
 });
 
 test('chia chương: luôn ở chỗ cắt thật, tối đa 30 giây, không cắt giữa câu nói, cú quá dài thì bẻ', async () => {

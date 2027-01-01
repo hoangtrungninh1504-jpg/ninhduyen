@@ -1,7 +1,7 @@
 // Xưởng tự tạo: nhân vật, bối cảnh và âm thanh. Tả bằng lời cho Claude điền, chọn mẫu, rồi chỉnh từng nét; bảng chỉnh dựng theo KHO.bang.
 import { api } from './api.js';
 import { $, $$, bao, congTac, docTo, el, hoi, keo, moTo, nut, oChon, oDoan, so, truong } from './chung.js';
-import { KHO, taiKho } from './trang_thai.js';
+import { TT, cauCho, KHO, taiKho } from './trang_thai.js';
 import { S as FORM, dienForm, duaVao } from './lam_phim.js';
 
 const CFG = {
@@ -27,7 +27,7 @@ export function moXuong(x) {
   /** Mỗi lúc một việc; việc mới thay việc cũ. */
   const cho = async (n, chu, f) => {
     dung?.abort(); const a = dung = new AbortController(), goc = n.textContent, t0 = Date.now(), nut3 = [nXem, nLuu, nTa]; loi.hidden = true; for (const b of nut3) b.disabled = true;
-    const dh = setInterval(() => { n.lastChild.textContent = `${chu} ${Math.round((Date.now() - t0) / 1000)} giây`; }, 1000); n.lastChild.textContent = chu;
+    const dh = setInterval(() => { const w = !laAm && TT.cho_nang?.find((c) => c.loai === 'xuong'); n.lastChild.textContent = `${w ? 'Đang chờ' : chu} ${Math.round((Date.now() - t0) / 1000)} giây`; if (w) { cho_ = true; nhac.textContent = cauCho(w.cho); } else if (cho_) { cho_ = false; nhac.textContent = ''; } }, 1000); let cho_ = false; n.lastChild.textContent = chu;
     try { await f(a.signal, (c) => { chu = c; }); } catch (e) { if (e.name !== 'AbortError') { loi.textContent = e.message; loi.hidden = false; } } finally { clearInterval(dh); n.lastChild.textContent = goc; for (const b of nut3) b.disabled = false; if (dung === a) dung = null; }
   };
   const xem = async (th) => { const d = dau(), r = await C.goi('xem', gui(), th); lanXem = d; datXem(C.xem(r)); nhac.textContent = laAm && r.dai ? `Dài ${so(r.dai)} giây` : ''; docTo(laAm ? 'Có tiếng rồi' : 'Có hình rồi'); };

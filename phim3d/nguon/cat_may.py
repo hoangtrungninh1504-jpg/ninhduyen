@@ -62,8 +62,10 @@ def soi(p, vao=None, sang=None):
             goc = math.degrees(v[m]['huong'].angle(u[m]['huong'])); co = v[m]['co']/u[m]['co']
             if goc < GOC_GIONG and 1/CO_GIONG < co < CO_GIONG and math.hypot(v[m]['x']-u[m]['x'], v[m]['y']-u[m]['y']) < .25: ra.append(f'hai cú máy nối nhau ở giây {_g(a)} quá giống (lệch {goc:.0f} độ, cỡ gần bằng nhau) nên hình bị giật: đổi góc trên 30 độ, hoặc đổi hẳn cỡ hình, hoặc gộp làm một cú')
         for m in chung:
-            if m._s(t+.1)-m._s(t-.1) < .4: continue      # đứng yên thì không có hướng chạy
-            _, h, _, _ = m._vi_tri(t); di = Vector((math.sin(h), -math.cos(h), 0)); k = []
+            lai = getattr(m, 'viec_lai', ()); d = m._q(t+.1)-m._q(t-.1) if lai else m._s(t+.1)-m._s(t-.1)
+            if (abs(d) if lai else d) < .4: continue      # đứng yên thì không có hướng chạy
+            if lai and any(g0 < b/FPS and g1 > dau[i-1]/FPS and abs(goc) > 1 for g0, g1, goc, _ in m._khuc_cua()): continue      # một trong hai cú thấy xe rẽ, quay đầu: đổi hướng là có lý do
+            _, h, _, _ = m._vi_tri(t); di = Vector((math.sin(h), -math.cos(h), 0))*(1 if d > 0 else -1); k = []
             for x in (ds[i-1], c): p.chieu(x, t, (0, 0, 0)); k.append(di.dot(x['o'].rotation_euler.to_matrix().col[0]))
             if k[0]*k[1] < 0 and min(abs(k[0]), abs(k[1])) > .5: ra.append(f'chỗ cắt ở giây {_g(a)} làm {m.ten} đang chạy sang {"phải" if k[0] > 0 else "trái"} bỗng chạy sang {"phải" if k[1] > 0 else "trái"}: giữ máy cùng một bên xe (cùng dấu x của lech), hoặc thêm p.chuyen({_g(a)}, \'lia\')')
     noi = [(n, a, b-.12) for n in p.nv for ds_ in n.loi.values() for a, b, *_ in ds_]

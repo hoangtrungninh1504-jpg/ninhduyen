@@ -1,10 +1,11 @@
 // Kiểm tra và cài những thứ app cần: Node, Claude Code, Python 3.13, bpy cùng thư viện, ffmpeg, kiểu dựng hình.
-import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { createHash } from 'node:crypto';
+import { closeSync, existsSync, mkdirSync, mkdtempSync, openSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync, writeSync } from 'node:fs';
 import { spawn } from 'node:child_process';
 import { homedir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { chay, heThong, hoi } from './tien_trinh.mjs';
+import { chay, doiTen, heThong, hoi } from './tien_trinh.mjs';
 import { timClaude } from './claude.mjs';
 import { canTrong } from './o_dia.mjs';
 import { ghiBen } from './ben_vung.mjs';
@@ -104,13 +105,50 @@ export function envClaude() {
   return { ...e, BASH_DEFAULT_TIMEOUT_MS: '900000', BASH_MAX_TIMEOUT_MS: '1200000', CLAUDE_BASH_MAINTAIN_PROJECT_WORKING_DIR: '1' };
 }
 
+/** Python 3.13 cho Linux chưa có bản này (Ubuntu 22.04, 24.04...): bản dựng sẵn của dự án python-build-standalone, chạy thẳng từ thư mục, không cần quyền quản trị.
+ *  Giấy phép PSF của Python, mã dựng MPL 2.0. Người dùng tải thẳng từ nơi phát hành; mã SHA-256 lấy từ tệp SHA256SUMS của đúng bản này. Chỉ x86_64 với glibc vì bộ dựng hình Blender cũng chỉ có bản đó. */
+export const PY_LINUX = { ban: '3.13.18', url: 'https://github.com/astral-sh/python-build-standalone/releases/download/20261215/cpython-3.13.18%2B20261215-x86_64-unknown-linux-gnu-install_only_stripped.tar.gz', ma: 'ff74eb4cbfedf13968cb04545b4626bbcd1c05bf976f7dbaa625cb5143ef44b7', co: 31647691 };
+const PY_RIENG = path.join(MOI_TRUONG, 'python313'), PY_RIENG_CHAY = path.join(PY_RIENG, 'bin', 'python3.13');
+const coPyLinux = () => process.platform === 'linux' && process.arch === 'x64' && !!process.report?.getReport().header.glibcVersionRuntime;
+
+/** Tải, đối chiếu mã, giải nén vào `dich`. Chỉ đổi tên sang chỗ thật khi đã chạy thử được, nên hỏng giữa chừng không để lại bản dở. Trả về đường dẫn python3.13. */
+export async function taiPython({ nguon = PY_LINUX, dich = PY_RIENG, bao = () => {}, giuViec = () => {}, choMs = 60000 } = {}) {
+  const cha = path.dirname(dich), nhan = 'Tải Python 3.13'; mkdirSync(cha, { recursive: true });
+  for (const t of readdirSync(cha)) if (/^py_tam_\w{6}$/.test(t) && Date.now() - statSync(path.join(cha, t)).mtimeMs > 3600e3) rmSync(path.join(cha, t), { recursive: true, force: true }); // lần trước bị tắt ngang
+  const tam = mkdtempSync(path.join(cha, 'py_tam_')), goi = path.join(tam, 'python.tar.gz'), dung = new AbortController();
+  giuViec({ huy: () => dung.abort() });
+  try {
+    let hong;
+    for (let lan = 1; lan <= 3; lan++) {
+      let f, hen; const cho = () => { clearTimeout(hen); hen = setTimeout(() => dungLan.abort(), choMs); }, dungLan = new AbortController(), huy = () => dungLan.abort(); dung.signal.addEventListener('abort', huy, { once: true });
+      try {
+        bao({ buoc: nhan, chu: 'Khoảng 30 MB, để trong thư mục của app.', phan: 0 }); cho();
+        const r = await fetch(nguon.url, { signal: dungLan.signal }); if (!r.ok) throw new Error(`máy chủ trả lời ${r.status}`);
+        const bam = createHash('sha256'); let co = 0, truoc = -1; f = openSync(goi, 'w');
+        for await (const b of r.body) { cho(); writeSync(f, b); bam.update(b); co += b.length; if (co > nguon.co * 1.1) throw new Error('tệp tải về to bất thường'); const p = Math.min(100, Math.floor((co / nguon.co) * 100)); if (p !== truoc) { truoc = p; bao({ buoc: nhan, phan: p / 100 }); } }
+        if (bam.digest('hex') !== nguon.ma) throw new Error('tệp tải về không đúng mã kiểm tra');
+        hong = null; break;
+      } catch (e) { hong = e; if (dung.signal.aborted) throw new Error('Đã dừng cài đặt.'); if (e.code === 'ENOSPC') throw new Error('Ổ đĩa đã đầy khi tải Python 3.13. Xóa bớt tệp rồi bấm Cài phần còn thiếu lần nữa.'); if (lan < 3) await new Promise((x) => setTimeout(x, Math.min(choMs, 1500 * lan))); } finally { clearTimeout(hen); dung.signal.removeEventListener('abort', huy); if (f !== undefined) closeSync(f); }
+    }
+    if (hong) throw new Error(`Không tải được Python 3.13. Kiểm tra mạng rồi bấm Cài phần còn thiếu lần nữa.\nChi tiết: ${hong.name === 'AbortError' ? 'mạng đứng quá lâu' : hong.cause?.message ?? hong.message}`);
+    bao({ buoc: nhan, chu: 'Đã tải xong, đang giải nén', phan: null });
+    const t = chay('tar', ['-xzf', 'python.tar.gz', '--no-same-owner'], { cwd: tam, hanGiay: 300 }); giuViec(t); const g = await t.xong, py = path.join(tam, 'python', 'bin', 'python3.13');
+    if (g.ma !== 0) throw new Error(`Không giải nén được Python 3.13.\nChi tiết: ${g.loi ?? g.duoi.slice(-2).join(' | ')}`);
+    const thu = await hoi(py, ['-c', THU_PY], { hanGiay: 60 }); if (!/PY 3 13 /.test(thu.ra)) throw new Error(`Python 3.13 vừa tải không chạy được trên máy này.\nChi tiết: ${thu.loi ?? thu.duoi.slice(-2).join(' | ')}`);
+    rmSync(dich, { recursive: true, force: true }); await doiTen(path.join(tam, 'python'), dich); return path.join(dich, 'bin', 'python3.13');
+  } finally { rmSync(tam, { recursive: true, force: true }); }
+}
+
+/** Ubuntu tách venv ra gói riêng: có python3.13 mà thiếu phần này thì không tạo được môi trường, coi như chưa có. */
+const THU_PY = `import sys${WIN ? '' : ',venv,ensurepip'};print("PY",*sys.version_info[:3])`;
+
 async function timPython() {
   const nha = homedir(), la = process.env.LOCALAPPDATA, pf = process.env.ProgramFiles;
   const ung = WIN
     ? [['py', '-3.13'], ...[la && path.join(la, 'Programs', 'Python', 'Python313', 'python.exe'), pf && path.join(pf, 'Python313', 'python.exe')].filter((f) => f && existsSync(f)).map((f) => [f]), ['python3.13'], ['python']]
-    : [['python3.13'], ['/usr/local/bin/python3.13'], [path.join(nha, '.local', 'bin', 'python3.13')], ['python3']];
+    : [['python3.13'], ...(existsSync(PY_RIENG_CHAY) ? [[PY_RIENG_CHAY]] : []), ['/usr/local/bin/python3.13'], [path.join(nha, '.local', 'bin', 'python3.13')], ['python3']];
   for (const [lenh, ...truoc] of ung) {
-    const r = await hoi(lenh, [...truoc, '-c', 'import sys;print("PY",*sys.version_info[:3])']);
+    const r = await hoi(lenh, [...truoc, '-c', THU_PY]);
     const m = r.ma === 0 && r.ra.match(/PY (\d+) (\d+) (\d+)/);
     if (m && m[1] === '3' && m[2] === '13') return { lenh, truoc, ban: `${m[1]}.${m[2]}.${m[3]}` };
   }
@@ -184,7 +222,7 @@ export async function kiemTra() {
     { ma: 'node', ten: 'Node.js', tot: Number(node.split('.')[0]) >= 18, chu: `Bản ${node}.` },
     claude,
     python ? { ma: 'python', ten: 'Python 3.13', tot: true, chu: python.ban === '3.13' ? 'Đã có trong bộ dựng hình.' : `Bản ${python.ban}.` }
-      : { ma: 'python', ten: 'Python 3.13', tot: false, tuCai: WIN, chu: 'Chưa có đúng bản 3.13. Bộ dựng hình chỉ chạy với bản này.', cachLam: { buoc: WIN ? 'Bấm Cài phần còn thiếu để app tự cài bằng winget. Không được thì tải bản 3.13 tại python.org.' : 'Cài Python 3.13 từ python.org hoặc bằng lệnh dưới, rồi bấm Kiểm tra lại.', lenh: WIN ? 'winget install -e --id Python.Python.3.13' : 'sudo apt install python3.13 python3.13-venv', link: 'https://www.python.org/downloads/' } },
+      : { ma: 'python', ten: 'Python 3.13', tot: false, tuCai: WIN || coPyLinux(), chu: 'Chưa có đúng bản 3.13. Bộ dựng hình chỉ chạy với bản này.', cachLam: { buoc: WIN ? 'Bấm Cài phần còn thiếu để app tự cài bằng winget. Không được thì tải bản 3.13 tại python.org.' : coPyLinux() ? 'Bấm Cài phần còn thiếu để app tự tải bản dùng riêng, khoảng 30 MB, không cần mật khẩu quản trị.' : 'Cài Python 3.13 từ python.org hoặc bằng lệnh dưới, rồi bấm Kiểm tra lại.', lenh: WIN ? 'winget install -e --id Python.Python.3.13' : 'sudo apt install python3.13 python3.13-venv', link: 'https://www.python.org/downloads/' } },
     { ma: 'goi', ten: 'Bộ dựng hình Blender', tot: thieu.length === 0 && !caiDo, tuCai: true, chu: caiDo ? 'Lần cài trước chưa xong. Bấm Cài phần còn thiếu để làm nốt, app không tải lại từ đầu.' : goi?.hetGio ? MAY_CHAM : thieu.length === 0 ? `Blender ${co.bpy} và các thư viện đã sẵn sàng.` : existsSync(py) ? `Còn thiếu: ${thieu.map((g) => g.split('==')[0]).join(', ')}. Bấm Cài phần còn thiếu để tải thêm.` : 'Chưa cài. Bấm Cài phần còn thiếu để tải, khoảng 250 đến 450 MB, chỉ một lần.' },
     { ma: 'ffmpeg', ten: 'Ghép video (ffmpeg)', tot: !!ff, tuCai: true, chu: ff ? 'Đã sẵn sàng.' : 'Chưa có. Bấm Cài phần còn thiếu để app tải bản dùng riêng.' },
     { ma: 'may_ve', ten: 'Kiểu vẽ', tot: true, chu: chuVe },
@@ -198,7 +236,7 @@ export async function kiemTra() {
 /** Bước cài không đo được phần trăm: nói trước thường mất bao lâu, để người dùng không tưởng app treo. */
 export const THUONG_MAT = {
   'Đang cài Python 3.13 bằng winget': 'Thường mất một đến ba phút.', 'Tạo thư mục riêng cho bộ dựng hình': 'Thường mất khoảng một phút.', 'Cài bộ dựng hình Blender': 'Thường mất vài phút, tùy mạng và ổ đĩa.',
-  'Mở thử bộ dựng hình': 'Thường mất dưới một phút.', 'Cài phần ghép video': 'Thường mất dưới một phút.', 'Thử máy vẽ nhanh bằng card đồ họa': 'Thường mất dưới một phút.', 'Thử Blender bằng card đồ họa': 'Có máy mất vài phút.', 'Tải giọng đọc tiếng Việt': 'Thường mất một đến ba phút, tùy mạng.',
+  'Tải Python 3.13': 'Thường mất dưới một phút, tùy mạng.', 'Mở thử bộ dựng hình': 'Thường mất dưới một phút.', 'Cài phần ghép video': 'Thường mất dưới một phút.', 'Thử máy vẽ nhanh bằng card đồ họa': 'Thường mất dưới một phút.', 'Thử Blender bằng card đồ họa': 'Có máy mất vài phút.', 'Tải giọng đọc tiếng Việt': 'Thường mất một đến ba phút, tùy mạng.',
 };
 /** Gắn giờ bắt đầu cho từng chặng cài; cùng chặng thì giữ giờ cũ. */
 export function gioBuoc(t, cu, nay = Date.now()) { const chang = (x) => `${x?.buoc}|${x?.phan == null ? x?.chu ?? '' : 'phan'}`; return { ...t, tu: cu?.tu && chang(cu) === chang(t) ? cu.tu : nay, ...(THUONG_MAT[t.buoc] ? { thuong: THUONG_MAT[t.buoc] } : {}) }; }
@@ -223,6 +261,7 @@ export async function caiDat(bao, giuViec) {
       p = await timPython();
       if (!p) throw loi('Không tự cài được Python 3.13. Tải bản 3.13 tại python.org, cài xong bấm Cài phần còn thiếu lần nữa.', r);
     }
+    if (!p && coPyLinux()) p = { lenh: await taiPython({ bao, giuViec }), truoc: [] };
     if (!p) throw new Error('Máy chưa có Python 3.13. Cài theo hướng dẫn ở mục Python 3.13 rồi bấm Cài phần còn thiếu lần nữa.');
     bao({ buoc: 'Tạo thư mục riêng cho bộ dựng hình', phan: null });
     const kho = path.join(MOI_TRUONG, ...(WIN ? ['Lib'] : ['lib', 'python3.13']), 'site-packages'); // pip chép dở thì venv không tự vá được, phải bỏ trước
