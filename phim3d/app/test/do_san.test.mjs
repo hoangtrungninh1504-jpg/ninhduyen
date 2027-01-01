@@ -12,15 +12,7 @@ const T = path.dirname(fileURLToPath(import.meta.url)), D = path.join(T, '..', '
 const co = async (ma) => !!PY && (await hoi(PY, ['-c', ma], { hanGiay: 90 }).catch(() => ({ ma: 1 }))).ma === 0, coNp = await co('import numpy'), coBpy = coNp && await co('import bpy, scipy, skimage');
 const kiem = async (...ts) => { const r = await hoi(PY, [path.join(T, 'kiem_do_san.py'), D, ...ts], { hanGiay: 300 }); assert.equal(r.ma, 0, r.duoi.join('\n')); return JSON.parse(r.ra.trim().split('\n').at(-1)); };
 
-test('đủ từ 40 món, mỗi món một lưới một ảnh, cả kho dưới 10 MB, không tệp thừa', () => {
-  assert.ok(ds.length >= 40, `${ds.length} món`); assert.deepEqual(readdirSync(D).sort(), ['do_san.json', ...ds.flatMap((x) => [`${x.ma}.npz`, `${x.ma}.webp`])].sort()); let tong = 0;
-  for (const x of ds) { assert.match(x.ma, /^dv_[a-z0-9]{6}$/); assert.ok(x.ten && x.ngan && x.tinh && x.kich.length === 3, x.ma); const b = readFileSync(path.join(D, `${x.ma}.webp`)); assert.deepEqual([b.toString('latin1', 0, 4), b.toString('latin1', 8, 12)], ['RIFF', 'WEBP'], x.ma); assert.ok(b.length > 800 && b.length < 60e3, `${x.ma}: ảnh ${b.length} byte`); }
-  for (const f of readdirSync(D)) tong += statSync(path.join(D, f)).size; assert.ok(tong < 10e6, `${tong} byte`);
-});
-test('lưới từng món hợp lệ, đúng cỡ đã ghi, đứng vững trên mặt đất', { skip: coNp ? false : 'chưa có Python kèm numpy' }, async () => { const r = await kiem(); assert.deepEqual(r.loi, []); assert.equal(r.so, ds.length); });
-test('dựng lại từ do_san.py ra đúng hình đã cất', { skip: coBpy ? false : 'chưa có bpy' }, async () => { assert.deepEqual((await kiem('lai')).loi, []); });
-
-/* ── Nối vào app ── */
+// Nạp app và đặt before, after TRƯỚC bài đầu tiên: nạp sau thì bộ chạy bài của Node có lúc kết thúc khi các bài sau còn chờ.
 const GOC = mkdtempSync(path.join(tmpdir(), 'ntv đồ sẵn ')); Object.assign(process.env, { NTV_DU_AN: path.join(GOC, 'du_an'), NTV_TU_TAO: path.join(GOC, 'tu_tao'), NTV_KHO_AM: path.join(GOC, 'kho_am'), NTV_KHO_TN: path.join(GOC, 'kho_tn'), NTV_MOI_TRUONG: path.join(GOC, 'mt') });
 const { doSanNhacTen, nhacDoSan } = await import('../do_san.mjs'), { AN, docYeuCau, loiNhac } = await import('../kho.mjs'), { taoServer, moCong } = await import('../server.mjs'), { nhacDanY } = await import('../phim_dai.mjs'), { khoaCanh } = await import('../canh_nhanh.mjs');
 let pw; try { pw = createRequire(import.meta.url)('playwright'); } catch { /* không có */ }
@@ -28,6 +20,14 @@ let srv, u; before(async () => { srv = taoServer({ xemMoiTruong: async () => ({ 
 after(async () => { await srv.hang.tat(); srv.close(); srv.closeAllConnections?.(); rmSync(GOC, { recursive: true, force: true, maxRetries: 20, retryDelay: 250 }); });
 const goi = async (d, than) => { const r = await fetch(u + d, than === undefined ? {} : { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(than) }); return { ma: r.status, kieu: r.headers.get('content-type'), b: Buffer.from(await r.arrayBuffer()) }; }, j = async (...x) => JSON.parse((await goi(...x)).b);
 const YC = { prompt: 'Hổ đi chơi', boi_canh: 'rung', chat_luong: 'nhap', dai: 10, nhan_vat: [], loi_thoai: [], phu_de: false };
+
+test('đủ từ 40 món, mỗi món một lưới một ảnh, cả kho dưới 10 MB, không tệp thừa', () => {
+  assert.ok(ds.length >= 40, `${ds.length} món`); assert.deepEqual(readdirSync(D).sort(), ['do_san.json', ...ds.flatMap((x) => [`${x.ma}.npz`, `${x.ma}.webp`])].sort()); let tong = 0;
+  for (const x of ds) { assert.match(x.ma, /^dv_[a-z0-9]{6}$/); assert.ok(x.ten && x.ngan && x.tinh && x.kich.length === 3, x.ma); const b = readFileSync(path.join(D, `${x.ma}.webp`)); assert.deepEqual([b.toString('latin1', 0, 4), b.toString('latin1', 8, 12)], ['RIFF', 'WEBP'], x.ma); assert.ok(b.length > 800 && b.length < 60e3, `${x.ma}: ảnh ${b.length} byte`); }
+  for (const f of readdirSync(D)) tong += statSync(path.join(D, f)).size; assert.ok(tong < 10e6, `${tong} byte`);
+});
+test('lưới từng món hợp lệ, đúng cỡ đã ghi, đứng vững trên mặt đất', { skip: coNp ? false : 'chưa có Python kèm numpy' }, async () => { const r = await kiem(); assert.deepEqual(r.loi, []); assert.equal(r.so, ds.length); });
+test('dựng lại từ do_san.py ra đúng hình đã cất', { skip: coBpy ? false : 'chưa có bpy' }, async () => { assert.deepEqual((await kiem('lai')).loi, []); });
 
 test('lời kể nhắc món nào thì nhận ra món đó: tên, cách gọi khác, gõ không dấu; không nhận nhầm', () => {
   const t = (s, an) => doSanNhacTen(s, an).map((x) => x.ten).sort(); assert.deepEqual(t('Bé Na tìm thấy rương kho báu cạnh đống lửa trại, rồi cắt bánh kem.'), ['Bánh sinh nhật', 'Rương kho báu', 'Đống lửa trại'].sort());
