@@ -68,9 +68,11 @@ class Ghep:
                     for n, j in NGON_TEN:
                         k1, k2 = f'{n}_{t}_1', f'{n}_{t}_2'
                         if k1 in kh: q.ngon.append(co(k1, k2)); q.so_ngon.append(j); q.lech_ngon.append(sg*{0: .3, 1: .16, 2: 0., 4: -.18}[j])
+        from types import SimpleNamespace; X.chan_them = [SimpleNamespace(ten=n, loai='chan', tren=X.so(a), duoi=X.so(b), ban=X.so(c), goc=X.so(cha[a]), lech=float(l)) for n, (a, b, c, l) in (s.r.get('chan_them') or {}).items()]      # chân thứ 5 tới 8: dien_vien._chan_them giải sau cùng
         # bán kính phần thịt quanh từng xương, đo từ da thật
         X.xong()
         if not any(c.loai == 'chan' for c in X.chi.values()): X.L = max(.1, float(X.D[0][2]))
+        X.L *= float(s.r.get('sai_chan') or 1)
         X.do.setdefault('ban_tay', .1); X.do.setdefault('ban_chan', .1); X.do['vai_x'] = abs(kh['vai_T'][0]) if 'vai_T' in kh else .1; X.do['tay'] = X.chi['tay_T'].dai if 'tay_T' in X.chi else .3
         for (o, w), V in zip(s.da, s.V):
             for k, u in w.items():
@@ -197,6 +199,9 @@ def kenh_tu_dt(X, dt, he_so=None):
             f = lambda j: g.get(j, g.get(2, g.get(1, np.full(n, .2)))); K['ngon_'+t] = np.stack([f(0)*1.3, f(1), f(2), (f(2)+f(4))/2, f(4), np.clip(1-np.max([f(1), f(2), f(4)], 0)*4, 0, 1)*.35], 1)
     for k, i in co.items():
         if i not in da and k in G: K['@'+k] = goc_cnx(G[k])
+    if getattr(X, 'chan_them', ()) and 'cóc' not in dt['ten']:      # nhện, bọ chân xoè ngang: góc chân của thú đứng thẳng làm gãy dáng, nên bàn chân đứng yên, thân nhún theo nhạc, chân trước chỉ nhấc lên
+        for c in X.chi.values():
+            sau = c.ten.startswith('chan'); t = c.ten[-1]; k = ('chan_' if sau else 'truoc_')+t; K[k] = np.stack([0*b, 0*b, 0*b if sau else np.clip(K[k][:, 2]-.10, 0, .6)], 1); K[('ban_' if sau else 'ban_truoc_')+t] = np.zeros((n, 2)); K.pop('goi_'+t, None)
     K.pop('@chia', None); return KenhDT(dt, b, K)
 
 
