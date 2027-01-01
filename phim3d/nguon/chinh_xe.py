@@ -4,6 +4,7 @@ Người lái vừa xe thì không đụng gì: xe không người lái và xe n
 Xe đạp: yên hạ xuống, đưa tới trước; đùi đĩa ngắn lại; bàn đạp lót guốc. Chân quá ngắn (em bé, chim, gấu) thì lắp thêm trục bàn đạp trẻ em phía trên trục cũ.
 Hai xe: ghi đông thu hẹp, kéo về gần bằng cổ nối; người lái ngồi giữa yên chứ không trôi khỏi mũi yên.
 Một xe cả phim chỉ chỉnh một kiểu, theo người lái nhỏ nhất.
+Người ngồi sau chân ngắn không tới gác chân: lắp thêm đôi gác chân trẻ em vừa tầm, để gối gập, ngồi hẳn trên yên.
 """
 import json, math
 import numpy as np
@@ -150,3 +151,30 @@ def vua(nv, xe, c, giai):
     if cu and (q is None or cu['q']['tam_voc'] <= q['tam_voc']): q = cu['q']      # xe đã chỉnh cho người nhỏ hơn thì giữ
     elif q: dat(xe, q)
     return ghe(c, q, d) if q else c
+
+
+def gac_sau(nv, xe, ten, c):
+    """Người ngồi sau chân chưa tới chỗ gác thì duỗi thẳng đơ như đứng: trả về chỗ ngồi có gác chân cao vừa tầm (gối gập), xe hai bánh thì lắp thêm đôi gác đó."""
+    import len_xe as LX
+    d = SoDo(nv._than_tt, nv.co); l = d.chan; y, H = c['ngoi'][1], c['ngoi'][2]+d.hang; cx, cy, cz = c['chan']
+    if math.dist((d.hx, y, H), (cx, cy, cz+d.mc)) <= .90*l: return c
+    V = []; I = np.linalg.inv(np.array(xe.xe.matrix_world))
+    for o in xe.xe.children_recursive:
+        if o.type == 'MESH' and not o.hide_render: v = np.empty(len(o.data.vertices)*3, 'f'); o.data.vertices.foreach_get('co', v); M = I@np.array(o.matrix_world); V.append(v.reshape(-1, 3)@M[:3, :3].T+M[:3, 3])
+    V = np.concatenate(V); yf = y-.42*l; x = d.hx
+    for _ in range(4):      # bàn chân, ống chân nằm ngoài thân xe; chân choãi ra bao nhiêu thì gác cao lên bấy nhiêu
+        z = H-math.sqrt(max((.77*l)**2-(y-yf)**2-(x-d.hx)**2, (.3*l)**2)); g = (np.abs(V[:, 1]-yf+.03) < .07) & (V[:, 2] > z-.02) & (V[:, 2] < z+.45*l); rong = float(np.abs(V[g, 0]).max()) if g.any() else 0.
+        x = min(max(d.hx, rong+.045), d.hx+.62*l)
+    z = H-math.sqrt(max((.77*l)**2-(y-yf)**2-(x-d.hx)**2, (.3*l)**2)); san = z-d.mc; c = {**c, 'chan': (x, yf, san)}
+    if LX._kieu(xe) in LX.HAI_BANH: _dung_gac(xe, LX._kieu(xe), ten, x, yf, san, rong)
+    return c
+
+
+def _dung_gac(xe, kieu, ten, x, y, z, rong):
+    from xe_song import Gom, ong, cong, hop
+    nho = xe.__dict__.setdefault('_gac_sau', [])
+    if any(math.dist(q, (x, y, z)) < .04 for q in nho): return
+    nho.append((x, y, z)); ds = list(xe.xe.children_recursive); ct = next(o for o in ds if _duoi(o, 'CHITIET')); th = next(o for o in ds if _duoi(o, 'THAN')); G = Gom(); vl = lambda t: next((m for m in ct.data.materials if m and m.name.split('.')[0].endswith('_'+t)), ct.data.materials[0])
+    day = z-.018; trong = (.085, .50, .678) if kieu == 'xe_dap' else (max(.05, rong-.05), y-.03, day)
+    G.them(ong(cong([trong, ((trong[0]+x)/2+.01, (trong[1]+y-.03)/2, day+(trong[2]-day)*.35), (x-.02, y-.03, day), (x+.035, y-.03, day)], 16), .010), vl('crom'), True); G.them(hop((.036, .045, .008), .005, (x, y-.03, z-.009)), vl('nhua' if kieu == 'xe_dap' else 'cao_su'), True)
+    G.xong(f"{ct.name.split('.')[0][:-7]}GAC_{ten}_{len(nho)}", ct.users_collection[0], th, (0, 0, TAM))

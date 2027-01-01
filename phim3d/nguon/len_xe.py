@@ -388,6 +388,7 @@ def len_xe(s, t, xe, cho=None):
     if not hasattr(s, '_than_tt'): s._than_tt = dien_vien._than(s)
     if s._than_tt.bon_chan: raise ValueError(f'{s.ten} đứng bốn chân nên không ngồi xe được')
     cho, c = _chon_cho(xe, cho); mo_khoang(xe)
+    if cho != 'lai' and c.get('yen') and c.get('chan'): import chinh_xe; c = chinh_xe.gac_sau(s, xe, cho, c)
     if cho == 'lai':
         for o in xe.xe.children_recursive:
             if o.name.split('.')[0].endswith('_RAU'): o.hide_render = True      # râu che mặt người lái

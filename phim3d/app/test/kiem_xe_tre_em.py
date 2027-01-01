@@ -48,4 +48,22 @@ for t in np.arange(.2, 3.4, .2):      # 1,6 m/giây: hơn một vòng đạp (kh
         mat = Y[(np.abs(Y[:, 0]) < .05) & (np.abs(Y[:, 1]-y) < .04)]; lon('yen '+m, abs(mat[:, 2].max()+LX.A((.5,))[0]-N['z']) if len(mat) else 9.)
         lon('mong '+m, gan(co(x, 'YEN'), ('hong', 'hang'), b='')) if c != 'rb_ti_tach' else None
         lon('mui_yen '+m, .07-(y-Y[:, 1].min()))      # dương: sau mũi yên chưa được 7 cm
+p = Phim('phong', giay=2); ngoi_sau = []      # cảnh riêng cho người ngồi sau
+for j, k in enumerate(('xe_dap', 'xe_may')):
+    for i, c in enumerate(('cu_ti', 'be_na', 'be_bong', 'Thỏ Bông', 'anh_tuan')): x = p.them(k, s=60+6*i, lan=j, toc_do=0); p.dien_vien('co_lan', s=60+6*i).len_xe(0, x, 'lai'); n = p.dien_vien(c, s=60+6*i); n.len_xe(0, x, 'sau'); ngoi_sau.append((k, c, x, n))
+p.may_dung(p.ven_duong(50, 8, 4), p.ven_duong(70, 0, 1), 30); p.hoan_tat(); bpy.context.scene.frame_set(31)
+loi = []      # người ngồi sau: gối phải gập, bàn chân trên gác, mông sát mặt yên, chân ngoài thân xe
+for k, c, x, n in ngoi_sau:
+    q = n._dung_san(); X = n.X; P = q['R'].P[30]; g = {}
+    for b in 'TP': u, v = P[X.so('hang_'+b)]-P[X.so('goi_'+b)], P[X.so('co_chan_'+b)]-P[X.so('goi_'+b)]; g[b] = math.degrees(math.acos(float(np.clip(u@v/np.linalg.norm(u)/np.linalg.norm(v), -1, 1))))
+    do[f'goi_sau {k}/{c}'] = round(max(g.values()), 1)
+    if max(g.values()) > 140: loi.append(f'{c} ngồi sau {k}: chân duỗi thẳng, góc gối {max(g.values()):.0f} độ')
+    if c == 'anh_tuan': 'GAC_' in str([o.name for o in x.xe.children_recursive]) and loi.append(f'{k}: người lớn ngồi sau mà xe bị lắp gác trẻ em'); continue
+    gac = [o for o in x.xe.children_recursive if 'GAC_sau' in o.name]; dg = bpy.context.evaluated_depsgraph_get()
+    if not gac: loi.append(f'{k}: {c} chân chưa tới gác mà không có gác trẻ em'); continue
+    T_ = BVHTree.FromObject(gac[0], dg); I = gac[0].evaluated_get(dg).matrix_world.inverted(); xa = {}
+    for b in 'TP': xa[b] = min(T_.find_nearest(I@Vector(V[i]))[3] for o in n.xe.children_recursive if o.type == 'MESH' for J in [nhom(o, ('co_chan', 'mui_chan', 'ban_chan'), b)] if J for V in [dinh(o, dg)] for i in J[::3])
+    do[f'chan_sau {k}/{c}'] = round(max(xa.values()), 3)
+    if max(xa.values()) > .02: loi.append(f'{c} ngồi sau {k}: bàn chân cách gác {max(xa.values())*100:.0f} cm')
+if loi: print('\n'.join(loi)); sys.exit(1)
 print(json.dumps(do, ensure_ascii=False))
