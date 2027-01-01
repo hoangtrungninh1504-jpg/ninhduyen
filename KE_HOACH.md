@@ -77,7 +77,7 @@ Lời người dùng: "Phim 3 phút đó em không cần thêm voice việt đâ
 | Đo: 180 giây, khoảng -16 LUFS, không vỡ, không chớp, không xuyên | Agent soi, phiên đạo diễn | Xong: 180,0 giây, -16,1 LUFS, đỉnh -1,8 dBTP, không chớp; lỗi xuyên đã thấy đều sửa | Có số đo |
 | Bản nháp 480p gửi người dùng | Phiên đạo diễn | Xong 01/01/2027 | Dưới 30 MB |
 | Bản 1080p gửi người dùng | Phiên đạo diễn | Xong 01/01/2027, 167 MB | Xem lại sau khi vẽ |
-| Phim 3 phút, còn chưa ưng: Bánh khuất mặt lúc cúi thổi nến, động tác chỉ đường khó đọc, Cánh Cụt ra dấu suỵt chưa rõ | Phiên đạo diễn | Chưa làm, chờ người dùng xem | Người dùng muốn sửa thì vẽ lại chương đó |
+| Phim 3 phút bản 2: thổi nến, động tác chỉ đường, tay che mặt khi múa, tiệc mở màn, Cánh Cụt | Phiên đạo diễn, agent chương 3-4 và 7 | Xong, đã gửi 1080p bản 2 ngày 01/01/2027; người dùng chưa góp ý, chưa ai nghe bằng tai | Người khác soi không có lỗi chặn |
 | Hiệu ứng tuyết: bông tuyết, tuyết bánh xe, khói xả trắng cả ngày lẫn đêm | Phiên đạo diễn | Xong ở nhánh này, chờ ghép | Bài kiểm màu, ảnh trước sau |
 
 ## C. Chờ người dùng quyết
