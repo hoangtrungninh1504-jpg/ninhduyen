@@ -73,3 +73,4 @@
 .dai-go{display:flex;gap:14px}.dai-go label{display:flex;align-items:center;gap:8px;font-weight:600}.dai-go .o{width:92px;text-align:right}
 .dai-ta{display:grid;gap:6px;margin-top:12px}.dai-ta p{margin:0}.dai-canh{border-left:6px solid var(--xanh);background:var(--chim);padding:10px 14px;font-size:15px}
 .can-noi:not(:empty){margin-bottom:14px}.can-noi p{margin:0 0 8px}
+.phim-do{width:min(980px,100% - 48px);margin:16px auto 0;padding:12px 18px;background:var(--chim);display:flex;align-items:center;gap:12px 20px;flex-wrap:wrap}.phim-do[hidden]{display:none}.phim-do p{margin:0;flex:1 1 320px;min-width:0;overflow-wrap:anywhere}.phim-do p span{display:block;color:var(--mo);font-size:14px}.phim-do .nut-hang{margin:0}.phim-do .nut:not(.chinh){background:var(--nen)}
