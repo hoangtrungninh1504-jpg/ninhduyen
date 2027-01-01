@@ -2004,6 +2004,7 @@ THU_VIEN = {
         (1.6, dict(cho=(0, .35), hong=(0, .12, -.30), xoay=(88, 0, 0), than=(58, 0, 0), dau=(58, 0, 0), ap=1, tay='trước cao, ra 0.1', chan=dict(hang=(.03, .35, -.80), got=40), kieu='dồn')),
         (2.1, dict(cho=(0, 1.0), hong=(0, 0, -.70), xoay=(185, 0, 0), than=(66, 0, 0), dau=(50, 0, 0), ap=1, tay='bó gối', chan='co cao', kieu={'xoay': 'đều', 'cho': 'đều', '*': 'êm'})),
         (2.6, dict(cho=(0, 1.75), hong=(0, 0, -.70), xoay=(290, 0, 0), than=(62, 0, 0), dau=(40, 0, 0), ap=1, tay='bó gối', chan='co cao', kieu={'xoay': 'đều', 'cho': 'đều', '*': 'êm'})),
+        (2.85, dict(ap=0)),      # lăn gần hết vòng thì hai chân đỡ, thân không tựa đất nữa
         (3.1, dict(cho=(0, 2.15), hong=(0, -.16, -.62), xoay=(372, 0, 0), than=(30, 0, 0), dau=(-16, 0, 0), ap=0, tay='ra trước, xuống 0.1', chan='đứng', kieu={'chan': 'dồn', '*': 'êm'})),
         (4.0, dict(cho=(0, 2.15), hong=(0, 0, .02), xoay=(360, 0, 0), than=(-6, 0, 0), dau=(-4, 0, 0), tay='giơ cao, ra 0.2, xoè', mat=dict(cuoi=1))), (5.0, dict(hong=(0, 0, -.015), than=(0, 0, 0), dau=(0, 0, 0), tay='buông'))]),
     'lộn trên không': dict(bpm=110, dai=5, nhip=[
@@ -2222,7 +2223,8 @@ def lay(ten, than=None, so_do=None, **nut):
     if q.get('nhip') is THU_VIEN['trồng chuối']['nhip'] and 'dau' in sd.bau:
         c, b = sd.bau['dau']; dinh = sd.khop['dau'][2] + c[2] + b[2] - sd.khop['vai_T'][2]
         if .93 * sd.tay < dinh + .02 * sd.cao:                                # tay ngắn hơn đầu: chống bằng đầu, hai tay xoè bên cạnh
-            q['nhip'] = [(t, {k: ('giơ cao, ra 0.4, xoè' if k == 'tay' else v) for k, v in kd.items()} | ({'ap': 1} if 'xoay' in kd and kd['xoay'][0] > 90 else {})) for t, kd in q['nhip']]
+            q['nhip'] = [(t, {k: ('giơ cao, ra 0.4, xoè' if k == 'tay' else v) for k, v in kd.items()} | ({'ap': 1} if 'xoay' in kd and kd['xoay'][0] > 90 else {})) for t, kd in q['nhip']]+[(2.7, dict(ap=0)), (5.4, dict(ap=0))]
+            q['nhip'].sort(key=lambda m: m[0])      # chỉ tựa đầu khi đã dốc ngược; lúc còn ngồi xổm thì hai chân đỡ
     return lam(ten, so_do=sd, **q)
 
 

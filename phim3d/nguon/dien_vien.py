@@ -14,7 +14,7 @@ from dong_tac_chay import *
 from dong_tac_chay import _loi
 import net_mat, tao_hinh, thu_vien_dt, nv_ghep, chan_phu, doi_thuong, len_xe as LX
 F_ = KHUNG_GIAY
-RU = ('duoi', 'phu_voi', 'phu_choang', 'phu_khan')      # thứ mềm rủ xuống: chạm đất thì nằm bẹp, không đội thân lên
+RU = ('duoi', 'tai_', 'phu_voi', 'phu_choang', 'phu_khan')      # thứ mềm rủ xuống: chạm đất thì nằm bẹp, không đội thân lên
 
 
 class DienVien(NhanVat):
@@ -587,7 +587,7 @@ class DienVien(NhanVat):
         huong = lambda *v: nhan(R.G[:, H], np.broadcast_to(A(v, float), (R.T, 3)))
         if ds: s._nam_dat(R, ds, (bay < .01)*(R.P[:, ds[0], 2] > -.2*X.L), huong(0, 0, -.35)+huong(.10, .30, 0))
         for k, v in X.chuoi.items():
-            if k.startswith(RU) and k != 'duoi': s._nam_dat(R, v, (bay < .01)*1., huong(.25, -.5, 0) if k == 'phu_voi' else huong(.1, .5, 0)+np.clip(R.G[:, H, 2, 2]*2, 0, 1)[:, None]*A((0, 2.5, 0)))      # áo choàng: còn ngồi thì xoè ra sau lưng, không luồn qua mông ra trước
+            if k.startswith(RU) and k != 'duoi': s._nam_dat(R, v, (bay < .01)*1., huong(.25, -.5, 0) if k == 'phu_voi' else huong(1. if k == 'tai_T' else -1., .3, 0) if k.startswith('tai_') else huong(.1, .5, 0)+np.clip(R.G[:, H, 2, 2]*2, 0, 1)[:, None]*A((0, 2.5, 0)))      # áo choàng: còn ngồi thì xoè ra sau lưng, không luồn qua mông ra trước
         if getattr(s, '_w_ap', None) is not None and s._w_ap.any():
             for c in X.chi.values():
                 if c.loai == 'tay': s._nam_dat(R, [c.tren, c.duoi, c.ban], muot(s._w_ap*4)*(bay < .01), huong(.5*c.ben, -.3, 0), .75)
