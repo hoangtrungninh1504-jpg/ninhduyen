@@ -80,10 +80,10 @@ test('tệp nén: chọn đúng mô hình, không thoát thư mục, không nở
   const no = zip([['a.glb', Buffer.alloc(5e6)]], { nen: true, khai: 10 }); assert.throws(() => docZip(no)[0].lay(), /bị hỏng/, 'khai nhỏ mà nở to');
 });
 
-test('lưới từ máy khác: chỉ nhận mảng số', () => {
+test('lưới từ máy khác: chỉ nhận mảng số', async () => {
   const thu = (b) => { const f = path.join(GOC, 'l.npz'); writeFileSync(f, b); return npzLanh(f); };
-  assert.ok(thu(NPZ)); assert.ok(thu(zip([['v.npy', npy('<f4', '3, 3', Buffer.alloc(36))]], { nen: true })));
-  assert.ok(!thu(zip([['v.npy', npy('|O', '1,', Buffer.alloc(9))]]))); assert.ok(!thu(zip([['v.npy', npy('<f4', '9, 9', Buffer.alloc(36))]]))); assert.ok(!thu(zip([['v.txt', Buffer.from('a')]]))); assert.ok(!thu(Buffer.from('x'))); assert.ok(!thu(zip([])));
+  assert.ok(await thu(NPZ)); assert.ok(await thu(zip([['v.npy', npy('<f4', '3, 3', Buffer.alloc(36))]], { nen: true })));
+  assert.ok(!await thu(zip([['v.npy', npy('|O', '1,', Buffer.alloc(9))]]))); assert.ok(!await thu(zip([['v.npy', npy('<f4', '9, 9', Buffer.alloc(36))]]))); assert.ok(!await thu(zip([['v.txt', Buffer.from('a')]]))); assert.ok(!await thu(Buffer.from('x'))); assert.ok(!await thu(zip([])));
 });
 
 test('xóa vào thùng rác, hoàn tác, xóa hẳn, tự dọn sau 30 ngày; món có sẵn thì ẩn', async () => {
@@ -98,7 +98,7 @@ test('xóa vào thùng rác, hoàn tác, xóa hẳn, tự dọn sau 30 ngày; m�
   await assert.rejects(k2.xoa({ ma: k2.dsSan().filter((c) => c.muc === 'boi_canh').map((c) => c.ma) }), /giữ lại ít nhất một bối cảnh/); assert.equal(AN.size, 0); await assert.rejects(k2.xoa({ ma: ['dv_000000'] }), /Không tìm thấy/); await assert.rejects(k2.xoa({ ma: ['../x'] }), /Không tìm thấy/); await assert.rejects(k2.xoa({}), /Chưa chọn/);
   await k2.xoa({ ma: [dv, gau] }); await k2.xoaHan({ ma: [gau] }); assert.ok(!existsSync(k2.r(gau))); await assert.rejects(k2.khoiPhuc({ ma: [gau] }), /Không tìm thấy/);
   const f = k2.r(dv, 'rac.json'), r = JSON.parse(readFileSync(f, 'utf8')); writeFileSync(f, JSON.stringify({ ...r, xoa_luc: Date.now() - 31 * 86400e3 }));
-  assert.equal(khoMoi({ d: 'rac', xuong: x }).rac.size, 0); assert.ok(!existsSync(k2.r(dv)));
+  const k3 = khoMoi({ d: 'rac', xuong: x }); assert.equal(k3.tomTat().rac.length, 0, 'quá hạn thì thôi hiện ngay'); await k3.donRac(); assert.equal(k3.rac.size, 0); assert.ok(!existsSync(k2.r(dv)));
 });
 
 test('phim: lấy theo tên hoặc theo lựa chọn, chép vào phim, xóa trong kho không hỏng phim cũ', async () => {
@@ -146,7 +146,7 @@ test('gói nén có tệp phụ lạ vẫn thêm được mô hình', async () =
 test('thêm lại đúng món đã có thì báo, bấm Vẫn thêm mới thêm', { skip: !FF }, async () => {
   const x = xuongMoi(), k = khoMoi({ xuong: x }), v = { vanThem: false }, g = png(60, 40), [ha] = (await nhap(k, 'Gỗ.png', g, v)).mon, [dv] = (await nhap(k, 'Thùng.glb', GLB(), v)).mon, gau = (await x.luu({ nhom: 'nhan_vat', loai: 'thu', ten: 'Gấu Mật' })).ma, n = () => k.tomTat().mon.filter((c) => c.nguon === 'rieng').length;
   assert.deepEqual(await nhap(k, 'khac.png', g, v), { mon: [], nhac: '', trung: [{ i: 0, ma: ha, ten: 'Gỗ' }] }); assert.equal((await nhap(k, 'a.glb', GLB(), v)).trung[0].ma, dv); assert.equal(n(), 3);
-  const goi = readFileSync(k.goi(/([a-f0-9]{24})/.exec(k.xuat({ ma: [ha, dv, gau] }).tep)[1]).tep), r = await nhap(k, 'k.ntv', goi, v); assert.deepEqual([r.mon, r.trung.map((t) => t.ma), n()], [[], [ha, dv, gau], 3]);
+  const goi = readFileSync(k.goi(/([a-f0-9]{24})/.exec((await k.xuat({ ma: [ha, dv, gau] })).tep)[1]).tep), r = await nhap(k, 'k.ntv', goi, v); assert.deepEqual([r.mon, r.trung.map((t) => t.ma), n()], [[], [ha, dv, gau], 3]);
   assert.equal(mon(k, (await nhap(k, 'k.ntv', goi, { vanThem: [0] })).mon[0]).ten, 'Gỗ 2'); assert.equal(n(), 4); assert.ok(!('dau' in mon(k, ha)));
   // máy khác: nhận gói rồi thêm chính tệp gốc cũng biết là đã có; xóa rồi thì thêm lại bình thường
   const m = khoMoi(), ra = await nhap(m, 'k.ntv', goi, v); assert.equal(ra.mon.length, 3); assert.equal((await nhap(m, 'k.ntv', goi, v)).trung.length, 3); assert.equal((await nhap(m, 'Gỗ.png', g, v)).trung.length, 1); await m.xoa({ ma: [ra.mon[0]] }); assert.equal((await nhap(m, 'Gỗ.png', g, v)).mon.length, 1);
@@ -191,8 +191,8 @@ test('hình ảnh: chuẩn hóa, giữ nền trong, giới hạn cỡ', { skip: 
 
 test('chia sẻ: xuất nhiều món, nhập ở máy khác; gói xấu bị chặn', { skip: !FF }, async () => {
   const x = xuongMoi(), a = khoMoi({ xuong: x }), dv = (await nhap(a, 'Ghế đá.glb', GLB())).mon[0], ha = (await nhap(a, 'Biển.png', png(300, 200))).mon[0], gau = (await x.luu({ nhom: 'nhan_vat', loai: 'thu', ten: 'Gấu Mật', tinh: 'hiền' })).ma;
-  await a.sua(dv, { chinh: { co: 3 } }); assert.throws(() => a.xuat({ ma: ['ho'] }), /máy nào cài app cũng có/);
-  const khoa = /goi\/([a-f0-9]{24})\.ntv$/.exec(a.xuat({ ma: [dv, ha, gau, 'ho'] }).tep)[1], goi = readFileSync(a.goi(khoa).tep); assert.equal(a.goi(khoa).ten, 'Kho NTV 3 món.ntv'); assert.ok(!goi.includes(GOC));
+  await a.sua(dv, { chinh: { co: 3 } }); await assert.rejects(a.xuat({ ma: ['ho'] }), /máy nào cài app cũng có/);
+  const khoa = /goi\/([a-f0-9]{24})\.ntv$/.exec((await a.xuat({ ma: [dv, ha, gau, 'ho'] })).tep)[1], goi = readFileSync(a.goi(khoa).tep); assert.equal(a.goi(khoa).ten, 'Kho NTV 3 món.ntv'); assert.ok(!goi.includes(GOC));
   const y = xuongMoi(), b = khoMoi({ xuong: y }), r = await nhap(b, 'kho.ntv', goi); assert.equal(r.mon.length, 3); assert.equal(r.nhac, '');
   const [d2, h2, g2] = r.mon.map((m) => mon(b, m)); assert.deepEqual([d2.ten, d2.chinh.co, d2.kich], ['Ghế đá', 3, [6, 1.8, 2.7]]); assert.deepEqual([h2.ten, h2.rong], ['Biển', 300]); assert.equal(g2.ten, 'Gấu Mật'); assert.equal(y.danhSach()[0].tinh, 'hiền'); assert.ok(y.danhSach()[0].anh);
   assert.equal(mon(b, (await nhap(b, 'kho.ntv', goi)).mon[0]).ten, 'Ghế đá 2', 'nhập lại thì thêm bản mới, không đè');
@@ -215,8 +215,8 @@ test('chỗ cắm: âm thanh và logo thành một mục, xóa và khôi phục 
   assert.deepEqual(k.tomTat().muc.map((m) => m.ma), ['nhan_vat', 'boi_canh', 'do_vat', 'hinh_anh', 'dong_tac', 'am_thanh', 'logo']);
   await k.xoa({ ma: ['am_ab12cd', 'logo'] }); assert.equal(am.ds.size, 0); assert.ok(!existsSync(lg.tepLogo())); assert.equal(k.tomTat().rac.length, 2);
   await k.khoiPhuc({ ma: ['am_ab12cd', 'logo'] }); assert.equal(am.ds.get('am_ab12cd').ten, 'Còi tàu'); assert.ok(am.dem >= 2 && existsSync(lg.tepLogo()) && existsSync(lg.tepCai())); assert.equal(k.rac.size, 0);
-  const khoa = /([a-f0-9]{24})/.exec(k.xuat({ ma: ['am_ab12cd'] }).tep)[1]; assert.equal(mon(k, (await nhap(k, 'a.ntv', readFileSync(k.goi(khoa).tep))).mon[0]).ten, 'Còi tàu 2');
-  assert.throws(() => k.xuat({ ma: ['logo'] }), /không xuất chung/);
+  const khoa = /([a-f0-9]{24})/.exec((await k.xuat({ ma: ['am_ab12cd'] })).tep)[1]; assert.equal(mon(k, (await nhap(k, 'a.ntv', readFileSync(k.goi(khoa).tep))).mon[0]).ten, 'Còi tàu 2');
+  await assert.rejects(k.xuat({ ma: ['logo'] }), /không xuất chung/);
 });
 
 test('máy chủ: nhập, sửa, xóa, khôi phục, xuất và tải qua trang web', async () => {
