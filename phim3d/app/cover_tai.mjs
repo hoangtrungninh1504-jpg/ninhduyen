@@ -73,8 +73,9 @@ export class BoCongCu {
   tinh() {
     const so = this.so(), da = new Set(), nang = (t) => cua(t, this.ds, this.he)?.nang ?? 0, coRoi = (t) => { if (this.coTep(t, so)) return nang(t); const x = cua(t, this.ds, this.he); return x ? Math.min(nang(t), Math.max(0, co(this.tepTam(x)), co(`${this.tepTam(x)}.dang`))) : 0; };
     const phan = Object.entries(this.phan).map(([ma, p]) => { const ds = p.tep.filter((t) => !da.has(t)); ds.forEach((t) => da.add(t)); return { ma, ten: p.ten, ta: p.ta, ...(p.chon_them ? { chon_them: p.chon_them } : {}), byte: ds.reduce((n, t) => n + nang(t), 0), da_tai: ds.reduce((n, t) => n + coRoi(t), 0), xong: this.coPhan(ma, so) }; });
+    // 'dung' chỉ khi có tệp tải dở; bản mới cần thêm công cụ thì là 'chua' và trang ghi còn thiếu bao nhiêu
     const d = this.dang, tinhVao = phan.filter((p) => !p.chon_them || d?.cac.includes(p.ma)), byte = tinhVao.reduce((n, p) => n + p.byte, 0), da_tai = tinhVao.reduce((n, p) => n + p.da_tai, 0); // phần chọn thêm chỉ tính khi đang tải nó
-    return { trang_thai: d ? 'dang' : phan.every((p) => p.xong || p.chon_them) ? 'xong' : this.loi ? 'loi' : da_tai > 0 ? 'dung' : 'chua', nap_duoc: true, dung_duoc: !!this.he, byte, da_tai, toc_do: d?.toc_do ?? 0, buoc: d?.buoc ?? null, loi: d ? null : this.loi, phan };
+    return { trang_thai: d ? 'dang' : phan.every((p) => p.xong || p.chon_them) ? 'xong' : this.loi ? 'loi' : tinhVao.some((p) => this.phan[p.ma].tep.some((t) => !this.coTep(t, so) && coRoi(t) > 0)) ? 'dung' : 'chua', nap_duoc: true, dung_duoc: !!this.he, byte, da_tai, toc_do: d?.toc_do ?? 0, buoc: d?.buoc ?? null, loi: d ? null : this.loi, phan };
   }
   tepTam(x) { return path.join(this.goc, 'tai', `${x.ten}-${x.ma.slice(0, 12)}`); }
 
