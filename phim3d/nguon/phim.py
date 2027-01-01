@@ -729,6 +729,13 @@ class Phim(_AmThanh, mq.MayQuay, hieu_ung.CuaPhim, thoi_tiet.CuaPhim):
         if len(self._mon_do) >= 24: raise ValueError('một phim có tối đa 24 món cầm, ném, đá; món bày yên thì dùng p.do_vat')
         m = do_cam.MonDo(self, ma, s, ngang, cam, _so(co, 'co'), _so(xoay, 'xoay'), deo); self._mon_do.append(m); return m
 
+    def tat_nen(self, t):
+        """Nến trên mọi bánh sinh nhật đang có trong phim tắt ở giây t, có làn khói mỏng. Gọi sau khi đã đặt bánh."""
+        import do_cam
+        ds = [v['o'] for v in self.kho_tn.vat if v['o'].data.name.startswith('DoVat_dv_banhkm')]+[m.o for m in self._mon_do if m.ma == 'dv_banhkm']
+        if not ds: raise ValueError("chưa có bánh: đặt p.do_vat('dv_banhkm', ...) trước rồi mới gọi tat_nen")
+        for o in [x for x in ds if not x.get('tat_nen')]: do_cam.tat_lua(self, o, _so(t, 't'))
+
     def tam_anh(self, ma, s, ngang, rong=4., cao=None, xoay=0.):
         """Dựng ảnh trong kho người dùng, mã ha_..., rộng rong mét. Bên đường là biển có cột, hai mặt đều có ảnh;
         vắt ngang đường (ngang=0) thì thành băng rôn treo cao, xe chui qua được. cao: mép dưới tấm ảnh cách đất mấy mét."""
