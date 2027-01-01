@@ -19,8 +19,8 @@ export const WEB3D = process.env.NTV_WEB3D || path.join(path.dirname(fileURLToPa
 const KIEU = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.mjs': 'text/javascript; charset=utf-8', '.json': 'application/json', '.png': 'image/png', '.jpg': 'image/jpeg', '.webp': 'image/webp', '.wasm': 'application/wasm', '.css': 'text/css' };
 const CSP = "default-src 'none'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self' data: blob:; worker-src 'self' blob:; base-uri 'none'; form-action 'none'; frame-ancestors 'none'";
 
-// Chỉnh tay khi đo máy yếu, ví dụ NTV_VE_THEM="msaa=2&ao=0": ít lớp khử răng cưa hơn, bỏ tối khe; mt=0 bỏ phản chiếu, kv=0 bỏ bóng trời; nhe=1 bật chế độ nhẹ (tự bật khi vẽ bằng bộ xử lý), nhe=0 cấm.
-export const themVe = (s = process.env.NTV_VE_THEM ?? '') => /^(msaa|ao|mt|kv|nhe)=\d(&(msaa|ao|mt|kv|nhe)=\d)*$/.test(s) ? `&${s}` : '';
+// Chỉnh tay khi đo máy yếu, ví dụ NTV_VE_THEM="msaa=2&ao=0": ít lớp khử răng cưa hơn, bỏ tối khe; mt=0 bỏ phản chiếu, kv=0 bỏ bóng trời; bu=0 bỏ phần bù sáng cho nhân vật; nhe=1 bật chế độ nhẹ (tự bật khi vẽ bằng bộ xử lý), nhe=0 cấm.
+export const themVe = (s = process.env.NTV_VE_THEM ?? '') => /^(msaa|ao|mt|kv|bu|nhe)=\d(&(msaa|ao|mt|kv|bu|nhe)=\d)*$/.test(s) ? `&${s}` : '';
 
 /** Lỗi của máy vẽ nhanh. doiMay: hỏng ở trình duyệt hay card, nên thử trình duyệt khác. maHoa: hỏng ở bộ mã hóa của card.
  *  thuLai: hỏng nhất thời (card bị ngắt, trình duyệt sập, máy vừa ngủ dậy), nên mở lại một lần. hetDia: ổ đĩa đầy, cách vẽ nào cũng hỏng. */
