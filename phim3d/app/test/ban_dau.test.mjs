@@ -23,7 +23,7 @@ test('Claude không đổi gì sau lần xem: bản đầu chính là phim, cả
 });
 
 test('Claude chỉnh tiếp: người dùng xem được bản đầu lúc Claude còn viết, rồi phim là bản chỉnh', can, async () => {
-  const v = tao('DOI'), t = theo(v); await het(v); assert.equal(v.trang_thai, 'xong', v.loi); assert.equal(t.thay?.tt, 'claude'); assert.ok(t.thay.co > 500);
+  const v = tao('DOI'), t = theo(v); await het(v); assert.equal(v.trang_thai, 'xong', v.loi); assert.ok(v.chang.xem >= 1 && v.chang.viet >= 0 && v.chang.ve >= 0, JSON.stringify(v.chang)); assert.equal(v.chang.dau, v.ban_dau_s || undefined); assert.equal(t.thay?.tt, 'claude'); assert.ok(t.thay.co > 500);
   assert.equal(lanDung(v), 2); assert.equal(v.do_ve.ban_dau, undefined, 'phim cuối là bản chỉnh'); assert.match(readFileSync(h.d(v.id, 'canh.py'), 'utf8'), /bản chỉnh/); assert.ok(!existsSync(h.d(v.id, 'ban_dau.mp4')));
 });
 

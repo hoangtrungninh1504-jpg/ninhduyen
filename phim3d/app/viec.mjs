@@ -717,7 +717,13 @@ export class HangDoi {
       v.phim_luc = Date.now();
       if (v.logo || (v.phu_de && this.cauPhuDe(v, x).length)) v.nhac_hau = `${lan.huy ? 'Bạn đã dừng lúc phim vẽ xong' : 'Phim đã vẽ xong'} nên phim xem được, nhưng chưa có phụ đề, logo${e.hetDia ? ' vì ổ đĩa đã đầy. Dọn bớt chỗ trống rồi bấm' : '. Bấm'} “Phụ đề và logo” để ghép.`; await this.ghiSrt(v);
     }
-    v.giay_hau = +((Date.now() - t0) / 1000).toFixed(1); v.hau_xong = true; this.luu(v);
+    v.giay_hau = +((Date.now() - t0) / 1000).toFixed(1); v.hau_xong = true; if (!v.cha) v.chang = this.tachGio(v); this.luu(v);
+  }
+
+  /** Mỗi chặng hết bao nhiêu giây: viet (Claude nghĩ và viết), xem (chờ app dựng ảnh xem thử), dung, ve, ghep; dau: bản xem trước có sau bao lâu. */
+  tachGio(v) {
+    let xem = 0; try { xem = Math.min(v.giay_viet ?? 0, JSON.parse(readFileSync(this.d(v.id, '.xem_thu.lan'), 'utf8')).giay ?? 0); } catch { /* Claude không xem thử lần nào */ }
+    const t = (x) => Math.max(0, Math.round(x ?? 0)), dung = v.do_ve?.dung_canh_s ?? 0; return { viet: t((v.giay_viet ?? 0) - xem), xem: t(xem), dung: t(dung), ve: t((v.giay_lam ?? 0) - dung), ghep: t(v.giay_hau), ...(v.ban_dau_s ? { dau: v.ban_dau_s } : {}) };
   }
 
   cauPhuDe(v, x = this.docPhanCanh(v.id)) { const [rong, cao] = this.coHinh(v); return x ? xepPhuDe(x.loi, { dai: v.dai, rong, cao, cat: x.cu.map((c) => c.tu) }) : []; }

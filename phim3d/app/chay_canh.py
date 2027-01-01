@@ -11,7 +11,7 @@ Cảnh là một chương của phim dài thì cạnh canh.py có chuong.json: a
 
 Dòng bắt đầu bằng @@NTV là JSON cho app đọc; các dòng khác là nhật ký của Blender.
 """
-import ast, json, math, os, random, shutil, sys, traceback
+import ast, json, math, os, pickle, random, shutil, subprocess, sys, time, traceback
 from concurrent.futures import ThreadPoolExecutor
 
 APP = os.path.dirname(os.path.abspath(__file__))
@@ -119,6 +119,10 @@ def nap(tep, giay, nhe=False, ti_le=16 / 9):
     raise LoiCanh('tao() phải trả về đối tượng Phim (thiếu "return p"?) hoặc danh sách Doan(...)')
 
 
+class DoanHong(Exception):
+    """Tiến trình phụ của một đoạn chết bất thường (thường vì máy hết bộ nhớ)."""
+
+
 class PhimChay:
     """Phim một hay nhiều đoạn. Blender chỉ giữ được một đoạn nên đoạn nào cần tới mới dựng."""
     def __init__(s, ds, tep, ti_le):
@@ -162,7 +166,7 @@ class PhimChay:
         if not p.may:
             p.dao_dien()              # cảnh không tả máy quay: app tự dựng chuỗi cú theo kiểu người dùng chọn
         sau = i + 1 < len(s.ds)
-        if not s.don: p._tk = dict(i=i, vao=s.vao[i], ra=s.vao[i + 1] if sau else None, K_truoc=s.K[i - 1] if i else 0, mau_sau=s.ds[i + 1].loai if sau else None, duoi=s.duoi[i], nen=s._nen(i))
+        if not s.don: s._bao_gio(i, p); p._tk = dict(i=i, vao=s.vao[i], ra=s.vao[i + 1] if sau else None, K_truoc=s.K[i - 1] if i else 0, mau_sau=s.ds[i + 1].loai if sau else None, duoi=s.duoi[i], nen=s._nen(i))
         try: p.hoan_tat()
         except phim.LoiKe as e: raise LoiCanh(s.lo(i) + str(e))
         s.gio[i] = p.gio(p.giay); loi = p.ghi_ke + nhac(p, 595); loi += [x for x in phim.DA_NHAC if x not in loi]; phim.DA_NHAC.clear()
@@ -176,11 +180,38 @@ class PhimChay:
         for x in s.nhac[i]: print('CẢNH BÁO:', x, flush=True)
         return p
 
+    # ── dựng nhiều đoạn cùng lúc: mỗi đoạn một tiến trình, chỉ cần nhau đúng một con số là giờ thật của đoạn trước (có quay chậm thì dài hơn) ──
+    cho_gio = None      # thư mục trao đổi, chỉ có khi đang dựng song song
+    phu = {}            # đoạn -> tiến trình phụ, chỉ tiến trình chính có
+
+    def _bao_gio(s, i, p):
+        if not s.cho_gio or i + 1 >= len(s.ds): return
+        giu = p._bg; g = p.gio(p.giay); p._bg = giu; f = os.path.join(s.cho_gio, f'gio_{i}')
+        with open(f + '.tam', 'w') as t: t.write(repr(g))
+        os.replace(f + '.tam', f)
+
+    def _lay_gio(s, j):
+        if not s.cho_gio or j in s.gio: return
+        for _ in range(3000):
+            try:
+                with open(os.path.join(s.cho_gio, f'gio_{j}')) as t: s.gio[j] = float(t.read()); return
+            except (OSError, ValueError): pass
+            s._con_song(j); time.sleep(.05)
+        raise DoanHong(j)
+
+    def _con_song(s, j):
+        """Tiến trình phụ của đoạn j đã thoát mà chưa giao đủ: cảnh có lỗi thì nó đã báo cho app, còn lại là bị máy giết."""
+        c = s.phu.get(j)
+        if c and c.poll() not in (None, 0):
+            if c.returncode == 3: sys.exit(3)
+            raise DoanHong(j)
+
     def _nen(s, i):
         """Những đoạn liền nhau cùng bối cảnh: (số khung, số giây đã tính quay chậm trước đoạn i, tổng số giây) để xe nền, gió, mây chạy nối tiếp."""
         a, b = i, i + 1
         while a and s.ds[a - 1].boi_canh == s.ds[i].boi_canh: a -= 1
         while b < len(s.ds) and s.ds[b].boi_canh == s.ds[i].boi_canh: b += 1
+        for j in range(a, i): s._lay_gio(j)
         return sum(s.K[a:i]), sum(s.gio.get(j, s.K[j] / 24) for j in range(a, i)), sum(s.K[a:b]) / 24
 
     def _tranh_hieu_ung(s, pc, p, dau):
@@ -254,16 +285,53 @@ class PhimChay:
             if i and f < s.duoi[i - 1]: x.nguon(i - 1, s.K[i - 1] + f)      # hình cũ của chỗ hòa nằm ở đoạn trước: vẽ nó trước để khỏi dựng đi dựng lại
             x.khung(i, f, x.doan(i).ke, tep)
 
-    def nhanh(s, d, ra, rong, cao):
+    def mot_doan(s, i, ra, rong, cao, khi_mo=None):
+        """Dựng và xuất đoạn i. Trả về các hình của đoạn và [thư mục, cỡ tệp]."""
         import xuat_nhanh
-        n, hinh, them = len(s.ds), [], []
-        # trộn tiếng chỉ dùng số liệu nên chạy cùng lúc với việc chuyển đoạn cuối, xem thử ảnh không phải chờ thêm
+        n = len(s.ds); p = s.mo(i); bao(buoc='xuat'); g = ra if i == 0 else os.path.join(ra, f'doan_{i}'); os.makedirs(g, exist_ok=True)
+        if khi_mo: khi_mo()
+        xuat_nhanh.xuat_canh(p, g, rong, cao, lambda k: bao(xuat=round((i + float(k)) / n, 3)))
+        return p.ke or [], ['' if i == 0 else f'doan_{i}', os.path.getsize(os.path.join(g, 'canh.bin'))]
+
+    def doan_rieng(s, i, ra, rong, cao, cho):
+        """Tiến trình phụ: dựng đúng một đoạn rồi cất số liệu cho tiến trình chính."""
+        def cat(ten, x):
+            f = os.path.join(cho, ten)
+            with open(f + '.tam', 'wb') as t: pickle.dump(x, t)
+            os.replace(f + '.tam', f)
+        s.cho_gio = cho; cat(f'xuat_{i}', s.mot_doan(i, ra, rong, cao, lambda: cat(f'dung_{i}', (s.tin[i], s.nhac[i], s.gio[i]))))      # số liệu tiếng gửi trước để trộn tiếng chạy cùng lúc với việc xuất
+
+    def _cung_luc(s, ra, rong, cao, tron):
+        """Đoạn cuối dựng ngay tại đây, các đoạn khác mỗi đoạn một tiến trình. Đủ số liệu mọi đoạn thì gọi tron() để trộn tiếng."""
+        n = len(s.ds); s.cho_gio = os.path.join(ra, '.cho'); os.makedirs(s.cho_gio, exist_ok=True)
+        lenh = [sys.executable, os.path.abspath(__file__), 'doan', s.tep, str(rong), str(cao), repr(sum(s.K) / 24), ra]; an = {'creationflags': subprocess.CREATE_NO_WINDOW} if os.name == 'nt' else {}
+        def lay(ten, i):
+            f = os.path.join(s.cho_gio, ten)
+            while not os.path.exists(f): s._con_song(i); time.sleep(.03)
+            with open(f, 'rb') as t: return pickle.load(t)
+        try:
+            s.phu = {i: subprocess.Popen([*lenh, str(i), s.cho_gio], stdin=subprocess.DEVNULL, **an) for i in range(n - 1)}
+            cuoi = s.mot_doan(n - 1, ra, rong, cao)
+            for i in range(n - 1): s.tin[i], s.nhac[i], s.gio[i] = lay(f'dung_{i}', i)
+            am = tron(); return [*(lay(f'xuat_{i}', i) for i in range(n - 1)), cuoi], am
+        finally:
+            for c in s.phu.values():
+                if c.poll() is None:
+                    try: c.wait(timeout=3) if sys.exc_info()[0] is None else c.kill()
+                    except subprocess.TimeoutExpired: c.kill()
+                    c.wait()
+            s.phu = {}; shutil.rmtree(s.cho_gio, ignore_errors=True); s.cho_gio = None
+
+    def nhanh(s, d, ra, rong, cao):
+        n = len(s.ds); kq = None
+        # trộn tiếng chỉ dùng số liệu nên chạy cùng lúc với việc chuyển cảnh, xem thử ảnh không phải chờ thêm
         with ThreadPoolExecutor(1) as tho:
-            for i in range(n):
-                p = s.mo(i); bao(buoc='xuat'); g = ra if i == 0 else os.path.join(ra, f'doan_{i}'); os.makedirs(g, exist_ok=True)
-                if i == n - 1: am = tho.submit(s.lam_tieng, d)
-                xuat_nhanh.xuat_canh(p, g, rong, cao, lambda k: bao(xuat=round((i + float(k)) / n, 3)))
-                hinh += p.ke or []; them.append(['' if i == 0 else f'doan_{i}', os.path.getsize(os.path.join(g, 'canh.bin'))])
+            if n > 1 and dung_song_song(n):
+                try: kq, am = s._cung_luc(ra, rong, cao, lambda: tho.submit(s.lam_tieng, d))
+                except DoanHong as e: print(f'Đoạn {e.args[0] + 1} dựng riêng không xong, dựng lại lần lượt.', flush=True); s.tin.clear(); s.nhac.clear(); s.gio.clear()
+            if kq is None:
+                am = []; kq = [s.mot_doan(i, ra, rong, cao, (lambda: am.append(tho.submit(s.lam_tieng, d))) if i == n - 1 else None) for i in range(n)]; am = am[0]
+            hinh, them = [x for k in kq for x in k[0]], [k[1] for k in kq]
             tieng = [[t, os.path.abspath(w)] for t, w in am.result()]
         if s.chuong: shutil.copyfile(os.path.join(d, 'ke_hoach.json'), os.path.join(ra, 'ke_hoach.json'))
         if not s.cu:
@@ -278,6 +346,22 @@ def ma_nguoi(n):
     """Mọi tên gọi của một nhân vật trong cảnh: mã, mẫu gốc, tên hiện. Thú ngồi trên xe có đủ mã của cả hai."""
     m = n.ma; ds = [m.get('mau')] if isinstance(m, dict) else m if isinstance(m, tuple) else [m]
     return list(dict.fromkeys(str(x) for x in [*ds, n.ten] if x))
+
+
+def dung_song_song(n):
+    """Đủ nhân và đủ bộ nhớ trống để dựng n đoạn cùng lúc? Mỗi đoạn cần chừng 1,2 GB."""
+    if os.environ.get('NTV_DUNG_LAN_LUOT') == '1' or (os.cpu_count() or 1) < 3: return False
+    try:
+        if os.name == 'nt':
+            import ctypes
+            class M(ctypes.Structure): _fields_ = [('dai', ctypes.c_ulong), ('tai', ctypes.c_ulong), *[(k, ctypes.c_ulonglong) for k in ('tong', 'trong', 'tong_trang', 'trong_trang', 'tong_ao', 'trong_ao', 'them')]]
+            m = M(); m.dai = ctypes.sizeof(M)
+            if not ctypes.windll.kernel32.GlobalMemoryStatusEx(ctypes.byref(m)): return False
+            trong = m.trong
+        else:
+            with open('/proc/meminfo') as f: trong = next(int(x.split()[1]) for x in f if x.startswith('MemAvailable')) * 1024
+    except Exception: return False
+    return trong > (1.2 * n + 1) * 2 ** 30
 
 
 def luc_cuoi(n, t):
@@ -415,6 +499,8 @@ def main(a):
         os.makedirs(ra, exist_ok=True)
         nap(tep, giay, nhe=True, ti_le=rong / cao).nhanh(d, ra, rong, cao)
         bao(buoc='xong')
+    elif viec == 'doan':      # nhanh() tự gọi
+        nap(tep, float(a[4]), nhe=True, ti_le=int(a[2]) / int(a[3])).doan_rieng(int(a[6]), os.path.abspath(a[5]), int(a[2]), int(a[3]), a[7])
     else:
         raise LoiCanh('Lệnh không hợp lệ')
 

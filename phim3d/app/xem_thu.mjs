@@ -45,10 +45,12 @@ function demLan() {
   const f = path.join(d, '.xem_thu.lan'), ma = createHash('sha256').update(readFileSync(canh)).digest('hex').slice(0, 16); let c = null;
   try { c = JSON.parse(readFileSync(f, 'utf8')); } catch { /* lần đầu */ }
   if (!(c?.lan > 0) || Date.now() - c.luc > 1800e3) c = { lan: 0 }; const lan = c.ma === ma ? c.lan : c.lan + 1;
-  try { writeFileSync(f, JSON.stringify({ lan, ma, luc: Date.now(), dai: c.dai })); } catch { /* không đếm được cũng không sao */ } return lan;
+  try { writeFileSync(f, JSON.stringify({ lan, ma, luc: Date.now(), dai: c.dai, giay: c.giay })); } catch { /* không đếm được cũng không sao */ } return lan;
 }
 /** Ảnh xem_dai.png vừa đổi là của bản cảnh thứ mấy, để màn Đang vẽ ghi cho người dùng. */
 const ghiDai = () => { const f = path.join(d, '.xem_thu.lan'); try { writeFileSync(f, JSON.stringify({ ...JSON.parse(readFileSync(f, 'utf8')), dai: lan })); } catch { /* không đếm được cũng không sao */ } };
+/** Cộng giờ của lệnh này vào tổng giờ Claude phải chờ xem thử, để màn kết quả tách được giờ viết với giờ chờ. */
+process.on('exit', () => { const f = path.join(d, '.xem_thu.lan'); try { const c = JSON.parse(readFileSync(f, 'utf8')); writeFileSync(f, JSON.stringify({ ...c, giay: +((c.giay ?? 0) + process.uptime()).toFixed(1) })); } catch { /* không đếm được cũng không sao */ } });
 const NHAC_LAN = 6; let maCanh = '';
 const xong = (cau, c) => {
   for (const s of c?.gioThat ?? []) console.log(`GIỜ THẬT: ${s}`);
