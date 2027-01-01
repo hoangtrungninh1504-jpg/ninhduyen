@@ -40,6 +40,9 @@ def the(khop, cha, dang, doi_=(0, 0, 0)):
         else: L[:3, 3] = p+np.array(doi_); M[k] = L
         return M[k]
     for k in khop: tinh(k)
+    if 'vay_0_1' in khop:      # khung váy tính theo đùi như trong phim
+        G = nguoi.xoay_vay(khop, M['hong'][:3, :3], {k: M[k][:3, 3] for k in khop}, set(khop))
+        for k in sorted(G, key=lambda k: k[-1]): L = np.eye(4); L[:3, :3] = G[k]; c = cha[k]; L[:3, 3] = M[c][:3, 3]+M[c][:3, :3]@(np.array(khop[k], float)-np.array(khop[c], float)); M[k] = L
     return {k: m@np.block([[np.eye(3), -np.array(khop[k], float)[:, None]], [np.zeros((1, 3)), np.ones((1, 1))]]) for k, m in M.items()}
 
 def dat_dang(nv, dang, G0=np.eye(4), dat_dat=True):
