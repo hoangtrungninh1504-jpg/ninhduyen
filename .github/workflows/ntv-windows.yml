@@ -75,7 +75,7 @@ jobs:
           $env:PATH = "$env:SystemRoot\System32;$env:SystemRoot"
           if (Get-Command node, python, ffmpeg -ErrorAction SilentlyContinue) { throw 'PATH vẫn còn node, python hoặc ffmpeg của máy' }
           $env:PATH = "$PWD\bo_chay\python;$PWD\bo_chay\ffmpeg;$env:PATH"   # bài thử gọi python và ffmpeg theo tên
-          .\bo_chay\node\node.exe --import ./app/test/ci/vo_mjs.mjs --test --test-reporter=spec app/test/app.test.mjs app/test/ve_nhanh.test.mjs app/test/tu_tao.test.mjs app/test/am_thanh.test.mjs app/test/kho_tai_nguyen.test.mjs app/test/hau_ky.test.mjs app/test/may_quay.test.mjs app/test/hieu_ung.test.mjs app/test/chuyen_canh.test.mjs app/test/giao_dien.test.mjs app/test/thu_vien.test.mjs app/test/phim_dai.test.mjs app/test/mo_app.test.mjs app/test/on_dinh.test.mjs app/test/mo_tat.test.mjs app/test/tu_song.test.mjs app/test/cho_noi.test.mjs app/test/dien_vien_kho.test.mjs app/test/dong_tac.test.mjs app/test/dong_tac_thu_vien.test.mjs app/test/nhay_hat.test.mjs app/test/cam_xuc.test.mjs app/test/con_vat.test.mjs app/test/may_moc.test.mjs app/test/card.test.mjs app/test/may_yeu.test.mjs
+          .\bo_chay\node\node.exe --import ./app/test/ci/vo_mjs.mjs --test --test-reporter=spec app/test/app.test.mjs app/test/ve_nhanh.test.mjs app/test/tu_tao.test.mjs app/test/am_thanh.test.mjs app/test/kho_tai_nguyen.test.mjs app/test/hau_ky.test.mjs app/test/may_quay.test.mjs app/test/hieu_ung.test.mjs app/test/chuyen_canh.test.mjs app/test/giao_dien.test.mjs app/test/thu_vien.test.mjs app/test/phim_dai.test.mjs app/test/mo_app.test.mjs app/test/on_dinh.test.mjs app/test/mo_tat.test.mjs app/test/tu_song.test.mjs app/test/cho_noi.test.mjs app/test/dien_vien_kho.test.mjs app/test/dong_tac.test.mjs app/test/dong_tac_thu_vien.test.mjs app/test/nhay_hat.test.mjs app/test/cam_xuc.test.mjs app/test/micro.test.mjs app/test/con_vat.test.mjs app/test/may_moc.test.mjs app/test/card.test.mjs app/test/may_yeu.test.mjs
           exit $LASTEXITCODE
       - name: Bài thử của mục Cover video
         if: ${{ !cancelled() }}
@@ -239,7 +239,7 @@ jobs:
       - name: Bài thử của máy vẽ nhanh
         run: node --test --test-reporter=spec app/test/ve_nhanh.test.mjs app/test/tu_tao.test.mjs app/test/am_thanh.test.mjs app/test/kho_tai_nguyen.test.mjs app/test/hau_ky.test.mjs app/test/may_quay.test.mjs app/test/hieu_ung.test.mjs app/test/chuyen_canh.test.mjs app/test/giao_dien.test.mjs app/test/thu_vien.test.mjs app/test/phim_dai.test.mjs app/test/cho_noi.test.mjs app/test/tu_song.test.mjs
       - name: Bài thử của nhân vật, động tác
-        run: node --test --test-reporter=spec app/test/dien_vien_kho.test.mjs app/test/dong_tac.test.mjs app/test/dong_tac_thu_vien.test.mjs app/test/nhay_hat.test.mjs app/test/cam_xuc.test.mjs app/test/con_vat.test.mjs app/test/may_moc.test.mjs app/test/card.test.mjs app/test/may_yeu.test.mjs
+        run: node --test --test-reporter=spec app/test/dien_vien_kho.test.mjs app/test/dong_tac.test.mjs app/test/dong_tac_thu_vien.test.mjs app/test/nhay_hat.test.mjs app/test/cam_xuc.test.mjs app/test/micro.test.mjs app/test/con_vat.test.mjs app/test/may_moc.test.mjs app/test/card.test.mjs app/test/may_yeu.test.mjs
       - name: Bài thử của mục Cover video
         run: node --test --test-reporter=spec app/test/cover.test.mjs app/test/cover_hinh.test.mjs app/test/cover_giao_dien.test.mjs
       - name: Nạp bpy
