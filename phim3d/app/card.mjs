@@ -104,7 +104,7 @@ export class Card {
     this.batDau('chon', `Đang thử vẽ bằng ${c.ten}`, async (v) => {
       let nay = null;
       for (const { kieu } of ma === 'cpu' ? [{ kieu: 'cpu' }] : cacCach(c, { nen: this.nen })) for (const td of tds) {
-        let r; try { r = await this.mo({ trinhDuyet: td, cach: raThamSo(kieu, c), tinHieu: v.dung.signal, hanMoMs: 25000 }); } catch (e) { if (v.dung.signal.aborted) return; console.error(`Thử ${c.ten} (${kieu}, ${tenTrinhDuyet(td)}):`, e.message); continue; }
+        let r; try { r = await this.mo({ trinhDuyet: td, cach: raThamSo(kieu, c), tinHieu: v.dung.signal, hanMoMs: 60000 }); } catch (e) { if (v.dung.signal.aborted) return; console.error(`Thử ${c.ten} (${kieu}, ${tenTrinhDuyet(td)}):`, e.message); continue; }
         nay ??= r.mayVe; if (!(ma === 'cpu' ? r.phanMem : !r.phanMem && laCard(r.chuoi, c))) continue;
         const khong = { ...doc().khong }; delete khong[ma]; await ghi({ chon: { ma, ten: c.ten, kieu, trinh_duyet: td }, yeu: null, toc: null, khong }); await this.kiem(); return;
       }

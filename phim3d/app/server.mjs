@@ -107,7 +107,7 @@ export function taoServer({ hang = new HangDoi(), xuong = new Xuong(), am = new 
         }
         if (url === '/api/thu-vien') return json({ ...await thuVien.tongQuan(), phien_ban: hang.phienThuVien(), viec: hang.danhSach((v) => v.trang_thai === 'xong') });
         if (url === '/api/ho-tro') { const t = tepHoTro({ hang, xuong, moiTruong: mt, cai: caiVao }); return gui(200, 'text/plain', t.than, { 'content-disposition': `attachment; filename="${t.ten}"` }); }
-        if (url === '/api/trang-thai') { if (!mt) kiem(); const nhe = /[?&]nhe=1\b/.test(req.url); return json({ viec: hang.danhSach(nhe ? (v) => v.trang_thai !== 'xong' : undefined), thu_vien: hang.phienThuVien(), trong_gb: trongGB(hang.goc), nhap_net: hang.nhapNet(), moi_truong: mt, dang_kiem: !!mtDang || dangThu > 0, cai: caiVao, giong }); }
+        if (url === '/api/trang-thai') { if (!mt) kiem(); const nhe = /[?&]nhe=1\b/.test(req.url); return json({ viec: hang.danhSach(nhe ? (v) => v.trang_thai !== 'xong' : undefined), thu_vien: hang.phienThuVien(), trong_gb: trongGB(hang.goc), nhap_net: hang.nhapNet(), dang_ghep: Object.fromEntries(hang.tienGhep ?? []), moi_truong: mt, dang_kiem: !!mtDang || dangThu > 0, cai: caiVao, giong }); }
         if ((m = /^\/api\/viec\/([a-z0-9]{6,40})\/(kich-ban|phim|tai|bia|tai-bia|phan-canh|dan-y|srt)$/.exec(url))) {
           if (m[2] === 'phan-canh') return json(hang.phanCanh(m[1]));
           const v = hang.lay(m[1]);
@@ -156,7 +156,7 @@ export function taoServer({ hang = new HangDoi(), xuong = new Xuong(), am = new 
       if (d === null || typeof d !== 'object') return json({ loi: 'JSON không hợp lệ' }, 400);
       if (await tro.lam(url, d ?? {}, json)) return;
       if (await card.lam(url, d ?? {}, json)) return;
-      const tatGiong = () => { if (d?.am_thanh && giong && !giong.co) d.am_thanh.giong = false; }; // máy không đọc được thì không hứa với Claude là có tiếng nói
+      const tatGiong = () => { if (d?.am_thanh && giong?.co === false) d.am_thanh.giong = false; }; // máy không đọc được thì không hứa với Claude là có tiếng nói
       if (url === '/api/viec') { tatGiong(); return json({ id: hang.tao(d).id }, 201); }
       if (url === '/api/logo') { if (d.xoa === true) { xoaLogo(); return json(null); } return json(await luuLogo(d)); }
       if (url === '/api/am-thanh/goi-ten') { const g = amGoiTen(String(d?.ke ?? '').slice(0, 6000)); return json({ dung: g.dung.map((c) => c.ten), gan: g.gan.map((c) => c.ten), thieu: g.thieu }); }

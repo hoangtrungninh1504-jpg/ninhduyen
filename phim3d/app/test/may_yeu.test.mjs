@@ -2,7 +2,8 @@
 import test, { after } from 'node:test';
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
-import { chmodSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { spawnSync } from 'node:child_process';
+import { chmodSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -32,4 +33,15 @@ let pw; try { pw = createRequire(import.meta.url)('playwright'); } catch { /* kh
 test('thư viện đọc lâu: màn Làm phim vẫn hiện trước; trang Thư viện thì báo đang đọc', { skip: pw ? false : 'cần Playwright' }, async () => {
   const srv = taoServer({ xemMoiTruong: async () => ({ muc: [], san: true }), xemGiong: async () => ({ co: true }) }), u = `http://127.0.0.1:${(await moCong(srv, 39000 + (process.pid % 9000))).cong}`, b = await pw.chromium.launch();
   try { for (const [h, co] of [['', '#loi-ke'], ['#thu-vien', 'text=App đang đọc phim và kho trên máy']]) { const p = await b.newPage(); let tha; const giu = new Promise((r) => { tha = r; }); await p.route('**/api/thu-vien', async (r) => { await giu; await r.continue(); }); await p.goto(`${u}/${h}`); await p.waitForSelector(co, { timeout: 5000 }); tha(); if (h) await p.waitForSelector('#phim-ds', { timeout: 5000 }); await p.close(); } } finally { await b.close(); await srv.hang.tat(); srv.close(); srv.closeAllConnections(); }
+});
+
+test('ghép phụ đề trên phim đã xong: có phần trăm trong lúc chờ', { skip: spawnSync('ffmpeg', ['-version']).status === 0 ? false : 'không có ffmpeg' }, async () => {
+  const id = '20260101000000mayyeu', d = path.join(process.env.NTV_DU_AN, id); mkdirSync(d, { recursive: true }); assert.equal(spawnSync('ffmpeg', ['-y', '-loglevel', 'error', '-f', 'lavfi', '-i', 'testsrc2=s=1920x1080:r=24:d=12', '-preset', 'ultrafast', '-pix_fmt', 'yuv420p', path.join(d, 'phim.mp4')]).status, 0);
+  writeFileSync(path.join(d, 'phan_canh.json'), JSON.stringify({ bia: 1, cu: [{ tu: 0, den: 12, anh: 1, ai: [], loi: [] }], loi: [{ tu: 1, den: 3, ai: 'Hổ', chu: 'Xin chào' }] })); writeFileSync(path.join(d, 'viec.json'), JSON.stringify({ id, tieu_de: 'x', prompt: 'x', trang_thai: 'xong', dai: 12, chat_luong: 'dep', nhan_vat: [], loi_thoai: [], tao_luc: 1, xong_luc: 2, xep_luc: 1 }));
+  const srv = taoServer({ xemMoiTruong: async () => ({ muc: [], san: true }), xemGiong: async () => ({ co: true }) }), u = `http://127.0.0.1:${(await moCong(srv, 48000 + (process.pid % 9000))).cong}`, thay = [];
+  try {
+    let xong = false; const lam = fetch(`${u}/api/viec/${id}/hoan-thien`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ phu_de: true, logo: null }) }).then((r) => { xong = true; return r; });
+    while (!xong) { const p = (await (await fetch(`${u}/api/trang-thai?nhe=1`)).json()).dang_ghep[id]; if (p !== undefined) thay.push(p); await ngu(50); }
+    assert.equal((await lam).status, 200); assert.ok(thay.some((p) => p > 0 && p < 100), `phần trăm: ${thay}`); assert.deepEqual((await (await fetch(`${u}/api/trang-thai`)).json()).dang_ghep, {});
+  } finally { await srv.hang.tat(); srv.close(); srv.closeAllConnections(); }
 });
