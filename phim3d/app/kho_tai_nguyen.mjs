@@ -140,7 +140,7 @@ export async function npzLanh(f) {
 /* ── Các ngăn ── */
 /** Ngăn của Xưởng tự tạo. Ghi thẳng vào kho của Xưởng để trang Tự tạo và phim thấy ngay. */
 export const nganTuTao = (xuong, nhom, ten) => ({
-  ma: nhom, ten, mau: nhom === 'nhan_vat' ? /^nv_[a-z0-9]{6}$/ : /^bc_[a-z0-9]{6}$/, the: 'cong_thuc.json', tep: nhom === 'nhan_vat' ? ['anh.png', 'luoi.npz'] : ['anh.png'], ...(nhom === 'nhan_vat' ? { kiemTep: (t, f) => t !== 'luoi.npz' || npzLanh(f) } : {}),
+  ma: nhom, ten, mau: nhom === 'nhan_vat' ? /^nv_[a-z0-9]{6}$/ : /^bc_[a-z0-9]{6}$/, the: 'cong_thuc.json', tep: nhom === 'nhan_vat' ? ['anh.png', 'luoi.npz'] : ['anh.png'], ...(nhom === 'nhan_vat' ? { khongBuoc: ['luoi.npz'], kiemTep: (t, f) => t !== 'luoi.npz' || npzLanh(f) } : {}),
   danhSach: () => xuong.danhSach().filter((c) => c.nhom === nhom).map((c) => ({ ma: c.ma, loai: c.loai, ten: c.ten, tinh: c.tinh, luc: c.luc, anh: c.anh ? `/anh-rieng/${c.ma}.png` : null, anh_trong: c.anh_trong ? `/anh-rieng/${c.ma}.trong.png` : undefined })),
   d: (...t) => xuong.d(...t),
   quen(ma) { xuong.ds.delete(ma); xuong.dangKy(); },
@@ -584,7 +584,7 @@ export class KhoTaiNguyen {
           if (t.ten.endsWith('.png')) { await this.doiAnh(f, `${f}.moi.png`, CANH_ANH, tinHieu, 'png_pipe'); await doiTen(`${f}.moi.png`, f); }
           else if (n.kiemTep && !await n.kiemTep(t.ten, f)) throw HONG_NTV();
         }
-        if (n.tep.some((t) => t !== 'anh.png' && !existsSync(path.join(noi, t)))) throw HONG_NTV();
+        if (n.tep.some((t) => t !== 'anh.png' && !n.khongBuoc?.includes(t) && !existsSync(path.join(noi, t)))) throw HONG_NTV();
         if (n.ma === 'hinh_anh') await this.doiAnh(path.join(noi, 'goc.png'), path.join(noi, 'anh.png'), 640, tinHieu);
         const the = laVat(m.the) ? { ...m.the, dau: dauGoi } : {};
         if (n.ma === 'do_vat') { // số đo lấy từ chính lưới, không tin thẻ; lưới sai thì bị loại ngay, không đợi tới lúc làm phim
