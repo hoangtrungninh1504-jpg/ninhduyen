@@ -19,8 +19,8 @@ Máy người dùng: Windows, Ryzen 7 H 255, Radeon 780M, 31 GB RAM.
 |---|---|
 | 1. Ánh sáng, phản chiếu chung (`ve.js`) | Agent đang soi cảnh cũ (nhánh tại máy viec-3d-sang); có lỗi da ám xanh ở phố do ảnh môi trường |
 | 2. Xe quái thú (`nguon/xe_quai.py`, `xe_quai.npz`, `nap_xe_mau.py`) | Xong: 5 con, bộ phận tự do trong xưởng (`tuy_chon_nv.json` qt_*), đổi màu, chỗ cưỡi, giọng. Đã sửa người ngồi lơ lửng (46dabb6) |
-| 3. **Người** (`nguoi.py`) | Mẫu đầu (đầu, mắt to, da mịn, tóc có sợi) người dùng ĐÃ ƯNG. Làm tiếp: vải có nếp và đường may, tóc nam bớt giống nhựa, rồi kiểm cả nhóm |
-| 4. Thú cưỡi xe, xe biết nói | Agent đang làm mẫu Bác Buýt, Hổ Vằn Lửa (viec-3d-xe), chờ duyệt |
+| 3. **Người** (`nguoi.py`) | Hình xong, người dùng đã ưng. Đã sửa dáng cho khớp đầu to. Chạy lại đủ bài rồi DỪNG phần người |
+| 4. **XE biết nói** (rồi thú cưỡi xe) | **TRỌNG TÂM từ 02/01/2027**: người dùng bảo từ giờ chỉ tập trung làm về xe. Agent đang làm mẫu Bác Buýt (viec-3d-xe, 99ac67c dở), chờ duyệt |
 | 5. Con vật, robot · 6. Đồ vật · 7. Phố, rừng, trời · 8. Hiệu ứng, chữ | Chưa làm |
 - Bài kiểm đạt: giao_dien, app, mau_xe, kiem_xe_moi, kiem_mi_mat. Còn phải chạy: khong_dung, kho_tinh, len_xe, ve_nhanh, tu_tao, dong_goi, rồi trọn bộ trước khi gộp.
 - Hình mẫu phải vẽ với `NTV_VE_THEM="nhe=0"`: máy này không có card nên mặc định vẽ chế độ nhẹ, hình răng cưa, thiếu phản chiếu, KHÔNG phải chất lượng máy người dùng.
@@ -28,7 +28,7 @@ Máy người dùng: Windows, Ryzen 7 H 255, Radeon 780M, 31 GB RAM.
 - Còn nợ người dùng: phim đua xe quái thú 8 giây có tiếng.
 
 ## Bước tiếp theo
-1. Làm nốt Người. 2. Gộp hai nhánh agent vào viec-3d, chạy đủ bài. 3. Gộp sang ntv-ghep, đóng gói.
+1. Xong bài kiểm Người thì dừng phần người. 2. Xe: mẫu Bác Buýt gửi duyệt, rồi cả nhóm xe. 3. Gộp nhánh agent vào viec-3d, chạy đủ bài, gộp sang ntv-ghep, đóng gói. Các nhóm khác (con vật, đồ vật, phố, hiệu ứng) để sau, chờ người dùng bảo.
 4. Nhờ người dùng thử trên máy thật: màn hình tự tắt lúc làm phim, Cover video 10 đến 15 giây, phim tiếng Anh có hát, gõ mô tả tạo xe quái thú.
 
 ## Quyết định đã chốt
