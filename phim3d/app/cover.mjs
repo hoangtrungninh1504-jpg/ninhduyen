@@ -40,7 +40,7 @@ export function layKho() {
     boi_canh: [...r.filter((c) => c.nhom === 'boi_canh').map((c) => ({ ma: c.ma, ten: c.ten })), ...['rung', 'pho'].filter((m) => !AN.has(m)).map((ma) => ({ ma, ten: BOI_CANH[ma] })), ...mau.filter((c) => c.nhom === 'boi_canh').map((c) => ({ ma: c.ma, ten: c.ten }))] };
 }
 /** Cao độ giữa của 10 giọng Supertonic 3, đo bằng cùng một câu; và của các nhân vật có sẵn. Để giọng trầm vào nhân vật to. */
-const F0 = [208, 262, 198, 208, 192, 155, 112, 108, 128, 96], F0_NV = { ho: 142, soi: 212, te: 100, sau: 128, dom_dom: 262, lam_lam: 208, bac_buyt: 108, cuu_hoa: 198, ben_ut: 155, gio: 208, xe_may: 262, xe_dap: 262, canh_sat: 142, cuu_thuong: 208, may_xuc: 108, tau_hoa: 112, may_bay: 262, thuyen: 155, quai_thu: 96 };
+const F0 = [208, 262, 198, 208, 192, 155, 112, 108, 128, 96], F0_NV = { ho: 142, soi: 212, te: 100, sau: 128, dom_dom: 262, lam_lam: 208, bac_buyt: 108, cuu_hoa: 198, ben_ut: 155, gio: 208, xe_may: 262, xe_dap: 262, canh_sat: 142, cuu_thuong: 208, may_xuc: 108, tau_hoa: 112, may_bay: 262, thuyen: 155, quai_thu: 96, quai_buyt: 96, quai_ham_doc: 128, quai_cop: 96, quai_bac_do: 112 };
 export function chiaGiong(nv, cao = {}) {
   const con = new Set(F0.keys()), ra = {};
   for (const m of nv) { if (!con.size) for (const i of F0.keys()) con.add(i); const muon = F0_NV[m] ?? cao[m] ?? 180, g = [...con].reduce((a, i) => (Math.abs(Math.log(F0[i] / muon)) < Math.abs(Math.log(F0[a] / muon)) ? i : a)); ra[m] = g; con.delete(g); }

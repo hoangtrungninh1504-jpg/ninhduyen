@@ -11,9 +11,9 @@ import { timTrinhDuyet } from '../ve_nhanh.mjs';
 
 const py = process.env.NTV_PYTHON || process.env.NTV_PYTHON_BPY || pythonMoiTruong(), co = spawnSync(py, ['-c', 'import bpy, skimage']).status === 0, bo = { skip: !co && 'máy này chưa có bpy (đặt NTV_PYTHON)' };
 const chay = (...xe) => new Promise((xong) => { let ra = ''; const p = spawn(py, [path.join(APP, 'test', 'kiem_len_xe.py'), ...xe], { env: { ...process.env, PYTHONUTF8: '1' } }); p.stdout.on('data', (d) => { ra += d; }); p.stderr.on('data', (d) => { ra += d; }); p.on('close', (ma) => xong({ ma, ra })); });
-const NHOM = [['dom_dom', 'lam_lam', 'bac_buyt'], ['cuu_hoa', 'ben_ut', 'gio'], ['xe_may', 'xe_dap', 'canh_sat', 'cuu_thuong'], ['may_xuc', 'tau_hoa', 'may_bay', 'thuyen']];
+const NHOM = [['dom_dom', 'lam_lam', 'bac_buyt'], ['cuu_hoa', 'ben_ut', 'gio'], ['xe_may', 'xe_dap', 'canh_sat', 'cuu_thuong'], ['may_xuc', 'tau_hoa', 'may_bay', 'thuyen'], ['quai_thu', 'quai_buyt', 'quai_ham_doc', 'quai_cop', 'quai_bac_do']];
 
-const MOI = ['xe_may', 'xe_dap', 'canh_sat', 'cuu_thuong', 'may_xuc', 'tau_hoa', 'may_bay', 'thuyen'];
+const MOI = ['xe_may', 'xe_dap', 'canh_sat', 'cuu_thuong', 'may_xuc', 'tau_hoa', 'may_bay', 'thuyen', 'quai_thu', 'quai_buyt', 'quai_ham_doc', 'quai_cop', 'quai_bac_do'];
 test('xe mới có tên, ảnh, giọng, chọn được trong xưởng, có trong hướng dẫn', () => {
   const doc = (f) => readFileSync(path.join(APP, f), 'utf8'), kieu = JSON.parse(doc('../nguon/tuy_chon_nv.json')).loai.xe.truong.find((t) => t.ma === 'kieu').chon.map((c) => c.ma);
   for (const m of MOI) { assert.ok(XE[m]?.ten && XE[m].tinh, m); assert.ok(kieu.includes(m), m); assert.ok(readFileSync(path.join(APP, '../anh', `${m}.png`)).length > 2e4, m); assert.ok(doc('HUONG_DAN_CLAUDE.md').includes(`\`${m}\` ${XE[m].ten}`), m); assert.match(doc('../nguon/giong_noi.py'), new RegExp(`'${m}': dict\\(ten='${XE[m].ten}'`)); }

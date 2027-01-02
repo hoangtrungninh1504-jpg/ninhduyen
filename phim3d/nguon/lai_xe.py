@@ -13,6 +13,7 @@ import numpy as np
 from mathutils import Vector
 
 NUA = {'pho': 5.9, 'rung': 5.1}      # nửa bề rộng chỗ xe đứng được, m
+HAI_BEN = {'pho': 5.45, 'rung': 5.3}      # từ tim đường tới cây, đèn, lan can gần nhất ở tầm thân quái vật, đo ở mọi bối cảnh
 
 
 def _so(x, ten, a=-1e9, b=1e9):
@@ -206,7 +207,7 @@ class CuaXe:
 
     def _lam_tap_le(s, v):
         t, b = v['t'], v['den']; k = s._khuc_luc(t); K = s._do(); rong = (K['hi'][0]-K['lo'][0])/2; nua = k['cho']['nua'] if k['kieu'] == 'nhanh' else NUA[s.p.loai]
-        l = max(.5, nua-rong-.2)*_ben(v['ben'])*(1 if k['kieu'] == 'nhanh' else k['c']); T = b-t; s._lan_them += [(t, s._lan_lai(t)), (t+.85*T, l)]; vt = s._vt(t); s.moc_toc = [m for m in s.moc_toc if m[0] < t or m[0] > b]+[(t, vt)]+([(t+.35*T, 4.)] if vt < 3 else [(t+.45*T, vt*.6)])+[(b, 0.)]
+        l = max(0. if s.lan_max is not None else .5, nua-rong-.2)*_ben(v['ben'])*(1 if k['kieu'] == 'nhanh' else k['c']); T = b-t; s._lan_them += [(t, s._lan_lai(t)), (t+.85*T, l)]; vt = s._vt(t); s.moc_toc = [m for m in s.moc_toc if m[0] < t or m[0] > b]+[(t, vt)]+([(t+.35*T, 4.)] if vt < 3 else [(t+.45*T, vt*.6)])+[(b, 0.)]
 
     def _lam_drift(s, v): pass
     def _lam_nguoc(s, v): pass

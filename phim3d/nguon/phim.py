@@ -165,6 +165,7 @@ class Duong_nut:
 
 class NhanVat(hieu_ung.CuaNhanVat, lai_xe.CuaXe):
     """Thú trên xe, hoặc xe biết nói. _xe=True ở mọi hàm nét mặt: mặt của xe thay vì mặt thú ngồi trên."""
+    lan_max = None      # quái vật rộng: chỉ được lệch tim đường chừng này để không đâm cây, đèn hai bên
     def __init__(s, phim, xe, thu, s0, lan, toc_do):
         s.p, s.xe, s.thu, s.s0, s.lan, s.toc_do = phim, xe, thu, s0, lan, toc_do
         s.mat = thu or xe; s.xe_cam = False      # xe_cam: xe bánh lớn của thú, không có mặt
@@ -197,9 +198,18 @@ class NhanVat(hieu_ung.CuaNhanVat, lai_xe.CuaXe):
         """Đúng giây t đạt v m/giây, tăng giảm đều từ mốc trước."""
         s.moc_toc.append((_so(t, 'thời điểm'), _so(v, 'tốc độ')))
 
+    def _ep_lan(s, lan):
+        """Quái vật to choán gần hết lòng đường: đưa về gần tim đường cho vừa."""
+        m = s.lan_max
+        if m is None or abs(lan) <= m+.01: return lan
+        if abs(lan) > m+.3:
+            K = s._do(); ben = f'Xe thường muốn đứng cạnh hoặc đi qua thì để quái vật làn {-m:.1f}, xe kia làn 3' if m > 1.6 else 'Không xe nào đứng cạnh được: cho xe khác đứng trước hoặc sau quái vật'
+            canh_bao(f"{s.ten} rộng {K['hi'][0]-K['lo'][0]:.1f} m, ở làn {lan:g} thì đâm vào cây, đèn bên đường nên app đưa về làn {math.copysign(m, lan):.1f}. {ben}, hoặc thu nhỏ bằng co=.5")
+        return math.copysign(m, lan)
+
     def doi_lan(s, t, lan, trong=None):
         """Đúng giây t ở làn lan (đi dần từ mốc trước); có trong: bắt đầu ở giây t, xong sau trong giây."""
-        t, lan = _so(t, 'thời điểm'), s.p._lan(lan)
+        t, lan = _so(t, 'thời điểm'), s._ep_lan(s.p._lan(lan))
         if trong: s.moc_lan += [(t, s._lan(t)), (t+trong, lan)]; s.lan_cham.append((len(s.moc_lan)-1, t, trong))
         else: s.moc_lan.append((t, lan))
 
@@ -291,7 +301,7 @@ class NhanVat(hieu_ung.CuaNhanVat, lai_xe.CuaXe):
         return q
 
     def _lan(s, t):
-        if s.viec_lai: return s._lan_lai(t)
+        if s.viec_lai: return s._lan_lai(t) if s.lan_max is None else max(-s.lan_max, min(s.lan_max, s._lan_lai(t)))
         m = _moc(s.moc_lan); tr = m[0]; g = s.p.gio      # quay chậm thì sang làn cũng chậm theo
         for q in m:
             if q[0] > t: return tr[1]+(q[1]-tr[1])*muot01((g(t)-g(tr[0]))/(g(q[0])-g(tr[0]))) if q[0] > tr[0] else q[1]
@@ -310,7 +320,7 @@ class NhanVat(hieu_ung.CuaNhanVat, lai_xe.CuaXe):
         """Bề cao từ mặt đường tới đỉnh, đo từ lưới thật; cùng lúc đo khuôn mặt nhô ra trước bao xa."""
         if not hasattr(s, '_cao'):
             chung.cap_nhat(s.p.cot); goc = s.xe.matrix_world.inverted()
-            hop = lambda ds: [goc @ o.matrix_world @ Vector(c) for o in ds if o.type == 'MESH' and len(o.data.vertices) for c in o.bound_box]
+            hop = lambda ds: [goc @ o.matrix_world @ Vector(c) for o in ds if o.type == 'MESH' and len(o.data.vertices) and 'co_nguoi' not in o for c in o.bound_box]
             s._cao = max((v.z for v in hop(s.xe.children_recursive)), default=2.); s._truoc = -.75*min((v.y for v in hop([s.mat, *s.mat.children_recursive])), default=-1.5)
         return s._cao
 
@@ -374,7 +384,8 @@ class NhanVat(hieu_ung.CuaNhanVat, lai_xe.CuaXe):
         ra = dict(dau_gat=gat*(1-.7*ngu)+ngu*(.35+.12*np.sin(T*1.5)), dau_xoay=(.42*em(x, 5)+.10*em(noi, 5)*np.sin(T*2.3+pha)+.05*np.sin(T*.9+2*pha))*(1-ngu),
                   dau_nghieng=.07*np.sin(T*1.1+3*pha)+.12*em(noi, 6)*np.sin(T*1.6+pha), duoi_vay=.5*em((da_dat('cuoi') > .7).astype(float), 5)*np.sin(T*11))
         if tu_nhin: ra |= dict(nhin_x=em(x, 1)*(1-ngu), nhin_z=em(z, 1)*(1-ngu))
-        return [(k, np.clip(w, -1, 1)) for k, w in ra.items() if k in o and k not in viet]
+        ra = [(k, np.clip(w, -1, 1)) for k, w in ra.items() if k in o and k not in viet]
+        return ra+([('cua', np.maximum(T, 0)*.45)] if 'cua' in o and 'cua' not in viet else [])      # lưỡi cưa của Buýt Ác Mộng quay đều, đủ chậm để mắt còn thấy răng cưa
 
     def _chay(s, giay):
         x = s.xe; hat = zlib.crc32(x.name.encode()) % 97    # không dùng hash(): mỗi lần chạy một khác
@@ -596,6 +607,7 @@ class _AmThanh:
             _, _, v, gan = cho(nv); r = 1-np.clip(gan, -40, 40)/343      # lại gần thì cao, ra xa thì trầm
             if l['ten'] in MAY_CHON: l.update(v=tron(v), may=MAY_CHON[l['ten']] or MAY_XE.get(s._kieu_xe(nv), 'xe_to'))
             else: l['g'] = tron(np.array(l['g'])*np.clip(.4+.045*v, .4, 1.2)); r = r*np.clip(.75+.036*v, .7, 1.8)
+            if 'co_xe' in nv.xe: k = min(1., max(.72, 1-.17*(nv.cao/3.-1))); r = r*k; l['g'] = tron(np.array(l['g'])*(1.5-.5*k))      # xe càng to máy càng trầm, càng vang
             l['r'] = tron(r)
         for l in [*s._lop, *s._them_tu_dong(may, cho)]:
             l = dict(l); nv = l.pop('nv', None)
@@ -681,8 +693,9 @@ class Phim(_AmThanh, mq.MayQuay, hieu_ung.CuaPhim, thoi_tiet.CuaPhim):
     @property
     def so_khung(s): return max(1, round(s.giay*KHUNG_GIAY))
 
-    def them(self, ten, s=40, lan=0., toc_do=12., mat_do=1., nguoc=False, mau=None):
-        """ten: 'ho' (thú trên xe của nó) | 'bac_buyt' (xe sống) | ('soi', 'cuu_hoa') (thú ngồi trên xe sống). nguoc: chạy ngược chiều, s giảm dần. mau: '#rrggbb' sơn lại thân xe."""
+    def them(self, ten, s=40, lan=0., toc_do=12., mat_do=1., nguoc=False, mau=None, co=None):
+        """ten: 'ho' (thú trên xe của nó) | 'bac_buyt' (xe sống) | ('soi', 'cuu_hoa') (thú ngồi trên xe sống). nguoc: chạy ngược chiều, s giảm dần. mau: '#rrggbb' sơn lại thân xe.
+        co: chỉ cho xe quái vật (quai_...). Mặc định 1 là khổng lồ, gấp 2 đến 3 lần xe thường; lời kể nói quái vật nhỏ, quái vật con thì co=.4 đến .6."""
         import thu, xe_song, mau_xe
         if mau is not None: mau_xe.doc(mau)
         s, lan, toc_do = _so(s, 's'), self._lan(lan), _so(toc_do, 'toc_do')
@@ -697,8 +710,17 @@ class Phim(_AmThanh, mq.MayQuay, hieu_ung.CuaPhim, thoi_tiet.CuaPhim):
         else:
             x = tu_tao_nv.xe(r_xe, self.cot) if r_xe else kho_dem.xe(xe, self.cot)
             if cuoi: t = tu_tao_nv.thu(r_cuoi, self.cot, mat_do) if r_cuoi else kho_dem.thu(cuoi, self.cot, mat_do); thu.gan_ngoi(t, x, next(o for o in x.children_recursive if '_GHE' in o.name))
+        if co is not None:
+            if 'co_xe' not in x: raise ValueError('co chỉ dùng cho xe quái vật (quai_..., mau_quai_...); xe khác có cỡ cố định')
+            co = _so(co, 'co')
+            if not .25 <= co <= 1.3: raise ValueError('co phải từ 0.25 đến 1.3')
+            if co != 1: import xe_quai_mau; xe_quai_mau.phong_to(x, co)
         n = NhanVat(self, x, t, s, lan, toc_do); n.ten = ' trên '.join(ten) if cuoi else ten; n.ma = (cuoi, xe); n.xe_cam = la_thu(xe); n._dat_lai(nguoc); self.nv.append(n)
+        if 'co_xe' in x:
+            K = n._do(); nua = float(max(K['hi'][0], -K['lo'][0]))
+            if nua > 2.3: n.lan_max = max(0., lai_xe.HAI_BEN.get(self.loai, 5.)-nua); n.lan = n._ep_lan(lan); n.moc_lan = [(0., n.lan)]
         if mau is not None: n._son = (mau, mau_xe.xe_thu(x, mau) if n.xe_cam else mau_xe.xe_noi(x, mau))
+        if mau is not None and 'co_xe' in x: import xe_quai_mau; xe_quai_mau.son_lai(x, mau_xe.doc(mau), n._son[1])
         return n
 
     def dien_vien(self, ma, s=40, ngang=0., quay=0., co=1., ten=None):
@@ -753,6 +775,7 @@ class Phim(_AmThanh, mq.MayQuay, hieu_ung.CuaPhim, thoi_tiet.CuaPhim):
     def may_theo(s, nv, lech=None, nhin=None, tieu_cu=32, tu=0., den=None, lech2=None, rung=None):
         """Máy chạy cùng nhân vật. lech tính theo xe (-Y là phía trước); lech2 = lệch lúc kết thúc để máy trượt dần."""
         nguoi = getattr(nv, 'la_nguoi', False); c = nv._cao if nguoi else 0; lech = lech or ((1.1*c, -2.2*c, .75*c) if nguoi else (3.5, -7, 1.8)); nhin = nhin or ((0, 0, .62*c) if nguoi else (0, -.3, 1.9))      # người nhỏ hơn xe: máy đứng gần theo cỡ người
+        if 'co_xe' in nv.xe: lech, lech2, nhin = s._lui_may(nv, lech, lech2, nhin)
         # Rung tay máy 1,2 cm vừa cho máy cách xe 7 m. Cận mặt người ở 1,5 m mà giữ nguyên thì cả khung giật mấy lần mỗi giây, nên gần bao nhiêu bớt bấy nhiêu; quay người thì gần như đứng yên.
         bien = lambda L: rung if rung is not None else .012*min(1., L.length/7.)*(.25 if nguoi else 1.)
         o = s._may('May_theo', tieu_cu); s._tt_may[o.name] = dict(nv=nv, theo=True, tieu_cu=tieu_cu, tu=tu, den=den); viet = den; den = den or s.giay
@@ -765,10 +788,16 @@ class Phim(_AmThanh, mq.MayQuay, hieu_ung.CuaPhim, thoi_tiet.CuaPhim):
             nhin_vao(o, P+R(Vector(nhin)))
         return s._dat_may(o, tu, viet, dat, nv, bool(lech2))
 
+    def _lui_may(s, nv, lech, lech2, nhin):
+        """Số đo viết cho xe cỡ thường mà gặp quái vật khổng lồ thì máy nằm lọt trong thân xe: tự lùi ra đúng tỉ lệ, ngước theo."""
+        K = nv._do(); k = max(1., nv.cao/2.9); can = float(np.hypot(max(-K['lo'][1], K['hi'][1]), K['hi'][0]))+2.5; L = Vector(lech)
+        if k < 1.15 or Vector((L.x, L.y)).length >= can: return lech, lech2, nhin
+        k = max(k, can/max(Vector((L.x, L.y)).length, .1)*.9); cao = lambda v: (v[0]*k, v[1]*k, max(.5, v[2]*k*.8)); return cao(lech), lech2 and cao(lech2), (nhin[0]*k, nhin[1]*k, nhin[2] if nhin[2] > .4*nv.cao else .5*nv.cao)
+
     def may_dung(s, vi_tri, nhin, tieu_cu=35, tu=0., den=None):
         """Máy đặt cố định. nhin: toạ độ, hoặc nhân vật thì máy lia theo."""
         o = s._may('May_dung', tieu_cu); s._tt_may[o.name] = dict(nv=nhin if isinstance(nhin, NhanVat) else None, nhin=None if isinstance(nhin, NhanVat) else nhin, tieu_cu=tieu_cu, tu=tu, den=den)
-        def dat(t, het=None): o.location = vi_tri; nhin_vao(o, nhin._vi_tri(t)[0]+Vector((0, 0, nhin._bay(t)+(.62*nhin._cao if getattr(nhin, 'la_nguoi', False) else 1.6))) if isinstance(nhin, NhanVat) else nhin)
+        def dat(t, het=None): o.location = vi_tri; nhin_vao(o, nhin._vi_tri(t)[0]+Vector((0, 0, nhin._bay(t)+(.62*nhin._cao if getattr(nhin, 'la_nguoi', False) else .5*nhin.cao if 'co_xe' in nhin.xe else 1.6))) if isinstance(nhin, NhanVat) else nhin)
         return s._dat_may(o, tu, den, dat, nhin if isinstance(nhin, NhanVat) else None, False)
 
     def may_khung(s, nv, huong=(3.4, -8.4, 2.), tieu_cu=40, day=.88, t=1., ti_le=16/9):

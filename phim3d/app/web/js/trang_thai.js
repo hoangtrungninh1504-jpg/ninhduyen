@@ -48,7 +48,7 @@ export function giaiDoan(v) {
 export const phanTram = (v) => (v.trang_thai === 'xong' ? 100 : v.tong ? Math.min(99, Math.floor(((v.khung ?? 0) / v.tong) * 100)) : 0);
 
 /* ── Kho: nhân vật, bối cảnh thành một danh sách chung ── */
-const MAU_HINH = /^(?:mau_[a-z_]+|ho|soi|te|sau|dom_dom|lam_lam|bac_buyt|cuu_hoa|ben_ut|gio|xe_may|xe_dap|canh_sat|cuu_thuong|may_xuc|tau_hoa|may_bay|thuyen|quai_thu|rung|pho)$/;
+const MAU_HINH = /^(?:mau_[a-z_]+|ho|soi|te|sau|dom_dom|lam_lam|bac_buyt|cuu_hoa|ben_ut|gio|xe_may|xe_dap|canh_sat|cuu_thuong|may_xuc|tau_hoa|may_bay|thuyen|quai_[a-z_]+|rung|pho)$/;
 /** Ngăn của diễn viên có tay chân (Người, Thú đi hai chân...); thú trên xe và xe biết nói thì rỗng. */
 const nganDV = (loai) => KHO?.bang?.nhan_vat?.loai?.[loai]?.ngan ?? '';
 const hinhSan = (ma, bc) => (MAU_HINH.test(ma) ? `hinh/${bc ? 'bc' : 'nv'}-${ma}.${bc ? 'jpg' : 'webp'}` : null);

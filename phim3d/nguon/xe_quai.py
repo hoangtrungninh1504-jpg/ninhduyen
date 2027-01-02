@@ -6,6 +6,8 @@ import numpy as np
 from xe_song import *
 from xe_song import A, pi
 import thu as T_
+import xe_quai_mau
+from xe_quai_mau import CO, phong_to, son_lai, yen_nguoi
 
 BO = dict(sung='bo', gai=True, dong_co=True, vay=True, den=True, lua=True, rang='nanh')
 VANG, NGA, LUA = (.86, .58, .10), (.90, .82, .62), (.98, .50, .06)
@@ -186,7 +188,7 @@ def quai_lua(col):
     if b.get('lua', True):      # gầm há miệng thì ống xả phụt lửa
         c = A(0, -.60, 2.50); e = s.rong('LUA', s.than, c-T0); _manh(s, 'lua', e, c, mau); [s.dk(e, 'scale', 'max(.001,min(1,(a-.45)*3))', i, a='ham') for i in range(3)]
     _tia_luoi(s); s.mz, s.mW, s.mH, s.can_P = 1.40, .66, .20, np.array([(x, -2.02, 1.02) for x in np.linspace(-.6, .6, 41)])
-    s.cho_ngoi('lai', (0, 1.12, 2.42), 2.0, (1.95, 1.10), (1.0, 1.1, 3.0), ('can', .26, .66, 2.66, (0, .66, 2.62), 90, 0.), tran=None, mat=3.15, truoc=.60)      # cưỡi trên lốp dự phòng sau cabin, tay vịn khung chống lật
+    s.cho_ngoi('lai', (0, 1.16, 2.82), 2.40, (1.95, 1.10), (1.3, 1.12, 2.45), ('can', .26, .70, 3.06, (0, .70, 3.02), 90, 0.), tran=None, mat=3.55, truoc=.64); yen_nguoi(s, (0, 1.16, 2.40))      # cưỡi trên yên đặt ở lốp dự phòng sau cabin
     s.ghe((0, .30, 2.62), .50); s.xong(); s.goc['may'], s.goc['cuoi'] = 0., 0.; return s
 
 
@@ -210,5 +212,13 @@ def _tia_luoi(s):
     s.truoc = lambda x, z, ra=0.: chieu(x, z, lambda p, q: (p, -4., q), (0, 1, 0), ra, 1, -1); s.tren = lambda x, y, ra=0.: chieu(x, y, lambda p, q: (p, q, 5.), (0, 0, -1), ra, 2, 1); s.hong_ = lambda y, z, ra=0.: chieu(y, z, lambda p, q: (4., p, q), (-1, 0, 0), ra, 0, 1)
 
 
-XE = {'quai_thu': (quai_lua, 'Quái Lửa', 4.4, 'xe quái thú bánh lớn, gầm gừ, thích đua')}
+def to_mac_dinh(dung, col, ma):
+    """Quái vật dựng xong thì to gấp 2 đến 3 lần xe thường. Xe tự tạo còn gắn thêm mũ, cờ nên tu_tao_nv phóng sau cùng."""
+    s = dung(col)
+    if not s.tuy.get('quai'): phong_to(s.goc, CO[ma])
+    return s
+
+
+XE = {'quai_thu': (lambda col: to_mac_dinh(quai_lua, col, 'quai_thu'), 'Quái Lửa', 7.3, 'xe quái thú bánh lớn, gầm gừ, thích đua')}
 KIEU = {'quai_thu': dict(vl=dict(mi='than', may='phu', son2='than'), lop={0: 'phu'}, vien={0: 'ke'}, mu=(.20, None, .34), noc=(.36, 2.80, .40, .22), co=(.70, 1.9), tai=(.42, .02), bien=(.22, .07))}
+XE.update({k: (lambda col, f=v[0], k=k: to_mac_dinh(f, col, k), *v[1:]) for k, v in xe_quai_mau.XE.items()}); KIEU.update(xe_quai_mau.KIEU)
