@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="vi"><head><meta charset="utf-8"><title>Đội xe quái thú bánh lớn</title>
+<meta name="claude:search" content="Năm mô hình 3D hoạt hình xe bánh lớn (monster truck), có xe con đặt cạnh để so cỡ: xe buýt quái thú sáu bánh tay cưa, xe quỷ sừng, xe hàm quái lem luốc, xe tải đỏ cũ gỉ mắt to và võ sĩ cọp bánh khổng lồ. Chọn xe, kéo để xoay, cho chạy, nhảy, gầm và đổi màu sơn.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bungee&family=Be+Vietnam+Pro:wght@500;700&display=swap">
+<style>
+*{box-sizing:border-box;min-width:0}
+:root{color-scheme:light}
+body{margin:0;height:100vh;height:100dvh;overflow:hidden;background:#5cc3cf;color:#1d0a08;font:500 16px/1.4 "Be Vietnam Pro",system-ui,sans-serif}
+canvas{position:fixed;inset:0;width:100%;height:100%;touch-action:none;cursor:grab}canvas:active{cursor:grabbing}
+header{position:fixed;left:20px;top:16px;right:20px;pointer-events:none}
+h1{font:400 clamp(26px,5vw,46px)/1.15 Bungee,"Be Vietnam Pro",sans-serif;margin:0;max-width:12em}
+p{margin:4px 0 0}
+#bang{position:fixed;left:50%;bottom:16px;transform:translateX(-50%);display:flex;flex-wrap:wrap;gap:8px;justify-content:center;width:min(640px,calc(100% - 24px))}
+button{min-height:48px;padding:0 20px;border:0;border-radius:12px;background:#1d0a08;color:#fff;font:700 16px "Be Vietnam Pro",system-ui,sans-serif;cursor:pointer}
+button:hover{background:#43160f}button[aria-pressed=true]{background:#c8141b}
+button:focus-visible{outline:3px solid #fff;outline-offset:2px}
+#xe{display:flex;gap:8px;width:100%;overflow-x:auto;justify-content:safe center}#xe button{flex:none;background:#fff;color:#1d0a08}#xe button:hover{background:#ffe9d6}#xe button[aria-pressed=true]{background:#c8141b;color:#fff}@media(max-width:520px){#xe{flex-wrap:wrap}#xe button{padding:0 12px;font-size:15px}}#mau{display:flex;gap:6px}#mau button{width:48px;padding:0;border:4px solid transparent;border-radius:50%}#mau button[aria-pressed=true]{border-color:#fff}
+</style>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
+</head><body>
+<canvas id="c" aria-label="Xe quái thú 3D, kéo để xoay"></canvas>
+<header id="dau"><h1 id="ten">Quái Lửa</h1><p id="tin" role="status">Đang tải xe…</p></header>
+<div id="bang"><div id="xe" role="group" aria-label="Chọn xe"></div><button id="chay" aria-pressed="false">Chạy</button><button id="nhay">Nhảy</button><button id="gam">Gầm</button><button id="so" aria-pressed="true">So xe thường</button><div id="mau" role="group" aria-label="Màu sơn"></div></div>
+<script type="module">
+import * as T from 'three';
+import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
+import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
+import {RoomEnvironment} from 'three/addons/environments/RoomEnvironment.js';
+const $=i=>document.getElementById(i), tinh=matchMedia('(prefers-reduced-motion: reduce)').matches;
+const r=new T.WebGLRenderer({canvas:$('c'),antialias:true}); r.setPixelRatio(Math.min(devicePixelRatio,2)); r.shadowMap.enabled=true; r.shadowMap.type=T.PCFSoftShadowMap; r.toneMapping=T.ACESFilmicToneMapping; r.toneMappingExposure=1.05;
+const sc=new T.Scene(); sc.background=new T.Color('#5cc3cf'); sc.fog=new T.Fog('#5cc3cf',24,50);
+sc.environment=new T.PMREMGenerator(r).fromScene(new RoomEnvironment(),.04).texture; sc.environmentIntensity=.65;
+const cam=new T.PerspectiveCamera(34,1,.1,100), o=new OrbitControls(cam,r.domElement);
+o.enableDamping=true; o.enablePan=false; o.maxPolarAngle=1.56; o.minDistance=5; o.maxDistance=30; o.autoRotate=!tinh; o.autoRotateSpeed=1.1; o.addEventListener('start',()=>o.autoRotate=false);
+const sun=new T.DirectionalLight('#fff1dc',2.5); sun.position.set(-8,14.4,11.2); sun.castShadow=true; sun.shadow.mapSize.set(2048,2048); sun.shadow.bias=-.0004; sun.shadow.normalBias=.03; Object.assign(sun.shadow.camera,{left:-8,right:8,top:9,bottom:-8,far:40}); sc.add(sun);
+const ria=new T.DirectionalLight('#ffd0a0',1.6); ria.position.set(5,4,-7); sc.add(ria);
+const san=new T.Mesh(new T.CircleGeometry(60,64),new T.MeshStandardMaterial({color:'#d9964a',roughness:1})); san.rotation.x=-Math.PI/2; san.receiveShadow=true; sc.add(san);
+// sỏi trôi trên đường để thấy xe chạy
+const da=[]; for(let i=0;i<46;i++){const m=new T.Mesh(new T.DodecahedronGeometry(.08+Math.random()*.2,0),new T.MeshStandardMaterial({color:i%3?'#a9652b':'#8a4d22',flatShading:true,roughness:1})); const x=3+Math.random()*11; m.position.set(i%2?x:-x,.04,Math.random()*56-28); m.scale.y=.6; m.castShadow=true; sc.add(m); da.push(m)}
+const bui=[]; for(let i=0;i<26;i++){const m=new T.Mesh(new T.IcosahedronGeometry(.3,2),new T.MeshStandardMaterial({color:'#efc185',roughness:1,transparent:true})); m.visible=false; m.t=9; sc.add(m); bui.push(m)}
+const kh=[]; for(let i=0;i<22;i++){const m=new T.Mesh(new T.IcosahedronGeometry(.34,2),new T.MeshStandardMaterial({color:'#2b2b2e',roughness:1,transparent:true})); m.visible=false; m.t=9; sc.add(m); kh.push(m)}
+let ki=0; const khoiDen=()=>{const m=kh[ki++%kh.length]; m.position.set(ki%2?.72:-.72,5.95+y,-4.5); m.t=0; m.visible=true};
+let bi=0; const phut=(x,z,v)=>{const m=bui[bi++%bui.length]; m.position.set(x,.2,z); m.t=0; m.v=[(Math.random()-.5)*1.2+Math.sign(x)*.5,.5+Math.random()*.7,v]; m.visible=true};
+let xe,than,ham,lua,banh=[],son=[],tam,anhLua,tex,v=0,chay=false,y=0,vy=0,lun=0,vl=0,gam=0,dust=0;
+const XE=[
+  {id:'buyt-ac-mong',tep:'xe_buyt.glb',ten:'Buýt Ác Mộng',mau:['#f5b200','#c8201a','#2f8f4a','#7a3fc0'],nen:'#a7c3cf',dat:'#77777a',da:['#5c5c60','#8d8d90'],sang:1},
+  {id:'quai-lua',tep:'xe_quai_thu.glb',ten:'Quái Lửa',mau:['#c8141b','#4a1fb0','#1456c8','#1f1f26'],nen:'#5cc3cf',dat:'#d9964a',da:['#a9652b','#8a4d22'],sang:1},
+  {id:'ham-doc',tep:'xe_ham_doc.glb',ten:'Hàm Độc',mau:['#22a85c','#d9480f','#1c6fd0','#8a1fb0'],nen:'#d9853f',dat:'#6b3b22',da:['#4d2917','#7d4526'],sang:1},
+  {id:'bac-do',tep:'xe_co_gia.glb',ten:'Bác Đỏ',mau:['#b5121a','#1f6f86','#d9960f','#3d6b3a'],nen:'#b98a76',dat:'#8a4f39',da:['#6b3b2b','#a5654a'],sang:1},
+  {id:'vo-si-cop',tep:'xe_can_cau.glb',ten:'Võ Sĩ Cọp',mau:['#ec9a08','#e8e4dc','#2f9e6a','#d8451c'],nen:'#191b28',dat:'#4f453c',da:['#5a4d42','#3b332c'],sang:1.15}];
+const TENMAU={'#c8141b':'Đỏ','#4a1fb0':'Tím','#1456c8':'Xanh dương','#1f1f26':'Đen','#22a85c':'Xanh lá','#d9480f':'Cam','#1c6fd0':'Xanh dương','#8a1fb0':'Tím','#b5121a':'Đỏ','#1f6f86':'Xanh cổ vịt','#d9960f':'Vàng','#3d6b3a':'Xanh rêu','#ec9a08':'Vàng cam','#e8e4dc':'Trắng','#2f9e6a':'Xanh ngọc','#d8451c':'Đỏ cam'};
+let zbs=1.5,cua=[],khoi=false,bc=null,soSanh=true,tk=0,cao=4.3,ngang=4.6,luoi=[],hamTren,coLua=false,dang=-1,lan=0,yb=1.09,rb=1.09,zb=1.5,xb=1.5; const kho={};
+function sonXe(h){if(coLua){const c=tam.getContext('2d'); c.fillStyle=h; c.fillRect(0,0,tam.width,tam.height); c.drawImage(anhLua,0,0); tex.needsUpdate=true} son.forEach(m=>m.color.set(h)); const a=new T.Color(h),b=new T.Color(XE[dang].mau[0]); luoi.forEach(({g,goc,w})=>{const m=g.attributes.color; for(let i=0;i<w.length;i++)m.setXYZ(i,Math.max(0,goc[i*3]+w[i]*(a.r-b.r)),Math.max(0,goc[i*3+1]+w[i]*(a.g-b.g)),Math.max(0,goc[i*3+2]+w[i]*(a.b-b.b))); m.needsUpdate=true}); [...$('mau').children].forEach(b=>b.setAttribute('aria-pressed',b.dataset.m===h))}
+const anh=u=>new Promise((k,l)=>{const i=new Image(); i.onload=()=>k(i); i.onerror=l; i.src=u});
+const nap=i=>kho[i]??=Promise.all([new GLTFLoader().loadAsync(XE[i].tep,e=>{if(dang===i)$('tin').textContent=`Đang tải xe… ${(e.loaded/1048576).toFixed(1)} MB`}),XE[i].id==='quai-lua'?anh('lua.png'):null]).catch(e=>{delete kho[i]; throw e});
+const TL=1.5; function datXeCon(){if(!bc)return; bc.visible=soSanh&&!!xe; bc.position.set(xb+1.9,0,zb+.6)}
+new GLTFLoader().loadAsync('xe_thuong.glb').then(g=>{bc=g.scene; bc.scale.setScalar(1/TL); bc.traverse(n=>{if(n.isMesh)n.castShadow=n.receiveShadow=true}); sc.add(bc); datXeCon()}).catch(console.error);
+$('so').onclick=()=>{soSanh=!soSanh; $('so').setAttribute('aria-pressed',soSanh); datXeCon()};
+async function chon(i){
+  const l=++lan; dang=i; [...$('xe').children].forEach((b,j)=>b.setAttribute('aria-pressed',j===i)); $('ten').textContent=XE[i].ten; $('tin').textContent='Đang tải xe…';
+  let g,a; try{[g,a]=await nap(i)}catch(e){console.error(e); if(l===lan)$('tin').textContent='Không tải được xe. Anh bấm lại tên xe giúp em.'; return}
+  if(l!==lan)return; if(xe)sc.remove(xe);
+  xe=g.scene; banh=[]; son=[]; luoi=[]; const X=XE[i]; sc.background.set(X.nen); sc.fog.color.set(X.nen); san.material.color.set(X.dat); da.forEach((m,k)=>m.material.color.set(X.da[k%3?0:1])); bui.forEach(m=>m.material.color.set(X.dat).lerp(new T.Color('#fff'),.45)); sun.intensity=2.5*X.sang; $('dau').style.color=new T.Color(X.nen).getHSL({}).l<.3?'#fff':''; coLua=X.id==='quai-lua'; y=vy=lun=vl=gam=0; xe.position.y=0; xe.rotation.x=0;
+  if(a&&!tex){anhLua=a; tam=document.createElement('canvas'); tam.width=a.width; tam.height=a.height; tex=new T.CanvasTexture(tam); tex.flipY=false; tex.colorSpace=T.SRGBColorSpace; tex.anisotropy=8}
+  xe.traverse(n=>{if(n.isMesh){n.castShadow=n.receiveShadow=true; const m=n.material; if(coLua&&m.name==='Son'){m.map=tex;m.needsUpdate=true} else if(/^Son(_tron)?([._]?\d+)?$/.test(m.name)){const G=n.geometry,c=G.attributes.color; if(c){const N=c.count,goc=G.userData.goc??=Float32Array.from({length:N*3},(_,k)=>c.getComponent(k/3|0,k%3)),w=G.userData.w??=Float32Array.from({length:N},(_,k)=>G.attributes.uv.getX(k)); G.setAttribute('color',new T.BufferAttribute(new Float32Array(goc),3)); luoi.push({g:G,goc,w})} else if(!son.includes(m))son.push(m)}} if(/^Banh_(truoc|giua|sau)_[PT]$/.test(n.name))banh.push(n)});
+  than=xe.getObjectByName('Than_xe'); ham=xe.getObjectByName('Ham_duoi'); ham.r0??=ham.rotation.x; hamTren=xe.getObjectByName('Ham_tren'); if(hamTren)hamTren.r0??=hamTren.rotation.x; lua=xe.getObjectByName('Lua_ong_xa'); than.y0??=than.position.y; const bt=banh.find(b=>/truoc/.test(b.name)); rb=bt.position.y; zb=bt.position.z; zbs=Math.max(...banh.map(b=>-b.position.z)); xb=Math.abs(bt.position.x); cua=[xe.getObjectByName('Cua_P'),xe.getObjectByName('Cua_T')].filter(Boolean); khoi=X.id==='buyt-ac-mong';
+  if(lua){lua.traverse(n=>n.castShadow=false); lua.visible=false}
+  $('mau').replaceChildren(...XE[i].mau.map(h=>{const b=document.createElement('button'); b.style.backgroundColor=h; b.dataset.m=h; b.ariaLabel=b.title=TENMAU[h]; b.onclick=()=>sonXe(h); return b})); sonXe(XE[i].mau[0]);
+  sc.add(xe); datXeCon(); const o3=new T.Box3().setFromObject(xe); cao=o3.max.y; ngang=Math.max(4.6,o3.max.x-o3.min.x); co(); $('tin').textContent='Kéo để xoay, chụm hoặc lăn chuột để phóng to.'; window.sanSang=XE[i].id; if(location.hash.slice(1)!==XE[i].id)history.replaceState(null,'','#'+XE[i].id);
+}
+XE.forEach((x,i)=>{const b=document.createElement('button'); b.textContent=x.ten; b.onclick=()=>chon(i); $('xe').append(b)});
+const tuHash=()=>Math.max(0,XE.findIndex(x=>x.id===location.hash.slice(1)));
+let ac; function tiengGam(){try{ac??=new AudioContext(); ac.resume(); const t=ac.currentTime,G=ac.createGain(),F=ac.createBiquadFilter(),W=ac.createWaveShaper(); W.curve=Float32Array.from({length:256},(_,i)=>Math.tanh((i/128-1)*5)); F.type='lowpass'; F.frequency.setValueAtTime(300,t); F.frequency.linearRampToValueAtTime(1500,t+.35); F.frequency.linearRampToValueAtTime(220,t+1.5); G.gain.setValueAtTime(0,t); G.gain.linearRampToValueAtTime(.35,t+.12); G.gain.setValueAtTime(.35,t+.8); G.gain.linearRampToValueAtTime(0,t+1.6); W.connect(F).connect(G).connect(ac.destination);
+  for(const f of[52,55.5,81]){const q=ac.createOscillator(); q.type='sawtooth'; q.frequency.setValueAtTime(f,t); q.frequency.linearRampToValueAtTime(f*2.1,t+.4); q.frequency.linearRampToValueAtTime(f*.8,t+1.6); const k=ac.createGain(); k.gain.value=.4; q.connect(k).connect(W); q.start(t); q.stop(t+1.65)}}catch{}}
+$('chay').onclick=()=>{chay=!chay; $('chay').textContent=chay?'Dừng':'Chạy'; $('chay').setAttribute('aria-pressed',chay)};
+$('nhay').onclick=()=>{if(xe&&y<=0){vy=6.2; vl=-1.5}};
+$('gam').onclick=()=>{if(xe){gam=1.6; tiengGam()}};
+function co(){const w=innerWidth,h=innerHeight; r.setSize(w,h,false); cam.aspect=w/h; cam.updateProjectionMatrix(); const d=Math.max(11.5*Math.max(1,ngang/5.6),9*ngang/4.6/cam.aspect+4)*(cam.aspect<1?1:Math.max(1,cao/5.2)); sc.fog.near=d+12; sc.fog.far=d+36; o.maxDistance=d*2; o.target.y=cao*.45-.5; cam.position.sub(o.target).setLength(d).add(o.target)}
+o.target.set(0,1.95,0); cam.position.set(-5.8,2.2,9); co(); addEventListener('resize',co);
+let t0=performance.now(),tt=0;
+function ve(now){const d=Math.min(.04,(now-t0)/1000); t0=now; tt+=d;
+  if(xe){ v+=((chay?9:0)-v)*Math.min(1,d*1.8); const a=(chay?9:0)-v;
+    if(y>0||vy>0){vy-=15*d; y+=vy*d; if(y<=0){y=0; vl=vy*.55; vy=0; for(const b of banh)for(let i=0;i<3;i++)phut(b.position.x,b.position.z,0)}}
+    vl+=(-lun*150-vl*9)*d; lun=Math.max(-.2,Math.min(.2,lun+vl*d));
+    gam=Math.max(0,gam-d); const g=Math.sin(Math.min(1,gam/1.6)*Math.PI), run=tinh?0:1;
+    xe.position.y=y; xe.rotation.x=-vy*.03*(y>0);
+    than.position.y=than.y0+lun+run*(Math.sin(tt*38)*.004+Math.sin(tt*13)*.012*v/9+g*Math.sin(tt*70)*.012); than.rotation.x=-a*.007-g*.035; than.rotation.z=run*Math.sin(tt*9)*.008*v/9;
+    const nhai=run*Math.sin(tt*6)*v/9; ham.rotation.x=ham.r0+(hamTren?g*.12+nhai*.04:g*.34+Math.max(0,nhai)*.05); if(hamTren)hamTren.rotation.x=hamTren.r0-g*.16+.10*(1+nhai)*v/9;
+    if(lua)lua.visible=v>1||g>.05; lua?.children.forEach(m=>m.material.emissiveIntensity=1.6+Math.sin(tt*50)*.5);
+    for(const b of banh)b.rotation.x+=v/rb*d; for(const c of cua)c.rotation.x+=(2+v*1.6+g*14)*d*run;
+    tk+=d; if(khoi&&run&&tk>.16){tk=0; khoiDen()}
+    for(const m of da){m.position.z-=v*d; if(m.position.z<-28)m.position.z+=56}
+    dust+=d*v; if(v>2&&dust>1.1&&y<=0){dust=0; phut(xb*(Math.random()<.5?-1:1),-(zbs+.8),-v*.5)}
+  }
+  for(const m of kh)if(m.visible){m.t+=d; const k=m.t/1.7; if(k>1||!khoi){m.visible=false;continue} m.position.y+=1.5*d; m.position.z-=(.5+v*.35)*d; m.position.x+=Math.sin(m.t*3+m.id)*.2*d; m.scale.setScalar(.45+k*1.7); m.material.opacity=.75*(1-k)}
+  for(const m of bui)if(m.visible){m.t+=d; const k=m.t/.9; if(k>1){m.visible=false;continue} m.position.x+=m.v[0]*d; m.position.y+=m.v[1]*d; m.position.z+=m.v[2]*d; m.scale.setScalar(.5+k*1.3); m.material.opacity=.8*(1-k)}
+  o.update(); r.render(sc,cam); requestAnimationFrame(ve)}
+requestAnimationFrame(ve); addEventListener('hashchange',()=>{const i=tuHash(); if(i!==dang)chon(i)}); chon(tuHash());
+</script></body></html>

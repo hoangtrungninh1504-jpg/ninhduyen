@@ -1,0 +1,4 @@
+*.glb
+nhap/
+dep/
+__pycache__/
