@@ -716,7 +716,7 @@ class Xe:
         s._dung_tay_lai()
         if KHOANG: import cua_xe; cua_xe.chi_tiet(s)
         if s.cho_: s.goc['cho_ngoi'] = json.dumps(s.cho_)
-        s.g.xong(f'{s.ten}_CHITIET', s.col, s.than, (0, 0, s.tam))
+        if s.g.v: s.g.xong(f'{s.ten}_CHITIET', s.col, s.than, (0, 0, s.tam))
         if s.gh.v: s.gh.xong(f'{s.ten}_CAN', s.col, s.ham_e, tuple(s.ham_g))
         if s.g0.v: s.g0.xong(f'{s.ten}_GAM', s.col, s.goc)
         s._san_dat()

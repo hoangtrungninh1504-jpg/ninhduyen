@@ -111,5 +111,90 @@ def tam_dung(K, d):
     return V, f
 
 
-XE = {'quai_thu': (quai_thu, 'Quái Lửa', 4.4, 'xe quái thú bánh lớn, gầm gừ, thích đua')}
+# ───────────────────────── Xe ghép từ bộ phận mẫu (xe_quai.npz, làm bằng nap_xe_mau.py) ─────────────────────────
+_BO = {}
+def bo_mau():
+    if not _BO:
+        import os
+        with np.load(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'xe_quai.npz')) as d: _BO.update({k: d[k] for k in d.files})
+    return _BO
+
+
+SON_GOC = A(.578, .007, .011)      # đỏ gốc của mẫu; mảnh nào gần màu này thì đổi theo màu sơn người dùng chọn
+VL_QUAI = dict(Den=dict(mau=(.010, .010, .013), nham=.42), Lop=dict(mau=(.016, .016, .018), nham=.78), Thep=dict(mau=(.62, .64, .68), nham=.20, kim_loai=1.), Thep_toi=dict(mau=(.055, .06, .075), nham=.36, kim_loai=.85), Vang=dict(mau=(.95, .47, .03), nham=.30, phu_bong=.8), Hong=dict(mau=(.10, .004, .007), nham=.5),
+    Rang=dict(mau=(.92, .84, .66), nham=.32, phu_bong=.6), Dong_tu=dict(mau=(.006, .002, .002), nham=.22, phu_bong=.8), Kinh=dict(mau=(.008, .012, .022), nham=.06, phu_bong=1.), Sung=dict(mau=(.79, .65, .38), nham=.42, phu_bong=.25), Mat=dict(mau=(1., .56, .02), nham=.22, phu_bong=1., phat_sang=.35), Lua=dict(mau=(1., .16, .0), nham=.5, phat_sang=1.6), Lua_vang=dict(mau=(1., .58, .03), nham=.5, phat_sang=2.2))
+
+
+def _vl(s, ten, mau):
+    """Vật liệu của một mảnh. mau: {vai: màu} người dùng chọn."""
+    k = {'Son': 'son', 'Son_tron': 'son', 'Vang': 'mam', 'Mat': 'mat', 'Sung': 'sung'}.get(ten)
+    if ten == 'Son': return s.M('q_Son', mau=(1, 1, 1), nham=.20, phu_bong=1., thuoc_tinh='Mau')
+    if ten == 'Den_pha': return s.M('den_pha', (1, .90, .55), 2.4)
+    if ten == 'Den_hau': return s.M('den_hau', (1, .03, .02), 2.2)
+    b = dict(mau=tuple(SON_GOC), nham=.20, phu_bong=1.) if ten == 'Son_tron' else dict(VL_QUAI[ten])
+    if k in mau: b['mau'] = tuple(mau[k])
+    return s.M('q_'+ten, **b)
+
+
+def _manh(s, bo, cha, goc, mau, ten=None, chinh=None):
+    """Một vật thể cho mỗi vật liệu của bộ phận bo; goc: gốc toạ độ của vật cha."""
+    B = bo_mau(); ra = []
+    for k in [k for k in B if k.startswith(bo+'|') and k.endswith('|v')]:
+        vl = k.split('|')[1]; v, f = B[k].astype(float), B[k[:-1]+'f']
+        if chinh: v = chinh(v, vl)
+        c = None
+        if k[:-1]+'c' in B:
+            c = (B[k[:-1]+'c']/255.)**2; w = np.clip(1-np.linalg.norm(c-SON_GOC, axis=1)/.22, 0, 1)[:, None]
+            if 'son' in mau: c = c*(1-w)+A(*mau['son'])*w
+            if 'lua' in mau: n = np.clip((c[:, 0]-.5)/.3, 0, 1)[:, None]*(1-w); c = c*(1-n)+A(*mau['lua'])*n*(.55+.45*c[:, 1:2]/max(1e-6, c[:, 1].max()))
+            c = np.c_[c, np.ones(len(c))]
+        me = mesh(f'{s.ten}_{ten or bo.upper()}_{vl}', v-A(*goc), f, [_vl(s, vl, mau)], **({'mau': c} if c is not None else {})); me.set_sharp_from_angle(angle=math.radians(38)); ra.append(vat_the(me.name, me, s.col, cha))
+    return ra
+
+
+def quai_lua(col):
+    """Xe quái thú từ bộ phận mẫu. s.tuy['quai'] chọn có hay không: sung, vay, dong_co, den, gai, lua."""
+    s = Xe('quai_thu', col, nh=.8, chui_=.6, ngh=.6, lai=.8); b = {**dict(sung=True, vay=True, dong_co=True, den=True, gai=True), **(s.tuy.get('quai') or {})}; mau = b.get('mau') or {}; B = bo_mau(); s.tam = .9; s.than.location.z = .9; T0 = A(0, 0, s.tam)
+    goc = lambda k: B['goc|'+k].astype(float); bt = goc('Banh_truoc_P'); r = float(bt[2])
+    s.lo, s.hi = (-1.45, -2.07, .95), (1.45, 2.10, 2.75)
+    for o in _manh(s, 'than', s.than, T0, mau): pass
+    for k in ('sung', 'vay', 'dong_co', 'den', 'gai'):
+        if b[k]: _manh(s, k, s.than, T0, mau)
+    _manh(s, 'truc', s.goc, (0, 0, 0), mau)
+    for t, y in (('T', -1), ('S', 1)):
+        for c, x in (('T', 1), ('P', -1)):
+            l = s.rong(f'LAI_{t}{c}', s.goc, (x*abs(bt[0]), y*abs(bt[1]), r)); q = s.rong(f'QUAY_{t}{c}', l); s.dk(q, 'rotation_euler', f'a/{r:.4f}', 0, a='quang_duong')
+            if y < 0: s.dk(l, 'rotation_euler', f'a*{s.he[3]:.2f}', 2, a='lai')
+            if t+c == 'TT': banh = _manh(s, 'banh', q, bt, mau, 'BANH')
+            else:
+                for o in banh: vat_the(f'{o.name}_{t}{c}', o.data, s.col, q, xoay=(0, 0, 0 if x > 0 else pi))
+    # hàm dưới há quanh bản lề sau
+    s.ham_g = goc('Ham_duoi'); s.ha = .20; s.ham_e = s.rong('HAM', s.than, s.ham_g-T0); s.dk(s.ham_e, 'rotation_euler', '.44*a+.05*max(b,0)', 0, a='ham', b='cuoi'); _manh(s, 'ham', s.ham_e, s.ham_g, mau)
+    for t, sg in (('T', 1), ('P', -1)):
+        V = B[f'mat_{t}|Mat|v'].astype(float); tm = (V.min(0)+V.max(0))/2; _manh(s, 'mat_'+t, s.than, T0, mau)
+        n = B[f'nguoi_{t}|Dong_tu|v'].astype(float); cn = n.mean(0); e = s.rong('NGUOI_'+t, s.than, cn-T0); _manh(s, 'nguoi_'+t, e, cn, mau)
+        x0, y0, z0 = cn-T0; s.dk(e, 'location', f'{x0:.4f}+.11*a', 0, a='nhin_x'); s.dk(e, 'location', f'{z0:.4f}+.045*a', 2, a='nhin_z'); s.dk(e, 'location', f'{y0:.4f}+{.035*sg:.4f}*a', 1, a='nhin_x')
+        # mày: nhướng, chau; mí: tấm vỏ cùng màu thân kéo xuống theo hướng mày
+        m = np.vstack([B[k] for k in B if k.startswith(f'may_{t}|') and k.endswith('|v')]).astype(float); cm = m.mean(0); y = s.rong('MAY_'+t, s.than, cm-T0); _manh(s, 'may_'+t, y, cm, mau)
+        s.dk(y, 'location', f'{(cm-T0)[2]:.4f}+.085*max(a,0)-.015*b', 2, a='may', b='nham_mat'); s.dk(y, 'rotation_euler', f'{sg}*(.34*max(a,0)+.06*min(a,0))', 1, a='may')
+        d = m-cm; g = math.atan2(*np.linalg.svd(d[:, [0, 2]], full_matrices=False)[2][0][::-1]); g = (g+pi/2) % pi-pi/2; u = A(-math.sin(g), 0, math.cos(g)); dinh = tm+u*((V-tm)@u).max()*1.04
+        li = s.rong('MI_'+t, s.than, dinh-T0); li.rotation_euler = (0, -g, 0); R = A([math.cos(g), 0, math.sin(g)], [0, 1, 0], u); P = (tm+(V-tm)*(1.07, 1.16, 1.07)-dinh)@R.T; me = mesh(f'{s.ten}_MI_{t}', P, B[f'mat_{t}|Mat|f'], [s.M('mi', mau=tuple(.72*q for q in mau.get('son', SON_GOC)), nham=.3, phu_bong=.8)]); vat_the(me.name, me, s.col, li)
+        s.dk(li, 'scale', 'min(1,max(.02,a+.22*max(0,-b)*0))', 2, a='nham_mat', b='may')
+    if b.get('lua', True):      # gầm há miệng thì ống xả phụt lửa
+        c = A(0, -.60, 2.50); e = s.rong('LUA', s.than, c-T0); _manh(s, 'lua', e, c, mau); [s.dk(e, 'scale', 'max(.001,min(1,(a-.45)*3))', i, a='ham') for i in range(3)]
+    _tia_luoi(s); s.ghe((0, .30, 2.62), .50); s.xong(); s.goc['may'], s.goc['cuoi'] = 0., 0.; return s
+
+
+def _tia_luoi(s):
+    """Xe không có công thức vỏ: chiếu điểm lên lưới thật, để mũ, cờ, biển số đặt đúng chỗ."""
+    from mathutils.bvhtree import BVHTree
+    B = bo_mau(); v = np.vstack([B['than|Son|v'], B['than|Son_tron|v'], B['than|Kinh|v']]); n = np.cumsum([0, len(B['than|Son|v']), len(B['than|Son_tron|v'])]); f = np.vstack([B[f'than|{k}|f']+i for k, i in zip(('Son', 'Son_tron', 'Kinh'), n)]); cay = BVHTree.FromPolygons(v.tolist(), f.tolist())
+    def chieu(a, b, dat, huong, ra, truc, sg):
+        a, b = np.broadcast_arrays(np.asarray(a, float), np.asarray(b, float)); P = []
+        for p, q in zip(a.ravel(), b.ravel()): o = dat(p, q); h = cay.ray_cast(Vector(o), Vector(huong))[0]; P.append(tuple(h) if h else o)
+        P = np.array(P); P[:, truc] += sg*ra; return P.reshape(*a.shape, 3)
+    s.truoc = lambda x, z, ra=0.: chieu(x, z, lambda p, q: (p, -4., q), (0, 1, 0), ra, 1, -1); s.tren = lambda x, y, ra=0.: chieu(x, y, lambda p, q: (p, q, 5.), (0, 0, -1), ra, 2, 1); s.hong_ = lambda y, z, ra=0.: chieu(y, z, lambda p, q: (4., p, q), (-1, 0, 0), ra, 0, 1)
+
+
+XE = {'quai_thu': (quai_lua, 'Quái Lửa', 4.4, 'xe quái thú bánh lớn, gầm gừ, thích đua')}
 KIEU = {'quai_thu': dict(vl=dict(mi='than', may='phu', son2='than'), lop={0: 'phu'}, vien={0: 'ke'}, mu=(.20, None, .34), noc=(.36, 2.80, .40, .22), co=(.70, 1.9), tai=(.42, .02), bien=(.22, .07))}
