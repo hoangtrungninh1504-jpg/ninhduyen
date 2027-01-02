@@ -437,9 +437,9 @@ class Xe:
         wo, wi = ss((-S + .02) / .3), np.where(S < 0, .3 + .7 * ss(-S / .75), .3 * (1 - ss(S / .5)))
         def dang(cuoi=0., buon=0., tron_=0., ham=0.):
             tr = 1 - tron_
-            w = (.64 + .19 * cuoi - .06 * buon - .05 * ham) * W * tr + tron_ * min(.36 * W, 1.0 * H)
-            hu = (.03 + .13 * cuoi + .02 * buon + .34 * ham) * H * tr + tron_ * .42 * H
-            hl = (.05 + .58 * cuoi + .02 * buon + .12 * ham) * H * tr + tron_ * .42 * H
+            w = ((.76 if getattr(s, 'nanh', False) else .64) + (.10 if getattr(s, 'nanh', False) else .19) * cuoi - .06 * buon - .05 * ham) * W * tr + tron_ * min(.36 * W, 1.0 * H)
+            hu = ((.30 if getattr(s, 'nanh', False) else .03) + .13 * cuoi + .02 * buon + .34 * ham) * H * tr + tron_ * .42 * H
+            hl = ((.42 if getattr(s, 'nanh', False) else .05) + (.24 if getattr(s, 'nanh', False) else .58) * cuoi + .02 * buon + .12 * ham) * H * tr + tron_ * .42 * H
             goc_ = (.24 + .30 * cuoi - .62 * buon) * H * tr; z0 = (-.02 - .04 * cuoi + .28 * buon) * H * tr
             trong = np.stack([w * C, z + z0 + goc_ * np.abs(C) ** 1.7 + np.where(S > 0, hu, hl) * S], 1)
             n = ngoai - trong; L = np.linalg.norm(n, axis=1)[:, None]; n = n / L
@@ -481,14 +481,17 @@ class Xe:
                 xm = (xs[i] + xs[i + 1]) / 2; r_ = (xs[i + 1] - xs[i]) / 2 * .97
                 dd = float(yy(np.array([xs[i + 1]]))[0] - yy(np.array([xs[i]]))[0]); g_ = math.atan2(dd, 2 * r_)
                 hh = h * (1 - .22 * (abs(xm) / rongr) ** 2)
+                if getattr(s, 'nanh', False):      # nanh nhọn dài ngắn xen kẽ, chĩa ra ngoài một chút
+                    k_ = (1.75, 1.15, 1.45)[(i + (i > n / 2)) % 3] * (1 - .25 * (abs(xm) / rongr) ** 2); L_ = 2 * hh * k_; u_ = np.linspace(0, 1, 7); g0_ = tien([(1e-4, .0)] + [(r_ * 1.02 * (1 - q) ** .7 + .003, L_ * q) for q in u_], 12, 'z')
+                    V_ = g0_[0] * A(1, .8, -nuou) + A(0, 0, nuou * hh * .9); V_[:, 1] -= .22 * (1 - np.abs(V_[:, 2] - nuou * hh) / max(L_, 1e-6)) * 0 + .18 * np.abs(V_[:, 2] - nuou * hh * .9); G.them(bien((V_, g0_[1] if nuou < 0 else [q[::-1] for q in g0_[1]]), quay(z=g_), (xm, float(yy(np.array([xm]))[0]) + day_, zc + (h - hh) * nuou)), s.M('rang')); continue
                 G.them(bien(hop((r_ / math.cos(g_), day_, hh), min(r_, day_, hh) * .75), quay(z=g_), (xm, float(yy(np.array([xm]))[0]) + day_, zc + (h - hh) * nuou)), s.M('rang'))
             xx = np.linspace(-rongr * 1.03, rongr * 1.03, 21)
             G.them(quet(np.stack([xx, yy(xx) + day_, np.full(21, zc + nuou * h * .95)], 1), tron_td(day_ * 1.25, 10, h * .42), bo=.02), s.M('loi'))
             o_ = G.xong(f'{s.ten}_{ten}', s.col, cha, goc_); return o_
         lui = lip * .75 + .055
-        rt = ham_rang(rang[0], z + .26 * H, .42 * H, s.than, 'RANG_TREN', lui, .022 * W / .5, (0, 0, s.tam), .66 * W, 1)
+        rt = ham_rang(rang[0], z + .26 * H, .42 * H, s.than, 'RANG_TREN', lui, .022 * W / .5, (0, 0, s.tam), (.80 if getattr(s, 'nanh', False) else .66) * W, 1)
         s.dk(rt, 'location', f'a*{.36 * H:.4f}', 2, a='tron')
-        rd = ham_rang(rang[1], z - .60 * H, .30 * H * rang_duoi, s.ham_e, 'RANG_DUOI', lui + .012, .02 * W / .5, tuple(bl), .60 * W, -1)
+        rd = ham_rang(rang[1], z - .60 * H, .30 * H * rang_duoi, s.ham_e, 'RANG_DUOI', lui + .012, .02 * W / .5, tuple(bl), (.74 if getattr(s, 'nanh', False) else .60) * W, -1)
         s.dk(rd, 'location', f'-a*{.22 * H:.4f}', 2, a='tron')
         # lưỡi
         v, f = cau(1., n=28); v = v.copy()
@@ -1171,8 +1174,8 @@ XE = {  # tên: (hàm, tên hiển thị, dài m, tính cách)
     'ben_ut': (ben_ut, 'Bến Út', 4.9, 'xe ben cau có'), 'gio': (gio, 'Gió', 3.8, 'xe thể thao mui trần điệu đà')}
 
 # Xe thêm sau, mỗi tệp vài xe, cùng cách dựng
-import xe_hai_banh, xe_uu_tien, xe_di_xa
-for _m in (xe_hai_banh, xe_uu_tien, xe_di_xa): XE.update(getattr(_m, 'XE', {}))
+import xe_hai_banh, xe_uu_tien, xe_di_xa, xe_quai
+for _m in (xe_hai_banh, xe_uu_tien, xe_di_xa, xe_quai): XE.update(getattr(_m, 'XE', {}))
 
 def dung(ten, col=None):
     """Dựng xe vào collection col, trả về Empty gốc."""
