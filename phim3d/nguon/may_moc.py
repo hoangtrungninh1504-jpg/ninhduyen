@@ -925,7 +925,7 @@ def lam_quai(B, ct, g, alien=False):
         return np.maximum(d, .0)
     hop = ((-(W[0]+1.75*h), -max(.85*f+.03, max(r[1]-c[1] for c, r in E)*1.12), -.012), (W[0]+1.75*h, ymax, max(top+.03, top+(.40 if kt == 'dai' else .20 if kt in ('nhon', 'tron') else .03))))
     ch = lambda a: tuple((-q2, -q1, q3) for q1, q2, q3 in a)
-    if g['cao'] >= 2.5 and not L_: ho *= .72 if g['hoa_van'] != 'nut' else .46      # con to: lưới mịn hơn để cú gần không gãy
+    if g['cao'] >= 2.5 and not L_: ho *= .76 if g['hoa_van'] != 'nut' else .46      # con to: lưới mịn hơn để cú gần không gãy
     B.duc_nan(N, hop, ho, vl_dinh(.42 if not L_ else .8, .35 if alien else 0.), (mx+ch(mx), my, mz+((0, .3*f, .012),)), long, cat=hoa_van_cat(g, lambda p: bung(doi(p))))
     B.than.append(duc(F0.f, [truc_luoi(-.42, .42, .024), truc_luoi(-.42, .42, .024), truc_luoi(.15, top+.05, .024)], 1)); B.k = g['cao']/B.H0; bv = B.bvh(); be = BeMat(bv, 0, zm-R*.6, .30, -1, 80)
     # sừng, gai, ăng ten: gắn cứng vào đầu
