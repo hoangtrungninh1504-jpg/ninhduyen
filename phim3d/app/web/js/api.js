@@ -68,7 +68,7 @@ class Api {
   /* Tự tạo nhân vật, bối cảnh; tạo âm. viec: xem | goi-y | luu */
   /** Tệp 3D để tạo nhân vật -> { mo_hinh, anh, tam_giac }. */
   async moHinh(f, th) { const r = await fetch('/api/tu-tao/mo-hinh', { method: 'POST', headers: { 'content-type': 'application/octet-stream', 'x-ten-tep': encodeURIComponent(f.name) }, body: f, signal: th }), j = await r.json().catch(() => null); if (!r.ok) throw new Error(j?.loi ?? 'Chưa gửi được tệp. Thử lại lần nữa.'); return j; }
-  /** Thư mục phong cách: { ten, ta, ma? } để lưu, { xoa: ma }, { chuyen: mã nhân vật, vao: mã thư mục hoặc '' }. */
+  /** Thư mục phong cách: { ten, ta, ma? } để lưu, { xoa: ma }, { chuyen: mã món hay danh sách mã, vao: mã thư mục hoặc '' }. */
   phongCach(d) { return this.goi('/api/tu-tao/phong-cach', d); }
   tuTao(viec, d, th) { return this.goi(`/api/tu-tao/${viec}`, d, th); }
   amThanh(viec, d, th) { return this.goi(`/api/am-thanh/${viec}`, d, th); }

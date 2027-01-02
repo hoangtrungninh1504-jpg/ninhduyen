@@ -37,7 +37,7 @@ export function moXuong(x) {
     doiChu(laAm ? 'Đang tạo tiếng' : 'Đang dựng hình'); await xem(th); if (r.loi_nhan) nhac.textContent = r.loi_nhan;
   }); }, { kieu: 'chinh' });
   const nLuu = nut('Lưu vào kho', () => { if (!ten.value.trim()) { loi.textContent = 'Đặt tên trước đã.'; loi.hidden = false; return ten.focus(); } cho(nLuu, 'Đang lưu', async (th) => {
-    const cua = () => (laAm ? KHO.am.ds : KHO.rieng), cu = new Set(cua().map((m) => m.ma)), r = await C.goi('luu', gui(), th); chuaLuu = false; await taiKho(); $('#to').close();
+    const cua = () => (laAm ? KHO.am.ds : KHO.rieng), cu = new Set(cua().map((m) => m.ma)), r = await C.goi('luu', gui(), th); chuaLuu = false; if (x.phong_cach && !M.ma && r?.ma) await api.phongCach({ chuyen: r.ma, vao: x.phong_cach }); await taiKho(); $('#to').close();
     const t = ten.value.trim(), mon = cua().find((m) => m.ma === (r?.ma ?? M.ma)) ?? cua().find((m) => !cu.has(m.ma)), muc = laAm ? 'am_thanh' : x.nhom;
     if (mon && x.xong && !M.ma) return setTimeout(() => x.xong(mon)); // chờ tờ này đóng hẳn rồi mới mở tờ sau
     bao(`${t} đã vào kho`, mon && !M.ma ? { nut: 'Đưa vào phim', lam: () => { if (!duaVao(mon, muc)) return; dienForm({ ...FORM }, { hoiTruoc: false }); setTimeout(() => bao(`Đã đưa ${t} vào phim`)); } } : {});

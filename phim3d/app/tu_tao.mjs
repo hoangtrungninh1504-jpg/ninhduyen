@@ -19,6 +19,7 @@ const NHOM = { nhan_vat: ['nv_', 'tuy_chon_nv.json'], boi_canh: ['bc_', 'tuy_cho
 export const BANG = Object.fromEntries(Object.entries(NHOM).map(([k, [, f]]) => [k, JSON.parse(readFileSync(path.join(PHIM3D, 'nguon', f), 'utf8'))]));
 Object.assign(BANG.nhan_vat.loai, BANG_DV.loai); // người, thú đi bằng chân, robot, đồ vật sống nằm chung ngăn nhân vật
 export const MA_RIENG = /^(nv|bc)_[a-z0-9]{6}$/;
+const MA_MON = /^(nv|bc|dv|ha|dt|am)_[a-z0-9]{6}$/;
 const NHIEU_MON = 200;
 const TEN_CO_SAN = { nhan_vat: [...Object.values(THU), ...Object.values(XE)].map((x) => x.ten), boi_canh: ['Rừng', 'Đường rừng', 'Thành phố', ...Object.values(BOI_CANH)] };
 const thuong = (s) => s.toLowerCase();
@@ -87,6 +88,7 @@ export class Xuong {
       if (k.cu && !k.giu) thayHong(f, c, k.hong);
     }
     try { this.pc = JSON.parse(readFileSync(path.join(thuMuc, 'phong_cach.json'), 'utf8')).filter((x) => /^pc_[a-z0-9]{6}$/.test(x?.ma)).map((x) => ({ ma: x.ma, ...docPhongCach(x) })); } catch { this.pc = []; }
+    try { this.xep = Object.fromEntries(Object.entries(JSON.parse(readFileSync(path.join(thuMuc, 'xep_thu_muc.json'), 'utf8'))).filter(([m, p]) => MA_MON.test(m) && MA_PC.test(p))); } catch { this.xep = {}; } // món nào ở thư mục nào, trừ nhân vật (ghi trong công thức)
     this.donTam(); this.dangKy();
   }
 
@@ -98,9 +100,17 @@ export class Xuong {
     if (this.dsPhongCach().some((x) => x.ma !== d.ma && thuong(x.ten) === thuong(c.ten))) throw new SaiYeuCau(`Đã có thư mục “${c.ten}”.`); if (!cu && this.pc.length >= 40) throw new SaiYeuCau('Đã đủ 40 thư mục. Xóa bớt thư mục không dùng.');
     const ma = cu?.ma ?? `pc_${randomBytes(3).toString('hex')}`; await this.ghiPC(cu ? this.pc.map((x) => (x === cu ? { ma, ...c } : x)) : [...this.pc, { ma, ...c }]); return { ma };
   }
-  /** Xóa thư mục, nhân vật bên trong còn nguyên và về chỗ chưa xếp. */
-  async xoaPhongCach(ma) { if (!this.pc.some((x) => x.ma === ma)) throw new SaiYeuCau('Không xóa được thư mục này.'); for (const c of this.ds.values()) if (c.phong_cach === ma) await this.chuyen(c.ma, null); await this.ghiPC(this.pc.filter((x) => x.ma !== ma)); }
-  async chuyen(ma, pc) { const c = { ...this.lay(ma) }; if (c.nhom !== 'nhan_vat') throw new SaiYeuCau('Chỉ nhân vật mới xếp vào thư mục phong cách.'); if (pc) { if (!this.dsPhongCach().some((x) => x.ma === pc)) throw new SaiYeuCau('Không tìm thấy thư mục này.'); c.phong_cach = pc; } else delete c.phong_cach; await ghiBen(this.d(ma, 'cong_thuc.json'), JSON.stringify(c, null, 1)); this.ds.set(ma, c); this.dangKy(); }
+  /** Xóa thư mục, món bên trong còn nguyên và về chỗ chưa xếp. */
+  async xoaPhongCach(ma) { if (!this.pc.some((x) => x.ma === ma)) throw new SaiYeuCau('Không xóa được thư mục này.'); for (const c of this.ds.values()) if (c.phong_cach === ma) await this.chuyen(c.ma, null); await this.chuyen(Object.keys(this.xep).filter((m) => this.xep[m] === ma), null); await this.ghiPC(this.pc.filter((x) => x.ma !== ma)); }
+  /** Chuyển một hay nhiều món, loại nào cũng được, vào thư mục pc; null là chưa xếp. Ghi lần lượt để hai cửa sổ không đè nhau. */
+  chuyen(ma, pc) {
+    const ds = [...new Set([].concat(ma))]; if (ds.length > 2000 || !ds.every((m) => typeof m === 'string' && MA_MON.test(m))) throw new SaiYeuCau('Không tìm thấy món này.'); if (pc && !this.dsPhongCach().some((x) => x.ma === pc)) throw new SaiYeuCau('Không tìm thấy thư mục này.');
+    const r = (this.dangXep ?? Promise.resolve()).then(async () => {
+      const nv = ds.filter((m) => m.startsWith('nv_')), khac = ds.filter((m) => !m.startsWith('nv_')); for (const m of nv) this.lay(m);
+      for (const m of nv) { const c = { ...this.lay(m) }; if (pc) c.phong_cach = pc; else delete c.phong_cach; await ghiBen(this.d(m, 'cong_thuc.json'), JSON.stringify(c, null, 1)); this.ds.set(m, c); } if (nv.length) this.dangKy();
+      if (khac.length) { const x = { ...this.xep }; for (const m of khac) if (pc) x[m] = pc; else delete x[m]; await ghiBen(path.join(this.goc, 'xep_thu_muc.json'), JSON.stringify(x, null, 1)); this.xep = x; }
+    }); this.dangXep = r.catch(() => {}); return r;
+  }
 
   d(ma, ...ten) { return path.join(this.goc, ma, ...ten); }
   dangKy() { RIENG.clear(); for (const c of this.ds.values()) RIENG.set(c.ma, c); }

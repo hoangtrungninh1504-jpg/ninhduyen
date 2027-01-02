@@ -51,7 +51,7 @@ export function moNan(x = {}) {
     chuaLuu = false; await taiKho(); $('#to').close(); const mon = KHO.rieng.find((m) => m.ma === (r?.ma ?? x.ct?.ma)) ?? KHO.rieng.find((m) => !cu.has(m.ma)), t = mon?.ten ?? ten.value; if (mon && x.xong && !x.ct) return setTimeout(() => x.xong(mon));
     bao(`${t} đã vào kho`, mon && !x.ct ? { nut: 'Đưa vào phim', lam: () => { if (!duaVao(mon, 'nhan_vat')) return; dienForm({ ...FORM }, { hoiTruoc: false }); setTimeout(() => bao(`Đã đưa ${t} vào phim`)); } } : {});
   }, { kieu: 'chinh can-mang' }); doiNut();
-  const sangMau = () => { $('#to').close(); setTimeout(() => moXuong({ nhom: 'nhan_vat', xong: x.xong })); };
+  const sangMau = () => { $('#to').close(); setTimeout(() => moXuong({ nhom: 'nhan_vat', phong_cach: pc || undefined, xong: x.xong })); };
   moTo({ ten: x.ct ? `Chỉnh ${x.ct.ten}` : 'Tạo nhân vật', rong: true, than: el('div', { class: 'xg', ondragover: (e) => { if ([...e.dataTransfer.types].includes('Files')) e.preventDefault(); }, ondrop: (e) => { e.preventDefault(); e.stopPropagation(); them([...e.dataTransfer.files].filter((f) => f.type.startsWith('image/') || LA_3D.test(f.name) || LA_PDF.test(f.name))); } },
     el('div', { class: 'xg-trai' }, khung, nhac, truong('Tên nhân vật', ten), truong('Tính cách', tinh)),
     el('div', { class: 'xg-phai' }, truong('Bạn muốn nhân vật thế nào', ta), oAnh, tep, oCach, cho, loi, el('div', { class: 'nut-hang' }, nTao, goiPC), el('p', { class: 'mo nho' }, 'Con vật, quái vật, thú xe. Claude nặn, so với ảnh rồi tự sửa nên mất vài phút.'), !x.ct && el('button', { type: 'button', class: 'nut trong-nen', onclick: sangMau }, 'Tạo người hoặc chọn từ mẫu của app'))), chan: [nLuu], khiDong: () => dung?.abort() });

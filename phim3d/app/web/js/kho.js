@@ -13,15 +13,16 @@ export const TEN = 'Kho tài nguyên';
 /* mo: thư mục đang mở. null là màn đầu, 'chua' là món chưa xếp, 'rac' và 'logo' là hai chỗ dùng chung, còn lại là mã thư mục.
    ngan: mục đang mở trong thư mục; null là đang xem sáu mục của thư mục. */
 let khung = null, mo = null, ngan = null, q = '', nhomLoc = '', xepTheo = '', dangHien = [], chonNhieu = null;   // chonNhieu: Set mã khi đang chọn nhiều món
-/* TẠM, chỉ để chụp hai phương án cho người dùng chọn: ?kieu=b là danh mục theo hàng, còn lại là thẻ. Chọn xong thì bỏ dòng này cùng phần của phương án kia. */
-const KIEU_B = new URLSearchParams(location.search).get('kieu') === 'b';
 const CAC = NGAN.filter(([k]) => k !== 'logo'), CHUNG = ['rac', 'logo'], laNgan = (k) => CAC.some(([x]) => x === k);
 const rac = () => [...TN.rac, ...TN.mon.filter((x) => x.an).map((x) => ({ ...x, anh: (x.muc === 'boi_canh' ? layBC(x.ma) : layNV(x.ma))?.hinh ?? x.anh }))];
 const dsTM = () => KHO.phong_cach ?? [], tmNay = () => dsTM().find((x) => x.ma === mo);
 /** Thư mục của một món: món có sẵn của app nằm hết trong Hoạt hình NTV, món của người dùng chưa xếp thì là 'chua'. */
-const tmCua = (x) => { const m = sanCo(x) ? 'ntv' : x.muc === 'nhan_vat' ? x.pc : x.phong_cach; return dsTM().some((y) => y.ma === m) ? m : 'chua'; };
+const tmCua = (x) => { const m = sanCo(x) ? 'ntv' : x.muc === 'nhan_vat' ? x.pc : KHO.xep?.[x.ma]; return dsTM().some((y) => y.ma === m) ? m : 'chua'; };
 const tenTM = (m) => (m === 'chua' ? 'Chưa xếp thư mục' : m === 'rac' ? 'Thùng rác' : m === 'logo' ? 'Logo' : dsTM().find((x) => x.ma === m)?.ten ?? '');
 const dsNgan = (k) => (k === 'rac' ? rac() : k === 'logo' ? monNgan(k) : monNgan(k).filter((x) => tmCua(x) === mo));
+/** Thư mục thật đang mở, để món tạo hay thêm ở đây vào thẳng nó; màn đầu, Chưa xếp, Logo, Thùng rác thì không. */
+const tmDich = () => tmNay()?.ma ?? '';
+const vaoTM = async (ma) => { const ds = [].concat(ma).filter(Boolean), t = tmDich(); if (t && ds.length) await api.phongCach({ chuyen: ds, vao: t }); };
 const diaChi = (m, k) => `#kho${m ? `/${m}${k ? `/${k}` : ''}` : ''}`;
 
 export function dung(k, m) {
@@ -59,7 +60,7 @@ function veNut() {
   const x = !ngan && tmNay(), chonDuoc = (ngan === 'dong_tac' ? ds.filter((y) => !sanCo(y)) : ngan === 'rac' ? rac() : ds).length > 1;
   phu.replaceChildren(...[!mo && nho2('Logo', () => { location.hash = '#kho/logo'; }, { hinh: 'logo' }), !mo && nho2(`Thùng rác (${rac().length})`, () => { location.hash = '#kho/rac'; }, { hinh: 'xoa' }),
     x && !x.san && nho2('Sửa thư mục', () => hoiThuMuc(x), { hinh: 'but' }), x && !x.san && nho2('Xóa thư mục', () => xoaTM(x), { hinh: 'xoa', kieu: 'xau' }),
-    ngan === 'am_thanh' && nutThem().length > 1 && nho2('Tạo âm', () => moXuong({ nhom: 'am' }), { hinh: 'them' }), chonNhieu ? nho2('Thôi chọn', () => { chonNhieu = null; ve(); }) : chonDuoc && nho2('Chọn nhiều', () => { chonNhieu = new Set(); ve(); })].filter(Boolean));
+    ngan === 'am_thanh' && nutThem().length > 1 && nho2('Tạo âm', () => moXuong({ nhom: 'am', phong_cach: tmDich() }), { hinh: 'them' }), chonNhieu ? nho2('Thôi chọn', () => { chonNhieu = null; ve(); }) : chonDuoc && nho2('Chọn nhiều', () => { chonNhieu = new Set(); ve(); })].filter(Boolean));
 }
 /** Các nhóm lọc được của mục đang mở, kèm số món. Mục ít món thì khỏi lọc. */
 function dsNhom(ds) {
@@ -70,9 +71,9 @@ function dsNhom(ds) {
 const xepTen = (a, b) => a.ten.localeCompare(b.ten, 'vi');
 const sapXep = (ds) => (xepTheo === 'ten' ? [...ds].sort(xepTen) : xepTheo === 'moi' ? [...ds].sort((a, b) => (b.luc ?? 0) - (a.luc ?? 0)) : ds);
 /** Nút tạo, thêm của ngăn đang mở. */
-const nutThem = () => (ngan === 'am_thanh' && KHO.am.tao_duoc ? [nut('Tạo âm', () => moXuong({ nhom: 'am' })), nut('Thêm tệp âm', chonTep, { kieu: 'chinh', hinh: 'them' })] : [nut(NGAN.find(([k]) => k === ngan)?.[3], them, { kieu: 'chinh', hinh: 'them' })]);
+const nutThem = () => (ngan === 'am_thanh' && KHO.am.tao_duoc ? [nut('Tạo âm', () => moXuong({ nhom: 'am', phong_cach: tmDich() })), nut('Thêm tệp âm', chonTep, { kieu: 'chinh', hinh: 'them' })] : [nut(NGAN.find(([k]) => k === ngan)?.[3], them, { kieu: 'chinh', hinh: 'them' })]);
 const chonTep = () => { const t = $('#tep'); t.accept = ngan === 'am_thanh' ? 'audio/*,video/*,.ntv' : ngan === 'do_vat' ? '.glb,.gltf,.fbx,.obj,.ply,.stl,.zip,.ntv' : ngan === 'dong_tac' ? '.json,.ntv' : ngan === 'logo' ? 'image/png,image/jpeg,image/webp' : 'image/*,.ntv'; t.multiple = ngan !== 'logo'; t.click(); };
-function them() { if (ngan === 'nhan_vat') return moNan({ phong_cach: tmNay()?.ma ?? '' }); if (ngan === 'boi_canh') return moXuong({ nhom: ngan }); chonTep(); }
+function them() { if (ngan === 'nhan_vat') return moNan({ phong_cach: tmNay()?.ma ?? '' }); if (ngan === 'boi_canh') return moXuong({ nhom: ngan, phong_cach: tmDich() }); chonTep(); }
 /** Bấm thêm ngay trên hàng của một mục rỗng: mở mục đó rồi mở luôn chỗ thêm. */
 const themVao = (k) => { addEventListener('hashchange', () => setTimeout(them), { once: true }); location.hash = diaChi(mo, k); };
 
@@ -124,8 +125,7 @@ const bia = (mon, n) => { const ds = hinhBia(mon, n); return ds.length ? ds : (m
 /** Trong một thư mục: sáu mục con, mục rỗng vẫn hiện để biết chỗ mà thêm. */
 function veMuc() {
   const o = $('#kho-than'); tatNghe(); veThanh(); if (q) return veTim(o); const ds = CAC.map(([k, ten, hinh, them]) => ({ k, ten, hinh, them, mon: dsNgan(k) }));
-  if (KIEU_B) return o.replaceChildren(el('ul', { class: 'tm-hang tm-hang-muc' }, ds.map(({ k, ten, hinh, them: chu, mon }) => el('li', { class: mon.length ? '' : 'tm-rong' }, el('a', { href: diaChi(mo, k) }, ic(hinh), el('b', {}, ten), el('span', { class: 'tm-dai', 'aria-hidden': 'true' }, bia({ [k]: mon }, 8).map(hinhO)), el('span', { class: 'tm-so' }, soMon(mon.length)), ic('phai')), !mon.length && nut(chu, () => themVao(k), { hinh: 'them' })))));
-  o.replaceChildren(el('ul', { class: 'tm-luoi tm-sau' }, ds.map(({ k, ten, hinh, mon }) => el('li', { class: `tm-the${mon.length ? '' : ' tm-rong'}` }, el('a', { href: diaChi(mo, k) }, veBia(bia({ [k]: mon }, 4), hinh), el('span', { class: 'tm-chu' }, el('b', {}, ten), el('small', {}, soMon(mon.length))))))));
+  o.replaceChildren(el('ul', { class: 'tm-hang tm-hang-muc' }, ds.map(({ k, ten, hinh, them: chu, mon }) => el('li', { class: mon.length ? '' : 'tm-rong' }, el('a', { href: diaChi(mo, k) }, ic(hinh), el('b', {}, ten), el('span', { class: 'tm-dai', 'aria-hidden': 'true' }, bia({ [k]: mon }, 8).map(hinhO)), el('span', { class: 'tm-so' }, soMon(mon.length)), ic('phai')), !mon.length && nut(chu, () => themVao(k), { hinh: 'them' })))));
 }
 /** Màn đầu: Hoạt hình NTV, thư mục tự tạo, thư mục có sẵn đã có món, Chưa xếp, rồi thư mục có sẵn còn rỗng. */
 function veMoiTM() {
@@ -133,8 +133,6 @@ function veMoiTM() {
   const xep = {}; for (const [k] of CAC) for (const x of monNgan(k)) ((xep[tmCua(x)] ??= {})[k] ??= []).push(x);
   const bac = (x) => (x.ma === 'ntv' ? 0 : !x.san ? 1 : x.ma === 'chua' ? 3 : x.n ? 2 : 4), ds = [...dsTM(), ...(xep.chua ? [{ ma: 'chua', ten: tenTM('chua'), ta: 'Món của bạn chưa nằm trong thư mục nào.', san: true }] : [])].map((x) => ({ ...x, mon: xep[x.ma] ?? {}, n: dem(xep[x.ma] ?? {}) }));
   ds.sort((a, b) => !a.n - !b.n || (xepTheo === 'ten' ? xepTen(a, b) : xepTheo === 'nhieu' ? b.n - a.n : bac(a) - bac(b)));
-  if (KIEU_B) return o.replaceChildren(el('div', { class: 'tm-cot', 'aria-hidden': 'true' }, el('span', {}, 'Thư mục'), el('span', {}), CAC.map(([k]) => el('span', {}, CHU_DEM[k].replace(/^./, (c) => c.toUpperCase())))),
-    el('ul', { class: 'tm-hang' }, ds.map((x) => el('li', { class: x.n ? '' : 'tm-rong' }, el('a', { href: diaChi(x.ma), 'aria-label': `${x.ten}, ${taDem(x.mon)}` }, el('span', { class: 'tm-ten' }, el('b', {}, x.ten), el('small', {}, x.ta)), el('span', { class: 'tm-dai' }, bia(x.mon, 8).map(hinhO)), x.n ? CAC.map(([k]) => el('span', { class: `tm-n${x.mon[k] ? '' : ' tm-khong'}` }, x.mon[k]?.length ?? 0)) : el('span', { class: 'tm-chua' }, 'Chưa có món'), el('span', { class: 'tm-tong' }, soMon(x.n)))))));
   o.replaceChildren(el('ul', { class: 'tm-luoi' }, ds.map((x) => el('li', { class: `tm-the${x.n ? '' : ' tm-rong'}` }, el('a', { href: diaChi(x.ma), title: taDem(x.mon) }, veBia(bia(x.mon, 4), 'kho', x.ta), el('span', { class: 'tm-chu' }, el('b', {}, x.ten), el('small', {}, soMon(x.n))))))));
 }
 /** Tìm trong cả kho hay cả thư mục đang mở: gom theo loại. Tìm cả kho thì dưới tên món ghi thư mục của nó. */
@@ -145,9 +143,11 @@ function veTim(o) {
 /** Thanh dưới khi chọn nhiều món. */
 function veThanh() {
   $('#kho-thanh')?.remove(); $('#kho-trang').classList.toggle('co-thanh', !!chonNhieu); if (!chonNhieu) return; const ds = dsNgan(ngan).filter((x) => chonNhieu.has(x.ma)), n = ds.length, an = ds.filter(sanCo).length;
-  $('#kho-trang').append(el('div', { class: 'kho-thanh', id: 'kho-thanh' }, el('b', { role: 'status' }, n ? `Đã chọn ${n} món` : 'Bấm vào món để chọn'), nut('Chọn tất cả', () => { for (const x of dangHien) chonNhieu.add(x.ma); veThan(); }), ngan === 'rac' ? [nut('Lấy lại', () => layLai(ds), { kieu: 'chinh', disabled: !n }), nut('Xóa hẳn', () => xoaHan(ds.filter((x) => !x.an)), { kieu: 'xau', disabled: !ds.some((x) => !x.an) })] : [nut('Xuất tệp chia sẻ', () => xuatTep(ds), { disabled: !n || an > 0, title: an ? 'Món có sẵn thì máy nào cũng có' : null }), nut(n && an === n ? 'Ẩn' : an ? 'Ẩn hoặc bỏ' : 'Bỏ vào thùng rác', () => boMon(ds), { kieu: 'xau', disabled: !n })]));
+  $('#kho-trang').append(el('div', { class: 'kho-thanh', id: 'kho-thanh' }, el('b', { role: 'status' }, n ? `Đã chọn ${n} món` : 'Bấm vào món để chọn'), nut('Chọn tất cả', () => { for (const x of dangHien) chonNhieu.add(x.ma); veThan(); }), ngan === 'rac' ? [nut('Lấy lại', () => layLai(ds), { kieu: 'chinh', disabled: !n }), nut('Xóa hẳn', () => xoaHan(ds.filter((x) => !x.an)), { kieu: 'xau', disabled: !ds.some((x) => !x.an) })] : [nut('Chuyển thư mục', () => hoiChuyen(ds), { disabled: !n || an > 0, title: an ? 'Món có sẵn luôn nằm trong Hoạt hình NTV' : null }), nut('Xuất tệp chia sẻ', () => xuatTep(ds), { disabled: !n || an > 0, title: an ? 'Món có sẵn thì máy nào cũng có' : null }), nut(n && an === n ? 'Ẩn' : an ? 'Ẩn hoặc bỏ' : 'Bỏ vào thùng rác', () => boMon(ds), { kieu: 'xau', disabled: !n })]));
 }
 const xongChon = () => { chonNhieu = null; };
+async function chuyenTM(ds, v) { await api.phongCach({ chuyen: ds.map((x) => x.ma), vao: v }); xongChon(); await taiKho(); bao(ds.length > 1 ? `Đã chuyển ${ds.length} món sang ${tenTM(v || 'chua')}` : `Đã chuyển ${ds[0].ten} sang ${tenTM(v || 'chua')}`); }
+const hoiChuyen = (ds) => { let v = ''; hoi({ ten: `Chuyển ${ds.length} món`, than: truong('Sang thư mục', oChon([['', 'Chưa xếp thư mục'], ...dsTM().map((y) => [y.ma, y.ten])], v, (m) => { v = m; })), nut: 'Chuyển', dong: 'Thôi', lam: () => chuyenTM(ds, v) }); };
 
 /* ── Việc với món ── */
 const boMon = (ds) => lam(async () => {
@@ -171,12 +171,12 @@ async function napTep(ds) {
   for (const t of ds) {
     const chu = el('span', {}, `Đang thêm ${t.name}`), tk = el('div', { class: 'thanh', role: 'progressbar', 'aria-label': `Đang thêm ${t.name}`, 'aria-valuemin': 0, 'aria-valuemax': 100 }, el('i')), l = el('li', {}, chu, tk), amT = laAm(t.name, ngan); o.append(l);
     let dem = null; const phan = (p) => { tk.style.setProperty('--p', p * 100); tk.setAttribute('aria-valuenow', Math.round(p * 100)); if (p === 1 && !dem) { const t0 = Date.now(); tk.className = 'go'; dem = setInterval(() => { const w = TT.cho_nang?.find((c) => c.loai === 'mo_hinh'); chu.textContent = w ? `${t.name}: ${cauCho(w.cho)}` : `Đang chuyển đổi ${t.name}, đã ${lau((Date.now() - t0) / 1000)}. Tệp nặng có thể mất vài phút.`; }, 1000); chu.textContent = `Đang chuyển đổi ${t.name}`; } };
-    try { const max = amT ? KHO.am.nang_nhat : TN.gioi_han.mb * 1048576; if (t.size > max) throw new Error(`Tệp này nặng hơn ${Math.round(max / 1048576)} MB. Hãy dùng bản nhẹ hơn.`); const r = amT ? await api.amNhap(t, ngan === 'am_thanh' && nhomLoc !== 'rieng' ? nhomLoc : '', phan) : await api.tnNhap(t, phan); l.remove(); if (r.trung?.length) trung.push({ t, ds: r.trung }); else { xong.push(r.ten ?? t.name); if (amT && r.loai === 'nhac') baiHat = r; } if (r.nhac) nhac = r.nhac; else if (amT && ngan !== 'am_thanh') nhac = `Đã thêm ${(r.ten ?? t.name).replace(/\.[^.]+$/, '')} vào ngăn Âm thanh`; await taiKho(); }
+    try { const max = amT ? KHO.am.nang_nhat : TN.gioi_han.mb * 1048576; if (t.size > max) throw new Error(`Tệp này nặng hơn ${Math.round(max / 1048576)} MB. Hãy dùng bản nhẹ hơn.`); const r = amT ? await api.amNhap(t, ngan === 'am_thanh' && nhomLoc !== 'rieng' ? nhomLoc : '', phan) : await api.tnNhap(t, phan); await vaoTM(amT ? r.ma : r.mon); l.remove(); if (r.trung?.length) trung.push({ t, ds: r.trung }); else { xong.push(r.ten ?? t.name); if (amT && r.loai === 'nhac') baiHat = r; } if (r.nhac) nhac = r.nhac; else if (amT && ngan !== 'am_thanh') nhac = `Đã thêm ${(r.ten ?? t.name).replace(/\.[^.]+$/, '')} vào ngăn Âm thanh`; await taiKho(); }
     catch (e) { l.className = 'xau'; tk.remove(); chu.textContent = `${t.name}: ${e.message}`; l.append(nutHinh('dong', 'Ẩn dòng này', () => { l.remove(); if (!o.children.length) o.remove(); })); } finally { clearInterval(dem); }
   }
   if (!o.children.length) o.remove(); $('.kho')?.classList.toggle('dang-nap', !!$('.nap-ds')); if (nhac) bao(nhac); else if (xong.length) bao(xong.length === 1 ? `Đã thêm ${xong[0].replace(/(\.dongtac)?\.[^.]+$/, '')} vào kho` : `Đã thêm ${xong.length} tệp vào kho`);
   if (baiHat && !trung.length) hoiTach(baiHat.ten);
-  if (trung.length) { const ten = trung.flatMap((x) => x.ds.map((m) => m.ten)); hoi({ ten: ten.length > 1 ? `${ten.length} món đã có trong kho` : 'Món này đã có trong kho', than: el('p', {}, `${ten.slice(0, 6).join(', ')}${ten.length > 6 ? '...' : ''}. App chưa thêm lần nữa.`), nut: 'Vẫn thêm', dong: 'Thôi', lam: async () => { for (const x of trung) await api.tnNhap(x.t, undefined, x.ds.map((m) => m.i)); await taiKho(); bao('Đã thêm vào kho'); } }); }
+  if (trung.length) { const ten = trung.flatMap((x) => x.ds.map((m) => m.ten)); hoi({ ten: ten.length > 1 ? `${ten.length} món đã có trong kho` : 'Món này đã có trong kho', than: el('p', {}, `${ten.slice(0, 6).join(', ')}${ten.length > 6 ? '...' : ''}. App chưa thêm lần nữa.`), nut: 'Vẫn thêm', dong: 'Thôi', lam: async () => { for (const x of trung) await vaoTM((await api.tnNhap(x.t, undefined, x.ds.map((m) => m.i))).mon); await taiKho(); bao('Đã thêm vào kho'); } }); }
 }
 
 /** Hộp xem một món: đưa vào phim, đổi tên, chỉnh, chia sẻ, bỏ. */
@@ -197,7 +197,7 @@ function xemMon(x) {
   const kich = el('p', { class: 'mo nho' }), veKich = () => { if (!x.goc) return; const k = chinh.co; kich.textContent = `Trong phim: ngang ${so(x.goc[0] * k)} m, dài ${so(x.goc[1] * k)} m, cao ${so(x.goc[2] * k)} m. Xe trong phim dài chừng 4 m.`; };
   const thuc = [dt ? xemDT(x) : x.muc !== 'am_thanh' ? el('div', { class: `xem-hinh${nv ? ' nv' : x.muc === 'do_vat' ? ' ca-mon' : ''}` }, x.hinh ? el('img', { src: x.hinh, alt: x.ten }) : ic('kho')) : el('div', { class: 'xem-am' }, nutNghe(api.uAm(x), x.ten), el('span', { class: 'mo' }, tinhMon(x))), !dt && x.tinh && el('p', { class: 'mo' }, x.tinh),
     rieng && x.muc !== 'logo' ? [truong('Tên', ten), el('p', { class: 'mo nho' }, 'Viết đúng tên này trong lời kể thì phim dùng món này.')] : '',
-    rieng && nv && truong('Thư mục phong cách', oChon([['', 'Chưa xếp thư mục'], ...(KHO.phong_cach ?? []).map((y) => [y.ma, y.ten])], x.pc, (v) => lam(async () => { await api.phongCach({ chuyen: x.ma, vao: v }); await taiKho(); bao('Đã chuyển thư mục'); }))),
+    rieng && x.muc !== 'logo' && truong('Thư mục phong cách', oChon([['', 'Chưa xếp thư mục'], ...dsTM().map((y) => [y.ma, y.ten])], tmCua(x) === 'chua' ? '' : tmCua(x), (v) => lam(() => chuyenTM([x], v)))),
     rieng && x.muc === 'am_thanh' && truong('Loại', oChon(Object.entries(KHO.am.loai), x.loai, (v) => { loai = v; })),
     chinh && x.muc === 'do_vat' && [el('label', { class: 'truong' }, el('span', {}, 'Cỡ'), keo(el('input', { type: 'range', 'aria-label': 'Cỡ', min: -2, max: 2, step: .02, value: Math.log10(chinh.co), oninput: (e) => { chinh.co = +(10 ** +e.target.value).toPrecision(3); doiChinh = true; keo(e.target); veKich(); } }))), kich, el('div', { class: 'hai' }, truong('Xoay', oChon([0, 45, 90, 135, 180, 225, 270, 315].concat([0, 45, 90, 135, 180, 225, 270, 315].includes(chinh.xoay) ? [] : [chinh.xoay]).map((g) => [String(g), `${g} độ`]), String(chinh.xoay), (v) => { chinh.xoay = +v; doiChinh = true; })), truong('Dựng lại cho đứng', oChon([['0,0', 'Giữ nguyên'], ['90,0', 'Ngả ra sau'], ['270,0', 'Ngả ra trước'], ['0,90', 'Nghiêng trái'], ['0,270', 'Nghiêng phải'], ['180,0', 'Lộn ngược']], chinh.lat.join(), (v) => { chinh.lat = v.split(',').map(Number); doiChinh = true; }))), oMau],
     el('div', { class: 'nut-hang xem-nut' }, x.muc !== 'logo' && nut('Đưa vào phim', luuRoi(vaoPhim), { hinh: 'them_vao' }), ct && nut('Chỉnh hình', () => { h.close(); if (ct.nan || ct.nan_xe || ct.tep) return moNan({ ct: { ...ct, ten: ten.value.trim() || x.ten }, hinhCu: x.hinh }); moXuong({ ...ct, ten: ten.value.trim() || x.ten, nhom: x.muc, hinhCu: x.hinh }); }, { hinh: 'but' }), (ct && !ct.nan && !ct.nan_xe && !ct.tep || mau) && nut('Tạo bản khác', () => { h.close(); moXuong({ ...(ct ?? mau), ma: undefined, ten: '', nhom: x.muc, hinhCu: x.hinh }); }, { hinh: 'cop' }), x.muc === 'am_thanh' && x.cong_thuc && [nut('Chỉnh âm', () => { h.close(); moXuong({ ...x.cong_thuc, ma: x.ma, ten: ten.value.trim() || x.ten, ngan: x.loai, nhom: 'am' }); }, { hinh: 'but' }), nut('Tạo bản khác', () => { h.close(); moXuong({ ...x.cong_thuc, ten: '', ngan: x.loai, nhom: 'am' }); }, { hinh: 'cop' })], rieng && x.muc !== 'logo' && nut('Chia sẻ', luuRoi(() => xuatTep([x])), { hinh: 'xuat' }), x.muc === 'logo' && nut('Đổi logo', () => { h.close(); chonTep(); }, { hinh: 'lai' }), (rieng || !dt) && nut(rieng ? 'Bỏ vào thùng rác' : 'Ẩn món này', () => { h.close(); boMon([x]); }, { kieu: 'xau', hinh: rieng ? 'xoa' : 'an' }))];
