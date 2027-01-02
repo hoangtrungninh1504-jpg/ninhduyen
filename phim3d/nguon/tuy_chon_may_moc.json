@@ -33,10 +33,10 @@
    ]
   },
   "quai_vat": {
-   "ten": "Quái vật dễ thương",
-   "ta": "Quái vật lông xù hoặc da trơn, một hay nhiều mắt, có sừng, hai hoặc bốn tay.",
+   "ten": "Quái vật",
+   "ta": "Bạn nhỏ dễ thương hoặc quái vật khổng lồ: lông xù, da trơn, da đá, một hay nhiều mắt, có sừng, hai hoặc bốn tay.",
    "truong": [
-    {"ma": "dang", "ten": "Dáng người", "nhom": "Vóc dáng", "kieu": "chon", "chon": [{"ma": "tron", "ten": "Tròn vo"}, {"ma": "le", "ten": "Quả lê"}, {"ma": "cao", "ten": "Cao dỏng"}, {"ma": "vuong", "ten": "Vuông vức"}, {"ma": "giot", "ten": "Giọt nước"}, {"ma": "hai_khuc", "ten": "Đầu to rời thân"}, {"ma": "dau_to", "ten": "Đầu bóng đèn, thân gầy"}, {"ma": "dau_thon", "ten": "Đầu thon dài, thân gầy"}], "mac_dinh": "tron"},
+    {"ma": "dang", "ten": "Dáng người", "nhom": "Vóc dáng", "kieu": "chon", "chon": [{"ma": "tron", "ten": "Tròn vo"}, {"ma": "le", "ten": "Quả lê"}, {"ma": "cao", "ten": "Cao dỏng"}, {"ma": "vuong", "ten": "Vuông vức"}, {"ma": "giot", "ten": "Giọt nước"}, {"ma": "khong_lo", "ten": "Khổng lồ vai rộng"}, {"ma": "hai_khuc", "ten": "Đầu to rời thân"}, {"ma": "dau_to", "ten": "Đầu bóng đèn, thân gầy"}, {"ma": "dau_thon", "ten": "Đầu thon dài, thân gầy"}], "mac_dinh": "tron"},
     {"ma": "cao", "ten": "Chiều cao (mét)", "nhom": "Vóc dáng", "kieu": "so", "min": 0.3, "max": 6, "buoc": 0.05, "mac_dinh": 1.2},
     {"ma": "beo", "ten": "Béo", "nhom": "Vóc dáng", "kieu": "so", "min": 0, "max": 1, "buoc": 0.05, "mac_dinh": 0.5},
     {"ma": "kieu_long", "ten": "Lông", "nhom": "Da và lông", "kieu": "chon", "chon": [{"ma": "khong", "ten": "Da trơn"}, {"ma": "ngan", "ten": "Lông ngắn"}, {"ma": "vua", "ten": "Lông vừa"}, {"ma": "xu", "ten": "Lông xù"}], "mac_dinh": "ngan"},
@@ -44,7 +44,7 @@
     {"ma": "mau_da", "ten": "Màu da, lông", "nhom": "Da và lông", "kieu": "mau", "mac_dinh": "#38b6e8"},
     {"ma": "mau_bung", "ten": "Màu bụng", "nhom": "Da và lông", "kieu": "mau", "mac_dinh": "#d5f4ff"},
     {"ma": "bung", "ten": "Bụng khác màu", "nhom": "Da và lông", "kieu": "bat", "mac_dinh": true},
-    {"ma": "hoa_van", "ten": "Hoa văn", "nhom": "Da và lông", "kieu": "chon", "chon": [{"ma": "khong", "ten": "Không"}, {"ma": "dom", "ten": "Đốm"}, {"ma": "soc", "ten": "Sọc ngang"}, {"ma": "chuyen", "ten": "Chuyển màu dần lên đầu"}], "mac_dinh": "khong"},
+    {"ma": "hoa_van", "ten": "Hoa văn", "nhom": "Da và lông", "kieu": "chon", "chon": [{"ma": "khong", "ten": "Không"}, {"ma": "dom", "ten": "Đốm"}, {"ma": "soc", "ten": "Sọc ngang"}, {"ma": "chuyen", "ten": "Chuyển màu dần lên đầu"}, {"ma": "nut", "ten": "Nứt như đá, kẽ sáng"}], "mac_dinh": "khong"},
     {"ma": "mau_van", "ten": "Màu hoa văn", "nhom": "Da và lông", "kieu": "mau", "mac_dinh": "#1f86c4"},
     {"ma": "so_mat", "ten": "Số mắt", "nhom": "Khuôn mặt", "kieu": "so", "min": 1, "max": 5, "buoc": 1, "mac_dinh": 2},
     {"ma": "mat_kieu", "ten": "Kiểu mắt", "nhom": "Khuôn mặt", "kieu": "chon", "chon": [{"ma": "long_lanh", "ten": "Tròn long lanh"}, {"ma": "hat_dau", "ten": "Hạt đậu đen"}, {"ma": "khe", "ten": "Con ngươi khe dọc"}], "mac_dinh": "long_lanh"},
@@ -57,7 +57,7 @@
     {"ma": "ma_hong", "ten": "Má hồng", "nhom": "Khuôn mặt", "kieu": "bat", "mac_dinh": false},
     {"ma": "mui", "ten": "Mũi", "nhom": "Khuôn mặt", "kieu": "chon", "chon": [{"ma": "khong", "ten": "Không"}, {"ma": "tron", "ten": "Tròn"}, {"ma": "lo", "ten": "Hai lỗ mũi"}], "mac_dinh": "khong"},
     {"ma": "mau_mui", "ten": "Màu mũi", "nhom": "Khuôn mặt", "kieu": "mau", "mac_dinh": "#3a1f2a"},
-    {"ma": "rang", "ten": "Răng", "nhom": "Khuôn mặt", "kieu": "chon", "chon": [{"ma": "khong", "ten": "Không răng"}, {"ma": "mot", "ten": "Một chiếc sún"}, {"ma": "tren", "ten": "Hàm trên"}, {"ma": "hai_ham", "ten": "Đủ hai hàm"}, {"ma": "nanh_duoi", "ten": "Hai nanh dưới"}, {"ma": "nanh_tren", "ten": "Hai nanh trên"}, {"ma": "rang_cua", "ten": "Răng cưa"}], "mac_dinh": "mot"},
+    {"ma": "rang", "ten": "Răng", "nhom": "Khuôn mặt", "kieu": "chon", "chon": [{"ma": "khong", "ten": "Không răng"}, {"ma": "mot", "ten": "Một chiếc sún"}, {"ma": "tren", "ten": "Hàm trên"}, {"ma": "hai_ham", "ten": "Đủ hai hàm"}, {"ma": "nanh_duoi", "ten": "Hai nanh dưới"}, {"ma": "nanh_tren", "ten": "Hai nanh trên"}, {"ma": "quai", "ten": "Nanh quái vật so le"}, {"ma": "rang_cua", "ten": "Răng cưa"}], "mac_dinh": "mot"},
     {"ma": "sung", "ten": "Sừng", "nhom": "Tai, sừng, đuôi", "kieu": "chon", "chon": [{"ma": "khong", "ten": "Không"}, {"ma": "nho", "ten": "Hai sừng nhỏ"}, {"ma": "cong", "ten": "Cong vào nhau"}, {"ma": "bo", "ten": "Sừng bò"}, {"ma": "xoan", "ten": "Xoắn"}, {"ma": "nai", "ten": "Gạc nai"}, {"ma": "mot", "ten": "Một sừng"}], "mac_dinh": "nho"},
     {"ma": "mau_sung", "ten": "Màu sừng, gai", "nhom": "Tai, sừng, đuôi", "kieu": "mau", "mac_dinh": "#ffe9b8"},
     {"ma": "tai", "ten": "Tai", "nhom": "Tai, sừng, đuôi", "kieu": "chon", "chon": [{"ma": "khong", "ten": "Không"}, {"ma": "tron", "ten": "Tròn"}, {"ma": "nhon", "ten": "Nhọn"}, {"ma": "cup", "ten": "Cụp"}, {"ma": "dai", "ten": "Dài"}, {"ma": "vay", "ten": "Tai vây cá"}], "mac_dinh": "khong"},
