@@ -177,7 +177,7 @@ def phong_to(goc, k):
             o.data.update()
     cho = json.loads(goc.get('cho_ngoi', '{}'))
     for c in cho.values():      # ghế dời theo vỏ xe, còn tầm tay, tầm chân giữ nguyên cỡ người
-        g = A(*c['ngoi']); san = float(c['san']); moi = A(g[0]*k, g[1]*k, san*k+g[2]-san); d = moi-g; c['ngoi'] = moi.tolist(); c['san'] = san*k; c['cua'] = [c['cua'][0]*k+math.copysign(.45*(1-k), c['cua'][0]), c['cua'][1]*k]
+        g = A(*c['ngoi']); san = float(c['san']); moi = A(g[0]*k, g[1]*k, san*k+g[2]-san); d = moi-g; c['ngoi'] = moi.tolist(); c['san'] = san*k; c['cua'] = [c['cua'][0]*k+math.copysign(.45*abs(1-k), c['cua'][0]), c['cua'][1]*k]
         if c.get('qua'): c['qua'] = [v*k for v in c['qua']]
         if c.get('tay'): t = c['tay']; c['tay'] = [t[0], t[1]+d[0], t[2]+d[1], t[3]+d[2], [t[4][0]+d[0], t[4][1]+d[1], t[4][2]+d[2]], *t[5:]]
         for a, i in (('mat', 2), ('truoc', 1), ('tran', 2)):
@@ -216,7 +216,7 @@ def quai_cop(col):
 
 
 def quai_bac_do(col):
-    C = dict(tam=1.1, ham='.26*a', ha=.25, mat='cau', mi=(.66, .58, .16), mau_mi=(.50, .44, .38), vo=(('than', 'Son'),), hop=((-1.05, -2.5, .9), (1.05, 2.5, 3.8)), yen=(0, .30, 3.72), cua=(2.65, .0), qua=(1.6, .15, 3.15), can=(-2.66, 1.9), ria=(2.20, .58, .16), net=(0., .1))
+    C = dict(tam=1.1, ham='.26*a', ha=.25, mat='cau', mi=(.66, .58, .16), mau_mi=(.50, .44, .38), vo=(('than', 'Son'),), hop=((-1.05, -2.5, .9), (1.05, 2.5, 3.8)), yen=(0, .30, 3.72), cua=(2.28, .0), qua=(1.6, .15, 3.15), can=(-2.66, 1.9), ria=(2.20, .58, .16), net=(0., .1))
     return _xong(_dung('quai_bac_do', 'bac_do', col, C), 'quai_bac_do', C)
 
 
