@@ -3,6 +3,16 @@
 **Phong cách: Stylized 3D Cartoon, chất liệu bóng như đồ chơi cao cấp (glossy toy look).** Người dùng chốt ngày 02/01/2027: áp dụng cho TOÀN app, mọi thứ thấy trong phim: xe, thú, người, con vật, robot, đồ vật, phố, rừng, đường, trời, hiệu ứng, chữ. Không bắt buộc giữ nét hiền; nhân vật đa dạng, tạo tự do theo mô tả.
 Làm theo nhóm, mỗi nhóm một mẫu cho người dùng duyệt trước khi làm cả nhóm. Mã và tên nhân vật giữ nguyên.
 
+## Quy tắc chung, áp dụng cho MỌI thứ trong phim
+1. **Vật liệu cao cấp, phân biệt được ngay:** sơn bóng, kim loại, cao su, nhựa, vải, da, lông, gỗ, kính, đá mỗi thứ phản chiếu một kiểu. Số đo ở mục 2.
+2. **Khối mịn:** cạnh cứng nào cũng vát, không thấy mặt gãy, không vỡ nét ở cú cận.
+3. **Màu sạch:** ít màu, tươi, mỗi màu một việc; không ám màu trời, không bệt, không nhòe.
+4. **Ánh sáng có chủ ý:** đèn mảng để phản chiếu, đèn viền tách khỏi nền (mục 1).
+5. **Dáng cách điệu, dễ đọc:** phóng đại đúng nét riêng của từng nhân vật, nhìn từ xa biết là ai.
+6. **Đa dạng:** hiền, dữ, ngộ nghĩnh, sang trọng đều được, tùy câu chuyện. KHÔNG biến mọi thứ thành xe bánh lớn, răng nanh, sừng.
+
+Mục 1, 2, 3 và 7 dưới đây dùng chung. Mục 4, 5, 6 CHỈ dành cho xe quái thú, là mẫu thử đầu tiên.
+
 Mã dựng gốc: `xe_goc.py` (bpy 4.2, chạy `python xe_goc.py`, ra `xe_quai_thu.glb`, `lua.png` và 4 ảnh). Nên lấy số đo và hàm trong đó, đừng dựng phỏng theo ảnh. Đường dẫn lưu ảnh trong `chup()` cần sửa lại. Cả xe là hình nguyên bản, dựng bằng mã.
 
 ## 1. Ánh sáng và phản chiếu (khác biệt lớn nhất khi nhìn cùng một mẫu)
