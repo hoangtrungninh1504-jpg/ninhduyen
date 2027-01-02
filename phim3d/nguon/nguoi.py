@@ -29,7 +29,7 @@ def dam(c, k): return tuple(min(1., x*k) for x in c)
 def lai_mau(a, b, k): return tuple(x*(1-k)+y*k for x, y in zip(a, b))
 def vl(c, nham=.6, kim=0., bong=0., sang=0.):
     c = tuple(round(float(x), 4) for x in c); return vat_lieu(f'NG_{zlib.crc32(repr((c, nham, kim, bong, sang)).encode()):08x}', c, nham, kim, sang, phu_bong=bong)
-def vl_dinh(ten='NG_da', nham=.55, bong=0.): return vat_lieu(ten, nham=nham, thuoc_tinh='Mau', phu_bong=bong)
+def vl_dinh(ten='NG_da', nham=.44, bong=.16): return vat_lieu(ten, nham=nham, thuoc_tinh='Mau', phu_bong=bong)
 
 # ───────── lưới từ trường khoảng cách ─────────
 def khoi(f, lo, hi, h, lan=3, truc=None):
@@ -111,9 +111,10 @@ def so_do(ct):
     t = ct['tuoi']; t = float(MA_TUOI.get(t, 24) if isinstance(t, str) else t); nu = 1. if ct['gioi'] == 'nu' else 0.; lon = float(np.clip((t-9)/8, 0, 1)); nul = nu*lon; nam = (1-nu)*lon
     H = _b(t, [.80, 1.04, 1.27, 1.52, 1.74, 1.75, 1.71, 1.64])*(1-.055*nul)*ct['cao']; u = H/1.7
     m = NS(ct=ct, tuoi=t, nu=nu, lon=lon, nul=nul, nam=nam, H=H, u=u, nho=float(np.clip((14-t)/12, 0, 1)), gia=float(np.clip((t-50)/25, 0, 1)))
-    m.hd = _b(t, [.262, .288, .300, .302, .302, .302, .302, .300])*(1-.02*nul)*ct['dau_to']*ct['cao']**.4; m.hs = m.hd/.29; b = m.beo = float(ct['beo']); co = m.co_bap = float(ct['co_bap'])
+    m.hd = _b(t, [.262, .288, .300, .302, .302, .302, .302, .300])*(1-.02*nul)*ct['dau_to']*ct['cao']**.4*_b(t, [1.03, 1.08, 1.15, 1.23, 1.28, 1.28, 1.26, 1.26]);      # đầu to kiểu hoạt hình
+    m.hs = m.hd/.29; b = m.beo = float(ct['beo']); co = m.co_bap = float(ct['co_bap'])
     kw = _b(t, [1.42, 1.22, 1.06, .97, 1., 1.02, 1.05, 1.]); m.kw = kw; U = m.U = u*kw; f = 1+.20*max(b, 0)+.13*min(b, 0); m.f = f
-    m.cam = H-m.hd; m.zs = m.cam-.074*u*(1-.25*m.nho); m.zh = H*_b(t, [.335, .385, .43, .46, .485, .485, .478, .472]); m.xh = (.0725+.0125*nul+.022*max(b, 0))*U; m.zg = m.zh*.53; m.zc = .080*u*(1+.3*m.nho)
+    m.cam = H-m.hd; m.zs = m.cam-.074*u*(1-.25*m.nho); m.zh = H*_b(t, [.333, .378, .415, .435, .452, .452, .446, .442]); m.xh = (.0725+.0125*nul+.022*max(b, 0))*U; m.zg = m.zh*.53; m.zc = .080*u*(1+.3*m.nho)
     m.xs = U*(.150+.012*nam-.015*nul+.020*co*lon+.035*max(b, 0)); tay = H*_b(t, [.118, .130, .140, .146, .150, .150, .150, .150]); m.xk = m.xs+tay; m.xt = m.xk+tay*.93; m.ys = .012*u; m.hk = m.hd/.302*_b(t, [.62, .74, .84, .93, 1., 1., 1., 1.])*(1-.07*nul)*(1+.05*max(b, 0))
     m.fk = u*_b(t, [1.22, 1.15, 1.1, 1.06, 1., 1., 1., 1.])*(1-.06*nul)      # bàn chân
     m.zw = m.zh+(m.zs-m.zh)*.42; m.zn = m.zs-.105*u; m.ho = [m.zh+.045*u, m.zh+(m.zs-m.zh)*.34, m.zh+(m.zs-m.zh)*.62, m.zs+.018*u, m.cam+.004*m.hs]; m.zd = m.cam-.003*u
@@ -204,7 +205,7 @@ def ts_dict(W, ten):
 def so_mat(m):
     ct, n, nu, na, g = m.ct, m.nho, m.nul, m.nam, m.gia; b = m.beo; F = NS(); dm = ct['dang_mat']; F.dm = dm
     F.w = {'tron': 1.05, 'trai_xoan': .98, 'vuong': 1.05, 'dai': .95, 'trai_tim': 1.02}.get(dm, 1.)+.05*max(b, 0)+.05*n-.02*nu
-    F.r = (.0345+.0040*n+.0014*nu)*ct['mat_to']; F.xe = (.0425+.0030*n)*(1+.10*(ct['mat_xa'])); F.xe = max(F.xe, F.r*1.17); F.ze = .004-.022*n
+    F.r = (.0398+.0028*n+.0016*nu)*ct['mat_to']; F.xe = (.0425+.0030*n)*(1+.10*(ct['mat_xa'])); F.xe = max(F.xe, F.r*1.17); F.ze = .004-.022*n
     F.Eu, F.El, F.Ea = {'tron': (40, 32, 52), 'hanh_nhan': (34, 27, 56), 'mot_mi': (29, 25, 55), 'cup': (33, 30, 53), 'hiep': (23, 21, 55), 'xech': (33, 26, 56)}[ct['mat_dang']]; F.Eu += 3*n+2*nu-5*g; F.El += 2*n
     F.ng = {'cup': -.10, 'xech': .16, 'hanh_nhan': .07, 'mot_mi': .08, 'tron': .02, 'hiep': .02}[ct['mat_dang']]-.05*g
     F.zm = -.0735-.007*n+.002*na; F.W = (.0295-.002*n-.001*nu)*ct['mieng_rong']; F.md = ct['moi_day']*(1.15 if nu else .85 if na else .95); F.zn = -.030-.010*n; return F
@@ -287,7 +288,7 @@ def dung_mat(m, F, mau, che_toc=None):
     v, t = gon(v, t)
     def to_da(q):
         x, y, z = q.T; ax = abs(x); c = np.tile(da, (len(q), 1)); hong = mau['hong']
-        c = pha(c, hong, ct['ma_hong']*.75*np.exp(-((ax-.053)/.021)**2-((z-F.ze+.044)/.016)**2)*(y < -.02)); c = pha(c, hong, .28*np.exp(-(x/.014)**2-((z-F.zn)/.010)**2)*(y < -.100)); c = pha(c, hong, .35*buoc(.097, .106, ax)*(abs(z-F.ze) < .05)*(y > -.01))
+        c = pha(c, hong, min(1., ct['ma_hong']*.95+.10)*np.exp(-((ax-.053)/.024)**2-((z-F.ze+.046)/.019)**2)*(y < -.02)); c = pha(c, hong, .28*np.exp(-(x/.014)**2-((z-F.zn)/.010)**2)*(y < -.100)); c = pha(c, hong, .35*buoc(.097, .106, ax)*(abs(z-F.ze) < .05)*(y > -.01))
         if ct['rau'] == 'lun_phun': c = pha(c, lai_mau(mau['da'], mau['toc'], .5), .55*buoc(-.040, -.062, z+.55*np.clip(y+.05, 0, .06))*buoc(.03, -.01, y)*(z > -.135)*buoc(.9, 1.15, np.hypot(x/(W+.006), (z-F.zm)/.014)))
         return c
     ra.append((Mieng(v, t, 0, to_da(v)), lambda c: dich(v, nm(c)), 1))
@@ -409,7 +410,7 @@ def tao_mat(m, F, mau, cot, T, che_toc=None):
             else: v0 = 8 if len(d.v) != 44*11 else 11; w = np.repeat(np.linspace(0, 1, v0)**2 if v0 == 8 else np.r_[np.zeros(7), .25, .6, .9, 1], len(d.v)//v0)
             w = w*buoc(.25, .75, (N[i]*G).sum(1))      # chỗ khe hẹp trường và lưới nhìn hai hướng khác nhau: tin lưới
             N[i] = N[i]*(1-w[:, None])+G*w[:, None]; N[i] /= np.linalg.norm(N[i], axis=1)[:, None]
-    vls = [vl_dinh(), vl(mau['mi'], .5), vl(mau['may'], .8), vl((.93, .92, .88), .25, bong=.5), vl((.72, .16, .17), .4, bong=.3), vl_dinh('NG_toc', .55)]
+    vls = [vl_dinh(), vl(mau['mi'], .5), vl(mau['may'], .8), vl((.93, .92, .88), .25, bong=.5), vl((.72, .16, .17), .4, bong=.3), vl_dinh('NG_toc', .40, .42)]
     o = hinh(T('khuon_mat'), Mieng(that(M.v), M.t, M.m, M.c), vls, cot, N=N); o.parent = g; o.shape_key_add(name='Goc'); goc = M.v
     for k in KHOA:
         q = np.concatenate([d[1]({k: 1.}) for d in ds])
@@ -1029,9 +1030,10 @@ def dung_toc(m, F, mau, cot, T, b, mu=None):
     K = kieu_toc(m, F, k, ct.get('mai') or ''); g_, c_ = CHAN_TOC['goc'], CHAN_TOC['cao']; toc = A(mau['toc']); lui = .012*m.gia*m.nam*(k not in ('hoi',)); ve = K.get('ve')
     def co_ban(q):
         d = q-C0; az = np.degrees(np.arctan2(np.abs(d[:, 0]), -d[:, 1])); g = q[:, 2]-np.interp(az, g_, c_)-lui*buoc(60, 0, az)-K['chan']; t = K['T'](q); a = buoc(-.004, .018, g); ra_ = 0.
-        if K['ranh']:
-            if ve: G = min_kc(q, ve); ra_ = K['ranh']*np.sin(G*1.0)*a
-            else: ra_ = K['ranh']*np.sin(np.degrees(np.arctan2(d[:, 0], d[:, 2]+.02))*.42+az*.10)*a
+        if K['ranh']:      # rãnh chải: sóng lớn chia lọn, sóng nhỏ ra sợi
+            song = lambda w: np.sin(w)*1.15+.55*np.sin(w*2.7+1.3)+.35*np.sin(w*5.1+.4)
+            if ve: G = min_kc(q, ve); ra_ = K['ranh']*1.35*song(G)*a
+            else: ra_ = K['ranh']*1.35*song(np.degrees(np.arctan2(d[:, 0], d[:, 2]+.02))*.42+az*.10)*a
         if mu: t = np.minimum(t, .009+.05*buoc(mu['z']+.02, mu['z']-.03, q[:, 2]))
         return dau_goc(m, F, q, False)-(t*a-.006*(1-a)+ra_)
     def min_kc(q, ds):      # góc quanh chỗ buộc: rãnh chải chụm về đó
@@ -1039,17 +1041,17 @@ def dung_toc(m, F, mau, cot, T, b, mu=None):
         for j, x in enumerate(ds): n = (x-C0)/np.linalg.norm(x-C0); u = np.cross(n, (0, .3, 1.)) if abs(n[2]) < .8 else np.cross(n, (0, 1., 0)); u /= np.linalg.norm(u); v = np.cross(n, u); e = q-x; r = np.where(i == j, np.arctan2(e@u, e@v)*17, r)
         return r
     f = lambda q: smin(K['k']*.7, co_ban(q), truong_lon(q, K['lon'], K['k'])) if K['lon'] else co_ban(q)
-    X = [x for l in K['lon'] for s in l for x in (s[0]-s[2]-.004, s[0]+s[2]+.004, s[1]+s[3]+.004, s[1]-s[3]-.004)]; X = A(X+[A((-.125, -.135, -.115)), A((.125, .155, .165))]); lo, hi = X.min(0), X.max(0); v, t = khoi(f, lo, hi, .0112, 2); trong = dau_goc(m, F, v, False) < -.0035; t = t[~trong[t].all(1)]
+    X = [x for l in K['lon'] for s in l for x in (s[0]-s[2]-.004, s[0]+s[2]+.004, s[1]+s[3]+.004, s[1]-s[3]-.004)]; X = A(X+[A((-.125, -.135, -.115)), A((.125, .155, .165))]); lo, hi = X.min(0), X.max(0); v, t = khoi(f, lo, hi, .0082, 1); trong = dau_goc(m, F, v, False) < -.0035; t = t[~trong[t].all(1)]
     if mu: t = t[~(mu['trong'](v)[t].all(1))]
     v, t = gon(v, t)
     def mau_(q, ds=None):
         kh = 1.
         if ds and len(ds) > 1 and k not in ('xoan_ngan', 'afro', 'xoan_ba'):      # mỗi lọn một sắc, kẽ giữa hai lọn sậm lại
             D = np.stack([np.min([cap(q, *s) for s in l], 0) for l in ds]); i = D.argmin(0); D.sort(0); gan = buoc(.010, .0, D[0]); kh = 1+gan*(.13*np.sin(i*2.6)-.42*np.exp(-((D[1]-D[0])/.0035)**2))
-        n = np.sin(np.degrees(np.arctan2(q[:, 0], q[:, 2]+.03))*.30)*.5+nhieu(q, 60, 4)*.6; s = 1+.13*n+.20*buoc(.02, .13, q[:, 2])-.16*buoc(.0, -.1, q[:, 2]); c = toc*(s*kh)[:, None]
+        g_s = np.degrees(np.arctan2(q[:, 0], q[:, 2]+.03)); n = np.sin(g_s*.30)*.5+nhieu(q, 60, 4)*.5+.55*np.sin(g_s*1.15+.8)+.4*np.sin(g_s*2.3); s = 1+.15*n+.20*buoc(.02, .13, q[:, 2])-.16*buoc(.0, -.1, q[:, 2]); c = toc*(s*kh)[:, None]
         if ct.get('mau_toc2'): c = pha(c, tt(ct['mau_toc2']), buoc(-.02, -.20, q[:, 2]) if ct.get('toc_ombre', True) else buoc(.55, .75, n))
         return c
-    vt = [vl_dinh('NG_toc', .55)]; ra = [hinh(T('toc'), Mieng(that(v), t, 0, mau_(v, K['lon'])), vt, cot)]
+    vt = [vl_dinh('NG_toc', .40, .42)]; ra = [hinh(T('toc'), Mieng(that(v), t, 0, mau_(v, K['lon'])), vt, cot)]
     for ten, khop, D, kk in K['dai']:
         cu = 'dau'; ks = []
         for i, (_, p) in enumerate(khop): n = f'{ten}_{i+1}'; b.khop_phu(n, that(A(p)), cu); ks.append((n, A(p))); cu = n
