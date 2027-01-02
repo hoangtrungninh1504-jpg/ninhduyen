@@ -39,7 +39,7 @@ def kiem(ten, r, tran=32500, bo=()):
 A = np.array
 chung.canh_moi(); assert len(mm.MAU) >= 20; dem = {}
 for i, (k, ct) in enumerate(mm.MAU.items()):
-    if i % n0 == i0: dem[k] = kiem(k, mm.dung(ct))
+    if i % n0 == i0: dem[k] = kiem(k, mm.dung(ct), 65000 if ct['gia_tri'].get('cao', 0) >= 2.5 else 32500)      # quái vật khổng lồ cao gấp 3, 4 lần: lưới dày hơn mới mịn ở 1080p
 import random; R = random.Random(77+i0)      # vài tổ hợp ngẫu nhiên, hạt cố định nên lần nào cũng như nhau
 for n in range(6):
     l = R.choice(['robot', 'quai_vat', 'ngoai_hanh_tinh', 'do_vat']); g = {q['ma']: R.choice(q['chon'])['ma'] if q['kieu'] == 'chon' else R.choice([q['min'], q['max']]) if q['kieu'] == 'so' and q['ma'] != 'cao' else R.random() < .4 if q['kieu'] == 'bat' else q['mac_dinh'] for q in mm.bang(l)['truong']}; g['chu'] = R.choice(['', 'CHÀO BẠN'])
