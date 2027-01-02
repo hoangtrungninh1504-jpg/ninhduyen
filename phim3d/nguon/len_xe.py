@@ -614,7 +614,7 @@ def dam_bao(s, loi):
 
 def canh_cua(a, b, t, them=1.6):
     """Người đang tới cửa, nhảy lên, hay vừa nhảy xuống chính chiếc xe kia: đứng sát xe là đúng, không phải đâm nhau."""
-    return any((r.san or t >= min(r.t0-them, getattr(r, 'di_tu', 1e9))) and t <= r.t3+them for n, x in ((a, b), (b, a)) for r in getattr(n, 'chuyen_xe', ()) if r.xe is x)
+    return any((r.san or t >= min(r.t0-them, getattr(r, 'di_tu', 1e9)-.5)) and t <= r.t3+them for n, x in ((a, b), (b, a)) for r in getattr(n, 'chuyen_xe', ()) if r.xe is x)
 
 
 def cung_xe(a, b, t=None):
