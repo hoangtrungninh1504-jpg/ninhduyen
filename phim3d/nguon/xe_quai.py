@@ -43,7 +43,7 @@ def banh_lon(s, t, x, y, r, w, lai, mam):
 
 
 def quai_thu(col):
-    s = Xe('quai_thu', col, nh=.8, chui_=.6, ngh=.6, lai=.8); b = {**BO, **(s.tuy.get('quai') or {})}; DO = (.62, .035, .025); s.tam = .9; s.than.location.z = .9
+    s = Xe('quai_thu', col, nh=.8, chui_=.6, ngh=.6, lai=.8); b = {**BO, **(s.tuy.get('quai') or {})}; DO = (.62, .035, .025); s.tam = .9; s.than.location.z = s.than['tam'] = .9
     s.lo, s.hi = (-1.62, -2.30, .98), (1.62, 2.16, 2.86); r, w = .84, .72; bx = 1.20; by = (-1.36, 1.34)
     ben = da_giac([(-1.72, 1.06), (-2.02, 1.20), (-2.08, 1.62), (-1.86, 1.98), (-1.20, 2.10), (-.50, 2.12), (.95, 2.06), (1.92, 2.12), (2.04, 1.80), (1.86, 1.16), (1.2, 1.10), (-1.0, 1.08)], [.12, .16, .24, .30, .4, .3, .3, .14, .2, .16, .2, .2])
     plan = da_giac([(-.66, -2.16), (-.92, -1.82), (-.80, -.9), (-.74, 0.), (-.84, 1.1), (-.80, 1.86), (-.62, 2.06), (.62, 2.06), (.80, 1.86), (.84, 1.1), (.74, 0.), (.80, -.9), (.92, -1.82), (.66, -2.16)], .24)
@@ -156,7 +156,7 @@ def _manh(s, bo, cha, goc, mau, ten=None, chinh=None):
 
 def quai_lua(col):
     """Xe quái thú từ bộ phận mẫu. s.tuy['quai'] chọn có hay không: sung, vay, dong_co, den, gai, lua."""
-    s = Xe('quai_thu', col, nh=.8, chui_=.6, ngh=.6, lai=.8); b = {**dict(sung=True, vay=True, dong_co=True, den=True, gai=True), **(s.tuy.get('quai') or {})}; mau = b.get('mau') or {}; s.hinh = b.get('hinh', 'lua'); B = bo_mau(); s.tam = .9; s.than.location.z = .9; T0 = A(0, 0, s.tam)
+    s = Xe('quai_thu', col, nh=.8, chui_=.6, ngh=.6, lai=.8); b = {**dict(sung=True, vay=True, dong_co=True, den=True, gai=True), **(s.tuy.get('quai') or {})}; mau = b.get('mau') or {}; s.hinh = b.get('hinh', 'lua'); B = bo_mau(); s.tam = .9; s.than.location.z = s.than['tam'] = .9; T0 = A(0, 0, s.tam)
     goc = lambda k: B['goc|'+k].astype(float); bt = goc('Banh_truoc_P'); r = float(bt[2])
     s.lo, s.hi = (-1.45, -2.07, .95), (1.45, 2.10, 2.75)
     for o in _manh(s, 'than', s.than, T0, mau): pass

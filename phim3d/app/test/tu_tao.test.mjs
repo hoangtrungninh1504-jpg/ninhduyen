@@ -55,7 +55,7 @@ test('lưu, mở lại app, dùng trong phim, xóa mà phim cũ vẫn giữ', as
 });
 
 test('mẫu có sẵn gọi thẳng bằng mã mau_..., phim giữ bản chép công thức', () => {
-  const ds = [...MON_MAU.values()].filter((c) => !laLoaiDV(c.loai)), dem = (n) => ds.filter((c) => c.nhom === n).length; assert.deepEqual([dem('nhan_vat'), dem('boi_canh')], [26, 18]);
+  const ds = [...MON_MAU.values()].filter((c) => !laLoaiDV(c.loai)), dem = (n) => ds.filter((c) => c.nhom === n).length; assert.deepEqual([dem('nhan_vat'), dem('boi_canh')], [30, 18]);
   for (const c of ds) { assert.match(c.ma, /^mau_[a-z_]+$/); assert.ok(c.ten && c.tinh && !/undefined/.test(c.ten + c.tinh)); }
   const hd = readFileSync(path.join(T, '..', 'HUONG_DAN_CLAUDE.md'), 'utf8'); for (const c of ds) assert.ok(hd.includes(`\`${c.ma}\``), c.ma);
   for (const [, m] of ['HUONG_DAN_CLAUDE.md', 'TRA_CUU.md', ...readdirSync(path.join(T, '..', 'mau')).map((f) => `mau/${f}`)].map((f) => readFileSync(path.join(T, '..', f), 'utf8')).join('\n').matchAll(/['`](mau_(?!sac)[a-z_]+)['`]/g)) assert.ok(MON_MAU.has(m), m);
