@@ -46,13 +46,13 @@ export function moNan(x = {}) {
   const doiNut = () => { if (!dung) nTao.lastChild.textContent = ct ? 'Chỉnh theo lời' : 'Để Claude tạo'; nLuu.disabled = !ct; };
   const nLuu = nut('Lưu vào kho', async () => {
     if (!ct) return; if (!ten.value.trim()) { baoLoi('Đặt tên trước đã.'); return ten.focus(); } const cu = new Set(KHO.rieng.map((m) => m.ma)); let r;
-    if (!await chay(nLuu, 'Đang lưu', async (th) => { r = await api.tuTao('luu', { ...ct, ma: x.ct?.ma, nhom: 'nhan_vat', loai: 'nan_mau', ten: ten.value, tinh: tinh.value, phong_cach: pc || undefined }, th); })) return;
+    if (!await chay(nLuu, 'Đang lưu', async (th) => { r = await api.tuTao('luu', { ...ct, ma: x.ct?.ma, nhom: 'nhan_vat', ten: ten.value, tinh: tinh.value, phong_cach: pc || undefined }, th); })) return;
     chuaLuu = false; await taiKho(); $('#to').close(); const mon = KHO.rieng.find((m) => m.ma === (r?.ma ?? x.ct?.ma)) ?? KHO.rieng.find((m) => !cu.has(m.ma)), t = mon?.ten ?? ten.value; if (mon && x.xong && !x.ct) return setTimeout(() => x.xong(mon));
     bao(`${t} đã vào kho`, mon && !x.ct ? { nut: 'Đưa vào phim', lam: () => { if (!duaVao(mon, 'nhan_vat')) return; dienForm({ ...FORM }, { hoiTruoc: false }); setTimeout(() => bao(`Đã đưa ${t} vào phim`)); } } : {});
   }, { kieu: 'chinh can-mang' }); doiNut();
   const sangMau = () => { $('#to').close(); setTimeout(() => moXuong({ nhom: 'nhan_vat', xong: x.xong })); };
   moTo({ ten: x.ct ? `Chỉnh ${x.ct.ten}` : 'Tạo nhân vật', rong: true, than: el('div', { class: 'xg', ondragover: (e) => { if ([...e.dataTransfer.types].includes('Files')) e.preventDefault(); }, ondrop: (e) => { e.preventDefault(); e.stopPropagation(); them([...e.dataTransfer.files].filter((f) => f.type.startsWith('image/'))); } },
     el('div', { class: 'xg-trai' }, khung, nhac, truong('Tên nhân vật', ten), truong('Tính cách', tinh)),
-    el('div', { class: 'xg-phai' }, truong('Bạn muốn nhân vật thế nào', ta), oAnh, tep, cho, loi, el('div', { class: 'nut-hang' }, nTao, goiPC), el('p', { class: 'mo nho' }, 'Hợp với con vật và quái vật. Claude nặn, so với ảnh rồi tự sửa nên mất vài phút.'), !x.ct && el('button', { type: 'button', class: 'nut trong-nen', onclick: sangMau }, 'Tạo người, xe hoặc chọn từ mẫu của app'))), chan: [nLuu], khiDong: () => dung?.abort() });
+    el('div', { class: 'xg-phai' }, truong('Bạn muốn nhân vật thế nào', ta), oAnh, tep, cho, loi, el('div', { class: 'nut-hang' }, nTao, goiPC), el('p', { class: 'mo nho' }, 'Con vật, quái vật, thú xe. Claude nặn, so với ảnh rồi tự sửa nên mất vài phút.'), !x.ct && el('button', { type: 'button', class: 'nut trong-nen', onclick: sangMau }, 'Tạo người hoặc chọn từ mẫu của app'))), chan: [nLuu], khiDong: () => dung?.abort() });
   const chan = (e) => { if (!chuaLuu) return; e.preventDefault(); hoi({ ten: 'Rời đi mà không lưu?', than: el('p', {}, 'Nhân vật vừa tạo chưa vào kho.'), nut: 'Rời đi, không lưu', dong: 'Ở lại', xau: true, lam: () => { chuaLuu = false; $('#to').close(); } }); }; $('#to').addEventListener('cancel', chan); $('#to').dataset.giu = '1';
 }

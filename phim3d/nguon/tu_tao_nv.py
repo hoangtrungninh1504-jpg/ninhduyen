@@ -713,7 +713,9 @@ def dung_xe(ct, col):
     """Dựng xe biết nói, không qua kho đệm."""
     ma, ten, g = du(ct, 'xe'); X_.TUY = _tuy_xe(ma, g)
     try:
-        s = X_.XE[g['kieu']][0](col or bpy.context.scene.collection); s.mau_than = mau(g['mau_than']); con = {o.name.split('.')[0]: o for o in s.goc.children_recursive}
+        if isinstance(ct, dict) and ct.get('nan_xe'): import xe_nan; s = xe_nan.dung(ct, col or bpy.context.scene.collection, g)
+        else: s = X_.XE[g['kieu']][0](col or bpy.context.scene.collection)
+        s.mau_than = mau(g['mau_than']); con = {o.name.split('.')[0]: o for o in s.goc.children_recursive}
         s._may = {t: con[f'{ma}_MAY_{t}'] for t in 'TP'}; s._ben = con.get(f'{ma}_BEN'); _them_xe(s, g)
         if g['kieu'].startswith('quai_'): X_.xe_quai.phong_to(s.goc, X_.xe_quai.CO[g['kieu']])      # quái vật tự tạo cũng khổng lồ như mẫu
     finally: X_.TUY = None
@@ -722,4 +724,4 @@ def dung_xe(ct, col):
 
 def xe(ct, col):
     """Như xe_song.dung, cho xe tự tạo."""
-    ma, ten, g = du(ct, 'xe'); return _lay(ma, 'xe', [ten, g], col, lambda: (0, [dung_xe(ct, col)]))[0]
+    ma, ten, g = du(ct, 'xe'); return _lay(ma, 'xe', [ten, g, *([ct['nan_xe']] if ct.get('nan_xe') else [])], col, lambda: (0, [dung_xe(ct, col)]))[0]

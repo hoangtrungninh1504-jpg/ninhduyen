@@ -10,7 +10,7 @@ import { fileURLToPath } from 'node:url';
 const T = path.dirname(fileURLToPath(import.meta.url)), GOC = mkdtempSync(path.join(tmpdir(), 'ntv nặn ')), GHI = path.join(GOC, 'goi.jsonl');
 Object.assign(process.env, { NTV_DU_AN: path.join(GOC, 'd'), NTV_TU_TAO: path.join(GOC, 't'), NTV_KHO_AM: path.join(GOC, 'a'), NTV_KHO_TN: path.join(GOC, 'k'), NTV_COVER: path.join(GOC, 'c'), NTV_MOI_TRUONG: path.join(GOC, 'm'), NTV_CLAUDE: path.join(T, 'claude_gia.mjs'), NTV_GOI_NAN: GHI });
 let pw; try { pw = createRequire(import.meta.url)('playwright'); } catch { /* không có */ }
-const { Xuong, docCongThuc } = await import('../tu_tao.mjs'), { docAnhMau, docKhoi, docNan } = await import('../nan_mau.mjs'), { taoServer, moCong } = await import('../server.mjs');
+const { Xuong, docCongThuc } = await import('../tu_tao.mjs'), { docAnhMau, docKhoi, docNan, docNanXe } = await import('../nan_mau.mjs'), { taoServer, moCong } = await import('../server.mjs');
 const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', 'base64'), ANH = `data:image/png;base64,${PNG.toString('base64')}`;
 const moi = (ten) => new Xuong({ thuMuc: path.join(GOC, ten), ve: async (tam, anh) => { assert.ok(existsSync(path.join(tam, 'tu_tao.json'))); writeFileSync(anh, PNG); } }), cacLan = () => (existsSync(GHI) ? readFileSync(GHI, 'utf8').trim().split('\n').map((x) => JSON.parse(x)) : []), xoaGhi = () => rmSync(GHI, { force: true });
 after(() => { try { rmSync(GOC, { recursive: true, force: true, maxRetries: 20, retryDelay: 250 }); } catch { /* Windows còn giữ tệp tạm */ } });
@@ -22,6 +22,12 @@ test('công thức nặn: trường lạ, số quá khoảng, khớp bịa đề
   assert.deepEqual(docKhoi([{ hinh: 'non', co: [1, 1, 1], diem: [0, 0, 1], khop: 'constructor' }, { hinh: 'non', co: [.1, .1, .1], diem: [0, 0, 1], sang: 99 }]), [{ hinh: 'non', co: [.1, .1, .1], khop: 'dau', diem: [0, 0, 1], sang: 5 }]);
   assert.throws(() => docCongThuc({ nhom: 'nhan_vat', loai: 'nan_mau' }), /chưa có hình nặn/);
   assert.throws(() => docAnhMau(['data:image/png;base64,AAAA']), /không đọc được/); assert.throws(() => docAnhMau(Array(5).fill(ANH)), /tối đa 4/); assert.equal(docAnhMau([ANH])[0].duoi, 'png');
+});
+
+test('xe nặn: kiểm công thức, Claude trả xe thì thành nhân vật xe, chỉnh tiếp vẫn là xe', async () => {
+  assert.equal(docNanXe({ than: [] }), null); const n = docNanXe({ than: [{ hinh: 'cau', tam: [0, 0, .4], co: [.2, .4, .1] }], banh: { r: 9, x: 'a', mau: '#ABCDEF' }, khoi: [{ hinh: 'non', co: [.1, .1, .1], diem: [0, 0, .5], khop: 'ham' }, { hinh: 'non', co: [.1, .1, .1], diem: [0, 0, .5], khop: 'la' }] });
+  assert.deepEqual(n.banh, { r: .26, mau: '#abcdef' }); assert.deepEqual(n.khoi.map((q) => q.khop), ['ham', undefined]);
+  const x = moi('t4'), r = await x.theoAnh({ mo_ta: 'NAN_XE tê giác' }); assert.equal(r.loai, 'xe'); assert.equal(r.gia_tri.kieu, 'quai_thu'); assert.ok(r.nan_xe.than.length && !r.nan); const { ma } = await x.luu({ ...r, ten: 'Tê Thép' }); assert.ok(moi('t4').lay(ma).nan_xe); assert.equal((await x.theoAnh({ mo_ta: 'NAN_XE to hơn', cu: r })).loai, 'xe');
 });
 
 test('không chọn thư mục thì chỉ theo lời và ảnh; chọn thư mục thì theo phong cách thư mục đó', async () => {

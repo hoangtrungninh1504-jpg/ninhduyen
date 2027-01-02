@@ -1335,7 +1335,7 @@ def dung(ct, cot=None):
     r = B.xong(None); [r[a].append(o) for a, o in them]; r['mat'] = M.root; M.root['ten_nhan_vat'] = ten
     lien = loai == 'do_vat' or (loai in ('quai_vat', 'ngoai_hanh_tinh') and g['dang'] not in ('hai_khuc', 'dau_to', 'dau_thon')) or (loai == 'robot' and g['dau'] == 'lien')
     if lien: r['he_so'] = {'dau': .40, 'co': .40, 'nguc': .70, 'lung': .70}
-    K = r['khop']; r['loai_than'] = 'hai_chan'; r['so_do'] = dict(cao=g['cao'], chan=K['hang_T'][2]-K['co_chan_T'][2], hong=K['hong'][2], tay=K['co_tay_T'][0]-K['vai_T'][0], vai=K['vai_T'][0], ban_chan=K['co_chan_T'][1]-K['mui_chan_T'][1], mat_lien_than=lien); r['ten'] = ten; r['cot'] = col; return r
+    K = r['khop']; r['loai_than'] = getattr(B, 'loai_than', 'hai_chan'); r['so_do'] = dict(cao=g['cao'], chan=K['hang_T'][2]-K['co_chan_T'][2], hong=K['hong'][2], tay=K['co_tay_T'][0]-K['vai_T'][0], vai=K['vai_T'][0], ban_chan=K['co_chan_T'][1]-K['mui_chan_T'][1], mat_lien_than=lien); r['ten'] = ten; r['cot'] = col; return r
 
 
 def _mau(loai, ma, ten, khoi=(), khop_them=(), **g): return ma, dict(loai=loai, ma=ma, ten=ten, gia_tri=g, **({'khoi': list(khoi)} if khoi else {}), **({'khop_them': list(khop_them)} if khop_them else {}))
