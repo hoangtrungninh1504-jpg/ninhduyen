@@ -305,7 +305,16 @@ def giai_ngoi(nv, xe, ten, c):
         while cui < CUI[0] and (du((cao_, mat_)) > 0 or cui < CUI[2] and ngo((cao_, mat_)) > 0): cui += 3; cao_, mat_ = than(cui)
         while guc < CUI[1] and du((cao_, mat_)) > 0: guc += 4; cao_, mat_ = than(cui, guc)
         thua = du((cao_, mat_))
-        if cui > 30:      # cúi nhiều thì đầu chồm tới chỗ nóc, kính thấp hơn giữa xe: thử với vỏ xe thật, lấy độ cúi cổ ít thò ra nhất
+        lot = _lot_vo(xe, k, dinh_, goc, Rq, f) if c.get('tran') and cui <= 30 else 0.
+        if lot > .03:      # đầu to, tóc phồng: dưới nóc ở giữa xe mà vẫn lấn mép nóc, kính: cúi thêm chút cho lọt hẳn
+            tot = (lot, cui, guc)
+            for c_, g in ((cui, guc+8), (cui+6, guc), (cui+6, guc+8), (cui+12, guc), (cui+12, guc+10), (cui+18, guc+6)):
+                if c_ > CUI[0] or g > CUI[1]: continue
+                than(c_, g); h = _lot_vo(xe, k, dinh_, goc, Rq, f)
+                if h < tot[0]-.005: tot = h, c_, g
+                if h <= .02: break
+            lot, cui, guc = tot; cao_, mat_ = than(cui, guc); thua = max(thua, lot if lot > .05 else 0.)
+        elif cui > 30:      # cúi nhiều thì đầu chồm tới chỗ nóc, kính thấp hơn giữa xe: thử với vỏ xe thật, lấy độ cúi cổ ít thò ra nhất
             tot = None
             for g in np.arange(0., CUI[1]+.1, 6.):
                 q = than(cui, float(g)); h = max(du(q), _lot_vo(xe, k, dinh_, goc, Rq, f))
