@@ -9,13 +9,13 @@ App Windows làm phim hoạt hình 3D từ lời kể: Claude viết cảnh, app
 Máy người dùng: Windows, Ryzen 7 H 255, Radeon 780M, 31 GB RAM.
 
 ## Đã xong
-- Gói mới nhất người dùng có: **a75adca** (lượt Windows 53277037676 đạt hết): phong cách 3D mới toàn app, 4 xe quái thú, 4 quái vật khổng lồ, nét 1080p, mọi hình trong app. Trước đó: 1f31eb4.
+- Gói mới nhất người dùng có: **0bef911** (lượt 53286706832 đạt hết): a75adca cộng bản nhẹ tự tải Python, 16 GB viết 4 chương, nút dừng nghe thử. a75adca: phong cách 3D mới toàn app, 4 xe quái thú, 4 quái vật khổng lồ, nét 1080p, mọi hình trong app. Trước đó: 1f31eb4.
 
 ## Đang chờ
-- Gói kế (đang đóng), thêm sau a75adca: bản nhẹ tự tải Python riêng (winget từng báo "đã có" rồi kẹt); máy 16 GB viết 4 chương cùng lúc; nghe thử nhạc lúc danh sách vẽ lại vẫn còn nút dừng; ghế Lam Lam, răng Sấu. Người dùng muốn bản nặng chia 10 phần.
+- Bản nặng gửi người dùng thì chia 10 phần. Gói sau sẽ có việc 2 bên dưới. Khi tạo, người dùng sẽ nêu rõ phong cách 3D và chất lượng trong lời: phải làm đúng theo lời.
 
 ## Đang làm, theo thứ tự (kiểm kê 02/01, 11:17)
-1. Giao gói 0bef911 (lượt 53286706832): bản nhẹ, mã nguồn, bản nặng chia 10 phần.
+1. Giao gói 0bef911: XONG.
 2. Tạo nhân vật theo lời tả và ảnh mẫu (`nguon/nan_mau.py`, `app/nan_mau.mjs`, `tu_tao.mjs theoAnh`, `web/js/nan.js`). Chỉ con vật, quái vật, thú xe; KHÔNG làm người. Luật: không chọn thư mục thì chỉ theo lời và ảnh, không theo phong cách nào của app; chọn thư mục thì theo phong cách thư mục đó.
    a. Lõi nặn hai chân, máy chủ, giao diện, thư mục phong cách trong kho: XONG, bài kiểm `nan_mau.test.mjs` đạt. b. Thử Claude thật 2 con (mèo từ ảnh chụp, quái vật dung nham từ lời tả): được, khoảng 2 phút 40 giây mỗi con. c. Con bốn chân: chưa. d. Thú xe: chưa. e. Chưa thử trong phim chuyển động.
 3. Đóng gói có việc 2.

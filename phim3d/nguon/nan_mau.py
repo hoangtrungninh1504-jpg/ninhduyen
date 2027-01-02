@@ -37,6 +37,20 @@ def khoi_mem(q):
     if n == 2.: return lambda p: ell((p-c)@R, (0, 0, 0), r)
     return lambda p: ((abs((p-c)@R/r)**n).sum(1)**(1/n)-1)*float(min(r))
 
+def _van(kieu):
+    """Vân bề mặt: độ nhô (theo chiều cao nhân vật) tại từng điểm."""
+    def o(p, k):      # ô gần nhất và nhì, cho vảy và đá tảng
+        q = p*k; c0 = np.floor(q); D = []
+        for i in range(27):
+            c = c0+A((i % 3-1, i//3 % 3-1, i//9-1)); r = np.sin(c@A([[127.1, 269.5, 113.5], [311.7, 183.3, 271.9], [74.7, 246.1, 124.6]]))*43758.5453; D.append(np.linalg.norm(c+.5+.7*(r-np.floor(r)-.5)-q, axis=1))
+        return np.sort(np.stack(D), 0)[:2]
+    ria = lambda p, k, r: np.clip((lambda d: d[1]-d[0])(o(p, k)), 0, r)/r
+    if kieu == 'vay': return lambda p: .0075*ria(p*(1, 1, .8), 19, .45)
+    if kieu == 'da_tang': return lambda p: .011*ria(p, 8.5, .22)+.003*nhieu(p, 30, 2)
+    if kieu == 'nhan': return lambda p: -.006*np.abs(np.sin(p[:, 2]*50+4*nhieu(p, 9, 4)))**.5+.002*nhieu(p, 40, 7)
+    if kieu == 'tay_nan': return lambda p: .0065*nhieu(p, 15, 6)+.0026*nhieu(p, 34, 8)
+    return None
+
 def lam(B, ct, g):
     n = bang_(ct.get('nan')); xg = bang_(n.get('xuong')); N = M_.Nan(); c1, c2, c3 = (M_.mau(g[k]) for k in ('mau_da', 'mau_bung', 'mau_van'))
     hong, co = so(xg.get('hong'), .32, .08, .8), so(xg.get('co'), .62, .2, .93); hong = min(hong, co-.10); dau = max(so(xg.get('dau'), co+.04, .2, .95), co+.015); vx, vz = day(xg.get('vai'), (.17, co-.06), .03, .95); vz = min(vz, 1.); hx = so(xg.get('hang'), .09, .02, .4); L = so(xg.get('tay'), .34, .06, 1.2); h = so(xg.get('ban_tay'), .12, .03, .35); f = so(xg.get('ban_chan'), .17, .05, .45)
@@ -58,22 +72,31 @@ def lam(B, ct, g):
     if g['co_tay']: B.nan_tay(N, rt, mt, _m(y.get('mau_ban')) or mt, k=so(y.get('hoa'), .05, .005, .15))
     y2 = bang_(n.get('chan')); rc = np.clip(day(y2.get('r'), (.08, .06, .05)), .015, .3); mc = _m(y2.get('mau')) or hv
     if g['co_chan']: B.nan_chan(N, rc, mc, _m(y2.get('mau_ban')) or mc, f, 'giay' if y2.get('kieu') == 'giay' else 'tran', so(y2.get('hoa'), .05, .005, .15))
-    goc_f = N.f
-    if da_so: N.f = lambda p, chi=None: goc_f(p, chi)+da_so*(nhieu(p*(1, 1, 1), 22, 3)+.5*nhieu(p, 47, 9))*buoc(.0, .05, p[:, 2])
+    goc_f = N.f; van = _van(g['be_mat']); phang = g['khoi_phang']; nhan_ = [None]
+    if (da_so or van) and not phang:
+        def f_van(p, chi=None):
+            d = goc_f(p, chi); i = np.abs(d) < .05; q = p[i]      # chỉ tính vân ở sát bề mặt cho nhanh
+            if not len(q): return d
+            x = da_so*(nhieu(q, 22, 3)+.5*nhieu(q, 47, 9)) if da_so else np.zeros(len(q))
+            if van: x = x+van(doi(q))
+            d = d.copy(); d[i] -= x*buoc(0, .05, q[:, 2])*nhan_[0](q); return d
+        N.f = f_van
     # khối đúc: đo hộp bao của thân rồi thêm chỗ cho tay chân
     G = np.stack(np.meshgrid(np.linspace(0, .9, 31), np.linspace(-.9, .9, 61), np.linspace(-.02, 1.5, 52), indexing='ij'), -1).reshape(-1, 3); t = G[F0.f(G) < .02]
     if len(t) < 4: raise ValueError('khối thân quá nhỏ hoặc nằm ngoài khung 0..1')
     W = B.tay['co_tay']; x1 = max(t[:, 0].max()+.05, W[0]+1.8*h if g['co_tay'] else 0, hx+.3*f+.05); y0, y1, z1 = min(t[:, 1].min()-.06, -.85*f-.03), max(t[:, 1].max()+.06, ymax+.03, .3*f), t[:, 2].max()+.06; e = .085*h; ho = .0165
-    if g['cao'] >= 2.5: ho = .0145
+    ho = {'vua': .0165, 'cao': .0125, 'rat_cao': .0110}[g['chi_tiet']]
+    if phang: ho, e = .047, .034
     tx = ((W[0]-.3*h, W[0]+1.8*h, e),) if g['co_tay'] else (); ty = ((-.95*h, .55*h, e),) if g['co_tay'] else (); tz = ((W[2]-.45*h, W[2]+.45*h, e),) if g['co_tay'] else ()
     ch = tuple((-b, -a, c) for a, b, c in tx); cat = M_.hoa_van_cat(dict(g, bung=False), bung); dai = {'khong': 0., 'ngan': .018, 'vua': .040, 'xu': .075}[g['kieu_long']]
     ms = bang_(n.get('mat')); z, R = so(ms.get('z'), (dau+1)/2, .1, 1.2), so(ms.get('co'), .07, .015, .2); sep = so(ms.get('cach'), R*1.25, R*.5, .4); zm = so(ms.get('mieng_z'), z-R*1.8, .05, 1.1)
+    nhan_[0] = lambda q: np.where(q[:, 1] < 0, buoc(0., .05, smin(.03, ell(doi(q), (sep, -.3, z), (R*1.5, .6, R*1.4)), ell(doi(q), (0, -.3, zm), (R*1.6*g['mieng_to'], .6, R*.9)))), 1.) if g['co_mat'] else np.ones(len(q))      # quanh mắt, miệng để nhẵn cho mặt diễn được
     def long(v, N_):
         if not dai: return None
         w = N_.trong_so(v); q = doi(v); d = np.full(len(v), dai)*buoc(.0, .10, v[:, 2]); d *= 1-buoc(0, .7, sum((x for j, x in w.items() if j.startswith(('ban_tay', 'ngon', 'co_tay'))), np.zeros(len(v))))
         if g['co_mat']: m = smin(.05, ell(q, (sep, -.3, z), (R*1.7, .6, R*1.5)), ell(q, (0, -.3, zm), (R*1.5*g['mieng_to'], .6, R*.9))); d = np.where(v[:, 1] < 0, d*buoc(0., .09, m), d)
         return np.maximum(d, 0)
-    B.duc_nan(N, ((-x1, y0, -.012), (x1, y1, z1)), ho, M_.vl_dinh(.80 if dai else float(g['nham']), float(g['bong'])*.5), (tx+ch, ty, tz+((0, .3*f, .012),)), long, cat=cat)
+    B.duc_nan(N, ((-x1, y0, -.012), (x1, y1, z1)), ho, M_.vat_lieu(f"MMNan_{g['nham']:.2f}_{g['bong']:.2f}_{g['kim']:.2f}_{int(bool(dai))}", nham=.80 if dai else float(g['nham']), kim_loai=float(g['kim']), thuoc_tinh='Mau', phu_bong=0. if dai else float(g['bong'])*.5), (tx+ch, ty, tz+((0, .3*f, .012),)), long, cat=() if phang else cat); B.mem[-1]['phang'] = phang
     B.than.append(M_.duc(F0.f, [M_.truc_luoi(-x_, x_, .022) for x_ in (t[:, 0].max()+.06,)]+[M_.truc_luoi(t[:, 1].min()-.06, t[:, 1].max()+.06, .022), M_.truc_luoi(max(t[:, 2].min()-.06, -.05), z1, .022)], 1)); B.k = g['cao']
     if not g['co_mat']: return M_.Mat(B, None, None)
     s = max(.16, sep+R*2.2); be = M_.BeMat(B.bvh(), 0, (z+zm)/2, min(s, .34), -1, 80); return M_.bo_mat(B, be, dict(g, trang=None), z, R, c1 if not _m(ms.get('mau_mi')) else _m(ms['mau_mi']), sep=sep, zm=zm, mat_day=.62)

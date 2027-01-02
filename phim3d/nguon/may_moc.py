@@ -368,7 +368,7 @@ class Ban:
                 if d['m'] not in M: M.append(d['m'])
                 for j, w in d['w'].items(): W.setdefault(j, np.zeros(tong))[n:n+len(d['v'])] = w
                 v.append(d['v']); f += [[i+n for i in q] for q in d['f']]; mi += [M.index(d['m'])]*len(d['f']); n += len(d['v'])
-            v = np.concatenate(v)*k; me = mesh(T(ten), v, f, M, mi, ds[0]['mau'] if len(ds) == 1 and len(ds[0]['mau'] if ds[0]['mau'] is not None else ()) == len(v) else None); mau_vao(me, ds[0]['mau'] if len(ds) == 1 else None); goc_nhon(me); o = vat_the(T(ten), me, c, goc)
+            v = np.concatenate(v)*k; me = mesh(T(ten), v, f, M, mi, ds[0]['mau'] if len(ds) == 1 and len(ds[0]['mau'] if ds[0]['mau'] is not None else ()) == len(v) else None); mau_vao(me, ds[0]['mau'] if len(ds) == 1 else None); goc_nhon(me, 1. if ds[0].get('phang') else 42.); o = vat_the(T(ten), me, c, goc)
             if ds[0].get('long') is not None and ds[0]['long'].max() > 0: T_.ghi_long(me, v, A(f), ds[0]['long']*k); _chai_tay(me, v, sum((q for j, q in W.items() if j.startswith(('vai', 'khuyu', 'co_tay', 'phu_'))), np.zeros(len(v))))
             ra['da'].append((o, bon(W)))
         if nhom_: ghi('than', nhom_['x'])
@@ -392,8 +392,8 @@ def rieng(o):
     if not o.data.shape_keys: o.shape_key_add(name='Goc')
     return o
 
-def goc_nhon(me):
-    me.edges.foreach_set('use_edge_sharp', np.zeros(len(me.edges), bool)); me.set_sharp_from_angle(angle=rad(42))
+def goc_nhon(me, do=42.):
+    me.edges.foreach_set('use_edge_sharp', np.zeros(len(me.edges), bool)); me.set_sharp_from_angle(angle=rad(do))
 
 def bon(W):
     """Giữ 4 khớp nặng nhất mỗi đỉnh, tổng 1."""

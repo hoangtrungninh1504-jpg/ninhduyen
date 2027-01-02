@@ -81,7 +81,8 @@ Toạ độ tính theo chiều cao nhân vật: bàn chân ở z = 0, đỉnh đ
 "gia_tri":
 ${truong.map((t) => `- ${t.ma}: ${t.ten}, ${cachDien(t)}${t.ta ? `. ${t.ta}` : ''}`).join('\n')}
 "cao" là mét: con nhỏ 0.6 đến 1.2; quái vật thường 2.5 đến 5 trừ khi người dùng muốn nhỏ.
-"nham", "bong", "san" quyết định chất da: đất nặn nham 0.9, bong 0; nhựa nham 0.3, bong 0.8; kẹo nham 0.1, bong 1; da quái vật nham 0.5, san 0.6.`;
+"nham", "bong", "san" quyết định chất da: đất nặn nham 0.9, bong 0; nhựa nham 0.3, bong 0.8; kẹo nham 0.1, bong 1; da quái vật nham 0.5, san 0.6.
+Gợi ý theo phong cách: low poly thì khoi_phang true, bong 0, khối "hop" và ít màu phẳng; đất nặn thì be_mat "tay_nan"; đá, golem thì be_mat "da_tang"; rồng, bò sát tả thực thì be_mat "vay" hoặc "nhan", bong 0.2; robot, tượng kim loại thì kim 0.8 đến 1, nham 0.25; vinyl, figure sưu tầm thì bong 0.9, nham 0.25, khối trơn, chi tiết to.`;
 }
 
 /** anh: tên các tệp ảnh mẫu trong anh/. cu: { ct, anh } khi đang sửa bản trước. */
@@ -90,6 +91,8 @@ export function nhacNanMau({ truong, anh, ta = '', phongCach, cu }) {
 ${KHUON}
 
 PHONG CÁCH: ${phongCach ? `người dùng chọn thư mục “${phongCach.ten}”, nhân vật phải cùng phong cách với thư mục đó: ${phongCach.ta || phongCach.ten}${anh.length ? ' Ảnh mẫu chỉ để lấy loài, dáng, chi tiết và màu.' : ''}` : `người dùng không chọn thư mục nào, nên không theo phong cách quen thuộc nào của app. Chỉ theo ${anh.length ? 'ảnh mẫu (tỉ lệ, kiểu khối, kiểu mắt, chất da, cách phối màu, chi tiết) và ' : ''}lời người dùng; hai thứ khác nhau thì theo lời.`}
+- Lời người dùng nêu phong cách 3D nào (low poly, đất nặn, nhựa vinyl, hoạt hình rạp, tả thực, kim loại...) thì mọi thứ phải phục vụ phong cách đó, nhìn là nhận ra ngay: kiểu khối, tỉ lệ, chất da, vân bề mặt, màu. Không tự pha thêm kiểu khác, không kéo về kiểu hoạt hình chung chung.
+- Người dùng nêu chất lượng (chi tiết cao, sắc nét, như phim rạp) thì dùng chi_tiet "rat_cao", 25 đến 60 khối mềm có bắp thịt, gò má, nếp, và nhiều khối cứng nhỏ thật sự hợp; nêu đơn giản thì ít khối, mảng lớn, sạch.
 - Chỉ làm con vật, quái vật hoặc sinh vật đứng hai chân. Ảnh là con bốn chân thì nặn nó đứng bằng hai chân sau.
 - Trước khi viết số, ${anh.length ? 'ước lượng trên ảnh' : 'hình dung rõ'}: đầu chiếm mấy phần chiều cao, vai rộng mấy phần, mắt to mấy phần đầu, có mấy màu chính và nằm ở đâu.
 - Ảnh là nhân vật có chủ (phim, game, đồ chơi) thì không chép: giữ phong cách, đổi dáng, màu, chi tiết nhận dạng và tên, nói rõ trong loi_nhan.
