@@ -238,7 +238,7 @@ function capGoi() {
 
 /* Lời kể nhắc tới thứ có trong kho (hổ, gấu, xe buýt, rừng) thì mời thêm đúng món đó. So chữ có dấu, trọn tiếng, để "họ" không thành "hổ". */
 const TU_NV = 'hổ,gấu trúc,gấu,thỏ,mèo,cún,chó,heo,lợn,bò sữa,trâu,ngựa vằn,ngựa,dê,cừu,voi,sư tử,cáo,khỉ,sói,tê giác,hươu cao cổ,hươu,lạc đà,sóc,chuột,nhím,hà mã,cá sấu,khủng long,rồng,kỳ lân,ếch,cóc,rùa,rắn,vịt,gà trống,gà mái,gà con,ngỗng,chim cánh cụt,vẹt,cú,đại bàng,cá heo,cá mập,cá voi,bạch tuộc,tôm,cua,sứa,ong,bướm,kiến,nhện,ốc sên,chuồn chuồn,buýt,cứu hỏa,cứu thương,xe ben,xe đua,xe máy,xe đạp,máy xúc,tàu hỏa,máy bay,thuyền,cảnh sát,bác sĩ,cô giáo,đầu bếp,ca sĩ,công nhân,nông dân,bộ đội,siêu nhân,công chúa,ông nội,bà ngoại,cô dâu,chú rể,robot,quái vật'.split(','), TU_BC = 'rừng,phố,biển,tuyết,tết,núi,làng,sa mạc,chợ,trường,nông trại,đảo,kẹo,thành phố'.split(',');
-const DONG_NGHIA = { 'cứu hỏa': ['cuu_hoa'], 'cá sấu': ['sau'], 'tê giác': ['te'], 'xe ben': ['ben_ut'], 'máy xúc': ['may_xuc'], 'tàu hỏa': ['tau_hoa'], 'máy bay': ['may_bay'], 'cứu thương': ['cuu_thuong'], 'thành phố': ['pho'] };
+const DONG_NGHIA = { 'cứu hỏa': ['cuu_hoa'], 'cá sấu': ['sau'], 'tê giác': ['te'], 'xe ben': ['ben_ut'], 'máy xúc': ['may_xuc'], 'tàu hỏa': ['tau_hoa'], 'xe quái thú': ['quai_thu'], 'xe quái vật': ['quai_thu'], 'máy bay': ['may_bay'], 'cứu thương': ['cuu_thuong'], 'thành phố': ['pho'] };
 let goiDang = [], hGoi;
 const coTu = (cau, tu) => new RegExp(`(?<![\\p{L}\\p{N}])${tu}(?![\\p{L}\\p{N}])`, 'u').test(cau);
 export function timGoi(ke) {

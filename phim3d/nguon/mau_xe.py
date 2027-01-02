@@ -48,7 +48,10 @@ def xe_noi(goc, h, cu=None):
     """Xe biết nói, có sẵn hay tự tạo. cu: màu thân lúc chưa đổi. Trả về màu đó để tô tiếp phần vỏ thay sau (len_xe.mo_khoang)."""
     moi, ds = doc(h), _luoi(goc)
     if cu is None:      # hốc miệng luôn sơn đúng màu thân
-        cu = next(np.array(m.node_tree.nodes['Principled BSDF'].inputs['Base Color'].default_value[:3]) for o in ds for m in o.data.materials if m and _ten(m).endswith('_hoc'))
+        cu = next(np.array(m.node_tree.nodes['Principled BSDF'].inputs['Base Color'].default_value[:3]) for duoi in ('_hoc', '_SON') for o in ds for m in o.data.materials if m and _ten(m).endswith(duoi))      # xe quái thú không có hốc: lấy thẳng màu sơn
+    for o in ds:      # xe quái thú: màu thân nằm ở đỉnh lưới, hình lửa giữ nguyên
+        if 'Mau' in o.data.color_attributes and any(m and _ten(m).endswith('_q_Son') for m in o.data.materials):
+            o.data = o.data.copy(); a = o.data.color_attributes['Mau'].data; c = np.empty(len(a)*4, 'f4'); a.foreach_get('color', c); c = c.reshape(-1, 4); w = np.clip(1-np.linalg.norm(c[:, :3]-cu, axis=1)/.22, 0, 1)[:, None]; c[:, :3] = c[:, :3]*(1-w)+np.asarray(moi)*w; a.foreach_set('color', c.ravel())
     sat = max(.35, float(cu.max()))
     def cach(ten, c):
         t = ten.rsplit('_', 1)[-1]

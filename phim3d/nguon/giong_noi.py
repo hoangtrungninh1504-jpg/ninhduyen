@@ -47,6 +47,7 @@ GIONG = {k: {**GOC, **v} for k, v in {
     'canh_sat': dict(ten='Chú Tuần Tra', f0=150, co=.92, len=1.0, toc=1.04, tram=1, sang=3, nghi=.2),
     'cuu_thuong': dict(ten='Cô Cứu Thương', f0=242, co=1.0, len=1.1, toc=1.12, sang=2, nghi=.15),
     'may_xuc': dict(ten='Bác Máy Xúc', f0=112, co=.82, len=.9, toc=.9, gam=.09, tram=3, sang=2, nghi=.3),
+    'quai_thu': dict(ten='Quái Lửa', f0=98, co=.78, len=1.0, toc=.96, gam=.12, tram=4, sang=3, nghi=.26),
     'tau_hoa': dict(ten='Xình Xịch', f0=124, co=.86, len=1.05, toc=.94, tram=3, sang=2, nghi=.28),
     'may_bay': dict(ten='Bồng Bềnh', f0=276, co=1.07, len=1.2, toc=1.1, sang=2, nghi=.17),
     'thuyen': dict(ten='Lướt Sóng', f0=186, co=.95, len=1.0, toc=.88, hoi=.14, tram=1, nghi=.3),

@@ -9,7 +9,7 @@ import { APP, pythonMoiTruong } from '../moi_truong.mjs';
 const py = process.env.NTV_PYTHON || process.env.NTV_PYTHON_BPY || pythonMoiTruong(), co = spawnSync(py, ['-c', 'import bpy, skimage']).status === 0, bo = { skip: !co && 'máy này chưa có bpy (đặt NTV_PYTHON)', timeout: 600e3 };
 const chay = (...xe) => new Promise((xong) => { let ra = ''; const p = spawn(py, [path.join(APP, 'test', 'kiem_mau_xe.py'), ...xe], { env: { ...process.env, PYTHONUTF8: '1' } }); for (const s of [p.stdout, p.stderr]) s.on('data', (d) => { ra += d; }); p.on('close', (ma) => xong({ ma, ra })); });
 
-for (const nhom of [['bac_buyt', 'dom_dom', 'lam_lam', 'cuu_hoa', 'ben_ut', 'gio'], ['xe_may', 'xe_dap', 'canh_sat', 'cuu_thuong', 'may_xuc', 'tau_hoa', 'may_bay', 'thuyen'], ['ho', 'soi', 'te', 'sau']])
+for (const nhom of [['bac_buyt', 'dom_dom', 'lam_lam', 'cuu_hoa', 'ben_ut', 'gio'], ['xe_may', 'xe_dap', 'canh_sat', 'cuu_thuong', 'may_xuc', 'tau_hoa', 'may_bay', 'thuyen', 'quai_thu'], ['ho', 'soi', 'te', 'sau']])
   test(`đổi màu ${nhom.join(', ')}`, bo, async () => { const { ma, ra } = await chay(...nhom); assert.equal(ma, 0, ra.slice(-2000)); assert.deepEqual(JSON.parse(ra.trim().split('\n').findLast((d) => d.startsWith('{'))).loi, []); });
 
 test('hướng dẫn chỉ Claude sơn xe đúng màu, phim dài giữ một màu qua các chương', () => {

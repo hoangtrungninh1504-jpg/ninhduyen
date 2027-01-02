@@ -134,7 +134,7 @@ def _vl(s, ten, mau):
     if ten == 'Den_hau': return s.M('den_hau', (1, .03, .02), 2.2)
     b = dict(mau=SON_DO, nham=.28, phu_bong=1.) if ten == 'Son_tron' else dict(VL_QUAI[ten])
     if k in mau: b['mau'] = tuple(mau[k])
-    return s.M('q_'+ten, **b)
+    return s.M('SON' if ten == 'Son_tron' else 'q_'+ten, **b)
 
 
 def _manh(s, bo, cha, goc, mau, ten=None, chinh=None):
@@ -147,20 +147,22 @@ def _manh(s, bo, cha, goc, mau, ten=None, chinh=None):
         if k[:-1]+'c' in B:
             c = (B[k[:-1]+'c']/255.)**2; w = np.clip(1-np.linalg.norm(c-SON_GOC, axis=1)/.22, 0, 1)[:, None]
             c = c*(1-w)+A(*mau.get('son', SON_DO))*w
+            if s.hinh == 'tron': c = np.tile(A(*mau.get('son', SON_DO)), (len(c), 1)); w = np.ones((len(c), 1))
             if 'lua' in mau: n = np.clip((c[:, 0]-.5)/.3, 0, 1)[:, None]*(1-w); c = c*(1-n)+A(*mau['lua'])*n*(.55+.45*c[:, 1:2]/max(1e-6, c[:, 1].max()))
             c = np.c_[c, np.ones(len(c))]
-        me = mesh(f'{s.ten}_{ten or bo.upper()}_{vl}', v-A(*goc), f, [_vl(s, vl, mau)], **({'mau': c} if c is not None else {})); me.set_sharp_from_angle(angle=math.radians(38)); ra.append(vat_the(me.name, me, s.col, cha))
+        me = mesh(f"{s.ten}_{'MIENG' if bo == 'than' and vl == 'Hong' else ten or {'than': 'VO'}.get(bo, bo.upper())}_{vl}", v-A(*goc), f, [_vl(s, vl, mau)], **({'mau': c} if c is not None else {})); me.set_sharp_from_angle(angle=math.radians(38)); ra.append(vat_the(me.name, me, s.col, cha))
     return ra
 
 
 def quai_lua(col):
     """Xe quái thú từ bộ phận mẫu. s.tuy['quai'] chọn có hay không: sung, vay, dong_co, den, gai, lua."""
-    s = Xe('quai_thu', col, nh=.8, chui_=.6, ngh=.6, lai=.8); b = {**dict(sung=True, vay=True, dong_co=True, den=True, gai=True), **(s.tuy.get('quai') or {})}; mau = b.get('mau') or {}; B = bo_mau(); s.tam = .9; s.than.location.z = .9; T0 = A(0, 0, s.tam)
+    s = Xe('quai_thu', col, nh=.8, chui_=.6, ngh=.6, lai=.8); b = {**dict(sung=True, vay=True, dong_co=True, den=True, gai=True), **(s.tuy.get('quai') or {})}; mau = b.get('mau') or {}; s.hinh = b.get('hinh', 'lua'); B = bo_mau(); s.tam = .9; s.than.location.z = .9; T0 = A(0, 0, s.tam)
     goc = lambda k: B['goc|'+k].astype(float); bt = goc('Banh_truoc_P'); r = float(bt[2])
     s.lo, s.hi = (-1.45, -2.07, .95), (1.45, 2.10, 2.75)
     for o in _manh(s, 'than', s.than, T0, mau): pass
-    for k in ('sung', 'vay', 'dong_co', 'den', 'gai'):
+    for k in ('vay', 'dong_co', 'den', 'gai'):
         if b[k]: _manh(s, k, s.than, T0, mau)
+    _sung(s, {True: 'mau', False: 'khong'}.get(b['sung'], b['sung']), T0, mau)
     _manh(s, 'truc', s.goc, (0, 0, 0), mau)
     for t, y in (('T', -1), ('S', 1)):
         for c, x in (('T', 1), ('P', -1)):
@@ -172,18 +174,29 @@ def quai_lua(col):
     # hàm dưới há quanh bản lề sau
     s.ham_g = goc('Ham_duoi'); s.ha = .20; s.ham_e = s.rong('HAM', s.than, s.ham_g-T0); s.dk(s.ham_e, 'rotation_euler', '.44*a+.05*max(b,0)', 0, a='ham', b='cuoi'); _manh(s, 'ham', s.ham_e, s.ham_g, mau)
     for t, sg in (('T', 1), ('P', -1)):
-        V = B[f'mat_{t}|Mat|v'].astype(float); tm = (V.min(0)+V.max(0))/2; _manh(s, 'mat_'+t, s.than, T0, mau)
+        V = B[f'mat_{t}|Mat|v'].astype(float); tm = (V.min(0)+V.max(0))/2; _manh(s, 'mat_'+t, s.than, T0, mau, 'NHANCAU_'+t)
         n = B[f'nguoi_{t}|Dong_tu|v'].astype(float); cn = n.mean(0); e = s.rong('NGUOI_'+t, s.than, cn-T0); _manh(s, 'nguoi_'+t, e, cn, mau)
         x0, y0, z0 = cn-T0; s.dk(e, 'location', f'{x0:.4f}+.11*a', 0, a='nhin_x'); s.dk(e, 'location', f'{z0:.4f}+.045*a', 2, a='nhin_z'); s.dk(e, 'location', f'{y0:.4f}+{.035*sg:.4f}*a', 1, a='nhin_x')
         # mày: nhướng, chau; mí: tấm vỏ cùng màu thân kéo xuống theo hướng mày
         m = np.vstack([B[k] for k in B if k.startswith(f'may_{t}|') and k.endswith('|v')]).astype(float); cm = m.mean(0); y = s.rong('MAY_'+t, s.than, cm-T0); _manh(s, 'may_'+t, y, cm, mau)
         s.dk(y, 'location', f'{(cm-T0)[2]:.4f}+.085*max(a,0)-.015*b', 2, a='may', b='nham_mat'); s.dk(y, 'rotation_euler', f'{sg}*(.34*max(a,0)+.06*min(a,0))', 1, a='may')
-        d = m-cm; g = math.atan2(*np.linalg.svd(d[:, [0, 2]], full_matrices=False)[2][0][::-1]); g = (g+pi/2) % pi-pi/2; u = A(-math.sin(g), 0, math.cos(g)); dinh = tm+u*((V-tm)@u).max()*1.04
-        li = s.rong('MI_'+t, s.than, dinh-T0); li.rotation_euler = (0, -g, 0); R = A([math.cos(g), 0, math.sin(g)], [0, 1, 0], u); P = (tm+(V-tm)*(1.07, 1.16, 1.07)-dinh)@R.T; me = mesh(f'{s.ten}_MI_{t}', P, B[f'mat_{t}|Mat|f'], [s.M('mi', mau=tuple(.72*q for q in mau.get('son', SON_DO)), nham=.3, phu_bong=.8)]); vat_the(me.name, me, s.col, li)
+        d = m-cm; g = math.atan2(*np.linalg.svd(d[:, [0, 2]], full_matrices=False)[2][0][::-1]); g = (g+pi/2) % pi-pi/2; u = A(-math.sin(g), 0, math.cos(g)); dinh = tm+u*((V-tm)@u).max()*1.15
+        li = s.rong('MI_'+t, s.than, dinh-T0); li.rotation_euler = (0, -g, 0); R = A([math.cos(g), 0, math.sin(g)], [0, 1, 0], u); P = (tm+(V-tm)*(1.15, 1.32, 1.17)-dinh)@R.T; me = mesh(f'{s.ten}_MI_{t}', P, B[f'mat_{t}|Mat|f'], [s.M('mi', mau=tuple(.72*q for q in mau.get('son', SON_DO)), nham=.3, phu_bong=.8)]); vat_the(me.name, me, s.col, li)
         s.dk(li, 'scale', 'min(1,max(.02,a+.22*max(0,-b)*0))', 2, a='nham_mat', b='may')
     if b.get('lua', True):      # gầm há miệng thì ống xả phụt lửa
         c = A(0, -.60, 2.50); e = s.rong('LUA', s.than, c-T0); _manh(s, 'lua', e, c, mau); [s.dk(e, 'scale', 'max(.001,min(1,(a-.45)*3))', i, a='ham') for i in range(3)]
-    _tia_luoi(s); s.ghe((0, .30, 2.62), .50); s.xong(); s.goc['may'], s.goc['cuoi'] = 0., 0.; return s
+    _tia_luoi(s); s.mz, s.mW, s.mH, s.can_P = 1.40, .66, .20, np.array([(x, -2.02, 1.02) for x in np.linspace(-.6, .6, 41)])
+    s.cho_ngoi('lai', (0, 1.12, 2.42), 2.0, (1.95, 1.10), (1.0, 1.1, 3.0), ('can', .26, .66, 2.66, (0, .66, 2.62), 90, 0.), tran=None, mat=3.15, truoc=.60)      # cưỡi trên lốp dự phòng sau cabin, tay vịn khung chống lật
+    s.ghe((0, .30, 2.62), .50); s.xong(); s.goc['may'], s.goc['cuoi'] = 0., 0.; return s
+
+
+SUNG = {'bo': ([(0, 0, -.05), (.20, -.02, .04), (.36, -.08, .24), (.34, -.16, .54)], .095), 'de': ([(0, 0, -.05), (.07, .08, .26), (.16, .34, .46), (.24, .66, .40)], .090), 'quy': ([(0, 0, -.05), (.09, -.04, .20), (.08, -.20, .40), (.18, -.34, .58)], .085), 'mot': ([(0, .04, -.05), (0, -.04, .22), (0, -.16, .48), (0, -.34, .74)], .105)}
+def _sung(s, k, T0, mau):
+    """Sừng: của mẫu, hoặc cong theo đường khác, thân có khía vòng."""
+    if k == 'khong': return
+    if k == 'mau': _manh(s, 'sung', s.than, T0, mau); return
+    P, r = SUNG[k]; goc_ = A(0, -.30, 2.52) if k == 'mot' else A(.50, .02, 2.58); Q = cong([goc_+A(*p) for p in P], 26); t = np.linspace(0, 1, len(Q)); G = Gom()
+    R = r*(1-t)**.72*(1+.055*np.sin(t*62)*(t < .72))+.004; G.them(_thon(Q, R, 20), _vl(s, 'Sung', mau), k != 'mot'); G.xong(f'{s.ten}_SUNG', s.col, s.than, tuple(T0))
 
 
 def _tia_luoi(s):

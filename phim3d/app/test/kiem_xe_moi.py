@@ -16,7 +16,7 @@ for k in sys.argv[1:]:
     chung.canh_moi(); cot = chung.bo_suu_tap('T'); g = dung(k); V = hop(g); d, r, c = np.ptp(V[:, 1]), np.ptp(V[:, 0]), V[:, 2].max(); ten = [o.name for o in g.children_recursive]
     def xet(co, chu):
         if not co: loi.append(f'{k}: {chu}')
-    xet(d <= 7.5 and r <= (4.4 if k == 'may_bay' else 2.9) and c <= 3.5, f'cỡ {d:.2f} x {r:.2f} x {c:.2f}'); xet(abs(V[:, 2].min()) < .03, f'đáy ở {V[:, 2].min():.3f}, không chạm đất')
+    xet(d <= 7.5 and r <= (4.4 if k == 'may_bay' else 3.6 if k == 'quai_thu' else 2.9) and c <= 3.5, f'cỡ {d:.2f} x {r:.2f} x {c:.2f}'); xet(abs(V[:, 2].min()) < .03, f'đáy ở {V[:, 2].min():.3f}, không chạm đất')
     for q in ('_MIENG', '_NHANCAU_T', '_NHANCAU_P', '_HAM', '_VO', '_BANH_', '_GHE'): xet(any(q in t for t in ten), f'thiếu {q}')
     cho = json.loads(g.get('cho_ngoi', '{}')); xet('lai' in cho and cho['lai'].get('tay'), 'thiếu ghế lái hoặc chỗ nắm tay'); xet(all(len(x['ngoi']) == 3 and len(x['cua']) == 2 for x in cho.values()), 'số đo ghế sai')
     if k == 'may_bay': nut(g, bay=1); xet(abs(hop(g)[:, 2].min()-6) < .9, 'nút bay không nâng máy bay'); banh = hop(g, lambda o: 'BANH' in o.name); xet(banh[:, 2].min() > 5, 'bánh máy bay bị bỏ lại dưới đất')

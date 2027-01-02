@@ -211,6 +211,7 @@ vec4 chieu(Vl m, vec3 N, vec3 V){
     tt+=kt*uDen[i*3+2].rgb*smoothstep(p.w,h.w,dot(-l,h.xyz))*max(dot(N,l),0.)/(d2*PI);
     if(!nv_&&uTT.x>0.&&m.phu>.1){ vec3 g=normalize(l+V); float c=max(dot(N,g),0.); tt+=uDen[i*3+2].rgb*m.phu*.05*min(ggx(c,max(dot(N,l),0.),nv,.10),6.)*max(dot(N,l),0.)/max(d2*.12,1.); } }     // đèn loang trên đường ướt
   if(m.phu>0.){ float f=min((.04+.96*pow(1.-nv,5.))*m.phu,.85); nen=nen*(1.-f)+f*mix(uDoi,(nv_?mix(moiTruong(R,.06),vec3(dot(moiTruong(R,.06),vec3(.35,.5,.15))),.6):moiTruong(R,.06))+(nv_?1.5*phongChup(R,.06)*smoothstep(.15,.75,che)*dot(uTroiE,vec3(.1)):vec3(0.)),che_)*duoi; tt=tt*(1.-f)+(.04+.96*pow(1.-vh,5.))*m.phu*ggx(nh,nl,nv,.022)*uNangMau*s; }
+  if(nv_){ vec3 sl=normalize(vec3(-V.xy,.55*length(V.xy)+.2)); tt+=(kt*.55+(F0+.04*m.phu)*2.2)*pow(1.-nv,2.5)*max(dot(N,sl),0.)*smoothstep(.2,.8,che)*vec3(1.,.93,.80)*dot(uNangMau+uTroiE,vec3(.16)); }     // đèn viền phía sau: tách nhân vật khỏi nền
   if(!nv_) nen*=gamXe(vW,N);
   nen+=bu(m,N,V,nen+tt);
   return raMau(nen+tt+m.sang,nen); }

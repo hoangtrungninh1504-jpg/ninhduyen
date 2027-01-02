@@ -22,6 +22,7 @@ export const XE = {
   canh_sat: { ten: 'Chú Tuần Tra', tinh: 'Xe cảnh sát nghiêm mà tốt bụng' },
   cuu_thuong: { ten: 'Cô Cứu Thương', tinh: 'Xe cứu thương ân cần, luôn vội' },
   may_xuc: { ten: 'Bác Máy Xúc', tinh: 'Máy xúc khỏe, thật thà' },
+  quai_thu: { ten: 'Quái Lửa', tinh: 'Xe quái thú bánh lớn, mặt dữ, thích đua và gầm' },
   tau_hoa: { ten: 'Xình Xịch', tinh: 'Tàu hỏa vui tính, đúng giờ' },
   may_bay: { ten: 'Bồng Bềnh', tinh: 'Máy bay cánh quạt mơ mộng' },
   thuyen: { ten: 'Lướt Sóng', tinh: 'Thuyền gỗ cưỡi con sóng riêng' },
