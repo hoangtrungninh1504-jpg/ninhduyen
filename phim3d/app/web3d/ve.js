@@ -198,7 +198,9 @@ vec4 chieu(Vl m, vec3 N, vec3 V){
   float mo=(1.+N.z)*.5,thay=min(mo,max(tv.x*.25+dot(tv.yzw,N)*.5,0.)/PI),tren=(tv.x*.25+tv.w*.5)/PI;
   vec3 am=max(am0-(uTroiE-uDoi)*(mo-thay)-max(am0-uTroiE*mo,0.)*(1.-tren)*.55,am0*.12);
   vec3 kt=m.mau*(1.-m.kim),nen=kt*am,tt=kt*uNangMau/PI*s;
-  vec3 F0=mix(vec3(.08*m.px),m.mau,m.kim); float r=m.nham, a=max(r*r,.02);
+  vec3 F0=mix(vec3(.08*m.px),m.mau,m.kim); float r=m.nham;
+  // cạnh bo nhỏ, ống crôm mảnh: pháp tuyến đổi nhanh trong một điểm ảnh thì làm nhám thêm đúng bấy nhiêu, vệt sáng mịn chứ không lấm tấm, nhấp nháy
+  float gat=vTinh>.5?0.:min(.5*(dot(dFdx(N),dFdx(N))+dot(dFdy(N),dFdy(N))),.18),rp=sqrt(sqrt(1.3e-5+gat)),ap=sqrt(4.84e-4+gat); r=min(sqrt(sqrt(r*r*r*r+gat)),1.); float a=max(r*r,.02);
   vec3 R=reflect(-V,N);
   vec4 q=r*vec4(-1.,-.0275,-.572,.022)+vec4(1.,.0425,1.04,-.04); float a4=min(q.x*q.x,exp2(-9.28*nv))*q.x+q.y; vec2 ab=vec2(-1.04,1.04)*a4+q.zw;
   bool nv_=vTinh<.5; float che_=nv_?1.:(clamp((tv.x*.25+dot(tv.yzw,R)*.75)/(PI*(.5+.75*max(R.z,0.))),0.,1.)),che=nv_?m.che:1.,duoi=nv_&&uCoMT>.5?smoothstep(mix(.1,-.12,m.kim),mix(.7,.5,m.kim),che):m.kim>.5?1.:mix(.4,1.,b);
@@ -209,15 +211,15 @@ vec4 chieu(Vl m, vec3 N, vec3 V){
   // lòng chảo kim loại (mâm bánh) soi chính nó nên đậm màu thêm
   vec3 soi=mix(vec3(1.),m.mau/max(max(m.mau.r,max(m.mau.g,m.mau.b)),.01),m.kim*(1.-che));
   // phản chiếu trên vật sáng màu hay nhám chỉ giữ sáng tối, không mang màu nhà cửa; kính tối và kim loại còn thấy cảnh, chỉ bớt ám
-  float nhat=nv_?mix(.35+.55*max(smoothstep(.02,.35,dot(kt,SANG)),smoothstep(.1,.3,r)),.55,m.kim):0.,den=nv_?smoothstep(.15,.75,che)*dot(uTroiE,vec3(.1)):0.;
+  float nhat=nv_?mix(.35+.55*max(smoothstep(.02,.35,dot(kt,SANG)),smoothstep(.1,.3,r)),.86,m.kim):0.,den=nv_?smoothstep(.15,.75,che)*dot(uTroiE,vec3(.1)):0.;
   vec3 xam=mix(vec3(1.),uNangMau/max(dot(uNangMau,SANG),1e-3),.5*(1.-m.kim));     // xám theo nắng: hoàng hôn vẫn ấm, tóc nâu không bạc đi
-  vec3 mt=moiTruong(R,r); if(nv_) mt=mix(mt,dot(mt,SANG)*xam,nhat)+phongChup(R,r)*den;
+  vec3 mt=moiTruong(R,nv_?max(r,.26*m.kim):r); if(nv_) mt=mix(mt,dot(mt,SANG)*xam,nhat)+phongChup(R,r)*den;
   nen+=(F0*ab.x+ab.y*min(1.,m.px*4.))*mix(uDoi,mt,che_)*soi*duoi;
   tt+=(F0+(1.-F0)*pow(1.-vh,5.))*ggx(nh,nl,nv,a)*uNangMau*s;
   for(int i=0;i<uSoDen;i++){ vec4 p=uDen[i*3],h=uDen[i*3+1]; vec3 l=p.xyz-vW; float d2=max(dot(l,l),.04); l/=sqrt(d2);
     tt+=kt*uDen[i*3+2].rgb*smoothstep(p.w,h.w,dot(-l,h.xyz))*max(dot(N,l),0.)/(d2*PI);
     if(!nv_&&uTT.x>0.&&m.phu>.1){ vec3 g=normalize(l+V); float c=max(dot(N,g),0.); tt+=uDen[i*3+2].rgb*m.phu*.05*min(ggx(c,max(dot(N,l),0.),nv,.10),6.)*max(dot(N,l),0.)/max(d2*.12,1.); } }     // đèn loang trên đường ướt
-  if(m.phu>0.){ vec3 mp=moiTruong(R,.06); if(nv_) mp=mix(mp,dot(mp,SANG)*xam,max(nhat,.6))+1.5*phongChup(R,.06)*den; float f=min((.04+.96*pow(1.-nv,5.))*m.phu,.85); nen=nen*(1.-f)+f*mix(uDoi,mp,che_)*duoi; tt=tt*(1.-f)+(.04+.96*pow(1.-vh,5.))*m.phu*ggx(nh,nl,nv,.022)*uNangMau*s; }
+  if(m.phu>0.){ vec3 mp=moiTruong(R,rp); if(nv_) mp=mix(mp,dot(mp,SANG)*xam,max(nhat,.6))+1.5*phongChup(R,rp)*den; float f=min((.04+.96*pow(1.-nv,5.))*m.phu,.85); nen=nen*(1.-f)+f*mix(uDoi,mp,che_)*duoi; tt=tt*(1.-f)+(.04+.96*pow(1.-vh,5.))*m.phu*ggx(nh,nl,nv,ap)*uNangMau*s; }
   if(nv_){ vec3 sl=normalize(vec3(-V.xy,.55*length(V.xy)+.2)); tt+=(kt*.55+(F0+.04*m.phu)*2.2)*pow(1.-nv,2.5)*max(dot(N,sl),0.)*smoothstep(.45,.85,che)*smoothstep(-.12,.06,dot(N,V))*vec3(1.,.93,.80)*dot(uNangMau+uTroiE,vec3(.16)); }     // đèn viền phía sau: tách nhân vật khỏi nền; không lọt vào nếp gấp (nách, cổ áo), ở đó nó thành chấm trắng li ti
   if(!nv_) nen*=gamXe(vW,N);
   nen+=bu(m,N,V,nen+tt);

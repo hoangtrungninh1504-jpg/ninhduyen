@@ -303,7 +303,7 @@ def dua_vai(m, nen_ds, phia, xa):
     d.r[j] = r0; d.tinh(); _quay_khop(d, j, (0, 1., 0), ng*cu); d.goi = nen_ds[-1] if len(nen_ds) < 3 else nen_ds[-2]; return d
 
 
-PHONG = {'goi_dau': .05, 'gac_len': .05, 'dua_vai': .03}; THO = .012      # thở: bụng phồng thêm ít nhất bao nhiêu phần, và ít nhất bao nhiêu mét
+PHONG = {'goi_dau': .05, 'gac_len': .05, 'dua_vai': .03}; THO = .014      # thở: bụng phồng thêm ít nhất bao nhiêu phần, và ít nhất bao nhiêu mét
 
 
 class Cum:

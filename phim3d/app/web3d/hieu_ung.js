@@ -13,13 +13,13 @@ const SAU_Z = `uniform sampler2D uSau; uniform vec4 uCh; float zz(float d){ retu
 // ── lượt 1: nhòe chuyển động (máy, xe, bánh quay), nhòe tỏa khi bứt tốc, mờ hậu cảnh
 const FS_NHOE = (tap, xe) => DAU + SAU_Z + `in vec2 vU; out vec4 ra; uniform sampler2D uMau, uMo; uniform mat4 uCu; uniform vec3 uR, uT, uB; uniform vec4 uN;     // uN: độ nhòe, nhòe tỏa, lấy nét, mờ nền
 uniform int uSoXe; uniform mat4 uNguoc[${xe}], uTruoc[${xe}]; uniform vec3 uLo[${xe}], uHi[${xe}]; uniform vec4 uBanh[${xe * 4}]; uniform float uQuay[${xe}]; uniform vec3 uDich; uniform vec2 uCo;
-void main(){ ivec2 I=ivec2(gl_FragCoord.xy); vec3 g=texelFetch(uMau,I,0).rgb; float z=min(zz(texelFetch(uSau,I,0).r),6000.); vec2 v=vec2(0.); float ti=1.;
+void main(){ ivec2 I=ivec2(gl_FragCoord.xy); vec3 g=texelFetch(uMau,I,0).rgb; float z=min(zz(texelFetch(uSau,I,0).r),6000.); vec2 v=vec2(0.); float ti=1.,tran=.045;
   if(uN.x!=0.){ vec2 p=vU*2.-1.; vec3 X=(uR*p.x*uCh.x+uT*p.y*uCh.y-uB)*z,Y=X+uDich;     // X: tính từ máy khung này; Y: từ máy khung trước
-    if(z<70.) for(int k=0;k<uSoXe;k++){ vec3 q=(uNguoc[k]*vec4(X,1.)).xyz; if(any(lessThan(q,uLo[k]))||any(greaterThan(q,uHi[k]))) continue;
-      for(int j=0;j<4;j++){ vec4 b=uBanh[k*4+j]; vec2 d=vec2(q.y-b.y,q.z-b.z); if(abs(q.x-b.x)<b.w&&dot(d,d)<b.z*b.z*1.02){ float a=uQuay[k]/b.z,c=cos(a),s=sin(a); q.yz=vec2(b.y,b.z)+vec2(d.x*c-d.y*s,d.x*s+d.y*c); break; } }
-      Y=(uTruoc[k]*vec4(q,1.)).xyz; ti=.45; break; }
+    if(z<70.) for(int k=0;k<uSoXe;k++){ vec3 q=(uNguoc[k]*vec4(X,1.)).xyz; if(any(lessThan(q,uLo[k]))||any(greaterThan(q,uHi[k]))) continue; ti=.12; tran=.003;      // thân và mặt nhân vật luôn nét; chỉ bánh quay và nền mới nhòe
+      for(int j=0;j<4;j++){ vec4 b=uBanh[k*4+j]; vec2 d=vec2(q.y-b.y,q.z-b.z); if(abs(q.x-b.x)<b.w&&dot(d,d)<b.z*b.z*1.02){ float a=uQuay[k]/b.z,c=cos(a),s=sin(a); q.yz=vec2(b.y,b.z)+vec2(d.x*c-d.y*s,d.x*s+d.y*c); ti=.45; tran=.02; break; } }
+      Y=(uTruoc[k]*vec4(q,1.)).xyz; break; }
     vec4 c=uCu*vec4(Y,1.); if(c.w>.05) v=(vU-(c.xy/c.w*.5+.5))*uN.x*ti; }
-  vec2 e=vU-.5; v+=e*uN.y*smoothstep(.1,.5,length(e)); float l=length(v*uCo)/uCo.y; v*=min(1.,(ti<1.?.02:.045)/max(l,1e-5));
+  vec2 e=vU-.5; v+=e*uN.y*smoothstep(.1,.5,length(e)); float l=length(v*uCo)/uCo.y; v*=min(1.,tran/max(l,1e-5));
   if(l>.0012){ float h=fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715)))); vec3 t=g; float w=1.;
     for(int i=0;i<${tap};i++){ vec2 q=clamp(vU+v*((float(i)+h)/${tap}.-.5),vec2(.001),vec2(.999)); float s=zz(textureLod(uSau,q,0.).r),k=smoothstep(z*.72-.6,z*.86-.3,s); t+=textureLod(uMau,q,0.).rgb*k; w+=k; }     // không kéo màu vật ở gần ra nền phía sau
     g=t/w; }
