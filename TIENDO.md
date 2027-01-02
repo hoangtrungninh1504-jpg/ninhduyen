@@ -35,7 +35,7 @@ Máy người dùng: Windows, Ryzen 7 H 255, Radeon 780M, 31 GB RAM.
 - Phim làm cho người xem nhiều nước: chữ hiệu ứng trên hình theo kiểu quốc tế (BOOM!, SCREECH!), không Việt hóa. Mã tự đổi ở `tieng_quoc_te` trong `nguon/hieu_ung.py`. Chỉ ghi chữ Việt khi lời kể yêu cầu. Biển hiệu, mặt đường, tên xe, nhãn đồ vật, cổng chào cũng viết tiếng Anh; thêm món mới có chữ thì viết tiếng Anh. Giao diện app và tên nhân vật vẫn tiếng Việt.
 - Sửa `nguon/do_san.py` thì phải dựng lại `do_san/` (`python do_san.py dung`, `chup`).
 - Phim dài viết cùng lúc: mặc định 3 chương, chọn 1 tới 5, ít RAM tự giảm, hết lượt Claude thì giữ chương đã xong.
-- PHONG CÁCH TOÀN APP (chốt 02/01/2027): **Stylized 3D Cartoon, chất liệu bóng như đồ chơi**. Áp dụng mọi thứ thấy trong phim. Không buộc giữ nét hiền; nhân vật đa dạng, tạo tự do theo mô tả. Bề mặt mịn, không vỡ nét, màu sạch. Chuẩn chi tiết: `phim3d/CHUAN_DEP.md` (nhánh 3D).
+- PHONG CÁCH TOÀN APP (chốt 02/01/2027): **Stylized 3D Cartoon, chất liệu bóng như đồ chơi**. Áp dụng mọi thứ thấy trong phim. Không buộc giữ nét hiền; nhân vật đa dạng, tạo tự do theo mô tả. Bề mặt mịn, không vỡ nét, màu sạch. Chuẩn chi tiết: `phim3d/CHUAN_DEP.md` (nhánh 3D). Xe quái thú bánh lớn CHỈ là một mẫu thử chất lượng, không phải kiểu dáng chung: nhân vật, xe, đồ vật đủ mọi dáng, mọi tính cách; cái chung là chất lượng 3D và vật liệu.
 - Mỗi nhóm nhân vật làm MỘT mẫu gửi người dùng duyệt rồi mới làm cả nhóm. Giữ nguyên mã và tên nhân vật.
 - KHÔNG thêm quần dài dưới váy.
 
