@@ -9,17 +9,17 @@ App Windows làm phim hoạt hình 3D từ lời kể: Claude viết cảnh, app
 Máy người dùng: Windows, Ryzen 7 H 255, Radeon 780M, 31 GB RAM.
 
 ## Đã xong
-- Gói mới nhất người dùng có: **0bef911** (lượt 53286706832 đạt hết): a75adca cộng bản nhẹ tự tải Python, 16 GB viết 4 chương, nút dừng nghe thử. a75adca: phong cách 3D mới toàn app, 4 xe quái thú, 4 quái vật khổng lồ, nét 1080p, mọi hình trong app. Trước đó: 1f31eb4.
+- Gói mới nhất người dùng có: **78cfa48** (lượt 53297609202 đạt hết): thêm tạo nhân vật từ lời tả, ảnh, PDF, tệp 3D; kho Nhân vật chia thư mục phong cách. Trước đó 0bef911, a75adca.
 
 ## Đang chờ
 - Bản nặng gửi người dùng thì chia 10 phần. Gói sau sẽ có việc 2 bên dưới. Khi tạo, người dùng sẽ nêu rõ phong cách 3D và chất lượng trong lời: phải làm đúng theo lời.
 
 ## Đang làm, theo thứ tự (kiểm kê 02/01, 11:17)
-1. Giao gói 0bef911: XONG.
+1. Đã giao gói 78cfa48. Đang hỏi người dùng có chia thư mục cho Bối cảnh, Đồ vật 3D không.
 2. Tạo nhân vật theo lời tả và ảnh mẫu (`nguon/nan_mau.py`, `app/nan_mau.mjs`, `tu_tao.mjs theoAnh`, `web/js/nan.js`). Chỉ con vật, quái vật, thú xe; KHÔNG làm người. Luật: không chọn thư mục thì chỉ theo lời và ảnh, không theo phong cách nào của app; chọn thư mục thì theo phong cách thư mục đó.
    XONG cả ba: hai chân, bốn chân (`gia_tri.dang`), thú xe (`nguon/xe_nan.py`, `nan_xe`). Thử Claude thật 6 con, 2 tới 4 phút mỗi con; cáo, sói đi trong phim tốt. Bài kiểm: nan_mau, nan_mau_dung. Chưa thử: người cưỡi xe nặn, card thật.
    Thêm 02/01: tải ảnh (8), PDF, tệp 3D (`nguon/nv_tep.py`, `tep` trong công thức; lưới cất ở `tu_tao/_luoi/`). Tệp 3D mặc định dùng đúng hình trong tệp, Claude chỉ đặt khớp trên ảnh soi kẻ ô. Xe trong tệp 3D chưa tách được bánh.
-3. Đóng gói có việc 2.
+3. Đóng gói có việc 2: XONG.
 
 ## Việc nâng hình 3D (nhánh claude/cool-cori-5mibqt)
 | Nhóm | Tình trạng |
