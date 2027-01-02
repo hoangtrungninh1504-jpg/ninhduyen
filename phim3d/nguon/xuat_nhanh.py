@@ -941,7 +941,7 @@ def xuat_canh(phim, thu_muc, rong, cao, bao=None):
                 troi_cua[q] = f, CheTroiNho(np.concatenate(V), np.concatenate(T), nv_goc[q][f], min(.05, max(.014, .014*phim.nv[q]._cao)) if getattr(phim.nv[q], 'la_nguoi', False) else .025 if phim._kieu_xe(phim.nv[q]) in ('xe_may', 'xe_dap') else None)      # xe hai bánh mảnh, ô 5 cm làm giỏ, yếm loang tối
             return troi_cua[q]
         nv_goc = [np.array([n._vi_tri((a - 1) / 24)[0].z for a, _ in HINH]) for n in phim.nv]
-        la_mi = lambda o: not getattr(phim.nv[xe_cua.get(o.name, 0)], 'la_nguoi', False) and re.search(r'mi_?(tren|duoi)', o.name.lower())
+        la_mi = lambda o: not getattr(phim.nv[xe_cua.get(o.name, 0)], 'la_nguoi', False) and re.search(r'mi_?(tren|duoi)|_mi_[tp](\.\d+)?$', o.name.lower())
         def nuong(L, i, G, mi=False, cua=False):
             o = dong[i]; q = xe_cua.get(o.name)
             if q is None or not len(L.T) or any(s_['tham_so'].get('sang_dinh') for s_ in (X.vl[int(m)] for m in np.unique(L.M))): return

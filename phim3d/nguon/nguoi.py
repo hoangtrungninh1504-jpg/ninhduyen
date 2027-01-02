@@ -743,7 +743,7 @@ def dung_do(b, ct, da):
             v = vay_loe(m, lambda q: fq(q), z_eo+.002*u, z_eo-.026*u, 0, n=40, hang=3, ho=.0025)[0]; them(v, [vl(C.get('mau_day_lung') or (.05, .028, .018), .5)]); q = da_giac(lambda q: fq(q)-.0035*u, [(-.014*u, z_eo-.024*u), (.014*u, z_eo-.024*u), (.014*u, z_eo), (-.014*u, z_eo)], .0035*u, .012*u); them(q, [vl((.75, .62, .30), .3, .8)])
     co_vay = quan in ('vay_ngan', 'vay_dai', 'vay_xep') or ao in ('vay_lien', 'dam_cong_chua', 'ca_si_nu')
     if co_vay or quan == 'lot':
-        fq = truong_quan(m, .0045, 0, 0, 0); zd = m.zh-.115*u if not co_vay else m.zg+.095*u      # mặc váy: quần trong dài gần gối, cùng màu váy, váy bay kiểu nào cũng kín
+        fq = truong_quan(m, .0030, 0, 0, 0); zd = m.zh-.115*u if not co_vay else m.zg+.095*u      # mặc váy: quần trong dài gần gối, cùng màu váy, váy bay kiểu nào cũng kín
         M = may_lop(m, fq, [lambda q: q[:, 2]-z_eo, lambda q: zd-q[:, 2]], 1, .0220, (), .003*u, .02*u, hop_q); them(M, [vl(dam(C['mau_quan'] if quan.startswith('vay') else C['mau_ao2'] if ao == 'dam_cong_chua' else C['mau_ao'], .92 if co_vay else .75), .8)], lambda q, zd=zd: np.maximum(q[:, 2]-z_eo, zd-q[:, 2]), phu_={} if co_vay else None); quan_ = quan_ or fq      # phu_={}: không bị bỏ dù nằm khuất dưới váy
     def vay(f_, z0, z1, loe, mau, mau2, xep=0, bien=0., them_vien=True, hang=12):
         M, (Z, a, V) = vay_loe(m, f_, z0, z1, loe, xep, bien, 60 if xep < 9 else 72, hang); dai_ = max(0., min(1., (m.zg-z1)/(.25*u)+.3)); vls = [vl(mau, .75), vl(mau2, .75)]
