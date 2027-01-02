@@ -113,7 +113,7 @@ class Ho:
     def mau_tay(s, p):
         c = pha(tron_mau(len(p), CAM), DEN, buoc(-.08, .12, np.sin(12*p[:, 1]+1.3*nhieu(p, 1.6, 3)+1.5*p[:, 2])-.45)*buoc(-1.12, -.98, p[:, 1])); return pha(c, KEM, buoc(-1.18, -1.28, p[:, 1]))
     long_may = ((.03, .02, .02), .17)
-    def dai(s, p): return .052-.026*buoc(-1.25, -1.55, p[:, 1])*buoc(2.62, 2.42, p[:, 2])+.060*buoc(.70, 1.0, abs(p[:, 0]))*buoc(-.1, -.4, p[:, 1])*buoc(2.65, 2.35, p[:, 2])      # mõm ngắn mịn, má xù, thân dày; chuyển êm để lông không đứt bậc
+    def dai(s, p): return .046*(1-buoc(-1.28, -1.52, p[:, 1])*buoc(2.66, 2.40, p[:, 2]))+.060*buoc(.70, 1.0, abs(p[:, 0]))*buoc(-.1, -.4, p[:, 1])*buoc(2.65, 2.35, p[:, 2])      # mõm nhẵn như nhung, má xù, thân dày; chuyển êm để lông không đứt bậc
 
 class Soi:
     ten, cm = 'Sói Khói', 'soi'
@@ -278,7 +278,7 @@ def lo_xo(c0, c1, R, r, vong):
     c0, c1 = A(c0, float), A(c1, float); d = c1-c0; L = np.linalg.norm(d); d /= L
     u = np.cross(d, (0, 1, 0)); u /= np.linalg.norm(u); w = np.cross(d, u)
     t = np.linspace(0, 1, int(vong*7)); a = t*vong*2*pi
-    return ong(c0+d*L*t[:, None]+R*(np.cos(a)[:, None]*u+np.sin(a)[:, None]*w), r, 8)
+    return ong(c0+d*L*t[:, None]+R*(np.cos(a)[:, None]*u+np.sin(a)[:, None]*w), r, 8, chia=3)
 
 def nhom(ten, ds, vl, col, cha, muot=True, **k):
     v, f, m = noi(ds); d = mesh(ten, v, f, vl, m, muot=muot)
@@ -524,7 +524,7 @@ def dung_thu(ten, col, mat_do=1.):
         g = tien_rang(h+.10, rong_r*(1.12 if R.get('vuong') else .98)*(1.12 if nanh else 1), R.get('vuong'))
         vv = g[0]; vv = vv@A([[cos(a), sin(a), 0], [-sin(a), cos(a), 0], [0, 0, 1]])
         if len_: vv = vv*(1, 1, -1); rt.append((vv+p+A((0, 0, ho+.10)), [q[::-1] for q in g[1]]))
-        else: rd.append((vv+p-A((0, 0, ho+.10)), g[1]))
+        else: rd.append((vv*(1, 1, h/(h+.10)*(1-.35*(so/R['n'])**2))+p-A((0, 0, ho+.02)), g[1]))      # chân răng dưới nông: cằm thót vào, cắm sâu là lòi ra ngoài da
     if rieng: rt, rd = s.xep_rang(vien, aa, dd)
     for o in [nhom(T(t_), q_, [ng], c, ch, vi_tri=vt) for t_, q_, ch, vt in (('rang_tren', rt, than, (0, 0, 0)), ('rang_duoi', rd, ham, -kh)) if q_]:
         vv = np.empty(len(o.data.vertices)*3); o.data.vertices.foreach_get('co', vv); bieu_cam(o, vv.reshape(-1, 3), s, mz, root, o.parent is ham, True)
@@ -650,7 +650,7 @@ def dung_tay(s, c, root, da, mat_do=1.):
                 else: w, f = tien([(max(sin(q), 1e-6), cos(q)) for q in np.linspace(0, pi, 11)], 16, 'z'); ds.append((w*(.082, .06, .075)+A((sg*x, y-.095, 2.02))-goc, [q[::-1] for q in f]))
         nhom(T('vuot_tay'), ds, [vat_lieu('Vuot_'+s.cm, s.mau_vuot, .3, phu_bong=.4)], c, e)
     if s.long and k != 'mang':
-        dl = min(s.long*.5, .06)*buoc(-1.36, -1.10, v[:, 1]) + .012; ghi_long(o.data, v, t, dl)
+        dl = min(s.long*.5, .045)*buoc(-1.34, -1.05, v[:, 1]); ghi_long(o.data, v, t, dl)
         if not BO_LONG: moc_long(T('long_tay'), v-goc, t, m, dl, int(22000*mat_do), vat_lieu('Long_'+s.cm, nham=.55, thuoc_tinh='Mau'), c, e)
 
 def dat_tay(thu, tren_ve):
@@ -740,7 +740,7 @@ def bo_td(a, b, r, n=4):
     return A([(sx*(a-r)+r*cos(q), sy*(b-r)+r*sin(q)) for sx, sy, q0 in ((1, 1, 0), (-1, 1, pi/2), (-1, -1, pi), (1, -1, 1.5*pi)) for q in np.linspace(q0, q0+pi/2, n)])
 
 def hai_mau(s, b):
-    k = buoc(-.05, .05, b)[:, None]; return np.c_[A([s.son])*(1-k)+A([s.son2])*k, np.ones(len(b))]
+    k = buoc(-.20, .20, b)[:, None]; return np.c_[A([s.son])*(1-k)+A([s.son2])*k, np.ones(len(b))]
 
 def dung_gam(s, col):
     t = s.cm; kx = getattr(s, 'kieu_xe', t); T = lambda x: f'{t}_{x}'; c = bo_suu_tap('XE_'+t, col)

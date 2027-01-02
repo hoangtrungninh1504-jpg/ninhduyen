@@ -18,11 +18,12 @@ def _dung(P, r, n=12):
     return quet(P, tron_td(r, n), (.02, 1, .03), bo=r)
 
 def _dun(P, day, lui=0.):
-    """Đa giác (ngang, đứng) đùn dày day; mặt trước quay về -Y."""
+    """Đa giác (ngang, đứng) đùn dày day, mép trước vát cho bắt sáng; mặt trước quay về -Y."""
     P = np.asarray(P, float); n = len(P)
     if sum(P[i - 1][0] * P[i][1] - P[i][0] * P[i - 1][1] for i in range(n)) < 0: P = P[::-1]
-    v = np.vstack([np.c_[P[:, 0], np.full(n, lui - day), P[:, 1]], np.c_[P[:, 0], np.full(n, lui), P[:, 1]]])
-    return v, [tuple(range(n)), tuple(range(n, 2 * n))[::-1]] + [(i, n + i, n + (i + 1) % n, (i + 1) % n) for i in range(n)]
+    e = np.roll(P, -1, 0) - P; e = e / (np.linalg.norm(e, axis=1)[:, None] + 1e-9); m = np.stack([-e[:, 1], e[:, 0]], 1); k = m + np.roll(m, 1, 0); k = k / np.maximum((k * k).sum(1), .5)[:, None] * 2; v_ = min(day * .5, .006); Q = P + k * v_      # thụt vào trong
+    v = np.vstack([np.c_[Q[:, 0], np.full(n, lui - day), Q[:, 1]], np.c_[P[:, 0], np.full(n, lui - day + v_), P[:, 1]], np.c_[P[:, 0], np.full(n, lui), P[:, 1]]])
+    return v, [tuple(range(n)), tuple(range(2 * n, 3 * n))[::-1]] + [(j * n + i, (j + 1) * n + i, (j + 1) * n + (i + 1) % n, j * n + (i + 1) % n) for j in (0, 1) for i in range(n)]
 
 def _vanh(s, x, y, z, nga=30, r=.17, he=1.8, cot=.30):
     """Vành lái quay được, trục cắm xuống táp lô."""
@@ -109,12 +110,13 @@ def canh_sat(col):
              dict(f=lambda x, y, z: np.where((np.abs(x) > .5) & (z > .41) & (z < 1.77), y - .47, 9.), khe=.0075),
              dict(f=lambda x, y, z: np.maximum(khung(x, y, z) - .020, .97 - z), mau=(.025, .03, .04), nham=.35, bong=.6),
              dict(f=lambda x, y, z: nhieu_min([lambda x, y, z, b=b: np.maximum(tru_x(y, z, b, r, r + .088), np.abs(x) - 1.2) for b in by])(x, y, z), mau=(.02, .025, .035), nham=.6, bong=0.),
-             dict(f=lambda x, y, z: buong(x, y, z) - .012, mau=(.62, .70, .80), nham=.55, bong=.1)]
+             dict(f=lambda x, y, z: buong(x, y, z) - .026, mau=(.62, .70, .80), nham=.55, bong=.1)]
     s.mieng(.60, .43, .135, sau=.27, ha=.155, ban_le=.90, bulge=.025, lip=.042, mau=ma_xe((.90, .92, .98)), mau_moi=(.80, .26, .26), rang=(8, 7),
             can=dict(rong=.74, cao=.048, day=.055, z=.365, vl=s.M('crom'), om=.40))
     s.M('mi', mau=(.05, .22, .72), nham=.22, phu_bong=1); s.M('may', mau=(.015, .08, .36), nham=.25, phu_bong=1)
+    s.gong = (s.M('xanh_d', mau=XA, nham=.25, phu_bong=1), 'kep')
     s.mat(.535, .985, .235, mong=(.10, .42, .80), xoe=.10, mo=70, duoi=64, may_day=.10)
-    for t, x, y in (('TT', bx, by[0]), ('TP', -bx, by[0]), ('ST', bx, by[1]), ('SP', -bx, by[1])): s.banh(t, x, y, r, .27, 'lo', y < 0, (.90, .91, .94))
+    for t, x, y in (('TT', bx, by[0]), ('TP', -bx, by[0]), ('ST', bx, by[1]), ('SP', -bx, by[1])): s.banh(t, x, y, r, .27, 'sao', y < 0, (.74, .76, .80))
     for y in by: s.cau_xe(y, r, .7, .035)
     G = s.g; cr = s.M('crom')
     _den_nhay(s, .02, 1.935, .50)
@@ -149,7 +151,9 @@ def canh_sat(col):
     s.cho_ngoi('lai', (gx, gy, gz), cua=(1.42, -.10), qua=(.90, .08, 1.36), tay=('vanh', gx, gy - .42, gz + .34, .17, 30, 1.8), chan=(.10, gy - .50, .46), truot=(-.08, .0), truoc=-.70, **V(0, 0))
     s.cho_ngoi('ben', (-gx, gy, gz), cua=(-1.42, -.10), qua=(-.90, .08, 1.36), truoc=-.70, **V(0, 0))
     for t, sg in (('sau', 1), ('sau_2', -1)): s.cho_ngoi(t, (sg * .34, .84, gz), cua=(sg * 1.42, 1.04), qua=(sg * .90, 1.04, 1.36), truoc=.46, **V(0, 0))
-    s.vo(TR, .0195, 48000); return s
+    s.khung = khung; s.vien_hoc(by, r, r + .112, day=.0115)
+    for y0, y1 in ((-.69, .452), (.488, 1.235)): s.nep(y0, y1, 1.040, a=.012, b=.009)      # nẹp dưới cửa kính, rời từng cánh cửa
+    s.vo(TR, .0195, 46000); return s
 
 
 # ═════════════════════════ 2. CỨU THƯƠNG ═════════════════════════
@@ -160,7 +164,7 @@ def cuu_thuong(col):
     def f0(x, y, z):
         ax = np.abs(x)
         d = smax(smax(ben(y, z), hop2(x, y, 0, 0, 1.06, 2.68, .34), .14), ax - 1.06 + .085 * np.maximum(z - 1.4, 0), .16)
-        for b in by: d = smin(d, smax(np.maximum(tru_x(y, z, b, r, r + .15), np.abs(ax - .92) - .20), .38 - z, .05), .06)
+        for b in by: d = smin(d, smax(np.maximum(tru_x(y, z, b, r, r + .15), np.abs(ax - .92) - .20), .38 - z, .09), .08)
         return d
     lon = da_giac([(-1.24, .76), (-1.27, 1.10), (-1.76, 1.47), (-1.28, 2.40), (-1.12, 2.47), (-.24, 2.47), (-.24, .76)], [.05, .05, .05, .12, .08, .08, .04])
     buong1 = lambda x, y, z: smax(lon(y, z), np.abs(x) - .93 + .085 * np.maximum(z - 1.4, 0), .08)
@@ -183,12 +187,13 @@ def cuu_thuong(col):
              dict(f=lambda x, y, z: khung(x, y, z) - .024, mau=(.03, .035, .045), nham=.35, bong=.6),
              dict(f=ksau, vien=(.03, (.02, .02, .02), 0.), **KINH),
              dict(f=lambda x, y, z: nhieu_min([lambda x, y, z, b=b: tru_x(y, z, b, r, r + .098) for b in by])(x, y, z), mau=(.02, .025, .03), nham=.6, bong=0.),
-             dict(f=lambda x, y, z: buong(x, y, z) - .012, mau=(.66, .80, .80), nham=.55, bong=.1)]
+             dict(f=lambda x, y, z: buong(x, y, z) - .026, mau=(.66, .80, .80), nham=.55, bong=.1, tho_hon=2.)]
     s.mieng(.78, .60, .185, sau=.34, ha=.21, ban_le=1.15, bulge=.032, lip=.052, mau=ma_xe((1., .93, .90)), mau_moi=(.86, .24, .18), rang=(9, 8),
             can=dict(rong=.92, cao=.062, day=.07, z=.50, vl=s.M('crom'), om=.45))
     s.M('mi', mau=(.90, .15, .035), nham=.22, phu_bong=1); s.M('may', mau=(.90, .15, .035), nham=.22, phu_bong=1)
+    s.gong = ('crom', 'mong')
     s.mat(.60, 1.27, .285, mong=(.04, .50, .28), xoe=.09, mo=72, duoi=66, may_day=.10)
-    for t, x, y in (('TT', bx, by[0]), ('TP', -bx, by[0]), ('ST', bx, by[1]), ('SP', -bx, by[1])): s.banh(t, x, y, r, .32, 'chup', y < 0, (.95, .95, .93))
+    for t, x, y in (('TT', bx, by[0]), ('TP', -bx, by[0]), ('ST', bx, by[1]), ('SP', -bx, by[1])): s.banh(t, x, y, r, .32, 'quat', y < 0, (.95, .95, .93))
     for y in by: s.cau_xe(y, r, .8, .04)
     G = s.g; cr = s.M('crom'); nh = s.M('nhua')
     _den_nhay(s, -.92, 2.60, .66, .12, .085, (1., .10, .02))
@@ -224,7 +229,9 @@ def cuu_thuong(col):
     s.cho_ngoi('lai', (gx, gy, gz), cua=(1.55, -.90), qua=(1.02, -.88, 1.76), tay=('vanh', gx, gy - .42, gz + .34, .17, 32, 1.8), chan=(.10, gy - .44, .78), truot=(-.06, .0), **c)
     s.cho_ngoi('ben', (-gx, gy, gz), cua=(-1.55, -.90), qua=(-1.02, -.88, 1.76), **c)
     s.cho_ngoi('sau', (bx_, by_, bz), san=.68, truoc=-.95, cua=(1.60, .44), qua=(1.04, .44, 1.15), tran=2.46, mat=1.80, quay=90)
-    s.vo(TR, .0245, 50000); return s
+    s.khung = lambda x, y, z: np.minimum(np.maximum(o_truoc(x, z), y + .9), np.maximum(o1(y, z), .5 - np.abs(x))); s.vien_hoc(by, r, r + .128, 'nhua', day=.018, lui=.006, t0=-.10)
+    s.nep(1.0, 2.5, .60, 'crom', a=.016, b=.010, ben_=(1,)); s.nep(-.20, 1.15, .60, 'crom', a=.016, b=.010, ben_=(-1,))
+    s.vo(TR, .0245, 46000); return s
 
 
 # ═════════════════════════ 3. MÁY XÚC ═════════════════════════
@@ -249,10 +256,11 @@ def may_xuc(col):
              dict(f=lambda x, y, z: np.maximum(1.50 - y, z - 1.48), mau=DE, nham=.4, bong=.3),
              dict(f=lambda x, y, z: np.where(np.abs(x) > .7, da_giac([(-.90, 1.60), (-.72, 2.58), (.77, 2.58), (.77, 1.06), (-.60, 1.06), (-.72, 1.40)], .09)(y, z), 9.), khe=.008),
              dict(f=lambda x, y, z: np.maximum(khung(x, y, z) - .022, 1.0 - z), mau=DE, nham=.35, bong=.6),
-             dict(f=lambda x, y, z: buong(x, y, z) - .012, mau=(.80, .72, .58), nham=.55, bong=.1)]
+             dict(f=lambda x, y, z: buong(x, y, z) - .026, mau=(.80, .72, .58), nham=.55, bong=.1)]
     s.mieng(1.00, .55, .175, sau=.33, ha=.20, ban_le=1.05, bulge=.030, lip=.050, mau=ma_xe(VA), mau_moi=(.42, .12, .03), rang=(7, 6), rang_duoi=1.3,
             can=dict(rong=.66, cao=.062, day=.07, z=.735, vl=s.M('nhua'), om=.26, r=.04))
     s.M('mi', mau=(.94, .46, .02), nham=.26, phu_bong=1); s.M('may', mau=(.10, .06, .04), nham=.35, phu_bong=.6)
+    s.gong = ('cao_su', 'dinh')
     s.mat(.445, 1.475, .265, mong=(.42, .20, .05), xoe=.06, mo=66, duoi=62, may_day=.14)
     G = s.g; cr, th, nh, gm = s.M('crom'), s.M('thep'), s.M('nhua'), s.M('gam'); vg = s.M('son2', mau=VA, nham=.28, phu_bong=1)
     # ---- xích: vòng cao su + guốc; guốc chạy một bước rồi lặp lại nhờ hai khoá hình
@@ -279,8 +287,8 @@ def may_xuc(col):
             kb = ob.shape_key_add(name=ten_); kb.data.foreach_set('co', guoc(f)[0].astype('f4').ravel()); s.dk(kb, 'value', bt, a='quang_duong')
         P = np.array([(x, *duong(u, .395)[:2]) for u in np.linspace(0, cv, 72, endpoint=False)]); N = Gom()
         N.them(_dai(P, .23, .018), s.M('cao_su')); N.xong(f'{s.ten}_DAI_{t}_GAM', s.col, s.goc)
-        for i, y in enumerate((-dai, dai)): s.banh(f'{"TS"[i]}{t}', x, y, .375, .40, 'lo', False, CA).location = (x, y, bk)
-        for i, y in enumerate((-.42, 0., .42)): s.banh(f'L{i}{t}', x, y, .145, .36, 'chup', False, CA).location = (x, y, .08 + .145)
+        for i, y in enumerate((-dai, dai)): s.banh(f'{"TS"[i]}{t}', x, y, .375, .40, 'lo', False, CA, (3, .03, 'vong')).location = (x, y, bk)
+        for i, y in enumerate((-.42, 0., .42)): s.banh(f'L{i}{t}', x, y, .145, .36, 'tron', False, CA).location = (x, y, .08 + .145)
     s.g0.them(hop((.13, .66, .11), .04, (xx, 0, .50)), vg, True); s.g0.them(hop((.055, .5, .05), .02, (xx, 0, .36)), gm, True)
     for y in (-.45, .45): s.g0.them(hop((.92, .13, .10), .04, (0, y, .56)), gm)
     s.g0.them(bien(tien([(.52, .50), (.52, .78)], 36, 'z'), None, (0, 0, 0)), gm)
@@ -305,7 +313,8 @@ def may_xuc(col):
     G.them(hop((.40, .40, .05), .045, (0, .26, 2.815)), s.M('dem')); s.ghe((0, .02, 2.872), .62)
     _tay_gau(s, VA, CA, DE)
     s.cho_ngoi('lai', (0, gy, gz), san=1.00, cua=(1.72, -.05), qua=(.86, -.02, 2.02), tay=('can', hx, hy, hz, (0, hy, 1.36), 90, 0), chan=(.11, gy - .55, 1.00), truot=(-.06, 0.), tran=2.63, mat=2.10, truoc=-.72)
-    s.vo(VA, .0215, 46000); return s
+    s.khung = khung; s.vl_gioang = 'cao_su'; yy = np.linspace(-1.30, 1.40, 15); s.dinh_tan(s.hong_(yy, 0 * yy + 1.02, .002), .017, 'thep')
+    s.vo(VA, .0215, 36000); return s
 
 def _dai(P, a, b):
     """Dải xích phẳng khép vòng trong mặt phẳng YZ, nửa rộng a, nửa dày b."""
