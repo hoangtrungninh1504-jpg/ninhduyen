@@ -17,7 +17,7 @@ Máy người dùng: Windows, Ryzen 7 H 255, Radeon 780M, 31 GB RAM.
 ## Đang làm, theo thứ tự (kiểm kê 02/01, 11:17)
 1. Giao gói 0bef911 (lượt 53286706832): bản nhẹ, mã nguồn, bản nặng chia 10 phần.
 2. Tạo nhân vật theo lời tả và ảnh mẫu (`nguon/nan_mau.py`, `app/nan_mau.mjs`, `tu_tao.mjs theoAnh`, `web/js/nan.js`). Chỉ con vật, quái vật, thú xe; KHÔNG làm người. Luật: không chọn thư mục thì chỉ theo lời và ảnh, không theo phong cách nào của app; chọn thư mục thì theo phong cách thư mục đó.
-   a. Lõi nặn hai chân: xong. b. Máy chủ, giao diện, thư mục phong cách trong kho: viết xong, đang kiểm. c. Con bốn chân: chưa. d. Thú xe: chưa. e. Thử với Claude thật: chưa.
+   a. Lõi nặn hai chân, máy chủ, giao diện, thư mục phong cách trong kho: XONG, bài kiểm `nan_mau.test.mjs` đạt. b. Thử Claude thật 2 con (mèo từ ảnh chụp, quái vật dung nham từ lời tả): được, khoảng 2 phút 40 giây mỗi con. c. Con bốn chân: chưa. d. Thú xe: chưa. e. Chưa thử trong phim chuyển động.
 3. Đóng gói có việc 2.
 
 ## Việc nâng hình 3D (nhánh claude/cool-cori-5mibqt)
