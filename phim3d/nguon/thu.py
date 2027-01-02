@@ -829,8 +829,8 @@ def dung_gam(s, col):
         elif kx == 'soi':
             for i in range(2): X.append(ong([(x*.75, 1.1, 1.2), (x*.62, 1.9, 1.35+.2*i), (x*.62, 2.55, 1.45+.22*i)], np.interp(np.arange(17), [0, 14, 16], [.08, .08, .115])))
         else: X.append(ong([(x*.75, 1.1, 1.2), (x*.95, 1.75, 1.7), (x*.95, 2.0, 2.4), (x*1.02, 2.25, 2.9)], np.interp(np.arange(25), [0, 24], [.09, .13]), 16))
-    X = [(*x, 0) for x in X]+[(*ong([x[0][-k:].mean(0), x[0][-k:].mean(0)+(x[0][-k:].mean(0)-x[0][-2*k:-k].mean(0))*.08], np.linalg.norm(x[0][-1]-x[0][-k:].mean(0))*.80, 20), 1) for x in X for k in [len(x[1][-1])]]      # miệng ống đen
-    o = nhom(T('ong_xa'), X, [vat_lieu('OngXa', (.86, .80, .74), .16, 1.), toi], c, than)
+    mieng_ong = [ong([x[0][-k:].mean(0), x[0][-k:].mean(0)+(x[0][-k:].mean(0)-x[0][-2*k:-k].mean(0))*.08], np.linalg.norm(x[0][-1]-x[0][-k:].mean(0))*.80, 20) for x in X for k in [len(x[1][-1])]]
+    nhom(T('ong_xa'), X, [vat_lieu('OngXa', (.86, .80, .74), .16, 1.)], c, than); nhom(T('mieng_ong'), mieng_ong, [toi], c, than)      # miệng ống đen
     ghe = rong(t+'_GHE', c, than, vi_tri=(0, 0, 1.84)); ghe['co'] = 1.16; ghe['ve'] = 1      # ve: có vè để gác tay
     return root, ghe
 

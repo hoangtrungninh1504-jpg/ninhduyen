@@ -959,7 +959,7 @@ def bac_buyt(col):
     for bn, y0, y1 in ((1, -1.28 if KHOANG else -2.02, 2.16), (-1, -2.02, -.37), (-1, .47, 2.16)):
         yy = np.linspace(y0, y1, max(8, int((y1 - y0) / .09))); g = quet(s.hong_(yy, 0 * yy + 1.668, .004), tron_td(.024, 8, .015), bo=.014); G.them(g if bn > 0 else guong_x(g), s.M('crom'))
     for b in by:
-        t = np.linspace(-.17, pi + .17, 52); G.them(quet(s.hong_(b + (r + .158) * np.cos(t), r + (r + .158) * np.sin(t), .004), tron_td(.016, 8), len_=(1, 0, 0), bo=.014), s.M('crom'), True)
+        t = np.linspace(-.17, pi + .17, 40); G.them(quet(s.hong_(b + (r + .158) * np.cos(t), r + (r + .158) * np.sin(t), .004), tron_td(.016, 8), len_=(1, 0, 0), bo=.014), s.M('crom'), True)
     # biển tuyến
     p = s.truoc(0., 2.60); G.them(bien(hop((.56, .06, .10), .04), quay(x=-.50), p + A(0, .01, 0)), s.M('nhua'))
     s.chu('TUYEN', 'CITY – FOREST', .135, p - A(0, .052, -.024), (pi / 2 - .50, 0, 0), s.M('den_bien', (1., .72, .25), 3.))
