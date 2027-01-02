@@ -92,7 +92,8 @@ p, a, *_ = chay(lambda p, a, b: (a.phanh(3), a.toc(5, 6))); assert abs(a._toc_go
 p, a, *_ = chay(lambda p, a, b: (a.toc(0, 0), a.tang_toc(1))); assert (np.diff([a._s(t) for t in np.linspace(0, 6, 200)]) > -1e-9).all() and np.ptp([v['h'] for v in a.vet]) < .01
 p, a, *_ = chay(lambda p, a, b: (a.doi_lan(2, -3, trong=.8), p.cham_lai(2, .8))); assert max(abs(a._lan(t+.01)-a._lan(t))/(a._s(t+.01)-a._s(t)) for t in np.arange(1.9, 4, .02)) < .7 and a._lan(4) == -3
 # khung đầu đã có tông màu đặt từ giây 0, có bụi sau xe; mỗi máy quay một số; hạt bay quanh máy có cỡ riêng, biểu tượng vẽ sau cùng
-p, a, b, _ = chay(lambda p, a, b: (p.mau_sac(0, 'buon'), p.may_theo(a), p.may_theo(a, tieu_cu=60, tu=2), a.bieu_tuong(1, 'tim'))); h = p.lam_hu(); m = h['man']; H_ = h['hat']; assert abs(m[0, 0]-.62) < .01 and m[40, 21] != m[60, 21] and ((H_[:, 3] < 0) & (H_[:, 21] == H.KHOI)).sum() > 10
+p, a, b, _ = chay(lambda p, a, b: (p.mau_sac(0, 'ruc_ro'), p.mau_sac(1, 'buon'), b.cam_xuc(1, 'buon'), p.may_theo(a), p.may_theo(a, tieu_cu=60, tu=2), a.bieu_tuong(1, 'tim'))); h = p.lam_hu(); m = h['man']; H_ = h['hat']; assert np.allclose(m[:, :6], [1.2, 1.06, 1.02, 1, .99, .10]) and m[40, 21] != m[60, 21] and ((H_[:, 3] < 0) & (H_[:, 21] == H.KHOI)).sum() > 10
+assert min(v[0] for v in H.MAU_SAC.values()) >= .95, 'không tông nào được làm xám phim'; assert any(x[1] == 'nuoc_mat' for x in b.bieu), b.bieu      # buồn: màu phim giữ nguyên, nước mắt tự hiện
 assert (H_[-3:, 21] == H.BIEU).all(); q = H_[int(h['nhom'][0, 4]):]; q = q[q[:, 21] != H.BIEU]; assert len(q) and (q[:, 11] < .8).all() and np.ptp(q[:, 11]) > .01
 
 # khung dọc: xe bay cao vẫn trong khung ở cú p.quay không phải cú đầu; tiêu cự lúc bứt tốc đổi êm

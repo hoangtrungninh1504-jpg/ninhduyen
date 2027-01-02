@@ -29,16 +29,17 @@ HINH_TEN = ('tim', 'sao', 'than', 'hoi', 'mo_hoi', 'den', 'not_nhac', 'gian', 'n
 # biểu tượng trên đầu: (hình, màu trên, màu dưới, giây)
 BIEU_TUONG = {'tim': ('tim', (1, .42, .55), (.95, .12, .32), 1.5), 'sao': ('sao', (1, .93, .35), (1, .68, .08), 1.3), 'cham_than': ('than', (1, .82, .2), (1, .36, .1), 1.1),
     'cham_hoi': ('hoi', (.45, .85, 1), (.12, .48, .95), 1.3), 'mo_hoi': ('mo_hoi', (.78, .95, 1), (.25, .68, 1), 1.2), 'bong_den': ('den', (1, .97, .5), (1, .78, .12), 1.6),
-    'not_nhac': ('not_nhac', (.75, .55, 1), (.42, .22, .92), 1.5), 'gian': ('gian', (1, .42, .3), (.86, .1, .1), 1.2), 'ngu': ('ngu', (.75, .85, 1), (.4, .5, .95), 1.8)}
-TU_MAT = {'ngac_nhien': 'cham_than', 'so': 'mo_hoi', 'gian': 'gian', 'ngu': 'ngu'}      # nét mặt -> biểu tượng tự hiện
+    'not_nhac': ('not_nhac', (.75, .55, 1), (.42, .22, .92), 1.5), 'gian': ('gian', (1, .42, .3), (.86, .1, .1), 1.2), 'ngu': ('ngu', (.75, .85, 1), (.4, .5, .95), 1.8),
+    'nuoc_mat': ('giot', (.80, .96, 1), (.25, .68, 1), 1.5)}
+TU_MAT = {'buon': 'nuoc_mat', 'ngac_nhien': 'cham_than', 'so': 'mo_hoi', 'gian': 'gian', 'ngu': 'ngu'}      # nét mặt -> biểu tượng tự hiện
 NO_TAI_CHO = ('no', 'tia_lua', 'khoi', 'bui', 'nuoc', 'lua', 'phao_giay', 'lap_lanh')
 QUANH_MAY = ('la', 'canh_hoa', 'tuyet', 'bong_bong', 'dom_sang', 'phao_giay')
 MAN_HINH = ('loe_sang', 'rung_may', 'vach_toc')
 TREN_TROI = ('phao_hoa',)      # nở trên trời, app tự chọn khoảng trời thấy được trong khung máy
 MAU_PHAO = (((1, .24, .30), (1, .80, .25)), ((.20, .62, 1), (.75, .95, 1)), ((1, .70, .12), (1, .95, .62)), ((.95, .30, .85), (1, .72, .92)), ((.22, .85, .38), (.88, 1, .45)), ((.60, .38, 1), (1, .55, .75)))
-MAU_SAC = {      # bão hòa, tương phản, nhuộm (đỏ, lục, lam), viền tối
+MAU_SAC = {      # bão hòa, tương phản, nhuộm (đỏ, lục, lam), viền tối. Không tông nào được rút bớt màu: người xem tưởng phim hỏng. 'buon' là tên cũ, không đổi màu
     'thuong': (1.06, 1.03, (1, 1, 1), .10), 'ruc_ro': (1.2, 1.06, (1.02, 1, .99), .10), 'am': (1.1, 1.03, (1.06, 1, .9), .16), 'mat': (1.02, 1.03, (.93, 1, 1.07), .14),
-    'vui': (1.18, 1.04, (1.04, 1.02, .95), .06), 'buon': (.62, .98, (.93, .98, 1.08), .28), 'cang_thang': (.95, 1.16, (1.05, .96, .92), .34), 'mo_mong': (1.05, .93, (1.05, .98, 1.06), .12)}
+    'vui': (1.18, 1.04, (1.04, 1.02, .95), .06), 'buon': (1.06, 1.03, (1, 1, 1), .10), 'cang_thang': (.95, 1.16, (1.05, .96, .92), .34), 'mo_mong': (1.05, .93, (1.05, .98, 1.06), .12)}
 MAU_CHU = {      # đầu trên, đầu dưới, viền, khối nổi phía dưới
     'cam': ((1, .92, .3), (1, .47, .07), (.32, .07, .05), (.62, .13, .06)), 'do': ((1, .55, .32), (.93, .1, .14), (.29, .02, .07), (.52, .02, .09)),
     'xanh': ((.6, .97, 1), (.1, .56, .98), (.03, .13, .36), (.05, .24, .6)), 'la': ((.86, 1, .42), (.2, .75, .22), (.04, .24, .1), (.06, .4, .16)),
@@ -120,7 +121,7 @@ class CuaNhanVat:
         for a, b in ((s, khac), (khac, s)): a._hd('cham_ve', t, khac=b, chinh=a is s)
 
     def bieu_tuong(s, t, ten, to=1, dai=None):
-        """Biểu tượng nảy lên trên đầu: tim, sao, cham_than, cham_hoi, mo_hoi, bong_den, not_nhac, gian, ngu."""
+        """Biểu tượng nảy lên trên đầu: tim, sao, cham_than, cham_hoi, mo_hoi, bong_den, not_nhac, gian, ngu, nuoc_mat."""
         if ten not in BIEU_TUONG: raise ValueError(f"không có biểu tượng '{ten}', chọn một trong: {', '.join(BIEU_TUONG)}")
         s.bieu.append((_so(t, 'thời điểm'), ten, _so(to, 'to', .3, 3), None if dai is None else _so(dai, 'dai', .3, 10)))
 
@@ -391,8 +392,9 @@ class CuaPhim:
         s._cham.append((float(t), _so(dai, 'dai', .3, 6), _so(toc, 'toc', .1, 1))); s._cham.sort(); s._bg = None
 
     def mau_sac(s, t, ten, trong=.5):
-        """Đổi tông màu từ giây t: thuong, ruc_ro, am, mat, vui, buon, cang_thang, mo_mong."""
+        """Đổi tông màu từ giây t: thuong, ruc_ro, am, mat, vui, cang_thang, mo_mong."""
         if ten not in MAU_SAC: raise ValueError(f"không có tông màu '{ten}', chọn một trong: {', '.join(MAU_SAC)}")
+        if ten == 'buon': return      # buồn thì kể bằng nét mặt, dáng, nước mắt, nhạc; màu phim đang có giữ nguyên
         s._mau.append((_so(t, 'thời điểm'), ten, _so(trong, 'trong', .01, 10)))
 
     def mo_nen(s, t, den, manh=1):
@@ -991,10 +993,10 @@ class Dung:
             K = n._do(); H = K['hi'][2]
             for t, ten, to, dai in n.bieu:
                 hinh, a, b, D = BIEU_TUONG[ten]; c = (.17*min(H, 3.6)+.16)*to; ngang = K['hi'][0]*.42; D = dai or D; f0 = min(d.N-1, max(0, round((t+.1)*24))); cat = next((f/24-t for f in range(f0+1, d.N) if d.may[f][0] != d.may[f0][0]), 99); D = D if cat < .15 else min(D, cat);      # máy cắt sang cú khác thì thôi, khỏi rơi vào mặt ai ở cú sau
-                so = 3 if ten in ('tim', 'ngu', 'sao') else 2 if ten == 'mo_hoi' else 1; nay = .5 if ten in ('tim', 'ngu', 'not_nhac') else -.25 if ten == 'mo_hoi' else .08
+                roi = ten in ('mo_hoi', 'nuoc_mat'); so = 3 if ten in ('tim', 'ngu', 'sao') else 2 if roi else 1; nay = .5 if ten in ('tim', 'ngu', 'not_nhac') else -.25 if roi else .08
                 xs = [(-1)**j*ngang*(.35+.45*j) if ten != 'ngu' else ngang*(.4+.35*j) for j in range(so)]; dx, dz, ti = d.cho_bieu(n, t, D, xs, K['lo'][1]*.35, H+c*.55, c, nay)
                 for j, x in enumerate(xs):      # tim, sao, Z bay thành chùm. Chạy theo giờ thật của phim, quay chậm không làm hiện trễ
-                    s_ = (1-.24*j)*ti; d.them(1, (x*ti+dx, K['lo'][1]*.35, H+c*.55+dz), t+.14*j, (0, 0, nay), D, 0, 0, c*s_, c*s_, a, 1., b, .16*(-1)**j if ten not in ('mo_hoi',) else 0., 0., BIEU, d.ohinh(hinh), i+1, vien=1., nhom=BAY)
+                    s_ = (1-.24*j)*ti; d.them(1, (x*ti+dx, K['lo'][1]*.35, H+c*.55+dz), t+.14*j, (0, 0, nay), D, 0, 0, c*s_, c*s_, a, 1., b, .16*(-1)**j if not roi else 0., 0., BIEU, d.ohinh(hinh), i+1, vien=1., nhom=BAY)
 
     def cho_bieu(d, n, t, D, xs, y, z, c, nay):
         """Dời biểu tượng sang bên, lên cao hoặc thu nhỏ khi nó rơi vào mặt nhân vật nào đó trên màn hình."""

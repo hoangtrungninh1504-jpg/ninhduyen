@@ -132,17 +132,18 @@ Không dùng nhân vật, câu cửa miệng, thương hiệu của phim, game, 
 | `xuong = nv.nhay(t, cao=1.2)` | bay qua dốc app tự đặt | tốc độ 12 trở lên, trống 30 m phía trước; trả về giây chạm đất. `doc=False` là nhảy cẫng tại chỗ. Hai xe cùng làn thì chỉ gọi cho xe trước |
 | `nv.xoay(t)` · `nv.giat_minh(t)` | quay tít (trống 4 m) · nảy lên, mắt tròn | |
 | `nv.lac_lu(t, den)` · `a.cham_ve(b, t)` | nhún theo nhạc · cụng vè thay bắt tay | cụng vè cần chạy song song, cùng `s` |
-| `nv.bieu_tuong(t, 'tim')` | `tim sao cham_than cham_hoi mo_hoi bong_den not_nhac gian ngu` | |
+| `nv.bieu_tuong(t, 'tim')` | `tim sao cham_than cham_hoi mo_hoi bong_den not_nhac gian ngu nuoc_mat` | |
 | `p.hieu_ung(t, tên, tai=nv, to=1)` | `no tia_lua khoi bui nuoc lua phao_giay lap_lanh` | `lech=(x, y, z)` để lệch khỏi xe |
 | `p.hieu_ung(t, 'phao_hoa', dai=4, mau=None, to=1)` | pháo hoa trên trời, mọi bối cảnh, ngày lẫn đêm; bông đầu nở đúng giây `t`, kèm tiếng nổ khi tiếng tự động bật (tắt mà người dùng xin thì thêm `p.am('tieng_no', t, to=.4)`) | app tự tìm khoảng trời trong khung, nên quay từ sau lưng ngước lên: `p.quay('bam_sau', nv, co='toan', cao=-12)`, rồi cắt sang mặt người xem. Không cần `tai`; `mau=(1, .3, .6)` nếu xin một màu |
 | `p.hieu_ung(t, tên)` | bay khắp cảnh: `la canh_hoa tuyet bong_bong dom_sang phao_giay`; màn hình: `loe_sang rung_may vach_toc` | thứ bay khắp cảnh: cả phim một thứ |
 | `p.thoi_tiet('mua')` | `mua` (mưa rơi, đường ướt), `tuyet` (tuyết rơi, đường phủ trắng), `u_am` (trời xám, không mưa) | cả cảnh một thời tiết, mọi bối cảnh; `manh` từ .4 lất phất đến 1.6 to; kèm tiếng `p.nen('mua')` |
 | `p.cham_lai(t, dai=.8, toc=.35)` | quay chậm | một lần, đúng khoảnh khắc đáng nhớ, không có lời; ghi trước `nhay` |
-| `p.mau_sac(t, tên)` | `thuong ruc_ro am mat vui buon cang_thang mo_mong` | đổi theo cảm xúc |
+| `p.mau_sac(t, tên)` | `thuong ruc_ro am mat vui cang_thang mo_mong` | chọn một tông tươi cho cả phim; đoạn buồn giữ nguyên tông đang có |
 | `p.chu(t, 'BOOM!', kieu='no', cho='tren_phai', mau='cam', to=1)` | chữ nảy; `kieu`: `no vut ten phu`; `cho`: `giua tren duoi trai phai tren_trai tren_phai` | app tự dời khỏi mặt; `duoi` là chỗ phụ đề; không emoji |
 
 - Mỗi 15 giây nhiều nhất: 1 tên phim, 3 chữ hô, 1 `cham_lai`, 2 `no`. Mỗi lúc một chữ lớn, hai hiệu ứng lớn. Hai pha của cùng một xe cách nhau 0,5 giây sau khi pha trước xong (riêng `tang_toc` rồi `nhay` thì nối liền được).
 - Cao trào là nhiều thứ cùng một giây: `giat_minh`, `no`, chữ, `cham_lai`, tiếng nổ. Ngay trước đó để một cú lặng.
+- **Đoạn buồn không làm xám, không làm nhạt màu phim.** Kể bằng diễn xuất: `nv.cam_xuc(t, 'buon')` (nước mắt tự hiện), thú cúi đầu `dau_gat=1, nhin_z=-.7, chui=.08`, xe `nhin_z=-.7, chui=.08, nhun=-.08` và chạy chậm lại, nói `toc=3.4`, nhạc `nhac_buon` hoặc `nhac_nhi_buon`, cú `can` giữ lâu; có bạn lại gần an ủi thì càng rõ. Hết buồn thì nét mặt, nhạc trở lại vui.
 - Phim tình cảm: chỉ màu, đèn, `dom_sang`, biểu tượng.
 - **Chữ trên hình dùng cho người xem nhiều nước:** tiếng động, chữ hô, tên phim viết kiểu quốc tế, ngắn, không dấu tiếng Việt: `BOOM! CRASH! SCREECH! WHOOSH! VROOM! POW! SPLASH! HONK! GO! WOW! WIN!`. Không viết BÙM, KÉT, RẦM, VÚT, VỀ NHẤT. Chỉ ghi chữ Việt khi người dùng yêu cầu hiện đúng chữ đó. Lời thoại vẫn theo thứ tiếng của lời kể, trừ khi lời nhắc ghi phim nói tiếng Anh.
 - Khung dọc: chữ tối đa 9 ký tự.

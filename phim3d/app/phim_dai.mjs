@@ -251,6 +251,7 @@ const noiChieu = (cuoi) => `${cuoi.some((x) => x.chieu === 'ngược chiều') ?
 /** Tông màu còn lại ở cuối một chương, lấy lệnh p.mau_sac muộn nhất; không đọc chắc được thì null. */
 export function mauCuoi(canh) {
   let m; try { m = [...readFileSync(canh, 'utf8').matchAll(/^[^#\n]*\.mau_sac\(\s*([^,]+),\s*['"](\w+)['"]/gm)]; } catch { return null; }
+  m = m.filter((x) => x[2] !== 'buon'); // tên cũ, không đổi màu phim
   if (!m.length) return null; const t = m.map((x) => Number(x[1])); if (t.some(Number.isNaN)) return m.length === 1 ? m[0][2] : null; return m[t.lastIndexOf(Math.max(...t))][2];
 }
 
