@@ -523,7 +523,7 @@ def dung_thu(ten, col, mat_do=1.):
         h *= .78+.22*cos(a) if kc != 'sau' else (.85+.12*(i % 3))
         g = tien_rang(h+.10, rong_r*(1.12 if R.get('vuong') else .98)*(1.12 if nanh else 1), R.get('vuong'))
         vv = g[0]; vv = vv@A([[cos(a), sin(a), 0], [-sin(a), cos(a), 0], [0, 0, 1]])
-        if len_: vv = vv*(1, 1, -1); rt.append((vv+p+A((0, 0, ho+.10)), [q[::-1] for q in g[1]]))
+        if len_: k_ = .10-.06*(so/R['n'])**2; vv = vv*(1, 1, -(h+k_)/(h+.10)); rt.append((vv+p+A((0, 0, ho+k_)), [q[::-1] for q in g[1]]))      # răng trong cùng chân nông, khỏi lòi qua da gần khoé
         else: rd.append((vv*(1, 1, h/(h+.10)*(1-.35*(so/R['n'])**2))+p-A((0, 0, ho+.02)), g[1]))      # chân răng dưới nông: cằm thót vào, cắm sâu là lòi ra ngoài da
     if rieng: rt, rd = s.xep_rang(vien, aa, dd)
     for o in [nhom(T(t_), q_, [ng], c, ch, vi_tri=vt) for t_, q_, ch, vt in (('rang_tren', rt, than, (0, 0, 0)), ('rang_duoi', rd, ham, -kh)) if q_]:
