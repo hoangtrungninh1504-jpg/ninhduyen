@@ -44,6 +44,8 @@ def _nguon(ten, da=None):
 def _khoa(mo_dun):
     # không băm file này (nó nhập mọi mô đun): đổi cách cất thì tăng PHIEN
     h = hashlib.sha256(f'{PHIEN} {bpy.app.version_string} {sys.byteorder}'.encode())
+    for f in sorted(glob.glob(os.path.join(glob.escape(GOC_NGUON), 'xe_*.npz'))):      # bộ phận xe mẫu đổi thì phải dựng lại
+        with open(f, 'rb') as t: h.update(t.read())
     for k, v in sorted(_nguon(mo_dun).items()): h.update(f'\0{k} {len(v)}\0'.encode()); h.update(v)
     return h.hexdigest()[:16]
 

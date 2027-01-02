@@ -16,6 +16,26 @@ def manh(me):
     a = np.concatenate([[f[0]]*len(f) for f in F]); b = np.concatenate(F); c = connected_components(coo_matrix((np.ones(len(a)), (g[a], g[b])), shape=(g.max()+1,)*2), directed=False)[1]; return v.reshape(-1, 3), F, np.array([c[g[f[0]]] for f in F])
 
 
+def lay_mau(px, uv):
+    """Màu của ảnh tại uv, nội suy giữa bốn điểm ảnh."""
+    H, W = px.shape[:2]; x, y = np.clip(uv[:, 0]*W-.5, 0, W-1.001), np.clip(uv[:, 1]*H-.5, 0, H-1.001); i, j = x.astype(int), y.astype(int); a, b = (x-i)[:, None], (y-j)[:, None]
+    return (px[j, i]*(1-a)+px[j, i+1]*a)*(1-b)+(px[j+1, i]*(1-a)+px[j+1, i+1]*a)*b
+
+
+def chia_min(me, px, nho=.010, lan=9):
+    """Chia nhỏ lưới ở những chỗ hình sơn đổi màu, tới khi cạnh ngắn hơn nho mét: mép hình sắc mà chỗ trơn vẫn thưa."""
+    import bmesh
+    b = bmesh.new(); b.from_mesh(me); bmesh.ops.triangulate(b, faces=b.faces); lp = b.loops.layers.uv.active
+    for _ in range(lan):
+        E = [e for e in b.edges if e.calc_length() > nho and e.link_loops]
+        if not E: break
+        U = np.array([(*e.link_loops[0][lp].uv, *e.link_loops[0].link_loop_next[lp].uv) for e in E]); t = np.linspace(0, 1, 9); C = np.stack([lay_mau(px, U[:, :2]*(1-k)+U[:, 2:]*k) for k in t], 1); khac = np.abs(C-C[:, :1]).max((1, 2)) > .10
+        D = [e for e, k in zip(E, khac) if k]
+        if not D: break
+        bmesh.ops.subdivide_edges(b, edges=D, cuts=1); bmesh.ops.triangulate(b, faces=[f for f in b.faces if len(f.verts) > 3])
+    ra = bpy.data.meshes.new('min'); b.to_mesh(ra); b.free(); return ra
+
+
 def ten_bo(goc, vl, lo, hi):
     """Mảnh này thuộc bộ phận nào. lo, hi: hộp bao theo mét của tệp gốc."""
     x = 'T' if lo[0] > -.05 else 'P' if hi[0] < .05 else ''; t = (lo+hi)/2
@@ -40,8 +60,8 @@ def chay(vao, ra, ti_le=.745):
     for o in [o for o in bpy.data.objects if o.type == 'MESH']:
         goc = o.parent.name if o.parent else o.name; m = o.data.materials[0]; vl = m.name.split('.')[0]; anh = next((n.image for n in m.node_tree.nodes if n.type == 'TEX_IMAGE' and n.image), None); me = o.data
         if anh:
-            md = o.modifiers.new('s', 'SUBSURF'); md.subdivision_type = 'SIMPLE'; md.levels = 1; bpy.context.view_layer.update(); me = bpy.data.meshes.new_from_object(o.evaluated_get(bpy.context.evaluated_depsgraph_get()))
-            W, H = anh.size; px = np.array(anh.pixels[:], 'f4').reshape(H, W, 4)[..., :3]; uv = np.empty(len(me.loops)*2, 'f4'); me.uv_layers.active.data.foreach_get('uv', uv); uv = uv.reshape(-1, 2); c = px[np.clip((uv[:, 1]*H).astype(int), 0, H-1), np.clip((uv[:, 0]*W).astype(int), 0, W-1)]; c = np.where(c <= .04045, c/12.92, ((c+.055)/1.055)**2.4)
+            W, H = anh.size; px = np.array(anh.pixels[:], 'f4').reshape(H, W, 4)[..., :3]; me = chia_min(o.data, px)
+            uv = np.empty(len(me.loops)*2, 'f4'); me.uv_layers.active.data.foreach_get('uv', uv); c = lay_mau(px, uv.reshape(-1, 2)); c = np.where(c <= .04045, c/12.92, ((c+.055)/1.055)**2.4)
             L = np.empty(len(me.loops), int); me.loops.foreach_get('vertex_index', L); mau = np.zeros((len(me.vertices), 3)); k = np.zeros(len(mau)); np.add.at(mau, L, c); np.add.at(k, L, 1); mau /= np.maximum(k, 1)[:, None]
         else: mau = None
         v, F, dao = manh(me); M = np.array(o.matrix_world); v = v@M[:3, :3].T+M[:3, 3]; N = np.empty(len(me.vertices)*3); me.vertices.foreach_get('normal', N); N = N.reshape(-1, 3)@M[:3, :3].T

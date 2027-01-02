@@ -129,6 +129,10 @@ struct Vl { vec3 mau; float nham, kim, phu, px, che; vec3 sang; };
 vec3 troi(float z, float hang){ return textureLod(uLUT,vec2((z*.5+.5)*${((LUT_W - 1) / LUT_W).toFixed(6)}+${(.5 / LUT_W).toFixed(6)},(hang+.5)/${LUT_H}.),0.).rgb; }     // Lod tường minh: hàm này nằm trong nhánh rẽ, bộ dịch của Direct3D không phải tính đạo hàm
 // nhân vật phản chiếu cảnh thật quanh nó; vật tĩnh dùng dải màu trời là đủ
 vec3 moiTruong(vec3 R, float r){ if(uCoMT<.5||vTinh>.5) return troi(R.z,r*7.); return pow(textureLod(uMT,R,max(0.,log2(170.*r*r+.5))).rgb,vec3(2.2)); }
+// Đèn mảng như trong phòng chụp, chỉ soi lên nhân vật, xe, đồ vật: kim loại và sơn bóng có vệt sáng lớn để phản chiếu, không chỉ có trời xanh.
+float mangDen(vec3 R, vec3 d, vec2 co, float r){ vec3 u=normalize(cross(vec3(0.,0.,1.),d)),v=cross(d,u); float z=dot(R,d); vec2 q=abs(vec2(dot(R,u),dot(R,v))/max(z,.05))-co; float m=.05+r*1.3; return z>0.?smoothstep(m,-m,max(q.x,q.y)):0.; }
+vec3 phongChup(vec3 R, float r){ vec2 n=normalize(uNang.xy+1e-4),t=vec2(-n.y,n.x); float yeu=1./(1.+3.*r);
+  return (vec3(1.,.95,.86)*2.6*mangDen(R,normalize(vec3(n*.75+t*.5,.62)),vec2(.42,.26),r)+vec3(.86,.93,1.)*1.1*mangDen(R,normalize(vec3(n*.45-t*.9,.40)),vec2(.30,.50),r)+vec3(1.,.90,.74)*2.2*mangDen(R,normalize(vec3(-n,.55)),vec2(.95,.12),r))*yeu; }
 // lọc rộng ít nhất bằng một điểm ảnh trên màn hình (a, b: bước sang điểm ảnh bên cạnh, tính theo bản đồ bóng) để mép bóng không răng cưa, không bò khi máy chạy
 float pcf(sampler2DShadow s, vec3 p, vec2 a, vec2 b){ const float e=1.1/BONG_; a*=.45; b*=.45;
   vec2 u=a,v=b; if(length(u)<e) u=vec2(e,0.); if(length(v)<e) v=vec2(0.,e); if(abs(u.x*v.y-u.y*v.x)<e*e*.5){ vec2 d=length(u)>length(v)?u:v; u=d; v=vec2(-d.y,d.x)*e/length(d); }
@@ -200,12 +204,13 @@ vec4 chieu(Vl m, vec3 N, vec3 V){
   if(nv_) nen*=max(vec3(che),((che*(2.04*m.mau-.33)+(-4.8*m.mau+.64))*che+(2.76*m.mau+.69))*che);
   // lòng chảo kim loại (mâm bánh) soi chính nó nên đậm màu thêm
   vec3 soi=mix(vec3(1.),m.mau/max(max(m.mau.r,max(m.mau.g,m.mau.b)),.01),m.kim*(1.-che));
-  nen+=(F0*ab.x+ab.y*min(1.,m.px*4.))*mix(uDoi,moiTruong(R,r),che_)*soi*duoi;
+  vec3 mt=moiTruong(R,r),pc=vec3(0.); if(nv_){ pc=phongChup(R,r)*smoothstep(.15,.75,che)*dot(uTroiE,vec3(.1)); mt=mix(mt,vec3(dot(mt,vec3(.3,.55,.15))),.55*m.kim)+pc; }     // kim loại bớt ám xanh trời
+  nen+=(F0*ab.x+ab.y*min(1.,m.px*4.))*mix(uDoi,mt,che_)*soi*duoi;
   tt+=(F0+(1.-F0)*pow(1.-vh,5.))*ggx(nh,nl,nv,a)*uNangMau*s;
   for(int i=0;i<uSoDen;i++){ vec4 p=uDen[i*3],h=uDen[i*3+1]; vec3 l=p.xyz-vW; float d2=max(dot(l,l),.04); l/=sqrt(d2);
     tt+=kt*uDen[i*3+2].rgb*smoothstep(p.w,h.w,dot(-l,h.xyz))*max(dot(N,l),0.)/(d2*PI);
     if(!nv_&&uTT.x>0.&&m.phu>.1){ vec3 g=normalize(l+V); float c=max(dot(N,g),0.); tt+=uDen[i*3+2].rgb*m.phu*.05*min(ggx(c,max(dot(N,l),0.),nv,.10),6.)*max(dot(N,l),0.)/max(d2*.12,1.); } }     // đèn loang trên đường ướt
-  if(m.phu>0.){ float f=min((.04+.96*pow(1.-nv,5.))*m.phu,.85); nen=nen*(1.-f)+f*mix(uDoi,moiTruong(R,.06),che_)*duoi; tt=tt*(1.-f)+(.04+.96*pow(1.-vh,5.))*m.phu*ggx(nh,nl,nv,.022)*uNangMau*s; }
+  if(m.phu>0.){ float f=min((.04+.96*pow(1.-nv,5.))*m.phu,.85); nen=nen*(1.-f)+f*mix(uDoi,(nv_?mix(moiTruong(R,.06),vec3(dot(moiTruong(R,.06),vec3(.35,.5,.15))),.6):moiTruong(R,.06))+(nv_?1.5*phongChup(R,.06)*smoothstep(.15,.75,che)*dot(uTroiE,vec3(.1)):vec3(0.)),che_)*duoi; tt=tt*(1.-f)+(.04+.96*pow(1.-vh,5.))*m.phu*ggx(nh,nl,nv,.022)*uNangMau*s; }
   if(!nv_) nen*=gamXe(vW,N);
   nen+=bu(m,N,V,nen+tt);
   return raMau(nen+tt+m.sang,nen); }

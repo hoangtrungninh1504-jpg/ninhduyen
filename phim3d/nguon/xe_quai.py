@@ -120,6 +120,7 @@ def bo_mau():
     return _BO
 
 
+SON_DO = (.56, .012, .004)      # sơn đỏ khi lên phim: bớt lam để ngoài nắng không ngả hồng
 SON_GOC = A(.578, .007, .011)      # đỏ gốc của mẫu; mảnh nào gần màu này thì đổi theo màu sơn người dùng chọn
 VL_QUAI = dict(Den=dict(mau=(.010, .010, .013), nham=.42), Lop=dict(mau=(.016, .016, .018), nham=.78), Thep=dict(mau=(.62, .64, .68), nham=.20, kim_loai=1.), Thep_toi=dict(mau=(.055, .06, .075), nham=.36, kim_loai=.85), Vang=dict(mau=(.95, .47, .03), nham=.30, phu_bong=.8), Hong=dict(mau=(.10, .004, .007), nham=.5),
     Rang=dict(mau=(.92, .84, .66), nham=.32, phu_bong=.6), Dong_tu=dict(mau=(.006, .002, .002), nham=.22, phu_bong=.8), Kinh=dict(mau=(.008, .012, .022), nham=.06, phu_bong=1.), Sung=dict(mau=(.79, .65, .38), nham=.42, phu_bong=.25), Mat=dict(mau=(1., .56, .02), nham=.22, phu_bong=1., phat_sang=.35), Lua=dict(mau=(1., .16, .0), nham=.5, phat_sang=1.6), Lua_vang=dict(mau=(1., .58, .03), nham=.5, phat_sang=2.2))
@@ -128,10 +129,10 @@ VL_QUAI = dict(Den=dict(mau=(.010, .010, .013), nham=.42), Lop=dict(mau=(.016, .
 def _vl(s, ten, mau):
     """Vật liệu của một mảnh. mau: {vai: màu} người dùng chọn."""
     k = {'Son': 'son', 'Son_tron': 'son', 'Vang': 'mam', 'Mat': 'mat', 'Sung': 'sung'}.get(ten)
-    if ten == 'Son': return s.M('q_Son', mau=(1, 1, 1), nham=.20, phu_bong=1., thuoc_tinh='Mau')
+    if ten == 'Son': return s.M('q_Son', mau=(1, 1, 1), nham=.28, phu_bong=1., thuoc_tinh='Mau')
     if ten == 'Den_pha': return s.M('den_pha', (1, .90, .55), 2.4)
     if ten == 'Den_hau': return s.M('den_hau', (1, .03, .02), 2.2)
-    b = dict(mau=tuple(SON_GOC), nham=.20, phu_bong=1.) if ten == 'Son_tron' else dict(VL_QUAI[ten])
+    b = dict(mau=SON_DO, nham=.28, phu_bong=1.) if ten == 'Son_tron' else dict(VL_QUAI[ten])
     if k in mau: b['mau'] = tuple(mau[k])
     return s.M('q_'+ten, **b)
 
@@ -145,7 +146,7 @@ def _manh(s, bo, cha, goc, mau, ten=None, chinh=None):
         c = None
         if k[:-1]+'c' in B:
             c = (B[k[:-1]+'c']/255.)**2; w = np.clip(1-np.linalg.norm(c-SON_GOC, axis=1)/.22, 0, 1)[:, None]
-            if 'son' in mau: c = c*(1-w)+A(*mau['son'])*w
+            c = c*(1-w)+A(*mau.get('son', SON_DO))*w
             if 'lua' in mau: n = np.clip((c[:, 0]-.5)/.3, 0, 1)[:, None]*(1-w); c = c*(1-n)+A(*mau['lua'])*n*(.55+.45*c[:, 1:2]/max(1e-6, c[:, 1].max()))
             c = np.c_[c, np.ones(len(c))]
         me = mesh(f'{s.ten}_{ten or bo.upper()}_{vl}', v-A(*goc), f, [_vl(s, vl, mau)], **({'mau': c} if c is not None else {})); me.set_sharp_from_angle(angle=math.radians(38)); ra.append(vat_the(me.name, me, s.col, cha))
@@ -178,7 +179,7 @@ def quai_lua(col):
         m = np.vstack([B[k] for k in B if k.startswith(f'may_{t}|') and k.endswith('|v')]).astype(float); cm = m.mean(0); y = s.rong('MAY_'+t, s.than, cm-T0); _manh(s, 'may_'+t, y, cm, mau)
         s.dk(y, 'location', f'{(cm-T0)[2]:.4f}+.085*max(a,0)-.015*b', 2, a='may', b='nham_mat'); s.dk(y, 'rotation_euler', f'{sg}*(.34*max(a,0)+.06*min(a,0))', 1, a='may')
         d = m-cm; g = math.atan2(*np.linalg.svd(d[:, [0, 2]], full_matrices=False)[2][0][::-1]); g = (g+pi/2) % pi-pi/2; u = A(-math.sin(g), 0, math.cos(g)); dinh = tm+u*((V-tm)@u).max()*1.04
-        li = s.rong('MI_'+t, s.than, dinh-T0); li.rotation_euler = (0, -g, 0); R = A([math.cos(g), 0, math.sin(g)], [0, 1, 0], u); P = (tm+(V-tm)*(1.07, 1.16, 1.07)-dinh)@R.T; me = mesh(f'{s.ten}_MI_{t}', P, B[f'mat_{t}|Mat|f'], [s.M('mi', mau=tuple(.72*q for q in mau.get('son', SON_GOC)), nham=.3, phu_bong=.8)]); vat_the(me.name, me, s.col, li)
+        li = s.rong('MI_'+t, s.than, dinh-T0); li.rotation_euler = (0, -g, 0); R = A([math.cos(g), 0, math.sin(g)], [0, 1, 0], u); P = (tm+(V-tm)*(1.07, 1.16, 1.07)-dinh)@R.T; me = mesh(f'{s.ten}_MI_{t}', P, B[f'mat_{t}|Mat|f'], [s.M('mi', mau=tuple(.72*q for q in mau.get('son', SON_DO)), nham=.3, phu_bong=.8)]); vat_the(me.name, me, s.col, li)
         s.dk(li, 'scale', 'min(1,max(.02,a+.22*max(0,-b)*0))', 2, a='nham_mat', b='may')
     if b.get('lua', True):      # gầm há miệng thì ống xả phụt lửa
         c = A(0, -.60, 2.50); e = s.rong('LUA', s.than, c-T0); _manh(s, 'lua', e, c, mau); [s.dk(e, 'scale', 'max(.001,min(1,(a-.45)*3))', i, a='ham') for i in range(3)]
