@@ -206,7 +206,7 @@ def _than_xe(xe):
 class DuongXe:
     """Ma trận gốc xe và thân xe theo khung. that=True: đọc từ mốc đã ghi (sau khi xe _chay), còn lại là ước theo đường chạy để máy quay ngắm trước."""
     def __init__(s, xe, T, that):
-        n = len(T); s.M = np.tile(np.eye(4), (n, 1, 1)); s.lai = np.zeros(n); s.v = A([xe._s(max(0., t)) for t in T]); th = _than_xe(xe); tam = .5 if th.name.split('.')[0].endswith('_THAN') else 0.; s.goc = A((0, 0, tam)); s.B = np.tile(np.eye(4), (n, 1, 1)); s.q = np.zeros(n)
+        n = len(T); s.M = np.tile(np.eye(4), (n, 1, 1)); s.lai = np.zeros(n); s.v = A([xe._s(max(0., t)) for t in T]); th = _than_xe(xe); tam = float(th.get('tam', .5)) if th.name.split('.')[0].endswith('_THAN') else 0.; s.goc = A((0, 0, tam)); s.B = np.tile(np.eye(4), (n, 1, 1)); s.q = np.zeros(n)
         if that:
             nut = _nut_theo_khung(xe.xe, n); s.lai = nut('lai'); s.q = nut('quang_duong')
             for i in range(n): s.M[i] = xe.vet[min(i, len(xe.vet)-1)]['M']
