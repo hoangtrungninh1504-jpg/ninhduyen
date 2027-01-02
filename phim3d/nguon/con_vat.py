@@ -726,7 +726,7 @@ def dung(ct, col, mat_do=1.):
     # khung bao: đo bằng khối thô
     P = A([q for n_, q in B.khop.items() if n_ not in ('phu_chan_T_3', 'phu_chan_P_3')]); lo, hi = P.min(0)-.42, P.max(0)+.42; dau_hi = d.ra(getattr(S, 'hop', ((-1.75, -3.15, 1.3), (1.75, 3.5, 4.)))[1]); dau_lo = d.ra(getattr(S, 'hop', ((-1.75, -3.15, 1.3), (1.75, 3.5, 4.)))[0]); hi = np.maximum(hi, (dau_hi[0], hi[1], dau_hi[2])); lo = np.minimum(lo, (dau_lo[0], dau_lo[1], lo[2])); lo[2] = max(lo[2], -.02) if loai != 'ca' else lo[2]
     q = np.stack(np.meshgrid(*[np.arange(a, b, .035) for a, b in zip(lo, hi)], indexing='ij'), -1).reshape(-1, 3); q = q[da_ngoai(q) < .035]; lo, hi = q.min(0)-.045, q.max(0)+.045
-    v, t = nan(f, lo, hi, (21000 if g['hoa_van'] != 'dom' else 15500)*mat_do*(1. if S.long else 1.4)*(1.35 if hasattr(B, 'min_dau') else 1), [(d.ra((0, -.95, 2.35)), 1.05*d.k*(1 if not hasattr(B, 'min_dau') else 1.25), getattr(B, 'min_dau', 1.55)), *[(A(c_)*(sg, 1, 1), R, m) for c_, R, m in B.tam for sg in (-1, 1)]])
+    v, t = nan(f, lo, hi, (21000 if g['hoa_van'] != 'dom' else 15500)*mat_do*(1. if S.long else 1.2)*(1.35 if hasattr(B, 'min_dau') else 1), [(d.ra((0, -.95, 2.35)), 1.05*d.k*(1 if not hasattr(B, 'min_dau') else 1.25), getattr(B, 'min_dau', 1.55)), *[(A(c_)*(sg, 1, 1), R, m) for c_, R, m in B.tam for sg in (-1, 1)]])
     # trọng số
     dd = d(v); q = d.vao(v); X = B.xuong; phu_dau = []
     if d.voi:

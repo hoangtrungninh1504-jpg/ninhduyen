@@ -6,7 +6,7 @@ import json, os, subprocess, sys, wave
 import numpy as np
 from PIL import Image
 
-ANH = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', '..', 'anh'); FPS, R, C = 24, 640, 360
+ANH = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'anh_cover'); FPS, R, C = 24, 640, 360      # ảnh riêng, cố định: đổi hình trong app không làm lệch đáp án
 # ảnh, số khung, máy, cách vào cú
 CU = [('ho', 47, 'day', 'cat'), ('pho_1', 36, 'phai', 'cat'), ('te', 29, 'yen', 'cat'), ('rung_1', 54, 'keo', 'cat'), ('gio', 40, 'trai', 'hoa'), ('soi', 34, 'len', 'cat')]
 MAY = {'day': 'đẩy vào', 'keo': 'kéo ra', 'phai': 'lia sang phải', 'trai': 'lia sang trái', 'len': 'ngẩng lên', 'yen': 'đứng yên'}
