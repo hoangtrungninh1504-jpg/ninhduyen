@@ -43,14 +43,15 @@ const dong = async () => { await srv.hang.tat(); srv.close(); srv.closeAllConnec
 before(mo); beforeEach(() => { KHOA.gb = 32; process.env.NTV_RAM_TRONG_GB = '20'; }); after(async () => { await dong(); try { rmSync(GOC, { recursive: true, force: true, maxRetries: 20, retryDelay: 250 }); } catch { /* Windows còn giữ tệp tạm */ } });
 
 test('mặc định 3 chương, chọn được 1 tới 5, nhớ qua lần mở sau và không làm mất kiểu vẽ', async () => {
-  assert.equal(M.soLuong(), 3); assert.deepEqual((await goi('/api/trang-thai')).j.so_luong, { chon: 3, may: 4, gb: 32 });
+  assert.equal(M.soLuong(), 3); assert.deepEqual((await goi('/api/trang-thai')).j.so_luong, { chon: 3, may: 5, gb: 32 });
   for (const so of [0, 6, 2.5, '3', null, -1]) assert.equal((await goi('/api/so-luong', { so })).ma, 400, String(so)); assert.equal(M.soLuong(), 3);
   await M.datKieuVe('nhanh'); for (const so of [1, 2, 4, 5]) { assert.equal((await goi('/api/so-luong', { so })).ma, 200); assert.equal(M.soLuong(), so); }
   await M.datKieuVe('ky'); assert.equal(M.soLuong(), 5, 'đổi kiểu vẽ không mất số chương'); await M.datKieuVe('nhanh'); await goi('/api/so-luong', { so: 3 }); assert.equal((await goi('/api/trang-thai')).j.so_luong.chon, 3);
 });
 
 test('số chương theo bộ nhớ máy, chia khối theo nơi, ước giờ', () => {
-  assert.deepEqual([8, 12, 14, 16, 22, 24, 31, 32, 64].map((g) => S.luongTheoRam(g)), [1, 1, 2, 2, 3, 3, 4, 4, 5]); assert.deepEqual([14, 24, 32].map((g) => S.luongTheoRam(g, 3840 * 2160)), [1, 2, 4], 'vẽ 4K thì bớt một');
+  assert.deepEqual([8, 12, 14, 16, 22, 24, 31, 32, 64].map((g) => S.luongTheoRam(g)), [1, 1, 4, 4, 5, 5, 5, 5, 5]); assert.deepEqual([14, 24, 32].map((g) => S.luongTheoRam(g, 3840 * 2160)), [3, 4, 5], 'vẽ 4K thì bớt một');
+  const cu = process.env.NTV_RAM_TRONG_GB; process.env.NTV_RAM_TRONG_GB = '6'; try { assert.deepEqual([0, 1, 2].map((k) => S.duRam(k)), [true, true, process.platform === 'darwin'], 'còn 6 GB mà hai chương vừa mở: chưa mở thêm'); } finally { process.env.NTV_RAM_TRONG_GB = cu; }
   const c = (noi, vao, noi_them) => ({ noi, vao, noi_them }), ds = [c('a', 'cat'), c('a', 'cat'), c('a', 'den'), c('b', 'cat', ['a']), c('a', 'cat')]; assert.deepEqual(S.chiaKhoi(ds), [[0, 1], [2], [3, 4]]);
   const k = [[{ viet: 100, ve: 10 }], [{ viet: 100, ve: 10 }], [{ viet: 100, ve: 10 }]]; assert.equal(S.uocSong(k, 1), 310); assert.equal(S.uocSong(k, 3), 130);
 });
@@ -67,7 +68,7 @@ test('chọn 1 thì viết lần lượt; chọn 5 thì đủ 5', can, async () 
 });
 
 test('máy ít bộ nhớ thì tự giảm; lúc đầy bộ nhớ thì chưa mở thêm chương và nói rõ', can, async () => {
-  for (const [gb, n] of [[8, 1], [16, 2]]) { KHOA.gb = gb; const id = await tao({ dai: 60 }); await xong(id); assert.equal(song(id).dinh, n, `máy ${gb} GB`); dungPhim(id, 60); }
+  await goi('/api/so-luong', { so: 5 }); process.env.NTV_VIET_TRUOC = '0'; try { for (const [gb, n] of [[8, 1], [16, 4]]) { KHOA.gb = gb; const id = await tao(); await xong(id); assert.equal(song(id).dinh, n, `máy ${gb} GB`); dungPhim(id); } } finally { delete process.env.NTV_VIET_TRUOC; await goi('/api/so-luong', { so: 3 }); }
   KHOA.gb = 32; process.env.NTV_RAM_TRONG_GB = '1'; if (process.platform === 'darwin') return;
   const id = await tao({ dai: 60 }); await cho(() => /đầy bộ nhớ nên tạm chưa mở thêm/.test(viec(id).buoc), 'câu báo đầy bộ nhớ'); await cho(() => song(id).mo.length, 'chương đầu'); await new Promise((r) => setTimeout(r, 900)); assert.equal(song(id).dinh, 1); process.env.NTV_RAM_TRONG_GB = '20'; await xong(id); dungPhim(id, 60);
 });
@@ -116,7 +117,7 @@ test('Cài đặt: bấm chọn số chương, máy ít bộ nhớ thì nói rõ
   const id = '20260101000000song01', v = { id, prompt: 'Hổ', tieu_de: 'Hổ đi chơi', boi_canh: 'rung', nhan_vat: [], loi_thoai: [], chat_luong: 'nhap', ti_le: 'ngang', dai: 60, tao_luc: Date.now(), xep_luc: 1, bat_dau: Date.now() - 5000, trang_thai: 'claude', buoc: 'Claude đang viết chương 1 và 2', chuong: { tong: 3, xong: 0, nay: 1, ten: 'Mở đầu', dang: [{ so: 1, ten: 'Mở đầu', viet: true, buoc: 'Claude đang viết cảnh' }, { so: 2, ten: 'Lên phố', viet: true, buoc: '' }] } };
   const b = await pw.chromium.launch(), p = await b.newPage({ viewport: { width: 1280, height: 860 } }), hong = []; p.on('pageerror', (e) => hong.push(e.message));
   try {
-    KHOA.gb = 16; await p.goto(`${goc}/#cai-dat`); await p.waitForSelector('#cd-luong'); assert.equal(await p.$eval('#cd-luong input:checked', (x) => x.value), '3'); assert.match(await p.textContent('#cd-luong'), /Máy có 16 GB bộ nhớ nên app chỉ chạy tối đa 2 chương cùng lúc/);
+    KHOA.gb = 16; await p.goto(`${goc}/#cai-dat`); await p.waitForSelector('#cd-luong'); assert.equal(await p.$eval('#cd-luong input:checked', (x) => x.value), '3'); assert.doesNotMatch(await p.textContent('#cd-luong'), /Máy có/, 'máy 16 GB chạy đủ 3 chương'); await p.click('#cd-luong label:nth-child(5)'); await cho(() => M.soLuong() === 5, 'lưu 5 chương'); assert.match(await p.textContent('#cd-luong'), /Máy có 16 GB bộ nhớ nên app chỉ chạy tối đa 4 chương cùng lúc/);
     await p.click('#cd-luong label:nth-child(1)'); await cho(() => M.soLuong() === 1, 'lưu lựa chọn'); assert.match(await p.textContent('#cd-luong'), /Viết lần lượt từng chương/); if (process.env.NTV_ANH) { await p.locator('#cd-luong').scrollIntoViewIfNeeded(); await p.screenshot({ path: path.join(process.env.NTV_ANH, 'so_luong.png') }); }
     mkdirSync(srv.hang.d(id), { recursive: true }); srv.hang.ds.set(id, v); await p.goto(`${goc}/#dang-ve/${id}`); await p.waitForFunction(() => /Chương 1 “Mở đầu”: Claude đang viết cảnh/.test(document.querySelector('#ve-so')?.textContent) && /Chương 2 “Lên phố”: Đang gọi Claude/.test(document.querySelector('#ve-so').textContent), null, { timeout: 9000 }); if (process.env.NTV_ANH) await p.screenshot({ path: path.join(process.env.NTV_ANH, 'dang_song.png') }); assert.deepEqual(hong, []);
   } finally { srv.hang.ds.delete(id); await M.datSoLuong(3); await b.close(); }

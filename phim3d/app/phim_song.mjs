@@ -15,12 +15,14 @@ export const docJson = (chu) => { try { const j = JSON.parse(chu.slice(chu.index
 export const dauKhoi = (ds, i) => i === 0 || ds[i].vao !== 'cat' || (ds[i - 1].noi_them?.at(-1) ?? ds[i - 1].noi) !== ds[i].noi;
 export const chiaKhoi = (ds) => ds.reduce((r, _, i) => { if (dauKhoi(ds, i)) r.push([]); r.at(-1).push(i); return r; }, []);
 
-/** Số chương viết cùng lúc mà bộ nhớ máy cho phép. Card liền bộ xử lý giữ riêng một hai GB, nên máy 16 GB có khi báo 14, máy 24 GB báo 22. */
+/** Số chương viết cùng lúc mà bộ nhớ máy cho phép. Card liền bộ xử lý giữ riêng một hai GB, nên máy 16 GB có khi báo 14, máy 24 GB báo 22.
+ *  Đo trên máy 16 GB của người dùng: viết 2 chương mới hết một nửa bộ nhớ, nên cho 4. Lúc chạy thật còn có duRam chặn. */
 export function luongTheoRam(gb, diem = 0) {
-  const n = gb < 13 ? 1 : gb < 22 ? 2 : gb < 30 ? 3 : gb < 38 ? 4 : 5; return diem > 1920 * 1080 && gb < 30 ? Math.max(1, n - 1) : n; // vẽ 2K, 4K tốn thêm bộ nhớ
+  const n = gb < 13 ? 1 : gb < 22 ? 4 : 5; return diem > 1920 * 1080 && gb < 30 ? Math.max(1, n - 1) : n; // vẽ 2K, 4K tốn thêm bộ nhớ
 }
-const TRONG_IT = 3; // GB phải còn trống mới mở thêm một chương
-export const duRam = () => (Number(process.env.NTV_RAM_TRONG_GB) || freemem() / 2 ** 30) >= TRONG_IT || process.platform === 'darwin'; // macOS báo bộ nhớ trống rất thấp dù còn lấy lại được
+const TRONG_IT = 3, MOI_CHUONG = 2; // GB phải còn trống mới mở thêm một chương; GB mỗi chương vừa mở sẽ dùng mà máy chưa kịp báo
+/** vuaMo: số chương mới mở chưa lâu, phần bộ nhớ của chúng còn đang được tính là trống. */
+export const duRam = (vuaMo = 0) => (Number(process.env.NTV_RAM_TRONG_GB) || freemem() / 2 ** 30) >= TRONG_IT + MOI_CHUONG * vuaMo || process.platform === 'darwin'; // macOS báo bộ nhớ trống rất thấp dù còn lấy lại được
 
 /** Giây còn lại khi viết `so` chương cùng lúc, vẽ từng chương một. khoi: [[{ viet, ve }]] giây từng chương còn phải làm, theo thứ tự trong khối (viet 0: đã viết). */
 export function uocSong(khoi, so) {

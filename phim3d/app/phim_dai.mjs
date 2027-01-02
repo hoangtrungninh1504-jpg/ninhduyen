@@ -440,7 +440,7 @@ export class PhimDai {
         while (!s.loi && !lan.huy && !h.tatHan) {
           const ds_ = san(), ve = ds_.find((i) => da[i].viet); if (ve !== undefined && !s.soVe && ![...s.chay.values()].some((x) => x.pha === 'cho_ve')) { mo(ve, false); continue; } // đã viết, chỉ còn vẽ: từng chương một
           const viet = ds_.filter((i) => !da[i].viet); if (!viet.length || s.viet >= s.so) break;
-          if (s.viet > 0 && !duRam()) { s.thieuRam = true; s.hen = setTimeout(s.bom, 5000); break; } // máy đang đầy bộ nhớ: thôi mở thêm, chờ chương khác xong hoặc bộ nhớ trống lại
+          if (s.viet > 0 && !duRam([...s.chay.values()].filter((x) => x.giu && Date.now() - x.luc < 60000).length)) { s.thieuRam = !duRam(); s.hen = setTimeout(s.bom, 5000); break; } // máy đang đầy bộ nhớ: thôi mở thêm, chờ chương khác xong hoặc bộ nhớ trống lại
           s.viet++; mo(viet.reduce((a, b) => (daiNoi(b) > daiNoi(a) ? b : a)), true); // khối còn dài nhất trước, vì nó quyết định lúc xong cả phim
         }
         this.baoSong();
