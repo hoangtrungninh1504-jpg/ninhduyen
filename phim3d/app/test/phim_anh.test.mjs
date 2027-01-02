@@ -31,9 +31,9 @@ test('không chọn hay chọn tiếng Việt: yêu cầu, lời nhắc, tệp c
   assert.doesNotMatch(loiNhac(cu), /TIẾNG ANH|tiếng Anh/); assert.match(loiNhac(cu), /Dùng xong = p\.hat/); assert.equal(nhacAnh(cu), ''); assert.equal(docAm(null, 'x'), undefined);
 });
 
-test('chọn tiếng Anh: lời nhắc dặn viết tiếng Anh, giữ câu tự gõ, không hát; mã lạ bị từ chối', () => {
+test('chọn tiếng Anh: lời nhắc dặn viết tiếng Anh, giữ câu tự gõ, hát bằng tiếng Anh; mã lạ bị từ chối', () => {
   const v = { ...docYeuCau({ ...YC, am_thanh: ANH, loi_thoai: [{ ai: 'ho', loi: 'Chạy đi nào!' }] }).yc, id: 'abcdef1' }, p = loiNhac(v);
-  assert.equal(v.am_thanh.ngon_ngu, 'en'); assert.match(p, /PHIM NÓI TIẾNG ANH/); assert.match(p, /"Chạy đi nào!"/); assert.match(p, /không dùng p\.hat với bai/); assert.doesNotMatch(p, /Dùng xong = p\.hat/); assert.match(p, /trả lời người dùng bằng tiếng Việt/);
+  assert.equal(v.am_thanh.ngon_ngu, 'en'); assert.match(p, /PHIM NÓI TIẾNG ANH/); assert.match(p, /"Chạy đi nào!"/); assert.match(p, /Dùng xong = p\.hat/); assert.match(p, /tự viết lời mới bằng tiếng Anh/); assert.match(p, /5 đến 7 âm tiết/); assert.match(p, /trả lời người dùng bằng tiếng Việt/);
   assert.match(nhacVai(v, { chuong: [{ ten: 'A', noi: 'rung', nhan_vat: [{ ten: 'ho' }], viec: 'x', ket: 'y' }] }, { ten: (m) => m }), /PHIM NÓI TIẾNG ANH/);
   for (const x of ['fr', 5, '__proto__', null]) assert.throws(() => docYeuCau({ ...YC, am_thanh: { ...AM, ngon_ngu: x } }), /Ngôn ngữ/);
   assert.equal(docAm({ giong: false, tu_dong: true }, '', v.am_thanh).ngon_ngu, 'en', 'sửa phim không gửi ngôn ngữ thì giữ nguyên'); assert.equal(docAm({ ...AM, ngon_ngu: 'vi' }, '', v.am_thanh).ngon_ngu, undefined);
@@ -50,7 +50,7 @@ print(json.dumps([0 if G.cau_viet(c) else sum(any(x.isalnum() for x in t) for w 
 });
 
 test('lựa chọn đi theo phim: làm mới, sửa lời, chỉ đổi tiếng, xuất nét; chưa có giọng Anh thì không hứa có tiếng', async () => {
-  const id = (await goi('/api/viec', { ...YC, am_thanh: ANH })).j.id, v = await xong(id); assert.equal(v.trang_thai, 'xong', v.loi); assert.deepEqual(amCua(id), { giong: true, tu_dong: true, mon: {}, ngon_ngu: 'en' }); assert.match(nhac(id), /PHIM NÓI TIẾNG ANH/); assert.doesNotMatch(nhac(id), /chưa có ai hát thật/, 'không đòi Claude thêm p.hat');
+  const id = (await goi('/api/viec', { ...YC, am_thanh: ANH })).j.id, v = await xong(id); assert.equal(v.trang_thai, 'xong', v.loi); assert.deepEqual(amCua(id), { giong: true, tu_dong: true, mon: {}, ngon_ngu: 'en' }); assert.match(nhac(id), /PHIM NÓI TIẾNG ANH/); assert.match(nhac(id), /Dùng xong = p\.hat/);
   const sua = (await goi(`/api/viec/${id}/sua`, { yeu_cau: 'cho hổ cười', am_thanh: AM })).j.id; await xong(sua); assert.equal(amCua(sua).ngon_ngu, 'en'); assert.match(nhac(sua), /PHIM NÓI TIẾNG ANH/);
   const tieng = (await goi(`/api/viec/${id}/sua`, { am_thanh: { ...AM, tu_dong: false } })).j.id; await xong(tieng); assert.deepEqual(amCua(tieng), { giong: true, tu_dong: false, mon: {}, ngon_ngu: 'en' });
   const net = (await goi(`/api/viec/${id}/ban-dep`, { chat_luong: 'dep' })).j.id; await xong(net); assert.equal(amCua(net).ngon_ngu, 'en');
@@ -61,7 +61,7 @@ test('lựa chọn đi theo phim: làm mới, sửa lời, chỉ đổi tiếng,
 test('phim dài: dàn ý và từng chương đều tiếng Anh', async () => {
   anh = { co: true, tai_duoc: false }; await goi('/api/kiem-tra', {}); await cho(async () => (await goi('/api/trang-thai')).j.giong?.anh.co, 'có giọng Anh');
   const id = (await goi('/api/viec', { ...YC, prompt: 'Hổ đi chơi', dai: 40, am_thanh: ANH })).j.id, c = `${id}c0001`; await cho(() => existsSync(srv.hang.d(c, 'am_thanh.json')) && nhac(c), 'chương 1 được viết');
-  assert.equal(amCua(c).ngon_ngu, 'en'); assert.match(nhac(c), /PHIM NÓI TIẾNG ANH/); const dy = readFileSync(path.join(process.env.NTV_DU_AN, 'goi.jsonl'), 'utf8').split('\n').filter((l) => l.includes('dan_y>')).at(-1); assert.match(dy, /PHIM NÓI TIẾNG ANH/); assert.match(dy, /không chương nào có hát/);
+  assert.equal(amCua(c).ngon_ngu, 'en'); assert.match(nhac(c), /PHIM NÓI TIẾNG ANH/); const dy = readFileSync(path.join(process.env.NTV_DU_AN, 'goi.jsonl'), 'utf8').split('\n').filter((l) => l.includes('dan_y>')).at(-1); assert.match(dy, /PHIM NÓI TIẾNG ANH/); assert.match(dy, /Lời hát cũng vậy/);
   await srv.hang.huy(id);
 });
 
@@ -76,7 +76,7 @@ test('trang Làm phim: chọn tiếng Anh, nhớ sau khi tải lại trang, chư
     anh = { co: false, tai_duoc: true }; await goi('/api/kiem-tra', {}); await cho(async () => (await goi('/api/trang-thai')).j.giong?.anh.co === false, 'chưa có giọng Anh');
     const p = await (await td.newContext({ viewport: { width: 1366, height: 768 }, reducedMotion: 'reduce' })).newPage(), loi = []; p.on('pageerror', (e) => loi.push(e.message)); const bang = () => p.locator('#bang [data-yt=am]').textContent();
     await p.goto(goc); await p.waitForSelector('#bang [data-yt=am]'); assert.match(await bang(), /Nói tiếng Việt/); await p.click('#chon-kho [data-chon=am]'); assert.equal(await p.locator('#giong-anh').textContent(), '');
-    await p.locator('input[name=ngon_ngu][value=en]').check({ force: true }); assert.match(await bang(), /Nói tiếng Anh/); assert.match(await bang(), /Không đọc lời/); assert.match(await p.locator('#o-chon').textContent(), /chưa hát được tiếng Anh/); assert.match(await p.locator('#giong-anh').textContent(), /Máy chưa có giọng đọc tiếng Anh/);
+    await p.locator('input[name=ngon_ngu][value=en]').check({ force: true }); assert.match(await bang(), /Nói tiếng Anh/); assert.match(await bang(), /Không đọc lời/); assert.match(await p.locator('#o-chon').textContent(), /hát được cả tiếng Anh/); assert.match(await p.locator('#giong-anh').textContent(), /Máy chưa có giọng đọc tiếng Anh/);
     if (process.env.NTV_ANH_CHUP) await p.screenshot({ path: path.join(process.env.NTV_ANH_CHUP, 'trang_chua_co_giong.png') });
     await p.waitForTimeout(700); await p.reload(); await p.waitForSelector('#bang [data-yt=am]'); assert.match(await bang(), /Nói tiếng Anh/); await p.click('#chon-kho [data-chon=am]');
     await p.locator('#giong-anh button').click(); await p.waitForSelector('#anh-td'); await p.waitForFunction(() => document.querySelector('#giong-anh')?.textContent === '', null, { timeout: 15000 }); assert.deepEqual(caiGoi, ['en']); assert.match(await bang(), /Nói thành tiếng/); assert.match(await p.locator('#o-chon').textContent(), /Tiếng Anh, miệng khớp theo lời/);

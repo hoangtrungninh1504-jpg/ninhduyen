@@ -162,7 +162,7 @@ MỖI CHƯƠNG LÀ MỘT KHỐI
 
 NGUYÊN TẮC
 ${DU_NGUOI} Với phim nhiều chương, "có mặt" là có trong "nhan_vat" hoặc "dien_vien" của ít nhất một chương, và những ai được kể là làm chung một việc thì ở chung chương đó.
-Phim có mở, diễn biến tăng dần, cao trào, kết. Mỗi chương có một việc mới, không lặp lại trò của chương trước, và kết ở một chỗ khiến người xem muốn xem tiếp. Chương sau bắt đầu đúng từ "ket" của chương trước. Lời thoại vừa giờ: mỗi giây nói được khoảng 3 đến 4 tiếng, chừa chỗ cho hành động. Câu chuyện người dùng kể tới đâu thì giữ đúng tới đó; phần còn thiếu thì bạn sáng tác cho hợp, không kéo dài lê thê.${nhacAnh(v, ' Lời trong "viec" cũng viết sẵn bằng tiếng Anh; phần kể còn lại và "ten" vẫn tiếng Việt. App chưa hát được tiếng Anh nên không chương nào có hát, đổi thành nhảy hoặc nói.')}`;
+Phim có mở, diễn biến tăng dần, cao trào, kết. Mỗi chương có một việc mới, không lặp lại trò của chương trước, và kết ở một chỗ khiến người xem muốn xem tiếp. Chương sau bắt đầu đúng từ "ket" của chương trước. Lời thoại vừa giờ: mỗi giây nói được khoảng 3 đến 4 tiếng, chừa chỗ cho hành động. Câu chuyện người dùng kể tới đâu thì giữ đúng tới đó; phần còn thiếu thì bạn sáng tác cho hợp, không kéo dài lê thê.${nhacAnh(v, ' Lời trong "viec" cũng viết sẵn bằng tiếng Anh; phần kể còn lại và "ten" vẫn tiếng Việt. Lời hát cũng vậy.')}`;
 
 /** Máy viết được nhiều chương cùng lúc thì dàn ý nên có những chỗ tách rời, và kết của mỗi chương phải đủ cho người không thấy chương đó. */
 const CACH_SONG = `
