@@ -9,25 +9,26 @@ App Windows làm phim hoạt hình 3D từ lời kể: Claude viết cảnh, app
 Máy người dùng: Windows, Ryzen 7 H 255, Radeon 780M, 31 GB RAM.
 
 ## Đã xong
-- Gói mới nhất người dùng có: 040b1fc (Cover luôn ra phim, phim nói tiếng Anh, tốc độ, lỗi xe, Làm phim hai cột, chữ trong phim tiếng Anh).
+- Gói mới nhất người dùng có: **1f31eb4** (lượt Windows 53244994017 đạt hết): hát tiếng Anh, pháo hoa không lơ lửng, máy ngủ dậy app vẫn chạy, váy ngồi rủ che chân, nút Làm phim đứng yên. Trước đó: 040b1fc.
 
 ## Đang chờ
-- **Gói 1f31eb4**, lượt Windows 53244994017 (lúc ghi: 23 nhóm đạt, 3 đang chạy). Có: hát tiếng Anh (`hat.py`), pháo hoa không lơ lửng, máy ngủ dậy app vẫn chạy (`app/gio_thuc.mjs`, `giu_thuc.py`), váy ngắn lúc ngồi rủ che chân, nút Làm phim không nhảy chỗ. ĐẠT thì tải, soi, gửi đủ ba gói (nặng, nhẹ, mã nguồn). Trượt thì đọc nhật ký, sửa.
+- Không có gói nào đang đóng.
 
 ## Việc nâng hình 3D (nhánh claude/cool-cori-5mibqt)
 | Nhóm | Tình trạng |
 |---|---|
-| 1. Ánh sáng, phản chiếu chung (`ve.js`: phongChup, đèn viền) | Xong bản thử. CHƯA soi lại cảnh, nhân vật cũ |
-| 2. Xe quái thú (`nguon/xe_quai.py`, `xe_quai.npz`, `nap_xe_mau.py`) | Xong: 5 con, bộ phận tự do trong xưởng (`tuy_chon_nv.json` qt_*), đổi màu, chỗ cưỡi, giọng. Người dùng khen hướng, bảo làm tiếp |
-| 3. **Người** | **LÀM TIẾP**: kém nhất, làm một mẫu gửi duyệt |
-| 4. Thú cưỡi xe, xe biết nói · 5. Con vật, robot · 6. Đồ vật · 7. Phố, rừng, trời · 8. Hiệu ứng, chữ | Chưa làm |
+| 1. Ánh sáng, phản chiếu chung (`ve.js`) | Agent đang soi cảnh cũ (nhánh tại máy viec-3d-sang); có lỗi da ám xanh ở phố do ảnh môi trường |
+| 2. Xe quái thú (`nguon/xe_quai.py`, `xe_quai.npz`, `nap_xe_mau.py`) | Xong: 5 con, bộ phận tự do trong xưởng (`tuy_chon_nv.json` qt_*), đổi màu, chỗ cưỡi, giọng. Đã sửa người ngồi lơ lửng (46dabb6) |
+| 3. **Người** (`nguoi.py`) | Mẫu đầu (đầu, mắt to, da mịn, tóc có sợi) người dùng ĐÃ ƯNG. Làm tiếp: vải có nếp và đường may, tóc nam bớt giống nhựa, rồi kiểm cả nhóm |
+| 4. Thú cưỡi xe, xe biết nói | Agent đang làm mẫu Bác Buýt, Hổ Vằn Lửa (viec-3d-xe), chờ duyệt |
+| 5. Con vật, robot · 6. Đồ vật · 7. Phố, rừng, trời · 8. Hiệu ứng, chữ | Chưa làm |
 - Bài kiểm đạt: giao_dien, app, mau_xe, kiem_xe_moi, kiem_mi_mat. Còn phải chạy: khong_dung, kho_tinh, len_xe, ve_nhanh, tu_tao, dong_goi, rồi trọn bộ trước khi gộp.
 - Hình mẫu phải vẽ với `NTV_VE_THEM="nhe=0"`: máy này không có card nên mặc định vẽ chế độ nhẹ, hình răng cưa, thiếu phản chiếu, KHÔNG phải chất lượng máy người dùng.
 - Ảnh giới thiệu xe: `NTV_VE_THEM=nhe=0 node app/test/anh_xe.mjs <thư mục tạm> <mã>`. Thêm mẫu .glb tách mảnh: `python nguon/nap_xe_mau.py xe.glb nguon/xe_quai.npz`.
 - Còn nợ người dùng: phim đua xe quái thú 8 giây có tiếng.
 
 ## Bước tiếp theo
-1. Gói 1f31eb4 đạt thì gửi. 2. Chạy nốt bài kiểm phần 3D, soi cảnh cũ dưới ánh sáng mới. 3. Làm mẫu Người.
+1. Làm nốt Người. 2. Gộp hai nhánh agent vào viec-3d, chạy đủ bài. 3. Gộp sang ntv-ghep, đóng gói.
 4. Nhờ người dùng thử trên máy thật: màn hình tự tắt lúc làm phim, Cover video 10 đến 15 giây, phim tiếng Anh có hát, gõ mô tả tạo xe quái thú.
 
 ## Quyết định đã chốt
