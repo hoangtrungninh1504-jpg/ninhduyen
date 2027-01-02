@@ -9,7 +9,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 
 const LINUX = process.platform === 'linux', T = mkdtempSync(path.join(tmpdir(), 'ntv_pl_')); process.env.NTV_MOI_TRUONG = path.join(T, 'mt');
-const { PY_LINUX, taiPython, APP, THUONG_MAT } = await import('../moi_truong.mjs'); test.after(() => rmSync(T, { recursive: true, force: true }));
+const { PY_LINUX, PY_WIN, taiPython, APP, THUONG_MAT } = await import('../moi_truong.mjs'); test.after(() => rmSync(T, { recursive: true, force: true }));
 /** Gói giả: python3.13 là một tệp lệnh nhỏ. */
 function goi(ten, lenh) {
   const d = path.join(T, ten), b = path.join(d, 'python', 'bin'); mkdirSync(b, { recursive: true }); writeFileSync(path.join(b, 'python3.13'), `#!/bin/sh\n${lenh}\n`); chmodSync(path.join(b, 'python3.13'), 0o755);
@@ -20,6 +20,13 @@ const sot = (d) => readdirSync(d).filter((t) => /tam_/.test(t));
 
 test('nguồn Python ghim đúng bản, đúng nơi phát hành, có mã SHA-256', () => {
   assert.match(PY_LINUX.url, /^https:\/\/github\.com\/astral-sh\/python-build-standalone\/releases\/download\/\d{8}\/cpython-3\.13\.\d+%2B\d{8}-x86_64-unknown-linux-gnu-/); assert.match(PY_LINUX.ma, /^[0-9a-f]{64}$/); assert.ok(PY_LINUX.url.includes(PY_LINUX.ban)); assert.ok(THUONG_MAT['Tải Python 3.13']);
+  assert.match(PY_WIN.url, /^https:\/\/github\.com\/astral-sh\/python-build-standalone\/releases\/download\/\d{8}\/cpython-3\.13\.\d+%2B\d{8}-x86_64-pc-windows-msvc-/); assert.match(PY_WIN.ma, /^[0-9a-f]{64}$/); assert.ok(PY_WIN.url.includes(PY_WIN.ban)); assert.notEqual(PY_WIN.ma, PY_LINUX.ma);
+});
+
+// Máy người dùng từng kẹt: winget nói "đã có, không có bản mới" mà không đâu có python 3.13 chạy được. App phải tự tải bản riêng.
+test('Windows: tải thật bản Python riêng, tạo được môi trường có pip', { skip: process.platform !== 'win32' && 'chỉ cho Windows', timeout: 600e3 }, async () => {
+  const dich = path.join(T, 'nơi có dấu cách', 'python313'), py = await taiPython({ dich }); assert.equal(py, path.join(dich, 'python.exe')); assert.match(execFileSync(py, ['-c', 'import sys,ssl,sqlite3,ctypes;print(sys.version)']).toString(), /^3\.13\./);
+  const mt = path.join(T, 'mt_win'); execFileSync(py, ['-m', 'venv', mt]); assert.match(execFileSync(path.join(mt, 'Scripts', 'python.exe'), ['-m', 'pip', '--version']).toString(), /^pip /); assert.deepEqual(sot(path.dirname(dich)), []);
 });
 
 test('tải Python: đúng thì dùng được; sai mã, hỏng, đứng mạng, bấm dừng thì báo rõ, không để lại rác, bản cũ còn nguyên', { skip: !LINUX && 'chỉ cho Linux' }, async () => {

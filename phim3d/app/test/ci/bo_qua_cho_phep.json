@@ -8,7 +8,8 @@
   { "he": "windows", "tep": "on_dinh.test.mjs", "bai": "tắt app giữa lúc tạo thư mục riêng", "ly_do": "Python giả trong bài là tệp sh; Windows có bài riêng cho cùng việc này" },
   { "he": "linux", "tep": "on_dinh.test.mjs", "bai": "Windows: tắt app giữa lúc tạo thư mục riêng", "ly_do": "Bài của Windows, Linux có bài riêng cho cùng việc này" },
   { "he": "linux", "tep": "on_dinh.test.mjs", "bai": "Windows ghi nhận app giữ máy thức", "ly_do": "Lệnh powercfg chỉ có trên Windows" },
-  { "he": "windows", "tep": "python_linux.test.mjs", "bai": "tải Python: đúng thì dùng được", "ly_do": "Phần tải Python chỉ dành cho Linux" },
+  { "he": "windows", "tep": "python_linux.test.mjs", "bai": "tải Python: đúng thì dùng được", "ly_do": "Python giả trong bài là tệp sh; Windows có bài riêng tải thật" },
+  { "he": "linux", "tep": "python_linux.test.mjs", "bai": "Windows: tải thật bản Python riêng", "ly_do": "Bài của Windows, Linux có bài riêng cho cùng việc này" },
   { "he": "windows", "tep": "python_linux.test.mjs", "bai": "chay.sh: có Node đủ mới", "ly_do": "Tệp mở app của Linux" },
   { "he": "windows", "tep": "chuyen_canh.test.mjs", "bai": "dọn khung đã gửi: phim giống từng byte", "ly_do": "Đo bộ nhớ trang vẽ bằng /proc, chỉ Linux có" }
 ]
