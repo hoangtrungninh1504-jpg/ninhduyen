@@ -7,6 +7,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { chay, heThong } from './tien_trinh.mjs';
 import { dsTrinhDuyet, tenTrinhDuyet } from './ve_nhanh.mjs';
+import { gioThuc } from './gio_thuc.mjs';
 
 const WIN = process.platform === 'win32';
 const MA_BAN = createHash('sha256').update(fileURLToPath(import.meta.url)).digest('hex').slice(0, 8);
@@ -77,19 +78,20 @@ export async function dongCuaSo() {
 
 /** Các cửa sổ đang mở, mỗi cửa sổ giữ một luồng nối dài. Cửa sổ đóng thì luồng đứt ngay, kể cả khi trình duyệt cho trang ngủ. */
 export class DemCuaSo {
-  constructor() { this.ket = new Set(); this.lan = 0; this.tungCo = false; this.vang = Date.now(); this.tim = setInterval(() => this.phat(': con\n\n'), 20000); this.tim.unref(); }
+  constructor() { this.ket = new Set(); this.lan = 0; this.tungCo = false; this.vang = gioThuc(); this.tim = setInterval(() => this.phat(': con\n\n'), 20000); this.tim.unref(); }
   get so() { return this.ket.size; }
   noi(res, dau = {}) {
     res.writeHead(200, { ...dau, 'content-type': 'text/event-stream; charset=utf-8', 'cache-control': 'no-store' });
     res.write('retry: 2000\n\n'); this.ket.add(res); this.lan++; this.tungCo = true;
-    res.on('error', () => {}).on('close', () => { this.ket.delete(res); this.vang = Date.now(); });
+    res.on('error', () => {}).on('close', () => { this.ket.delete(res); this.vang = gioThuc(); });
   }
   phat(chu) { for (const r of this.ket) r.write(chu); }
 }
 
 /** Máy chủ chạy ẩn tự tắt khi không còn cửa sổ nào và không còn việc gì, để không nằm lại trong máy.
+ *  Đếm bằng giờ máy thức: máy ngủ dậy thì app vẫn còn đó.
  *  Chờ một lát vì tải lại trang cũng làm luồng đứt; chưa từng có cửa sổ thì chờ lâu hơn. */
-export function canhVang({ dem, ban, tat, cho = 60000, choDau = 300000, nhip = 5000, nay = Date.now }) {
+export function canhVang({ dem, ban, tat, cho = 60000, choDau = 300000, nhip = 5000, nay = gioThuc }) {
   const h = setInterval(() => {
     if (dem.so) return;
     if (ban()) { dem.vang = nay(); return; }

@@ -27,6 +27,13 @@ dung(any('pháo hoa' in l for l in p.nhac_hu), 'máy nhìn xuống phải đư�
 
 p, x = canh('rung'); p.hieu_ung(1, 'phao_hoa', tai=x); p.hieu_ung(2, 'phao_hoa', tai=x, lech=(0, 90, 5), dai=.3); p.quay('bam_sau', x, tu=0, den=4, co='toan', cao=-12); p.hoan_tat()
 dung(all(hu._nua_cao() > p._chieu(min(95, round((t+.35)*24)), C)[1] > 0 for t, C, _ in p._viec_hu[0]['bong']), 'tai=nhân vật: app vẫn tự tìm khoảng trời'); dung(any('ngoài khung' in l for l in p.nhac_hu), 'chỗ cố định ngoài khung phải được nhắc')
+# cắt sang cận mặt giữa lúc bắn: không bông nào lơ lửng ngang đầu người, tiếng nổ vẫn đủ; cả lệnh đều khuất thì nhắc
+for sau in (0, 3):
+    p = Phim('mau_pho_tet', giay=8); x = p.dien_vien('ban_bin', s=100); p.tu_dong(True); p.hieu_ung(1, 'phao_hoa', dai=5)
+    if sau: p.quay('bam_sau', x, tu=0, den=sau, co='toan', cao=-12)
+    p.quay('ngang_mat', x, tu=sau, den=8, co='can'); p.hoan_tat(); bong = p._viec_hu[0]['bong']
+    for t, C, R in bong: dung(C[2]-R > 4.5, f'phố Tết, cận mặt từ giây {sau}: bông giây {t:.1f} chỉ cao {C[2]-R:.1f} m')
+    dung(bool(bong) == bool(sau), f'cận mặt từ giây {sau}: {len(bong)} bông'); dung(bool(sau) or any('không thấy được' in l for l in p.nhac_hu), 'pháo khuất hết phải nhắc'); dung(len([l for l in p.ke_hoach_am(True)['lop'] if l.get('ten') == 'tieng_no']) == len(hu.luc_phao(dict(t=1., dai=5.), 8)), 'khuất thì vẫn phải nghe tiếng'); p.lam_hu()
 dung(len(hu.luc_phao(dict(t=0., dai=60), 60)) < 50 and hu.luc_phao(dict(t=0., dai=60), 60)[-1] > 56, 'bắn lâu phải kéo tới cuối')
 try: p.hieu_ung(1, 'tia_lua', tai=x, mau=(1, .3)); LOI.append('mau thiếu số phải báo lỗi')
 except ValueError as e: dung('ba số' in str(e), str(e))

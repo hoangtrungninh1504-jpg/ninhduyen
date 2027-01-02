@@ -5,13 +5,14 @@ import { copyFileSync, createReadStream, existsSync, mkdirSync, readFileSync, re
 import { open, readdir } from 'node:fs/promises';
 import path from 'node:path';
 import { chay, doiTen } from './tien_trinh.mjs';
-import { docHelp, docSuKien, giaiThichLoi, khongCoModel, thamSoGoiY, thamSoXemAnh, timClaude } from './claude.mjs';
+import { docHelp, docSuKien, dutNgang, giaiThichLoi, khongCoModel, thamSoGoiY, thamSoXemAnh, timClaude } from './claude.mjs';
 import { APP, PHIM3D, envClaude, envDung, pythonMoiTruong, timFfmpeg } from './moi_truong.mjs';
 import { AM_SAN, AN, BOI_CANH, CHAT_LUONG, HIEU_UNG, RIENG, SaiYeuCau, THU, XE, docModel, tenCua } from './kho.mjs';
 import { BANG_DV, MAU, laLoaiDV } from './mau_san.mjs';
 import { docBen, ghiBen } from './ben_vung.mjs';
 import { canTrong } from './o_dia.mjs';
 import { giuThuc } from './giu_thuc.mjs';
+import { quaNgu } from './gio_thuc.mjs';
 import { BoCongCu } from './cover_tai.mjs';
 import { DAI_NHAT, DAI_PHIM, DOC_DUOC, KHONG_CHU_LON, TIENG, VAI_DAI, VAI_NGAN, VAO, chepBanDung, chiaDoan, chu, docBanDung, docCheDo, docPhanTich, doiTenGoi, giuEdit, boChuLap, botTrenCao, laHat, tiengPhim, giuSoCau, gopLoi, gopTenGoi, KE_BANG, layJson, loiKe, nhacPhanTich, nhacTom, nhacViet, raKichBan, so3, tongMau, vaoKhung, vaoKichBan } from './cover_viet.mjs';
 import { beCuDai, chiaKhuc, chiaPhan, khucViet, lapDanYCover } from './cover_dai.mjs';
@@ -332,7 +333,7 @@ export class Cover {
       let kq = null, ts; try { ts = (anh ? thamSoXemAnh : thamSoGoiY)({ help: this.help, model: m }); } catch (e) { this.help = null; throw e; }
       const r = await chay(c.lenh, [...c.truoc, ...ts], { cwd: this.d(x.ma), env: envClaude(), vao, hanGiay: 900, tinHieu: th, dong: (d, tu) => { const e = tu === 'ra' && docSuKien(d); if (e?.ketQua) kq = e.ketQua; } }).xong; return { r, kq };
     };
-    const tuDong = model === 'tu_dong'; let { r, kq } = await goi(tuDong ? 'claude-opus-5-6' : model);
+    const tuDong = model === 'tu_dong'; let { r, kq } = await quaNgu(() => goi(tuDong ? 'claude-opus-5-6' : model), dutNgang, { dung: () => th.aborted });
     for (const m of ['claude-opus-5-5', 'mac_dinh']) if (tuDong && kq?.loi && khongCoModel(kq.chu)) ({ r, kq } = await goi(m));
     if (th.aborted) throw DA_DUNG();
     if (!kq || kq.loi || r.ma !== 0) throw new SaiYeuCau(r.hetGio ? 'Claude trả lời quá lâu. Thử lại sau.' : giaiThichLoi(kq?.chu || r.loi || r.duoi.filter((y) => !y.startsWith('{')).slice(-3).join(' '), 'thử lại'));

@@ -380,14 +380,11 @@ export const coHat = (s) => {
 export const canhCoHat = (ma) => /^[^#\n]*\.hat\s*\(/m.test(String(ma ?? ''));
 function nhacHat(v) {
   if (!coHat(v.yeu_cau || v.prompt) && !coHat(v.prompt)) return '';
-  if (noiAnh(v)) { const b = Object.entries(v.am_thanh.mon ?? {}).find(([, x]) => x.loai === 'nhac'); return `
-HÁT: app chưa hát được tiếng Anh nên không dùng p.hat với bai. Đoạn hát trong chuyện thì đổi thành nhảy theo nhạc, lắc lư, hoặc nói một hai câu có vần bằng nv.noi, rồi nói rõ trong câu trả lời là phim tiếng Anh chưa có tiếng hát.${b ? ` Người dùng có bài nhạc '${b[0]}' "${b[1].ten}": muốn hát đúng bài đó thì p.hat(ai, giây, tep='${b[0]}'), miệng khớp theo bài.` : ''}
-`; }
   const vua = (nhip) => Math.max(1, Math.min(8, Math.floor((v.dai - .4 - 6 * 60 / nhip) / (8 * 60 / nhip)))), n = vua(126), em = vua(104), ru = vua(88), c = (k) => (k === 1 ? 'một câu' : `${k} câu`), nhac = Object.entries(v.am_thanh?.mon ?? {}).filter(([, x]) => x.loai === 'nhac');
   return `
 HÁT: câu chuyện có hát, nên phải là một bài hát thật: có giai điệu, nhạc đệm, miệng khớp từng chữ. Dùng xong = p.hat(ai, giây, bai='câu một / câu hai'), app tự soạn nhạc và hát. Không dùng nv.noi cho lời hát: đó chỉ là giọng nói, không có giai điệu.
 - ai: một nhân vật (người, thú, xe đều hát được), cả nhóm cùng hát thì đưa danh sách [a, b, c] trong MỘT lệnh. den=... nếu phải xong trước một giây nào đó. kieu: 'vui', 'em' (êm, tình cảm), 'ru', 'soi_dong'.
-- Lời: người dùng cho lời thì giữ nguyên. Không cho thì bạn tự viết lời mới, đúng chuyện đang kể, có vần, không chép bài hát có thật. Mỗi câu 5 đến 7 chữ, mỗi câu cần khoảng 4 giây, thêm khoảng 3 giây dạo đầu và kết: hát từ giây 0 thì phim này vừa nhất ${c(n)}${em < n || ru < n ? `, kiểu 'em' ${c(em)}, kiểu 'ru' ${c(ru)}` : ''}; bắt đầu muộn hơn thì bớt câu. Cho hát từ giây 0, hát là phần chính của phim thì đừng dồn về cuối.
+- Lời: người dùng cho lời thì giữ nguyên. Không cho thì bạn tự viết lời mới${noiAnh(v) ? ' bằng tiếng Anh, từ dễ, trọng âm đều' : ''}, đúng chuyện đang kể, có vần, không chép bài hát có thật. Mỗi câu 5 đến 7 ${noiAnh(v) ? 'âm tiết' : 'chữ'}, mỗi câu cần khoảng 4 giây, thêm khoảng 3 giây dạo đầu và kết: hát từ giây 0 thì phim này vừa nhất ${c(n)}${em < n || ru < n ? `, kiểu 'em' ${c(em)}, kiểu 'ru' ${c(ru)}` : ''}; bắt đầu muộn hơn thì bớt câu. Cho hát từ giây 0, hát là phần chính của phim thì đừng dồn về cuối.
 - Trong lúc hát: không đặt p.nhac (app đã có nhạc đệm), không cho ai nói chồng. Mỗi người tự có giọng hợp tuổi, giới, loài, không cần giong; chỉ khi muốn khác mới đưa giong='nu', 'nam', 'be', 'ong', 'ba'... Muốn vừa hát vừa nhảy thì p.nhay(điệu, ai, t=cùng giây hát, den=xong, nhac=xong.nhip). Máy quay phải thấy rõ miệng người hát ở phần lớn bài; lúc dạo nhạc đầu bài chưa ai mở miệng thì để cú toàn cảnh hay người xem, cú cận mặt người hát đặt đúng lúc có giọng. Lệnh xem thử in dòng GIỜ THẬT cho từng câu hát; chỉnh lại cú máy theo giờ đó.${nhac.length ? `
 - Người dùng có bài nhạc trong phim (${nhac.map(([m, x]) => `'${m}' "${x.ten}"`).join(', ')}): họ muốn nhân vật hát chính bài đó thì dùng p.hat(ai, giây, tep='${nhac[0][0]}') thay cho bai.` : ''}
 `;

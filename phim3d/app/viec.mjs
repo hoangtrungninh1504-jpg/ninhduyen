@@ -4,14 +4,14 @@ import { copyFileSync, cpSync, existsSync, lstatSync, mkdirSync, openSync, readS
 import { mkdir, readFile, readdir, rename } from 'node:fs/promises';
 import path from 'node:path';
 import { chay, dangXemThu, doiTen } from './tien_trinh.mjs';
-import { docThay, docHelp, docSuKien, giaiThichLoi, keQua, khongCoModel, maLoi, thamSoClaude, timClaude } from './claude.mjs';
+import { docThay, docHelp, docSuKien, dutNgang, giaiThichLoi, keQua, khongCoModel, maLoi, thamSoClaude, timClaude } from './claude.mjs';
 import { APP, DU_AN, MOI_TRUONG, PHIM3D, coNhanh, envClaude, envDung, kieuVe, mayVe, pythonMoiTruong, thieuNhanh, thuMayVe, timFfmpeg } from './moi_truong.mjs';
 import { chuanBiCanh, giuCanh, khoaCanh } from './canh_nhanh.mjs';
 import { laHetDia, veNhanh } from './ve_nhanh.mjs';
 import { KHOA, cauCho } from './khoa_nang.mjs';
 import { chepAm, chepAmDan } from './am_thanh.mjs';
 import { mauTrongCanh } from './mau_san.mjs';
-import { AM, BOI_CANH, CHAT_LUONG, HIEU_UNG, canhCoHat, coHat, SaiYeuCau, TI_LE, TN, XE_MOT_CANH, chonModel, coHinh, coTrongKho, docAm, docModel, docSua, docTen, docTn, docYeuCau, gioiHan, laDai, loiNhac, monNhacTen, noiAnh, tenCua, tieuDe } from './kho.mjs';
+import { AM, BOI_CANH, CHAT_LUONG, HIEU_UNG, canhCoHat, coHat, SaiYeuCau, TI_LE, TN, XE_MOT_CANH, chonModel, coHinh, coTrongKho, docAm, docModel, docSua, docTen, docTn, docYeuCau, gioiHan, laDai, loiNhac, monNhacTen, tenCua, tieuDe } from './kho.mjs';
 import { banMoi, caNhom, docDoan, ghepPhim, nhomCua, suyBan, traBia } from './thu_vien.mjs';
 import { chac, ghiBen, loiDia } from './ben_vung.mjs';
 import { chacDan, chepTep, nhipNghi, xoaDan } from './khong_dung.mjs';
@@ -21,6 +21,7 @@ import { cauGianDoan, docPhim } from './khoi_phuc.mjs';
 import { BanDau, coBanDau, donBanDau, tepBanDau } from './ban_dau.mjs';
 import { nhoVe } from './con_sot.mjs';
 import { giuThuc } from './giu_thuc.mjs';
+import { quaNgu } from './gio_thuc.mjs';
 import { ghiViec } from './nhat_ky.mjs';
 import { canTrong } from './o_dia.mjs';
 import { docCachDat, hoanThien, layLogo, lechKet, lechMoDau, lenhMotKhung, nhoCachDat, tepLogo, vietSrt, xepPhuDe } from './hau_ky.mjs';
@@ -567,7 +568,7 @@ export class HangDoi {
       });
       return { r, kq, moi };
     };
-    let { r, kq, moi } = await goi(v.phien);
+    let { r, kq, moi } = await quaNgu(() => goi(v.phien), dutNgang, { dung: () => lan.huy || this.tatHan });
     // Phiên cũ có thể đã bị dọn khỏi máy: cảnh vẫn còn trong tệp nên mở phiên mới làm tiếp.
     if (v.phien && !(kq && !kq.loi) && /no conversation found|session id/i.test(`${kq?.chu ?? ''} ${r.duoi.join(' ')}`)) ({ r, kq, moi } = await goi(null));
     // Tự động mà tài khoản không có model đó: dùng model đặt sẵn trên máy, không bắt người dùng làm lại.
@@ -587,7 +588,7 @@ export class HangDoi {
       const l = await goi(v.phien); if (l.kq && !l.kq.loi && l.r.ma === 0 && existsSync(canh)) nhan(l.kq.chu); else { if (lan.huy || this.tatHan) throw new Error('Đã hủy'); console.error('Claude chưa thêm được cho đủ người:', l.kq?.chu ?? l.r.loi ?? ''); writeFileSync(canh, truoc); v.ghi_chu = ghi; v.da_thay = thay; }
     }
     // Kể có hát mà cảnh chỉ nói: nhờ Claude đổi sang lệnh hát, đúng một lần.
-    thieu = undefined; thieuHat = !loi && v.da_hoi_hat !== (v.yeu_cau || 'ke') && existsSync(canh) && coHat(v.yeu_cau || v.prompt) && !noiAnh(v) && !canhCoHat(readFileSync(canh, 'utf8'));
+    thieu = undefined; thieuHat = !loi && v.da_hoi_hat !== (v.yeu_cau || 'ke') && existsSync(canh) && coHat(v.yeu_cau || v.prompt) && !canhCoHat(readFileSync(canh, 'utf8'));
     if (thieuHat) {
       const truoc = readFileSync(canh), ghi = v.ghi_chu, thay = v.da_thay; v.da_hoi_hat = v.yeu_cau || 'ke'; v.buoc = 'Claude đang đổi lời nói thành bài hát'; this.luu(v);
       const l = await goi(v.phien); if (l.kq && !l.kq.loi && l.r.ma === 0 && existsSync(canh)) nhan(l.kq.chu); else { if (lan.huy || this.tatHan) throw new Error('Đã hủy'); console.error('Claude chưa thêm được bài hát:', l.kq?.chu ?? l.r.loi ?? ''); writeFileSync(canh, truoc); v.ghi_chu = ghi; v.da_thay = thay; }

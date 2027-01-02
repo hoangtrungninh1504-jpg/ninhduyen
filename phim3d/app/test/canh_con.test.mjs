@@ -22,7 +22,7 @@ const [so, ten, sau] = process.argv.slice(2), ghi = (t) => appendFileSync(so, t 
 if (Number(sau) > 0) for (const tach of [false, true]) spawn(process.execPath, [process.argv[1], so, ten + (tach ? '_tach' : '_thuong'), Number(sau) - 1], { stdio: 'ignore', detached: tach, windowsHide: true }).unref();
 process.on('SIGTERM', () => {}); setInterval(() => {}, 1000);\n`);
 /* app giả: dùng đúng canh_con.mjs và chay() của app, chép vào thư mục có dấu cách và dấu tiếng Việt. */
-const CHEP = path.join(GOC, 'Ứng dụng làm phim'); mkdirSync(CHEP); for (const f of ['canh_con.mjs', 'canh_con.py', 'canh_con_linux.mjs', 'tien_trinh.mjs']) copyFileSync(path.join(APP, f), path.join(CHEP, f));
+const CHEP = path.join(GOC, 'Ứng dụng làm phim'); mkdirSync(CHEP); for (const f of ['canh_con.mjs', 'canh_con.py', 'canh_con_linux.mjs', 'gio_thuc.mjs', 'tien_trinh.mjs']) copyFileSync(path.join(APP, f), path.join(CHEP, f));
 const APPGIA = path.join(GOC, 'app.mjs'); writeFileSync(APPGIA, `const { batCanh } = await import(${JSON.stringify(pathToFileURL(path.join(CHEP, 'canh_con.mjs')).href)}), { chay } = await import(${JSON.stringify(pathToFileURL(path.join(CHEP, 'tien_trinh.mjs')).href)});
 const [so, n, mt] = process.argv.slice(2); console.log('SOT', await batCanh({ thuMuc: mt, python: () => ${JSON.stringify(PY)} })); await new Promise((r) => setTimeout(r, 1500));
 for (let i = 0; i < Number(n); i++) chay(process.execPath, [${JSON.stringify(CLAUDE)}, so, 'c' + i, '2']); setInterval(() => {}, 1000);\n`);

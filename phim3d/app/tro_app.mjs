@@ -8,6 +8,7 @@ import { MOI_TRUONG, envClaude } from './moi_truong.mjs';
 import { SaiYeuCau } from './kho.mjs';
 import { ghiBen } from './ben_vung.mjs';
 import { DemCuaSo } from './cua_so.mjs';
+import { gioThuc } from './gio_thuc.mjs';
 import { LayBanCu, chonThuMuc, timBanCu } from './ban_cu.mjs';
 import { goLoiTat, taoLoiTat, xemLoiTat } from './loi_tat.mjs';
 
@@ -85,7 +86,7 @@ export class TroApp {
   /** GET. Trả về true khi đã trả lời. */
   async xem(url, res, json) {
     if (url === '/api/cua-so') { this.dem.noi(res, this.dau); return true; }
-    if (url === '/api/song') { this.dem.vang = Date.now(); return false; } // có người đang mở lại app: đừng tắt lúc này
+    if (url === '/api/song') { this.dem.vang = gioThuc(); return false; } // có người đang mở lại app: đừng tắt lúc này
     if (url === '/api/mo-app') { json(this.trangThai()); return true; }
     if (url === '/api/loi-tat') { try { json(await this.loiTat.xem()); } catch (e) { console.error('Xem lối tắt lỗi:', e.message); json({ duoc: true, nen: null, start: null }); } return true; }
     return false;

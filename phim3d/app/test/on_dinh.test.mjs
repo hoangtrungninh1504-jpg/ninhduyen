@@ -228,6 +228,7 @@ test('giữ máy thức: mở khi vẽ, thôi khi xong, tự thôi khi app chế
 test('Windows ghi nhận app giữ máy thức lúc vẽ, vẽ xong thì thôi', { skip: !WIN && 'lệnh powercfg chỉ có trên Windows' }, async (t) => {
   const { giuThuc } = await import('../giu_thuc.mjs'), py = await timPy(); if (!py) return t.skip('máy không có Python');
   const xem = async () => { const r = await hoi(path.join(process.env.SystemRoot, 'System32', 'powercfg.exe'), ['/requests']); return r.ma === 0 ? r.ra : null; }, truoc = await xem(); if (truoc === null) return t.diagnostic('POWERCFG: thiếu quyền quản trị, chưa hỏi được Windows');
+  const g = await hoi(py, [fileURLToPath(new URL('../giu_thuc.py', import.meta.url)), '--noi']); assert.match(g.ra, /^GIU 1 MAN [01]$/m, g.duoi.join(' ')); t.diagnostic(g.ra);
   await giuThuc(() => cho(async () => /python/i.test(await xem()), 'Windows ghi nhận'), { python: py }); await cho(async () => !/python/i.test(await xem()), 'Windows thôi ghi nhận'); t.diagnostic('POWERCFG: Windows ghi nhận python giữ máy thức rồi thôi');
 });
 
