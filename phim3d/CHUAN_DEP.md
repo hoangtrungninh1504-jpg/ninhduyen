@@ -1,55 +1,87 @@
-# Chuẩn đẹp cho nhân vật, xe, đồ vật (người dùng đã chọn, lấy từ chiếc xe quái thú mẫu)
+# Bộ quy tắc dựng nhân vật, xe, quái vật của NTV
 
-**Phong cách: Stylized 3D Cartoon, chất liệu bóng như đồ chơi cao cấp (glossy toy look).** Người dùng chốt ngày 02/01/2027: áp dụng cho TOÀN app, mọi thứ thấy trong phim: xe, thú, người, con vật, robot, đồ vật, phố, rừng, đường, trời, hiệu ứng, chữ. Không bắt buộc giữ nét hiền; nhân vật đa dạng, tạo tự do theo mô tả.
-Làm theo nhóm, mỗi nhóm một mẫu cho người dùng duyệt trước khi làm cả nhóm. Mã và tên nhân vật giữ nguyên.
+Người dùng chốt 02/01/2027. **Phong cách: Stylized 3D Cartoon, vật liệu cao cấp như đồ chơi xịn.** Áp dụng mọi thứ thấy trong phim. Học từ xe quái thú mẫu và 4 xe người dùng làm thêm (`xe_quai_thu_3d/` ở nhánh `claude/wizardly-bohr-ei6mqf`: mã dựng `tv2.py`, `xe_buyt.py`, `xe_ham_doc.py`, `xe_can_cau.py`, `xe_co_gia.py`).
+Mẫu là để học CHẤT LƯỢNG và CÁCH DỰNG. Không biến mọi nhân vật thành xe bánh lớn, sừng, nanh.
 
-## Quy tắc chung, áp dụng cho MỌI thứ trong phim
-1. **Vật liệu cao cấp, phân biệt được ngay:** sơn bóng, kim loại, cao su, nhựa, vải, da, lông, gỗ, kính, đá mỗi thứ phản chiếu một kiểu. Số đo ở mục 2.
-2. **Khối mịn:** cạnh cứng nào cũng vát, không thấy mặt gãy, không vỡ nét ở cú cận.
-3. **Màu sạch:** ít màu, tươi, mỗi màu một việc; không ám màu trời, không bệt, không nhòe.
-4. **Ánh sáng có chủ ý:** đèn mảng để phản chiếu, đèn viền tách khỏi nền (mục 1).
-5. **Dáng cách điệu, dễ đọc:** phóng đại đúng nét riêng của từng nhân vật, nhìn từ xa biết là ai.
-6. **Đa dạng:** hiền, dữ, ngộ nghĩnh, sang trọng đều được, tùy câu chuyện. KHÔNG biến mọi thứ thành xe bánh lớn, răng nanh, sừng.
+## A. Luật bắt buộc
+1. **Nét, căng, mịn, không vỡ nét ở 1080p.** Xem ở đúng 1920x1080, cả cú cận mặt: không thấy mặt gãy trên đường cong, không răng cưa ở mép sơn, không nhòe hình dán, không nhấp nháy khi chuyển động.
+2. **Quái vật, xe hay không phải xe, mặc định to gấp 2 đến 3 lần nhân vật thường cùng loại.** Người dùng không phải nhắc. Chỉ làm nhỏ khi lời kể nói rõ (quái vật con, quái vật tí hon, bạn nhỏ dễ thương).
+3. **Mỗi con một dáng, một mặt.** Không lấy lại nguyên mặt, bộ lốp của con cũ rồi đổi màu.
+4. **Nguyên bản.** Không chép nhân vật, lô gô, chữ của phim, hãng, trường học có thật.
+5. **Vật liệu nhìn là biết:** sơn, crôm, cao su, kính, da, vải, lông, xương, gỉ mỗi thứ một kiểu phản chiếu.
+6. **Màu sạch:** 2 đến 4 màu, mỗi màu một việc; không ám màu cảnh, không bệt, không xỉn.
+7. Mã, tên nhân vật đã có giữ nguyên. Mỗi nhóm một mẫu cho người dùng duyệt.
 
-Mục 1, 2, 3 và 7 dưới đây dùng chung. Mục 4, 5, 6 CHỈ dành cho xe quái thú, là mẫu thử đầu tiên.
+## B. Chọn hướng theo câu chuyện
+| | Hiền, vui | Quái vật khổng lồ |
+|---|---|---|
+| Cỡ | bằng đồng loại | gấp 2 đến 3 lần |
+| Khối chính | tròn, mập, mép bo lớn | nêm, góc xếch, vai rộng, nặng phía trước |
+| Mắt | to, tròn, lộ gần hết tròng, 2 đốm sáng | dẹt, xếch, mày dày đè lên; con ngươi khe hoặc nhỏ; có thể phát sáng |
+| Mày | cong, cách xa mắt | xếch 20 đến 30 độ, chúc vào giữa |
+| Miệng | nhỏ tới vừa, khóe cong, răng đều | rộng gần bằng mặt, lòng tối sâu, răng dài ngắn so le |
+| Màu | sáng, ấm | một màu mạnh + đen hoặc thép + một màu phát sáng |
+| Bề mặt | sơn mới, bóng | được phép xước, gỉ, bùn ở mép và gầm |
+| Chuyển động | nảy, nhún | nặng, chậm, trễ; đất rung, khói, bụi |
+| Máy quay | ngang mắt | thấp, ngước lên; có người hoặc xe thường đứng cạnh để thấy cỡ |
+Ở giữa hai hướng vẫn có: dữ mà buồn cười, to mà hiền, nhỏ mà láu. Lấy cột nào theo tính cách ghi trong lời kể.
 
-Mã dựng gốc: `xe_goc.py` (bpy 4.2, chạy `python xe_goc.py`, ra `xe_quai_thu.glb`, `lua.png` và 4 ảnh). Nên lấy số đo và hàm trong đó, đừng dựng phỏng theo ảnh. Đường dẫn lưu ảnh trong `chup()` cần sửa lại. Cả xe là hình nguyên bản, dựng bằng mã.
+## C. Thư viện phong cách (trộn bộ phận được, không chép nguyên con)
+| Phong cách | Nhận ra nhờ | Học được gì |
+|---|---|---|
+| **Quái Lửa**: xe đua quỷ | sơn đỏ bóng, hình lửa 3 lớp, động cơ lộ, sừng, lốp gai | sơn bóng đi với crôm; kính lái là cặp mày thứ hai |
+| **Buýt Ác Mộng**: máy móc nổi loạn | buýt 3 cầu, mũi xe là hàm trên, tay cơ khí cầm cưa đĩa, tay cẩu có vuốt, lưỡi dài, cửa sổ đỏ rực có song, vây gai dọc nóc | lấy công năng của xe (mũi, cửa, tay máy) biến thành mặt, tay; giáp xếp lớp, khớp tròn có xi lanh |
+| **Hàm Độc**: thú săn mồi | cả thân trước là cái hàm há, mắt nhỏ nằm cao, răng nhựa trong ngả xanh, khung sườn hở thấy ruột phát sáng, sơn loang hai màu | một bộ phận chiếm nửa hình; hai màu tương phản + màu độc; ống xả thành kèn |
+| **Võ Sĩ Cọp**: to xác buồn cười | cabin nhỏ trên bánh máy cày khổng lồ, mặt lim dim, môi dày, nanh mọc ngược, sọc vằn, cần cẩu đồng treo chùy gai | lệch tỉ lệ cực mạnh tạo hài; mặt ít răng vẫn dữ |
+| **Bác Đỏ**: cổ xưa gắt gỏng | bán tải đời cũ sơn bạc màu, mắt trong kính lái, răng mạ crôm là lưới tản nhiệt, gương cổ lò xo | kể tuổi bằng vết mòn; biến chi tiết có sẵn thành nét mặt |
+| **Xe biết nói hiền** (Bác Buýt) | thân bo tròn, viền crôm, mắt đèn to, ria, gioăng kính | sạch, ấm, chi tiết kim loại nhỏ làm sang |
+| **Đá, núi sống** | khối đá xếp lớp, kẽ nứt phát sáng, rêu, tay dài chấm đất | khối lớn ít chi tiết, khe sáng dẫn mắt |
+| **Biển sâu** | da trơn ướt bóng, đèn lồng trước trán, răng kim mảnh, bụng nhạt | phủ bóng mạnh, phát sáng chấm nhỏ |
+| **Côn trùng giáp** | vỏ cứng óng, nhiều chân, hàm kìm, mắt kép | vỏ bóng chia mảnh, khớp mảnh bên trong |
+| **Rồng, khủng long** | vảy lớn ở lưng, da mịn ở bụng, sừng ngà, cánh màng | vảy to nhỏ dần, không rải đều |
+| **Thạch, nhớt** | trong mờ, có vật trôi bên trong, nhỏ giọt | trong suốt + viền sáng, hình luôn đổi |
+| **Cây, rừng quái** | vỏ cây nứt, rễ thành chân, lá là tóc, mắt hốc phát sáng | thớ dọc theo thân, rêu chỗ ẩm |
+| **Lông khổng lồ** | lông dài xõa che nửa mắt, tay to, sừng cùn | lông thành mảng lớn, ngọn sáng gốc tối |
 
-## 1. Ánh sáng và phản chiếu (khác biệt lớn nhất khi nhìn cùng một mẫu)
-Kim loại và sơn bóng chỉ đẹp khi có thứ để phản chiếu. Nền xanh phẳng làm crôm thành xám nhựa.
-- Trong Blender, `xe_goc.py` dùng 4 đèn mảng: chính ấm phía trước trái (1300 W, cỡ 3 m), phụ bên phải (550 W), viền phía sau (1500 W), đèn thấp trước mũi (120 W). Nền trời chỉ .55.
-- Trên WebGL, trang xem dùng `RoomEnvironment` của three.js làm ảnh môi trường đã lọc mờ theo độ nhám (cường độ .65), cộng nắng chính 2.5 và đèn viền ấm phía sau 1.6.
-- Với `ve.js`: thay màu phản chiếu phẳng bằng môi trường có vài mảng sáng lớn trên nền tối, chân trời rõ, mặt đất màu ấm; mờ dần theo độ nhám. Thêm đèn viền phía sau xe.
-- Màu: Blender dùng AgX Punchy, trang xem dùng ACES. `chung.py` đang dùng Standard, dễ cháy vùng sáng. Nên thử đường cong nén vùng sáng, so ảnh trước và sau trên vài cảnh cũ rồi mới đổi.
+**Công thức ra con mới:** 1 khung (buýt, bán tải, cẩu, xe bồn, xe ủi, tàu, người khổng lồ, bốn chân, bò sát, bay) + 1 kiểu mặt + 1 vũ khí hoặc nét riêng nhìn xa nhận ra + 1 bộ màu + 1 mức cũ mới + 1 tính cách. Đổi ít nhất 4 trong 6 so với con gần giống nhất.
 
-## 2. Chất liệu
-| | Màu | Nhám | Kim loại | Phủ bóng |
+## D. Cách dựng
+1. **Thân:** loft siêu elip số mũ 3 đến 5,5 (hộp bo), 64 đến 110 lát, 120 đến 180 điểm mỗi vòng, bo hai đầu. Không ghép thân từ khối hộp thô.
+2. **Mọi cạnh cứng đều vát** 2 đến 7 cm, 2 đến 3 đoạn, pháp tuyến theo mặt lớn. Vệt sáng chạy theo cạnh là thứ làm vật trông mịn và đắt.
+3. **Chi tiết dán theo mặt cong thật** (bắn tia xuống thân rồi nhô ra 4 đến 50 mm): nẹp, sọc, kính, đinh tán, khung cửa. Không để hở, không chìm.
+4. **Ba tầng chi tiết:** khối lớn đọc từ xa, khối vừa (giáp, vè, mâm), chi tiết nhỏ (đinh, ốc, mối nối, gioăng). Chỗ nhiều chi tiết nằm cạnh chỗ trơn để mắt nghỉ; dồn chi tiết về mặt.
+5. **Lốp có gai thật** đùn từ mặt lốp, hai hàng so le, gai ôm xuống hông. Mỗi loại xe một kiểu gai và mâm: máy cày, đường trường, khổng lồ; mâm dập, lỗ, gai, thùng, nan.
+6. **Máy móc có lý:** tay máy gồm khớp tròn, lõi đen, giáp bọc ngoài, xi lanh; xe cao thì thấy cầu, giảm xóc lò xo, khung gầm.
+7. **Răng, sừng, vuốt:** ống thon 5 đoạn, gốc phình, ngọn cong, có lợi hoặc đế kim loại ở chân. Dài ngắn không đều.
+8. **Hình dán, sơn nhiều màu:** chẻ lưới theo nét hoặc hình từ 2048 trở lên. Không tô màu theo đỉnh trên lưới thưa.
+9. **Vết cũ có luật:** xước ở cạnh lồi, gỉ loang từ mối nối, bùn từ dưới lên; không rải đều. Nhân vật hiền thì sạch.
+
+## E. Vật liệu
+| | Màu mẫu | Nhám | Kim loại | Phủ bóng |
 |---|---|---|---|---|
-| Sơn | #c8141b | .30 | 0 | 1 (nhám lớp phủ .08) |
-| Crôm | #b9bec8 | .22 | 1 | 0 |
+| Sơn bóng | #c8141b | .30 | 0 | 1 (nhám lớp phủ .08) |
+| Sơn cũ | #f0b400 | .42 tới .55 | 0 | .1 tới .3 |
+| Crôm | #b9bec8 | .20 | 1 | 0 |
 | Thép tối | #3a3d46 | .38 | .9 | 0 |
-| Lốp | #1d1d21 | .80 | 0 | 0 |
-| Răng | #f6ecd2 | .35 | 0 | .5 |
+| Thép gỉ | #a8a9ac, gỉ #7d4a30 | .36 tới .55 | .6 tới .85 | 0 |
+| Lốp | #1d1d21, mặt lăn ám bùn #3a3532 | .80 | 0 | 0 |
+| Răng, ngà | #f6ecd2 | .35 | 0 | .5 |
+| Răng nhựa độc | #dfe8a0 | .30 | 0 | .6 |
 | Kính | #0c1422 | .06 | 0 | 1 |
+| Lưỡi, lợi | #d01420 | .28 | 0 | .7 |
+| Mắt phát sáng | #ff6a08 tới #ffd23a | .3 | 0 | phát sáng, nhiều vòng màu lồng nhau |
+| Da người | theo nhân vật | .44 | 0 | .16 |
+| Tóc | theo nhân vật | .46 | 0 | .22 |
+| Vải | theo nhân vật | .80 tới .85 | 0 | 0 |
 
-Ít màu, mỗi màu một việc: đỏ là thân, đen là khung và lốp, vàng chỉ ở mâm, mắt, lò xo, máy. Nền khác tông với xe.
+## F. Ánh sáng và màu
+- Kim loại, sơn bóng cần thứ để soi: đèn mảng mềm + đèn viền phía sau (đã có trong `ve.js`: mangDen, phongChup).
+- Da, vải, sơn sáng chỉ nhận độ sáng tối của cảnh, không nhận màu cảnh.
+- Nền khác tông với nhân vật. Cảnh quái vật: chiều muộn, đêm, khói; nhân vật vẫn đủ sáng để đọc mặt.
 
-## 3. Hình khối
-- Mọi cạnh cứng đều vát 2 đến 7 cm, 3 đoạn, pháp tuyến chỉnh theo mặt lớn (`harden_normals`). Vệt sáng chạy theo cạnh là thứ làm xe trông mịn.
-- Thân là loft siêu elip (số mũ 5): hộp bo, không tròn như trứng, không vuông như hộp.
-- Lửa là ảnh 2048 x 1024 gồm 3 lớp: viền sẫm, cam, vàng; đầu lưỡi lửa bo tròn, đuôi nhọn, dài ngắn so le.
-
-## 4. Nét dữ
-- Mày là khối dày, xếch khoảng 27 độ, đè lên phần trên của mắt. Mắt không lộ tròn trọn vẹn: đây là khác biệt giữa dữ và hiền.
-- Mắt dẹt nằm trong hốc đen, nghiêng cùng chiều mày; con ngươi khe dọc, lệch vào giữa. Cần chớp mắt thì hạ khối mày cùng một mí, đừng đổi sang mắt cầu lồi.
-- Miệng rộng gần bằng thân, khóe cong lên, lòng miệng tối. Răng dài ngắn khác nhau, mỗi bên một nanh trên và một nanh dưới dài gần gấp đôi.
-- Kính lái có mép trên chúc vào giữa: cặp "mày" thứ hai.
-
-## 5. Tỉ lệ
-Bánh cao 2,2 m trên xe cao 4,26 m: khoảng một nửa. Lốp rộng khoảng 1 m, thò ra ngoài vè. Vè chỉ ôm phần trên (góc 33 đến 147 độ), để lộ bánh.
-
-## 6. Ghép ra con khác
-Giữ mục 1, 2, 3 và 5; đổi mày, mắt, răng, sừng, hình sơn và bảng màu theo con vật.
-
-## 7. Kiểm
-Vẽ cùng góc, cùng cỡ: mẫu .glb bên trái, xe của app bên phải, ở 4 góc trước, mặt, hông, sau. Còn thấy thua ở đâu thì sửa chỗ đó rồi mới nhân ra con khác.
+## G. Kiểm trước khi giao
+1. Chụp `NTV_VE_THEM="nhe=0"` ở **1920x1080**: toàn thân, cận mặt, cận chi tiết, lúc há miệng, lúc chớp mắt. Soi ở cỡ thật 100%, không xem ảnh thu nhỏ.
+2. Quái vật: một ảnh có người hoặc xe thường đứng cạnh, đo được từ 2 đến 3 lần.
+3. Một đoạn phim ngắn chuyển động: không nhấp nháy, không rách lưới, không xuyên nhau.
+4. Đặt cạnh ba con gần giống nhất: nhìn bóng đen cũng phân biệt được.
+5. Xe thường dưới 250 nghìn tam giác, quái vật khổng lồ dưới 400 nghìn; cú xa dùng bản nhẹ.
