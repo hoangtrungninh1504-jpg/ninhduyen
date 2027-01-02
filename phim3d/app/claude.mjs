@@ -163,6 +163,9 @@ export function maLoi(chu) {
   return /overloaded|529|50[023]|ENOTFOUND|ECONN|network|fetch failed|connection/i.test(chu) ? 'mang' : 'dung';
 }
 
+/** Lần gọi Claude này đứt ngang, gọi lại thì được: mất mạng, dừng nửa chừng. Dùng với quaNgu(). */
+export const dutNgang = ({ kq, r }) => (!kq || kq.loi || r.ma !== 0) && !r.hetGio && ['mang', 'dung'].includes(maLoi(kq?.chu || r.loi || r.duoi.slice(-3).join(' ')));
+
 /** Lời giải thích dễ hiểu cho lỗi hay gặp khi gọi Claude. lai = nút để thử lại ở màn hình đang dùng. */
 export function giaiThichLoi(chu, lai = 'Làm lại') {
   return {

@@ -1,4 +1,5 @@
 // Xưởng tự tạo: công thức nhân vật và bối cảnh của người dùng, xem thử và nhờ Claude điền giúp. Công thức chỉ là dữ liệu, không có mã.
+import { giuThuc } from './giu_thuc.mjs';
 import { createHash, randomBytes } from 'node:crypto';
 import { copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
@@ -100,7 +101,7 @@ export class Xuong {
   async mot(loai, tinHieu, f) {
     this.dang[loai]?.abort(THAY);
     const a = this.dang[loai] = new AbortController(), th = AbortSignal.any([a.signal, ...(tinHieu ? [tinHieu] : [])]);
-    try { const r = await f(th); if (th.aborted) throw new Error(); return r; } catch (e) { if (th.aborted) throw a.signal.reason === THAY && !tinHieu?.aborted ? new SaiYeuCau('Một cửa sổ khác vừa nhờ Claude việc mới nên lượt này dừng. Bấm lại một lần nữa.') : DA_DUNG(); throw e; } finally { if (this.dang[loai] === a) delete this.dang[loai]; }
+    try { const r = await giuThuc(() => f(th)); if (th.aborted) throw new Error(); return r; } catch (e) { if (th.aborted) throw a.signal.reason === THAY && !tinHieu?.aborted ? new SaiYeuCau('Một cửa sổ khác vừa nhờ Claude việc mới nên lượt này dừng. Bấm lại một lần nữa.') : DA_DUNG(); throw e; } finally { if (this.dang[loai] === a) delete this.dang[loai]; }
   }
 
   dung() { for (const a of Object.values(this.dang)) a.abort(); this.hinh?.a.abort(); }

@@ -719,10 +719,7 @@ class Phim(_AmThanh, mq.MayQuay, hieu_ung.CuaPhim, thoi_tiet.CuaPhim):
         """Hát thành bài có giai điệu, nhạc đệm, miệng khớp từng chữ. nv: một nhân vật (người, thú, xe đều được) hoặc danh sách để cùng hát. bai: lời, các câu cách nhau bằng '/'. den: bài phải xong trước giây này.
         kieu: vui, em, ru, soi_dong, bỏ trống thì đoán theo lời. tep: hát nhép theo bài có sẵn thay cho bai. Trả về giây xong; .cau là [(từ, tới, câu)], .nhip đưa cho nhay(nhac=...)."""
         import hat_phim
-        if not self._anh or tep: return hat_phim.hat(self, nv, t, tep, loi, bai, giong, den, kieu)
-        canh_bao('app chưa hát được tiếng Anh: đoạn hát này chỉ có nhạc, nhân vật nhép miệng theo lời'); cu, self._giong = self._giong, False      # như máy chưa có giọng: đàn đánh thay giai điệu
-        try: return hat_phim.hat(self, nv, t, tep, loi, bai, giong, den, kieu)
-        finally: self._giong = cu
+        return hat_phim.hat(self, nv, t, tep, loi, bai, giong, den, kieu)
 
     def tuong_tac(self, ten, t, a, b=None, **ts):
         """Động tác làm chung: bat_tay, dap_tay, om, khoac_vai, khieu_vu... a đứng tại chỗ, b tự đi tới. Trả về giây xong."""

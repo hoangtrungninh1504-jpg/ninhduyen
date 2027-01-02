@@ -470,7 +470,7 @@ class CuaPhim:
         """Chọn chỗ nở cho từng bông của một lệnh phao_hoa: v['bong'] = [(giây, tâm, bán kính)]. tai là tọa độ, hoặc có lech, thì nở đúng chỗ đó;
         không thì dò khoảng trời trống trong khung máy, tránh người, xe, nhà, cây và các bông đang nở. Trả về câu nhắc hoặc None."""
         import may_quay as mq
-        co_dinh = v['lech'] is not None or v['tai'] is not None and v['tai'] not in s.nv; cu, lac, kin = [], [], []; hy, hx = _nua_cao(), 8/9; can = mq.can(s)
+        co_dinh = v['lech'] is not None or v['tai'] is not None and v['tai'] not in s.nv; cu, lac, kin, khuat = [], [], [], []; hy, hx = _nua_cao(), 8/9; can = mq.can(s)
         if can: can.gan_ = np.arange(len(can.R))
         for i, t in enumerate(luc_phao(v, s.giay)):
             f = min(s.so_khung-1, max(0, round((t+.35)*24))); o, tt = s._may_o_k(f); L = s._quay.get((o, f)); rg = _hat('troi', i, v['t'])
@@ -497,10 +497,14 @@ class CuaPhim:
                 che = [can.tia(O, O+huong(x+ax*r, y+ay*r)*75.) for ax, ay in ((0, 0), (-.9, 0), (.9, 0), (0, .9), (0, -.9), (-.65, -.65), (.65, -.65))] if can else [0]*7; gia += .5*che[0]+.28*sum(che[1:])
                 if tot is None or gia < tot[0]: tot = gia, x, y, r, sum(che)
             _, x, y, r, che = tot; D = 75.
-            if che > 3: kin.append(t); D, r, y = 26., hy*.30, max(y, hy*.58)      # nhà, cây che kín: nở gần hơn ở phần trên khung
+            if che > 3:      # nhà, cây che kín: nở gần hơn ở phần trên khung
+                D, r, y = 26., hy*.30, max(y, hy*.58)
+                if huong(x, y)[2]*D-r*D/k < 3.5: khuat.append(t); continue      # cú cận, máy ngang: chỗ đó chỉ ngang đầu người, bông sẽ lơ lửng giữa phố. Không vẽ, chỉ nghe tiếng nổ
+                kin.append(t)
             cu.append((t, O+huong(x, y)*D, r*D/k))
         v['bong'] = cu; cu_dep = "dùng cú ngước lên trời, vd p.quay('bam_sau', nv, co='toan', cao=-12)"
         if lac: return f'pháo hoa ở giây {lac[0]:.1f} nằm ngoài khung hình: '+('đổi tai, lech, hoặc bỏ đi để app tự chọn chỗ' if co_dinh else 'máy đang nhìn xuống, '+cu_dep)
+        if khuat and (not cu or khuat[0] < cu[0][0]): return f'pháo hoa ở giây {khuat[0]:.1f} không thấy được: cú máy lúc đó không có khoảng trời, chỉ nghe tiếng nổ. '+cu_dep[0].upper()+cu_dep[1:]
         if kin: return f'pháo hoa ở giây {kin[0]:.1f} không có khoảng trời trống, phải nở trước nhà, cây: '+cu_dep
 
     def _am_phao(s, CO, gan):

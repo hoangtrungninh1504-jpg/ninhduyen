@@ -114,7 +114,7 @@ Không dùng nhân vật, câu cửa miệng, thương hiệu của phim, game, 
 - Thời lượng = số tiếng / `toc` + 0,28 giây mỗi dấu `, . ! ? …`. Câu 3 đến 8 tiếng; tổng lời không quá 60% phim.
 - Không ai nói chồng. Giọng đọc BẬT thì câu thật dài hơn vài phần mười giây và app trả về giây xong thật: chừa ít nhất 0,3 giây tới câu sau và chỗ cắt máy, xếp câu sau bằng `max(6.4, xong+.4)`. App đọc nhanh hơn để kịp thì có `CẢNH BÁO`: bớt chữ hoặc lùi câu sau.
 - Viết số thành chữ. Câu cuối xong trước khi hết phim 0,8 giây.
-- Lời nhắc ghi **PHIM NÓI TIẾNG ANH** thì mọi lời trong `noi` là tiếng Anh ngắn, tự nhiên; `toc` tính theo âm tiết ("little tiger" là 4); không dùng `p.hat` với `bai`.
+- Lời nhắc ghi **PHIM NÓI TIẾNG ANH** thì mọi lời trong `noi` là tiếng Anh ngắn, tự nhiên; `toc` tính theo âm tiết ("little tiger" là 4); lời trong `p.hat` cũng viết tiếng Anh, mỗi câu 5 đến 7 âm tiết.
 - Tệp giọng người dùng thu: `nv.noi_theo_tieng(t, 'giong_1.wav')`, thay cho `noi`.
 - **Hát** (người, thú, xe, hay cả nhóm): `xong = p.hat(nv, t, bai='câu một / câu hai', den=None, kieu=None)`, có giai điệu, nhạc đệm, miệng khớp. Nhóm thì đưa danh sách. `kieu`: `vui em ru soi_dong`. Mỗi câu 5 đến 7 chữ, khoảng 4 giây; thêm 3 giây dạo đầu và kết. `noi` không hát được.
 

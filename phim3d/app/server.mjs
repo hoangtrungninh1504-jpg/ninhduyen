@@ -18,6 +18,7 @@ import { KHO_AM, KhoAm, NANG_NHAT, docCongThucAm, docWav, kiemGiong } from './am
 import { ThuVien, tenTai } from './thu_vien.mjs';
 import { TroApp, congDaDung, deHieu } from './tro_app.mjs';
 import { DemCuaSo, canhVang, dongCuaSo, moCuaSo } from './cua_so.mjs';
+import { gioThuc } from './gio_thuc.mjs';
 import { chayThang } from './mo_app.mjs';
 import { dungConSot } from './con_sot.mjs';
 import { batCanh } from './canh_con.mjs';
@@ -319,7 +320,7 @@ if (chayThang(import.meta.url)) {
   srv.tat = async () => { if (dangTat) return; dangTat = srv.dangTat = true; srv.dangCai?.huy(); srv.xuong.dung(); srv.am.dung(); srv.tro.banCu.dung(); await Promise.all([srv.card.dungLai(), srv.cover.tat(), srv.hang.tat(), srv.kho.dung(), dongCuaSo()]); process.exit(0); };
   for (const s of ['SIGINT', 'SIGTERM', 'SIGHUP', 'SIGBREAK']) process.on(s, srv.tat);
   await baoMo({ u, cua_so: await cuaSo }); // báo sau khi đọc xong: đọc kho hỏng thì cửa sổ đen còn đó để nói lý do
-  if (process.env.NTV_AN) { dem.vang = Date.now(); canhVang({ dem, ban: () => srv.tro.ban(), tat: srv.tat }); } // không có cửa sổ đen thì phải tự biết lúc tắt
+  if (process.env.NTV_AN) { dem.vang = gioThuc(); canhVang({ dem, ban: () => srv.tro.ban(), tat: srv.tat }); } // không có cửa sổ đen thì phải tự biết lúc tắt
   // Trang Đang mở app chuyển vào app thì có lúc không nối: chờ nó nối lại, kẻo lần mở thứ hai tưởng chưa có cửa sổ.
   for (let i = 0; daDua && i < 50 && dem.lan < lanCu; i++) await new Promise((r) => setTimeout(r, 200));
   srv.tro.dangMo = false;
