@@ -42,7 +42,7 @@ def _lam_lam(s):
     from xe_song import smax, tru_x, hop2
     f0 = s.f0; om = lambda x, y, z: np.maximum(tru_x(y, z, -.98, .33, .47), np.abs(x)-.36)
     long_ = lambda x, y, z: smax(_lon(f0(x, y, z)+.075, .52-z, y+.44, -1.36-y), -om(x, y, z), .03)
-    _khoet(s, long_, lambda x, y, z: np.maximum(np.minimum(hop2(y, z, -.83, 1.40, .34, .31, .10), hop2(y, z, .68, 1.38, .90, .375, .09)), .30-np.abs(x)), .50); ghe_don(s, 0, -.62, .74, .83, .44, .16, .30); vanh_lai(s, 0, -1.0, 1.20, .15)
+    _khoet(s, long_, lambda x, y, z: np.maximum(np.minimum(hop2(y, z, -.83, 1.40, .34, .31, .10), hop2(y, z, .68, 1.38, .90, .375, .09)), .30-np.abs(x)), .50); ghe_don(s, 0, -.69, .74, .83, .44, .16, .30); vanh_lai(s, 0, -1.0, 1.20, .15)
 
 
 def _bac_buyt(s):
@@ -91,7 +91,7 @@ def _buyt(x, y): return dict(ngoi=(x, y, 1.50), san=1.06, cua=(-1.75, .22), qua=
 CHO = {
     'dom_dom': {'lai': dict(ngoi=(0, .10, .655), san=.60, cua=(1.15, .05), tay=('can', .19, -.455, .935, (0, -.46, .9), 90, 0.), truot=(-.10, .22), truoc=-.38),
                 'sau': dict(ngoi=(0, .66, .99), san=.62, cua=(1.15, .45), chan=(.36, .34, .62), yen=.20, truot=(0., .1))},
-    'lam_lam': {'lai': dict(ngoi=(0, -.60, .83), san=.52, cua=(1.15, -.64), qua=(.62, -.60, 1.25), tay=_v(0, -1.0, 1.20, .15), dich=.16, chan=(.45, -1.02, .55), truot=(-.02, .03), tran=1.775, mat=1.46, ke=.22, truoc=-1.36),
+    'lam_lam': {'lai': dict(ngoi=(0, -.69, .83), san=.52, cua=(1.15, -.64), qua=(.62, -.60, 1.25), tay=_v(0, -1.0, 1.20, .15), dich=.16, chan=(.45, -1.02, .55), truot=(-.02, .03), tran=1.775, mat=1.46, ke=.22, truoc=-1.36),
                 **{k: dict(ngoi=(.42*g, y, .945), san=.68, cua=(0, 2.30), qua=(0, 1.55, 1.30), quay=-90*g, truoc=-.55, tran=1.77) for k, g, y in (('sau', 1, .20), ('sau_2', -1, .60), ('sau_3', 1, 1.05), ('sau_4', -1, 1.25))}},
     'bac_buyt': {'lai': dict(ngoi=(.52, -1.20, 1.53), san=1.43, cua=(1.75, -1.68), qua=(1.05, -1.68, 1.95), tay=_v(.52, -1.66, 1.86), dich=.14, truot=(-.03, .06), tran=2.70, mat=2.12, ke=.28, truoc=-2.05),
                  'ben': dict(ngoi=(-.52, -1.20, 1.53), san=1.43, cua=(-1.75, .22), qua=(-1.0, _qua_buyt(-1.20, .17), 1.75), tran=2.70, mat=2.12, ke=.28, truoc=-2.05), 'sau': _buyt(.55, -.22), 'sau_2': _buyt(.55, .60), 'sau_3': _buyt(-.55, .98), 'sau_4': _buyt(.55, 1.42)},
