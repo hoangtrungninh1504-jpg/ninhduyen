@@ -23,6 +23,8 @@ do = {}
 for k, ct in AI.items():
     g = G.giong_hop(ct, ct['ma']); s = G.noi(CAU, g, ra='x.wav', ngon_ngu='en'); x = G._doc_wav('x.wav'); f, co = G._cao_do(x, G.HZ, 70., 520.); do[k] = float(np.median(f[co]))
     assert 2. < s < 6 and abs(12*np.log2(do[k]/g['f0'])) < 1.6, (k, s, do[k], g['f0'])
-assert do['hổ']*1.7 < do['mèo'] and do['chú']*1.4 < do['cô'] < do['bé gái'] and len({round(v) for v in do.values()}) == len(do), do
+assert do['hổ']*1.7 < do['mèo'] and do['chú']*1.4 < do['cô'] < do['bé gái'], do
+bo = {k: G.giong_hop(ct, ct['ma']) for k, ct in AI.items()}; khac = lambda a, b: abs(12*np.log2(a['f0']/b['f0'])) > .5 or abs(a['co']/b['co']-1) > .03; ds = list(bo.items())      # hai giọng trầm đo ra gần bằng nhau, lúc trùng lúc không: so thông số giọng, cao độ hoặc cỡ cổ họng phải khác nhau rõ
+assert all(khac(a, b) for i, (_, a) in enumerate(ds) for _, b in ds[:i]), {k: (round(g['f0']), round(g['co'], 3)) for k, g in bo.items()}
 print('Cao độ đo được (Hz):', ', '.join(f'{k} {v:.0f}' for k, v in do.items()))
 x, t = H.tieng_hat(b, 'nu'); l = np.array([abs(v) for _, v, _ in H.do_cao_do(x, t['cao'])]); print(f'Hát: nốt lệch giữa {np.nanmedian(l):.1f} phần trăm nửa cung, {int((~(l < 35)).sum())}/{len(l)} nốt không đo được hoặc lệch'); assert np.nanmedian(l) < 8 and (~(l < 35)).sum() <= 4

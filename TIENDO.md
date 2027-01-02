@@ -1,47 +1,54 @@
 # Tiến độ NTV Render Video Game
 
-**Nhánh đang làm: `claude/ntv-ghep`** (repo `ninhduyen`). Cập nhật: 01/01/2027.
-Lấy bản mới nhất: `git fetch origin claude/ntv-ghep && git checkout -B claude/ntv-ghep FETCH_HEAD` (commit việc dở trước khi chạy).
+Cập nhật: 02/01/2027. Repo `ninhduyen`, hai nhánh:
+- **`claude/ntv-ghep`**: bản để đóng gói. Lấy về: `git fetch origin claude/ntv-ghep && git checkout -B claude/ntv-ghep FETCH_HEAD`.
+- **`claude/cool-cori-5mibqt`**: việc nâng hình 3D đang làm (= ntv-ghep + phần 3D). Làm tiếp phần 3D ở đây, xong nhóm nào đạt kiểm thì gộp vào `claude/ntv-ghep`.
 
 ## Dự án là gì
-App Windows làm phim hoạt hình 3D từ lời kể: Claude viết cảnh, app dựng hình, tiếng, ghép phim. Mã ở `phim3d/` (`app/` giao diện và hàng đợi, `nguon/` nhân vật, xe, tiếng).
-Máy người dùng: Windows, Ryzen 7 H 255, Radeon 780M, 31 GB RAM. Bản cũ: phim 12 giây chờ 4 phút 29, Claude chiếm 4 phút 22; phim 300 giây, 14 chương mất 2 giờ 32.
+App Windows làm phim hoạt hình 3D từ lời kể: Claude viết cảnh, app dựng hình, tiếng, ghép phim. Mã ở `phim3d/` (`app/` giao diện và hàng đợi, `nguon/` nhân vật, xe, tiếng, `app/web3d/ve.js` máy vẽ).
+Máy người dùng: Windows, Ryzen 7 H 255, Radeon 780M, 31 GB RAM.
 
 ## Đã xong
-- Gói mới nhất người dùng có: 6e38105 (lượt 53181480894, đạt Windows và Linux): tốc độ, lỗi xe, giao diện Làm phim hai cột.
-- Việc 1: giọng con vật đúng loài (`nguon/kho_nv.py`, `giong_noi.py`, bài `kiem_giong_con_vat.py`), gộp pháo hoa, trang Làm phim, Kho, Cover.
-- Việc 2, tốc độ: đã gộp vào `claude/ntv-ghep` (8e3389f), đạt trên Linux. Claude giả: phim 15 giây xem được sau 159 đến 199 giây (trước 306 đến 392); phim 120 giây còn khoảng 95 giây (trước 197).
+- Gói mới nhất người dùng có: 040b1fc (Cover luôn ra phim, phim nói tiếng Anh, tốc độ, lỗi xe, Làm phim hai cột, chữ trong phim tiếng Anh).
 
-- Việc 3, lỗi xe: đã gộp. Người lên xe giữ nguyên cỡ và cúi vào, rô bốt nhào lộn không chìm đầu, cửa xe không quét qua người. Đã xem ảnh trước và sau.
+## Đang chờ
+- **Gói 1f31eb4**, lượt Windows 53244994017 (lúc ghi: 23 nhóm đạt, 3 đang chạy). Có: hát tiếng Anh (`hat.py`), pháo hoa không lơ lửng, máy ngủ dậy app vẫn chạy (`app/gio_thuc.mjs`, `giu_thuc.py`), váy ngắn lúc ngồi rủ che chân, nút Làm phim không nhảy chỗ. ĐẠT thì tải, soi, gửi đủ ba gói (nặng, nhẹ, mã nguồn). Trượt thì đọc nhật ký, sửa.
 
-## Đang dở
-- Đã gửi gói 040b1fc (Cover luôn ra phim, phim nói tiếng Anh).
-- Gói tiếp: nhân vật hát tiếng Anh (`hat.py` am_anh, _goc_anh); pháo hoa không lơ lửng khi cắt cận mặt (`hieu_ung.py` _xep_phao); máy ngủ dậy app không tự tắt, không báo quá hạn (`app/gio_thuc.mjs`), laptop Modern Standby thì giữ cả màn hình sáng lúc làm phim (`giu_thuc.py`). Váy ngắn lúc ngồi phủ đùi, rủ xuống che cẳng chân (`nguoi.py` xoay_vay, giãn nan váy); nút Làm phim không nhảy chỗ (`lam_phim.js` giuCho). Chờ kiểm Windows rồi gửi đủ ba gói.
+## Việc nâng hình 3D (nhánh claude/cool-cori-5mibqt)
+| Nhóm | Tình trạng |
+|---|---|
+| 1. Ánh sáng, phản chiếu chung (`ve.js`: phongChup, đèn viền) | Xong bản thử. CHƯA soi lại cảnh, nhân vật cũ |
+| 2. Xe quái thú (`nguon/xe_quai.py`, `xe_quai.npz`, `nap_xe_mau.py`) | Xong: 5 con, bộ phận tự do trong xưởng (`tuy_chon_nv.json` qt_*), đổi màu, chỗ cưỡi, giọng. Người dùng khen hướng, bảo làm tiếp |
+| 3. **Người** | **LÀM TIẾP**: kém nhất, làm một mẫu gửi duyệt |
+| 4. Thú cưỡi xe, xe biết nói · 5. Con vật, robot · 6. Đồ vật · 7. Phố, rừng, trời · 8. Hiệu ứng, chữ | Chưa làm |
+- Bài kiểm đạt: giao_dien, app, mau_xe, kiem_xe_moi, kiem_mi_mat. Còn phải chạy: khong_dung, kho_tinh, len_xe, ve_nhanh, tu_tao, dong_goi, rồi trọn bộ trước khi gộp.
+- Hình mẫu phải vẽ với `NTV_VE_THEM="nhe=0"`: máy này không có card nên mặc định vẽ chế độ nhẹ, hình răng cưa, thiếu phản chiếu, KHÔNG phải chất lượng máy người dùng.
+- Ảnh giới thiệu xe: `NTV_VE_THEM=nhe=0 node app/test/anh_xe.mjs <thư mục tạm> <mã>`. Thêm mẫu .glb tách mảnh: `python nguon/nap_xe_mau.py xe.glb nguon/xe_quai.npz`.
+- Còn nợ người dùng: phim đua xe quái thú 8 giây có tiếng.
 
 ## Bước tiếp theo
-1. Người dùng thử trên máy thật: để màn hình tự tắt lúc đang làm phim; bấm Sleep rồi mở lại. Máy thử không ngủ thật được.
-2. Người dùng thử Cover thật bằng video 10 đến 15 giây và một phim tiếng Anh có hát: chưa chạy bằng Claude thật, chưa nghe bằng tai.
-3. Người dùng đã chốt: KHÔNG thêm quần dài dưới váy. Còn lại: nằm, đá chân cao, vài khung ngã và leo trèo vẫn thấy quần trong ngắn (không lộ da); thú mặc váy (`vay_thu.py`) chưa có kiểu rủ này.
+1. Gói 1f31eb4 đạt thì gửi. 2. Chạy nốt bài kiểm phần 3D, soi cảnh cũ dưới ánh sáng mới. 3. Làm mẫu Người.
+4. Nhờ người dùng thử trên máy thật: màn hình tự tắt lúc làm phim, Cover video 10 đến 15 giây, phim tiếng Anh có hát, gõ mô tả tạo xe quái thú.
 
 ## Quyết định đã chốt
 - Người dùng cho tự sắp xếp việc song song khi không đè tệp, tối đa 2 agent.
 - Phim làm cho người xem nhiều nước: chữ hiệu ứng trên hình theo kiểu quốc tế (BOOM!, SCREECH!), không Việt hóa. Mã tự đổi ở `tieng_quoc_te` trong `nguon/hieu_ung.py`. Chỉ ghi chữ Việt khi lời kể yêu cầu. Biển hiệu, mặt đường, tên xe, nhãn đồ vật, cổng chào cũng viết tiếng Anh; thêm món mới có chữ thì viết tiếng Anh. Giao diện app và tên nhân vật vẫn tiếng Việt.
 - Sửa `nguon/do_san.py` thì phải dựng lại `do_san/` (`python do_san.py dung`, `chup`).
 - Phim dài viết cùng lúc: mặc định 3 chương, chọn 1 tới 5, ít RAM tự giảm, hết lượt Claude thì giữ chương đã xong.
-- Việc 2 và 3 chạy song song bằng 2 agent, chia theo `app/` và `nguon/`.
-- App coi là hoàn chỉnh khi: Việc 2, 3 vào gói đạt Windows; người dùng làm 5 phim không hỏng; chờ ngắn hơn trước; lỗi khó chịu đã sửa. (Em đề nghị, chưa được xác nhận.)
-- Đề nghị bộ 10 lời kể mẫu để so các gói: chờ người dùng gửi.
+- PHONG CÁCH TOÀN APP (chốt 02/01/2027): **Stylized 3D Cartoon, chất liệu bóng như đồ chơi**. Áp dụng mọi thứ thấy trong phim. Không buộc giữ nét hiền; nhân vật đa dạng, tạo tự do theo mô tả. Bề mặt mịn, không vỡ nét, màu sạch. Chuẩn chi tiết: `phim3d/CHUAN_DEP.md` (nhánh 3D).
+- Mỗi nhóm nhân vật làm MỘT mẫu gửi người dùng duyệt rồi mới làm cả nhóm. Giữ nguyên mã và tên nhân vật.
+- KHÔNG thêm quần dài dưới váy.
 
 ## Chưa kiểm được
-- Claude thật: tốc độ, bản xem trước (cần dòng `# ĐỦ:`), độ liền mạch giữa các chương viết cùng lúc.
-- Giọng con vật mới đo độ cao, chưa nghe bằng tai. Bộ nhớ thật khi viết 3 chương cùng lúc.
+- Claude thật: Cover từ đầu tới cuối, phim tiếng Anh, tạo xe quái thú bằng mô tả. Giọng mới đo bằng máy, chưa nghe bằng tai.
+- Máy ngủ thật trên Windows (mới thử đóng băng tiến trình). Thời gian vẽ hình 3D mới trên card thật.
+- Nằm, đá chân cao, ngã, leo trèo: còn thấy quần trong ngắn dưới váy (không lộ da). Thú mặc váy chưa có kiểu rủ mới.
 
 ## Lỗi nhỏ gác lại
-- Váy chưa kín khi ngồi xổm, nhìn từ trước (`claude/ntv-nguoi` 4bad4b7, chưa gộp).
 - Con vật tự tạo mà tên không nhắc loài ("Miu") thì giọng chọn theo cỡ người; chọn giọng trong xưởng là được.
 - Một trình duyệt vẽ sập đúng lúc hết khung thì lùi về vẽ một trình duyệt, phim đúng nhưng chậm.
 - Viết 3 chương có thể mở tới 6 trình duyệt ngắn hạn: để ý máy 14 đến 16 GB.
-- Chưa gộp: cầm, tung, trao đồ (`ntv-con-vat`), nằm tựa nhau (`ntv-dong-tac`), `ntv-cam-xuc`, `ntv-cover-*`, 12 chuyện thử (`ntv-thu-24`).
+- Chưa gộp: cầm, tung, trao đồ (`ntv-con-vat`),  `ntv-cam-xuc`, 12 chuyện thử (`ntv-thu-24`).
 
 - Claude hỏng lúc bản xem trước chưa vẽ xong thì bỏ luôn bản đó, phim báo lỗi; có thể vẽ nốt để cứu phim.
 - Xe: người lớn sau Lam Lam cúi rất thấp; Hươu Cao Ráo lòi sừng 4 cm; đổi cỡ nhân vật thì lệch ghế 4 đến 7 cm; app nhắc nhầm trà sữa, dưa hấu chìm đất lúc nhào lộn; đuôi ba con vung gắt lúc nhào lộn.
