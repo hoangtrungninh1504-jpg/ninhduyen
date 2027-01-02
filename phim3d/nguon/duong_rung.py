@@ -7,6 +7,7 @@ Các đoạn: 0-150 rừng dày · 150-260 bãi trống nhìn xuống thung lũn
 Thử:  python duong_rung.py [kiem] [luu=tep.blend] [ra=thư_mục] [rong=640] [mau=12] [tên góc máy ...]
 """
 import bpy, math, sys, os, time
+from scipy.interpolate import CubicSpline, PchipInterpolator
 import numpy as np
 from mathutils import Vector, Matrix
 from scipy.spatial import cKDTree
@@ -186,9 +187,10 @@ def _vl(ten, nham=.85, bong=.15):
     b.inputs['Roughness'].default_value = nham; b.inputs['Specular IOR Level'].default_value = bong
     return m, N, b
 
+BONG_RUNG = (('LaThong', .35), ('La', .45), ('Hoa', .5), ('Nhuy', .4), ('Go', .25), ('Than', .2), ('Son', .8), ('MocKinh', 1.), ('MocMai', .35))      # lớp bóng kiểu đồ chơi cho lá, hoa, gỗ sơn
 def vl_hai(ten, toi, sang, nham=.85, bien=0., bong=.15):
     """Hai màu trộn theo 'sac'; bien = độ lệch sắc giữa các bản sao."""
-    m, N, b = _vl(ten, nham, bong); c = N.tron(N.thuoc('sac'), toi, sang); m.diffuse_color = (*sang, 1)
+    m, N, b = _vl(ten, nham, bong); b.inputs['Coat Weight'].default_value = next((p for t, p in BONG_RUNG if ten.startswith(t)), 0.); c = N.tron(N.thuoc('sac'), toi, sang); m.diffuse_color = (*sang, 1)
     if bien:
         o = N.n.new('ShaderNodeObjectInfo').outputs['Random']; h = N.n.new('ShaderNodeHueSaturation'); N.l.new(c, h.inputs['Color'])
         N._v(h.inputs['Hue'], N.buoc(o, 0, 1, .5 - bien, .5 + bien))
@@ -198,9 +200,9 @@ def vl_hai(ten, toi, sang, nham=.85, bien=0., bong=.15):
 CAT = (.56, .42, .23)
 def _mau_co(N, P):
     """Đồng cỏ vàng xanh chia mảng màu lớn, mép mảng gọn."""
-    c = N.tron(N.buoc(N.mang(P, 38, .6), .46, .52), (.235, .43, .045), (.40, .53, .065))
-    c = N.tron(N.buoc(N.mang(P, 23, .4), .60, .65), c, (.62, .59, .11))
-    return N.tron(N.buoc(N.mang(P, 11, .3), .66, .70), c, (.155, .34, .04))
+    c = N.tron(N.buoc(N.mang(P, 38, .6), .38, .60), (.235, .43, .045), (.40, .53, .065))
+    c = N.tron(N.buoc(N.mang(P, 23, .4), .52, .73), c, (.62, .59, .11))
+    return N.tron(N.buoc(N.mang(P, 11, .3), .59, .77), c, (.155, .34, .04))
 
 def _mau_da(N, P):
     z = N.n.new('ShaderNodeSeparateXYZ'); N.l.new(P, z.inputs[0])
@@ -210,7 +212,7 @@ def _mau_da(N, P):
 def vl_dat():
     m, N, b = _vl('RungCo', .95, .05); P, nz = N.dia()
     c = N.tron(N.buoc(nz, .60, .72, 1, 0), _mau_co(N, P), _mau_da(N, P))
-    N.l.new(N.tron(N.buoc(N.toan('ADD', N.thuoc('sac'), N.buoc(N.mang(P, 2.4), .3, .7, -.2, .2)), .47, .53), c, CAT), b.inputs['Base Color']); return m
+    N.l.new(N.tron(N.buoc(N.toan('ADD', N.thuoc('sac'), N.buoc(N.mang(P, 2.4), .3, .7, -.2, .2)), .38, .62), c, CAT), b.inputs['Base Color']); return m
 
 def vl_duong():
     """Mặt đường: UV = (mét lệch tim, mét dọc đường). Xám mịn, vạch sạch, lề cát rồi tới cỏ."""
@@ -223,7 +225,7 @@ def vl_duong():
     c = N.tron(N.toan('MULTIPLY', N.buoc(au, .10, .11, 1, 0), net), c, (.93, .56, .03))
     c = N.tron(N.buoc(au, 4.49, 4.51), c, CAT)
     mep = N.toan('ADD', au, N.buoc(N.mang(P, 2.4), .3, .7, -.4, .4))
-    N.l.new(N.tron(N.buoc(mep, 5.55, 5.62), c, _mau_co(N, P)), b.inputs['Base Color']); return m
+    N.l.new(N.tron(N.buoc(mep, 5.30, 5.85), c, _mau_co(N, P)), b.inputs['Base Color']); return m
 
 def vl_da(ten, co=False):
     m, N, b = _vl(ten, .9, .1); P, nz = N.dia()
@@ -380,9 +382,11 @@ def luoi_nui(lop, kieu='goc', chua=None):
             n = 26; q = np.array([0, .10, .22, .38, .56, .78, 1.]); t = np.arange(n) * 6.283 / n
             song = 1 + .20 * np.where(np.arange(n) % 2, 1, -1) * r.uniform(.5, 1, n) + .22 * np.sin(t * 2 + r.uniform(0, 6)) + .12 * np.sin(t * 5 + r.uniform(0, 6))
             rr = q[:, None] * W * (1 + (song - 1) * np.minimum(q[:, None] * 5, 1) + r.uniform(-.13, .13, (7, n))); z = H * (1 - q)[:, None]**1.25 * (1 + .17 * r.uniform(-1, 1, (7, n)) * np.minimum(q[:, None] * 4, 1)) - 70 * q[:, None]
-            V = np.stack([cx + np.cos(t) * rr, cy + np.sin(t) * rr, z], -1).reshape(-1, 3); j = np.arange(n); i = np.arange(6)[:, None] * n
+            # lưới mịn đi qua đúng các đỉnh gốc: sống núi còn đó mà mặt căng mịn, không gãy phẳng
+            vong = lambda M: CubicSpline(np.r_[t, 6.283], np.c_[M, M[:, :1]], axis=1, bc_type='periodic')(np.arange(104) * 6.283 / 104); doc = np.r_[np.linspace(0, .22, 9)[:-1], np.linspace(.22, 1, 44)]; rr, z = (np.maximum(PchipInterpolator(q, vong(M), axis=0)(doc), lo) for M, lo in ((rr, 0.), (z, -90.))); h_, n = rr.shape; t = np.arange(n) * 6.283 / n
+            V = np.stack([cx + np.cos(t) * rr, cy + np.sin(t) * rr, z], -1).reshape(-1, 3); j = np.arange(n); i = np.arange(h_ - 1)[:, None] * n
             f = np.stack([i + j, i + n + j, i + n + (j + 1) % n, i + (j + 1) % n], -1).reshape(-1, 4)
-            zf = V[f][:, :, 2].mean(1) / H; vien = .56 + .10 * np.tile(np.where(j % 2, 1, -1) * r.uniform(.3, 1, n), 6)
+            zf = V[f][:, :, 2].mean(1) / H; vien = .56 + np.tile(.07 * np.sin(t * 9 + a) + .05 * np.sin(t * 17 + 2 * a), h_ - 1)
             B.them(V, f, k * 3 + np.where(zf > vien, 1, np.where(zf < .10, 2, 0)), .5); continue
         if kieu == 'mat_ban':        # mặt bàn: vách dựng nhiều vỉa, chân xoải; thỉnh thoảng thêm một cột đá
             for (dx, w, h) in ((0, W * .62, H * .62), (W * .78 * (1 if a % 2 > 1 else -1), W * .16, H * .74)):
@@ -409,7 +413,7 @@ def luoi_nui(lop, kieu='goc', chua=None):
                 V = np.concatenate([goc + (np.cos(t)[:, None] * e1 + np.sin(t)[:, None] * e2) * w * p + tr * h * z for p, z in ((.8, 0), (1., .55), (1., .78))] + [[goc + tr * (h * 1.08 + 60)]]); j = np.arange(6); jj = (j + 1) % 6
                 for q, m in ((0, 0), (1, 0)): B.them(V[q * 6:(q + 2) * 6], np.stack([j, jj, jj + 6, j + 6], 1), k * 3 + m, .5)
                 B.them(V[12:], np.stack([j, jj, np.full(6, 6)], 1), k * 3 + 1, .5)
-    return B.mesh('Nui', lop, kieu not in ('kem', 'doi_tron'))
+    return B.mesh('Nui', lop, kieu not in ('kem', 'doi_tron', 'goc'))
 
 def _nui(col):
     """Núi khối đỉnh tuyết: chóp nhiều sống, mặt phẳng; màu nhạt dần theo khoảng cách."""

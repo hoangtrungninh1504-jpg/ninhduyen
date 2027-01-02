@@ -166,6 +166,7 @@ class Than:
                 x0, y0, z0 = np.percentile(q, 3, 0); x1, y1, z1 = np.percentile(q, 97, 0); rx, ry = (x1-x0)/2, (y1-y0)/2; c = A_((x0+x1)/2, (y0+y1)/2, 0); a = A_(c[0], c[1], z0); b = A_(c[0], c[1], z1)
             else: rx *= rong; ry *= rong; a[2] -= .25*(b-a)[2]*(k == 'hong')
             rz = min(rx, ry, max(.02*H, (b[2]-a[2])*.5))*.8; a[2] += rz; b[2] = max(a[2], b[2]-rz*(k != 'lung')); them(k, a, b, (rx, ry, rz))
+        q = do('hong'); s.mong = np.zeros((0, 3)) if q is None else q[np.argsort(-q[:, 1])[:12]]-P['hong']      # chỗ nhô ra sau nhất của mông, kể cả váy: khối bầu dục nhỏ hơn mặt thật
         rc = do('co', 1, P['co'], P['dau'], vr*.3); them('co', P['co'], P['dau'], min(rc, vr*.6))
         q = do('dau')
         if q is not None: lo, hi = np.percentile(q, 1.5, 0), np.percentile(q, 98.5, 0); c, r = (lo+hi)/2, (hi-lo)/2
@@ -983,7 +984,7 @@ def dua(A, nhip=6.):
         """Chỗ nhô ra sau nhất của từng phần thân."""
         k.moc[0] = []; k.dang(0, 0, kh, (0, .1, -.035)); k._nho.clear(); r = {}
         for kk, P in mat_ngoai(A, k.tinh(0)['the'][0]): r[kk] = max(r.get(kk, -9), float(P[:, 1].max()))
-        p_, R_ = k.tinh(0)['the'][0]['dau']; return r['hong'], max(r['lung'], r['nguc']), max(r['dau'], float((p_+A.gay @ R_.T)[:, 1].max()) if len(A.gay) else -9)
+        p_, R_ = k.tinh(0)['the'][0]['dau']; q_, Q_ = k.tinh(0)['the'][0]['hong']; return max(r['hong'], float((q_+A.mong @ Q_.T)[:, 1].max()) if len(A.mong) and not A.bon_chan and getattr(A, 'dai_chan', 0) > .35*A.cao else -9), max(r['lung'], r['nguc']), max(r['dau'], float((p_+A.gay @ R_.T)[:, 1].max()) if len(A.gay) else -9)
     tot = None
     for g1 in range(-16, 21, 2):       # hông và lưng cùng chạm tường: dò độ ngả của hông, độ cong của lưng
         for g2 in (-8, -4, 0, 4, 8):
@@ -991,8 +992,8 @@ def dua(A, nhip=6.):
             if tot is None or gia < tot[0]: tot = (gia, kh, max(yh, yl+toc))
     _, kh, yt = tot
     dang = lambda c_, x: {**kh, 'co': (kh['co'][0]+c_, 0, x*.3), 'dau': (kh['dau'][0]-c_*.35, 0, x*.7)}
-    for c_ in range(0, 49, 4):       # đầu to, tóc búi: cúi cổ ra trước cho đầu không lún vào tường, kể cả lúc ngoái nhìn hai bên
-        if max(sau(dang(c_, x))[2] for x in (0, 38, -38))+toc*.5 <= yt-.012*H: break
+    for c_ in range(0, 65, 4):       # đầu to, tóc búi: cúi cổ ra trước cho đầu không lún vào tường, kể cả lúc ngoái nhìn hai bên
+        if max(sau(dang(c_, x))[2] for x in (0, 38, -38))+toc*.5 <= yt-.024*H: break
     yt += ds; dy = ds/A.dai_chan; ho = (0, .1+dy, -.035); k.moc[0] = []; k.dang(0, 0); k.dang(0, t1*.5, *dang_nghieng(6, .03))
     for t, x, n in ((t1, 0, 0), (nhip*.42, 0, 0), (nhip*.52, 38, 2), (nhip*.64, 38, 2), (nhip*.76, -38, -2), (nhip, -38, -2)): k.dang(0, t, {**dang(c_, x), 'nguc': (kh['nguc'][0], 0, n)}, ho)
     k._nho.clear()
@@ -1047,7 +1048,7 @@ def _dap_tay(A, B, nhip, xa):
 
 def om(A, B, nhip=6.4):
     gon = ((0, .15, .5, True), (.03, .15, .5, True), (0, .15, .5, 'nam'), (.02, .15, .5, 'ho')); vong = ((0, .25, .24), (0, .5, .24), (7, .4, .3))
-    if len(A.mu) or len(B.mu): vong = tuple((*v, False, b) for b, v in ((.35, vong[0]), (0., vong[0]), (.35, vong[2]), (0., vong[2])))      # đội mũ: ưu tiên hai đầu lệch hẳn sang hai bên, không với tới thì mới đứng thẳng nhau
+    if len(A.mu) or len(B.mu): vong = tuple((*v, False, b) for b, v in ((.35, vong[0]), (.62, vong[0]), (.62, vong[1]), (0., vong[0]), (.35, vong[2]), (.62, vong[2]), (.85, vong[1]), (0., vong[2])))      # đội mũ: ưu tiên hai đầu lệch hẳn sang hai bên, không với tới thì mới đứng thẳng nhau
     return _thu_khe((A, B), lambda e: _om(A, B, nhip, *e), (*vong, *gon) if min(tay_day(t)/(nua_vai(t)+bung_truoc(t)) for t in (A, B)) > 1.1 else gon, False, _vong_lung if len(A.mu) or len(B.mu) else None)       # luôn thử ôm vòng tay trước, không được mới đổi kiểu
 
 
@@ -1199,9 +1200,9 @@ def cong(A, B, nhip=8., bpm=95., sai=.42):
 
 def _cong(A, B, nhip, bpm, sai, khe):
     """A cõng B đi đều, lặp được: B ôm qua vai A, A đỡ dưới đùi B."""
-    k = Kich('cõng', [A, B], nhip, bpm, True); k.mem = .03; nang = min(1.4, B.cao/A.cao); v = sai*A.dai_chan; gap = 24+8*nang; k.cho = [[(-4, 0, 4*v, 0), (nhip+4, 0, -(nhip+4)*v, 0)]]*2; k.di_deu(0); k.chan_dat[1] = False; kh, ho = dang_nghieng(gap, .1); kh['dau'] = (-gap*.42, 0, 0)
+    k = Kich('cõng', [A, B], nhip, bpm, True); k.mem = .03; nang = min(1.4, B.cao/A.cao); v = sai*A.dai_chan; gap = 24+8*nang; k.cho = [[(-4, 0, 4*v, 0), (nhip+4, 0, -(nhip+4)*v, 0)]]*2; k.di_deu(0); k.chan_dat[1] = False; kh, ho = dang_nghieng(gap, .1); kh['dau'] = (-gap*.2, 0, 0)
     for j in range(int(nhip)*2+1): s_ = (1 if (j//2) % 2 == 0 else -1)*(j % 2); q = {**kh, 'hong': tuple(A_(*kh['hong'])+A_(0, 3*s_, 4*s_))}; k.dang(0, j/2, q, (ho[0], ho[1], ho[2]+.022*(j % 2)))
-    r = A.khoi[A.theo_khop['lung'][0]][3][0]; mo = min(72, 16+math.degrees(math.asin(min(.75, max(0, r+.35*r-abs(B.P['hang_P'][0]))/B.chan['P'][0])))); dd = lambda t, n: k.dang(1, t, {**{f'hang_{b}': (-78+n, 0, g*mo) for b, g in (('T', 1), ('P', -1))}, **{f'goi_{b}': (72+n*2, 0, 0) for b in BEN}, 'lung': (6, 0, 0), 'nguc': (8, 0, 0), 'co': (-8, 0, 0), 'dau': (-10+n, 0, 14)})
+    r = A.khoi[A.theo_khop['lung'][0]][3][0]; mo = min(72, 16+math.degrees(math.asin(min(.75, max(0, r+.35*r-abs(B.P['hang_P'][0]))/B.chan['P'][0])))); dd = lambda t, n: k.dang(1, t, {**{f'hang_{b}': (-78+n, 0, g*mo) for b, g in (('T', 1), ('P', -1))}, **{f'goi_{b}': (72+n*2, 0, 0) for b in BEN}, 'lung': (6, 0, 0), 'nguc': (8, 0, 0), 'co': (-16, 0, 0), 'dau': (-16+n, 0, 14)})
     for j in range(int(nhip)*2+1): dd(j/2, 2.5*(j % 2))
     z = cao_vai(A)+.02*A.cao-A.P['nguc'][2]-(cao_vai(B)-B.P['hong'][2]); z -= .45*max(0, (cao_vai(A)-A.P['hong'][2])-(cao_vai(B)-B.P['hong'][2])); z = max(z, -(A.P['nguc'][2]-A.P['hong'][2])-.05*A.cao)
     def dat(d): k.theo_hong[1] = cho((0, d, z), (-6, 0, 0), ('nv', 0, 'nguc'))

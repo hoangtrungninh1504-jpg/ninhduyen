@@ -35,7 +35,7 @@ def _khoet(s, long_, cua, day, mau=DEM_KINH):
     cu = s.f1; win = s.win
     def f(x, y, z):
         q = long_(x, y, z); c = np.minimum(win(x, y, z), cua(x, y, z)); return smax(smax(cu(x, y, z), -q, .03), -np.maximum(c, -9.), .02)
-    s.f1 = f; f0 = s.f0; s.lop = [*s.lop, dict(f=lambda x, y, z: np.maximum(f0(x, y, z)+.045, day-z), mau=mau, nham=.55, bong=.1)]
+    s.f1 = f; f0 = s.f0; s.lop = [*s.lop, dict(f=lambda x, y, z: np.maximum(f0(x, y, z)+.031, day-z), mau=mau, nham=.55, bong=.1)]
 
 
 def _lam_lam(s):

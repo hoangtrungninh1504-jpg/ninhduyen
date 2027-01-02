@@ -70,7 +70,7 @@ def _canh(s):
 
 # ═════════════════════════ 1. BÉ GA: xe tay ga ═════════════════════════
 def xe_may(col):
-    s = Xe('xe_may', col, nh=.35, chui_=.35, ngh=1., lai=.65); SON = (.86, .17, .27); KEM = (.97, .90, .76)
+    s = Xe('xe_may', col, nh=.35, chui_=.35, ngh=1., lai=.65); SON = (.90, .10, .24); KEM = (.97, .90, .76)
     s.lo, s.hi = (-.40, -.90, .24), (.40, 1.10, 1.18); r = .235; yt, ys, nga = -.76, .70, 66
     yem = da_giac([(-.56, .98), (-.43, 1.02), (-.335, .42), (-.30, .29), (-.42, .29), (-.455, .42)], [.05, .04, .08, .02, .05, .1])
     duoi = da_giac([(-.07, .29), (-.09, .50), (-.03, .71), (.50, .755), (.98, .80), (1.07, .74), (.96, .60), (.62, .44), (.36, .27), (.0, .25)], [.05, .15, .08, .2, .08, .07, .12, .2, .12, .05])
@@ -96,6 +96,7 @@ def xe_may(col):
     _ma_trong(s, .235, 48, s.tuy.get('son', SON))
     s.can_P = s.can_P + A(0, .066, 0)        # biển số trước treo sát cản
     s.M('mi', mau=(.62, .07, .15), nham=.25, phu_bong=1); s.M('may', mau=KEM, nham=.25, phu_bong=1)
+    s.gong = ('may', 'mong')
     s.mat(.200, .965, .130, mong=(.06, .42, .62), xoe=.12, mo=72, duoi=64, long_mi=True, ra=.05)
     G = s.g; cr, nh, son2, da = s.M('crom'), s.M('nhua'), s.M('son2', mau=SON, nham=.22, phu_bong=1), s.M('da', mau=(.34, .13, .07), nham=.45, phu_bong=.3)
     thep = s.M('thep')
@@ -177,7 +178,7 @@ def _banh_manh(s, r, w=.040):
     o = G.xong(f'{s.ten}_LOPMANH', s.col, None); me = o.data; bpy.data.objects.remove(o); return me
 
 def xe_dap(col):
-    s = Xe('xe_dap', col, nh=.10, chui_=.20, ngh=1., lai=.65); XANH = (.06, .42, .80); MAY = (.90, .62, .27); NAU = (.38, .17, .07); KEM = (.97, .92, .80)
+    s = Xe('xe_dap', col, nh=.10, chui_=.20, ngh=1., lai=.65); XANH = (.03, .38, .84); MAY = (.90, .62, .27); NAU = (.38, .17, .07); KEM = (.97, .92, .80)
     s.lo, s.hi = (-.34, -.90, .70), (.34, -.40, 1.14); r = BAN_DAP['r']; yt, ys, nga = -.60, .56, 68; truc = lambda z: yt + (z - r) / math.tan(math.radians(nga))
     yg, zd, zt = -.665, .735, 1.065        # giỏ: tâm, đáy, miệng giỏ
     def gio_(x, y, z, lui=0.):
@@ -195,6 +196,7 @@ def xe_dap(col):
     _ma_trong(s, .205, 52, may)
     s.can_P = s.can_P + A(0, .066, 0)
     s.M('mi', mau=(.05, .33, .66), nham=.25, phu_bong=1); s.M('may', mau=XANH, nham=.25, phu_bong=1)
+    s.gong = (s.M('ke', mau=KEM, nham=.3, phu_bong=.8), 'kep')
     s.mat(.172, 1.045, .118, mong=(.30, .55, .08), xoe=.10, mo=74, duoi=64, ra=.05)
     G = s.g; cr, kh, nau = s.M('crom'), s.M('khung', mau=XANH, nham=.2, phu_bong=1), s.M('da', mau=NAU, nham=.5, phu_bong=.3); kem = s.M('ke', mau=KEM, nham=.3, phu_bong=.8)
     # vành miệng giỏ và đáy giỏ bện to
@@ -257,7 +259,7 @@ def xe_dap(col):
     s.cho_ngoi('lai', (0, .245, zy + .006), .17, (.62, .22), tay=('can', *map(float, tay), (0, float(truc(1.0)), 1.0), nga, s.he[3]), chan=(B['x'], by + .08, bz + .012), yen=.09, truot=(-.15, .10))
     s.cho_ngoi('sau', (0, .64, zr + .064), .32, (.62, .66), chan=(.13, ys + .05, r + .012), yen=.10, truot=(-.02, .12))
     s.ghe((0, .68, zr + .064), .29)
-    _canh(s); s.vo(XANH, .0085, 40000)
+    _canh(s); s.vo(XANH, .0085, 200000)      # giỏ đan: giữ đủ điểm cho ô đan vuông vức
     # đùi đĩa và bàn đạp quay theo quãng đường
     k = B['r'] * B['ti_so']; q = s.rong('DUIDIA', s.than, (0, by, bz - s.tam)); s.dk(q, 'rotation_euler', f'a/{k:.4f}', 0, a='quang_duong'); D = Gom()
     for sg in (1, -1):

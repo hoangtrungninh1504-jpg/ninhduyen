@@ -31,10 +31,15 @@ for t, v in gan.items():
     if v < (.4 if t.startswith('cho_len') else .3 if t.startswith('nhay') else .5):      # đang đi tới cửa thì được lướt sát nhau
         loi.append(f'{t}: hai người cách nhau có {v} m')
 # xe đỗ: đứng sai bên thì tự vòng, khỏi nhắc; xe đang chạy: không vòng được, phải nhắc (đường vòng đo kỹ ở kiem_vong_xe.py)
+def chui_gam(x, c):
+    """Quái vật khổng lồ gầm cao hơn đầu người: lối thẳng dưới gầm, giữa hai bánh, thoáng hơn .2 m thì đi thẳng là đúng."""
+    import numpy as np
+    if 'co_xe' not in x.xe: return False
+    V = LX._vet_xe(x, 1.1); P = np.stack([np.linspace(-abs(c['cua'][0]), abs(c['cua'][0]), 60), np.full(60, c['cua'][1])], 1); return np.linalg.norm(V[:, None]-P[None], axis=2).min() > .2
 for k in xe_song.XE:
     for cho, c in ((a, b) for a, b in LX.cac_cho(tao(k)[1]).items() if abs(b['cua'][0]) > .3):
         for dung, toc in ((1, 0), (-1, 0), (-1, 3)):
             p = phim.Phim('phong', giay=12); x = p.them(k, s=60, lan=0, toc_do=toc); nhac.clear(); a = p.dien_vien('be_na', s=60-c['cua'][1], ngang=c['cua'][0]*dung+math.copysign(1.2, c['cua'][0]*dung)); a.len_xe(.1, x, cho); co = any('đi xuyên qua thân' in q for q in nhac)
             if co != bool(toc): loi.append(f'{k} {cho}: xe {"đang chạy" if toc else "đang đỗ"}, đứng {"đúng" if dung > 0 else "sai"} bên mà {"có" if co else "không"} nhắc')
-            if not toc and (dung < 0) != any(d.get('vong') is not None for d in a._xep_di()) and dung < 0: loi.append(f'{k} {cho}: đứng sai bên, xe đỗ mà không đi vòng')
+            if not toc and (dung < 0) != any(d.get('vong') is not None for d in a._xep_di()) and dung < 0 and not chui_gam(x, c): loi.append(f'{k} {cho}: đứng sai bên, xe đỗ mà không đi vòng')
 print(json.dumps(gan)); print('\n'.join(loi) or 'ĐẠT'); sys.exit(bool(loi))

@@ -592,7 +592,7 @@ KIEU = {
     'cuu_hoa': dict(vl=dict(mi='than', may='ke', son2='than', dem='ke'), lop={0: 'phu', 1: 'ke'}, vien={}, mu=(-1.70, None, .37), noc=(-.74, 2.735, .52, .42), co=(1.02, 2.40), tai=(.70, -1.62), bien=(.27, .080)),
     'ben_ut': dict(vl=dict(mi='than', may='phu', son2='than'), lop={0: 'phu', 2: 'ke'}, vien={}, mu=(-.52, None, .34), noc=None, co=(.80, -.06), tai=(.62, -.50), bien=(.25, .095)),
     'gio': dict(vl=dict(mi='than', may='than', son2='than', da='ke'), lop={0: 'phu', 1: 'ke'}, vien={}, mu=(-.64, 1.13, .22), noc=(1.02, 1.105, .36, .34), co=(.62, 1.62), tai=(.30, -1.02), bien=(.20, .050))}
-KIEU.update({k: v for m in (X_.xe_hai_banh, X_.xe_uu_tien, X_.xe_di_xa) for k, v in m.KIEU.items()})
+KIEU.update({k: v for m in (X_.xe_hai_banh, X_.xe_uu_tien, X_.xe_di_xa, X_.xe_quai) for k, v in m.KIEU.items()})
 NET_XE = {'hien': (0, 0., .10, .5), 'vui': (10, -.06, .35, .95), 'cau_co': (-14, .14, -.6, -.5), 'tinh': (-6, .07, -.2, .7), 'buon_ngu': (-26, 0., 0., .2)}      # độ mở mí thêm, nghiêng mí, mày, cười
 
 
@@ -602,6 +602,8 @@ def _tuy_xe(ma, g):
     def mat(x, z, R, mong, mo, may_day, long_mi, xam):
         R2 = R*to; x2 = max(x, R2*1.52)
         return x2, z+(R2-R)*.75, R2, mau(g['mau_mat']), max(24, min(78, mo+mo_)), may_day*{'thuong': 1, 'ram': 1.9, 'khong': 1}[g['may']], g['long_mi'], xam+xam_
+    if g['kieu'].startswith('quai_'):      # ghép từ bộ phận mẫu, xem xe_quai.py
+        q = dict(son=M['than'], mam=M['mam'], mat=mau(g['mau_mat']), lua=M['ke'], rang=M['moi'] if 0 else None); return dict(ma=ma, vl=vl, banh=None, chu=g['chu'], quai=dict(sung=g['qt_sung'], hinh=g['qt_son'], may=g['may'], mat_to=to, net=g['net'], **{k: g['qt_'+k] for k in ('dong_co', 'vay', 'gai', 'den')}, mau={k: v for k, v in q.items() if v}))
     return dict(ma=ma, vl=vl, son=M['than'], lop={i: M[b] for i, b in k['lop'].items()}, vien={i: M[b] for i, b in k['vien'].items()}, mat=mat, chu=g['chu'], ria=False, rau=g['mu'] in ('khong',), banh=None if g['banh'] == 'goc' else g['banh'])
 
 
@@ -618,7 +620,7 @@ def _them_xe(s, g):
         w, h = k['bien']; P = s.can_P[len(s.can_P)//2]; y = P[1]-(.055 if g['kieu'] in ('dom_dom', 'lam_lam', 'gio') else .11); z = P[2]; goc = A(s.ham_g)
         gan('BIENTRUOC', [(*hop((0, y, z), (2*w, .02, 2*h), .009), 0), (*hop((0, y+.008, z), (2*w+.03, .014, 2*h+.03), .006), 1)], [V('NenBien', (.93, .92, .86), .4), V('VienBien', (.55, .56, .58), .25, .8)], s.ham_e, goc)
         s.chu('CHUTRUOC', g['chu'], h*1.45, A((0, y-.014, z-.004))-goc+goc_than, (pi/2, 0, 0), V('ChuBien', (.03, .05, .12), .5), s.ham_e)
-    if g['may'] == 'khong':
+    if g['may'] == 'khong' and not g['kieu'].startswith('quai_'):
         for tn in 'TP': bpy.data.objects.remove(s._may[tn])
     # ria mép: vắt sát mặt xe, ngay trên miệng
     if g['ria'] != 'khong':
@@ -713,6 +715,7 @@ def dung_xe(ct, col):
     try:
         s = X_.XE[g['kieu']][0](col or bpy.context.scene.collection); s.mau_than = mau(g['mau_than']); con = {o.name.split('.')[0]: o for o in s.goc.children_recursive}
         s._may = {t: con[f'{ma}_MAY_{t}'] for t in 'TP'}; s._ben = con.get(f'{ma}_BEN'); _them_xe(s, g)
+        if g['kieu'].startswith('quai_'): X_.xe_quai.phong_to(s.goc, X_.xe_quai.CO[g['kieu']])      # quái vật tự tạo cũng khổng lồ như mẫu
     finally: X_.TUY = None
     s.goc['ten_nhan_vat'] = ten; _, _, may, cuoi = NET_XE[g['net']]; s.goc['may'], s.goc['cuoi'] = float(may), float(cuoi); return s.goc
 

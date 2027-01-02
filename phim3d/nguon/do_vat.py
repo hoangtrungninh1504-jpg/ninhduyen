@@ -805,7 +805,9 @@ def dung_luoi(L, chinh, ten):
         if kinh:
             g = L['M'] == i; m = bpy.data.materials.get(n) or bpy.data.materials.new(n); m.use_nodes = True; c = m.node_tree; c.nodes.clear(); t, r = c.nodes.new('ShaderNodeBsdfTransparent'), c.nodes.new('ShaderNodeOutputMaterial'); q = C[g].reshape(-1, 3).mean(0); t.inputs[0].default_value = (*map(float, q), 1); c.links.new(t.outputs[0], r.inputs[0]); m.diffuse_color = (*map(float, q), 1)
         else:
-            m = chung.vat_lieu(n, nham=float(nh), kim_loai=float(ki), phat_sang=float(sa) * .8, thuoc_tinh='Mau'); b = m.node_tree.nodes['Principled BSDF']; b.inputs['Specular IOR Level'].default_value = .3
+            nh, ki = float(nh), float(ki); ki = 1. if ki >= .3 else ki; nh = max(.24, nh*.8) if ki else nh      # vàng, thép ra hẳn kim loại
+            bong = 0. if ki or sa else .8 if nh <= .41 else .45 if nh <= .51 else .15 if nh <= .61 else 0.      # nhựa, sơn, gỗ đánh véc ni có lớp bóng; vải, đất, lá thì không
+            m = chung.vat_lieu(n, nham=nh, kim_loai=ki, phat_sang=float(sa) * .8, thuoc_tinh='Mau', phu_bong=bong); b = m.node_tree.nodes['Principled BSDF']; b.inputs['Specular IOR Level'].default_value = .3
             if sa: m.node_tree.links.new(next(x for x in m.node_tree.nodes if x.bl_idname == 'ShaderNodeAttribute').outputs['Color'], b.inputs['Emission Color'])
         me.materials.append(m)
     me.update(); return me

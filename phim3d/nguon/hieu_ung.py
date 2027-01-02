@@ -175,7 +175,7 @@ class CuaNhanVat:
         if s._kt: return s._kt
         r = s.xe; chung.cap_nhat(s.p.cot); I = r.matrix_world.inverted(); lo, hi, banh = [], [], []
         for o in r.children_recursive:
-            if o.type != 'MESH' or not len(o.data.vertices): continue
+            if o.type != 'MESH' or not len(o.data.vertices) or 'co_nguoi' in o: continue
             c = np.array([I @ o.matrix_world @ Vector(v) for v in o.bound_box]); a, b = c.min(0), c.max(0); lo.append(a); hi.append(b)
             if '_banh_' in o.name.lower() and not any(abs(q[0]-(a[0]+b[0])/2) < .1 and abs(q[1]-(a[1]+b[1])/2) < .1 for q in banh): banh.append([(a[0]+b[0])/2, (a[1]+b[1])/2, (b[2]-a[2])/2, (b[0]-a[0])/2])
         lo, hi = np.min(lo, 0), np.max(hi, 0); banh = banh or [[x, y, .4, .15] for x in (-.7, .7) for y in (-1, 1)]
@@ -268,6 +268,7 @@ class CuaNhanVat:
             dap = (q0-K['sau']-d.het)/max(d.v, 1)
             if dap > 0: co *= 1-.24*con*math.exp(-7*dap)*math.cos(2*math.pi*2.3*dap); nut['chui'] += .05*con*float(lo_xo(dap, 2., 6))
             elif tt or ts: co *= 1+.05*min(tt, ts)
+        if 'co_xe' in s.xe and K['hi'][2] > 3.4: co, dai, rong_ = (1+(x-1)*.3 for x in (co, dai, rong_))      # khổng lồ thì nặng: bẹp, giãn ít, người ngồi trên lưng không bị hất
         cao = cao0+zd; P = Vector(P); a, _, h = xoay; h += quay; R = lambda x, y, z: Vector((x*math.cos(h)-y*math.sin(h), x*math.sin(h)+y*math.cos(h), z)); b = 1/math.sqrt(max(co, .3)*dai)
         if ngua:      # chồm quanh trục bánh sau, chúi quanh trục bánh trước: bánh kia nhấc chứ không lún
             y = K['sau'] if ngua < 0 else K['truoc']; P += R(0, y-y*math.cos(ngua), 0); cao -= y*math.sin(ngua)
@@ -624,7 +625,7 @@ class CuaPhim:
         for d, vat in s._doc_vat:      # xe đáp cả rồi, máy cắt sang cú khác thì cất dốc đi
             K = lambda n: n._do()['sau']; x = max([next((f for f in range(s.so_khung) if n.s0+n._s(f/24)-K(n) >= e.het), s.so_khung) for n in s.nv for e in n.doc if abs(e.s-d.s) < .01], default=0); cat = next((f for f in range(max(1, x), s.so_khung) if s._may_o_k(f)[0] != s._may_o_k(f-1)[0]), None)
             if cat is not None: vat.keyframe_insert('location', frame=cat); vat.location.z -= 60; vat.keyframe_insert('location', frame=cat+1)
-        s._do_va(); s._dat_chu()
+        s._do_va(); s._do_hep(); s._dat_chu()
         for v in s._viec_hu:
             if v['ten'] == 'phao_hoa' and (q := s._xep_phao(v)): _bao_loi(s, q)
         if s._quay: s._vuong()
@@ -672,8 +673,19 @@ class CuaPhim:
     def _do_va(s):
         """Hai xe chồng hộp lên nhau trong lúc làm trò thì nhắc."""
         import len_xe
-        def goc(n, v):
+        def duoi(n, cao):
+            """Hộp của phần thân quái vật thấp hơn đầu bên kia: tay cưa, vuốt giơ trên cao không đụng người, xe đi bên dưới."""
+            k = round(cao, 1); nho = n.__dict__.setdefault('_duoi', {})
+            if k not in nho:
+                I = n.xe.matrix_world.inverted(); V = []
+                for o in n.xe.children_recursive:
+                    if o.type != 'MESH' or 'co_nguoi' in o or not len(o.data.vertices): continue
+                    W = np.array(I @ o.matrix_world); v = np.empty(len(o.data.vertices)*3, 'f'); o.data.vertices.foreach_get('co', v); v = v.reshape(-1, 3)@W[:3, :3].T+W[:3, 3]; V.append(v[v[:, 2] < cao+.1])
+                V = np.concatenate(V); nho[k] = V.min(0), V.max(0)
+            return nho[k]
+        def goc(n, v, kia):
             K = n._do(); lo, hi = K['lo'], K['hi']
+            if 'co_xe' in n.xe and (c := float(kia._do()['hi'][2])) < .7*hi[2]: lo, hi = duoi(n, c)
             if getattr(n, 'la_nguoi', False): lo, hi = [.5*(lo[i]+hi[i])-.3*(hi[i]-lo[i]) for i in (0, 1)], [.5*(lo[i]+hi[i])+.3*(hi[i]-lo[i]) for i in (0, 1)]      # người: chỉ tính thân, tay vung sát xe không phải đâm nhau
             c, d = math.cos(v['h']), math.sin(v['h']); return np.array([[v['P'].x+x*c-y*d, v['P'].y+x*d+y*c] for x, y in ((lo[0], lo[1]), (hi[0], lo[1]), (hi[0], hi[1]), (lo[0], hi[1]))])
         for i, a in enumerate(s.nv):
@@ -683,11 +695,40 @@ class CuaPhim:
                 for f in range(0, s.so_khung, 2):
                     if va and any(-.15 < f/24-x < 1. for x in va): continue      # húc vui có chủ ý
                     if len_xe.cung_xe(a, b, f/24) or len_xe.canh_cua(a, b, f/24): continue      # người đang ngồi trong xe thì dĩ nhiên nằm trong hộp xe
-                    A, B = goc(a, a.vet[f+1]), goc(b, b.vet[f+1]); lon = 9.
+                    A, B = goc(a, a.vet[f+1], b), goc(b, b.vet[f+1], a); lon = 9.
                     if abs(a.vet[f+1]['P'].z-b.vet[f+1]['P'].z) > 3: continue
                     for Q in (A, B):
                         for e in (Q[1]-Q[0], Q[3]-Q[0]): e = e/np.linalg.norm(e); x, y = A @ e, B @ e; lon = min(lon, min(x.max(), y.max())-max(x.min(), y.min()))
                     if lon > .12: _bao_loi(s, f'{a.ten} và {b.ten} đâm vào nhau khoảng giây {f/24:.1f} (chồng {lon:.1f} m): cho cách xa thêm hoặc đổi giờ của pha hành động'); break
+
+    def _do_hep(s):
+        """Quái vật khổng lồ cạ vào nhà, cây, đèn, cổng chào: nhắc chỗ nào, không để xuyên qua."""
+        ds = [n for n in s.nv if 'co_xe' in n.xe and n.cao > 3.4]
+        if not ds or s._bc == 'phong': return
+        import mat_san
+        from scipy.spatial import cKDTree
+        cua = {o for n in s.nv for o in (n.xe, *n.xe.children_recursive)}; nho = {}
+        def diem(o):
+            if o not in nho:
+                me = o.data; me.calc_loop_triangles(); M = np.array(o.matrix_world); v = np.empty(len(me.vertices)*3, 'f'); me.vertices.foreach_get('co', v); v = v.reshape(-1, 3)@M[:3, :3].T+M[:3, 3]; t = np.empty(len(me.loop_triangles)*3, 'i'); me.loop_triangles.foreach_get('vertices', t); a, b, c = (v[t[i::3]] for i in range(3)); g = np.linalg.norm(np.cross(b-a, c-a), axis=1) > .12
+                nho[o] = np.vstack([v, *(a[g]*(1-i-j)+b[g]*i+c[g]*j for i, j in ((.33, .33), (.5, 0), (0, .5), (.5, .5), (.1, .8), (.8, .1), (.1, .1)))])
+            return nho[o]
+        for n in ds:
+            K = n._do(); I = n.xe.matrix_world.inverted(); M = np.array([n.vet[f+1]['M'] for f in range(0, s.so_khung, 3)]); ban = float(np.hypot(max(K['hi'][0], -K['lo'][0]), max(K['hi'][1], -K['lo'][1]))); duong = cKDTree(M[:, :2, 3]); hop = []
+            for o in n.xe.children_recursive:
+                if o.type != 'MESH' or 'co_nguoi' in o or not len(o.data.vertices): continue
+                W = np.array(I @ o.matrix_world); v = np.empty(len(o.data.vertices)*3, 'f'); o.data.vertices.foreach_get('co', v); v = v.reshape(-1, 3)@W[:3, :3].T+W[:3, 3]; hop.append(v[::max(1, len(v)//400)])
+            cay = cKDTree(np.vstack(hop)); gap = {}
+            for o in bpy.context.scene.objects:
+                if o.type != 'MESH' or o in cua or o.hide_render or not len(o.data.vertices) or o.name.startswith((*mat_san.DAT, 'May', 'TT_Troi')): continue
+                B = np.array([o.matrix_world @ Vector(c) for c in o.bound_box]); c = B.mean(0); r = float(np.linalg.norm(B.max(0)-B.min(0)))/2
+                if duong.query(c[:2])[0] > r+ban or r > 400: continue
+                P = diem(o); d, i = duong.query(P[:, :2], distance_upper_bound=ban); g = np.isfinite(d); P, i = P[g], i[g]
+                if not len(P): continue
+                R = M[i]; Q = np.einsum('nji,nj->ni', R[:, :3, :3], P-R[:, :3, 3])/np.maximum((R[:, :3, :3]**2).sum(1), 1e-9); Q = Q[Q[:, 2] > .8]      # dưới .8 m là lề, cỏ thấp: bánh khổng lồ cán qua được
+                e, _ = cay.query(Q) if len(Q) else ([9.], 0)
+                if np.min(e) < .16: gap[o.name.split('.')[0]] = float(Q[int(np.argmin(e)), 2])
+            if gap: tren = all(z > .8*n.cao for z in gap.values()); _bao_loi(s, f"{n.ten} to {K['hi'][0]-K['lo'][0]:.1f} x {n.cao:.1f} m cạ vào {'dây, cổng treo ngang đường' if tren else 'cây, đèn, nhà hoặc lan can'} ({', '.join(sorted(gap)[:3])}): {'chọn đoạn đường khác' if tren else 'cho đi giữa đường (lan=0), đừng rẽ hẻm hẹp'}, hoặc thu nhỏ bằng co=.5")
 
     # ── số liệu cho máy vẽ
     def lam_hu(s):
@@ -768,7 +809,7 @@ class Dung:
 
     # ── tự động theo chuyển động của xe
     def xe(d, n, i):
-        p, k = d.p, d.k; K = n._do(); rg = _hat('xe', i, n.ten); r_sau = [b for b in K['banh'] if b[1] > 0] or K['banh']; to = min(1.25, .55+.5*K['banh'][0][2]); dat, duong = d.dat_, d.duong_; rung = p.loai_bc == 'rung'
+        p, k = d.p, d.k; K = n._do(); rg = _hat('xe', i, n.ten); r_sau = [b for b in K['banh'] if b[1] > 0] or K['banh']; to = min(2.6 if 'co_xe' in n.xe else 1.25, .55+.5*K['banh'][0][2]); dat, duong = d.dat_, d.duong_; rung = p.loai_bc == 'rung'
         viec = [(w, p.gio(w['t'])) for w in n.viec_hd]; vet = n.vet; q_cu = None; du = [0.]*4; dot = lambda x: rg.uniform(-1, 1, 3)*x
         def bui(m, C, u, tre, huong, v, manh, z):
             kh = rg.random((m, 3)); cung = manh > .15; mau = np.array((.97, .97, .99) if cung and not rung and not d.tuyet_ else dat)

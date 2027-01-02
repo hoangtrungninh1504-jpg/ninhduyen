@@ -31,7 +31,7 @@ function dauGiong(anh) {
 /** Mọi tệp quyết định hình và tiếng dựng ra: mã Python và các bảng tùy chọn. */
 export function tepMaDung() {
   const nguon = path.join(PHIM3D, 'nguon');
-  return [path.join(APP, 'chay_canh.py'), ...readdirSync(nguon).filter((f) => /\.py$|^tuy_chon_.*\.json$/.test(f)).sort().map((f) => path.join(nguon, f)), ...[path.join(PHIM3D, 'do_san', 'do_san.json')].filter((f) => existsSync(f))]; // thẻ kho đồ vật có dấu của từng lưới
+  return [path.join(APP, 'chay_canh.py'), ...readdirSync(nguon).filter((f) => /\.py$|^tuy_chon_.*\.json$|^xe_.*\.npz$/.test(f)).sort().map((f) => path.join(nguon, f)), ...[path.join(PHIM3D, 'do_san', 'do_san.json')].filter((f) => existsSync(f))]; // thẻ kho đồ vật có dấu của từng lưới
 }
 
 /** Đổi khi cảnh, giọng nói, âm thanh, đồ vật, hình ảnh, độ dài hoặc bộ dựng hình đổi. tieng_phim.wav là thứ dựng ra nên không tính. */

@@ -71,11 +71,13 @@ def canh_mo(kieu, cho, hong):
 def tach(s, kieu, vx, vl, lop):
     """Gọi trong Xe.vo sau khi khoét buồng lái. Trả về f của vỏ đã trừ các cánh; dựng lưới từng cánh vào s.cua_ = [(tên, cánh, khung bản lề, gốc)]."""
     f1, f0, H = s.f1, s.f0, _hinh(); s.cua_ = []; M = []; them_nut(s.goc, kieu)
+    vien = [(H[d['hinh']], d['ben']) for d in CUA.get(kieu, {}).values()]
+    def tren_vien(x, y, z): return np.maximum.reduce([np.where(b*x > .28, np.maximum(.014-np.abs(h(y, z)), 0), 0.) for h, b in vien])      # cánh tách rời đã có khe thật: thôi vẽ vạch đen ở đó
     for i, L in enumerate(lop):      # khe đen chỉ vẽ ở mặt ngoài; mặt cắt quanh khung cửa giữ màu sơn
         if 'khe' not in L or kieu not in CUA: continue
         g = L['f'] if kieu != 'canh_sat' else lambda x, y, z, h=H['canh_sat'], k=H['canh_sat_sau']: np.where(np.abs(x) > .5, np.where(y < .47, h(y, z), k(y, z)), 9.)
-        mat = (lambda x, y, z: np.abs(x)-(.625-.10*np.maximum(z-1., 0)-.15*np.maximum(.6-z, 0))) if kieu == 'lam_lam' else lambda x, y, z: f0(x, y, z)+.035      # Lam Lam: cabin áp sát thùng, phải tính theo mặt hông
-        lop[i] = dict(L, khe=max(L['khe'], .011), f=lambda x, y, z, g=g, mat=mat: np.where(mat(x, y, z) < 0, 9., g(x, y, z)))
+        mat = (lambda x, y, z: np.abs(x)-(.625-.10*np.maximum(z-1., 0)-.15*np.maximum(.6-z, 0))) if kieu == 'lam_lam' else lambda x, y, z: f0(x, y, z)+.012      # Lam Lam: cabin áp sát thùng, phải tính theo mặt hông
+        lop[i] = dict(L, f=lambda x, y, z, g=g, mat=mat: g(x, y, z)+20*np.maximum(-mat(x, y, z), 0)+np.where(g(x, y, z) < 0, -50, 50)*tren_vien(x, y, z))      # đẩy êm chứ không cắt cụt, kẻo vệt khe lởm chởm ở mép cánh
     for ten, d in CUA.get(kieu, {}).items():
         h, b, day = H[d['hinh']], d['ben'], d['day']; mien = lambda x, y, z, h=h, b=b, day=day: np.maximum(np.maximum(h(y, z), -f0(x, y, z)-day), .28-b*x); M.append((d, lambda x, y, z, q=mien: q(x, y, z, day=DAY)))      # thân thủng hết bề dày vách, cánh mỏng hơn cũng vậy
         yl = d['y'][1] if d['sau'] else d['y'][0]; z = np.linspace(d['z'][0]+.15, d['z'][1]-.15, 7); ym = np.full(7, yl+(-.1 if d['sau'] else .1)); xl = float(s.hong_(ym, z)[:, 0].max())-.015; g = A(b*xl, yl, 0)

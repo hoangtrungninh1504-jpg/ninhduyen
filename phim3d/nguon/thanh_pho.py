@@ -100,11 +100,11 @@ def huong_mat(f): return math.atan2(f[0], -f[1])
 
 
 # ───────────────────────── vật liệu ─────────────────────────
-def _vl(ten, nham=.55, bong=.3, thuoc_tinh=True, mau=(1, 1, 1), kieu=None):
+def _vl(ten, nham=.55, bong=.3, thuoc_tinh=True, mau=(1, 1, 1), kieu=None, phu=0.):
     if ten in bpy.data.materials: return bpy.data.materials[ten]
     m = bpy.data.materials.new(ten); m.use_nodes = True
     n, l = m.node_tree.nodes, m.node_tree.links; b = n['Principled BSDF']
-    b.inputs['Roughness'].default_value = nham; b.inputs['Specular IOR Level'].default_value = bong
+    b.inputs['Roughness'].default_value = nham; b.inputs['Specular IOR Level'].default_value = bong; b.inputs['Coat Weight'].default_value = phu      # phu: lớp sơn bóng kiểu đồ chơi
     b.inputs['Base Color'].default_value = (*mau, 1); m.diffuse_color = (*mau, 1)
     if thuoc_tinh:
         a = n.new('ShaderNodeAttribute'); a.attribute_name = 'Mau'; oi = n.new('ShaderNodeObjectInfo')
@@ -121,7 +121,7 @@ def _vl(ten, nham=.55, bong=.3, thuoc_tinh=True, mau=(1, 1, 1), kieu=None):
 
 
 def cac_vl():
-    return [_vl('PHO_mau'), _vl('PHO_kinh', .12, .5), _vl('PHO_via', .7, .2, False, MAU['via'], 'gach'), _vl('PHO_nuoc', .18, .4), _vl('PHO_may', .9, 0, kieu='may'), _vl('PHO_nuoc_tia', .15, .5)]
+    return [_vl('PHO_mau', .5, .3, phu=.4), _vl('PHO_kinh', .10, .5, phu=1.), _vl('PHO_via', .7, .2, False, MAU['via'], 'gach'), _vl('PHO_nuoc', .18, .4), _vl('PHO_may', .9, 0, kieu='may'), _vl('PHO_nuoc_tia', .15, .5)]
 
 
 KINH, VIA_, NUOC_, MAY_, TIA_ = 1, 2, 3, 4, 5      # TIA_: tia nước đài phun, máy vẽ cho vân chạy dọc tia
@@ -208,10 +208,12 @@ class K:
 
     def tru(s, c, z0, z1, r, mau, b=.06, n=16, r1=None, truc='z', m=0, mau2=None):
         """Trụ bo mép. r bán kính đáy, r1 bán kính đỉnh."""
+        if not getattr(s, 'xa', False) and r > .12 and n > 8 and mau2 is None: n = max(n, 22)
         r1 = r if r1 is None else r1; b = min(b, r * .9, max(r1 * .9, .001), (z1 - z0) * .45)
         s.tien([(1e-4, z1, 0, 1), (max(r1 - b, 1e-4), z1, 0, 1), (r1, z1 - b, 1, 0), (r, z0 + b, 1, 0), (r - b, z0, 0, -1), (1e-4, z0, 0, -1)], mau, n, m, mau2, truc, c)
 
     def bi(s, x, y, z, r, mau, mau2=None, rz=None, n=12, k=7, day=None, m=0):
+        if not getattr(s, 'xa', False) and r > .2: a = 26 if r > .8 else 18 if r > .4 else 14; n, k = max(n, a), max(k, a // 2 + 1)      # tán cây, bụi, quả ở gần: viền tròn đều ở 1080p; bản xa giữ thưa
         rz = rz or r; t = np.linspace(.02, pi - .02, k); h = np.stack([np.sin(t) * r, np.cos(t) * rz, np.sin(t) / r, np.cos(t) / rz], 1)
         h[:, 2:] /= np.linalg.norm(h[:, 2:], axis=1, keepdims=True)
         if day is not None: h[:, 1] = np.maximum(h[:, 1], day)
@@ -288,7 +290,7 @@ def cay(loai, hat):
 
 
 def cay_xa(loai, hat):
-    q = random.Random(hat); k = K(); a, b = {'xanh': ('la1', 'la1s'), 'ngoc': ('la2', 'la2s'), 'chanh': ('la3', 'la3s'), 'phuong': ('phuong', 'phuongs')}[loai]
+    q = random.Random(hat); k = K(); k.xa = True; a, b = {'xanh': ('la1', 'la1s'), 'ngoc': ('la2', 'la2s'), 'chanh': ('la3', 'la3s'), 'phuong': ('phuong', 'phuongs')}[loai]
     k.tru((0, 0, 0), -.2, 2.6, .28, MAU['nau'], n=6); k.bi(0, 0, 4., 2., MAU[a], MAU[b], 1.9, 9, 6); k.bi(q.uniform(.6, 1), .3, 5.2, 1.3, MAU[a], MAU[b], None, 9, 6); k.bi(-.9, -.4, 3.6, 1.3, MAU[a], MAU[b], None, 9, 6); return k
 
 
@@ -360,7 +362,7 @@ def bieu_tuong(k, loai):
         for i in range(5): a = i * 1.3; k.bi(.5 * math.cos(a), .5 * math.sin(a), .5, .22, M[('la1s', 'san_ho', 'trang', 'la1', 'nau')[i]], rz=.13, n=9, k=6)
         for d in (0, .2): k.ong([(-.1 + d, 0, .5), (.9 + d, .1, 1.5)], .045, M['nau_dam'], 6)
     elif loai in ('COFFEE', 'BUBBLE TEA'):
-        c, n_ = ('nau', 'kem') if loai == 'COFFEE' else ('hong', 'trang'); k.tru((0, 0, 0), -.8, .55, .48, M[n_], .06, 18, r1=.64); k.tru((0, 0, 0), .5, .72, .72, M[c], .07, 18); k.tien([(.6, .2, 1, .0), (.535, -.4, 1, 0)], M[c], 18); k.ong([(.1, 0, .6), (.3, 0, 1.5)], .07, M['do'], 8)
+        c, n_ = ('nau', 'kem') if loai == 'COFFEE' else ('hong', 'trang'); k.tru((0, 0, 0), -.8, .55, .48, M[n_], .06, 18, r1=.64); k.tru((0, 0, 0), .5, .72, .72, M[c], .07, 18); k.tien([(.6, .2, 1, .0), (.535, -.4, 1, 0)], M[c], 22); k.ong([(.1, 0, .6), (.3, 0, 1.5)], .07, M['do'], 8)
     elif loai == 'GARAGE':
         k.tru((0, 0, 0), -.25, .25, .9, M['den'], .14, 22, truc='y'); k.tru((0, 0, 0), -.3, .3, .55, M['vang'], .06, 18, truc='y'); k.tru((0, 0, 0), -.36, .36, .18, M['den'], .04, 12, truc='y')
         for i in range(12):

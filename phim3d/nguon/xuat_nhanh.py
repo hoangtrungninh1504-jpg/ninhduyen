@@ -808,7 +808,7 @@ def xuat_canh(phim, thu_muc, rong, cao, bao=None):
         if o.hide_render: continue
         if o.type == 'LIGHT' and o.data.type == 'SPOT': den.append(o)
         elif o.type == 'MESH' and len(o.data.polygons):
-            d = o in nv
+            d = o in nv or o.data.name.startswith('DoVat_')      # đồ vật người dùng đặt: soi đèn, phản chiếu như nhân vật, không phải phông nền
             if not d:
                 q = o
                 while q and not d: d = dien(q); q = q.parent
@@ -941,9 +941,11 @@ def xuat_canh(phim, thu_muc, rong, cao, bao=None):
                 troi_cua[q] = f, CheTroiNho(np.concatenate(V), np.concatenate(T), nv_goc[q][f], min(.05, max(.014, .014*phim.nv[q]._cao)) if getattr(phim.nv[q], 'la_nguoi', False) else .025 if phim._kieu_xe(phim.nv[q]) in ('xe_may', 'xe_dap') else None)      # xe hai bánh mảnh, ô 5 cm làm giỏ, yếm loang tối
             return troi_cua[q]
         nv_goc = [np.array([n._vi_tri((a - 1) / 24)[0].z for a, _ in HINH]) for n in phim.nv]
-        la_mi = lambda o: not getattr(phim.nv[xe_cua.get(o.name, 0)], 'la_nguoi', False) and re.search(r'mi_?(tren|duoi)', o.name.lower())
+        la_mi = lambda o: o.name in xe_cua and not getattr(phim.nv[xe_cua[o.name]], 'la_nguoi', False) and re.search(r'mi_?(tren|duoi)|_mi_[tp](\.\d+)?$', o.name.lower())
         def nuong(L, i, G, mi=False, cua=False):
             o = dong[i]; q = xe_cua.get(o.name)
+            if q is None and o.data.name.startswith('DoVat_') and len(L.T):      # đồ vật: tối dần trong khe, gầm bàn do chính nó che
+                L.C = L.C.copy(); L.cau = True; viec.append(luong.submit(lambda: L.C.__setitem__((slice(None), 3), np.clip(.08 + 1.12 * _lang(CheTroiNho(L.P, L.T).tinh(L.P, L.N), L.T, 2), .08, 1)))); return
             if q is None or not len(L.T) or any(s_['tham_so'].get('sang_dinh') for s_ in (X.vl[int(m)] for m in np.unique(L.M))): return
             L.C = L.C.copy(); L.cau = True; it_nhat = _lay(o.data.attributes['sang_min'].data, 'value', 1) if o.data.attributes.get('sang_min') else None; san = .62 if getattr(phim.nv[q], 'viec_dt', None) else 0.; quay = o.data.users >= 4 or 'banh' in o.name.lower() or cua      # bánh lăn, cánh cửa mở: chỉ tính phần nó tự che
             def xong(a): L.C[:, 3] = np.maximum(np.clip(.08 + 1.12 * _lang(a, L.T, 2), .08, 1), it_nhat[L.goc] if it_nhat is not None and L.goc is not None else san)      # bề mặt gần nhau còn hắt sáng cho nhau; san: cúi viết, ăn, đọc cả cảnh thì cằm không sạm như râu

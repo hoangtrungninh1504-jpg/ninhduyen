@@ -206,7 +206,7 @@ def _than_xe(xe):
 class DuongXe:
     """Ma trận gốc xe và thân xe theo khung. that=True: đọc từ mốc đã ghi (sau khi xe _chay), còn lại là ước theo đường chạy để máy quay ngắm trước."""
     def __init__(s, xe, T, that):
-        n = len(T); s.M = np.tile(np.eye(4), (n, 1, 1)); s.lai = np.zeros(n); s.v = A([xe._s(max(0., t)) for t in T]); th = _than_xe(xe); tam = .5 if th.name.split('.')[0].endswith('_THAN') else 0.; s.goc = A((0, 0, tam)); s.B = np.tile(np.eye(4), (n, 1, 1)); s.q = np.zeros(n)
+        n = len(T); s.M = np.tile(np.eye(4), (n, 1, 1)); s.lai = np.zeros(n); s.v = A([xe._s(max(0., t)) for t in T]); th = _than_xe(xe); tam = float(th.get('tam', .5)) if th.name.split('.')[0].endswith('_THAN') else 0.; s.goc = A((0, 0, tam)); s.B = np.tile(np.eye(4), (n, 1, 1)); s.q = np.zeros(n)
         if that:
             nut = _nut_theo_khung(xe.xe, n); s.lai = nut('lai'); s.q = nut('quang_duong')
             for i in range(n): s.M[i] = xe.vet[min(i, len(xe.vet)-1)]['M']
@@ -305,7 +305,16 @@ def giai_ngoi(nv, xe, ten, c):
         while cui < CUI[0] and (du((cao_, mat_)) > 0 or cui < CUI[2] and ngo((cao_, mat_)) > 0): cui += 3; cao_, mat_ = than(cui)
         while guc < CUI[1] and du((cao_, mat_)) > 0: guc += 4; cao_, mat_ = than(cui, guc)
         thua = du((cao_, mat_))
-        if cui > 30:      # cúi nhiều thì đầu chồm tới chỗ nóc, kính thấp hơn giữa xe: thử với vỏ xe thật, lấy độ cúi cổ ít thò ra nhất
+        lot = _lot_vo(xe, k, dinh_, goc, Rq, f) if c.get('tran') and cui <= 30 else 0.
+        if lot > .03:      # đầu to, tóc phồng: dưới nóc ở giữa xe mà vẫn lấn mép nóc, kính: cúi thêm chút cho lọt hẳn
+            tot = (lot, cui, guc)
+            for c_, g in ((cui, guc+8), (cui+6, guc), (cui+6, guc+8), (cui+12, guc), (cui+12, guc+10), (cui+18, guc+6)):
+                if c_ > CUI[0] or g > CUI[1]: continue
+                than(c_, g); h = _lot_vo(xe, k, dinh_, goc, Rq, f)
+                if h < tot[0]-.005: tot = h, c_, g
+                if h <= .02: break
+            lot, cui, guc = tot; cao_, mat_ = than(cui, guc); thua = max(thua, lot if lot > .05 else 0.)
+        elif cui > 30:      # cúi nhiều thì đầu chồm tới chỗ nóc, kính thấp hơn giữa xe: thử với vỏ xe thật, lấy độ cúi cổ ít thò ra nhất
             tot = None
             for g in np.arange(0., CUI[1]+.1, 6.):
                 q = than(cui, float(g)); h = max(du(q), _lot_vo(xe, k, dinh_, goc, Rq, f))
@@ -425,6 +434,11 @@ def _sai_ben(s, r, o, t):
     canh_bao(f"{s.ten} đi xuyên qua thân {r.xe.ten} để lên {TEN_CHO.get(r.cho, r.cho)}: cửa chỗ đó ở {chu}. Đặt {s.ten} cùng phía với cửa, chẳng hạn s={v[0]:.1f}, ngang={v[1]+(0 if abs(cx) < .3 else math.copysign(1.2, 1 if trai else -1)):.1f}, hoặc cho đi vòng qua đầu hay đuôi xe trước rồi mới len_xe")
 
 
+def _lau_nhay(xe, c, moi=.12):
+    """Cú nhảy lên, xuống dài bao lâu: lưng quái vật cao 4 đến 6 mét thì bay lâu hơn, khỏi vụt như đạn bắn."""
+    return .95+moi*max(0., c['ngoi'][2]-.6)+(.17*max(0., c['ngoi'][2]-2.2) if 'co_xe' in xe.xe else 0.)
+
+
 def len_xe(s, t, xe, cho=None):
     from phim import _so
     import dien_vien
@@ -445,6 +459,8 @@ def len_xe(s, t, xe, cho=None):
             for n in s.p.nv:      # người lái trước trên cùng xe ngồi theo cỡ mới
                 for r in getattr(n, 'chuyen_xe', ()):
                     if r.xe is xe and r.cho == 'lai' and getattr(xe, '_chinh', None): r.c = chinh_xe.ghe(goc, xe._chinh['q'], chinh_xe.SoDo(n._than_tt, n.co)); r._ng = None; n._kq = None
+    for o in xe.xe.children_recursive:
+        if 'co_nguoi' in o: o.hide_render = False      # yên cỡ người trên lưng quái vật chỉ hiện khi có người cưỡi
     nv = s.p.nv
     if nv.index(xe) > nv.index(s): nv.remove(s); nv.insert(nv.index(xe)+1, s)      # xe phải chạy trước để người bám theo
     r = ChuyenXe(s, xe, cho, c, t, t); s._kq = None
@@ -477,8 +493,8 @@ def len_xe(s, t, xe, cho=None):
             den = di(bat+tot[1], q, xa, tot[2])
         else: den = di(bat, q, xa, vong)
         r.di_tu = bat
-    den = _cho_luot(s, r, den, .95+.12*max(0., c['ngoi'][2]-.6))
-    r.t0 = den; r.t1 = round(den+.95+.12*max(0., c['ngoi'][2]-.6), 3); s.chuyen_xe.append(r); s.cat.append(r); s._kq = None; return r.t1
+    den = _cho_luot(s, r, den, _lau_nhay(xe, c))
+    r.t0 = den; r.t1 = round(den+_lau_nhay(xe, c), 3); s.chuyen_xe.append(r); s.cat.append(r); s._kq = None; return r.t1
 
 
 def xuong_xe(s, t):
@@ -487,8 +503,8 @@ def xuong_xe(s, t):
     if not s.chuyen_xe or s.chuyen_xe[-1].t2 < VO_CUC: raise ValueError(f'{s.ten} đang không ngồi trên xe nào')
     r = s.chuyen_xe[-1]
     if t < r.t1: raise ValueError(f'{s.ten} tới giây {r.t1:g} mới ngồi xong, xuống xe sau đó')
-    t = _cho_luot(s, r, t, .95+.10*max(0., r.c['ngoi'][2]-.6), .4)
-    r.t2, r.t3 = t, round(t+.95+.10*max(0., r.c['ngoi'][2]-.6), 3); s._kq = None; r.lech = _cho_trong(s, r, r.t3, False)[0]
+    t = _cho_luot(s, r, t, _lau_nhay(r.xe, r.c, .10), .4)
+    r.t2, r.t3 = t, round(t+_lau_nhay(r.xe, r.c, .10), 3); s._kq = None; r.lech = _cho_trong(s, r, r.t3, False)[0]
     P, h, _, _ = r.xe._vi_tri(r.t3); g = _huong_ra(r.c); s.quay_.append((t, h+g-s.p.duong(min(max(r.xe.s0+r.xe._s(r.t3), 0), s.p.dai))[1], None, .3)); return r.t3
 
 
@@ -614,7 +630,7 @@ def dam_bao(s, loi):
 
 def canh_cua(a, b, t, them=1.6):
     """Người đang tới cửa, nhảy lên, hay vừa nhảy xuống chính chiếc xe kia: đứng sát xe là đúng, không phải đâm nhau."""
-    return any((r.san or t >= min(r.t0-them, getattr(r, 'di_tu', 1e9))) and t <= r.t3+them for n, x in ((a, b), (b, a)) for r in getattr(n, 'chuyen_xe', ()) if r.xe is x)
+    return any((r.san or t >= min(r.t0-them, getattr(r, 'di_tu', 1e9)-.5)) and t <= r.t3+them for n, x in ((a, b), (b, a)) for r in getattr(n, 'chuyen_xe', ()) if r.xe is x)
 
 
 def cung_xe(a, b, t=None):
