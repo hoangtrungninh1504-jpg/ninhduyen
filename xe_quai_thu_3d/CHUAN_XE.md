@@ -1,17 +1,14 @@
-# Chuẩn xe quái thú: lấy Buýt Ác Mộng làm mẫu
+# Chuẩn nhân vật quái vật: luôn to như Buýt Ác Mộng
 
-Người dùng chốt ngày 02/01/2027. Ảnh mẫu: `mau/buyt_*.jpg`. Mã mẫu: `xe_buyt.py`.
-Chuẩn này là về CHẤT (cỡ, độ dữ, chi tiết, vật liệu). Mỗi xe mới vẫn phải khác dáng, khác mặt, khác lốp: người dùng từng chê các xe giống nhau một kiểu.
+Người dùng chốt ngày 02/01/2027, và đã đính chính: cái làm chuẩn là CỠ, không phải kiểu dáng.
 
-## Bắt buộc
-1. **Cỡ:** dài gấp 2 đến 3 lần xe con thường (4,4 m). Luôn chụp một ảnh có `xe_thuong.glb` đứng cạnh. Buýt dài 13 m, cao 9 m.
-2. **Gốc là một loại xe thật** nhận ra ngay (buýt, cứu hỏa, xe bồn, xe trộn...), rồi mới biến thành quái thú. Giữ biển hiệu, đèn, cửa sổ, màu đặc trưng của loại xe đó.
-3. **Mặt dữ:** mắt phát sáng nhiều lớp (đỏ, cam, vàng, con ngươi đen), nằm sâu dưới mày thép chữ V dày. Miệng há, răng thép dài ngắn so le có chân đế, lưỡi hoặc lửa thò hẳn ra ngoài.
-4. **Vũ khí, tay máy** hợp với loại xe: cưa, càng, búa, vòi... Có khớp, pít tông, giáp nhiều lớp. Ít nhất một món chuyển động được.
-5. **Nhiều lớp chi tiết:** thân, nẹp, đinh tán, giáp, ống xả, khung gầm, lò xo. Nhìn gần vẫn có thứ để xem.
-6. **Vật liệu:** sơn đậm tươi, tróc lộ thép đen và gỉ, cạnh mòn, bụi phía dưới. Thép xám có gỉ loang. Không bóng trơn kiểu đồ chơi nhựa.
-7. **Bánh khổng lồ**, gai lốp sâu, mâm cùng màu xe, có gai hoặc nét riêng.
-8. **Ít màu:** một màu chính, thép đen, thép xám, đỏ phát sáng làm điểm nhấn.
+## Quy tắc duy nhất bắt buộc
+**Cứ là nhân vật quái vật (xe hay không phải xe) thì phải to áp đảo, gấp 2 đến 3 lần nhân vật, xe thường cùng loại**, như Buýt Ác Mộng đứng cạnh xe con (`mau/buyt_pho.jpg`). Người dùng không cần nhắc lại cỡ mỗi lần. Chỉ làm nhỏ khi người dùng nói rõ.
+- Buýt Ác Mộng dài 13 m, cao 9 m; xe con 4,4 m.
+- Kiểm bằng ảnh có xe con hoặc người thường đứng cạnh.
+
+## Kiểu dáng: tự do
+Mặt, màu, vũ khí, lốp, độ dữ làm theo mô tả hoặc ảnh người dùng gửi. KHÔNG bắt con nào cũng có cưa, gai, lưỡi dài, sơn gỉ như Buýt Ác Mộng. Các con phải khác nhau.
 
 ## Không được
 - Chép nguyên nhân vật, lô gô, chữ của phim, kênh, trường học có thật.
