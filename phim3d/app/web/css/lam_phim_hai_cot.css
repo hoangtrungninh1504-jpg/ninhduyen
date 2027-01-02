@@ -34,8 +34,9 @@
 .toi-nhom button{border:0;background:var(--chim);color:var(--chu);font-size:14px;font-weight:500;min-height:38px;padding:0 12px}
 .toi-nhom button:hover{background:var(--chim2)}
 /* bảng tóm tắt */
-.bang{grid-area:bang;position:sticky;top:76px;border:2px solid var(--xanh);background:var(--nen);display:flex;flex-direction:column;max-height:calc(100vh - 92px)}
-.bang>h2{background:var(--xanh);color:#fff;padding:9px 18px}
+/* aside: màn Đang vẽ cũng có hình tên .bang, để trần thì nền trắng ở đây đè lên nền xanh bên đó */
+aside.bang{grid-area:bang;position:sticky;top:76px;border:2px solid var(--xanh);background:var(--nen);display:flex;flex-direction:column;max-height:calc(100vh - 92px)}
+aside.bang>h2{background:var(--xanh);color:#fff;padding:9px 18px}
 .bang-ds{flex:1;overflow:auto;padding:0 18px;min-height:96px;scrollbar-width:thin}
 .bang-h{padding:6px 0 7px;border-bottom:1px solid var(--vien)}
 .bang-h:last-child{border:0}
@@ -73,6 +74,6 @@
 .phim-cua .san{height:292px}
 .muc-duoi{margin-bottom:36px}
 @media(max-width:1280px){.lp{grid-template-columns:minmax(0,1fr) 350px;gap:18px 20px}.yt{grid-template-columns:repeat(4,minmax(0,1fr))}.yt button{min-height:54px;padding:6px 12px}}
-@media(max-width:1000px){.lp{grid-template-columns:minmax(0,1fr) 300px;gap:16px}.bang>h2,.bang-ds,.bang-cuoi{padding-left:12px;padding-right:12px}}
-@media(max-width:820px){.lp{grid-template:"ke" auto "bang" auto "chon" auto/minmax(0,1fr)}.bang{position:static;max-height:none}}
+@media(max-width:1000px){.lp{grid-template-columns:minmax(0,1fr) 300px;gap:16px}aside.bang>h2,.bang-ds,.bang-cuoi{padding-left:12px;padding-right:12px}}
+@media(max-width:820px){.lp{grid-template:"ke" auto "bang" auto "chon" auto/minmax(0,1fr)}aside.bang{position:static;max-height:none}}
 @media(max-width:760px){.lp,.muc-duoi,.phim-cua{width:calc(100% - 24px)}.lp{margin-top:12px;gap:14px}.ke textarea{height:92px}.yt{grid-template-columns:repeat(2,minmax(0,1fr))}.o-chon .to-than{height:auto;padding:14px 12px 18px}.o-chon .luoi{grid-template-columns:1fr 1fr}.o-chon .luoi.nv,.o-chon .luoi.dt{grid-template-columns:repeat(3,1fr)}.phim-cua .san{height:206px}}

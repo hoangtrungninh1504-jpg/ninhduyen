@@ -15,7 +15,8 @@ Máy người dùng: Windows, Ryzen 7 H 255, Radeon 780M, 31 GB RAM.
 - Bản nặng gửi người dùng thì chia 10 phần. Gói sau sẽ có việc 2 bên dưới. Khi tạo, người dùng sẽ nêu rõ phong cách 3D và chất lượng trong lời: phải làm đúng theo lời.
 
 ## Đang làm, theo thứ tự (kiểm kê 02/01, 11:17)
-1. Đã giao gói 78cfa48. Đang hỏi người dùng có chia thư mục cho Bối cảnh, Đồ vật 3D không.
+1. Đã giao gói 78cfa48. Đã vá lỗi màn Đang vẽ chữ trắng trên nền trắng (trùng tên lớp .bang), đang đóng gói vá.
+1b. Kho chia thư mục theo ý người dùng 02/01: màn đầu là các thư mục phong cách, bấm vào mới ra nhân vật, bối cảnh, đồ vật... của phong cách đó; mọi tài nguyên có sẵn gộp MỘT thư mục. Đang làm giao diện mẫu ở nhánh viec-3d-anh, người dùng DUYỆT rồi mới làm thật.
 2. Tạo nhân vật theo lời tả và ảnh mẫu (`nguon/nan_mau.py`, `app/nan_mau.mjs`, `tu_tao.mjs theoAnh`, `web/js/nan.js`). Chỉ con vật, quái vật, thú xe; KHÔNG làm người. Luật: không chọn thư mục thì chỉ theo lời và ảnh, không theo phong cách nào của app; chọn thư mục thì theo phong cách thư mục đó.
    XONG cả ba: hai chân, bốn chân (`gia_tri.dang`), thú xe (`nguon/xe_nan.py`, `nan_xe`). Thử Claude thật 6 con, 2 tới 4 phút mỗi con; cáo, sói đi trong phim tốt. Bài kiểm: nan_mau, nan_mau_dung. Chưa thử: người cưỡi xe nặn, card thật.
    Thêm 02/01: tải ảnh (8), PDF, tệp 3D (`nguon/nv_tep.py`, `tep` trong công thức; lưới cất ở `tu_tao/_luoi/`). Tệp 3D mặc định dùng đúng hình trong tệp, Claude chỉ đặt khớp trên ảnh soi kẻ ô. Xe trong tệp 3D chưa tách được bánh.
