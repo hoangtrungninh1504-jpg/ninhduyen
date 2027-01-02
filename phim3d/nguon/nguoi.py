@@ -114,7 +114,7 @@ def so_do(ct):
     m.hd = _b(t, [.262, .288, .300, .302, .302, .302, .302, .300])*(1-.02*nul)*ct['dau_to']*ct['cao']**.4*_b(t, [1.03, 1.08, 1.15, 1.23, 1.28, 1.28, 1.26, 1.26]);      # đầu to kiểu hoạt hình
     m.hs = m.hd/.29; b = m.beo = float(ct['beo']); co = m.co_bap = float(ct['co_bap'])
     kw = _b(t, [1.42, 1.22, 1.06, .97, 1., 1.02, 1.05, 1.]); m.kw = kw; U = m.U = u*kw; f = 1+.20*max(b, 0)+.13*min(b, 0); m.f = f
-    m.cam = H-m.hd; m.zs = m.cam-.074*u*(1-.25*m.nho); m.zh = H*_b(t, [.333, .378, .415, .435, .452, .452, .446, .442]); m.xh = (.0725+.0125*nul+.022*max(b, 0))*U; m.zg = m.zh*.53; m.zc = .080*u*(1+.3*m.nho)
+    m.cam = H-m.hd; m.zs = m.cam-.074*u*(1-.25*m.nho); m.zh = H*_b(t, [.335, .385, .43, .46, .485, .485, .478, .472]); m.xh = (.0725+.0125*nul+.022*max(b, 0))*U; m.zg = m.zh*.53; m.zc = .080*u*(1+.3*m.nho)
     m.xs = U*(.150+.012*nam-.015*nul+.020*co*lon+.035*max(b, 0)); tay = H*_b(t, [.118, .130, .140, .146, .150, .150, .150, .150]); m.xk = m.xs+tay; m.xt = m.xk+tay*.93; m.ys = .012*u; m.hk = m.hd/.302*_b(t, [.62, .74, .84, .93, 1., 1., 1., 1.])*(1-.07*nul)*(1+.05*max(b, 0))
     m.fk = u*_b(t, [1.22, 1.15, 1.1, 1.06, 1., 1., 1., 1.])*(1-.06*nul)      # bàn chân
     m.zw = m.zh+(m.zs-m.zh)*.42; m.zn = m.zs-.105*u; m.ho = [m.zh+.045*u, m.zh+(m.zs-m.zh)*.34, m.zh+(m.zs-m.zh)*.62, m.zs+.018*u, m.cam+.004*m.hs]; m.zd = m.cam-.003*u
@@ -744,7 +744,7 @@ def dung_do(b, ct, da):
     co_vay = quan in ('vay_ngan', 'vay_dai', 'vay_xep') or ao in ('vay_lien', 'dam_cong_chua', 'ca_si_nu')
     if co_vay or quan == 'lot':
         fq = truong_quan(m, .0045, 0, 0, 0); zd = m.zh-.115*u if not co_vay else m.zg+.095*u      # mặc váy: quần trong dài gần gối, cùng màu váy, váy bay kiểu nào cũng kín
-        M = may_lop(m, fq, [lambda q: q[:, 2]-z_eo, lambda q: zd-q[:, 2]], 1, h, (), .003*u, .02*u, hop_q); them(M, [vl(dam(C['mau_quan'] if quan.startswith('vay') else C['mau_ao2'] if ao == 'dam_cong_chua' else C['mau_ao'], .92 if co_vay else .75), .8)], lambda q, zd=zd: np.maximum(q[:, 2]-z_eo, zd-q[:, 2]), phu_={} if co_vay else None); quan_ = quan_ or fq      # phu_={}: không bị bỏ dù nằm khuất dưới váy
+        M = may_lop(m, fq, [lambda q: q[:, 2]-z_eo, lambda q: zd-q[:, 2]], 1, .0220, (), .003*u, .02*u, hop_q); them(M, [vl(dam(C['mau_quan'] if quan.startswith('vay') else C['mau_ao2'] if ao == 'dam_cong_chua' else C['mau_ao'], .92 if co_vay else .75), .8)], lambda q, zd=zd: np.maximum(q[:, 2]-z_eo, zd-q[:, 2]), phu_={} if co_vay else None); quan_ = quan_ or fq      # phu_={}: không bị bỏ dù nằm khuất dưới váy
     def vay(f_, z0, z1, loe, mau, mau2, xep=0, bien=0., them_vien=True, hang=12):
         M, (Z, a, V) = vay_loe(m, f_, z0, z1, loe, xep, bien, 60 if xep < 9 else 72, hang); dai_ = max(0., min(1., (m.zg-z1)/(.25*u)+.3)); vls = [vl(mau, .75), vl(mau2, .75)]
         if them_vien: n = len(a); zz = M.w[M.t][:, :, 2].min(1); M.m[zz < Z[-1]+(Z[-3]-Z[-1])*.55] = 1

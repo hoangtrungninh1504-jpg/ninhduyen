@@ -156,7 +156,7 @@ if muc == 'nhac':
     for v in ('om', 'bat_tay', 'khoac_vai', 'cong'): nghe(f'{v} đủ giờ', hai(viec=v))
     nghe('cõng, máy quay tự đặt', hai(viec='cong'), may=False)      # từng dừng hẳn vì KeyError trong may_quay
     nghe('người thứ ba đứng xa', hai(truoc=lambda p, a, b: p.dien_vien('ban_mai', s=97, ngang=1)))
-    p = nghe('ôm ở giây 0', hai(t=0), ['mở phim đứng ở s=95.0']); b = p.nv[1]; P = np.array(b._vi_tri(0)[0]); q = next(float(x.split('ngang=')[2].split(' ')[0]) for x in PH.DA_NHAC if 'mở phim đứng' in x); bao('chỗ nhắc lệch chỗ đứng thật', float(np.linalg.norm(P[:2]-np.array(b._toa(95., q)[0])[:2])), .12)
+    p = nghe('ôm ở giây 0', hai(t=0), ['mở phim đứng ở s=95.']); b = p.nv[1]; P = np.array(b._vi_tri(0)[0]); q = next(float(x.split('ngang=')[2].split(' ')[0]) for x in PH.DA_NHAC if 'mở phim đứng' in x); bao('chỗ nhắc lệch chỗ đứng thật', float(np.linalg.norm(P[:2]-np.array(b._toa(95., q)[0])[:2])), .12)
     nghe('ôm ở giây 0, đã đứng gần', hai(t=0, ngang=1))
     nghe('người thứ ba đứng đúng chỗ ôm', hai(t=0, truoc=lambda p, a, b: p.dien_vien('ban_mai', s=95, ngang=.6)), ['mở phim đứng', 'xuyên vào'])
     nghe('con vật đứng ngay chỗ ôm', hai(t=5, ngang=4, truoc=lambda p, a, b: p.dien_vien('Ngựa Nâu', s=95, ngang=1)), ['xuyên vào'])

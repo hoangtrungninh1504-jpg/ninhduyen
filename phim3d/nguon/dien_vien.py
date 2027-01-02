@@ -652,14 +652,14 @@ class DienVien(NhanVat):
         ng = X.vai_tro['nguc']; Gn = R.G[:, ng]
         for i in ds:
             do = X.C[i]-X.D[i]; l = np.linalg.norm(do); r = do/l; Gi = R.G[:, i].copy(); d = nhan(T_(G), nhan(Gi, np.broadcast_to(r, (R.T, 3))))
-            y = chan_(d[:, 1], r[1]-(.45 if sg else .12)); x = d[:, 0] if not sg else sg*chan_(sg*d[:, 0], sg*r[0]-.12)
+            y = chan_(d[:, 1], r[1]-(.36 if sg else .12)); x = d[:, 0] if not sg else sg*chan_(sg*d[:, 0], sg*r[0]-.12)
             if not sg:      # phần dưới vai: nằm ngoài lưng
                 q = nhan(T_(Gn), R.P[:, i]+nhan(G, d)*l-R.P[:, ng])-(X.C[i]-X.D[ng]); y = y+np.maximum(-q[:, 1]-.01, 0)/l*(q[:, 2]+X.C[i][2] < X.D[int(np.ravel(X.vai_tro['co'])[0])][2])*.9
             y = np.clip(y, -.97, .97); xz = np.stack([x, d[:, 2]], 1); xz = xz/np.maximum(np.linalg.norm(xz, axis=1, keepdims=True), 1e-6)*np.sqrt(1-y**2)[:, None]; v = np.stack([xz[:, 0], y, xz[:, 1]], 1)
             if sg: z = -chan_(-v[:, 2], min(.5, -r[2]), .08); x = v[:, 0]; v = np.stack([x+sg*(np.sqrt(x**2+np.maximum(1-(v[:, :2]**2).sum(1)-z**2, 0))-np.abs(x)), v[:, 1], z], 1)      # bím, chùm hai bên: bay lên vừa phải, không đâm ngang như que
             m = nhan(G, chuan(v))
             for P0, n in s.tuong_:      # dựa tường: tóc nằm trước mặt tường
-                Zi = T_(quanh(LEN, h)); n_ = nhan(Zi, np.broadcast_to(n, (R.T, 3))); sau_ = .042*s._cao-((pos+nhan(quanh(LEN, h), R.P[:, i]+m*l)*s.co-P0)*n).sum(1); m = chuan(m+n_*np.clip(sau_/(l*s.co), 0, 1.5)[:, None])
+                Zi = T_(quanh(LEN, h)); n_ = nhan(Zi, np.broadcast_to(n, (R.T, 3))); sau_ = .056*s._cao-((pos+nhan(quanh(LEN, h), R.P[:, i]+m*l)*s.co-P0)*n).sum(1); m = chuan(m+n_*np.clip(sau_/(l*s.co), 0, 1.5)[:, None])
             R.dat(i, huong_toi(nhan(Gi, np.broadcast_to(r, (R.T, 3))), m)@Gi)
     def _co_do(s, T, loai=None):
         """1 khi đồ cầm sẵn đang ở trong tay, 0 khi đã cất. Micro thì nhảy, diễn vẫn cầm, chỉ cất khi bắt tay, ôm (mục có thêm True)."""
