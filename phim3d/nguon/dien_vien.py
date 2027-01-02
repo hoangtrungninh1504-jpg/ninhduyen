@@ -839,7 +839,7 @@ class DienVien(NhanVat):
         X = s.X; th = (s.t.r.get('theo') or {}) if s.ghep else {}
         if s.ghep and 'vay_0_1' in X.ten:      # khung váy của người: nan nằm trên đùi, váy không lật, không lọt giữa hai chân
             import nguoi
-            for k, M in nguoi.xoay_vay(s.t.r['khop'], R.G[:, X.so('hong')], {k: R.P[:, X.so(k)] for k in X.ten if k[:5] in ('hang_', 'goi_T', 'goi_P', 'co_ch')}, set(X.ten)).items(): R.dat(X.so(k), M)
+            for k, M in nguoi.xoay_vay(s.t.r['khop'], R.G[:, X.so('hong')], {k: R.P[:, X.so(k)] for k in X.ten if k[:5] in ('hang_', 'goi_T', 'goi_P', 'co_ch')}, set(X.ten), (s.t.r.get('vay') or {}).get('gau')).items(): R.dat(X.so(k), M)
         if not th: return
         I = np.broadcast_to(np.eye(3), (R.T, 3, 3)); rieng = {i: T_(R.G[:, X.cha[i]])@R.G[:, i] for i in range(X.n) if X.cha[i] >= 0}
         for i in range(X.n):
@@ -865,7 +865,10 @@ class DienVien(NhanVat):
         ghi_khoa(x, 'location', pos); ghi_khoa(x, 'rotation_euler', np.stack([0*h, 0*h, h], 1) if not s.chuyen_xe else LX.euler(s._nghieng[:n], h)); b = 1/np.sqrt(1+g); ghi_khoa(x, 'scale', np.stack([b, b, 1+g], 1)*s.co*(s._co_xe[:n] if s.chuyen_xe else 1))
         G0 = A([np.array(s.ox.data.bones[q].matrix_local) for q in X.ten]); S = np.zeros((n, X.n, 4, 4)); S[..., :3, :] = M; S[..., 3, 3] = 1; P = S @ G0; I0 = np.linalg.inv(G0)
         for i, b in enumerate(s.ox.pose.bones[q] for q in X.ten):      # Blender tự xếp lại thứ tự xương nên tra theo tên
-            c = X.cha[i]; B = I0[i] @ (np.linalg.inv(S[:, c]) if c >= 0 else np.eye(4)) @ P[:, i]; b.rotation_mode = 'QUATERNION'; ten = f'pose.bones["{X.ten[i]}"].'; co_ = np.linalg.norm(B[:, :3, 0], axis=1) if ph_ is not None and ph_.any() else np.ones(n); q = quat(B[:, :3, :3]/co_[:, None, None]); 
+            c = X.cha[i]; B = I0[i] @ (np.linalg.inv(S[:, c]) if c >= 0 else np.eye(4)) @ P[:, i]; b.rotation_mode = 'QUATERNION'; ten = f'pose.bones["{X.ten[i]}"].'
+            if X.ten[i][:4] == 'vay_' and abs(np.linalg.norm(M[:, [i, c], :, :3], axis=2)-1).max() > 1e-4:      # nan váy giãn vải lúc ngồi: xương con không lấy độ giãn của xương cha, chỗ khớp thì vẫn theo
+                thang = lambda j: M[:, j, :, :3]/np.linalg.norm(M[:, j, :, :3], axis=1)[:, None]; r0 = G0[i][:3, :3]; B3 = r0.T @ T_(thang(c)) @ M[:, i, :, :3] @ r0; gi = np.linalg.norm(B3, axis=1); b.bone.inherit_scale = 'NONE'; ghi_khoa(s.ox, ten+'scale', gi); ghi_khoa(s.ox, ten+'rotation_quaternion', quat(B3/gi[:, None])); ghi_khoa(s.ox, ten+'location', B[:, :3, 3]); continue
+            co_ = np.linalg.norm(B[:, :3, 0], axis=1) if ph_ is not None and ph_.any() else np.ones(n); q = quat(B[:, :3, :3]/co_[:, None, None]); 
             if abs(co_-1).max() > 1e-5: ghi_khoa(s.ox, ten+'scale', np.repeat(co_[:, None], 3, 1))
             if abs(B[:, :3, 3]).max() > 1e-6: ghi_khoa(s.ox, ten+'location', B[:, :3, 3])
             if abs(q-A((1, 0, 0, 0))).max() > 1e-6: ghi_khoa(s.ox, ten+'rotation_quaternion', q)

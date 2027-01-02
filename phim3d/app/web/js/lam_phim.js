@@ -106,13 +106,18 @@ export function laChuyenKhac(mau, ke) { const cap = (t) => { const c = boDau(t).
 let hMau, dangNhan = false;
 // Bỏ món của cảnh mẫu làm hàng thẻ co lại, nút bên dưới nhảy chỗ: không làm giữa lúc đang nhấn chuột, kẻo cú bấm rơi ra ngoài nút.
 for (const [k, v] of [['pointerdown', true], ['pointerup', false], ['pointercancel', false], ['blur', false]]) addEventListener(k, (e) => { if (k !== 'blur' || e.target === window) dangNhan = v; }, true); // ô kể mất con trỏ cũng phát blur: chỉ tính khi cả cửa sổ mất
+/** App tự bớt món thì bảng giữ nguyên bề cao tới khi người dùng gõ hay bấm tiếp: nút Làm phim không nhảy khỏi con trỏ đang đưa tới. */
+function giuCho() {
+  const ds = ['#bang', '#uoc'].map((x) => $(x)).filter(Boolean); for (const o of ds) Object.assign(o.style, { transition: 'none', minHeight: `${o.getBoundingClientRect().height}px` }); // giữ ngay, không chờ chuyển động
+  const tha = () => { for (const k of ['input', 'click']) removeEventListener(k, tha); for (const o of ds) o.style.transition = o.style.minHeight = ''; }; for (const k of ['input', 'click']) addEventListener(k, tha);
+}
 /** Kể chuyện khác thì bỏ những món cảnh mẫu đã điền; món người dùng tự chọn và món lời kể mới có nhắc tên thì giữ. */
 function boMonMau() {
   clearTimeout(hMau); if (!S.mau || !S.ke.trim() || !laChuyenKhac(S.mau.ke, S.ke)) return;
   const nhac = new Set(timGoi(S.ke).map((g) => g.x.ma)), bo = S.mau.ma.filter((m) => !nhac.has(m) && (trongPhim().includes(m) || S.bc.includes(m))), ten = bo.map((m) => (S.bc.includes(m) ? layBC(m) : layNV(m))?.ten), cu = structuredClone({ nv: S.nv, bc: S.bc, dai: S.dai }); S.dai = daiRieng(); S.mau = null;
   for (const m of bo) { boNV(m); S.bc = S.bc.filter((k) => k !== m); }
   const viec = [bo.length && `bỏ ${ten.join(', ')} của cảnh mẫu`, S.dai !== cu.dai && `đặt lại phim dài ${daiPhim(S.dai)}`].filter(Boolean);
-  doiCa(); if (viec.length) bao(`Bạn kể chuyện khác nên app đã ${viec.join(' và ')}.`, { nut: 'Giữ lại', lam: () => { Object.assign(S, cu); doiCa(); } });
+  giuCho(); doiCa(); if (viec.length) bao(`Bạn kể chuyện khác nên app đã ${viec.join(' và ')}.`, { nut: 'Giữ lại', lam: () => { Object.assign(S, cu); doiCa(); } });
 }
 const boKhiNha = () => { clearTimeout(hMau); if (dangNhan) hMau = setTimeout(boKhiNha, 150); else boMonMau(); };
 const choBoMau = () => { clearTimeout(hMau); if (S.mau) hMau = setTimeout(() => { if (S.ke.trim().split(/\s+/).length >= 4) boKhiNha(); }, 1200); };

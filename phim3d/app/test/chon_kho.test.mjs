@@ -85,6 +85,16 @@ test('lấy cảnh mẫu rồi kể chuyện khác: món của cảnh mẫu đư
   assert.deepEqual([d.nhan_vat, d.boi_canh], [[{ ten: 'ho' }], 'tu_chon'], 'hổ có trong lời kể mới nên ở lại'); assert.deepEqual(p.loi, []);
 });
 
+test('app tự bỏ món của cảnh mẫu: nút Làm phim không nhảy chỗ dù một khung hình, gõ tiếp thì bảng co lại như thường', bo, async () => {
+  const u = await moApp(CONG + 45);
+  for (const [w, h] of [[1920, 950], [936, 1068], [390, 800]]) {
+    const p = await trang(u, w, h); await layMau(p); await p.fill('#loi-ke', 'Gấu nâu lái xe đua ra bãi cát xem mặt trời lặn cùng bạn thỏ'); await p.waitForTimeout(700); await p.locator('#lam').scrollIntoViewIfNeeded();
+    const cho = await p.evaluate(async () => { const n = document.querySelector('#lam'), vt = new Set(), het = performance.now() + 1600; while (performance.now() < het) { vt.add(Math.round(n.getBoundingClientRect().top)); await new Promise((r) => { requestAnimationFrame(r); }); } return [...vt]; });
+    assert.deepEqual((await baMon(p))[0], [], 'món của mẫu đã bỏ'); assert.ok(Math.max(...cho) - Math.min(...cho) <= 2, `${w}x${h}: nút nhảy ${cho}`);
+    const cao = () => p.$eval('#bang', (o) => o.getBoundingClientRect().height), a = await cao(); await p.fill('#loi-ke', 'Gấu nâu lái xe đua ra bãi cát xem mặt trời lặn'); await p.waitForTimeout(300); assert.ok(w === 1920 || await cao() < a, 'gõ tiếp thì thôi giữ chỗ'); assert.deepEqual(p.loi, []); await p.close();
+  }
+});
+
 test('kể chuyện khác rồi bấm Làm phim bằng chuột thật: cú bấm đầu đã gửi, câu báo không đè lên nút, ở bốn cỡ màn, kể cả nhấn chậm', bo, async () => {
   const u = await moApp(CONG + 35), truot = []; let gui = 0;
   for (const [w, h] of [[1366, 650], [1920, 950], [936, 1068], [390, 800]]) for (const [ngung, giu] of [[0, 90], [1100, 90], [2000, 90], [0, 400]]) { // giu: nhấn bao lâu mới nhả, có người nhấn chậm
