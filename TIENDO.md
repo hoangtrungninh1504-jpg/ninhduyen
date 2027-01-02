@@ -15,13 +15,13 @@ Máy người dùng: Windows, Ryzen 7 H 255, Radeon 780M, 31 GB RAM. Bản cũ: 
 - Việc 3, lỗi xe: đã gộp. Người lên xe giữ nguyên cỡ và cúi vào, rô bốt nhào lộn không chìm đầu, cửa xe không quét qua người. Đã xem ảnh trước và sau.
 
 ## Đang dở
-- Đã gửi gói 388bdd7 (bỏ chữ Việt trong phim).
-- Gói tiếp trên `claude/ntv-ghep`: Cover luôn ra phim, câu báo không che nút, các phần Cover dở, người mặc váy từ chối động tác nằm bắt từ video, phim nói tiếng Anh (giọng Piper en_US-ljspeech-medium, phạm vi công cộng). Chờ kiểm Windows rồi gửi đủ ba gói.
+- Đã gửi gói 040b1fc (lượt Windows 53201114768 đạt): Cover luôn ra phim, phim nói tiếng Anh, người mặc váy từ chối động tác nằm bắt từ video.
+- CHỜ NGƯỜI DÙNG DUYỆT: quần ôm dài quá gối dưới váy (sửa 3 chỗ trong `nguoi.py`: dài tới .19*m.H, màu .38, gau_quan). Đo Chị Linh 119 động tác: quần trong cùng màu váy thấy rõ khi đá chân, ngồi xổm, ngồi bệt, nằm. Chưa duyệt thì không đưa vào app.
 
 ## Bước tiếp theo
-1. Soi bằng mắt người mặc váy ở mọi động tác nằm, ngồi xổm, co gối CÓ SẴN trong kho (`dong_tac.py`, `thu_vien_dt.py`): bài kiểm váy đo số đạt nhưng hình vẫn có thể hở. Cách chặn đã có: `ho_vay` trong `dong_tac_ngoai.py`.
-2. Nhờ người dùng thử Cover thật bằng video 10 đến 15 giây, thử một phim tiếng Anh: chưa chạy bằng Claude thật, chưa nghe bằng tai.
-3. Để ý `chon_kho` bài "bấm Làm phim bằng chuột thật" (màn 936x1068, ngừng 1100 ms): trượt một lần lúc máy nặng, chưa rõ nguyên nhân.
+1. Được duyệt thì áp dụng, chạy trọn vay, vay_thu, dang_nguoi, dien_vien_kho, dựng lại `do_san/` nếu cần, xem hình, ra gói.
+2. Người dùng thử Cover thật bằng video 10 đến 15 giây và một phim tiếng Anh: chưa chạy bằng Claude thật, chưa nghe bằng tai.
+3. Để ý `chon_kho` bài "bấm Làm phim bằng chuột thật": trượt một lần lúc máy nặng, chưa rõ nguyên nhân.
 
 ## Quyết định đã chốt
 - Người dùng cho tự sắp xếp việc song song khi không đè tệp, tối đa 2 agent.
