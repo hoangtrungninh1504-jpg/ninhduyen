@@ -213,13 +213,13 @@ vec4 chieu(Vl m, vec3 N, vec3 V){
   // phản chiếu trên vật sáng màu hay nhám chỉ giữ sáng tối, không mang màu nhà cửa; kính tối và kim loại còn thấy cảnh, chỉ bớt ám
   float nhat=nv_?mix(.35+.55*max(smoothstep(.02,.35,dot(kt,SANG)),smoothstep(.1,.3,r)),.86,m.kim):0.,den=nv_?smoothstep(.15,.75,che)*dot(uTroiE,vec3(.1)):0.;
   vec3 xam=mix(vec3(1.),uNangMau/max(dot(uNangMau,SANG),1e-3),.5*(1.-m.kim));     // xám theo nắng: hoàng hôn vẫn ấm, tóc nâu không bạc đi
-  vec3 mt=moiTruong(R,nv_?max(r,.26*m.kim):r); if(nv_) mt=mix(mt,dot(mt,SANG)*xam,nhat)+phongChup(R,r)*den;
+  vec3 mt=moiTruong(R,nv_?max(r,.26*m.kim):r); if(!nv_&&m.kim>.3) mt=mix(mt,vec3(dot(mt,SANG)),.6)+phongChup(R,r)*dot(uTroiE,vec3(.1)); if(nv_) mt=mix(mt,dot(mt,SANG)*xam,nhat)+phongChup(R,r)*den;
   nen+=(F0*ab.x+ab.y*min(1.,m.px*4.))*mix(uDoi,mt,che_)*soi*duoi;
   tt+=(F0+(1.-F0)*pow(1.-vh,5.))*ggx(nh,nl,nv,a)*uNangMau*s;
   for(int i=0;i<uSoDen;i++){ vec4 p=uDen[i*3],h=uDen[i*3+1]; vec3 l=p.xyz-vW; float d2=max(dot(l,l),.04); l/=sqrt(d2);
     tt+=kt*uDen[i*3+2].rgb*smoothstep(p.w,h.w,dot(-l,h.xyz))*max(dot(N,l),0.)/(d2*PI);
     if(!nv_&&uTT.x>0.&&m.phu>.1){ vec3 g=normalize(l+V); float c=max(dot(N,g),0.); tt+=uDen[i*3+2].rgb*m.phu*.05*min(ggx(c,max(dot(N,l),0.),nv,.10),6.)*max(dot(N,l),0.)/max(d2*.12,1.); } }     // đèn loang trên đường ướt
-  if(m.phu>0.){ vec3 mp=moiTruong(R,rp); if(nv_) mp=mix(mp,dot(mp,SANG)*xam,max(nhat,.6))+1.5*phongChup(R,rp)*den; float f=min((.04+.96*pow(1.-nv,5.))*m.phu,.85); nen=nen*(1.-f)+f*mix(uDoi,mp,che_)*duoi; tt=tt*(1.-f)+(.04+.96*pow(1.-vh,5.))*m.phu*ggx(nh,nl,nv,ap)*uNangMau*s; }
+  if(m.phu>0.){ vec3 mp=moiTruong(R,rp); if(!nv_) mp=mix(mp,vec3(dot(mp,SANG)),.5)+1.2*phongChup(R,rp)*dot(uTroiE,vec3(.1))*(1.-uTT.x); if(nv_) mp=mix(mp,dot(mp,SANG)*xam,max(nhat,.6))+1.5*phongChup(R,rp)*den; float f=min((.04+.96*pow(1.-nv,5.))*m.phu,.85); nen=nen*(1.-f)+f*mix(uDoi,mp,che_)*duoi; tt=tt*(1.-f)+(.04+.96*pow(1.-vh,5.))*m.phu*ggx(nh,nl,nv,ap)*uNangMau*s; }
   if(nv_){ vec3 sl=normalize(vec3(-V.xy,.55*length(V.xy)+.2)); tt+=(kt*.55+(F0+.04*m.phu)*2.2)*pow(1.-nv,2.5)*max(dot(N,sl),0.)*smoothstep(.45,.85,che)*smoothstep(-.12,.06,dot(N,V))*vec3(1.,.93,.80)*dot(uNangMau+uTroiE,vec3(.16)); }     // đèn viền phía sau: tách nhân vật khỏi nền; không lọt vào nếp gấp (nách, cổ áo), ở đó nó thành chấm trắng li ti
   if(!nv_) nen*=gamXe(vW,N);
   nen+=bu(m,N,V,nen+tt);
@@ -510,7 +510,7 @@ async function nap(url = '/', header = {}, co = null) {
     if (o.rieng) ib.set(o.cs, o.c0); else for (let i = 0; i < o.cs.length; i++) ib[o.c0 + i] = o.cs[i] + o.d0;
     const tam = lo.map((a, k) => (a + hi[k]) / 2); let r2 = 0; for (let i = 0; i < n; i++) r2 = Math.max(r2, (P[i * 3] - tam[0]) ** 2 + (P[i * 3 + 1] - tam[1]) ** 2 + (P[i * 3 + 2] - tam[2]) ** 2);
     let bk = Math.sqrt(r2); o.bdT = {}; for (const b of o.bd) { o.bdT[b.ten] = tBD; bdDs.push([o, b, tBD]); tBD += tong * 2; }
-    if (o.bd.length) bk = bk * 1.08 + .05; if (coLong.has(li)) bk += .2; if (m.xuong) bk = Math.max(bk, m.ban_kinh); o.tam = tam; o.bk = n ? bk : 0; o.lo = lo; o.hi = hi; o.gam = hi[0] - lo[0] > 1.3 && hi[1] - lo[1] > 1.3;
+    if (o.bd.length) bk = bk * 1.08 + .05; if (coLong.has(li)) bk += .2; if (m.xuong) bk = Math.max(bk, m.ban_kinh); o.tam = tam; o.bk = n ? bk : 0; o.lo = lo; o.hi = hi; o.gam = !/^DoVat_/.test(m.ten) && hi[0] - lo[0] > 1.3 && hi[1] - lo[1] > 1.3;
     const kinh = o.doan.find(d => d.loai === 'kinh'); o.soBong = kinh ? kinh.dau : o.cs.length;  o.lod = m.luoi_xa != null && m.luoi_xa >= 0 && m.luoi_xa !== li ? m.luoi_xa : -1; o.xaTu = m.xa_tu || 0; o.P = P;
   });
   s.luoi = kq; s.bong_ = null;

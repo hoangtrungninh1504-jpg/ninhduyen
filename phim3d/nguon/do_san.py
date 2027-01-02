@@ -15,7 +15,7 @@ from math import pi, sin, cos
 GO, GO_DAM, GO_SANG, SAT, DEN, TRANG = '#c98a4b', '#8a5228', '#e3b06f', '#7f8a99', '#2a2d38', '#fbfaf4'
 DO, CAM, VANG, LA, XANH, TIM, HONG, NGOC, KEM = '#f0303a', '#ff8a1c', '#ffc81e', '#3fb84a', '#2490f2', '#9256e8', '#ff6fae', '#24c6c0', '#ffe9c2'
 BONG = (DO, VANG, XANH, HONG, LA, CAM, TIM)
-NGAN_TG = 9000      # tam giác nhiều nhất của một món
+NGAN_TG = 22000      # tam giác nhiều nhất của một món
 
 
 class Vat:
@@ -44,11 +44,11 @@ class Vat:
 
     # ---- khối hay dùng
     def hop(s, co, c, mau_, bo=.02, R=None, **k): import may_moc as mm; return s.them(mm.bo_hop(co, bo, 2), mau_, dat_=c, R=R, **k)
-    def tru(s, r, z0, z1, mau_, c=(0, 0), r1=None, n=28, bo=.012, **k):
+    def tru(s, r, z0, z1, mau_, c=(0, 0), r1=None, n=44, bo=.012, **k):
         import may_moc as mm; r1 = r if r1 is None else r1; b = min(bo, r*.45, r1*.45, (z1-z0)*.45); return s.them(mm.xoay_tron([(r-b, z0), (r, z0+b), (r1, z1-b), (r1-b, z1)], n), mau_, dat_=(*c, 0), **k)
-    def ong(s, P, r, mau_, n=10, chia=4, **k): import may_moc as mm; return s.them(mm.ong_dan(P, r, n, chia), mau_, **k)
-    def cau(s, r, c, mau_, n=20, **k): import may_moc as mm; return s.them(mm.cau(r, c, n), mau_, **k)
-    def tien(s, bd, mau_, n=32, muot=0, c=(0, 0, 0), R=None, **k): import may_moc as mm; return s.them(mm.xoay_tron(mm.muot_bd(bd, muot) if muot else bd, n), mau_, dat_=c, R=R, **k)
+    def ong(s, P, r, mau_, n=14, chia=6, **k): import may_moc as mm; return s.them(mm.ong_dan(P, r, n, chia), mau_, **k)
+    def cau(s, r, c, mau_, n=36, **k): import may_moc as mm; return s.them(mm.cau(r, c, n), mau_, **k)
+    def tien(s, bd, mau_, n=52, muot=0, c=(0, 0, 0), R=None, **k): import may_moc as mm; return s.them(mm.xoay_tron(mm.muot_bd(bd, muot) if muot else bd, n), mau_, dat_=c, R=R, **k)
     def vanh(s, P, day, c, mau_, R=None, **k):
         """Tấm phẳng viền P (n, 2) trong mặt xz, dày theo y."""
         P = np.asarray(P, float); n = len(P); v = np.concatenate([np.c_[P[:, 0], np.full(n, y), P[:, 1]] for y in (-day/2, day/2)]); q = P.mean(0); v = np.r_[v, [[q[0], -day/2, q[1]], [q[0], day/2, q[1]]]]; i = np.arange(n); j = (i+1) % n
