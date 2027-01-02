@@ -1267,6 +1267,9 @@ def lam_tu_do(B, ct, g):
     if g['tay_chan']: _tay_chan_do(B, g, m, mau(g['mau_gang']), mau(g['mau_giay']), .040, .044, h, f)
     return None
 
+def lam_nan_mau(B, ct, g):
+    import nan_mau; return nan_mau.lam(B, ct, g)
+
 HINH = ('hop', 'cau', 'tru', 'non', 'nang', 'vong')
 def _so3(x, md, nho=-9., lon=9.):
     x = [x]*3 if isinstance(x, (int, float)) and not isinstance(x, bool) else x
@@ -1302,7 +1305,7 @@ def them_khoi(B, ct):
         if q.get('hoa') and q['hinh'] in ('cau', 'nang') and ct.get('loai') in ('quai_vat', 'ngoai_hanh_tinh'): continue      # đã nặn liền vào da
         j = str(q.get('khop', 'dau'))
         if j not in K: raise ValueError(f"khối {i+1}: không có khớp {j!r}; đang có {', '.join(sorted(K))}")
-        g = _mot_khoi(q, H); a = np.radians(_so3(q.get('xoay'), (0, 0, 0), -720, 720)); R = Rz(a[2])@Ry(a[1])@Rx(a[0]); g = dat(g, R=R); vt = _so3(q.get('vi_tri'), (0, 0, 0))*H; P = A(K[j])+vt; than = j in ('hong', 'lung', 'nguc', 'co', 'dau')
+        g = _mot_khoi(q, H); a = np.radians(_so3(q.get('xoay'), (0, 0, 0), -720, 720)); R = Rz(a[2])@Ry(a[1])@Rx(a[0]); g = dat(g, R=R); vt = _so3(q.get('vi_tri'), (0, 0, 0))*H if q.get('diem') is None else _so3(q['diem'], K[j])*H-A(K[j]); P = A(K[j])+vt; than = j in ('hong', 'lung', 'nguc', 'co', 'dau')
         if q.get('be_mat') and np.linalg.norm(vt) > 1e-6:
             d = vt/np.linalg.norm(vt); ds_ = B.than+[(v, f) for v, f, _ in B.cung_.get(j, ())]
             if ds_:
@@ -1322,7 +1325,7 @@ def dung(ct, cot=None):
     """Dựng nhân vật từ công thức; xem đầu tệp."""
     if isinstance(ct, str): ct = MAU[ct]
     loai, ma, ten, g = du(ct); ct = dict(ct, loai=loai); goc_bo = cot or bpy.context.scene.collection; col = bo_suu_tap(f'MM_{ma}', goc_bo); B = Ban(ma, col); B.goc = None; B.vung = {}; B.ghim = None
-    M = dict(robot=lam_robot, quai_vat=lam_quai, ngoai_hanh_tinh=lambda *a: lam_quai(*a, alien=True), do_vat=lam_do, tu_do=lam_tu_do)[loai](B, ct, g); them_khoi(B, ct)
+    M = dict(robot=lam_robot, quai_vat=lam_quai, ngoai_hanh_tinh=lambda *a: lam_quai(*a, alien=True), do_vat=lam_do, tu_do=lam_tu_do, nan_mau=lam_nan_mau)[loai](B, ct, g); them_khoi(B, ct)
     if loai == 'tu_do':
         d = A(B.khop['dau']); z = d[2]+.17*g['dau_to']+g['mat_z']*B.H0
         if g['co_mat'] and B.than: be = BeMat(B.bvh(), 0, z-.05, .28, -1, 72); M = bo_mat(B, be, dict(g, trang=None), z, .075*g['mat_to'], mau(g['mau_mi'] or g['mau_chinh']), mat_day=.5)

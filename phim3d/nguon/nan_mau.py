@@ -1,0 +1,79 @@
+"""Nặn nhân vật theo ảnh mẫu: thân, đầu, đuôi do các khối mềm trong công thức hoà thành một lớp da liền, không theo dáng có sẵn nào.
+
+ct = {"loai": "nan_mau", "ma", "ten", "gia_tri": {...}, "nan": {...}, "khoi": [...]}
+Toạ độ của `nan` tính theo chiều cao nhân vật: chân chạm z = 0, đỉnh đầu z = 1, y âm là phía trước, x dương là bên trái nhân vật. Mọi khối lệch giữa tự có bản soi gương.
+
+    xuong  {hong, co, dau: cao độ z; vai: [x, z]; hang: x của chân; tay: dài từ vai tới cổ tay; ban_tay: cỡ bàn tay; ban_chan: dài bàn chân}
+    than   [{hinh: cau|nang|hop, tam: [x, y, z], co: [nửa ngang, nửa sâu, nửa cao], xoay: [độ, độ, độ],      (cau, hop)
+             tu: [x, y, z], den: [x, y, z], r: [bán kính đầu, bán kính cuối],                                  (nang)
+             mau, hoa: 0..0.15 độ hoà vào khối khác, khoet: true là khoét lõm}]
+    tay, chan  {r: [gốc, giữa, cuối], mau, mau_ban}; chan có kieu: tran | giay
+    duoi   [[y, z, bán kính], ... 4 điểm], mau_duoi
+    mat    {z, co: bán kính một mắt, cach: x của mắt, mieng_z}
+`khoi` như may_moc (sừng, gai, giáp, vuốt...), thêm `diem`: [x, y, z] tuyệt đối thay cho vi_tri."""
+import numpy as np
+from math import pi, radians as rad
+import may_moc as M_
+from thu import A, ell, cap, smin, doi, buoc, nhieu, pha, tron_mau
+
+def so(x, md, a, b): return float(np.clip(x, a, b)) if isinstance(x, (int, float)) and not isinstance(x, bool) and np.isfinite(x) else md
+def day(x, md, a=-2., b=2.):
+    """Danh sách số đúng độ dài như md; sai thì lấy md."""
+    if not isinstance(x, (list, tuple)) or len(x) != len(md): return A(md, float)
+    return A([so(q, m, a, b) for q, m in zip(x, md)], float)
+def bang_(x): return x if isinstance(x, dict) else {}
+def _m(x): return M_.mau(x) if M_._la_mau(x) else None
+
+def khoi_mem(q):
+    """Hàm khoảng cách của một khối mềm; khối lệch giữa chỉ khai một bên."""
+    if q.get('hinh') == 'nang':
+        a, b, r = day(q.get('tu'), (0, 0, .3)), day(q.get('den'), (0, 0, .5)), np.clip(day(q.get('r'), (.1, .1)), .006, .6)
+        if a[0]+b[0] < 0: a, b = a*(-1, 1, 1), b*(-1, 1, 1)
+        if np.linalg.norm(b-a) < .01: b = a+A((0, 0, .01))
+        return lambda p: cap(p, a, b, float(r[0]), float(r[1]))
+    c, r, x = day(q.get('tam'), (0, 0, .5)), np.clip(day(q.get('co'), (.1, .1, .1)), .008, .8), np.radians(day(q.get('xoay'), (0, 0, 0), -360, 360))
+    if c[0] < 0: c, x = c*(-1, 1, 1), x*(1, -1, -1)
+    R = M_.Rz(x[2])@M_.Ry(x[1])@M_.Rx(x[0]); n = 2. if q.get('hinh') != 'hop' else 4.5
+    if n == 2.: return lambda p: ell((p-c)@R, (0, 0, 0), r)
+    return lambda p: ((abs((p-c)@R/r)**n).sum(1)**(1/n)-1)*float(min(r))
+
+def lam(B, ct, g):
+    n = bang_(ct.get('nan')); xg = bang_(n.get('xuong')); N = M_.Nan(); c1, c2, c3 = (M_.mau(g[k]) for k in ('mau_da', 'mau_bung', 'mau_van'))
+    hong, co = so(xg.get('hong'), .32, .08, .8), so(xg.get('co'), .62, .2, .93); hong = min(hong, co-.10); dau = max(so(xg.get('dau'), co+.04, .2, .95), co+.015); vx, vz = day(xg.get('vai'), (.17, co-.06), .03, .95); vz = min(vz, 1.); hx = so(xg.get('hang'), .09, .02, .4); L = so(xg.get('tay'), .34, .06, 1.2); h = so(xg.get('ban_tay'), .12, .03, .35); f = so(xg.get('ban_chan'), .17, .05, .45)
+    B.H0 = 1.; B.xuong(hong, hong+(co-hong)*.33, hong+(co-hong)*.66, co, dau, (vx, 0, vz), L*.52, L*.48, h, (hx, 0, hong-.02), (hx+.004, -.006, (hong-.02+.45*f)/2+.01), (hx+.008, 0, .45*f), (hx+.02, -.42*f, .15*f)); K = B.khop
+    B.cot = M_.chuoi(['hong', 'lung', 'nguc', 'co', 'dau'], [K['lung'], K['nguc'], K['co'], K['dau']], [(0, 0, 1)]*4, [.05, .05, .04, .03]); N.chuoi['than'] = B.cot
+    than = [q for q in (n.get('than') or ()) if isinstance(q, dict)][:80]
+    if not [q for q in than if not q.get('khoet')]: raise ValueError('nan.than cần ít nhất một khối mềm')
+    cao = max(.5, *(so((q.get('tam') or q.get('den') or [0, 0, .5])[-1], .5, 0, 1.4) for q in than)); bung = lambda q: np.ones(len(q)); hv = M_._hoa_van(dict(g, bung=False), c1, c2, c3, .05, 1., bung)
+    for q in sorted(than, key=lambda q: bool(q.get('khoet'))): N.them(khoi_mem(q), 'than', _m(q.get('mau')) or hv, so(q.get('hoa'), .04, .002, .15), bool(q.get('khoet')))
+    F0 = M_.Nan(); F0.m = list(N.m); da_so = so(g['san'], 0., 0, 1)*.010
+    # đuôi ba khớp
+    d = n.get('duoi'); ymax = .0
+    if isinstance(d, list) and len(d) == 4:
+        D = [day(q, (.2, .3, .04)) for q in d]; P = [A((0, q[0], q[1])) for q in D]; r = [float(np.clip(q[2], .006, .3)) for q in D]
+        for i in range(3): K[f'duoi_{i+1}'] = tuple(P[i])
+        N.them(lambda p: np.minimum.reduce([cap(p, P[i], P[i+1], r[i], r[i+1]) for i in range(3)]), 'duoi', _m(n.get('mau_duoi')) or hv, .06); N.chuoi['duoi'] = M_.chuoi(['hong', 'duoi_1', 'duoi_2', 'duoi_3'], P[:3], [P[i+1]-P[i] for i in range(3)], [.05, .04, .04]); ymax = max(q[1] for q in P)+max(r)
+    # tay, chân
+    y = bang_(n.get('tay')); rt = np.clip(day(y.get('r'), (.06, .05, .045)), .012, .3); mt = _m(y.get('mau')) or hv
+    if g['co_tay']: B.nan_tay(N, rt, mt, _m(y.get('mau_ban')) or mt, k=so(y.get('hoa'), .05, .005, .15))
+    y2 = bang_(n.get('chan')); rc = np.clip(day(y2.get('r'), (.08, .06, .05)), .015, .3); mc = _m(y2.get('mau')) or hv
+    if g['co_chan']: B.nan_chan(N, rc, mc, _m(y2.get('mau_ban')) or mc, f, 'giay' if y2.get('kieu') == 'giay' else 'tran', so(y2.get('hoa'), .05, .005, .15))
+    goc_f = N.f
+    if da_so: N.f = lambda p, chi=None: goc_f(p, chi)+da_so*(nhieu(p*(1, 1, 1), 22, 3)+.5*nhieu(p, 47, 9))*buoc(.0, .05, p[:, 2])
+    # khối đúc: đo hộp bao của thân rồi thêm chỗ cho tay chân
+    G = np.stack(np.meshgrid(np.linspace(0, .9, 31), np.linspace(-.9, .9, 61), np.linspace(-.02, 1.5, 52), indexing='ij'), -1).reshape(-1, 3); t = G[F0.f(G) < .02]
+    if len(t) < 4: raise ValueError('khối thân quá nhỏ hoặc nằm ngoài khung 0..1')
+    W = B.tay['co_tay']; x1 = max(t[:, 0].max()+.05, W[0]+1.8*h if g['co_tay'] else 0, hx+.3*f+.05); y0, y1, z1 = min(t[:, 1].min()-.06, -.85*f-.03), max(t[:, 1].max()+.06, ymax+.03, .3*f), t[:, 2].max()+.06; e = .085*h; ho = .0165
+    if g['cao'] >= 2.5: ho = .0145
+    tx = ((W[0]-.3*h, W[0]+1.8*h, e),) if g['co_tay'] else (); ty = ((-.95*h, .55*h, e),) if g['co_tay'] else (); tz = ((W[2]-.45*h, W[2]+.45*h, e),) if g['co_tay'] else ()
+    ch = tuple((-b, -a, c) for a, b, c in tx); cat = M_.hoa_van_cat(dict(g, bung=False), bung); dai = {'khong': 0., 'ngan': .018, 'vua': .040, 'xu': .075}[g['kieu_long']]
+    ms = bang_(n.get('mat')); z, R = so(ms.get('z'), (dau+1)/2, .1, 1.2), so(ms.get('co'), .07, .015, .2); sep = so(ms.get('cach'), R*1.25, R*.5, .4); zm = so(ms.get('mieng_z'), z-R*1.8, .05, 1.1)
+    def long(v, N_):
+        if not dai: return None
+        w = N_.trong_so(v); q = doi(v); d = np.full(len(v), dai)*buoc(.0, .10, v[:, 2]); d *= 1-buoc(0, .7, sum((x for j, x in w.items() if j.startswith(('ban_tay', 'ngon', 'co_tay'))), np.zeros(len(v))))
+        if g['co_mat']: m = smin(.05, ell(q, (sep, -.3, z), (R*1.7, .6, R*1.5)), ell(q, (0, -.3, zm), (R*1.5*g['mieng_to'], .6, R*.9))); d = np.where(v[:, 1] < 0, d*buoc(0., .09, m), d)
+        return np.maximum(d, 0)
+    B.duc_nan(N, ((-x1, y0, -.012), (x1, y1, z1)), ho, M_.vl_dinh(.80 if dai else float(g['nham']), float(g['bong'])*.5), (tx+ch, ty, tz+((0, .3*f, .012),)), long, cat=cat)
+    B.than.append(M_.duc(F0.f, [M_.truc_luoi(-x_, x_, .022) for x_ in (t[:, 0].max()+.06,)]+[M_.truc_luoi(t[:, 1].min()-.06, t[:, 1].max()+.06, .022), M_.truc_luoi(max(t[:, 2].min()-.06, -.05), z1, .022)], 1)); B.k = g['cao']
+    if not g['co_mat']: return M_.Mat(B, None, None)
+    s = max(.16, sep+R*2.2); be = M_.BeMat(B.bvh(), 0, (z+zm)/2, min(s, .34), -1, 80); return M_.bo_mat(B, be, dict(g, trang=None), z, R, c1 if not _m(ms.get('mau_mi')) else _m(ms['mau_mi']), sep=sep, zm=zm, mat_day=.62)

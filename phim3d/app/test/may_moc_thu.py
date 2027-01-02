@@ -69,6 +69,10 @@ class Nv:
     def __init__(s, goc, r): s.xe, s.mat = goc, r['mat']
     def _vi_tri(s, t): return (Vector((0, 0, 0)),)
 class Phim:
+    def _kieu_xe(s, nv): return None
+    def __getattr__(s, k):      # phim giả: thứ riêng nào máy xuất hỏi thêm thì coi như không có
+        if k.startswith('_') and not k.startswith('__'): return None
+        raise AttributeError(k)
     _k = 0; _viec_hu = _chu = _mau = _mo = (); _tk = None; so_khung = 1; hinh_goc = [(1, None)]
     def __init__(s, cot): s.cot, s.nv = cot, []
     def hoan_tat(s): pass

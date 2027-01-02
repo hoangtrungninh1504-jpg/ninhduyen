@@ -196,6 +196,35 @@
     {"ma": "mau_chu", "ten": "Màu chữ", "nhom": "Nhãn và chữ", "kieu": "mau", "mac_dinh": ""},
     {"ma": "vien_chu", "ten": "Viền trắng quanh chữ", "nhom": "Nhãn và chữ", "kieu": "bat", "mac_dinh": false}
    ]
+  },
+  "nan_mau": {
+   "ten": "Nặn theo ảnh mẫu",
+   "ta": "Claude xem ảnh rồi tự nặn hình, không theo dáng có sẵn.",
+   "truong": [
+    {"ma": "cao", "ten": "Chiều cao (mét)", "nhom": "Vóc dáng", "kieu": "so", "min": 0.3, "max": 6, "buoc": 0.05, "mac_dinh": 1.2},
+    {"ma": "kieu_long", "ten": "Lông", "nhom": "Da và lông", "kieu": "chon", "chon": [{"ma": "khong", "ten": "Da trơn"}, {"ma": "ngan", "ten": "Lông ngắn"}, {"ma": "vua", "ten": "Lông vừa"}, {"ma": "xu", "ten": "Lông xù"}], "mac_dinh": "khong"},
+    {"ma": "mau_da", "ten": "Màu da, lông", "nhom": "Da và lông", "kieu": "mau", "mac_dinh": "#38b6e8"},
+    {"ma": "mau_bung", "ten": "Màu bụng", "nhom": "Da và lông", "kieu": "mau", "mac_dinh": "#d5f4ff"},
+    {"ma": "hoa_van", "ten": "Hoa văn", "nhom": "Da và lông", "kieu": "chon", "chon": [{"ma": "khong", "ten": "Không"}, {"ma": "dom", "ten": "Đốm"}, {"ma": "soc", "ten": "Sọc ngang"}, {"ma": "chuyen", "ten": "Chuyển màu dần lên đầu"}, {"ma": "nut", "ten": "Nứt như đá, kẽ sáng"}], "mac_dinh": "khong"},
+    {"ma": "mau_van", "ten": "Màu hoa văn", "nhom": "Da và lông", "kieu": "mau", "mac_dinh": "#1f86c4"},
+    {"ma": "nham", "ten": "Da nhám", "nhom": "Da và lông", "kieu": "so", "min": 0.05, "max": 1, "buoc": 0.05, "mac_dinh": 0.45},
+    {"ma": "bong", "ten": "Lớp bóng", "nhom": "Da và lông", "kieu": "so", "min": 0, "max": 1, "buoc": 0.05, "mac_dinh": 0.3},
+    {"ma": "san", "ten": "Da sần", "nhom": "Da và lông", "kieu": "so", "min": 0, "max": 1, "buoc": 0.05, "mac_dinh": 0},
+    {"ma": "co_mat", "ten": "Có mặt", "nhom": "Khuôn mặt", "kieu": "bat", "mac_dinh": true},
+    {"ma": "so_mat", "ten": "Số mắt", "nhom": "Khuôn mặt", "kieu": "so", "min": 1, "max": 5, "buoc": 1, "mac_dinh": 2},
+    {"ma": "mat_kieu", "ten": "Kiểu mắt", "nhom": "Khuôn mặt", "kieu": "chon", "chon": [{"ma": "long_lanh", "ten": "Tròn long lanh"}, {"ma": "hat_dau", "ten": "Hạt đậu đen"}, {"ma": "khe", "ten": "Con ngươi khe dọc"}], "mac_dinh": "long_lanh"},
+    {"ma": "mau_mat", "ten": "Màu mắt", "nhom": "Khuôn mặt", "kieu": "mau", "mac_dinh": "#ff9f1a"},
+    {"ma": "mieng_to", "ten": "Miệng rộng", "nhom": "Khuôn mặt", "kieu": "so", "min": 0.6, "max": 1.6, "buoc": 0.05, "mac_dinh": 1.0},
+    {"ma": "net", "ten": "Nét mặt lúc bình thường", "nhom": "Khuôn mặt", "kieu": "chon", "chon": [{"ma": "hien", "ten": "Hiền"}, {"ma": "vui", "ten": "Vui tươi"}, {"ma": "tinh", "ten": "Tinh nghịch"}, {"ma": "du", "ten": "Dữ dằn"}, {"ma": "buon_ngu", "ten": "Lim dim buồn ngủ"}, {"ma": "ngo_ngac", "ten": "Ngơ ngác"}], "mac_dinh": "hien", "ta": "Trong phim vẫn cười, giận, ngạc nhiên được như thường"},
+    {"ma": "long_may", "ten": "Lông mày", "nhom": "Khuôn mặt", "kieu": "bat", "mac_dinh": false},
+    {"ma": "mau_may", "ten": "Màu lông mày", "nhom": "Khuôn mặt", "kieu": "mau", "mac_dinh": ""},
+    {"ma": "ma_hong", "ten": "Má hồng", "nhom": "Khuôn mặt", "kieu": "bat", "mac_dinh": false},
+    {"ma": "mui", "ten": "Mũi", "nhom": "Khuôn mặt", "kieu": "chon", "chon": [{"ma": "khong", "ten": "Không"}, {"ma": "tron", "ten": "Tròn"}, {"ma": "lo", "ten": "Hai lỗ mũi"}], "mac_dinh": "khong"},
+    {"ma": "mau_mui", "ten": "Màu mũi", "nhom": "Khuôn mặt", "kieu": "mau", "mac_dinh": "#3a1f2a"},
+    {"ma": "rang", "ten": "Răng", "nhom": "Khuôn mặt", "kieu": "chon", "chon": [{"ma": "khong", "ten": "Không răng"}, {"ma": "mot", "ten": "Một chiếc sún"}, {"ma": "tren", "ten": "Hàm trên"}, {"ma": "hai_ham", "ten": "Đủ hai hàm"}, {"ma": "nanh_duoi", "ten": "Hai nanh dưới"}, {"ma": "nanh_tren", "ten": "Hai nanh trên"}, {"ma": "quai", "ten": "Nanh quái vật so le"}, {"ma": "rang_cua", "ten": "Răng cưa"}], "mac_dinh": "mot"},
+    {"ma": "co_tay", "ten": "Có tay", "nhom": "Tay chân", "kieu": "bat", "mac_dinh": true},
+    {"ma": "co_chan", "ten": "Có chân", "nhom": "Tay chân", "kieu": "bat", "mac_dinh": true}
+   ]
   }
  }
 }
