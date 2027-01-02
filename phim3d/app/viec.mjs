@@ -4,7 +4,7 @@ import { copyFileSync, cpSync, existsSync, lstatSync, mkdirSync, openSync, readS
 import { mkdir, readFile, readdir, rename } from 'node:fs/promises';
 import path from 'node:path';
 import { chay, dangXemThu, doiTen } from './tien_trinh.mjs';
-import { docThay, docHelp, docSuKien, giaiThichLoi, keQua, khongCoModel, maLoi, thamSoClaude, timClaude } from './claude.mjs';
+import { docThay, docHelp, docSuKien, dutNgang, giaiThichLoi, keQua, khongCoModel, maLoi, thamSoClaude, timClaude } from './claude.mjs';
 import { APP, DU_AN, MOI_TRUONG, PHIM3D, coNhanh, envClaude, envDung, kieuVe, mayVe, pythonMoiTruong, thieuNhanh, thuMayVe, timFfmpeg } from './moi_truong.mjs';
 import { chuanBiCanh, giuCanh, khoaCanh } from './canh_nhanh.mjs';
 import { laHetDia, veNhanh } from './ve_nhanh.mjs';
@@ -21,6 +21,7 @@ import { cauGianDoan, docPhim } from './khoi_phuc.mjs';
 import { BanDau, coBanDau, donBanDau, tepBanDau } from './ban_dau.mjs';
 import { nhoVe } from './con_sot.mjs';
 import { giuThuc } from './giu_thuc.mjs';
+import { quaNgu } from './gio_thuc.mjs';
 import { ghiViec } from './nhat_ky.mjs';
 import { canTrong } from './o_dia.mjs';
 import { docCachDat, hoanThien, layLogo, lechKet, lechMoDau, lenhMotKhung, nhoCachDat, tepLogo, vietSrt, xepPhuDe } from './hau_ky.mjs';
@@ -567,7 +568,7 @@ export class HangDoi {
       });
       return { r, kq, moi };
     };
-    let { r, kq, moi } = await goi(v.phien);
+    let { r, kq, moi } = await quaNgu(() => goi(v.phien), dutNgang, { dung: () => lan.huy || this.tatHan });
     // Phiên cũ có thể đã bị dọn khỏi máy: cảnh vẫn còn trong tệp nên mở phiên mới làm tiếp.
     if (v.phien && !(kq && !kq.loi) && /no conversation found|session id/i.test(`${kq?.chu ?? ''} ${r.duoi.join(' ')}`)) ({ r, kq, moi } = await goi(null));
     // Tự động mà tài khoản không có model đó: dùng model đặt sẵn trên máy, không bắt người dùng làm lại.

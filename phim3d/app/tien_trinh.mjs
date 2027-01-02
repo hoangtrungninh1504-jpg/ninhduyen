@@ -4,6 +4,7 @@ import { readFileSync, renameSync } from 'node:fs';
 import path from 'node:path';
 import { StringDecoder } from 'node:string_decoder';
 import { canhCon, envCoDau } from './canh_con.mjs';
+import { gioThuc, henThuc } from './gio_thuc.mjs';
 
 const WIN = process.platform === 'win32';
 /** Công cụ của Windows gọi bằng đường dẫn đủ: không phụ thuộc PATH, không nhầm tệp trùng tên. */
@@ -54,7 +55,7 @@ export function chay(lenh, thamSo, { cwd, env, vao, dong, hanGiay, tamDung, tinH
     con.stdin.on('error', () => {});
     con.stdin.end(vao ?? '');
     // tamDung(): những lúc này không tính vào hạn. Vẫn có trần gấp ba hạn để không bao giờ chờ mãi.
-    if (hanGiay && tamDung) { let truoc = Date.now(), tinh = 0, tat = 0; hen = setInterval(() => { const n = Date.now(), d = n - truoc; truoc = n; tat += d; if (!tamDung()) tinh += d; if (tinh >= hanGiay * 1000 || tat >= hanGiay * 3000) { clearInterval(hen); hetGio = true; huy(); } }, Math.min(1000, hanGiay * 100)); } else if (hanGiay) hen = setTimeout(() => { hetGio = true; huy(); }, hanGiay * 1000);
+    if (hanGiay && tamDung) { let truoc = gioThuc(), tinh = 0, tat = 0; hen = setInterval(() => { const n = gioThuc(), d = n - truoc; truoc = n; tat += d; if (!tamDung()) tinh += d; if (tinh >= hanGiay * 1000 || tat >= hanGiay * 3000) { clearInterval(hen); hetGio = true; huy(); } }, Math.min(1000, hanGiay * 100)); } else if (hanGiay) hen = henThuc(() => { hetGio = true; huy(); }, hanGiay * 1000);
   });
   function huy() {
     if (!con?.pid || con.exitCode !== null || con.signalCode !== null) return;

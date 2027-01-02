@@ -9,6 +9,7 @@ import { availableParallelism, cpus, freemem, homedir, tmpdir, totalmem } from '
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { chay, doiTen, heThong, hoi } from './tien_trinh.mjs';
+import { henThuc, lanNgu } from './gio_thuc.mjs';
 import { canhCon, envCoDau } from './canh_con.mjs';
 import { chacDan } from './khong_dung.mjs';
 import { pngNho } from './anh_nho.mjs';
@@ -195,7 +196,7 @@ async function moPhien({ trinhDuyet, cach = null, themUrl = '', trang, xuLy, tep
       // Thoát êm mà trang chưa mở: có thể nó giao việc cho tiến trình khác, chờ thêm một chút.
       if (r.ma === 0 && !p.trangDaMo) setTimeout(() => { if (!p.trangDaMo) hong(); }, Math.min(8000, hanMoMs)).unref(); else hong();
     });
-    hen = setTimeout(() => { if (p.may === null) p.baoHong(new LoiVeNhanh(`${ten} không mở được trang vẽ sau ${Math.round(hanMoMs / 1000)} giây.`, { doiMay: true })); }, hanMoMs);
+    hen = henThuc(() => { if (p.may === null) p.baoHong(new LoiVeNhanh(`${ten} không mở được trang vẽ sau ${Math.round(hanMoMs / 1000)} giây.`, { doiMay: true })); }, hanMoMs);
   } catch (e) { await p.dongLai(); throw e; }
   return p;
 }
@@ -283,7 +284,7 @@ async function veMotLuot({ cach, bot = '', canhJson, phimJson, thuMucCanh, tepRa
   const co = rong * cao * 4, cho = new Map(), tam = ds ? tepRa : tepRa.replace(/(\.\w+)$/, '_tam$1');
   let tiep = 0, dangGhi = false, soDo = {}, ff = null, lat = null, henKhung = null, xongHinh, hongHet, het = false, lucDau = 0, lucAnh = 0, dangNen = false;
   const duHinh = new Promise((r, h) => { xongHinh = r; hongHet = h; }), ps = Array(so).fill(null); duHinh.catch(() => {});
-  const dongHo = () => { clearTimeout(henKhung); henKhung = setTimeout(() => ps[tiep % so]?.baoHong(new LoiVeNhanh(`Trang vẽ đứng ở khung ${tiep}/${tong} quá ${Math.round(hanKhungMs / 1000)} giây.`, { doiMay: tiep === 0, thuLai: tiep > 0 })), hanKhungMs); };
+  const dongHo = () => { clearTimeout(henKhung); henKhung = henThuc(() => ps[tiep % so]?.baoHong(new LoiVeNhanh(`Trang vẽ đứng ở khung ${tiep}/${tong} quá ${Math.round(hanKhungMs / 1000)} giây.`, { doiMay: tiep === 0, thuLai: tiep > 0 })), hanKhungMs); };
   const loiFf = (r) => laHetDia(r.duoi) ? new LoiVeNhanh('Ổ đĩa đã đầy nên không ghi được phim. Dọn bớt chỗ trống rồi bấm Làm lại.', { hetDia: true }) : new LoiVeNhanh(`Ghép video dừng giữa chừng: ${r.duoi.trim().slice(-300) || `mã ${r.ma}`}`, { maHoa: true });
   // Khung chưa tới lượt thì chưa đọc: dữ liệu nằm lại ở trình duyệt, nên bộ nhớ không phình khi ffmpeg chậm.
   const rot = async () => {
@@ -424,7 +425,7 @@ export async function veNhanh({ thuMucCanh, tepRa, rong, cao, tong, tieng = [], 
   const it = !anh && !!tietKiem, khuc = it && tong > tietKiem.khuc * 1.5 ? taoKhuc({ tong, moiKhuc: tietKiem.khuc, tepRa, tieng, ffmpeg, tinHieu }) : null;
   // Card thật thì một trình duyệt đã dùng hết card.
   const soCho = (cpu) => (it || raTrong || anh && !dsAnh ? 1 : Math.min(soMay ?? (cpu ? soTrinhDuyetCpu({ moi: nhoTrang(rong, cao) }) : 1), Math.ceil(tong / (anh ? 3 : 12)))); let so = soCho(!trinhDuyet && await laCpu(cach));
-  let maHoa = anh ? null : await chonMaHoa({ ffmpeg, rong, cao, tinHieu }), loi, daLai = -1, coCard = false, hetNho = false; const dau = cach?.cpu ? 0 : C.mucNho(rong * cao); let muc = dau;
+  let maHoa = anh ? null : await chonMaHoa({ ffmpeg, rong, cao, tinHieu }), loi, daLai = -1, nguCu = lanNgu(), coCard = false, hetNho = false; const dau = cach?.cpu ? 0 : C.mucNho(rong * cao); let muc = dau;
   const luot = async (td, cachNay, m) => {
     for (;;) try {
       const ts = { ...chung, trinhDuyet: td, cach: cachNay, bot: MUC_VE[m], maHoa, it, so }; return await (khuc ? khuc.ve(ts, [td, m, JSON.stringify(cachNay), maHoa.join()].join('|')) : veMotLuot(ts)); } catch (e) {
@@ -441,7 +442,7 @@ export async function veNhanh({ thuMucCanh, tepRa, rong, cao, tong, tieng = [], 
       loi = e; if (e.huy) throw e; coCard ||= e.card === true;
       // Thiếu bộ nhớ thì vẽ nguyên mức cũ cũng hỏng lại: bớt chi tiết ngay.
       if (e.card && laHetNho(e.message) && muc < 2) { hetNho = true; muc++; continue; }
-      if (e.thuLai && daLai !== i) { daLai = i; continue; } // mở lại đúng trình duyệt đó một lần: tiến trình card mới, vẽ lại từ đầu
+      if (e.thuLai && (daLai !== i || lanNgu() !== nguCu)) { daLai = i; nguCu = lanNgu(); continue; } // mở lại đúng trình duyệt đó một lần: tiến trình card mới, vẽ lại từ đầu. Máy vừa ngủ dậy thì không tính là lần hỏng
       if (e.thuLai && e.card && muc < 2) { muc = 2; continue; } // card ngắt hai lần liền: thử mức nhẹ trước khi bỏ card này
       if (!e.doiMay && !e.thuLai && !laHetNho(e.message)) throw e;
       i++; if (i < ds.length) muc = hetNho ? 1 : dau;

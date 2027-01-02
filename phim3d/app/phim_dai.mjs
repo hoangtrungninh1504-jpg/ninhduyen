@@ -6,7 +6,8 @@ import { copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync,
 import { link, mkdir, readdir, rm, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { doiTen } from './tien_trinh.mjs';
-import { docSuKien, giaiThichLoi, khongCoModel, maLoi, thamSoGoiY } from './claude.mjs';
+import { lanNgu } from './gio_thuc.mjs';
+import { docSuKien, dutNgang, giaiThichLoi, khongCoModel, maLoi, thamSoGoiY } from './claude.mjs';
 import { APP, PHIM3D, coNhanh, envClaude, envDung, pythonMoiTruong, soLuong, timFfmpeg } from './moi_truong.mjs';
 import { MAU, nhacMau } from './mau_san.mjs';
 import { keDoSan } from './do_san.mjs';
@@ -518,10 +519,12 @@ export class PhimDai {
     Object.assign(v, { trang_thai: 'claude', buoc, con_lai: undefined }); h.luu(v);
     await h.hoiHelp(c, lan); let loi = null, cu = '';
     const goc = v.model === 'tu_dong' ? 'claude-opus-5-6' : v.model ?? 'mac_dinh', ds = v.model === 'tu_dong' ? [goc, 'claude-opus-5-5', 'mac_dinh'] : [goc];
-    for (let lanThu = 0, m = 0; lanThu < 3;) {
+    for (let lanThu = 0, m = 0, dut = 0; lanThu < 3;) {
+      const ngu0 = lanNgu();
       let kq = null, mang = false, ts; try { ts = thamSoGoiY({ help: h.help, model: ds[m] }); } catch (e) { h.help = null; throw Object.assign(e, { maLoi: 'chua_cai' }); }
       const r = await h.chayCho(lan, c.lenh, [...c.truoc, ...ts], { cwd: PHIM3D, env: envClaude(), vao: nhac({ loi, cu }), hanGiay: 1800, dong: (d, tu) => { const e = tu === 'ra' && docSuKien(d); if (e?.model) v.model_that = e.model; if (e?.ketQua) kq = e.ketQua; if (e && !lan.huy) { if (e.goiLai) { v.buoc = e.buoc; mang = true; } else if (mang) { v.buoc = buoc; mang = false; } } } }); // mất mạng, hết lượt gọi thì nói ra, nối lại thì về câu cũ
       if (kq?.loi && khongCoModel(kq.chu) && m < ds.length - 1) { m++; continue; }
+      if (dut < 3 && lanNgu() !== ngu0 && dutNgang({ kq, r })) { dut++; await new Promise((x) => setTimeout(x, 5000)); if (lan.huy || h.tatHan) throw new Error('Đã hủy'); continue; } // máy ngủ giữa chừng nên đứt mạng
       if (!kq || kq.loi || r.ma !== 0) { const chu = kq?.chu || r.loi || r.duoi.filter((d) => !d.startsWith('{')).slice(-3).join(' '); throw Object.assign(new Error(r.hetGio ? 'Claude lập dàn ý quá nửa giờ chưa xong nên app đã dừng. Bấm Làm lại để thử lại.' : giaiThichLoi(chu)), { maLoi: maLoi(chu), kyThuat: chu || 'không rõ lý do' }); }
       try { return doc(kq.chu); } catch (e) { if (!(e instanceof SaiDanY)) throw e; loi = e.message; cu = kq.chu; lanThu++; console.error('Dàn ý chưa dùng được:', loi); v.buoc = `${buoc}, đang chỉnh lại`; }
     }
