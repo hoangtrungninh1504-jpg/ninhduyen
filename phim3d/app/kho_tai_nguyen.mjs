@@ -140,15 +140,15 @@ export async function npzLanh(f) {
 /* ── Các ngăn ── */
 /** Ngăn của Xưởng tự tạo. Ghi thẳng vào kho của Xưởng để trang Tự tạo và phim thấy ngay. */
 export const nganTuTao = (xuong, nhom, ten) => ({
-  ma: nhom, ten, mau: nhom === 'nhan_vat' ? /^nv_[a-z0-9]{6}$/ : /^bc_[a-z0-9]{6}$/, the: 'cong_thuc.json', tep: ['anh.png'],
+  ma: nhom, ten, mau: nhom === 'nhan_vat' ? /^nv_[a-z0-9]{6}$/ : /^bc_[a-z0-9]{6}$/, the: 'cong_thuc.json', tep: nhom === 'nhan_vat' ? ['anh.png', 'luoi.npz'] : ['anh.png'], ...(nhom === 'nhan_vat' ? { kiemTep: (t, f) => t !== 'luoi.npz' || npzLanh(f) } : {}),
   danhSach: () => xuong.danhSach().filter((c) => c.nhom === nhom).map((c) => ({ ma: c.ma, loai: c.loai, ten: c.ten, tinh: c.tinh, luc: c.luc, anh: c.anh ? `/anh-rieng/${c.ma}.png` : null, anh_trong: c.anh_trong ? `/anh-rieng/${c.ma}.trong.png` : undefined })),
   d: (...t) => xuong.d(...t),
   quen(ma) { xuong.ds.delete(ma); xuong.dangKy(); },
   docThe(t, ma, tenTrong) { const c = docCongThuc(t); if (c.nhom !== nhom || !c.ten) throw HONG_NTV(); return { ...c, ten: tenTrong(c.ten, 40), ma, luc: Date.now() }; },
   /** Món y hệt đã có trong kho: cùng tên, cùng công thức. */
-  trung(t) { const c = docCongThuc(t), k = JSON.stringify([c.loai, c.ten, c.gia_tri, c.nan, c.khoi, c.nan_xe]); return xuong.danhSach().find((x) => x.nhom === nhom && JSON.stringify([x.loai, x.ten, x.gia_tri, x.nan, x.khoi, x.nan_xe]) === k); },
+  trung(t) { const c = docCongThuc(t), k = JSON.stringify([c.loai, c.ten, c.gia_tri, c.nan, c.khoi, c.nan_xe, c.tep]); return xuong.danhSach().find((x) => x.nhom === nhom && JSON.stringify([x.loai, x.ten, x.gia_tri, x.nan, x.khoi, x.nan_xe, x.tep]) === k); },
   async nap(ma, tenTrong) {
-    const c = docJson(xuong.d(ma, 'cong_thuc.json')), ct = { ...docCongThuc(c), ma, luc: c.luc ?? 0 }; ct.ten = tenTrong(ct.ten, 40);
+    const c = docJson(xuong.d(ma, 'cong_thuc.json')), ct = { ...docCongThuc(c), ma, luc: c.luc ?? 0 }; ct.ten = tenTrong(ct.ten, 40); if (ct.tep && await xuong.catLuoi(xuong.d(ma, 'luoi.npz')).catch(() => null) !== ct.tep.luoi) throw HONG_NTV();
     xuong.kiemLuu(ct); if (ct.ten !== c.ten) await ghiJson(xuong.d(ma, 'cong_thuc.json'), ct); xuong.ds.set(ma, ct); xuong.dangKy();
   },
   async sua(ma, d) {
@@ -494,7 +494,23 @@ export class KhoTaiNguyen {
     return { mon: [await this.cat(mon, this.ngan.get('hinh_anh'), { ten: tenTuTep(ten) || 'Ảnh mới', dau })], nhac: Math.max(k.rong, k.cao) < 400 ? 'Ảnh hơi nhỏ, dựng thành biển lớn có thể bị mờ.' : '' };
   }
 
-  async nhapDoVat(vao, tam, duoi, ten, dau, tinHieu) {
+  /** Tệp 3D để tạo nhân vật: đọc như đồ vật nhưng giữ nhiều chi tiết hơn, không thêm vào ngăn Đồ vật. Trả về mã lưới. */
+  async nhapMau(luong, xuong, { ten = '', tinHieu: th } = {}) {
+    const tinHieu = this.gopDung(th), duoi = (/\.([a-z0-9]{1,5})$/i.exec(ten)?.[1] ?? '').toLowerCase(); if (Object.hasOwn(CACH, duoi)) throw new SaiYeuCau(CACH[duoi]); if (![...DUOI_3D, 'zip'].includes(duoi)) throw new SaiYeuCau('Tệp 3D cần là GLB, GLTF, FBX, OBJ, PLY, STL hoặc ZIP.');
+    return this.voiTam(async (tam) => {
+      const vao = path.join(tam, 'vao'), ghi = await open(vao, 'w'); let n = 0; try { for await (const c of luong) { if ((n += c.length) > NANG_NHAT) throw QUA_NANG(); await ghi.writeFile(c); } } catch (e) { if (e instanceof SaiYeuCau || e.code === 'ENOSPC') throw e; throw DA_DUNG(); } finally { await ghi.close(); }
+      if (tinHieu?.aborted) throw DA_DUNG(); if (!n) throw new SaiYeuCau('Tệp này rỗng.'); const { mon, tin } = await this.docMoHinh(vao, tam, duoi, tinHieu, 'nhap_nv');
+      return { mo_hinh: await xuong.catLuoi(path.join(mon, 'luoi.npz')), tam_giac: tin.tam_giac, anh: `data:image/png;base64,${readFileSync(path.join(mon, 'anh.png')).toString('base64')}`, nhac: '' };
+    });
+  }
+
+  async nhapDoVat(vao, tam, duoi0, ten, dau, tinHieu) {
+    const { mon, tin, goc, tep, duoi } = await this.docMoHinh(vao, tam, duoi0, tinHieu);
+    const nguon = existsSync(vao) ? vao : tep; if (statSync(nguon).size <= GIU_GOC) await chepTep(nguon, path.join(mon, nguon === vao ? 'goc.zip' : `goc.${duoi}`)); // giữ để bản app sau đọc lại được đẹp hơn
+    return { mon: [await this.cat(mon, this.ngan.get('do_vat'), { ten: tenTuTep(ten) || 'Đồ vật mới', dau, goc, tam_giac: tin.tam_giac })], nhac: chu([].concat(tin.nhac ?? []).join(' '), 400) };
+  }
+
+  async docMoHinh(vao, tam, duoi, tinHieu, lenh = 'nhap') {
     const kho = path.join(tam, 'tep'), mon = path.join(tam, 'mon'); mkdirSync(kho); mkdirSync(mon);
     let tep = path.join(kho, `goc.${duoi}`);
     if (duoi === 'zip') {
@@ -512,11 +528,9 @@ export class KhoTaiNguyen {
       for (const x of ds) if (laAnh(x)) { const f = noi(x), g = path.join(anh, path.basename(f)); if (!f.startsWith(cha + path.sep) && existsSync(f) && !existsSync(g)) await thuTep(async () => { await mkdir(anh, { recursive: true }); await copyFile(f, g); }); }
       duoi = dm(chinh);
     } else await doiTen(vao, tep);
-    await this.dungDoVat(['nhap', tep, mon], tinHieu); let goc, tin;
+    await this.dungDoVat([lenh, tep, mon], tinHieu); let goc, tin;
     try { tin = docJson(path.join(mon, 'thong_tin.json')); goc = this.docGoc(tin.goc); if (!existsSync(path.join(mon, 'luoi.npz'))) throw 0; } catch { throw new SaiYeuCau('Không đọc được mô hình này. Hãy thử tệp .glb của cùng mô hình.'); }
-    rmSync(path.join(mon, 'thong_tin.json'), { force: true });
-    const nguon = existsSync(vao) ? vao : tep; if (statSync(nguon).size <= GIU_GOC) await chepTep(nguon, path.join(mon, nguon === vao ? 'goc.zip' : `goc.${duoi}`)); // giữ để bản app sau đọc lại được đẹp hơn
-    return { mon: [await this.cat(mon, this.ngan.get('do_vat'), { ten: tenTuTep(ten) || 'Đồ vật mới', dau, goc, tam_giac: tin.tam_giac })], nhac: chu([].concat(tin.nhac ?? []).join(' '), 400) };
+    rmSync(path.join(mon, 'thong_tin.json'), { force: true }); return { mon, tin, goc, tep, duoi };
   }
 
   /* Chia sẻ. Tệp .ntv: 8 byte hiệu, 4 byte độ dài, mục lục JSON, rồi nội dung các tệp nối nhau. Không có đường dẫn, không nén, nên không thoát thư mục hay nở lớn được. */

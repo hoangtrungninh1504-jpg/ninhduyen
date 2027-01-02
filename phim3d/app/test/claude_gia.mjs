@@ -6,6 +6,10 @@ if (ts.includes('--version')) { console.log('2.1.358 (Claude Code)'); process.ex
 if (ts.includes('--help')) { console.log('  --allowedTools, --allowed-tools <tools...>\n  --output-format <format>\n  --permission-mode <mode> "dontAsk"\n  --restricted  x\n  --strict-mcp-config\n  --tools <tools...>\n  --model <model>\n'); process.exit(0); }
 if (ts[0] === 'auth') { console.log('{"loggedIn": true}'); process.exit(0); }
 let p = ''; for await (const c of process.stdin) p += c;
+if (p.includes('người gắn xương')) { // tạo từ tệp 3D, giữ nguyên hình
+  if (process.env.NTV_GOI_NAN) appendFileSync(process.env.NTV_GOI_NAN, `${JSON.stringify({ ts, p, anh: readdirSync('anh').sort() })}\n`);
+  ra({ type: 'result', subtype: 'success', is_error: false, result: JSON.stringify({ ten: 'Hộp Gỗ', tinh: 'lì', gia_tri: { cao: 1.4, dang: 'hai_chan' }, tep: { xoay: 0, xuong: { hong: [0, .45], nguc: [0, .65], co: [0, .78], dau: [0, .8], vai: [.14, 0, .7], khuyu: [.24, 0, .6], co_tay: [.34, 0, .5], ngon_tay: [.4, 0, .44], hang: [.08, 0, .42], goi: [.08, 0, .22], co_chan: [.08, 0, .05], mui_chan: [.08, -.05, .01] }, mieng: { z: .86, rong: .04 } } }) }); process.exit(0);
+}
 if (p.includes('CÁCH NẶN')) { // tạo theo ảnh mẫu: NAN_RAC trả lời hỏng một lần, NAN_HU hỏng mãi
   if (process.env.NTV_GOI_NAN) appendFileSync(process.env.NTV_GOI_NAN, `${JSON.stringify({ ts, p, anh: existsSync('anh') ? readdirSync('anh').sort() : [] })}\n`);
   const sua = p.includes('ĐÂY LÀ LẦN SỬA'), rac = p.includes('NAN_HU') || (p.includes('NAN_RAC') && !p.includes('Lần trước câu trả lời')), nan = { xuong: { hong: .3, co: .6 }, than: [{ hinh: 'cau', tam: [0, 0, .45], co: [.2, .2, .2] }, { hinh: 'cau', tam: [0, 0, .8], co: [.2, .2, .2], mau: sua ? '#00ff00' : '#ff0000' }, { hinh: 'la', ma: 1 }] };

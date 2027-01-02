@@ -10,7 +10,7 @@ import { fileURLToPath } from 'node:url';
 const T = path.dirname(fileURLToPath(import.meta.url)), GOC = mkdtempSync(path.join(tmpdir(), 'ntv nặn ')), GHI = path.join(GOC, 'goi.jsonl');
 Object.assign(process.env, { NTV_DU_AN: path.join(GOC, 'd'), NTV_TU_TAO: path.join(GOC, 't'), NTV_KHO_AM: path.join(GOC, 'a'), NTV_KHO_TN: path.join(GOC, 'k'), NTV_COVER: path.join(GOC, 'c'), NTV_MOI_TRUONG: path.join(GOC, 'm'), NTV_CLAUDE: path.join(T, 'claude_gia.mjs'), NTV_GOI_NAN: GHI });
 let pw; try { pw = createRequire(import.meta.url)('playwright'); } catch { /* không có */ }
-const { Xuong, docCongThuc } = await import('../tu_tao.mjs'), { docAnhMau, docKhoi, docNan, docNanXe } = await import('../nan_mau.mjs'), { taoServer, moCong } = await import('../server.mjs');
+const { Xuong, docCongThuc } = await import('../tu_tao.mjs'), { docAnhMau, docKhoi, docNan, docNanXe, docTep } = await import('../nan_mau.mjs'), { taoServer, moCong } = await import('../server.mjs');
 const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', 'base64'), ANH = `data:image/png;base64,${PNG.toString('base64')}`;
 const moi = (ten) => new Xuong({ thuMuc: path.join(GOC, ten), ve: async (tam, anh) => { assert.ok(existsSync(path.join(tam, 'tu_tao.json'))); writeFileSync(anh, PNG); } }), cacLan = () => (existsSync(GHI) ? readFileSync(GHI, 'utf8').trim().split('\n').map((x) => JSON.parse(x)) : []), xoaGhi = () => rmSync(GHI, { force: true });
 after(() => { try { rmSync(GOC, { recursive: true, force: true, maxRetries: 20, retryDelay: 250 }); } catch { /* Windows còn giữ tệp tạm */ } });
@@ -21,7 +21,7 @@ test('công thức nặn: trường lạ, số quá khoảng, khớp bịa đề
   for (const x of [null, 1, [], {}, { than: [] }, { than: [{ hinh: 'cau', tam: [0, 0, 0], co: [1, 1, 1], khoet: true }] }]) assert.equal(docNan(x), null);
   assert.deepEqual(docKhoi([{ hinh: 'non', co: [1, 1, 1], diem: [0, 0, 1], khop: 'constructor' }, { hinh: 'non', co: [.1, .1, .1], diem: [0, 0, 1], sang: 99 }]), [{ hinh: 'non', co: [.1, .1, .1], khop: 'dau', diem: [0, 0, 1], sang: 5 }]);
   assert.throws(() => docCongThuc({ nhom: 'nhan_vat', loai: 'nan_mau' }), /chưa có hình nặn/);
-  assert.throws(() => docAnhMau(['data:image/png;base64,AAAA']), /không đọc được/); assert.throws(() => docAnhMau(Array(5).fill(ANH)), /tối đa 4/); assert.equal(docAnhMau([ANH])[0].duoi, 'png');
+  assert.throws(() => docAnhMau(['data:image/png;base64,AAAA']), /không đọc được/); assert.throws(() => docAnhMau(Array(9).fill(ANH)), /tối đa 8/); assert.equal(docAnhMau([`data:application/pdf;base64,${Buffer.from('%PDF-1.7 x').toString('base64')}`])[0].duoi, 'pdf'); assert.throws(() => docAnhMau([`data:application/pdf;base64,${Buffer.from('MZ khong phai').toString('base64')}`]), /không đọc được/); assert.equal(docAnhMau([ANH])[0].duoi, 'png');
 });
 
 test('xe nặn: kiểm công thức, Claude trả xe thì thành nhân vật xe, chỉnh tiếp vẫn là xe', async () => {
@@ -39,6 +39,10 @@ test('không chọn thư mục thì chỉ theo lời và ảnh; chọn thư mụ
   xoaGhi(); await x.theoAnh({ mo_ta: 'sừng to hơn', cu: b, phong_cach: pc }); ds = cacLan(); assert.equal(ds.length, 1, 'chỉnh theo lời: một lượt'); assert.match(ds[0].p, /ĐÂY LÀ LẦN SỬA/);
   await assert.rejects(x.theoAnh({}), /tả vài chữ hoặc thêm ảnh/); await assert.rejects(x.theoAnh({ mo_ta: 'x', phong_cach: 'pc_khong0' }), /Không tìm thấy thư mục/);
   assert.ok((await x.theoAnh({ mo_ta: 'NAN_RAC' })).nan); await assert.rejects(x.theoAnh({ mo_ta: 'NAN_HU' }), /chưa trả về đúng mẫu/); assert.deepEqual(readdirSync(x.anhThu).filter((f) => f.startsWith('lam_')), [], 'dọn thư mục tạm');
+});
+
+test('mã lưới lạ, khớp sai kiểu trong tệp 3D đều bị bỏ', () => {
+  for (const l of [undefined, '../../x', 'ABC', 'a'.repeat(25), 5]) assert.equal(docTep({ luoi: l, xuong: {} }), null); assert.deepEqual(docTep({ luoi: 'a'.repeat(24), xoay: 9999, xuong: { hong: [0, 'x'], co: [0, 9], la: 1 }, mieng: { rong: 1 } }), { luoi: 'a'.repeat(24), xoay: 360, xuong: { co: [0, 2] } });
 });
 
 test('thư mục phong cách: lưu, đổi, chuyển nhân vật, mở lại app còn nguyên; xóa thư mục không mất nhân vật', async () => {

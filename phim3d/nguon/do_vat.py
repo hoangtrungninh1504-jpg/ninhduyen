@@ -722,7 +722,7 @@ def xu_ly(duoi, tep, nhac, ngan_sach=NGAN_SACH):
     dung, J = np.unique(M, return_inverse=True); return dict(V=V.astype('f4'), T=I.astype('i4'), C=np.round(_srgb(C) * 255).astype('u1'), M=J.ravel().astype('u1'), vl=vl[dung].astype('f4')), goc
 
 
-def nhap(tep, ra):
+def nhap(tep, ra, ngan_sach=NGAN_SACH):
     """Nhập một tệp 3D. Đọc tệp lạ trong tiến trình con riêng: Blender có sập thì app vẫn báo lỗi tử tế."""
     import shutil, subprocess, tempfile
     bao(buoc='kiem'); duoi, d, kem, nhac = lam_sach(os.path.abspath(tep)); os.makedirs(ra, exist_ok=True); tam = tempfile.mkdtemp(prefix='ntv_nhap_')
@@ -731,7 +731,7 @@ def nhap(tep, ra):
         for ten, x in {'vat.' + duoi: d, **kem}.items():
             with open(os.path.join(tam, ten), 'wb') as t: t.write(x)
         del d, kem; bao(buoc='doc'); an = {'creationflags': subprocess.CREATE_NO_WINDOW} if os.name == 'nt' else {}
-        p = subprocess.Popen([sys.executable, os.path.abspath(__file__), '_doc', duoi, f, tam], cwd=tam, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, text=True, encoding='utf-8', errors='replace', **an); loi = None
+        p = subprocess.Popen([sys.executable, os.path.abspath(__file__), '_doc', duoi, f, tam, str(int(ngan_sach))], cwd=tam, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, text=True, encoding='utf-8', errors='replace', **an); loi = None
         for l in p.stdout:
             if l.startswith('@@NTV '):
                 j = json.loads(l[6:]); loi = j.get('loi') or loi
@@ -754,12 +754,12 @@ def _gioi_han(byte):
     except (ImportError, ValueError, OSError): pass
 
 
-def _doc(duoi, tep, ra):
+def _doc(duoi, tep, ra, ngan_sach=NGAN_SACH):
     nhac = []
     try: may = os.sysconf('SC_PAGE_SIZE') * os.sysconf('SC_PHYS_PAGES')
     except (AttributeError, ValueError, OSError): may = 0
     if may > 0: _gioi_han(max(4 << 30, int(may * .7)))
-    L, goc = xu_ly(duoi, tep, nhac); VatLieu.kho_anh.clear(); _gioi_han(0); np.savez_compressed(os.path.join(ra, 'luoi.npz'), dinh=L['V'], mat=L['T'], mau=L['C'].reshape(-1, 3), vl_mat=L['M'], vl=L['vl']); bao(buoc='chup'); chup(L, {}, os.path.join(ra, 'anh.png'))
+    L, goc = xu_ly(duoi, tep, nhac, min(int(ngan_sach), 58000)); VatLieu.kho_anh.clear(); _gioi_han(0); np.savez_compressed(os.path.join(ra, 'luoi.npz'), dinh=L['V'], mat=L['T'], mau=L['C'].reshape(-1, 3), vl_mat=L['M'], vl=L['vl']); bao(buoc='chup'); chup(L, {}, os.path.join(ra, 'anh.png'))
     with open(os.path.join(ra, 'thong_tin.json'), 'w', encoding='utf-8') as f: json.dump(dict(goc=[max(.01, round(float(x), 3)) for x in np.ptp(L['V'], 0)], tam_giac=len(L['T']), tam_giac_goc=int(goc), nhac=nhac), f, ensure_ascii=False)
 
 
@@ -1166,7 +1166,8 @@ def _cam_vao(P, vat):
 def main(a):
     v = a[0] if a else ''
     if v == 'nhap' and len(a) == 3: return nhap(a[1], os.path.abspath(a[2]))
-    if v == '_doc': _doc(*a[1:4]); return {}
+    if v == 'nhap_nv' and len(a) == 3: return nhap(a[1], os.path.abspath(a[2]), 55000)      # nhân vật: giữ nhiều chi tiết hơn đồ vật
+    if v == '_doc': _doc(*a[1:5]); return {}
     if v in ('anh', 'kiem') and len(a) == 2:
         d = os.path.abspath(a[1]); L = doc_luoi(os.path.join(d, 'luoi.npz')); c = {}
         if v == 'anh':

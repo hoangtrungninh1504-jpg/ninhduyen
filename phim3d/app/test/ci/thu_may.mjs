@@ -110,8 +110,8 @@ const VIEC = {
       for (const k of new Set([0, khung - 1])) { let t = 0, t2 = 0; for (let i = k * co; i < (k + 1) * co; i++) { t += b[i]; t2 += b[i] ** 2; } const tb = t / co, lech = Math.sqrt(t2 / co - tb ** 2); console.log(`${ten}, khung ${k}: sáng ${tb.toFixed(0)}, lệch ${lech.toFixed(0)}`); if (tb < 15 || tb > 240 || lech < 10) hong(`${ten}: khung ${k} gần như một màu`); }
     };
     for (const [nhom, loai, l] of Object.entries(BANG).flatMap(([n, b]) => Object.entries(b.loai).map((x) => [n, ...x]))) {
-      const m = l.mau_san[0], t0 = Date.now(); let ma;
-      try { ma = (await x.luu({ nhom, loai, ten: `${m.ten} ${loai}`, tinh: 'thử máy', gia_tri: m.gia_tri })).ma; } catch (e) { hong(`${m.ten}: ${e.stack}`); }
+      const m = l.mau_san[0] ?? JSON.parse(readFileSync(new URL('../nan_mau/cao_low_poly.json', import.meta.url), 'utf8')), t0 = Date.now(); let ma; // loại chỉ tạo từ ảnh mẫu không có mẫu sẵn: dùng con cáo của bài kiểm
+      try { ma = (await x.luu({ nhom, loai, ten: `${m.ten} ${loai}`, tinh: 'thử máy', gia_tri: m.gia_tri, nan: m.nan, khoi: m.khoi })).ma; } catch (e) { hong(`${m.ten}: ${e.stack}`); }
       mon[nhom] ??= ma; so++; const anh = x.d(ma, 'anh.png'); giu(anh, `tu_tao_${loai}.png`);
       if (readFileSync(anh).readUInt32BE(16) !== 1280) hong(`${m.ten}: ảnh không rộng 1280, app đã lùi về Blender (xem dòng "Máy vẽ nhanh lỗi" ở trên)`);
       await nhin(anh, 1280, 720, 1, m.ten); console.log(`Đã tạo ${m.ten} (${loai}, ${ma}) trong ${giay(t0)} giây`);

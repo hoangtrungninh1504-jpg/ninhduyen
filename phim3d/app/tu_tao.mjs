@@ -12,7 +12,7 @@ import { veNhanh } from './ve_nhanh.mjs';
 import { BOI_CANH, RIENG, SaiYeuCau, THU, XE, docModel } from './kho.mjs';
 import { BANG_DV, laLoaiDV } from './mau_san.mjs';
 import { docBen, ghiBen, thayHong } from './ben_vung.mjs';
-import { MA_PC, PHONG_CACH, docAnhMau, docKhoi, docNan, docNanXe, docPhongCach, nhacNanMau } from './nan_mau.mjs';
+import { MA_PC, PHONG_CACH, docAnhMau, docKhoi, docNan, docNanXe, docPhongCach, docTep, MA_LUOI, nhacDatKhop, nhacNanMau } from './nan_mau.mjs';
 
 export const TU_TAO = process.env.NTV_TU_TAO || path.join(PHIM3D, 'tu_tao');
 const NHOM = { nhan_vat: ['nv_', 'tuy_chon_nv.json'], boi_canh: ['bc_', 'tuy_chon_bc.json'] };
@@ -48,9 +48,9 @@ export function docCongThuc(d, nen = {}) {
   const vao = d.gia_tri && typeof d.gia_tri === 'object' ? d.gia_tri : {}, gia_tri = {};
   const lay = (o, t) => (Object.hasOwn(o, t.ma) ? nhanGiaTri(t, o[t.ma]) : undefined);
   for (const t of bang.loai[d.loai].truong) gia_tri[t.ma] = lay(vao, t) ?? lay(nen, t) ?? t.mac_dinh;
-  const nan = d.loai === 'nan_mau' ? docNan(d.nan) : null; if (d.loai === 'nan_mau' && !nan) throw new SaiYeuCau('Nhân vật này chưa có hình nặn. Hãy tạo lại từ ảnh mẫu.');
+  const tep = d.loai === 'nan_mau' ? docTep(d.tep) : null, nan = d.loai === 'nan_mau' && !tep ? docNan(d.nan) : null; if (d.loai === 'nan_mau' && !nan && !tep) throw new SaiYeuCau('Nhân vật này chưa có hình nặn. Hãy tạo lại từ ảnh mẫu.');
   const nan_xe = d.loai === 'xe' && d.nhom === 'nhan_vat' ? docNanXe(d.nan_xe) : null; if (nan_xe) gia_tri.kieu = 'quai_thu'; // khung, tiếng máy, cỡ theo xe quái thú
-  return { nhom: d.nhom, loai: d.loai, ten: chu(d.ten, 40), tinh: chu(d.tinh, 120), gia_tri, ...(nan_xe ? { nan_xe } : {}), ...(nan ? { nan, khoi: docKhoi(d.khoi) } : {}), ...(d.nhom === 'nhan_vat' && MA_PC.test(d.phong_cach ?? '') ? { phong_cach: d.phong_cach } : {}) };
+  return { nhom: d.nhom, loai: d.loai, ten: chu(d.ten, 40), tinh: chu(d.tinh, 120), gia_tri, ...(tep ? { tep, khoi: docKhoi(d.khoi) } : {}), ...(nan_xe ? { nan_xe } : {}), ...(nan ? { nan, khoi: docKhoi(d.khoi) } : {}), ...(d.nhom === 'nhan_vat' && MA_PC.test(d.phong_cach ?? '') ? { phong_cach: d.phong_cach } : {}) };
 }
 
 /** Góc chụp lệch khỏi chính diện (độ): con thân dài phải xoay nhiều mới thấy mình. */
@@ -108,7 +108,7 @@ export class Xuong {
   danhSach() { return [...this.ds.values()].sort((a, b) => b.luc - a.luc).map((c) => ({ ...c, anh: existsSync(this.d(c.ma, 'anh.png')), anh_trong: existsSync(this.d(c.ma, 'anh_trong.png')) })); }
 
   /** Đổi giọng nói không đổi hình nên không phải dựng lại ảnh. */
-  khoa(ct) { return createHash('sha256').update(JSON.stringify([dauMa(), canhThu(ct), ct.nhom, ct.loai, { ...ct.gia_tri, giong: undefined }, ...(ct.nan ? [ct.nan, ct.khoi] : []), ...(ct.nan_xe ? [ct.nan_xe] : [])])).digest('hex').slice(0, 24); }
+  khoa(ct) { return createHash('sha256').update(JSON.stringify([dauMa(), canhThu(ct), ct.nhom, ct.loai, { ...ct.gia_tri, giong: undefined }, ...(ct.nan ? [ct.nan, ct.khoi] : []), ...(ct.nan_xe ? [ct.nan_xe] : []), ...(ct.tep ? [ct.tep, ct.khoi] : [])])).digest('hex').slice(0, 24); }
   /** Ảnh nhân vật đã tách nền, đi cặp với ảnh xem thử. Chỉ máy vẽ nhanh làm được. */
   tepTrong(khoa) { return path.join(this.anhThu, `${khoa}.trong.png`); }
   tepThu(khoa) { return /^[a-f0-9]{24}$/.test(khoa) ? path.join(this.anhThu, `${khoa}.png`) : null; }
@@ -221,7 +221,7 @@ export class Xuong {
   async ghi(ct, maCu, khoa) {
     let ma = maCu; while (!ma) { const m = NHOM[ct.nhom][0] + randomBytes(3).toString('hex'); if (!this.ds.has(m) && !existsSync(this.d(m))) ma = m; }
     const c = { ...ct, ma, luc: Date.now() }, f = this.d(ma, 'cong_thuc.json'), anh = this.d(ma, 'anh.png'); mkdirSync(this.d(ma), { recursive: true });
-    copyFileSync(this.tepThu(khoa), `${anh}.tam`);
+    copyFileSync(this.tepThu(khoa), `${anh}.tam`); if (ct.tep) copyFileSync(this.tepLuoi(ct.tep.luoi), this.d(ma, 'luoi.npz')); // đi theo món khi chia sẻ
     const trong = this.d(ma, 'anh_trong.png'); if (existsSync(this.tepTrong(khoa))) copyFileSync(this.tepTrong(khoa), trong); else rmSync(trong, { force: true });
     await ghiBen(f, JSON.stringify(c, null, 1));
     this.ds.set(ma, c); this.dangKy();
@@ -253,14 +253,25 @@ export class Xuong {
     });
   }
 
+  /* ── Tệp 3D của người dùng. Lưới cất theo nội dung, không tự xóa: phim cũ còn dùng. ── */
+  tepLuoi(ma) { return MA_LUOI.test(ma) ? path.join(this.goc, '_luoi', `${ma}.npz`) : null; }
+  async catLuoi(f) { const ma = createHash('sha256').update(readFileSync(f)).digest('hex').slice(0, 24), dich = this.tepLuoi(ma); if (!existsSync(dich)) { mkdirSync(path.dirname(dich), { recursive: true }); copyFileSync(f, `${dich}.tam`); await doiTen(`${dich}.tam`, dich); } return ma; }
+  async soiLuoi(ma, ra, th, { xoay = 0, tep } = {}) {
+    const r = await chay(pythonMoiTruong(), [path.join(PHIM3D, 'nguon', 'nv_tep.py'), 'soi', this.tepLuoi(ma), ra, String(xoay), ...(tep ? [JSON.stringify(tep)] : [])], { cwd: PHIM3D, env: envDung(), hanGiay: 180, tinHieu: th }).xong;
+    if (r.ma !== 0) { if (th?.aborted) throw DA_DUNG(); console.error('Chụp mô hình lỗi:', r.loi ?? r.duoi.slice(-3).join(' ')); throw new SaiYeuCau('Chưa chụp được mô hình này. Hãy thử tệp .glb của cùng mô hình.'); }
+    return ['soi_truoc.png', 'soi_trai.png', 'soi_sau.png', 'soi_tren.png'];
+  }
+
   /** Nặn nhân vật theo lời tả và ảnh mẫu. Claude xem ảnh, viết công thức; app dựng; Claude so với ảnh rồi tự sửa. d: { anh, mo_ta, phong_cach, model, cu } (cu: công thức đang chỉnh). */
   async theoAnh(d, tinHieu) {
-    const anh = docAnhMau(d?.anh), ta = String(d?.mo_ta ?? '').normalize('NFC').replace(/[\u0000-\u0008\u000b-\u001f\u007f]/g, ' ').trim().slice(0, 2000); if (!anh.length && !ta) throw new SaiYeuCau('Hãy tả vài chữ hoặc thêm ảnh mẫu.');
+    const anh = docAnhMau(d?.anh), ta = String(d?.mo_ta ?? '').normalize('NFC').replace(/[\u0000-\u0008\u000b-\u001f\u007f]/g, ' ').trim().slice(0, 2000); const luoi = typeof d?.mo_hinh === 'string' && existsSync(this.tepLuoi(d.mo_hinh) ?? '') ? d.mo_hinh : d?.cu?.tep?.luoi ?? null; if (d?.mo_hinh && !luoi) throw new SaiYeuCau('Không còn tệp 3D này. Hãy thêm lại tệp.'); const nguyen = !!d?.cu?.tep || (!!luoi && d.cach !== 'mau'); // nguyen: dùng đúng hình trong tệp; không thì tệp chỉ để nhìn mà nặn
+    if (!anh.length && !ta && !luoi) throw new SaiYeuCau('Hãy tả vài chữ hoặc thêm ảnh mẫu.');
     const pc = d.phong_cach ? this.dsPhongCach().find((x) => x.ma === d.phong_cach) : null; if (d.phong_cach && !pc) throw new SaiYeuCau('Không tìm thấy thư mục này.');
     const model = docModel(d.model), c = this.timClaude(), truong = BANG.nhan_vat.loai.nan_mau.truong, truongXe = BANG.nhan_vat.loai.xe.truong, cuCt = d.cu ? docCongThuc({ ...d.cu, nhom: 'nhan_vat', loai: d.cu.nan_xe ? 'xe' : 'nan_mau' }) : null; if (!c) throw new SaiYeuCau('Chưa thấy Claude Code trên máy này. Mở mục Cài đặt để xem cách cài.');
     return this.mot('goi_y', tinHieu, async (th) => {
       const tam = path.join(this.anhThu, `lam_${randomBytes(4).toString('hex')}`), bao = (buoc) => { this.buocNan = buoc; }; mkdirSync(path.join(tam, 'anh'), { recursive: true });
       try {
+        let soi = []; if (luoi) { bao('Đang chụp mô hình từ bốn phía'); soi = await this.soiLuoi(luoi, path.join(tam, 'anh'), th, d?.cu?.tep ? { xoay: d.cu.tep.xoay, tep: { ...d.cu.tep, dang: d.cu.gia_tri?.dang } } : {}); }
         const ten = anh.map((a, i) => { const t = `mau_${i + 1}.${a.duoi}`; writeFileSync(path.join(tam, 'anh', t), a.than); return t; }); this.help ??= await docHelp(c, { env: envClaude(), tinHieu: th });
         const goi = async (m, vao) => {
           let kq = null, ts; try { ts = thamSoXemAnh({ help: this.help, model: m }); } catch (e) { this.help = null; throw e; }
@@ -271,18 +282,19 @@ export class Xuong {
           for (const m of ['claude-opus-5-5', 'mac_dinh']) if (model === 'tu_dong' && kq?.loi && khongCoModel(kq.chu)) ({ r, kq } = await goi(m, vao));
           if (th.aborted) throw new Error(); if (!kq || kq.loi || r.ma !== 0) throw new SaiYeuCau(r.hetGio ? 'Claude trả lời quá lâu. Thử lại sau.' : giaiThichLoi(kq?.chu || r.loi || r.duoi.filter((x) => !x.startsWith('{')).slice(-3).join(' '), 'Để Claude tạo'));
           let j = null; try { j = JSON.parse(kq.chu.slice(kq.chu.indexOf('{'), kq.chu.lastIndexOf('}') + 1)); } catch { /* xử lý ngay dưới */ }
+          if (nguyen) { const tep = docTep({ ...j?.tep, luoi }); return j?.tep?.xuong && tep ? { j, ct: docCongThuc({ nhom: 'nhan_vat', loai: 'nan_mau', ten: j.ten, tinh: j.tinh, gia_tri: { ...cuCt?.gia_tri, ...j.gia_tri }, tep, phong_cach: pc?.ma }) } : null; }
           if (docNanXe(j?.nan_xe)) return { j, ct: docCongThuc({ nhom: 'nhan_vat', loai: 'xe', ten: j.ten, tinh: j.tinh, gia_tri: { chu: '', mau_mieng: j.gia_tri?.mau_than, ...j.gia_tri }, nan_xe: j.nan_xe, phong_cach: pc?.ma }, cuCt?.nan_xe ? cuCt.gia_tri : {}) };
           if (!docNan(j?.nan)) return null; return { j, ct: docCongThuc({ nhom: 'nhan_vat', loai: 'nan_mau', ten: j.ten, tinh: j.tinh, gia_tri: j.gia_tri, nan: j.nan, khoi: j.khoi, phong_cach: pc?.ma }, cuCt?.gia_tri ?? {}) };
         };
         const tom = (ct) => ({ ten: ct.ten, tinh: ct.tinh, gia_tri: ct.nan_xe ? Object.fromEntries(['mau_than', 'mau_phu', 'mau_mieng', 'mau_moi', 'mau_mam', 'mau_mat', 'net', 'may', 'chu'].map((k) => [k, ct.gia_tri[k]])) : ct.gia_tri, nan: ct.nan, khoi: ct.khoi, nan_xe: ct.nan_xe }); let tot = null, phong = null, loiNhan = '';
-        const chup = async (ct) => { const { khoa } = await this.xem(ct, th); copyFileSync(this.tepThu(khoa), path.join(tam, 'anh', 'ban_dung.png')); return khoa; };
+        const chup = async (ct) => { const { khoa } = await this.xem(ct, th); copyFileSync(this.tepThu(khoa), path.join(tam, 'anh', 'ban_dung.png')); if (ct.tep) await this.soiLuoi(luoi, path.join(tam, 'anh'), th, { xoay: ct.tep.xoay ?? 0, tep: { ...ct.tep, dang: ct.gia_tri.dang } }); return khoa; };
         if (cuCt) { bao('Đang dựng bản hiện tại'); tot = { ct: cuCt, khoa: await chup(cuCt) }; }
         const VONG = cuCt ? 1 : 3; let loiTruoc = '';
         for (let i = 0; i < VONG; i++) {
-          bao(i || cuCt ? (cuCt ? 'Claude đang chỉnh theo lời bạn' : `Claude đang so với ${anh.length ? 'ảnh mẫu' : 'lời tả'} và sửa, vòng ${i} trên ${VONG - 1}`) : anh.length ? 'Claude đang xem ảnh và nặn hình' : 'Claude đang nặn hình');
-          const vao = nhacNanMau({ truong, truongXe, anh: ten, ta, phongCach: pc, cu: tot && { ct: tom(tot.ct), anh: 'ban_dung.png', loi: !!cuCt } }) + loiTruoc;
+          bao(i || cuCt ? (cuCt ? 'Claude đang chỉnh theo lời bạn' : `Claude đang ${nguyen ? 'soi lại khớp' : `so với ${anh.length || luoi ? 'mẫu' : 'lời tả'}`} và sửa, vòng ${i} trên ${VONG - 1}`) : nguyen ? 'Claude đang xem mô hình và đặt khớp' : anh.length || luoi ? 'Claude đang xem mẫu và nặn hình' : 'Claude đang nặn hình');
+          const vao = nguyen ? nhacDatKhop({ soi, anh: ten, ta, cu: tot && { tep: { gia_tri: { cao: tot.ct.gia_tri.cao, dang: tot.ct.gia_tri.dang }, tep: { ...tot.ct.tep, luoi: undefined } }, anh: 'ban_dung.png' } }) + loiTruoc : nhacNanMau({ soi, truong, truongXe, anh: ten, ta, phongCach: pc, cu: tot && { ct: tom(tot.ct), anh: 'ban_dung.png', loi: !!cuCt } }) + loiTruoc;
           let r; try { r = await hoi(vao); } catch (e) { if (th.aborted || !tot || cuCt) throw e; break; } // đã có bản dựng được thì giữ, không để vòng sửa làm mất
-          if (!r) { if (tot && !cuCt) break; if (loiTruoc) throw new SaiYeuCau('Claude chưa trả về đúng mẫu. Bấm lại lần nữa.'); loiTruoc = '\n\nLần trước câu trả lời thiếu "nan.than" hoặc sai JSON. Trả lời đúng khuôn.'; if (i === VONG - 1) i--; continue; }
+          if (!r) { if (tot && !cuCt) break; if (loiTruoc) throw new SaiYeuCau('Claude chưa trả về đúng mẫu. Bấm lại lần nữa.'); loiTruoc = '\n\nLần trước câu trả lời thiếu "nan.than" (hay "tep.xuong") hoặc sai JSON. Trả lời đúng khuôn.'; if (i === VONG - 1) i--; continue; }
           if (!cuCt && tot && r.j.dat === true) break; loiTruoc = '';
           bao('Đang dựng hình'); try { const khoa = await chup(r.ct); tot = { ct: r.ct, khoa }; phong = r.j.phong_cach ?? phong; loiNhan = chu(r.j.loi_nhan, 300) || loiNhan; } catch (e) { if (th.aborted || cuCt || (i === VONG - 1 && !tot)) throw e; if (!tot) loiTruoc = '\n\nBản trước không dựng được hình: kiểm tra các khối thân phải nằm trong khung 0..1 và chạm nhau.'; }
         }

@@ -1268,6 +1268,7 @@ def lam_tu_do(B, ct, g):
     return None
 
 def lam_nan_mau(B, ct, g):
+    if ct.get('tep'): import nv_tep; return nv_tep.lam(B, ct, g)
     import nan_mau; return nan_mau.lam(B, ct, g)
 
 HINH = ('hop', 'cau', 'tru', 'non', 'nang', 'vong')

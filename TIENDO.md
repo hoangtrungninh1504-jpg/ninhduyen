@@ -18,6 +18,7 @@ Máy người dùng: Windows, Ryzen 7 H 255, Radeon 780M, 31 GB RAM.
 1. Giao gói 0bef911: XONG.
 2. Tạo nhân vật theo lời tả và ảnh mẫu (`nguon/nan_mau.py`, `app/nan_mau.mjs`, `tu_tao.mjs theoAnh`, `web/js/nan.js`). Chỉ con vật, quái vật, thú xe; KHÔNG làm người. Luật: không chọn thư mục thì chỉ theo lời và ảnh, không theo phong cách nào của app; chọn thư mục thì theo phong cách thư mục đó.
    XONG cả ba: hai chân, bốn chân (`gia_tri.dang`), thú xe (`nguon/xe_nan.py`, `nan_xe`). Thử Claude thật 6 con, 2 tới 4 phút mỗi con; cáo, sói đi trong phim tốt. Bài kiểm: nan_mau, nan_mau_dung. Chưa thử: người cưỡi xe nặn, card thật.
+   Thêm 02/01: tải ảnh (8), PDF, tệp 3D (`nguon/nv_tep.py`, `tep` trong công thức; lưới cất ở `tu_tao/_luoi/`). Tệp 3D mặc định dùng đúng hình trong tệp, Claude chỉ đặt khớp trên ảnh soi kẻ ô. Xe trong tệp 3D chưa tách được bánh.
 3. Đóng gói có việc 2.
 
 ## Việc nâng hình 3D (nhánh claude/cool-cori-5mibqt)

@@ -28,7 +28,7 @@ def _khoa(x): import unicodedata; return re.sub(r'\W+', '_', ''.join(c for c in 
 def tim(ma):
     d = _ghep(); k = _khoa(ma)
     import phim; r = phim._mon_rieng().get(ma) if isinstance(ma, str) and ma.startswith('nv_') else None      # nhân vật người dùng tạo trong app
-    if r and r.get('nhom') == 'nhan_vat' and r.get('loai') in NGAN_APP: return ma, None, {'loai': r['loai'], 'ten': r.get('ten'), 'gia_tri': dict(r.get('gia_tri') or {}), 'ma': ma, **{k: r[k] for k in ('nan', 'khoi') if r.get(k)}}, r.get('ten') or ma
+    if r and r.get('nhom') == 'nhan_vat' and r.get('loai') in NGAN_APP: return ma, None, {'loai': r['loai'], 'ten': r.get('ten'), 'gia_tri': dict(r.get('gia_tri') or {}), 'ma': ma, **{k: r[k] for k in ('nan', 'khoi', 'tep') if r.get(k)}}, r.get('ten') or ma
     for a, (m, ct, ten) in d.items():
         if k in (_khoa(a), _khoa(ten), _khoa(m.MAU[a].get('ma') or a)): return a, m, ct, ten
 

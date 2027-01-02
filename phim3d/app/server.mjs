@@ -147,6 +147,12 @@ export function taoServer({ hang = new HangDoi(), xuong = new Xuong(), am = new 
         const a = new AbortController(); res.on('close', () => { if (!res.writableEnded) a.abort(); });
         try { return json(await am.nhap(req, { ten, loai: req.headers['x-loai'] || undefined, tinHieu: a.signal }), 201); } catch (e) { req.unpipe?.(); if (!req.complete) res.once('finish', () => req.destroy()); throw e; }
       }
+      if (url === '/api/tu-tao/mo-hinh') { // tệp 3D để tạo nhân vật
+        if (!/^application\/octet-stream\b/.test(req.headers['content-type'] ?? '')) return json({ loi: 'Cần dữ liệu tệp' }, 415);
+        if (+req.headers['content-length'] > NANG_NHAT_TN) { json({ loi: 'Tệp này nặng hơn 200 MB. Hãy dùng bản nhẹ hơn.' }, 413); return void req.destroy(); }
+        let ten = ''; try { ten = decodeURIComponent(String(req.headers['x-ten-tep'] ?? '').slice(0, 2000)); } catch { /* tên hỏng: app báo chưa nhận loại tệp */ }
+        const a = new AbortController(); res.on('close', () => { if (!res.writableEnded) a.abort(); }); try { return json(await kho.nhapMau(req, xuong, { ten, tinHieu: a.signal }), 201); } catch (e) { if (!req.complete) res.once('finish', () => req.destroy()); throw e; }
+      }
       if (url === '/api/kho-tn/nhap') {
         // Loại này cũng bắt trình duyệt hỏi phép trước nếu lệnh đến từ trang web khác.
         if (!/^application\/octet-stream\b/.test(req.headers['content-type'] ?? '')) return json({ loi: 'Cần dữ liệu tệp' }, 415);
@@ -164,7 +170,7 @@ export function taoServer({ hang = new HangDoi(), xuong = new Xuong(), am = new 
       }
       // Bắt buộc JSON: trang web khác không gửi được loại này nếu app không cho phép.
       if (!/^application\/json\b/.test(req.headers['content-type'] ?? '')) return json({ loi: 'Cần JSON' }, 415);
-      const max = url === '/api/viec' ? 40e6 : url === '/api/logo' ? 6e6 : url === '/api/tu-tao/theo-anh' ? 34e6 : url.startsWith('/api/tu-tao/') ? 300e3 : url.startsWith('/api/am-thanh/') ? 100e3 : url.startsWith('/api/thu-vien/') || url.startsWith('/api/cover/') ? 1e6 : 20e3, khuc = []; let n = 0;
+      const max = url === '/api/viec' ? 40e6 : url === '/api/logo' ? 6e6 : url === '/api/tu-tao/theo-anh' ? 90e6 : url.startsWith('/api/tu-tao/') ? 300e3 : url.startsWith('/api/am-thanh/') ? 100e3 : url.startsWith('/api/thu-vien/') || url.startsWith('/api/cover/') ? 1e6 : 20e3, khuc = []; let n = 0;
       for await (const c of req) { if ((n += c.length) > max) { json({ loi: url === '/api/logo' ? 'Ảnh logo quá lớn' : url === '/api/viec' ? 'Tệp giọng nói quá lớn' : 'Gửi quá nhiều dữ liệu một lần' }, 413); return void req.destroy(); } khuc.push(c); }
       let d; try { d = JSON.parse(Buffer.concat(khuc).toString('utf8') || '{}'); } catch { return json({ loi: 'JSON không hợp lệ' }, 400); }
       if (d === null || typeof d !== 'object') return json({ loi: 'JSON không hợp lệ' }, 400);
