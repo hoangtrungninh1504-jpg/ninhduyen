@@ -16,13 +16,12 @@ Máy người dùng: Windows, Ryzen 7 H 255, Radeon 780M, 31 GB RAM. Bản cũ: 
 
 ## Đang dở
 - Đã gửi gói 040b1fc (Cover luôn ra phim, phim nói tiếng Anh).
-- Gói tiếp: nhân vật hát tiếng Anh (`hat.py` am_anh, _goc_anh); pháo hoa không lơ lửng khi cắt cận mặt (`hieu_ung.py` _xep_phao); máy ngủ dậy app không tự tắt, không báo quá hạn (`app/gio_thuc.mjs`), laptop Modern Standby thì giữ cả màn hình sáng lúc làm phim (`giu_thuc.py`). Chờ kiểm Windows rồi gửi đủ ba gói.
+- Gói tiếp: nhân vật hát tiếng Anh (`hat.py` am_anh, _goc_anh); pháo hoa không lơ lửng khi cắt cận mặt (`hieu_ung.py` _xep_phao); máy ngủ dậy app không tự tắt, không báo quá hạn (`app/gio_thuc.mjs`), laptop Modern Standby thì giữ cả màn hình sáng lúc làm phim (`giu_thuc.py`). Váy ngắn lúc ngồi phủ đùi, rủ xuống che cẳng chân (`nguoi.py` xoay_vay, giãn nan váy); nút Làm phim không nhảy chỗ (`lam_phim.js` giuCho). Chờ kiểm Windows rồi gửi đủ ba gói.
 
 ## Bước tiếp theo
 1. Người dùng thử trên máy thật: để màn hình tự tắt lúc đang làm phim; bấm Sleep rồi mở lại. Máy thử không ngủ thật được.
 2. Người dùng thử Cover thật bằng video 10 đến 15 giây và một phim tiếng Anh có hát: chưa chạy bằng Claude thật, chưa nghe bằng tai.
-3. Quần ôm dài dưới váy: người dùng nói KHÔNG làm phần này lúc này (nhánh tại máy `viec-vay`, đừng gộp).
-4. Để ý `chon_kho` bài "bấm Làm phim bằng chuột thật": trượt một lần lúc máy nặng.
+3. Người dùng đã chốt: KHÔNG thêm quần dài dưới váy. Còn lại: nằm, đá chân cao, vài khung ngã và leo trèo vẫn thấy quần trong ngắn (không lộ da); thú mặc váy (`vay_thu.py`) chưa có kiểu rủ này.
 
 ## Quyết định đã chốt
 - Người dùng cho tự sắp xếp việc song song khi không đè tệp, tối đa 2 agent.
