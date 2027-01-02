@@ -362,7 +362,7 @@ def bieu_tuong(k, loai):
         for i in range(5): a = i * 1.3; k.bi(.5 * math.cos(a), .5 * math.sin(a), .5, .22, M[('la1s', 'san_ho', 'trang', 'la1', 'nau')[i]], rz=.13, n=9, k=6)
         for d in (0, .2): k.ong([(-.1 + d, 0, .5), (.9 + d, .1, 1.5)], .045, M['nau_dam'], 6)
     elif loai in ('COFFEE', 'BUBBLE TEA'):
-        c, n_ = ('nau', 'kem') if loai == 'COFFEE' else ('hong', 'trang'); k.tru((0, 0, 0), -.8, .55, .48, M[n_], .06, 18, r1=.64); k.tru((0, 0, 0), .5, .72, .72, M[c], .07, 18); k.tien([(.6, .2, 1, .0), (.535, -.4, 1, 0)], M[c], 18); k.ong([(.1, 0, .6), (.3, 0, 1.5)], .07, M['do'], 8)
+        c, n_ = ('nau', 'kem') if loai == 'COFFEE' else ('hong', 'trang'); k.tru((0, 0, 0), -.8, .55, .48, M[n_], .06, 18, r1=.64); k.tru((0, 0, 0), .5, .72, .72, M[c], .07, 18); k.tien([(.6, .2, 1, .0), (.535, -.4, 1, 0)], M[c], 22); k.ong([(.1, 0, .6), (.3, 0, 1.5)], .07, M['do'], 8)
     elif loai == 'GARAGE':
         k.tru((0, 0, 0), -.25, .25, .9, M['den'], .14, 22, truc='y'); k.tru((0, 0, 0), -.3, .3, .55, M['vang'], .06, 18, truc='y'); k.tru((0, 0, 0), -.36, .36, .18, M['den'], .04, 12, truc='y')
         for i in range(12):
