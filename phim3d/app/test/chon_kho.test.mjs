@@ -60,6 +60,16 @@ test('chọn nhạc có sẵn rồi bấm Làm phim ngay: chờ nhạc vào phim
   } finally { cham = 0; }
 });
 
+test('danh sách nhạc vẽ lại lúc đang tạo hay đang phát: tiếng vẫn có đúng một nút để dừng', bo, async () => {
+  const u = await moApp(CONG + 13), p = await trang(u), ve = () => p.evaluate(async () => { (await import('/js/lam_phim.js')).capNhat('kho'); await new Promise((r) => setTimeout(r, 30)); }), so = () => p.locator('#o-chon .am-kho li.chay').count();
+  await p.evaluate(() => { const cu = HTMLMediaElement.prototype.play; HTMLMediaElement.prototype.play = function play() { window.__loa = this; return cu.call(this); }; });
+  try {
+    cham = 1200; await p.click('[data-chon=am]'); const nut = '#o-chon .am-kho li:has(input[name=am-san]) .nghe >> nth=3'; await p.click(nut); await ve(); assert.match(await p.textContent('#o-chon .am-kho'), /Đang tạo tiếng/, 'vẽ lại vẫn báo đang tạo');
+    await p.waitForSelector('#o-chon .am-kho li.chay', { timeout: 8000 }); cham = 0; for (let i = 0; i < 3; i++) { await ve(); assert.equal(await so(), 1, 'vẽ lại vẫn còn dấu đang phát'); } assert.equal(await p.evaluate(() => window.__loa.paused), false);
+    await p.click('#o-chon .am-kho li.chay .nghe'); assert.equal(await so(), 0); assert.equal(await p.evaluate(() => window.__loa.paused), true, 'bấm là dừng thật'); assert.doesNotMatch(await p.textContent('#o-chon .am-kho'), /Đang tạo tiếng/); assert.deepEqual(p.loi, []);
+  } finally { cham = 0; }
+});
+
 test('gợi ý món trong kho khớp lời kể; chữ gần giống thì không nhận nhầm', bo, async () => {
   const u = await moApp(CONG + 15), p = await trang(u), tim = (k) => p.evaluate(async (x) => (await import('/js/lam_phim.js')).timGoi(x).map((g) => g.x.ma), k);
   const a = await tim('Hổ rủ gấu lên xe buýt đi qua rừng'); assert.deepEqual([a[0], a[2], a[3]], ['ho', 'bac_buyt', 'rung']); assert.deepEqual(await tim('Họ đứng bên hồ, cầm cúp'), []); assert.deepEqual(await tim('Hổ Vằn Lửa ngủ'), ['ho'], 'đã gọi đúng tên thì không mời con hổ khác');

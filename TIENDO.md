@@ -12,7 +12,7 @@ Máy người dùng: Windows, Ryzen 7 H 255, Radeon 780M, 31 GB RAM.
 - Gói mới nhất người dùng có: **a75adca** (lượt Windows 53277037676 đạt hết): phong cách 3D mới toàn app, 4 xe quái thú, 4 quái vật khổng lồ, nét 1080p, mọi hình trong app. Trước đó: 1f31eb4.
 
 ## Đang chờ
-- Không có gói nào đang đóng. Đã gộp sau gói: ghế lái Lam Lam nhích 9 cm, răng Sấu (1fc5bce).
+- Gói kế (đang đóng), thêm sau a75adca: bản nhẹ tự tải Python riêng (winget từng báo "đã có" rồi kẹt); máy 16 GB viết 4 chương cùng lúc; nghe thử nhạc lúc danh sách vẽ lại vẫn còn nút dừng; ghế Lam Lam, răng Sấu. Người dùng muốn bản nặng chia 10 phần.
 
 ## Việc nâng hình 3D (nhánh claude/cool-cori-5mibqt)
 | Nhóm | Tình trạng |

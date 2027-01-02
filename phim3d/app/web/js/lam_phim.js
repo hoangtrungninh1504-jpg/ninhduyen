@@ -1,6 +1,6 @@
 // Trang Làm phim: bên trái kể chuyện và chọn yếu tố, bên phải bảng "Phim này sẽ có" luôn hiện đủ mọi thứ, dưới là cảnh mẫu và phim đã làm. Mọi lựa chọn tự lưu nháp trên trình duyệt.
 import { api } from './api.js';
-import { $, $$, NETNEN, bao, baoLoi, baoGio, boDau, congTac, daiPhim, docTo, el, giay, hoi, ic, icPhat, itDong, keo, lam, lau, nang, nho, nut, nutHinh, nutNghe, oChon, oDoan, sangWav, tatNghe, truong } from './chung.js';
+import { $, $$, NETNEN, bao, baoLoi, baoGio, boDau, congTac, daiPhim, dangNghe, docTo, el, giay, hoi, ic, icPhat, itDong, keo, lam, lau, nang, nho, nut, nutHinh, nutNghe, oChon, oDoan, sangWav, tatNghe, truong } from './chung.js';
 import { KHO, TT, baBuoc, conThieu, dangLam, dsAm, dsBoiCanh, dsNhanVat, layBC, layNV, lenh, monNgan, nganNV, nhomPhim, phimXong, taiKho, tenNet, tenPhim, giayThoai, gioiHan as gioiHanChung, laDai, uocPhim, uocVe, uocViet, HINH_DU, chuCai } from './trang_thai.js';
 import { TIM, cachLogo, oAmKho, oLogo, oModel, oTaiNguyen, oThe, oTim } from './tuy_chon.js';
 import { moChieu } from './phong_chieu.js';
@@ -320,12 +320,14 @@ const AM_NHOM = [['nhac', 'khong_khi', 'Nhạc nền', (t) => `Nhạc ${t[0].toL
 const moAm = new Set(['nhac']);
 /** Âm có sẵn đang được tạo để đưa vào phim: bấm Làm phim lúc này thì chờ cho xong, kẻo phim thiếu nhạc vừa chọn. */
 const dangDua = new Set();
+/** Hàng âm có sẵn: nút đang nằm trên màn và tiếng đã tạo của từng âm. Danh sách có thể vẽ lại lúc đang tạo hay đang phát. */
+const thuNay = new Map(), thuSrc = new Map(), dangTao = new Set();
 function oAmPhim() {
   const co = dsAm(), ten = new Set(co.map((x) => boDau(x.ten))), sap = (x) => (S.am.includes(x.ma) ? 0 : 1);
   const san = !KHO.am.tao_duoc ? [] : AM_NHOM.map(([loai, truong_, nhan, goi]) => [loai, truong_, nhan, (KHO.am.bang.loai[loai]?.truong.find((t) => t.ma === truong_)?.chon ?? []).map((c) => ({ ma: c.ma, ten: goi(c.ten) })).filter((c) => !ten.has(boDau(c.ten)))]).filter(([, , , d]) => d.length);
   const hang = (loai, truong_, c) => {
-    const d = { loai, gia_tri: { [truong_]: c.ma } }, tin = el('small', { class: 'mo nho khoi', role: 'status' }), li = el('li', { class: 'giong' });
-    const nghe = nutNghe('', c.ten), thu = nutHinh('phat', `Nghe thử ${c.ten}`, () => lam(async () => { tin.textContent = 'Đang tạo tiếng, chờ vài giây'; try { const k = await api.amThanh('xem', d), n = nutNghe(api.uAmThu(k.khoa), c.ten); thu.replaceWith(n); n.click(); n.focus(); } finally { tin.textContent = ''; } }, thu)); thu.className = nghe.className; thu.replaceChildren(...nghe.childNodes);
+    const d = { loai, gia_tri: { [truong_]: c.ma } }, kh = `${loai}-${c.ma}`, tin = el('small', { class: 'mo nho khoi', role: 'status' }, dangTao.has(kh) && 'Đang tạo tiếng, chờ vài giây'), li = el('li', { class: 'giong' });
+    const nghe = nutNghe('', c.ten), dangPhat = thuSrc.has(kh) && thuSrc.get(kh) === dangNghe(), thu = dangPhat ? nutNghe(thuSrc.get(kh), c.ten) : nutHinh('phat', `Nghe thử ${c.ten}`, () => dangTao.has(kh) || lam(async () => { dangTao.add(kh); tin.textContent = 'Đang tạo tiếng, chờ vài giây'; try { const k = await api.amThanh('xem', d), src = api.uAmThu(k.khoa), nay = thuNay.get(kh); if (nay.thu.isConnected) { const n = nutNghe(src, c.ten); thuSrc.set(kh, src); nay.thu.replaceWith(n); nay.thu = n; n.click(); n.focus(); } } finally { dangTao.delete(kh); tin.textContent = thuNay.get(kh).tin.textContent = ''; } }, thu)); if (!dangPhat) { thu.className = nghe.className; thu.replaceChildren(...nghe.childNodes); } thuNay.set(kh, { thu, tin });
     const o = el('input', { type: 'checkbox', name: 'am-san', value: `${loai}-${c.ma}`, onchange: () => { if (S.am.length >= 12) { o.checked = false; return bao('Mỗi lần chọn tối đa 12 âm.', { xau: true }); } o.disabled = true; tin.textContent = 'Đang đưa vào phim'; let xong; const cho = new Promise((r) => { xong = r; }); dangDua.add(cho); lam(async () => { let hong = null; try { const r = await api.amThanh('luu', { ...d, ten: c.ten, ngan: loai }); S.am.push(r.ma); luu(); await taiKho(); doi(); veTo(); docTo(`Đã thêm ${c.ten}`); } catch (e) { hong = e; o.checked = false; o.disabled = false; tin.textContent = ''; throw e; } finally { dangDua.delete(cho); xong(hong && `Chưa đưa được “${c.ten}” vào phim: ${hong.message} Chọn lại, hoặc bấm Làm phim lần nữa để làm không có âm này.`); } }); } });
     li.append(el('label', {}, o, el('span', {}, c.ten, tin)), thu); return li;
   };

@@ -131,11 +131,15 @@ export const NETNEN = () => svg('svg', { class: 'net', viewBox: '0 0 1366 352', 
 export const khoiTrong = (hinh, ten, ta, ...them) => el('div', { class: 'trong' }, hinh && el('img', { src: hinh, alt: '' }), el('h2', {}, ten), ta && el('p', { class: 'mo' }, ta), them);
 
 /* ── Nghe âm: mỗi lúc một tiếng ── */
-const loa = new Audio(); let nutDang = null;
+const loa = new Audio(); let nutDang = null, srcDang = '';
 const veNghe = (n, co) => { n?.replaceChildren(co ? icDung() : icPhat()); n?.closest('li')?.classList.toggle('chay', co); };
-export const tatNghe = () => { loa.pause(); veNghe(nutDang, false); nutDang = null; };
+export const tatNghe = () => { loa.pause(); veNghe(nutDang, false); nutDang = null; srcDang = ''; };
+/** Đường dẫn của tiếng đang phát, '' khi im. */
+export const dangNghe = () => srcDang;
 loa.addEventListener('ended', tatNghe);
-export const nutNghe = (src, ten) => el('button', { type: 'button', class: 'nghe vat trong-clip', 'aria-label': `Nghe ${ten}`, onclick: (e) => { const n = e.currentTarget; if (nutDang === n) return tatNghe(); tatNghe(); nutDang = n; veNghe(n, true); loa.src = src; loa.play().catch(() => { if (nutDang === n) { tatNghe(); bao('Không phát được âm này.', { xau: true }); } }); } }, icPhat());
+/** Danh sách vẽ lại giữa lúc đang phát: nút mới của đúng tiếng đó nhận lại dấu đang phát, kẻo tiếng chạy mà không còn nút nào để dừng. */
+const nhanLai = (n, src) => { if (src && src === srcDang) queueMicrotask(() => { if (src === srcDang && !nutDang?.isConnected && n.isConnected) { nutDang = n; veNghe(n, true); } }); return n; };
+export const nutNghe = (src, ten) => nhanLai(el('button', { type: 'button', class: 'nghe vat trong-clip', 'aria-label': `Nghe ${ten}`, onclick: (e) => { const n = e.currentTarget; if (nutDang === n) return tatNghe(); tatNghe(); nutDang = n; srcDang = src; veNghe(n, true); loa.src = src; loa.play().catch(() => { if (nutDang === n) { tatNghe(); bao('Không phát được âm này.', { xau: true }); } }); } }, icPhat()), src);
 
 /* ── Tệp tiếng, ảnh logo ── */
 /** Đổi mọi tệp tiếng thành WAV 16-bit một kênh ngay trên máy, vì bộ khớp miệng chỉ đọc loại đó. */
