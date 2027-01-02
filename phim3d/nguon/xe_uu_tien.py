@@ -184,7 +184,7 @@ def cuu_thuong(col):
              dict(f=lambda x, y, z: np.where((np.abs(x) > .7) & (y < 0), da_giac([(-1.74, 1.42), (-1.22, 2.36), (-.30, 2.36), (-.30, .62), (-1.18, .62), (-1.32, 1.05), (-1.60, 1.30)], .08)(y, z), 9.), khe=.008),
              dict(f=lambda x, y, z: np.where(y > 2.4, hop2(x, z, 0, 1.49, .88, .86, .10), 9.), khe=.008),
              dict(f=lambda x, y, z: np.where((y > 2.4) & (np.abs(z - 1.49) < .86), x, 9.), khe=.008),
-             dict(f=lambda x, y, z: khung(x, y, z) - .024, mau=(.03, .035, .045), nham=.35, bong=.6),
+             dict(f=lambda x, y, z: khung(x, y, z) - .024, mau=(.03, .035, .045), nham=.35, bong=.6, tho_hon=1.6),
              dict(f=ksau, vien=(.03, (.02, .02, .02), 0.), **KINH),
              dict(f=lambda x, y, z: nhieu_min([lambda x, y, z, b=b: tru_x(y, z, b, r, r + .098) for b in by])(x, y, z), mau=(.02, .025, .03), nham=.6, bong=0.),
              dict(f=lambda x, y, z: buong(x, y, z) - .026, mau=(.66, .80, .80), nham=.55, bong=.1, tho_hon=2.)]
@@ -231,7 +231,7 @@ def cuu_thuong(col):
     s.cho_ngoi('sau', (bx_, by_, bz), san=.68, truoc=-.95, cua=(1.60, .44), qua=(1.04, .44, 1.15), tran=2.46, mat=1.80, quay=90)
     s.khung = lambda x, y, z: np.minimum(np.maximum(o_truoc(x, z), y + .9), np.maximum(o1(y, z), .5 - np.abs(x))); s.vien_hoc(by, r, r + .128, 'nhua', day=.018, lui=.006, t0=-.10)
     s.nep(1.0, 2.5, .60, 'crom', a=.016, b=.010, ben_=(1,)); s.nep(-.20, 1.15, .60, 'crom', a=.016, b=.010, ben_=(-1,))
-    s.vo(TR, .0245, 46000); return s
+    s.vo(TR, .0245, 32000); return s
 
 
 # ═════════════════════════ 3. MÁY XÚC ═════════════════════════
@@ -314,7 +314,7 @@ def may_xuc(col):
     _tay_gau(s, VA, CA, DE)
     s.cho_ngoi('lai', (0, gy, gz), san=1.00, cua=(1.72, -.05), qua=(.86, -.02, 2.02), tay=('can', hx, hy, hz, (0, hy, 1.36), 90, 0), chan=(.11, gy - .55, 1.00), truot=(-.06, 0.), tran=2.63, mat=2.10, truoc=-.72)
     s.khung = khung; s.vl_gioang = 'cao_su'; yy = np.linspace(-1.30, 1.40, 15); s.dinh_tan(s.hong_(yy, 0 * yy + 1.02, .002), .017, 'thep')
-    s.vo(VA, .0215, 36000); return s
+    s.vo(VA, .0215, 33000); return s
 
 def _dai(P, a, b):
     """Dải xích phẳng khép vòng trong mặt phẳng YZ, nửa rộng a, nửa dày b."""
@@ -349,7 +349,7 @@ def _tay_gau(s, VA, CA, DE):
     def fg(x, y, z):
         u, v, h = y - a2[1], z - a2[2], np.abs(x - x0); d_ = smax(ngoai(u, v), h - w, .03); t = smax(smax(ngoai(u - .10, v) + .035, h - w + .035, .03), -9 * np.ones_like(h), .01); t2 = np.maximum(np.maximum(ngoai(u, v) + .035, h - w + .035), -9); mo = smin(t, t2, .01)
         return smax(d_, -mo, .012)
-    s.khoi('GAU', fg, (x0 - .26, a2[1] - .44, a2[2] - .72), (x0 + .26, a2[1] + .30, a2[2] + .12), .0125, e3, s.M('gau_', mau=CA, nham=.3, phu_bong=.8), (), 9000, goc=tuple(a2))
+    s.khoi('GAU', fg, (x0 - .26, a2[1] - .44, a2[2] - .72), (x0 + .26, a2[1] + .30, a2[2] + .12), .0125, e3, s.M('gau_', mau=CA, nham=.3, phu_bong=.8), (), 5000, goc=tuple(a2))
     D = Gom()
     for dx in np.linspace(-.175, .175, 4): D.them(bien(hop((.036, .085, .022), .012), quay(x=.15), a2 + A(dx, .27, -.585)), th)
     for dx in (-.10, .10): D.them(hop((.018, .07, .09), .015, tuple(a2 + A(dx, -.02, .02))), nh)
