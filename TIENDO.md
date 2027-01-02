@@ -9,10 +9,10 @@ App Windows làm phim hoạt hình 3D từ lời kể: Claude viết cảnh, app
 Máy người dùng: Windows, Ryzen 7 H 255, Radeon 780M, 31 GB RAM.
 
 ## Đã xong
-- Gói mới nhất người dùng có: **1f31eb4** (lượt Windows 53244994017 đạt hết): hát tiếng Anh, pháo hoa không lơ lửng, máy ngủ dậy app vẫn chạy, váy ngồi rủ che chân, nút Làm phim đứng yên. Trước đó: 040b1fc.
+- Gói mới nhất người dùng có: **a75adca** (lượt Windows 53277037676 đạt hết): phong cách 3D mới toàn app, 4 xe quái thú, 4 quái vật khổng lồ, nét 1080p, mọi hình trong app. Trước đó: 1f31eb4.
 
 ## Đang chờ
-- **Gói phong cách 3D mới toàn app**: đang chạy lượt Windows chính thức. Lượt trước (53270544689) chỉ trượt 2 chỗ, đã sửa: mức tam giác quái vật khổng lồ, con vật da trơn tựa nhau lún.
+- Không có gói nào đang đóng. Đã gộp sau gói: ghế lái Lam Lam nhích 9 cm, răng Sấu (1fc5bce).
 
 ## Việc nâng hình 3D (nhánh claude/cool-cori-5mibqt)
 | Nhóm | Tình trạng |
@@ -31,7 +31,7 @@ Máy người dùng: Windows, Ryzen 7 H 255, Radeon 780M, 31 GB RAM.
 - Còn nợ người dùng: phim đua xe quái thú 8 giây có tiếng.
 
 ## Bước tiếp theo
-1. Lượt Windows đạt thì tải, kiểm và gửi ba gói. 2. Sau này: nghe thử giọng 4 xe quái thú, xem phim chuyển động dò nhấp nháy, vết gỉ và vân lốp chi tiết hơn.
+1. Chờ người dùng thử gói a75adca trên máy thật. 2. Việc nhỏ để dành, khi được bảo mới làm: lông Hổ, Sói cận mặt giống vảy; khe hàm Bé Ga; kẽ nứt Núi Gầm; gỉ, vân lốp xe quái thú; dựng xe lần đầu 5 tới 7 giây; lốp Bồng Bềnh, Lướt Sóng như bị mặt đường cắt.
 4. Nhờ người dùng thử trên máy thật: màn hình tự tắt lúc làm phim, Cover video 10 đến 15 giây, phim tiếng Anh có hát, gõ mô tả tạo xe quái thú.
 
 ## Quyết định đã chốt
