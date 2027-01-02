@@ -59,7 +59,7 @@ if ds != ['--loi']:
                         if i: lon('tay_xa_'+k, min(cay.find_nearest(I@Vector(V[j]))[3] for j in i[::3]))
             for n in (a, b):
                 if not n.chuyen_xe: continue
-                r = n.chuyen_xe[0]; N = r.ngoi(); th = LX._than_xe(x).evaluated_get(dg).matrix_world; goc = th.inverted()@n.xe.evaluated_get(dg).matrix_world.translation; lon('lech_ghe_'+k, (goc+Vector((0, 0, .5))-Vector(N['goc'])).length)
+                r = n.chuyen_xe[0]; N = r.ngoi(); th = LX._than_xe(x).evaluated_get(dg).matrix_world; goc = th.inverted()@n.xe.evaluated_get(dg).matrix_world.translation; lon('lech_ghe_'+k, (goc+Vector((0, 0, float(LX._than_xe(x).get('tam', .5))))-Vector(N['goc'])).length)
                 if r.c.get('tran'):
                     W = np.array(th.inverted()); z = max((dinh(o, dg)@W[:3, :3].T+W[:3, 3])[:, 2].max() for o in n.luoi)+.5; lon('qua_tran_'+k, z-r.c['tran'])
                 if n is a: lon('hut_'+k, N['hut']); do['co_'+k+'_'+n.ma] = round(N['f'], 2)

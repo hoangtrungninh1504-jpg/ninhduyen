@@ -434,6 +434,11 @@ def _sai_ben(s, r, o, t):
     canh_bao(f"{s.ten} đi xuyên qua thân {r.xe.ten} để lên {TEN_CHO.get(r.cho, r.cho)}: cửa chỗ đó ở {chu}. Đặt {s.ten} cùng phía với cửa, chẳng hạn s={v[0]:.1f}, ngang={v[1]+(0 if abs(cx) < .3 else math.copysign(1.2, 1 if trai else -1)):.1f}, hoặc cho đi vòng qua đầu hay đuôi xe trước rồi mới len_xe")
 
 
+def _lau_nhay(xe, c, moi=.12):
+    """Cú nhảy lên, xuống dài bao lâu: lưng quái vật cao 4 đến 6 mét thì bay lâu hơn, khỏi vụt như đạn bắn."""
+    return .95+moi*max(0., c['ngoi'][2]-.6)+(.17*max(0., c['ngoi'][2]-2.2) if 'co_xe' in xe.xe else 0.)
+
+
 def len_xe(s, t, xe, cho=None):
     from phim import _so
     import dien_vien
@@ -454,6 +459,8 @@ def len_xe(s, t, xe, cho=None):
             for n in s.p.nv:      # người lái trước trên cùng xe ngồi theo cỡ mới
                 for r in getattr(n, 'chuyen_xe', ()):
                     if r.xe is xe and r.cho == 'lai' and getattr(xe, '_chinh', None): r.c = chinh_xe.ghe(goc, xe._chinh['q'], chinh_xe.SoDo(n._than_tt, n.co)); r._ng = None; n._kq = None
+    for o in xe.xe.children_recursive:
+        if 'co_nguoi' in o: o.hide_render = False      # yên cỡ người trên lưng quái vật chỉ hiện khi có người cưỡi
     nv = s.p.nv
     if nv.index(xe) > nv.index(s): nv.remove(s); nv.insert(nv.index(xe)+1, s)      # xe phải chạy trước để người bám theo
     r = ChuyenXe(s, xe, cho, c, t, t); s._kq = None
@@ -486,8 +493,8 @@ def len_xe(s, t, xe, cho=None):
             den = di(bat+tot[1], q, xa, tot[2])
         else: den = di(bat, q, xa, vong)
         r.di_tu = bat
-    den = _cho_luot(s, r, den, .95+.12*max(0., c['ngoi'][2]-.6))
-    r.t0 = den; r.t1 = round(den+.95+.12*max(0., c['ngoi'][2]-.6), 3); s.chuyen_xe.append(r); s.cat.append(r); s._kq = None; return r.t1
+    den = _cho_luot(s, r, den, _lau_nhay(xe, c))
+    r.t0 = den; r.t1 = round(den+_lau_nhay(xe, c), 3); s.chuyen_xe.append(r); s.cat.append(r); s._kq = None; return r.t1
 
 
 def xuong_xe(s, t):
@@ -496,8 +503,8 @@ def xuong_xe(s, t):
     if not s.chuyen_xe or s.chuyen_xe[-1].t2 < VO_CUC: raise ValueError(f'{s.ten} đang không ngồi trên xe nào')
     r = s.chuyen_xe[-1]
     if t < r.t1: raise ValueError(f'{s.ten} tới giây {r.t1:g} mới ngồi xong, xuống xe sau đó')
-    t = _cho_luot(s, r, t, .95+.10*max(0., r.c['ngoi'][2]-.6), .4)
-    r.t2, r.t3 = t, round(t+.95+.10*max(0., r.c['ngoi'][2]-.6), 3); s._kq = None; r.lech = _cho_trong(s, r, r.t3, False)[0]
+    t = _cho_luot(s, r, t, _lau_nhay(r.xe, r.c, .10), .4)
+    r.t2, r.t3 = t, round(t+_lau_nhay(r.xe, r.c, .10), 3); s._kq = None; r.lech = _cho_trong(s, r, r.t3, False)[0]
     P, h, _, _ = r.xe._vi_tri(r.t3); g = _huong_ra(r.c); s.quay_.append((t, h+g-s.p.duong(min(max(r.xe.s0+r.xe._s(r.t3), 0), s.p.dai))[1], None, .3)); return r.t3
 
 

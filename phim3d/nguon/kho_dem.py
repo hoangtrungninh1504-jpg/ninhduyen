@@ -41,11 +41,21 @@ def _nguon(ten, da=None):
     return da
 
 
+_NPZ = []
+def _bam_npz():
+    """Băm một lần cho mọi tệp bộ phận xe mẫu."""
+    if not _NPZ:
+        h = hashlib.sha256()
+        for f in sorted(glob.glob(os.path.join(glob.escape(GOC_NGUON), 'xe_*.npz'))):
+            with open(f, 'rb') as t: h.update(t.read())
+        _NPZ.append(h.digest())
+    return _NPZ[0]
+
+
 def _khoa(mo_dun):
     # không băm file này (nó nhập mọi mô đun): đổi cách cất thì tăng PHIEN
     h = hashlib.sha256(f'{PHIEN} {bpy.app.version_string} {sys.byteorder}'.encode())
-    for f in sorted(glob.glob(os.path.join(glob.escape(GOC_NGUON), 'xe_*.npz'))):      # bộ phận xe mẫu đổi thì phải dựng lại
-        with open(f, 'rb') as t: h.update(t.read())
+    h.update(_bam_npz())      # bộ phận xe mẫu đổi thì phải dựng lại
     for k, v in sorted(_nguon(mo_dun).items()): h.update(f'\0{k} {len(v)}\0'.encode()); h.update(v)
     return h.hexdigest()[:16]
 
@@ -280,6 +290,7 @@ def xe_thu(ten, col, mat_do=1.):
 def xe(ten, col):
     """Như xe_song.dung."""
     import xe_song as X
+    if ten.startswith('quai_'): return X.dung(ten, col)      # xe quái vật nạp thẳng từ npz dưới 1 giây, cất thêm .blend chỉ nặng gói
     return lay(f'xe_{ten}', 'xe_song', col, lambda: (0, [X.dung(ten, col)]))[1][0]
 
 
@@ -334,7 +345,7 @@ def tat_ca():
     for k in T.THU:
         mon += [(f'gam_{k}', 'thu', lambda c, k=k: xe_thu(k, c)), (f'thu_{k}_1', 'thu', lambda c, k=k: thu(k, c))]
         if T.THU[k]().long: mon.append((f'thu_{k}_1_khong_long', 'thu', lambda c, k=k: dat(True, lambda: thu(k, c))))
-    mon += [(f'xe_{k}', 'xe_song', lambda c, k=k: xe(k, c)) for k in X.XE]+[(f'xe_{k}_khoang', 'xe_song', lambda c, k=k: khoang(k, c)) for k in KX._MO]; tong = hong = 0
+    mon += [(f'xe_{k}', 'xe_song', lambda c, k=k: xe(k, c)) for k in X.XE if not k.startswith('quai_')]+[(f'xe_{k}_khoang', 'xe_song', lambda c, k=k: khoang(k, c)) for k in KX._MO]; tong = hong = 0
     for k, m, f in mon:
         t = time.time(); khoa = KHOA[m]; co = _tim(k, khoa)
         if not co: canh_moi(); T.BO_LONG = False; f(bo_suu_tap('KHO')); co = _tim(k, khoa)
