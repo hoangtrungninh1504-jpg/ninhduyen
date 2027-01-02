@@ -52,9 +52,9 @@ test('chọn nhạc có sẵn rồi bấm Làm phim ngay: chờ nhạc vào phim
   const u = await moApp(CONG + 12), p = await trang(u), chonRoiGui = async (k) => { await p.fill('#loi-ke', 'Cả nhà nhảy múa'); await p.click('[data-chon=am]'); await p.click(`#o-chon input[name=am-san] >> nth=${k}`); await p.click('#lam'); };
   const goi = []; p.on('request', (r) => { if (r.url().endsWith('/api/viec') && r.method() === 'POST') goi.push(r.postDataJSON()); });
   try {
-    cham = 1500; await chonRoiGui(0); assert.match(await p.textContent('#lam'), /Đang đưa nhạc vào phim/); assert.equal(goi.length, 0); await p.waitForFunction(() => location.hash.startsWith('#dang-ve')); assert.equal(goi.length, 1); assert.equal(goi[0].am_thanh.chon.length, 1, 'phim có đúng bản nhạc vừa chọn');
+    cham = 6000; await chonRoiGui(0); assert.match(await p.textContent('#lam'), /Đang đưa nhạc vào phim/); assert.equal(goi.length, 0); await p.waitForFunction(() => location.hash.startsWith('#dang-ve')); assert.equal(goi.length, 1); assert.equal(goi[0].am_thanh.chon.length, 1, 'phim có đúng bản nhạc vừa chọn');
     await p.evaluate(() => { location.hash = '#lam-phim'; }); await p.waitForSelector('#loi-ke'); await p.waitForTimeout(300); assert.equal(await p.evaluate(async () => (await import('/js/lam_phim.js')).S.am.length), 0, 'nhạc của phim trước không lẫn sang phim sau');
-    cham = -1500; await chonRoiGui(1); await p.waitForSelector('#loi-loi:not([hidden])'); assert.match(await p.textContent('#loi-loi'), /Chưa đưa được .* vào phim/); assert.equal(goi.length, 1); assert.equal(await p.isEnabled('#lam'), true);
+    cham = -6000; await chonRoiGui(1); await p.waitForSelector('#loi-loi:not([hidden])'); assert.match(await p.textContent('#loi-loi'), /Chưa đưa được .* vào phim/); assert.equal(goi.length, 1); assert.equal(await p.isEnabled('#lam'), true);
     await p.click('#lam'); await p.waitForFunction(() => location.hash.startsWith('#dang-ve')); assert.deepEqual([goi.length, goi[1].am_thanh.chon], [2, []]); assert.deepEqual(p.loi, []);
   } finally { cham = 0; }
 });
