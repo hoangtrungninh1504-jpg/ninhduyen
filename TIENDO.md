@@ -12,7 +12,7 @@ Máy người dùng: Windows, Ryzen 7 H 255, Radeon 780M, 31 GB RAM.
 - Gói mới nhất người dùng có: **1f31eb4** (lượt Windows 53244994017 đạt hết): hát tiếng Anh, pháo hoa không lơ lửng, máy ngủ dậy app vẫn chạy, váy ngồi rủ che chân, nút Làm phim đứng yên. Trước đó: 040b1fc.
 
 ## Đang chờ
-- Không có gói nào đang đóng.
+- **Gói phong cách 3D mới toàn app**: đang chạy lượt Windows chính thức. Lượt trước (53270544689) chỉ trượt 2 chỗ, đã sửa: mức tam giác quái vật khổng lồ, con vật da trơn tựa nhau lún.
 
 ## Việc nâng hình 3D (nhánh claude/cool-cori-5mibqt)
 | Nhóm | Tình trạng |
@@ -20,18 +20,18 @@ Máy người dùng: Windows, Ryzen 7 H 255, Radeon 780M, 31 GB RAM.
 | 0. Bộ quy tắc `phim3d/CHUAN_DEP.md` | Xong 02/01: nét ở 1080p, quái vật mặc định to gấp 2 đến 3 lần, 13 phong cách, hiền và quái. Học từ 4 xe người dùng làm ở nhánh `claude/wizardly-bohr-ei6mqf` (`xe_quai_thu_3d/`) |
 | 1. Ánh sáng, độ nét (`ve.js`, `hieu_ung.js`) | Xong, bài kiểm đạt |
 | 2. Người (`nguoi.py`) | XONG, đã kiểm đủ (dáng 10/10, váy đạt). Người dùng bảo không làm thêm |
-| 3. Xe biết nói, thú cưỡi xe | Cả nhóm đã nâng, đã gộp c4558d0. Agent đang làm căng thân xe Gió và soi lại (viec-3d-xe) |
-| 4. Xe quái thú | Quái Lửa + 4 mẫu xong. Agent đang đưa vào: Buýt Ác Mộng, Hàm Độc, Võ Sĩ Cọp, Bác Đỏ và luật cỡ (viec-3d-quai) |
+| 3. Xe biết nói, thú cưỡi xe | Xong cả nhóm |
+| 4. Xe quái thú | Xong: Quái Lửa, 4 mẫu, và quai_buyt, quai_ham_doc, quai_cop, quai_bac_do; luật cỡ 2 đến 3 lần (`co=` để thu nhỏ) |
 | 5. Quái vật không phải xe (`may_moc.py`) | Xong 4 con: qv_nui_gam, qv_rong_lua, qv_vuc_sau, qv_tuyet_ru. Chưa kiểm trong phim chuyển động |
-| 6. Con vật, robot · 7. Đồ vật · 8. Phố, rừng | Xong phần hình (nhánh tại máy viec-3d-em = claude/cool-cori-5mibqt). Đang soi cảnh mẫu: biển, tuyết, sa mạc, đêm |
-| 9. Hiệu ứng, chữ | CHƯA |
+| 6. Con vật, robot · 7. Đồ vật · 8. Phố, rừng · ảnh trong app | Xong |
+| 9. Hiệu ứng, chữ | Đã đạt sẵn, không sửa |
 - Bài kiểm đạt: giao_dien, app, mau_xe, kiem_xe_moi, kiem_mi_mat. Còn phải chạy: khong_dung, kho_tinh, len_xe, ve_nhanh, tu_tao, dong_goi, rồi trọn bộ trước khi gộp.
 - Hình mẫu phải vẽ với `NTV_VE_THEM="nhe=0"`: máy này không có card nên mặc định vẽ chế độ nhẹ, hình răng cưa, thiếu phản chiếu, KHÔNG phải chất lượng máy người dùng.
 - Ảnh giới thiệu xe: `NTV_VE_THEM=nhe=0 node app/test/anh_xe.mjs <thư mục tạm> <mã>`. Thêm mẫu .glb tách mảnh: `python nguon/nap_xe_mau.py xe.glb nguon/xe_quai.npz`.
 - Còn nợ người dùng: phim đua xe quái thú 8 giây có tiếng.
 
 ## Bước tiếp theo
-1. Gộp viec-3d-em và hai nhánh agent vào viec-3d. 2. Nhóm 5, rồi 6 đến 9. 3. Chạy đủ bài, thu_may, dong_goi, gộp sang ntv-ghep, một lượt Windows, gửi ba gói (người dùng bảo áp dụng toàn bộ rồi đóng gói hoàn thiện).
+1. Lượt Windows đạt thì tải, kiểm và gửi ba gói. 2. Sau này: nghe thử giọng 4 xe quái thú, xem phim chuyển động dò nhấp nháy, vết gỉ và vân lốp chi tiết hơn.
 4. Nhờ người dùng thử trên máy thật: màn hình tự tắt lúc làm phim, Cover video 10 đến 15 giây, phim tiếng Anh có hát, gõ mô tả tạo xe quái thú.
 
 ## Quyết định đã chốt
