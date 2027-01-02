@@ -8,6 +8,7 @@ import { MO, hoiLoiTat, nhoKe, thoiChao } from './mo_app.js';
 import { lamBuoc } from './cai_dat.js';
 import { NHOM, hinhDT, layDT } from './dong_tac.js';
 import { moXuong } from './xuong.js';
+import { moNan } from './nan.js';
 
 export const TEN = 'Làm phim';
 const CAU_MAU = 'Đã điền chuyện mẫu. Bấm Làm phim để bắt đầu.';
@@ -282,7 +283,7 @@ export function duaVao(x, muc = x.muc) {
   return true;
 }
 /** Mở xưởng ngay trên trang Làm phim; lưu xong thì món mới vào phim luôn và quay lại tờ đang chọn. */
-const taoRoiDung = (muc, to) => moXuong({ nhom: muc, xong: (m) => { const vao = duaVao(m, muc); doi(); moYT(to); if (vao) bao(`${m.ten} đã vào kho và vào phim này`); } });
+const taoRoiDung = (muc, to) => (muc === 'nhan_vat' ? moNan : moXuong)({ nhom: muc, xong: (m) => { const vao = duaVao(m, muc); doi(); moYT(to); if (vao) bao(`${m.ten} đã vào kho và vào phim này`); } });
 /** Dựng lại ngăn đang mở. Phần phía trên có thể dài thêm (Dàn diễn viên) nên cuộn theo, để thẻ vừa bấm vẫn nằm dưới con trỏ. */
 const veTo = () => { const t = $('#o-chon .to-than'); if (!t || !toDang) return; const y = t.scrollTop, f = document.activeElement, dau = f && t.contains(f) ? [f.name, f.value, f.getBoundingClientRect().top] : null; t.replaceChildren(...than(toDang)); t.scrollTop = y; const o = dau?.[0] && $$('input,select', t).find((x) => x.name === dau[0] && x.value === dau[1]); if (o) { o.focus({ preventScroll: true }); t.scrollTop += o.getBoundingClientRect().top - dau[2]; } };
 

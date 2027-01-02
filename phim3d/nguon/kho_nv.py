@@ -28,7 +28,7 @@ def _khoa(x): import unicodedata; return re.sub(r'\W+', '_', ''.join(c for c in 
 def tim(ma):
     d = _ghep(); k = _khoa(ma)
     import phim; r = phim._mon_rieng().get(ma) if isinstance(ma, str) and ma.startswith('nv_') else None      # nhân vật người dùng tạo trong app
-    if r and r.get('nhom') == 'nhan_vat' and r.get('loai') in NGAN_APP: return ma, None, {'loai': r['loai'], 'ten': r.get('ten'), 'gia_tri': dict(r.get('gia_tri') or {}), 'ma': ma}, r.get('ten') or ma
+    if r and r.get('nhom') == 'nhan_vat' and r.get('loai') in NGAN_APP: return ma, None, {'loai': r['loai'], 'ten': r.get('ten'), 'gia_tri': dict(r.get('gia_tri') or {}), 'ma': ma, **{k: r[k] for k in ('nan', 'khoi') if r.get(k)}}, r.get('ten') or ma
     for a, (m, ct, ten) in d.items():
         if k in (_khoa(a), _khoa(ten), _khoa(m.MAU[a].get('ma') or a)): return a, m, ct, ten
 
@@ -75,7 +75,7 @@ def them(phim, ma, s, ngang, quay, co, ten):
 
 # ───────── bảng cho app: ô chọn, xưởng tạo nhân vật ─────────
 NGAN_APP = {'nguoi': 'Người', 'hai_chan': 'Thú đi hai chân', 'bon_chan': 'Thú bốn chân', 'bo_sat': 'Thú bốn chân', 'ech': 'Thú bốn chân', 'chim': 'Chim, cá, côn trùng', 'ca': 'Chim, cá, côn trùng', 'ran': 'Chim, cá, côn trùng', 'con_trung': 'Chim, cá, côn trùng', 'con_trung_bo': 'Chim, cá, côn trùng', 'nhen': 'Chim, cá, côn trùng', 'oc_sen': 'Chim, cá, côn trùng', 'chuon_chuon': 'Chim, cá, côn trùng', 'cua': 'Con vật biển', 'rua_bien': 'Con vật biển', 'sao_bien': 'Con vật biển',
-            'robot': 'Robot, quái vật, khách vũ trụ', 'quai_vat': 'Robot, quái vật, khách vũ trụ', 'ngoai_hanh_tinh': 'Robot, quái vật, khách vũ trụ', 'do_vat': 'Đồ vật sống'}
+            'robot': 'Robot, quái vật, khách vũ trụ', 'quai_vat': 'Robot, quái vật, khách vũ trụ', 'ngoai_hanh_tinh': 'Robot, quái vật, khách vũ trụ', 'do_vat': 'Đồ vật sống', 'nan_mau': 'Nặn theo ảnh mẫu'}
 def bang():
     """Gộp ba bảng tùy chọn thành một: {'loai': {loại: {ten, ta, ngan, truong, mau_san: [{ma, ten, tinh, gia_tri}]}}}. Trường ảnh và loại ghép tự do không có ô chỉnh nên bỏ."""
     import json, os, nguoi, con_vat, may_moc
@@ -89,7 +89,7 @@ def bang():
                 lk = ct.get('loai') or 'nguoi'
                 if lk != k and not (lk == 'tu_do' and k == 'do_vat'): continue
                 g = {**{a: v for a, v in ct.items() if a not in ('ma', 'ten', 'loai', 'gia_tri')}, **(ct.get('gia_tri') or {})}; ms.append(dict(ma=ct.get('ma') or ma, ten=ct['ten'], tinh=str(ct.get('tinh') or l['ten']), gia_tri={a: v for a, v in g.items() if a in co}, **({'chi_dung': True} if lk != k else {})))      # chi_dung: khối ghép riêng, chọn vào phim được mà không chỉnh trong xưởng
-            ra[k] = dict(ten=l['ten'], ta=l.get('ta', ''), ngan=NGAN_APP[k], truong=tr, mau_san=ms)
+            ra[k] = dict(ten=l['ten'], ta=l.get('ta', ''), ngan=NGAN_APP[k], truong=tr, mau_san=ms, **({'chi_anh': True} if k == 'nan_mau' else {}))      # chi_anh: chỉ tạo được từ ảnh mẫu, không có trong danh sách loại để tự chọn
     return dict(loai=ra)
 
 

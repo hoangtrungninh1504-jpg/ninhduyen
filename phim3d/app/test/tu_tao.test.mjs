@@ -17,7 +17,7 @@ const YC = { prompt: 'Chạy trong rừng', boi_canh: 'rung', chat_luong: 'nhap'
 
 test('bảng tùy chọn đúng khuôn, mẫu sẵn hợp lệ', () => {
   for (const [nhom, b] of Object.entries(BANG)) for (const [loai, l] of Object.entries(b.loai)) {
-    assert.ok(l.ten && l.truong.length && l.mau_san.length >= (laLoaiDV(loai) ? 1 : 6), loai); // diễn viên chia nhiều loại nhỏ
+    assert.ok(l.ten && l.truong.length && l.mau_san.length >= (l.chi_anh ? 0 : laLoaiDV(loai) ? 1 : 6), loai); if (l.chi_anh) continue; // diễn viên chia nhiều loại nhỏ; loại nặn theo ảnh mẫu không có mẫu sẵn, kiểm ở nan_mau.test.mjs
     assert.equal(new Set(l.truong.map((t) => t.ma)).size, l.truong.length);
     const co = new Map(l.truong.map((t) => [t.ma, t]));
     for (const t of l.truong) { assert.ok(t.ten && t.nhom && t.mac_dinh !== undefined, t.ma); assert.deepEqual(docCongThuc({ nhom, loai, gia_tri: { [t.ma]: t.mac_dinh } }).gia_tri[t.ma], t.mac_dinh, `mặc định ${t.ma}`); }

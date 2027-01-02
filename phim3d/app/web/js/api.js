@@ -66,6 +66,8 @@ class Api {
   /** vanThem: số thứ tự các món trùng vẫn muốn thêm. */
   tnNhap(tep, p, vanThem) { return this.guiTep('/api/kho-tn/nhap', tep, { 'x-ten-tep': tenDau(tep), ...(vanThem ? { 'x-van-them': vanThem.join() } : {}) }, p); }
   /* Tự tạo nhân vật, bối cảnh; tạo âm. viec: xem | goi-y | luu */
+  /** Thư mục phong cách: { ten, ta, ma? } để lưu, { xoa: ma }, { chuyen: mã nhân vật, vao: mã thư mục hoặc '' }. */
+  phongCach(d) { return this.goi('/api/tu-tao/phong-cach', d); }
   tuTao(viec, d, th) { return this.goi(`/api/tu-tao/${viec}`, d, th); }
   amThanh(viec, d, th) { return this.goi(`/api/am-thanh/${viec}`, d, th); }
   amGoiTen(ke, th) { return this.goi('/api/am-thanh/goi-ten', { ke }, th); }

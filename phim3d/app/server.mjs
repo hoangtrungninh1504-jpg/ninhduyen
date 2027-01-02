@@ -115,11 +115,11 @@ export function taoServer({ hang = new HangDoi(), xuong = new Xuong(), am = new 
         if (url === '/api/song') return json({ app: 'ntv-render-video-game', dau: DAU });
         if (url === '/api/kho') {
           const co = (o) => Object.entries(o).map(([ma, x]) => ({ ma, ...x, an: AN.has(ma), anh: existsSync(path.join(PHIM3D, 'anh', `${ma}.png`)) }));
-          return json({ thu: co(THU), xe: co(XE), boi_canh: BOI_CANH, nhieu_boi_canh: NHIEU_BOI_CANH, chuyen_canh: Object.fromEntries(Object.entries(CHUYEN_CANH).map(([k, x]) => [k, x.ten])), chat_luong: Object.fromEntries(Object.entries(CHAT_LUONG).map(([m, c]) => [m, { ...c, nhac_nho: nhacNho(c.rong, c.cao, c.ten) ?? undefined }])), hieu_ung: HIEU_UNG, model: MODEL, ti_le: TI_LE, kieu_quay: Object.fromEntries(Object.entries(KIEU_QUAY).map(([m, k]) => [m, { ten: k.ten }])), logo: layLogo(), dai: DAI, gioi_han: { ngan: gioiHan(DAI.canh), dai: gioiHan(DAI.canh + 1) }, nhieu_nhat: NHIEU_NHAT, bang: BANG, mau: [...MAU.values()].map((c) => ({ ...c, an: AN.has(c.ma) })), rieng: xuong.danhSach(), am: am.tomTat(), an: [...AN], mo_thu_muc: true, phien_ban: docPhienBan() });
+          return json({ thu: co(THU), xe: co(XE), boi_canh: BOI_CANH, nhieu_boi_canh: NHIEU_BOI_CANH, chuyen_canh: Object.fromEntries(Object.entries(CHUYEN_CANH).map(([k, x]) => [k, x.ten])), chat_luong: Object.fromEntries(Object.entries(CHAT_LUONG).map(([m, c]) => [m, { ...c, nhac_nho: nhacNho(c.rong, c.cao, c.ten) ?? undefined }])), hieu_ung: HIEU_UNG, model: MODEL, ti_le: TI_LE, kieu_quay: Object.fromEntries(Object.entries(KIEU_QUAY).map(([m, k]) => [m, { ten: k.ten }])), logo: layLogo(), dai: DAI, gioi_han: { ngan: gioiHan(DAI.canh), dai: gioiHan(DAI.canh + 1) }, nhieu_nhat: NHIEU_NHAT, bang: BANG, mau: [...MAU.values()].map((c) => ({ ...c, an: AN.has(c.ma) })), rieng: xuong.danhSach(), phong_cach: xuong.dsPhongCach(), am: am.tomTat(), an: [...AN], mo_thu_muc: true, phien_ban: docPhienBan() });
         }
         if (url === '/api/thu-vien') return json({ ...await thuVien.tongQuan(), phien_ban: hang.phienThuVien(), viec: hang.danhSach((v) => v.trang_thai === 'xong') });
         if (url === '/api/ho-tro') { const t = await tepHoTro({ hang, xuong, moiTruong: mt, cai: caiVao }); return gui(200, 'text/plain', t.than, { 'content-disposition': `attachment; filename="${t.ten}"` }); }
-        if (url === '/api/trang-thai') { if (!mt) kiem(); const nhe = /[?&]nhe=1\b/.test(req.url); return json({ viec: hang.danhSach(nhe ? (v) => v.trang_thai !== 'xong' : undefined), thu_vien: hang.phienThuVien(), trong_gb: trongGB(hang.goc), nhap_net: hang.nhapNet(), dang_ghep: Object.fromEntries(hang.tienGhep ?? []), dang_xoa: hang.tienXoa ?? null, cho_nang: KHOA.dsCho(), so_luong: { chon: soLuong(), may: KHOA.chung ? luongTheoRam(KHOA.gb) : 1, gb: Math.round(KHOA.gb) }, dang_chep: Object.fromEntries([...hang.dangChep ?? []].filter(([, x]) => !['ve', 'tra'].includes(x.khoa)).map(([k, x]) => [k, x.phan])), moi_truong: mt, dang_kiem: !!mtDang || dangThu > 0, cai: caiVao, giong }); }
+        if (url === '/api/trang-thai') { if (!mt) kiem(); const nhe = /[?&]nhe=1\b/.test(req.url); return json({ viec: hang.danhSach(nhe ? (v) => v.trang_thai !== 'xong' : undefined), thu_vien: hang.phienThuVien(), trong_gb: trongGB(hang.goc), nhap_net: hang.nhapNet(), dang_ghep: Object.fromEntries(hang.tienGhep ?? []), dang_xoa: hang.tienXoa ?? null, cho_nang: KHOA.dsCho(), nan: xuong.buocNan ?? null, so_luong: { chon: soLuong(), may: KHOA.chung ? luongTheoRam(KHOA.gb) : 1, gb: Math.round(KHOA.gb) }, dang_chep: Object.fromEntries([...hang.dangChep ?? []].filter(([, x]) => !['ve', 'tra'].includes(x.khoa)).map(([k, x]) => [k, x.phan])), moi_truong: mt, dang_kiem: !!mtDang || dangThu > 0, cai: caiVao, giong }); }
         if ((m = /^\/api\/viec\/([a-z0-9]{6,40})\/(kich-ban|phim|tai|bia|tai-bia|phan-canh|dan-y|srt)$/.exec(url))) {
           if (m[2] === 'phan-canh') return json(hang.phanCanh(m[1]));
           const v = hang.lay(m[1]);
@@ -164,7 +164,7 @@ export function taoServer({ hang = new HangDoi(), xuong = new Xuong(), am = new 
       }
       // Bắt buộc JSON: trang web khác không gửi được loại này nếu app không cho phép.
       if (!/^application\/json\b/.test(req.headers['content-type'] ?? '')) return json({ loi: 'Cần JSON' }, 415);
-      const max = url === '/api/viec' ? 40e6 : url === '/api/logo' ? 6e6 : url.startsWith('/api/am-thanh/') ? 100e3 : url.startsWith('/api/thu-vien/') || url.startsWith('/api/cover/') ? 1e6 : 20e3, khuc = []; let n = 0;
+      const max = url === '/api/viec' ? 40e6 : url === '/api/logo' ? 6e6 : url === '/api/tu-tao/theo-anh' ? 34e6 : url.startsWith('/api/tu-tao/') ? 300e3 : url.startsWith('/api/am-thanh/') ? 100e3 : url.startsWith('/api/thu-vien/') || url.startsWith('/api/cover/') ? 1e6 : 20e3, khuc = []; let n = 0;
       for await (const c of req) { if ((n += c.length) > max) { json({ loi: url === '/api/logo' ? 'Ảnh logo quá lớn' : url === '/api/viec' ? 'Tệp giọng nói quá lớn' : 'Gửi quá nhiều dữ liệu một lần' }, 413); return void req.destroy(); } khuc.push(c); }
       let d; try { d = JSON.parse(Buffer.concat(khuc).toString('utf8') || '{}'); } catch { return json({ loi: 'JSON không hợp lệ' }, 400); }
       if (d === null || typeof d !== 'object') return json({ loi: 'JSON không hợp lệ' }, 400);
@@ -184,10 +184,12 @@ export function taoServer({ hang = new HangDoi(), xuong = new Xuong(), am = new 
         return json(await am.luu(d, a.signal), 201);
       }
       if ((m = /^\/api\/am-thanh\/(am_[a-z0-9]{6})\/(sua|xoa)$/.exec(url))) { if (m[2] === 'sua') return json(await am.sua(m[1], d)); am.xoa(m[1]); return json(null); }
-      if ((m = /^\/api\/tu-tao\/(xem|goi-y|luu)$/.exec(url))) {
+      if (url === '/api/tu-tao/phong-cach') { if (d?.xoa) { await xuong.xoaPhongCach(d.xoa); return json(null); } if (d?.chuyen) { await xuong.chuyen(d.chuyen, d.vao || null); return json(null); } return json(await xuong.luuPhongCach(d), 201); }
+      if ((m = /^\/api\/tu-tao\/(xem|goi-y|theo-anh|luu)$/.exec(url))) {
         const a = new AbortController(); res.on('close', () => a.abort()); // đóng trang thì dừng luôn việc đang chạy
         if (m[1] === 'xem') return json(await xuong.xem(d, a.signal));
         if (m[1] === 'goi-y') return json(await xuong.goiY(d, a.signal));
+        if (m[1] === 'theo-anh') return json(await xuong.theoAnh(d, a.signal));
         return json(await xuong.luu(d, a.signal), 201);
       }
       if ((m = /^\/api\/tu-tao\/((?:nv|bc)_[a-z0-9]{6})\/xoa$/.exec(url))) { xuong.lay(m[1]); await kho.xoa({ ma: [m[1]] }); return json(null); }

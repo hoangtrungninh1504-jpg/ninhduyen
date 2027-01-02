@@ -146,7 +146,7 @@ export const nganTuTao = (xuong, nhom, ten) => ({
   quen(ma) { xuong.ds.delete(ma); xuong.dangKy(); },
   docThe(t, ma, tenTrong) { const c = docCongThuc(t); if (c.nhom !== nhom || !c.ten) throw HONG_NTV(); return { ...c, ten: tenTrong(c.ten, 40), ma, luc: Date.now() }; },
   /** Món y hệt đã có trong kho: cùng tên, cùng công thức. */
-  trung(t) { const c = docCongThuc(t), k = JSON.stringify([c.loai, c.ten, c.gia_tri]); return xuong.danhSach().find((x) => x.nhom === nhom && JSON.stringify([x.loai, x.ten, x.gia_tri]) === k); },
+  trung(t) { const c = docCongThuc(t), k = JSON.stringify([c.loai, c.ten, c.gia_tri, c.nan, c.khoi]); return xuong.danhSach().find((x) => x.nhom === nhom && JSON.stringify([x.loai, x.ten, x.gia_tri, x.nan, x.khoi]) === k); },
   async nap(ma, tenTrong) {
     const c = docJson(xuong.d(ma, 'cong_thuc.json')), ct = { ...docCongThuc(c), ma, luc: c.luc ?? 0 }; ct.ten = tenTrong(ct.ten, 40);
     xuong.kiemLuu(ct); if (ct.ten !== c.ten) await ghiJson(xuong.d(ma, 'cong_thuc.json'), ct); xuong.ds.set(ma, ct); xuong.dangKy();

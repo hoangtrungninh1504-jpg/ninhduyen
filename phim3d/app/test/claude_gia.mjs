@@ -1,11 +1,16 @@
 // Claude giả: đọc prompt từ stdin, phát stream-json giống bản thật, viết canh.py theo từ khóa trong prompt.
-import { appendFileSync, writeFileSync } from 'node:fs';
+import { appendFileSync, existsSync, readdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 const ts = process.argv.slice(2), ra = (x) => process.stdout.write(`${JSON.stringify(x)}\n`);
 if (ts.includes('--version')) { console.log('2.1.358 (Claude Code)'); process.exit(0); }
 if (ts.includes('--help')) { console.log('  --allowedTools, --allowed-tools <tools...>\n  --output-format <format>\n  --permission-mode <mode> "dontAsk"\n  --restricted  x\n  --strict-mcp-config\n  --tools <tools...>\n  --model <model>\n'); process.exit(0); }
 if (ts[0] === 'auth') { console.log('{"loggedIn": true}'); process.exit(0); }
 let p = ''; for await (const c of process.stdin) p += c;
+if (p.includes('CÁCH NẶN')) { // tạo theo ảnh mẫu: NAN_RAC trả lời hỏng một lần, NAN_HU hỏng mãi
+  if (process.env.NTV_GOI_NAN) appendFileSync(process.env.NTV_GOI_NAN, `${JSON.stringify({ ts, p, anh: existsSync('anh') ? readdirSync('anh').sort() : [] })}\n`);
+  const sua = p.includes('ĐÂY LÀ LẦN SỬA'), rac = p.includes('NAN_HU') || (p.includes('NAN_RAC') && !p.includes('Lần trước câu trả lời')), nan = { xuong: { hong: .3, co: .6 }, than: [{ hinh: 'cau', tam: [0, 0, .45], co: [.2, .2, .2] }, { hinh: 'cau', tam: [0, 0, .8], co: [.2, .2, .2], mau: sua ? '#00ff00' : '#ff0000' }, { hinh: 'la', ma: 1 }] };
+  ra({ type: 'result', subtype: 'success', is_error: false, result: rac ? 'xin chào' : JSON.stringify({ ten: 'Cục <b>Đất</b>', tinh: 'lì', phong_cach: { ten: 'Đất nung', ta: 'nhám, màu gạch' }, gia_tri: { cao: 99, nham: .9, la: 1 }, nan, khoi: [{ hinh: 'non', co: [.1, .1, .2], diem: [0, 0, 1], khop: 'dau' }, { hinh: 'non', co: [.1, .1, .2], diem: [0, 0, 1], khop: '__proto__' }], loi_nhan: '' }) }); process.exit(0);
+}
 if (p.includes('<mo_ta>')) {
   const mo = p.split('<mo_ta>')[1];
   if (p.includes('NGƯỜI DÙNG TẢ ÂM THANH') && !/LOI|RAC/.test(mo)) {
