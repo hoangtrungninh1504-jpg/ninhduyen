@@ -18,12 +18,15 @@ from mathutils import Matrix, Vector
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from chung import *
 from skimage.measure import marching_cubes
+from scipy.ndimage import gaussian_filter, map_coordinates
 
 pi = math.pi
 A = lambda *a: np.array(a, float)
 
 # ───────────────────────── SDF (mọi hàm nhận mảng broadcast) ─────────────────────────
 def smin(a, b, k):
+    if k >= .05:      # chỗ nối lớn: độ cong cũng liền, vệt sáng đi qua không gãy
+        k = k * 1.5; h = np.maximum(k - np.abs(a - b), 0) / k; return np.minimum(a, b) - h * h * h * k / 6
     h = np.maximum(k - np.abs(a - b), 0) / k
     return np.minimum(a, b) - h * h * k * .25
 def smax(a, b, k): return -smin(-a, -b, k)
@@ -49,7 +52,7 @@ def bo_goc(P, r):
         d = min(r[i], la * .49, lb * .49)
         if d < 1e-4: ra.append(p); continue
         pa, pb = p + (a - p) / la * d, p + (b - p) / lb * d
-        for t in np.linspace(0, 1, 7): ra.append((1 - t) ** 2 * pa + 2 * t * (1 - t) * p + t * t * pb)
+        for t in np.linspace(0, 1, int(np.clip(d / .012, 7, 28))): ra.append((1 - t) ** 2 * pa + 2 * t * (1 - t) * p + t * t * pb)
     return np.array(ra)
 _BANG = {}
 def da_giac(P, r=0, o=.006, le=.3):
@@ -57,11 +60,11 @@ def da_giac(P, r=0, o=.006, le=.3):
     khoa = str((P, r, o, le))
     if khoa in _BANG: return _BANG[khoa]
     P = bo_goc(P, r); g = _da_giac(P); lo, hi = P.min(0) - le, P.max(0) + le; n = np.ceil((hi - lo) / o).astype(int) + 1
-    B = g((lo[0] + np.arange(n[0]) * o)[:, None], (lo[1] + np.arange(n[1]) * o)[None, :]).ravel(); m = int(n[1])
+    B = g((lo[0] + np.arange(n[0]) * o)[:, None], (lo[1] + np.arange(n[1]) * o)[None, :]); B = gaussian_filter(B, 1.5)
     def f(u, v):
         p, q = (np.asarray(u, float) - lo[0]) / o, (np.asarray(v, float) - lo[1]) / o
-        a, b = np.clip(p, 0, n[0] - 1.001), np.clip(q, 0, n[1] - 1.001); i, j = a.astype(int), b.astype(int); s, t = a - i, b - j; k = i * m + j
-        d = (B[k] * (1 - t) + B[k + 1] * t) * (1 - s) + (B[k + m] * (1 - t) + B[k + m + 1] * t) * s
+        p, q = np.broadcast_arrays(p, q); a, b = np.clip(p, 0, n[0] - 1.001), np.clip(q, 0, n[1] - 1.001)
+        d = map_coordinates(B, [a.ravel(), b.ravel()], order=3, prefilter=False, mode='nearest').reshape(a.shape)      # nội suy bậc ba: độ cong liền, vệt sáng trên sơn không gợn theo ô bảng
         xa = np.hypot(p - a, q - b) * o
         return np.where(xa > .01, np.maximum(xa + le, d), d)
     _BANG[khoa] = f; return f
@@ -326,7 +329,6 @@ def chia_mep(f, v, m, lop, vx, vong=5):
         E = np.sort(np.concatenate([m[:, [0, 1]], m[:, [1, 2]], m[:, [2, 0]]]), 1); u, inv = np.unique(E[:, 0].astype('i8') * len(v) + E[:, 1], return_inverse=True); a, b = u // len(v), u % len(v)
         L_ = np.linalg.norm(v[a] - v[b], axis=1); giua = (v[a] + v[b]) / 2; p = ve_mat(giua); can = (np.linalg.norm(p - giua, axis=1) > .11 * vx) & (L_ > 1.1 * vx); Dm = [gt(L, p) for L in lop]
         for L, d, dm in zip(lop, D, Dm):
-            if L.get('tho'): continue
             kh = 'khe' in L; x, y = d[a], d[b]; muc = (-L['khe'], L['khe']) if 'khe' in L else (0., L['vien'][0]) if 'vien' in L else (0.,); lin = (x + y) / 2
             for k in muc: can |= (np.minimum(np.abs(dm - k), np.abs(lin - k)) < .6 * L_) & (np.abs(dm - lin) > (.085 if kh else .11) * vx) & (L_ > (.33 if kh else .48) * L.get('tho_hon', 1.) * vx)
         if not can.any(): break
@@ -768,7 +770,7 @@ class Xe:
         if s.hoc_ and s.f0 is not s.f1:      # lòng hốc bánh lót nhựa đen, không phải sơn bóng
             hoc = lambda x, y, z: np.maximum(s.f0(x, y, z) + .04, np.minimum.reduce([np.sqrt((y - a)**2 + (z - b)**2) - b - .155 for a, b in set(s.hoc_)])); s.lop.append(dict(f=hoc, mau=(.018, .018, .020), nham=.8, bong=0., tho_hon=2.5))
         if s.win or s.khung: s.vien_kinh()
-        if s.win: s.lop = [{**L, 'tho': True} if L.get('kinh') else L for L in s.lop]      # gioăng đã che mép kính, khỏi chẻ lưới ở đó
+        if s.win: s.lop = [{**L, 'tho_hon': 3.5} if L.get('kinh') else L for L in s.lop]      # gioăng đã che mép kính, chẻ thưa là đủ
         lop = s.lop; vl = son_xe(f'{s.ten}_SON', mau, lop, **kw); s.vl['son'] = vl
         s.vl_hoc.node_tree.nodes['Principled BSDF'].inputs['Base Color'].default_value = (*mau, 1)
         s.vl_hoc.node_tree.nodes['Principled BSDF'].inputs['Coat Weight'].default_value = 1
@@ -1058,7 +1060,7 @@ def bac_buyt(col):
     for y in by: G.them(hop((.13, .012, .13), .01, (bx, y + r + .16, .42)), s.M('cao_su'), True)
     G.them(hop((.74, .78, .09), .07, (0, .94, z0 + .155)), s.M('dem', mau=(.10, .30, .32), nham=.6))
     s.ghe((0, .22, z0 + .235), 1.0)
-    s.vo(CAM, .027, 48000); return s
+    s.vo(CAM, .027, 38000); return s
 
 # ═════════════════════════ 4. LỬA NHỎ ═════════════════════════
 def cuu_hoa(col):
@@ -1141,7 +1143,7 @@ def cuu_hoa(col):
     s.vien_hoc(by, r, r + .150, day=.017)
     yy = np.linspace(-.16, 2.34, 21); s.dinh_tan(s.hong_(yy, 0 * yy + 2.095, .002), .016, 'dong')      # hàng đinh đồng dưới mép thùng
     s.nep(-.20, 2.38, 2.165, 'dong', a=.012, b=.009)
-    s.vo(DO, .026, 45000); return s
+    s.vo(DO, .026, 37000); return s
 
 # ═════════════════════════ 5. BẾN ÚT ═════════════════════════
 def ben_ut(col):
@@ -1239,7 +1241,7 @@ def ben_ut(col):
     G.them(hop((.18, .015, .24), .012, (bx, 2.22, .72)), s.M('cao_su'), True)
     s.ghe((0, .98, 2.79), .85, be, tuple(bl))
     s.vien_hoc(by[0], r, r + .178, 'cao_su', day=.030, lui=.006, t0=.16, dinh=9)      # vè cao su bắt đinh
-    s.vo(VA, .024, 38000); return s
+    s.vo(VA, .024, 34000); return s
 
 # ═════════════════════════ 6. GIÓ ═════════════════════════
 def gio(col):
@@ -1250,9 +1252,9 @@ def gio(col):
     def f0(x, y, z):
         ax = np.abs(x)
         d = smax(smax(ben(y, z), plan(x, y), .14), ax - .97 + .55 * np.maximum(z - .74, 0) ** 1.3 + .25 * np.maximum(.44 - z, 0), .08)
-        d = smin(d, elip(ax, y, z, (.73, by[0], .50), (.25, .62, .54)), .14)
-        d = smin(d, elip(ax, y, z, (.73, by[1] + .02, .52), (.28, .70, .60)), .14)
-        d = smin(d, elip(ax, y, z, (.36, 1.04, .88), (.19, .50, .24)), .10)       # hai bướu tựa đầu
+        d = smin(d, elip(ax, y, z, (.73, by[0], .50), (.25, .62, .53)), .20)
+        d = smin(d, elip(ax, y, z, (.73, by[1] + .02, .52), (.28, .78, .57)), .26)
+        d = smin(d, elip(ax, y, z, (.36, 1.04, .88), (.19, .56, .23)), .20)       # hai bướu tựa đầu
         return d
     buong = lambda x, y, z: hop3(x, y, z, (0, .14, 1.10), (.64, .60, .46), .18)
     def f1(x, y, z):
@@ -1293,7 +1295,7 @@ def gio(col):
     sau_ = lambda x, z: tia(f0, A((x, 4, z)), (0, -1, 0), 3.)[0]
     dh = s.M('den_hau', (.9, .02, .10), 2.5); xn = s.M('den_xn', (1., .38, .03), 1.5)
     G.them(quet(np.array([sau_(x, .84) for x in np.linspace(.26, .80, 16)]), tron_td(.024, 10, .036), bo=.02), dh, True)
-    for x in (.40, .52): G.them(bien(tien([(.045, -.15), (.045, .06), (.052, .07), (.038, .07), (.036, -.1), (.0001, -.1)], 20, 'y'), None, (x, 1.75, .40)), cr, True)
+    for x in (.36, .48): G.them(bien(tien([(.045, -.20), (.045, .06), (.052, .07), (.038, .07), (.036, -.1), (.0001, -.1)], 20, 'y'), None, (x, 1.86, .40)), cr, True)
     p = s.hong_(-.52, .93); s.guong_chieu(p - A(.03, 0, 0), p + A(.10, -.02, .13), (.05, .09, .07), 'son2')
     s.tay_nam(.32, .84, .07); s.den_nho(s.truoc(.80, .60), .036, xn)
     s.bien_so(sau_(0, .62)[1] + .012, .62, 'ZOOM–77', rong=.19, cao=.055)

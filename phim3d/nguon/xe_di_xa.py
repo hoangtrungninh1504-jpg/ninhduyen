@@ -359,7 +359,7 @@ def thuyen(col):
     s.ghe((0, .55, 1.325), .50)
     _song(s, f0)
     yy = np.linspace(-1.2, 1.9, 15); s.dinh_tan(s.hong_(yy, mep(yy) - .57, .002), .014, 'dong')
-    s.vo(DO, .0265, 30000)
+    s.vo(DO, .0265, 22000)
     _them_vao(s, s.than, 'location', 2, f'-{ha_}*(1-w)+.022*w*sin(q*1.3)', w='song', q='quang_duong'); _them_vao(s, s.than, 'rotation_euler', 0, '+.022*w*sin(q*.9+1)', w='song', q='quang_duong'); _them_vao(s, s.than, 'rotation_euler', 1, '+.018*w*sin(q*.6)', w='song', q='quang_duong')
     return s
 
