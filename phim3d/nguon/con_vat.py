@@ -756,7 +756,7 @@ def dung(ct, col, mat_do=1.):
     v, t, w = M.cat(v, t, w); C = M.to(v, t)
     # lưới
     w = np.maximum(w-np.maximum(np.sort(w, 1)[:, -5:-4] if w.shape[1] > 4 else 0, .008), 0); w /= w.sum(1, keepdims=True)      # bớt dần tới còn bốn khớp, không bỏ đột ngột kẻo da bị khấc
-    me = mesh(T('da'), v, t, [vat_lieu('Da_'+ma, nham=.75 if S.long else .5, thuoc_tinh='Mau')]); a = me.color_attributes.new('Mau', 'FLOAT_COLOR', 'CORNER'); a.data.foreach_set('color', np.c_[C.reshape(-1, 3), np.ones(len(t)*3)].astype('f').ravel()); da = vat_the(T('da'), me, c)
+    me = mesh(T('da'), v, t, [vat_lieu('Da_'+ma, nham=.75 if S.long else .44, thuoc_tinh='Mau', phu_bong=0. if S.long else .35)]); a = me.color_attributes.new('Mau', 'FLOAT_COLOR', 'CORNER'); a.data.foreach_set('color', np.c_[C.reshape(-1, 3), np.ones(len(t)*3)].astype('f').ravel()); da = vat_the(T('da'), me, c)
     w_dau = w[:, [J.index(x) for x in J if x == 'dau' or x in phu_dau]].sum(1); Kh = d.khoa(v, w_dau); d.khoe = S._khoe; root = d.dung(c, T); da.shape_key_add(name='Goc')
     for k_, x in Kh.items():
         x = x*np.clip((w_dau-.04)*1.6, 0, 1)[:, None]

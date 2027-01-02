@@ -510,7 +510,7 @@ async function nap(url = '/', header = {}, co = null) {
     if (o.rieng) ib.set(o.cs, o.c0); else for (let i = 0; i < o.cs.length; i++) ib[o.c0 + i] = o.cs[i] + o.d0;
     const tam = lo.map((a, k) => (a + hi[k]) / 2); let r2 = 0; for (let i = 0; i < n; i++) r2 = Math.max(r2, (P[i * 3] - tam[0]) ** 2 + (P[i * 3 + 1] - tam[1]) ** 2 + (P[i * 3 + 2] - tam[2]) ** 2);
     let bk = Math.sqrt(r2); o.bdT = {}; for (const b of o.bd) { o.bdT[b.ten] = tBD; bdDs.push([o, b, tBD]); tBD += tong * 2; }
-    if (o.bd.length) bk = bk * 1.08 + .05; if (coLong.has(li)) bk += .2; if (m.xuong) bk = Math.max(bk, m.ban_kinh); o.tam = tam; o.bk = n ? bk : 0; o.lo = lo; o.hi = hi; o.gam = !/^DoVat_/.test(m.ten) && hi[0] - lo[0] > 1.3 && hi[1] - lo[1] > 1.3;
+    if (o.bd.length) bk = bk * 1.08 + .05; if (coLong.has(li)) bk += .2; if (m.xuong) bk = Math.max(bk, m.ban_kinh); o.tam = tam; o.bk = n ? bk : 0; o.lo = lo; o.hi = hi; o.gam = !/^DoVat_/.test(m.ten) && !m.xuong && hi[0] - lo[0] > 1.3 && hi[1] - lo[1] > 1.3;
     const kinh = o.doan.find(d => d.loai === 'kinh'); o.soBong = kinh ? kinh.dau : o.cs.length;  o.lod = m.luoi_xa != null && m.luoi_xa >= 0 && m.luoi_xa !== li ? m.luoi_xa : -1; o.xaTu = m.xa_tu || 0; o.P = P;
   });
   s.luoi = kq; s.bong_ = null;
